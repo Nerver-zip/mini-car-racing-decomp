@@ -1,0 +1,47 @@
+{
+  "name": "frontend-parity-course-leagues",
+  "reference_language": "english",
+  "initial_profile": "one seeded driver",
+  "profile": "AsphaltDuell.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Alpha",
+        255
+      ]
+    ],
+    "players": [
+      0
+    ]
+  },
+  "startup": "skip intro with Escape",
+  "expected_final_state": "course_selector",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_PREVIEW_PHASE": "52"
+  },
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "click", "x": 80, "y": 110, "expect": "driver_picker", "capture": "nav_driver_picker_1"},
+    {"action": "click", "x": 95, "y": 398, "expect": "single_player_setup", "capture": "nav_single_player_setup_2"},
+    {"action": "click", "x": 530, "y": 410, "expect": "single_player_setup", "capture": "nav_single_player_setup_3", "expect_single_player_choice": 2},
+    {"action": "click", "x": 440, "y": 449, "expect": "vehicle_selector", "capture": "vehicle_micro", "expect_vehicle": 0},
+    {"action": "click", "x": 530, "y": 373, "expect": "vehicle_selector", "capture": "nav_vehicle_selector_4", "expect_vehicle": 1},
+    {"action": "click", "x": 530, "y": 373, "expect": "vehicle_selector", "capture": "vehicle_streetcruiser", "expect_vehicle": 2},
+    {"action": "click", "x": 440, "y": 431, "expect": "course_selector", "capture": "c00", "expect_course": 0},
+    {"action": "click", "x": 530, "y": 239, "expect": "course_selector", "capture": "c01", "expect_course": 1},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "c05", "expect_course": 5},
+    {"action": "click", "x": 530, "y": 239, "expect": "course_selector", "capture": "c06", "expect_course": 6},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "nav10", "expect_course": 10},
+    {"action": "click", "x": 530, "y": 239, "expect": "course_selector", "capture": "nav11", "expect_course": 11},
+    {"action": "click", "x": 530, "y": 239, "expect": "course_selector", "capture": "c12", "expect_course": 12},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "nav15", "expect_course": 15},
+    {"action": "click", "x": 530, "y": 239, "expect": "course_selector", "capture": "c16", "expect_course": 16},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "c20", "expect_course": 20},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "nav25", "expect_course": 25},
+    {"action": "click", "x": 530, "y": 239, "expect": "course_selector", "capture": "c26", "expect_course": 26},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "nav30", "expect_course": 30},
+    {"action": "click", "x": 530, "y": 239, "expect": "course_selector", "capture": "c31", "expect_course": 31}
+  ]
+}

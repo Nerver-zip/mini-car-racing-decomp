@@ -214,6 +214,10 @@ def main():
                         shutil.copyfile(capture, out / (step["capture"] + ".bmp"))
                         count = len((out / "states.txt").read_text().splitlines())
                         source = capture.name
+                    if "collect_race_frames" in step:
+                        # Race frame names restart with every race session.
+                        for frame in out.glob("race[0-9]*.ppm"):
+                            frame.rename(out / f"{step['collect_race_frames']}-{frame.name}")
                     action_log.write(json.dumps({"event": "checkpoint", "wall_ns": time.time_ns(),
                                                  "state": step["expect"],
                                                  "capture": source}) + "\n")
@@ -250,10 +254,25 @@ def main():
                          for i in range(8)]
                 if list(filter(None, names)) != scenario["expected_drivers"]:
                     raise RuntimeError(f"saved drivers differ: {names}")
+            if "expected_record_courses" in scenario:
+                # Courses whose tick entry (index 160 + course) is positive.
+                saved = (out / scenario["profile"]).read_bytes()
+                found = [course for course in range(35) if int.from_bytes(
+                    saved[0x290 + 4 * course:][:4], "little", signed=True) > 0]
+                if found != scenario["expected_record_courses"]:
+                    raise RuntimeError(f"saved course records differ: {found}")
+            collected = [step["collect_race_frames"] for step in scenario["steps"]
+                         if "collect_race_frames" in step]
             for entry in filter(None, env.get("MCR_QA_RACE_CAPTURE_TICKS", "").split(",")):
                 race, tick = entry.split(":")
-                if not (out / f"race{race}_{tick}.ppm").exists():
-                    raise RuntimeError("missing race frame capture " + entry)
+                name = f"race{race}_{tick}.ppm"
+                for prefix in [label + "-" for label in collected] or [""]:
+                    if not (out / (prefix + name)).exists():
+                        raise RuntimeError("missing race frame capture " + prefix + entry)
+                for first, second in scenario.get("identical_race_frames", []):
+                    if (out / f"{first}-{name}").read_bytes() != \
+                            (out / f"{second}-{name}").read_bytes():
+                        raise RuntimeError(f"race frames differ: {first} {second} {entry}")
             print("PASS:", scenario["name"], "captures:", out)
         finally:
             if process.poll() is None:

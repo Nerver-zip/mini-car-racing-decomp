@@ -114,7 +114,8 @@ language is fixed to English. Startup plays the entry-358 intro
 with its soundtrack, paced and skipped by the original rule
 ([intro evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md#pacing-audio-and-skip-rule)):
 it proceeds to Main, or to the first-driver prompt when the profile has no
-driver, after a key press, a left-button release or the last frame. The
+driver, after a key press, a left-button release or the last frame. That
+startup prompt covers an unfilled driver list with `Done!` focused. The
 320x168-to-640x480 presentation is native behavior. `NativeRaceWindow` is entered and
 returned from by a function call in the same process; it is not a child process.
 

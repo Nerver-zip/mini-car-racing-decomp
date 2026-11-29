@@ -297,10 +297,11 @@ bool AsphaltDuellSaveFile::delete_driver(std::size_t slot) noexcept {
     };
     std::copy(at(record_start(slot + 1U)), at(record_start(count)),
               at(record_start(slot)));
+    // The vacated record is zeroed completely, emblem byte included
+    // (FUN_00440200/00440230); only the default buffer holds 0xff there.
     const auto last = record_start(count - 1U);
     std::fill(at(last), at(last + asphalt_duell_profile_record_size),
               std::byte{0});
-    bytes_[last + record_emblem_offset] = std::byte{0xff};
     if (selected) {
         if (*selected == slot)
             select_driver(std::nullopt);

@@ -183,6 +183,8 @@ void driver_list(Canvas& canvas, const FrontendComposeAssets& assets,
     const std::uint16_t highlight = focused ? 0xf800U : 0xa000U;
     constexpr std::uint16_t separator = 0x4208U;
     const int top = area.y + 5;
+    // The startup first-run prompt covers an unfilled list (observed).
+    if (state.startup_driver_prompt) return;
     if (selected >= 0 && selected < 8)
         canvas.fill({area.x + 5, top + row_height * selected, area.width - 10,
                      row_height},
@@ -278,7 +280,13 @@ void compose_controls(Canvas& canvas, const FrontendComposeAssets& assets,
         case 0xe0U: key = "LCTRL"; break;
         case 0xe1U: key = "LSHIFT"; break;
         case 0x39U: key = "CAPS"; break;
-        default: key = "SCANCODE " + std::to_string(code); break;
+        default:
+            // SDL scancodes 4..29 are A..Z; the original shows the letter
+            // (observed for A, D, E, F, R and W). Other names are open.
+            key = code >= 4U && code <= 29U
+                      ? std::string(1U, static_cast<char>('A' + (code - 4U)))
+                      : "SCANCODE " + std::to_string(code);
+            break;
         }
         canvas.label(font, key, fields[i]);
     }

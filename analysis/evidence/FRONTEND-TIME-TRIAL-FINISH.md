@@ -86,6 +86,19 @@ xvfb-run -a -s "-screen 0 640x480x24" python3 \
   analysis/qa_harness/scenarios/frontend-time-trial-finish.json
 ```
 
+## Consecutive sessions (native only)
+
+Scenario `frontend-time-trial-cycles` runs nine races in one process: course 0
+twice (Escape, `Cancel race`), course 5, course 0 to the finish, course 5,
+course 0, course 10, course 0. Each returns to the course selector with the
+same course and car. The saved file holds a record for course 0 only. Race
+frames at ticks 30 and 480 are byte-identical between the two first course 0
+sessions, between the two course 5 sessions, and between the two course 0
+sessions after the record. The course 0 frames before and after the record
+differ only in 395 pixels of the best-time digits (box 534,20..594,39). This
+shows no leakage in what those frames draw; it is not a comparison with the
+original, does not cover audio, and finishes only course 0.
+
 ## Not established
 
 Dialog sounds, behaviour of Escape and Enter inside these boxes, record

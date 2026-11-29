@@ -371,3 +371,19 @@ Initialization/conversion instructions:
 `ev_595ebd5d65563a3a0d5971b56c719034cea77f57bd70a904b09d794b4c716cdc`,
 `ev_f26b3adff748177e10777cbebf4fd7ac2f24c6414c443d53b753997da0777ca7`,
 and `ev_5c25ee5a70f5c87f1051e7b356204598451df5ec5e9d10eb36c251409a1881e1`.
+
+## Empty-profile arrival, pixel comparison
+
+**Observed** 2026-11-29, headless Wine run `20261129T170804Z-107082`, profile
+absent, intro ended by a Win32 `SendInput` Space (XTEST Escape and Return sent
+earlier in the same run did not end it). The prompt appears over a Drivers
+panel whose list box is **empty** (no `<Empty>` rows) and whose `Done!` button
+is drawn focused. The prompt reached by deleting the last driver differs: it
+shows the rows and keeps `Delete` focused.
+
+Native drew the rows and no focus; both are corrected
+(`begin_first_run`, `startup_driver_prompt`). Parity row
+`first_run_after_intro` now differs in 169 RGB565 pixels, all at the pointer
+(the list, buttons and box regions are exact). The prompt after a natural
+intro end with an empty profile was not captured: two attempts still showed
+the intro when their time bound ended.

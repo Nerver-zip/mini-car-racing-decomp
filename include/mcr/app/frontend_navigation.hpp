@@ -481,9 +481,10 @@ struct FrontendNavigationState {
     std::uint8_t selected_course{};
     // Track of the Fun-mode selector, 0..10; each new session starts at 0.
     std::uint8_t selected_fun_track{};
-    // Random draws use the C runtime generator; the platform seeds it. The
-    // original's seed and sequence are unverified.
-    std::uint32_t course_random_state{1U};
+    // Random draws use the C runtime generator, which the original never
+    // seeds. Its other callers (race code) are not modelled, so the sequence
+    // matches only until the original runs one of them.
+    std::uint32_t course_random_state{0U};
     // Incremented whenever the original restarts the course preview.
     std::uint32_t course_preview_restarts{};
     CarGraphicsQuality car_graphics_quality{CarGraphicsQuality::good};
@@ -504,6 +505,9 @@ struct FrontendNavigationState {
         default_driver_binding_sets()};
     std::uint8_t binding_capture_index{0xffU};
     bool pending_new_driver{};
+    // The first-run prompt reached from startup, before the Drivers list is
+    // filled; `OK` ends it.
+    bool startup_driver_prompt{};
     std::uint8_t deleted_driver_slot{};
     // Per-course Time Trial records; ticks <= 0 means no record yet.
     std::array<std::int32_t, 35U> course_record_ticks{};
@@ -533,6 +537,9 @@ struct FrontendTransitionResult {
 // Driver record of the player at the selector, game menu or configuration.
 [[nodiscard]] std::uint8_t frontend_active_driver_slot(
     const FrontendNavigationState& state) noexcept;
+// Startup with no driver: the first-run prompt over an unfilled Drivers panel.
+void begin_first_run(FrontendNavigationState& state);
+
 // Records in use: the leading named ones.
 [[nodiscard]] std::size_t frontend_driver_count(
     const FrontendNavigationState& state) noexcept;

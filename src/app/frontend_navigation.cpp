@@ -344,6 +344,13 @@ std::uint8_t frontend_active_driver_slot(
     return frontend_player_slot(state, state.local_turn);
 }
 
+void begin_first_run(FrontendNavigationState& state) {
+    state.screen = FrontendScreen::first_run_driver_prompt;
+    state.pending_new_driver = true;
+    state.startup_driver_prompt = true;
+    state.edited_driver_name = "Player";
+}
+
 std::size_t frontend_driver_count(
     const FrontendNavigationState& state) noexcept {
     std::size_t count = 0U;
@@ -1467,6 +1474,7 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::first_run_driver_prompt:
         if (action == FrontendAction::confirm_first_run_driver_prompt) {
+            state.startup_driver_prompt = false;
             state.screen = FrontendScreen::first_run_name_editor;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);

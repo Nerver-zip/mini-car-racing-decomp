@@ -104,7 +104,8 @@ opened or changed the screen.
 
 ## Unverified
 
-- RNG seeding and sequence, so which courses Random yields in a given session.
+- The generator state after races or other `rand` callers (seed and the first
+  draws are established below).
 - Modes 7, 8 and 9 (11-entry list, no league) are the Fun games; see
   [local players](FRONTEND-LOCAL-PLAYERS.md). Which value is which game is not
   established.
@@ -128,7 +129,7 @@ opened or changed the screen.
   draw stage (`% 5`) first, then league (`% 7`), and always restart the preview.
 
 **Subsequent native change:** Random now draws stage then league with the C
-runtime generator (seeded from the clock; the original seed is **unverified**),
+runtime generator (at first seeded from the clock; see the seed section below),
 and the preview restarts on Random and on the league buttons even when the
 course does not change.
 
@@ -154,3 +155,20 @@ consecutive frame, and not the other six car rows as sequences.
 build/dev/mcr_frontend_preview_states course extracted/asphalt-duell/datfile.dat OUT.565
 python3 analysis/scripts/mcr_frontend_sequence.py --course-states OUT.565 FRAMES...
 ```
+
+## Time Trial course sweep and generator seed
+
+**Observed** 2026-11-29, headless Wine, runs `20261129T171119Z-114397` and
+`20261129T172711Z-153780` (English, Time Trial).
+
+- `<<` and `>>` select the **first** course of the adjacent league (native
+  already did this).
+- `rand` at `0x44fcb0` is `s = s * 214013 + 2531011` on the word at
+  `0x470c4c`; only that routine reads or writes the word and it lies in
+  zero-initialised memory, so the generator is never seeded (**static**).
+  Seed 0 with stage then league gives courses 28, 8, 10, 5, 5, 13, 7, 17,
+  which is exactly the eight presses of the earlier run; four presses of the
+  new run gave the first four. Native now starts at 0 instead of the clock
+  (navigation test). Sixteen other call sites of `rand` exist, in race and
+  other code that native does not share, so the sequences part once the
+  original runs one of them.

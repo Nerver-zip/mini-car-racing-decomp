@@ -9876,6 +9876,552 @@
     ]
    },
    "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "first_run_after_intro",
+   "screen": "first_run_driver_prompt",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T170804Z-107082/sp_b.png",
+    "sha256": "32605681117d5569218facf55f2539e045a8d72531894606e7c0f4dbedcf0083",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-profile-first-run",
+    "capture": "first_run_prompt"
+   },
+   "regions": {
+    "list": [
+     7,
+     110,
+     160,
+     185
+    ],
+    "buttons": [
+     7,
+     300,
+     170,
+     130
+    ],
+    "dialog": [
+     136,
+     136,
+     370,
+     206
+    ]
+   },
+   "notes": "empty profile, intro ended by Win32 SendInput Space; native frame leaves the pointer out"
+  },
+  {
+   "id": "profile_loaded_drivers",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/loaded_drivers.png",
+    "sha256": "0841c5d14b05caeb5e60b7f6c0528c597329244f3fcebcf99c5b0fc263219f32",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-profile-write",
+    "capture": "loaded_drivers"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "original loading the native-written profile; native frame leaves the pointer out"
+  },
+  {
+   "id": "profile_loaded_config_alpha",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/loaded_config_alpha.png",
+    "sha256": "5d4900e5dea9aa261bfd34ef11f9f19f8999953c6c19bb945753dbd6dad95690",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-profile-write",
+    "capture": "loaded_config_alpha"
+   },
+   "regions": {
+    "dialog": [
+     8,
+     72,
+     605,
+     370
+    ]
+   },
+   "notes": "original loading the native-written profile; native frame leaves the pointer out"
+  },
+  {
+   "id": "profile_loaded_config_charlie",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/loaded_config_charlie.png",
+    "sha256": "e6737d9812aee0e748d68db962a343621a45de863cbb9e09015d5313e78b2011",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-profile-write",
+    "capture": "loaded_config_charlie"
+   },
+   "regions": {
+    "dialog": [
+     8,
+     72,
+     605,
+     370
+    ]
+   },
+   "notes": "original loading the native-written profile; native frame leaves the pointer out"
+  },
+  {
+   "id": "profile_loaded_options",
+   "screen": "options",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/loaded_options.png",
+    "sha256": "afc80f75e23e27d966904bfe5f908431bc170c36bcc3c7fa3a81bbb13fa132bb",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-profile-write",
+    "capture": "loaded_options"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     200,
+     390
+    ]
+   },
+   "notes": "original loading the native-written profile; native frame leaves the pointer out"
+  },
+  {
+   "id": "profile_loaded_picker",
+   "screen": "driver_picker",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/loaded_picker.png",
+    "sha256": "4e79bac74e3b4a64eb5e1a0939f794b0b35912a57d02afdc1ca4d34eaa5145d5",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-profile-write",
+    "capture": "loaded_picker"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     200,
+     390
+    ]
+   },
+   "notes": "original loading the native-written profile; native frame leaves the pointer out"
+  },
+  {
+   "id": "profile_loaded_setup",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/loaded_setup.png",
+    "sha256": "6dac5fe3d7c40e10cc44f05e3a3626fee29b16b26560417f6cb30848ba02cb3b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-profile-write",
+    "capture": "loaded_setup"
+   },
+   "regions": {
+    "driver": [
+     40,
+     140,
+     240,
+     60
+    ],
+    "buttons": [
+     0,
+     395,
+     640,
+     85
+    ]
+   },
+   "notes": "original loading the native-written profile; native frame leaves the pointer out"
+  },
+  {
+   "id": "profile_loaded_course",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/loaded_course.png",
+    "sha256": "7e987242db816c5a83390d243d96c69c49790be5159b4e49793396838d289060",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-profile-write",
+    "capture": "loaded_course"
+   },
+   "regions": {
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ]
+   },
+   "notes": "original loading the native-written profile; native frame leaves the pointer out; preview phase differs"
+  },
+  {
+   "id": "course_c01",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/c01.png",
+    "sha256": "fe4d59260fb1d04170594696569743df8afc74729f67d60f0ede2bb03ef724b8",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-course-leagues",
+    "capture": "c01"
+   },
+   "regions": {
+    "caption": [
+     354,
+     60,
+     256,
+     22
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ],
+    "buttons": [
+     354,
+     220,
+     265,
+     65
+    ]
+   },
+   "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
+  },
+  {
+   "id": "course_c05",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/c09.png",
+    "sha256": "c02e3bbb20ea16aa01a9d3b2bb9e868d0911739927587c5b7034aea7e68c68a2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-course-leagues",
+    "capture": "c05"
+   },
+   "regions": {
+    "caption": [
+     354,
+     60,
+     256,
+     22
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ],
+    "buttons": [
+     354,
+     220,
+     265,
+     65
+    ]
+   },
+   "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
+  },
+  {
+   "id": "course_c12",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/c12.png",
+    "sha256": "84ccaa5540a3b1615c2a6d828b2e8853a63f0cbace818d870a5457132ff7798f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-course-leagues",
+    "capture": "c12"
+   },
+   "regions": {
+    "caption": [
+     354,
+     60,
+     256,
+     22
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ],
+    "buttons": [
+     354,
+     220,
+     265,
+     65
+    ]
+   },
+   "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
+  },
+  {
+   "id": "course_c20",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/c20.png",
+    "sha256": "55400d6998765acb80526b3e60d30d3877007db3e7e5def6bbb3d9ea2ea936e4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-course-leagues",
+    "capture": "c20"
+   },
+   "regions": {
+    "caption": [
+     354,
+     60,
+     256,
+     22
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ],
+    "buttons": [
+     354,
+     220,
+     265,
+     65
+    ]
+   },
+   "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
+  },
+  {
+   "id": "course_c31",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T171119Z-114397/c31.png",
+    "sha256": "f54bbc7804c9082bdb6e09332d4cf5e397914e117562cf22231dbe1aece51bf4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-course-leagues",
+    "capture": "c31"
+   },
+   "regions": {
+    "caption": [
+     354,
+     60,
+     256,
+     22
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ],
+    "buttons": [
+     354,
+     220,
+     265,
+     65
+    ]
+   },
+   "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
+  },
+  {
+   "id": "course_c06",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T172711Z-153780/c06.png",
+    "sha256": "89b2c44769c81c81387857352f4e8b2862efe0001c9e16cc947f2351463d61e1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-course-leagues",
+    "capture": "c06"
+   },
+   "regions": {
+    "caption": [
+     354,
+     60,
+     256,
+     22
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ],
+    "buttons": [
+     354,
+     220,
+     265,
+     65
+    ]
+   },
+   "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
+  },
+  {
+   "id": "course_c16",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T172711Z-153780/c16.png",
+    "sha256": "b71e7037fd3028bee33f23a179acc3aadc15a24f0d569d8fddff9ada5b292e78",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-course-leagues",
+    "capture": "c16"
+   },
+   "regions": {
+    "caption": [
+     354,
+     60,
+     256,
+     22
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ],
+    "buttons": [
+     354,
+     220,
+     265,
+     65
+    ]
+   },
+   "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
+  },
+  {
+   "id": "course_c26",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T172711Z-153780/c26.png",
+    "sha256": "27ac46c7a7b4ee919f205c4b8c3e10f0a38168b3b4d73dff187fd170f90b42bc",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-course-leagues",
+    "capture": "c26"
+   },
+   "regions": {
+    "caption": [
+     354,
+     60,
+     256,
+     22
+    ],
+    "records": [
+     10,
+     105,
+     260,
+     50
+    ],
+    "buttons": [
+     354,
+     220,
+     265,
+     65
+    ]
+   },
+   "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
   }
  ]
 }

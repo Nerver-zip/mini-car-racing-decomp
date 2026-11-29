@@ -56,7 +56,9 @@ ignored local prefix profile
 
 Adding a driver takes the first empty record (`FUN_004402b0`) and the file is
 rewritten when the record is saved (`0x440350`). Deleting zeroes the record and
-moves later records down (`0x440200`, `0x440230`).
+moves later records down (`0x440200`, `0x440230`). The vacated record is zero in
+every byte, `+0x7d` included, while a never-used record keeps `0xff` there
+(**static** and **observed**, see below).
 
 ## Saved championship
 
@@ -171,6 +173,29 @@ The resulting profile (SHA-256
 contains ASCII `PlayerX` at the same record offset `0x614`. The name therefore
 occupies that record's beginning for at least this seven-byte example; the
 record's remaining layout is unresolved.
+
+## Native-written file loaded by the original
+
+**Observed** 2026-11-29, headless Wine, pinned EXE/DAT. The native frontend
+(scenario `frontend-profile-write`) started without a file, created `alpha`,
+`bravo` and `charlie`, rebound three keys of `alpha` and three of `charlie`,
+deleted `bravo`, set Excellent graphics, the shadow box and volume 0, chose an
+emblem for `charlie` and set a course 0 record (SHA-256 of the file
+`d3510728cf53e662da2e48f5f428d55118b40fef6e40fb5b8cdcb9cdb2767a58`).
+
+- The original showed both drivers with `charlie` selected, the rebound keys,
+  the three options, the emblem and the record `charlie` `00:26:91`.
+- After the setup, vehicle and course screens the original had rewritten the
+  file (modification time changed) with **no differing byte**.
+- Deleting `alpha` in the original then left a record area equal to moving
+  `charlie` down and zeroing the vacated record. Header byte `+0xb` stayed `1`,
+  now an empty record; native stores `0` in that case (it falls back to the
+  first driver). This is a deliberate remaining byte difference.
+- One native error was corrected: native had written `0xff` at `+0x7d` of the
+  vacated record.
+
+The previous prefix profile was restored afterwards. The saved championship is
+not covered, because native never writes one.
 
 ## Native implementation
 

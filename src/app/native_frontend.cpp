@@ -33,7 +33,6 @@
 #include <filesystem>
 #include <fstream>
 #include <cstdlib>
-#include <ctime>
 #include <iostream>
 #include <iterator>
 #include <map>
@@ -1565,8 +1564,6 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     }
 
     FrontendNavigationState state;
-    state.course_random_state =
-        static_cast<std::uint32_t>(std::time(nullptr));
     formats::AsphaltDuellSaveFile save =
         formats::AsphaltDuellSaveFile::defaults(0U);
     std::optional<formats::AsphaltDuellSaveFile::Bytes> saved_bytes;
@@ -1584,11 +1581,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 std::filesystem::copy_options::overwrite_existing);
         }
         load_frontend_profile(save, state);
-        if (save.driver_count() == 0U) {
-            state.screen = FrontendScreen::first_run_driver_prompt;
-            state.pending_new_driver = true;
-            state.edited_driver_name = "Player";
-        }
+        if (save.driver_count() == 0U) begin_first_run(state);
     }
     if (const char* diagnostic = std::getenv("MCR_FRONTEND_POST_RACE"))
         apply_post_race_diagnostic(diagnostic, state);
@@ -1855,6 +1848,14 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                       FrontendScreen::driver_delete_confirmation);
                 // A box keeps the focus of the screen it was opened over.
                 if (is_modal(state) && !was_modal) underlying_focus = focused;
+                // Startup shows the prompt over a Drivers panel that still
+                // has its initial focus on "Done!" (observed).
+                if (state.startup_driver_prompt) {
+                    const auto under = controls_for(underlying_state(state));
+                    for (std::size_t i = 0U; i < under.size(); ++i)
+                        if (under[i].label == "Done!")
+                            underlying_focus = static_cast<int>(i);
+                }
                 const auto controls = controls_for(state);
                 focused = default_focus(state, controls);
                 // Closing "Not enough money!", or "No" over the car selector,

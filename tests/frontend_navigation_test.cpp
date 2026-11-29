@@ -684,6 +684,30 @@ void test_driver_create_bind_and_first_run_recovery() {
     CHECK(first_run.driver_names[0] == "NewPlayer");
 }
 
+// The original never seeds its generator (zero-initialised word 0x470c4c);
+// these are the courses eight Random presses gave in a headless run.
+void test_course_random_follows_unseeded_original() {
+    FrontendNavigationState state;
+    state.screen = FrontendScreen::course_selector;
+    for (const unsigned course : {28U, 8U, 10U, 5U, 5U, 13U, 7U, 17U}) {
+        (void)mcr::app::apply_frontend_action(state,
+                                              FrontendAction::course_random);
+        CHECK(state.selected_course == course);
+    }
+}
+
+void test_startup_first_run() {
+    FrontendNavigationState state;
+    mcr::app::begin_first_run(state);
+    CHECK(state.screen == FrontendScreen::first_run_driver_prompt);
+    CHECK(state.startup_driver_prompt && state.pending_new_driver);
+    CHECK(state.edited_driver_name == "Player");
+    (void)mcr::app::apply_frontend_action(
+        state, FrontendAction::confirm_first_run_driver_prompt);
+    CHECK(state.screen == FrontendScreen::first_run_name_editor);
+    CHECK(!state.startup_driver_prompt);
+}
+
 void test_driver_selection_and_first_run_recovery() {
     FrontendNavigationState state;
     (void)mcr::app::apply_frontend_action(state,
@@ -1355,6 +1379,8 @@ int main() {
     test_saved_championship_routes();
     test_course_selector_controls_and_resource_bounds();
     test_driver_selection_and_first_run_recovery();
+    test_startup_first_run();
+    test_course_random_follows_unseeded_original();
     {
         FrontendNavigationState state;
         state.screen = FrontendScreen::time_trial_race;

@@ -1,7 +1,9 @@
 #include "mcr/formats/asphalt_duell_profile.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -137,6 +139,14 @@ bool save_file_checks() {
     ok &= check(file.delete_driver(0U) && file.driver_count() == 2U);
     ok &= check(file.driver_name(0U) == "B" && file.driver_name(1U) == "C");
     ok &= check(file.selected_driver() == 1U);
+    // The vacated record is all zero, unlike the 0xff emblem of a record the
+    // default buffer never used.
+    const auto vacated = std::span{file.bytes()}.subspan(
+        0x330U + 2U * 0x2e4U, 0x2e4U);
+    ok &= check(std::all_of(vacated.begin(), vacated.end(), [](std::byte value) {
+        return value == std::byte{0};
+    }));
+    ok &= check(file.bytes()[0x330U + 3U * 0x2e4U + 0x7dU] == std::byte{0xff});
     ok &= check(file.delete_driver(1U) && !file.selected_driver());
 
     ok &= check(file.record_course_time(34U, 500, "B"));

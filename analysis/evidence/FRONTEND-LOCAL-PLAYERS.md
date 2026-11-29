@@ -172,7 +172,9 @@ and the game pointer.
 
 ## Inferred, unverified or not implemented
 
-- Fun tracks: the `Random` seed and sequence, the track kept after a race, the
+- Fun tracks: the `Random` draws after other generator callers (the
+  [unseeded generator](FRONTEND-PREVIEW-TIMING.md#time-trial-course-sweep-and-generator-seed)
+  is established), the track kept after a race, the
   network selector, keyboard input and the absence of a preview restart on a
   clamped `<`/`>` (static only) are **unverified**. Native keeps showing the
   notice for a network Fun game.
