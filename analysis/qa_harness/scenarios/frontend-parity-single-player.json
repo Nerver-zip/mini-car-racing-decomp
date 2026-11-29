@@ -28,6 +28,13 @@
       "x": 80,
       "y": 153,
       "expect": "driver_picker",
+      "capture": "nav_empty_row_selected"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 398,
+      "expect": "driver_picker",
       "capture": "driver_picker_empty_row"
     },
     {

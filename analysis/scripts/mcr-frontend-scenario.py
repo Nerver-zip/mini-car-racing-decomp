@@ -192,6 +192,9 @@ def main():
                     elif step["action"] == "move":
                         smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
                                          "--move-only", environment=env)
+                    elif step["action"] in ("press", "release"):
+                        smoke.send_input(smoke.CLICK_HELPER, str(step["x"]), str(step["y"]),
+                                         f"--{step['action']}-only", environment=env)
                     elif step["action"] != "wait":
                         raise RuntimeError("unsupported scenario action: " + step["action"])
                     time.sleep(step.get("sleep", 0))

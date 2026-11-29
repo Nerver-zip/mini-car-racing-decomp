@@ -115,7 +115,7 @@ void draw_widget(Canvas& canvas, const FrontendComposeAssets& assets,
     case FrontendWidgetKind::button:
     case FrontendWidgetKind::radio:
         canvas.button(assets.widgets, font, widget.label, rect.x, rect.y,
-                      rect.width, widget.focused);
+                      rect.width, widget.focused, widget.pressed);
         if (!widget.enabled) canvas.plate(face);
         if (widget.kind == FrontendWidgetKind::radio)
             check_indicator(canvas, assets, rect.x + 6, rect.y + 6,

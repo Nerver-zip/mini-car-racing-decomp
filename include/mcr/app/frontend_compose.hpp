@@ -88,6 +88,8 @@ struct FrontendWidget {
     bool selected{};
     // Set for the Versus/Fun sliders; the Options volume slider has none.
     std::optional<FrontendSlider> option_slider{};
+    // Left button held on the control with the pointer over it.
+    bool pressed{};
 };
 
 // Composes a non-modal screen. Modal states are composed by composing the

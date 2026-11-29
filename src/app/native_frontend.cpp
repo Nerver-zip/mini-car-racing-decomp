@@ -108,6 +108,25 @@ struct UiControl {
            control.action <= FrontendAction::cycle_emblem_4;
 }
 
+// Push controls fire when the left button is released over the control it was
+// pressed on (RVA 0x277c0, 0x27906; observed on the main menu). Lists,
+// sliders, fields and hit areas keep acting on the press.
+[[nodiscard]] bool frontend_activates_on_release(
+    const UiControl& control) noexcept {
+    switch (control.kind) {
+    case FrontendWidgetKind::button:
+    case FrontendWidgetKind::radio:
+    case FrontendWidgetKind::arrow:
+    case FrontendWidgetKind::special:
+    case FrontendWidgetKind::special_small:
+    case FrontendWidgetKind::tab:
+        return !control.slider &&
+               control.action != FrontendAction::options_volume_set;
+    default:
+        return false;
+    }
+}
+
 // A message box over a screen that stays the same screen.
 [[nodiscard]] bool box_open(const FrontendNavigationState& state) noexcept {
     return state.funds_dialog_open ||
@@ -717,7 +736,8 @@ load_main_menu_image(const std::filesystem::path& path) {
     return -1;
 }
 
-// Driver list rows are selected without taking the focus from Ok/Done.
+// Pointer motion over driver list rows leaves the focus on Ok/Done; a button
+// press on a row gives the list the focus (observed).
 [[nodiscard]] bool is_list_row(const FrontendNavigationState& state,
                                const UiControl& control) noexcept {
     return (control.kind == FrontendWidgetKind::hidden ||
@@ -1096,7 +1116,8 @@ void apply_network_panel_diagnostic(const std::string& spec,
 
 // All DAT art composed frontend screens borrow.
 struct FrontendArt {
-    std::vector<std::uint16_t> button, button_focused, list_frame, window,
+    std::vector<std::uint16_t> button, button_pressed, button_focused,
+        list_frame, window,
         text_field, slider_track, slider_thumb, checkbox, combo_arrow, special,
         special_selected, tab, tab_selected, garage_slot,
         swap_icon;
@@ -1107,6 +1128,7 @@ struct FrontendArt {
 
     explicit FrontendArt(const std::filesystem::path& dat)
         : button(load_rgb24_art(dat, 111U, 112U, 23U)),
+          button_pressed(load_rgb24_art(dat, 112U, 112U, 23U)),
           button_focused(load_rgb24_art(dat, 113U, 112U, 23U)),
           list_frame(load_rgb24_art(dat, 114U, 200U, 20U)),
           window(load_rgb24_art(dat, 110U, 604U, 42U)),
@@ -1148,7 +1170,7 @@ struct FrontendArt {
 
     [[nodiscard]] FrontendComposeAssets assets() const {
         FrontendComposeAssets result;
-        result.widgets = {button, button_focused, list_frame};
+        result.widgets = {button, button_focused, list_frame, button_pressed};
         result.window = window;
         result.text_field = text_field;
         result.slider_track = slider_track;
@@ -1179,7 +1201,7 @@ struct FrontendArt {
 
 [[nodiscard]] std::vector<FrontendWidget> widgets_for(
     const FrontendNavigationState& state,
-    const std::vector<UiControl>& controls, int focused) {
+    const std::vector<UiControl>& controls, int focused, int pressed = -1) {
     std::vector<FrontendWidget> widgets;
     for (std::size_t i = 0U; i < controls.size(); ++i) {
         const auto& control = controls[i];
@@ -1192,7 +1214,8 @@ struct FrontendArt {
                            static_cast<int>(i) == focused,
                            control.enabled,
                            control_is_selected(state, control),
-                           control.slider});
+                           control.slider,
+                           static_cast<int>(i) == pressed});
     }
     return widgets;
 }
@@ -1630,6 +1653,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         std::map<FrontendScreen, int> parent_focus;
         // Control Enter went down on; it is activated on release.
         int enter_pressed = -1;
+        // Push control holding the left button; it activates on release.
+        int mouse_pressed = -1;
+        bool mouse_over_pressed = false;
         // Game-menu button that opened the current child screen; the original
         // keeps it focused on return.
         std::optional<FrontendAction> menu_focus;
@@ -1817,6 +1843,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             const std::pair view{state.screen, box_open(state)};
             if (last_view != view) {
                 enter_pressed = -1;
+                mouse_pressed = -1;
                 state.combo_highlight.reset();
                 if (last_view && last_view->first != state.screen &&
                     (last_view->first == FrontendScreen::main_menu ||
@@ -1988,7 +2015,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 const auto under_controls = controls_for(visible);
                 const auto widgets = widgets_for(
                     visible, under_controls,
-                    is_modal(state) ? underlying_focus : focused);
+                    is_modal(state) ? underlying_focus : focused,
+                    !is_modal(state) && mouse_over_pressed ? mouse_pressed : -1);
                 compose_frontend_screen(canvas, assets, visible, widgets);
             }
             if (is_modal(state)) {
@@ -2355,7 +2383,18 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                             redraw = true;
                     }
                 }
-                for (std::size_t i = 0; i < controls.size(); ++i) {
+                if (mouse_pressed >= 0 &&
+                    static_cast<std::size_t>(mouse_pressed) < controls.size()) {
+                    const SDL_FPoint point{event.motion.x, event.motion.y};
+                    const bool over = SDL_PointInRectFloat(
+                        &point,
+                        &controls[static_cast<std::size_t>(mouse_pressed)].bounds);
+                    if (over != mouse_over_pressed) redraw = true;
+                    mouse_over_pressed = over;
+                }
+                // A held button keeps the focus where it was pressed.
+                for (std::size_t i = 0; mouse_pressed < 0 && i < controls.size();
+                     ++i) {
                     const auto& control = controls[i];
                     if (!control.enabled || event.motion.x < control.bounds.x ||
                         event.motion.y < control.bounds.y ||
@@ -2402,14 +2441,27 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         event.button.y >= control.bounds.y + control.bounds.h) {
                         continue;
                     }
-                    if (!is_list_row(state, control)) {
-                        focused = static_cast<int>(i);
+                    focused = static_cast<int>(i);
+                    if (is_list_row(state, control)) {
+                        // The list is one control; its first row stands for it.
+                        const auto list = std::find_if(
+                            controls.begin(), controls.end(),
+                            [](const UiControl& candidate) {
+                                return candidate.kind ==
+                                       FrontendWidgetKind::list;
+                            });
+                        focused = static_cast<int>(list - controls.begin());
                     }
                     if (control.action == FrontendAction::options_volume_set) {
                         volume_dragging = true;
                     }
                     if (control.slider) dragged_slider = control;
-                    activate_control(control, event.button.x);
+                    if (frontend_activates_on_release(control)) {
+                        mouse_pressed = static_cast<int>(i);
+                        mouse_over_pressed = true;
+                    } else {
+                        activate_control(control, event.button.x);
+                    }
                     redraw = true;
                     break;
                 }
@@ -2449,6 +2501,21 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 }
                 volume_dragging = false;
                 dragged_slider.reset();
+                if (const int released = std::exchange(mouse_pressed, -1);
+                    released >= 0) {
+                    (void)SDL_ConvertEventToRenderCoordinates(renderer, &event);
+                    const auto controls = controls_for(state);
+                    const SDL_FPoint point{event.button.x, event.button.y};
+                    redraw = true;
+                    if (static_cast<std::size_t>(released) < controls.size() &&
+                        SDL_PointInRectFloat(
+                            &point,
+                            &controls[static_cast<std::size_t>(released)].bounds)) {
+                        const auto control =
+                            controls[static_cast<std::size_t>(released)];
+                        activate_control(control, event.button.x);
+                    }
+                }
             }
             // Pointer motion never changes the screen, so its frames may wait
             // for the next refresh; every other change is drawn at once.

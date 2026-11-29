@@ -82,6 +82,17 @@ differs.
 - Parity rows `emblem_*`; scenarios `frontend-parity-emblem` and
   `frontend-emblem-race`.
 
+## Paint comparison
+
+Run `20261129T151929Z-4172993` cycled the emblem through all thirteen values on Single Player setup
+and captured the Time Trial car selector: Micro with value 9, and models 1 and
+2 with each of the other twelve values (25 captures). Scenario
+`frontend-parity-paints`, rows `paint_*`: with the angle fitted per capture over
+360 integer angles, every full frame differs only inside the pointer sprite.
+Together with the paint 8 captures of the eight models and one paint 11
+capture, all thirteen values are compared, but not every model with every
+value (104 combinations).
+
 ## Unverified or not implemented
 
 - Players 5 to 8 (network only) are not modelled.

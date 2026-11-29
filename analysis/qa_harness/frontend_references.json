@@ -8345,6 +8345,1537 @@
      100
     ]
    }
+  },
+  {
+   "id": "multi_drivers_b0",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/b0.png",
+    "sha256": "0ea486b4d4b29eee041bda896f596edd4c22e13812c590d0e9e899144081976b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "b0"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_b1",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/b1.png",
+    "sha256": "1263c9fd9874fb6af2a446a3f2aa3d2790e6cd6d10e5340c7ff48d8e81532edd",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "b1"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_b2",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/b2.png",
+    "sha256": "05bd7d9a75a7c272edfebe7b27c77f2219a98a68d2ee9294a600c56edf5aad14",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "b2"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_b3",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/b3.png",
+    "sha256": "160e1b70c3cfc852861f225798f9f09abcab4b336d476f2179056d439f65cc44",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "b3"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_b5",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/b5.png",
+    "sha256": "8e2909f170a257ecc754d09e912afe65828853b145858b7423883f4d2bade090",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "b5"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_b6",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/b6.png",
+    "sha256": "3042af34c7b9d2e4b7ee25c9545d9aadb51f98c08f9a9b1128a2d639f4ed438c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "b6"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_c0",
+   "screen": "driver_delete_confirmation",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/c0.png",
+    "sha256": "bc8778028e3c222530db4eb6cb2d5e62ff31c77be6195ae2f1f1a33159e3cc26",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "c0"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_c1",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/c1.png",
+    "sha256": "bd83a73d3d5a6f93de04a315399d87f311e575e6bf7c7911d243bc7e34d06548",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "c1"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_c2",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/c2.png",
+    "sha256": "46af6951edf9d4d1b2ed8daa980e4d600022da08ba4b17ee6cd49c6ef38cc45f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "c2"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_d0",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/d0.png",
+    "sha256": "44281be7831ba070de0cc641762bd82462c692ea37932f4b310b71a5e58aa622",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "d0"
+   },
+   "regions": {},
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_drivers_d1",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/d1.png",
+    "sha256": "eb1788a32acd6d0c4385c24e3d56299ead2cf8641df49dce50456cca7035f9c3",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-multi-drivers",
+    "capture": "d1"
+   },
+   "regions": {
+    "panel": [
+     0,
+     72,
+     190,
+     390
+    ]
+   },
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_picker_e0",
+   "screen": "driver_picker",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/e0.png",
+    "sha256": "3d2509f0e03c6fcd4295c3fd0367f66e9767d25180002a86d930e145e9d5abe9",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-money-box",
+    "capture": "e0"
+   },
+   "regions": {},
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_picker_e1",
+   "screen": "driver_picker",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/e1.png",
+    "sha256": "6edf0658ff6c1a5d9caef25224d530f1392537a5aa0c220d70b9fea151dabde7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-money-box",
+    "capture": "e1"
+   },
+   "regions": {},
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_picker_e2",
+   "screen": "single_player_setup",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/e2.png",
+    "sha256": "0748824fe42affd13e66bc8ebafa84710f65a21653bc04ba52b0d3c6adc7967a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-money-box",
+    "capture": "e2"
+   },
+   "regions": {},
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "multi_picker_e3",
+   "screen": "championship_options",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/e3.png",
+    "sha256": "aae45702ef9861ef728b23b29723a8d974be26fefb0d977da33a851d59f54fd3",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-money-box",
+    "capture": "e3"
+   },
+   "regions": {},
+   "notes": "native frame leaves the pointer out"
+  },
+  {
+   "id": "money_box",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T130448Z-4051009/f1.png",
+    "sha256": "5bc6f929938681c41b863e1d14b67b0c84da62aec8b1488d4da50e258fabc708",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-money-box",
+    "capture": "f1"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle 316 fitted to this frame; native frame leaves the pointer out"
+  },
+  {
+   "id": "main_state_main_idle",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/main_idle.png",
+    "sha256": "66b5d0d244df7764346d33ca2adf4e4a4cfb5516db2787e9f858fa6e2fb82574",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "main_idle"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_hover_single",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/hover_single.png",
+    "sha256": "02b6dd8309e27cb62a25626252e37894427df75e508e4b9292a03ab477c2ae4b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "hover_single"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_hover_multi",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/hover_multi.png",
+    "sha256": "db6d9af684f68b3a9ac082a4dce5b1b8cf33e047e54dc8bb354476b60096ee5a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "hover_multi"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_hover_drivers",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/hover_drivers.png",
+    "sha256": "a1f5a2bc20c76de6137998c3cdc9e686c7d6f89464dd5bd93c7161a829b1e5db",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "hover_drivers"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_hover_options",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/hover_options.png",
+    "sha256": "a41cfa4de19a41b408fc005d3cbbf8af9ca2dff5e4dc3f929e5e243cb29eb18a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "hover_options"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_hover_about",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/hover_about.png",
+    "sha256": "cd6c6d44cf199869ad0379f922115c4d66470fbd541eb9f8515e9c4b528898cf",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "hover_about"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_hover_quit",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/hover_quit.png",
+    "sha256": "7044c348cdff78fc9124913c4eacc3c38210a804889d3889cfae1cdfb0cbf8e1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "hover_quit"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_hover_off",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/hover_off.png",
+    "sha256": "b34f467565f0e5d44d470b9845e7bcd4264f05f23bb26de03a7ba9d253714c94",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "hover_off"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_press_drivers",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/press_drivers.png",
+    "sha256": "f97d6c1bb2636dea93cb3d539bd1d5564f63ed906d1cde06c43674967f4b9675",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "press_drivers"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_press_drivers_away",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/press_drivers_away.png",
+    "sha256": "d224f061272a644d877333815a27a13e76c6e5f7dfd95629763cc1a03084a4d2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "press_drivers_away"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_press_drivers_other",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/press_drivers_other.png",
+    "sha256": "63969be50357a6060299a6ed717d2aa82e745e3b98295a0215e06d8a7ec09bf7",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "press_drivers_other"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_after_release",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/after_release.png",
+    "sha256": "c857990dba8e0d52f9933781210382395038ff36071fd2fd5e2d9ed804059dc1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "after_release"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_press_quit",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/press_quit.png",
+    "sha256": "1ed9c23467534c5cf7640616b9efea59f1db713a6135a965187470df2b022fc6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "press_quit"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_after_release_quit",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/after_release_quit.png",
+    "sha256": "ff264c14fbf434c9a77d50edc2149835a93df156e2992425bc96a31d1aa38c5e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "after_release_quit"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_release_over_other",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/release_over_other.png",
+    "sha256": "63c8a1239c9f8cad19aacb02b6914c0608884d0ff2e368d86e42eef432c75ee4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "release_over_other"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_press_back",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/press_back.png",
+    "sha256": "8e69eb746664da396f50e4282fcd0439eb91f91c775c2c4290b59c94cb4b1c65",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "press_back"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "main_state_cross_done",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/cross_done.png",
+    "sha256": "cb682d491168a4a8b3922d7035f59b97413f5b6040cc54521c6fd6f7a6bc63ec",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-main-states",
+    "capture": "cross_done"
+   },
+   "regions": {
+    "buttons": [
+     7,
+     100,
+     150,
+     324
+    ]
+   },
+   "notes": "screen grab with a fixed pointer frame; only pointer pixels differ"
+  },
+  {
+   "id": "paint_sel09",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel09.png",
+    "sha256": "4a3d06b027e228c8aa6483ebb8e7ebf6501b06f7bf610ac00eaab350f6b5ff6b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel09"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel10a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel10a.png",
+    "sha256": "24c6fec237e35040353e03a2076f5882d4ec63f1c4b8677a81331b2db93b5f84",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel10a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel10b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel10b.png",
+    "sha256": "e39c0aafbecf4a0c4c8126bba96f4d73631ec1f9db2592aaf2d7aa89c38291bb",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel10b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel11a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel11a.png",
+    "sha256": "6347a691da88a17837a7d6885b82e99481b8fbfb85b75e5d871cf2674ed09b15",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel11a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel11b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel11b.png",
+    "sha256": "83d140fad1d6428c7dfe8c9c0978a02a92fe3c2bcac3e0abb171a0f5f52ed6ea",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel11b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel12a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel12a.png",
+    "sha256": "1d8879356baa23c490666979f06648820306ac49ec47c7d57b8b4d69028932f1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel12a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel12b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel12b.png",
+    "sha256": "a457c5f9fc91ce7934e7e1c4a1f9daab7ece00979d41b8a1b22281b96fe5e417",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel12b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel00a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel00a.png",
+    "sha256": "01fd66faf87daad93ae1ba4b81d316314b266b231452b524bf8fa246084585f6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel00a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel00b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel00b.png",
+    "sha256": "886302248b2b7323b918042452cd46536a84fb06d04fb38ba8031cfd7fed7214",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel00b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel01a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel01a.png",
+    "sha256": "f8390e2860279ad1ea622b0f21ac748967f8671a262bf8e54fe27ed630612bee",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel01a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel01b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel01b.png",
+    "sha256": "73c9dd24b6576b046f77e7e34a561fd717e24e0371bad1c45b83216b156a45be",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel01b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel02a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel02a.png",
+    "sha256": "44a7ca77339505e3bae056ad2dd5e7221f3d44c408a292b6db9629b16a61d2b1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel02a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel02b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel02b.png",
+    "sha256": "1c0e6edc589988cfb2c13e71dc4bdebb4834cda1d9b991f10976eb4388d4a8f4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel02b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel03a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel03a.png",
+    "sha256": "58f657fbb9fce8b3364a73cf0baf778a69d5daca19742d21fb1992ddc10806e2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel03a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel03b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel03b.png",
+    "sha256": "a775dbfe58640cd2dc92e20320be2e79fde64873fd2c09147eeb2a45ac7e73ff",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel03b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel04a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel04a.png",
+    "sha256": "798fff2bbe17349b6370b2c68626949d47421ac5ed1ed9300a550cef2746c3ad",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel04a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel04b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel04b.png",
+    "sha256": "b6cb32eec2d612571158008fc7e224a88470e7ea63fe83b4a26e647f850b93c6",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel04b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel05a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel05a.png",
+    "sha256": "bf1ea7315261cb64a77890a36a7ad05bab433873ff7ad239877326c9e11ab3d3",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel05a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel05b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel05b.png",
+    "sha256": "daa46dab8509eff061ffd7bcd6b2226f4dc16a90d3d3b9003ef4ab385bd53086",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel05b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel06a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel06a.png",
+    "sha256": "0e46637fc47a602e80bf7a2d846799c9b52f22279d5050742c1b757f4cc7dfb0",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel06a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel06b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel06b.png",
+    "sha256": "6b33fa61f6e831311fa6c697be024d7e5f8c9a464c641b014bbc02a118b4f55d",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel06b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel07a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel07a.png",
+    "sha256": "fdb6d89b6156a285f850994bcfaeb0546e7345061ee5c2cc219d9864cf946aa8",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel07a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel07b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel07b.png",
+    "sha256": "4e4f1f3d2df7af7b6f6f6bf199cb143c74c7836e968a3ebe0b79cfb54893287f",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel07b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel08a",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel08a.png",
+    "sha256": "18c009d250d4557496dadc1982401c5371b4e5bdca8527e91c80952db8f72c35",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel08a"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
+  },
+  {
+   "id": "paint_sel08b",
+   "screen": "vehicle_selector",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261129T151929Z-4172993/sel08b.png",
+    "sha256": "6d11f1d0834d3b297408c12bcc7353dfaebf7d9fa30f5ed0e7ffcf8e46741e3b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-paints",
+    "capture": "sel08b"
+   },
+   "regions": {
+    "preview": [
+     412,
+     248,
+     171,
+     93
+    ]
+   },
+   "notes": "angle fitted per model and paint; native frame leaves the pointer out"
   }
  ]
 }

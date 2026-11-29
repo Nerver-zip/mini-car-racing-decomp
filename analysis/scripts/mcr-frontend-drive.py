@@ -4,7 +4,7 @@
 Runs inside the isolated Xvfb session only. Lines appended to
 $MCR03_RUN_DIR/drive.cmd are executed in order:
 
-    click X Y | move X Y | key NAME [X Y] | gamekey NAME [HOLD_MS] (Win32 SendInput)
+    click X Y | move X Y | press X Y | release X Y | key NAME [X Y] | gamekey NAME [HOLD_MS] (Win32 SendInput)
     wait SECONDS | shot NAME | quit
     spawn DESKTOP | raise DESKTOP     (second loopback-only game instance;
                                        needs run-mcr03-wine.sh --native-directplay;
@@ -91,6 +91,8 @@ def execute(words):
     verb, args = words[0], words[1:]
     if verb == "click":
         tool("mcr03-x11-click.py", *args)
+    elif verb in ("press", "release"):
+        tool("mcr03-x11-click.py", *args, f"--{verb}-only")
     elif verb == "move":
         tool("mcr03-x11-click.py", *args, "--move-only")
     elif verb == "key":

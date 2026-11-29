@@ -65,6 +65,23 @@ int main() {
         CHECK(app::frontend_panel_width(app::FrontendScreen::about) == 0);
     }
 
+    // A held button shows its pressed art with the caption one pixel
+    // down-right, over the focused art; otherwise focus art is used.
+    {
+        const std::vector<std::uint16_t> normal(112U * 23U, 1U);
+        const std::vector<std::uint16_t> focused(112U * 23U, 2U);
+        const std::vector<std::uint16_t> pressed(112U * 23U, 3U);
+        const render::FrontendWidgetArt art{normal, focused, {}, pressed};
+        const formats::SystemFont glyphless;
+        render::FrontendCanvas canvas;
+        canvas.button(art, glyphless, "", 10, 10, 112, false);
+        CHECK(canvas.at(20, 20) == 1U);
+        canvas.button(art, glyphless, "", 10, 10, 112, true);
+        CHECK(canvas.at(20, 20) == 2U);
+        canvas.button(art, glyphless, "", 10, 10, 112, true, true);
+        CHECK(canvas.at(20, 20) == 3U);
+    }
+
     // The 308x250 panel repeats sample 114 where 138 / 240 * 200 rounds down.
     CHECK(render::frontend_list_frame_source_index(0, 143, 308, 250) ==
           10 * 200 + 114);

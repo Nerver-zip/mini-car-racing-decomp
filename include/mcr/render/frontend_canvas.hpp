@@ -21,11 +21,12 @@ inline constexpr std::size_t frontend_button_art_pixels = 112U * 23U;
 inline constexpr std::size_t frontend_list_frame_pixels = 200U * 20U;
 
 // Borrowed RGB565 artwork from the pinned DAT. `button` is resource 111,
-// `button_focused` 113 and `list_frame` 114.
+// `button_focused` 113, `list_frame` 114 and `button_pressed` 112.
 struct FrontendWidgetArt {
     std::span<const std::uint16_t> button;
     std::span<const std::uint16_t> button_focused;
     std::span<const std::uint16_t> list_frame;
+    std::span<const std::uint16_t> button_pressed{};
 };
 
 struct FrontendRect {
@@ -235,8 +236,10 @@ public:
     // control rectangle, label centred on it with a black shadow at +2,+2.
     void button(const FrontendWidgetArt& art, const formats::SystemFont& font,
                 std::string_view caption, int x, int y, int width,
-                bool focused) noexcept {
-        const auto source = focused ? art.button_focused : art.button;
+                bool focused, bool pressed = false) noexcept {
+        const auto source = pressed   ? art.button_pressed
+                            : focused ? art.button_focused
+                                      : art.button;
         if (source.size() < frontend_button_art_pixels) return;
         for (int column = 0; column < width; ++column) {
             const int source_x = frontend_button_source_x(column, width);
@@ -246,7 +249,11 @@ public:
                     source[static_cast<std::size_t>(
                         row * frontend_button_art_width + source_x)]);
         }
-        this->label(font, caption, {x, y, width, frontend_button_art_height});
+        // The pressed caption moves one pixel down-right over a 1-pixel shadow.
+        const int push = pressed ? 1 : 0;
+        this->label(font, caption,
+                    {x + push, y + push, width, frontend_button_art_height},
+                    0xffffU, pressed ? 1 : 2);
     }
 
 private:

@@ -66,6 +66,9 @@ tags:
 Injected keys never reached the binding capture itself, so a new driver's
 bindings could not be changed.
 
+Correction: `b4` is a later frame of `b3`; the Delete click on the empty row
+is captured as `b5`.
+
 ## Static
 
 - RVA `0x2c430`, the configuration `Cancel` handler, compares four `0x6c`-byte
@@ -82,7 +85,7 @@ bindings could not be changed.
 ## Native
 
 Changed to match, with tests in `frontend_navigation_test.cpp` and
-`frontend_garage_test.cpp` (native only, no pixel comparison):
+`frontend_garage_test.cpp` (rows compared below where stated):
 
 - Controls and Delete on an empty driver row are ignored.
 - Single Player setup without a loadable save opens on New Championship.
@@ -97,6 +100,25 @@ Changed to match, with tests in `frontend_navigation_test.cpp` and
 
 Unverified: native makes a newly created driver the pilot; the original's
 pilot after creating a driver was not observed.
+
+## Pixel comparison
+
+Scenarios `frontend-parity-multi-drivers` and `frontend-parity-money-box`
+(synthetic drivers; Charlie seeded with emblem 2), rows `multi_drivers_*`,
+`multi_picker_*` and `money_box` of the parity manifest.
+
+- Drivers `b0`..`b3`, `b5`, `b6`, `c0`..`c2`, `d0`, `d1`, picker `e0`, `e1`,
+  setup `e2` and options `e3`: every differing pixel is inside the pointer
+  sprite (at most 0.066% of the frame; the native frame leaves it out).
+- `b1`, `b2` and `e1` first differed: the original gives the list the focus on
+  a click (bright mark, `Done`/`Ok` unlit). Native now does the same.
+  The older `driver_picker_empty_row` capture was taken after a further `Ok`
+  click; its scenario now includes that click.
+- Money box `f1`: pointer only (0.053%) at fitted car angle 316. `f0` and `f2`
+  likewise matched except the pointer in temporary runs at angles 298 and 36
+  (not kept as manifest rows). `g5`, `o2` and `v0` were not compared.
+- Not compared: the garage captures of this note (`j*`, `l*`, `m*`), the
+  configuration, course and `x*`/`y*` captures.
 
 Still different:
 

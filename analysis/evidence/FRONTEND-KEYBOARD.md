@@ -109,8 +109,9 @@ Not implemented or unverified:
 - Garage traversal order (native keeps its own list), pause boxes, network
   panels and session screens: their keys were not examined; native keeps its
   earlier Escape there.
-- Pointer motion and clicks on a driver list: the static handler would give the
-  list the focus, native keeps the previous focus as before. Not re-examined.
+- Pointer motion over a driver list: native leaves the focus where it was. A
+  click gives the list the focus, as observed
+  ([local edges](FRONTEND-LOCAL-EDGES.md#pixel-comparison)).
 - The pressed look of a button while Enter is held is not drawn.
 - Binding capture: a `Q` sent by `SendInput` was not taken while `Enter` was;
   the capture routine was not analysed.
