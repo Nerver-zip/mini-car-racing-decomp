@@ -42,6 +42,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
 | [FRONTEND-GAPS.md](FRONTEND-GAPS.md) | Active frontend behavior, audiovisual parity, and differential QA remediation queue. |
 | [FRONTEND-CONTROL-COVERAGE.md](FRONTEND-CONTROL-COVERAGE.md) | Generated per-control original/native coverage over the 33 dialog templates. |
+| [FRONTEND-TRANSITION-COVERAGE.md](FRONTEND-TRANSITION-COVERAGE.md) | Generated matrix of frontend behaviour edges: original evidence, native unit and scenario checks, missing and unmodelled edges. |
 | [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) | Complete inventory of Ghidra-recognized functions, classification, call-graph metadata, recognition gaps and FUNCTION_MAP reconciliation. |
 | [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) | Independent binary-understanding, implementation and fidelity metrics with denominators, divergences and the prioritized MCR-11 shortlist. |
 | [RACE-PATH-MAP.md](RACE-PATH-MAP.md) | End-to-end single-player race path: original routines, native entry points, call order, evidence, open branches and deviations. |

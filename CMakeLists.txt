@@ -364,6 +364,19 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_frontend_navigation_tests PRIVATE mcr_core)
     add_test(NAME frontend-navigation COMMAND mcr_frontend_navigation_tests)
 
+    # Behaviour-edge enumeration; compiles the navigation test into the tool.
+    add_executable(mcr_frontend_edge_dump tools/frontend_edge_dump.cpp)
+    target_link_libraries(mcr_frontend_edge_dump PRIVATE mcr_core)
+    if(NOT MSVC)
+      target_compile_options(mcr_frontend_edge_dump PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    if(Python3_Interpreter_FOUND)
+      add_test(NAME frontend-transition-coverage
+        COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_frontend_transition_coverage.py"
+          --check --dumper "$<TARGET_FILE:mcr_frontend_edge_dump>")
+    endif()
+
     add_executable(mcr_frontend_garage_tests tests/frontend_garage_test.cpp)
     target_link_libraries(mcr_frontend_garage_tests PRIVATE mcr_core)
     add_test(NAME frontend-garage COMMAND mcr_frontend_garage_tests)
