@@ -11709,30 +11709,38 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f300",
    "entry_va": "0x0044f300",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
+    "src/app/frontend_garage.cpp",
+    "tests/frontend_garage_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Garage prices of the Extra items (Jumpjets 1000 at each of five levels, Nitro 2000..4000) and of the Special items (3300, 4000).",
    "id": "fn_0044f300",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f300",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f360",
    "entry_va": "0x0044f360",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
+    "src/app/frontend_garage.cpp",
+    "tests/frontend_garage_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Garage prices of the Extra items (Jumpjets 1000 at each of five levels, Nitro 2000..4000) and of the Special items (3300, 4000).",
    "id": "fn_0044f360",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f360",
    "primary_category": "game_logic"
   },

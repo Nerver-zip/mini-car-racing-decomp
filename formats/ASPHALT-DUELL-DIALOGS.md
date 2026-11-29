@@ -118,6 +118,5 @@ rightmost control edge) in eleven flips; see
 
 - Garage description line on hover (observed to follow the pointer; native
   writes it on clicks).
-- Upgrade ladders of Ram-Booster and Jumpjets, and the Active armor charge.
 - Which event clears the garage description line: native clears it on tab and
   mode changes, box dismissal and clicks on empty space (inferred).

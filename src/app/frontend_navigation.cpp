@@ -108,6 +108,9 @@ void load_emblems(FrontendNavigationState& state, bool single_player) noexcept {
     const auto pilot = std::min<std::size_t>(state.selected_driver_slot,
                                              state.driver_emblems.size() - 1U);
     state.emblem_hint = single_player && state.driver_emblems[pilot] == 0xffU;
+    // Without a save, Single Player setup opens on New Championship (observed).
+    if (single_player)
+        state.single_player_choice = SinglePlayerChoice::new_championship;
     // RVA 0x2e571..0x2e5c8: a saved championship supplies the emblem shown on
     // Single Player setup, where Load is also preselected.
     if (single_player && frontend_can_load_championship(state)) {
@@ -266,17 +269,12 @@ FrontendTransitionResult apply_garage_part(FrontendNavigationState& state,
     if (action >= FrontendAction::garage_list_cell_1 &&
         action <= FrontendAction::garage_list_cell_9) {
         const auto cell = offset(FrontendAction::garage_list_cell_1);
-        if (sell) {
-            // A list click in Sell mode was not observed: describe only, by
-            // evaluating the purchase on a copy without money.
-            auto copy = state.loadout;
-            std::int32_t money = 0;
-            outcome = garage_buy_item(copy, money, state.garage_category, cell);
-            outcome.not_enough_money = false;
-        } else {
-            outcome = garage_buy_item(state.loadout, state.championship_credits,
-                                      state.garage_category, cell);
-        }
+        // A click on a listed item returns to Buy mode and buys (observed).
+        // Empty cells were not observed and keep the mode.
+        if (cell < garage_item_count(state.garage_category))
+            state.garage_transaction_mode = GarageTransactionMode::buy;
+        outcome = garage_buy_item(state.loadout, state.championship_credits,
+                                  state.garage_category, cell);
     } else if (action >= FrontendAction::garage_slot_front_1 &&
                action <= FrontendAction::garage_slot_tire) {
         const auto slot = static_cast<GarageSlot>(
@@ -488,6 +486,12 @@ FrontendTransitionResult apply_frontend_action(
             state.screen = FrontendScreen::driver_name_editor;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
+        }
+        // Controls and Delete do nothing on an empty row (observed).
+        if ((action == FrontendAction::open_driver_configuration ||
+             action == FrontendAction::open_driver_delete_confirmation) &&
+            state.driver_names.at(state.selected_driver_slot).empty()) {
+            return result_for(from, state, FrontendTransitionStatus::ignored);
         }
         if (action == FrontendAction::open_driver_configuration) {
             state.configuration_return = FrontendScreen::drivers;
@@ -921,6 +925,14 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::vehicle_selector:
+        if (state.funds_dialog_open) {
+            if (action != FrontendAction::dismiss_funds_dialog)
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            state.funds_dialog_open = false;
+            return result_for(from, state,
+                              FrontendTransitionStatus::selection_updated);
+        }
         if (action == FrontendAction::vehicle_previous ||
             action == FrontendAction::vehicle_next) {
             step_vehicle(state, action);
@@ -935,12 +947,13 @@ FrontendTransitionResult apply_frontend_action(
                 return result_for(from, state,
                                   FrontendTransitionStatus::transitioned);
             }
-            // Championship (single or split screen), Versus and Fun. Buying
-            // an unaffordable first car was not observed, so nothing happens.
+            // Championship (single or split screen), Versus and Fun. An
+            // unaffordable first car opens "Not enough money!" (observed).
             const auto price = frontend_vehicle_prices.at(state.selected_vehicle);
             if (state.championship_credits < price) {
+                state.funds_dialog_open = true;
                 return result_for(from, state,
-                                  FrontendTransitionStatus::ignored);
+                                  FrontendTransitionStatus::transitioned);
             }
             take_car(state, state.championship_credits - price);
             return result_for(from, state,

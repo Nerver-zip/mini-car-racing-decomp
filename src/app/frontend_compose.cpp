@@ -1193,6 +1193,7 @@ void compose_frontend_modal(render::FrontendCanvas& canvas,
                                  ok_focused);
         break;
     case S::championship_garage:
+    case S::vehicle_selector:
     case S::championship_car_selector:
         render::draw_message_box(canvas, assets.widgets, font,
                                  "Not enough money!", ok_focused);

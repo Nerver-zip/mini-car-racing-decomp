@@ -581,7 +581,6 @@ stateDiagram-v2
     ChampionshipGarage --> ChampionshipGarage: swap buttons exchange front slots
     ChampionshipGarage --> GarageFundsDialog: unaffordable item or upgrade
     GarageFundsDialog --> ChampionshipGarage: Ok
-    ChampionshipGarage --> GarageUntestedUnknown: Ram-Booster or Jumpjet upgrade, Active armor purchase
     ChampionshipGarage --> ChampionshipMenu: Ok
 
     ChampionshipGameOptions --> ChampionshipGameOptions: adjust Car Graphics, Realistic car shadow, or Sound-Volume

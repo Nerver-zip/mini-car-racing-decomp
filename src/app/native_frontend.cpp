@@ -358,8 +358,12 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Cancel", 512, 437, 112, 24, A::cancel_single_player_setup);
     } else if (state.screen == S::vehicle_selector) {
         // The original shows Buy enabled here even when the price exceeds
-        // the money (15000 with 11500).
-        add_vehicle_selector(true, A::cancel_vehicle_selector);
+        // the money (15000 with 11500), and answers with a box.
+        if (state.funds_dialog_open) {
+            add_rect("Ok", render::message_box_ok, A::dismiss_funds_dialog);
+        } else {
+            add_vehicle_selector(true, A::cancel_vehicle_selector);
+        }
     } else if (state.screen == S::championship_car_selector) {
         if (state.funds_dialog_open) {
             add_rect("Ok", render::message_box_ok, A::dismiss_funds_dialog);
@@ -684,7 +688,7 @@ load_main_menu_image(const std::filesystem::path& path) {
     case S::first_run_driver_prompt:
         wanted = A::confirm_first_run_driver_prompt;
         break;
-    case S::vehicle_selector: wanted = A::buy_selected_vehicle; break;
+    case S::vehicle_selector:
     case S::championship_car_selector:
         wanted = state.funds_dialog_open ? A::dismiss_funds_dialog
                                          : A::buy_selected_vehicle;
@@ -734,6 +738,7 @@ load_main_menu_image(const std::filesystem::path& path) {
         return true;
     default:
         return ((state.screen == FrontendScreen::championship_garage ||
+                 state.screen == FrontendScreen::vehicle_selector ||
                  state.screen == FrontendScreen::championship_car_selector) &&
                 state.funds_dialog_open) ||
                (state.screen == FrontendScreen::multiplayer_entry &&

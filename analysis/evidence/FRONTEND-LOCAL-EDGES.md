@@ -1,0 +1,100 @@
+---
+title: "Frontend local-play edges"
+summary: "Headless observations of unobserved local-play transitions: drivers, driver configuration, first car purchase, garage Sell mode, course selectors and Single Player setup, with the native differences found."
+category: evidence
+status: current
+tags:
+  - frontend
+  - state-machine
+  - garage
+  - evidence
+---
+
+# Local-play edges
+
+## Provenance
+
+- Executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+  DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`,
+  English (`/s:0`), canonical read-only media.
+- `run-mcr03-wine.sh --drive`, headless, network unshared. Synthetic profiles;
+  the previous profile and Wine registry files were restored and hash-checked.
+- Run L1 `20261129T130448Z-4051009`: four drivers (Alpha to Delta), no save.
+- Run L2 `20261129T131808Z-4064182`: Alpha with a synthetic save and Throttle
+  bound to `W`; Bravo with a save whose money is `-5`, which native refuses.
+- Both runs ended with `quit` in the driver. Captures are ignored
+  (`<run directory>/<name>.png` under `analysis/raw/runtime-traces/mcr03/followup/`).
+  "Observed" means a capture one to three seconds after the input.
+
+## Observed
+
+| Run, captures | Statement |
+| --- | --- |
+| L1 `b0`..`b2`, `b6` | Drivers opens with the last driver highlighted; a click selects an occupied or an empty row. |
+| L1 `b3`..`b5` | Controls and Delete on an empty row did nothing. |
+| L1 `c0`, `c1` | Delete box, `No` with several drivers returned to Drivers with the same row. |
+| L1 `c2` | `Yes` with several drivers removed the row, moved later drivers up and highlighted the last driver. |
+| L1 `d1` | Controls from Drivers, `Ok` returned to Drivers. |
+| L1 `e0`, `e1` | The driver picker opens on the stored pilot, not on the Drivers highlight; a click selects another row. |
+| L1 `e2`, `e3` | Single Player setup without a save opens with New Championship marked; `Ok` opens Championship Options. |
+| L1 `f1`, `f2` | First car selector, single-player Championship, `Buy car` at 15000 with 11500 shows `Not enough money!`; `Ok` returns to the selector. |
+| L1 `g5`, `o2`; L2 `v0` | The same box appears for an unaffordable first car in Versus, Fun and split-screen Championship. |
+| L1 `g4` | Time Trial course selector: `<` returns to the previous course. |
+| L1 `n0`..`n5` | Versus course selector: `>`, `<`, `>>`, `<<` and `Random` change the course. |
+| L1 `o0`, `o1` | Versus course selector `Cancel`, `Yes` opens the main menu. |
+| L1 `r0`..`r2` | Fun tracks: `<` returns to the previous track. |
+| L1 `j1`..`j5` | Garage Sell mode: empty front, back, special and extra slots and stock armor do nothing. |
+| L1 `j6`, `k3`, `k5` | Garage Sell mode: a click on a list item switches to Buy mode; an installable item is bought, an unavailable one is only described. |
+| L1 `k1`, `k2`, `k4` | A tab keeps Sell mode; `Buy` returns to Buy mode. |
+| L1 `j9`, `m1` | Garage Buy mode: empty front, back and extra slots do nothing. |
+| L1 `l4` | An unaffordable front slot upgrade shows `Not enough money!`. |
+| L1 `l5` | Escape leaves the garage `Not enough money!` box open. |
+| L1 `l6`, `l7` | The same box for the back slot and for Jumpjets, with `Upgrading for 1000 Credits!`. |
+| L1 `m2`, `m3` | Sell mode on upgraded armor sells one level (3000 to 4000). |
+| L1 `m4` | Sell mode swap button shows `Swap weapons!`. |
+| L1 `p0` | Game-menu Controls: a binding button enters capture. |
+| L2 `w1`, `w2` | Game-menu Controls: `Default` replaced `W` with `UP`; `Cancel` then showed `Cancel changes?`. |
+| L2 `x0` | `Yes` in that box returned to the game menu. |
+| L2 `t0`..`t2` | With a save, Load is preselected; Time Trial then `Ok` opens the car selector. |
+| L2 `u0`, `u1` | With money `-5` the original still offers and preselects Load, and selects it again after Time Trial. |
+| L2 `u2`, `u3` | With that save, New Championship, `Ok` shows `Savegame will be lost! Continue?`; `No` returns. |
+| L2 `u4` | With that save, Time Trial, `Ok` opens the car selector. |
+| L2 `x1`..`x3` | Deleting the last driver shows `Please create your first driver!`. |
+| L2 `x4` | Escape leaves the first-driver box open. |
+| L2 `y1` | First-run configuration `Default` stays on the configuration (bindings were already the defaults). |
+
+Injected keys never reached the binding capture itself, so a new driver's
+bindings could not be changed.
+
+## Static
+
+- RVA `0x2c430`, the configuration `Cancel` handler, compares four `0x6c`-byte
+  player records with the opening copies and has no test of the caller: a
+  changed configuration asks `Cancel changes?` also for a new driver, `Yes`
+  closes the configuration and `No` (`0x590`) returns to it. The capture of the
+  [investigation](FRONTEND-INVESTIGATION.md) and `w2` agree for existing drivers.
+- A `Not enough money!` box has no control 2, so Escape is ignored over the
+  car selectors as over the garage (rule of the [keyboard note](FRONTEND-KEYBOARD.md)).
+- RVA `0x4f300` returns 1000 for each of the five Jumpjet levels and
+  2000 to 4000 for Nitro; RVA `0x4f360` returns one price for Ram-Booster
+  (3300) and Active armor (4000).
+
+## Native
+
+Changed to match, with tests in `frontend_navigation_test.cpp` and
+`frontend_garage_test.cpp` (native only, no pixel comparison):
+
+- Controls and Delete on an empty driver row are ignored.
+- Single Player setup without a loadable save opens on New Championship.
+- An unaffordable first car opens `Not enough money!`.
+- A garage list click in Sell mode returns to Buy and buys. Empty list cells
+  keep the mode (**unverified** in the original).
+- Jumpjets can be raised at 1000 per level.
+
+Still different:
+
+- The original highlights the last driver when Drivers opens and after a
+  delete, and keeps the stored pilot; native highlights and moves the pilot
+  slot (slot 0 after a delete).
+- A save native cannot decode keeps Load dimmed and preselects New
+  Championship; the original offers and preselects Load (native choice).

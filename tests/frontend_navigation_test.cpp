@@ -61,7 +61,7 @@ void test_observed_single_player_time_trial_entry() {
     transition = mcr::app::apply_frontend_action(
         state, FrontendAction::confirm_selected_driver);
     CHECK(transition.to == FrontendScreen::single_player_setup);
-    CHECK(state.single_player_choice == SinglePlayerChoice::unknown);
+    CHECK(state.single_player_choice == SinglePlayerChoice::new_championship);
 
     transition = mcr::app::apply_frontend_action(
         state, FrontendAction::select_time_trial);
@@ -125,11 +125,14 @@ void test_first_car_purchase_charges_the_price() {
     state.championship_credits = 11500;
     state.selected_vehicle = 2U;
 
-    // 15000 with 11500: nothing observed, nothing happens.
+    // 15000 with 11500: the "Not enough money!" box.
     auto transition = mcr::app::apply_frontend_action(
         state, FrontendAction::buy_selected_vehicle);
-    CHECK(transition.status == FrontendTransitionStatus::ignored);
+    CHECK(transition.status == FrontendTransitionStatus::transitioned);
+    CHECK(state.funds_dialog_open);
     CHECK(state.championship_credits == 11500);
+    (void)mcr::app::apply_frontend_action(state,
+                                          FrontendAction::dismiss_funds_dialog);
 
     state.selected_vehicle = 1U;
     transition = mcr::app::apply_frontend_action(
@@ -183,11 +186,15 @@ void test_game_menu_routes_of_a_versus_session() {
     (void)act(A::garage_begin_sell);
     (void)act(A::garage_slot_front_1);
     CHECK(state.championship_credits == 133875);
-    // Sell mode stays; a list click only describes.
+    // A tab keeps Sell mode; a list click returns to Buy and buys.
     (void)act(A::garage_weapons);
+    CHECK(state.garage_transaction_mode ==
+          mcr::app::GarageTransactionMode::sell);
     (void)act(A::garage_list_cell_2);
-    CHECK(state.championship_credits == 133875);
-    CHECK(state.loadout.front[1U].level == 0U);
+    CHECK(state.garage_transaction_mode ==
+          mcr::app::GarageTransactionMode::buy);
+    CHECK(state.championship_credits == 132675);
+    CHECK(state.loadout.front[1U].level == 1U);
     CHECK(act(A::close_garage).to == S::championship_menu);
     (void)act(A::open_championship_garage);
     CHECK(state.garage_category == mcr::app::GarageCategory::weapons);
@@ -209,7 +216,8 @@ void test_game_menu_routes_of_a_versus_session() {
     (void)act(A::open_championship_car_selector);
     (void)act(A::vehicle_previous);
     CHECK(act(A::buy_selected_vehicle).to == S::championship_menu);
-    CHECK(state.championship_credits == 133875 + 20625 - 20000);
+    // The trade-in counts the Laser level and the machinegun.
+    CHECK(state.championship_credits == 132675 + 21225 - 20000);
     CHECK(state.loadout.model == 3U);
     CHECK(state.loadout.front[0U].level == 0U);
 
@@ -354,6 +362,58 @@ void test_unverified_default_and_disabled_route_are_not_guessed() {
         state, FrontendAction::select_load_championship);
     CHECK(transition.status == FrontendTransitionStatus::ignored);
     CHECK(transition.to == FrontendScreen::single_player_setup);
+}
+
+// Behaviour observed on the original (FRONTEND-LOCAL-EDGES.md).
+void test_observed_local_edges() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    FrontendNavigationState state;
+    const auto act = [&state](A action) {
+        return mcr::app::apply_frontend_action(state, action);
+    };
+
+    // Controls and Delete do nothing on an empty driver row.
+    (void)act(A::open_drivers);
+    (void)act(A::select_empty_driver_2);
+    CHECK(act(A::open_driver_configuration).status ==
+          FrontendTransitionStatus::ignored);
+    CHECK(act(A::open_driver_delete_confirmation).status ==
+          FrontendTransitionStatus::ignored);
+    CHECK(state.screen == S::drivers);
+
+    // Without a save the setup opens on New Championship.
+    (void)act(A::select_existing_driver);
+    (void)act(A::close_panel);
+    (void)act(A::open_single_player);
+    (void)act(A::confirm_selected_driver);
+    CHECK(state.single_player_choice == SinglePlayerChoice::new_championship);
+
+    // An unaffordable first car shows the box over the selector.
+    (void)act(A::confirm_single_player_setup);
+    (void)act(A::confirm_championship_options);
+    (void)act(A::vehicle_next);
+    (void)act(A::vehicle_next);
+    CHECK(act(A::buy_selected_vehicle).status ==
+          FrontendTransitionStatus::transitioned);
+    CHECK(state.screen == S::vehicle_selector && state.funds_dialog_open);
+    CHECK(!mcr::app::frontend_escape_action(state));
+    CHECK(act(A::vehicle_next).status == FrontendTransitionStatus::ignored);
+    (void)act(A::dismiss_funds_dialog);
+    CHECK(!state.funds_dialog_open && state.selected_vehicle == 2U);
+    CHECK(state.championship_credits == 11500);
+
+    // A list click in Sell mode returns to Buy and buys.
+    state.screen = S::championship_garage;
+    state.loadout = {};
+    state.loadout.model = 1U;
+    state.championship_credits = 5000;
+    state.garage_category = mcr::app::GarageCategory::weapons;
+    (void)act(A::garage_begin_sell);
+    (void)act(A::garage_list_cell_1);
+    CHECK(state.garage_transaction_mode ==
+          mcr::app::GarageTransactionMode::buy);
+    CHECK(state.championship_credits == 4250);
 }
 
 void test_saved_championship_routes() {
@@ -1270,6 +1330,7 @@ int main() {
     test_setup_cancel_dialog_destinations();
     test_pause_resume_retry_cancel_and_unresolved_quit();
     test_unverified_default_and_disabled_route_are_not_guessed();
+    test_observed_local_edges();
     test_saved_championship_routes();
     test_course_selector_controls_and_resource_bounds();
     test_driver_selection_and_first_run_recovery();

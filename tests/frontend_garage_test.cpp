@@ -55,6 +55,17 @@ void test_hover_slot_lines() {
     CHECK(loadout.motor == before && loadout.front[0].level == 1U);
 }
 
+// RVA 0x4f300: every Jumpjet level costs 1000.
+void test_jumpjet_levels() {
+    auto loadout = car(1);
+    std::int32_t credits = 2500;
+    static_cast<void>(garage_buy_item(loadout, credits, C::special, 2U));
+    const auto raised = garage_upgrade_slot(loadout, credits, S::extra);
+    CHECK(raised.changed && credits == 500 && loadout.extra.level == 2U);
+    CHECK(text(raised) == "Upgrading for 1000 Credits!");
+    CHECK(garage_upgrade_slot(loadout, credits, S::extra).not_enough_money);
+}
+
 void test_slots_per_model() {
     constexpr std::array<int, 8U> front{1, 1, 2, 3, 3, 2, 2, 2};
     for (std::size_t model = 0U; model < front.size(); ++model) {
@@ -294,6 +305,7 @@ int main() {
     test_item_animation();
     test_hover_slot_lines();
     test_slots_per_model();
+    test_jumpjet_levels();
     test_part_ladders();
     test_items_install_upgrade_and_limits();
     test_sales();

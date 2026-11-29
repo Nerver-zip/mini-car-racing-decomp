@@ -63,7 +63,7 @@ selector (eight cars, trade-in) and the garage follow the
 in the SDL-free `frontend_garage` module. Item animation, pointer cycle and the
 Options slide-in follow the
 [animation evidence](../analysis/evidence/FRONTEND-ANIMATION.md); the slide's
-step rate, the Jumpjet ladder and loadout persistence are open (FE-16, FE-17).
+step rate and loadout persistence are open (FE-16, FE-17).
 The garage line follows the pointer. The original post-race screens, two-button
 pause and hover texts are recorded in
 [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); native composes

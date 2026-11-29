@@ -312,6 +312,7 @@ std::string guard_of(const FrontendNavigationState& s, A action) {
                 : s.split_championship ? "split_championship"
                                        : "single_championship");
     case S::vehicle_selector:
+        if (s.funds_dialog_open) return "box=funds";
         return "game=" + mode_name(s);
     case S::championship_menu: {
         std::string guard = "game=" + mode_name(s);
@@ -438,7 +439,10 @@ std::vector<Control> controls_for(const FrontendNavigationState& s) {
         add(A::confirm_single_player_setup, 388, 437, 112, 24);
         add(A::cancel_single_player_setup, 512, 437, 112, 24);
         break;
-    case S::vehicle_selector: vehicle(true, A::cancel_vehicle_selector); break;
+    case S::vehicle_selector:
+        if (s.funds_dialog_open) message_ok(A::dismiss_funds_dialog);
+        else vehicle(true, A::cancel_vehicle_selector);
+        break;
     case S::championship_car_selector:
         if (s.funds_dialog_open) message_ok(A::dismiss_funds_dialog);
         else

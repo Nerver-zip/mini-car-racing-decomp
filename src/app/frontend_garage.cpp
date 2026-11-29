@@ -24,6 +24,7 @@ constexpr std::array<std::int32_t, 5U> defense_prices{1500, 1200, 1200, 2500,
                                                       3500};
 constexpr std::array<std::int32_t, 4U> special_prices{3300, 4000, 1000, 2000};
 
+constexpr std::size_t jumpjet_cell = 2U;
 constexpr std::size_t nitro_cell = 3U;
 
 constexpr std::array<std::string_view, 9U> weapon_texts{
@@ -62,14 +63,14 @@ constexpr std::array<std::string_view, 4U> special_texts{
 // Price of the level above `level`, or nothing when that step is not
 // implemented. Weapons and mines charged the same for every level (observed
 // for Laser, machinegun, Missile and Standard mine; inferred for the others).
-// The Ram-Booster and Jumpjet ladders were not tested and the Active armor
-// has none recorded, so those stop after the first level.
+// Jumpjets charge 1000 at every level (RVA 0x4f300; one upgrade box observed).
+// Ram-Booster and Active armor have a single price (RVA 0x4f360).
 [[nodiscard]] std::optional<std::int32_t> item_price(
     GarageCategory category, std::size_t cell, std::uint8_t level) noexcept {
     if (level >= garage_maximum_level) return std::nullopt;
     if (category != GarageCategory::special) return base_price(category, cell);
     if (cell == nitro_cell) return nitro_prices[level];
-    if (level == 0U) return base_price(category, cell);
+    if (level == 0U || cell == jumpjet_cell) return base_price(category, cell);
     return std::nullopt;
 }
 
@@ -255,7 +256,7 @@ GarageOutcome garage_upgrade_slot(VehicleLoadout& loadout,
     if (item.level >= garage_maximum_level) return line_only(maximum);
     const auto category = slot_category(slot);
     const auto price = item_price(category, item.cell, item.level);
-    if (!price) return {};  // Jumpjet ladder: not implemented.
+    if (!price) return {};
     const auto upgrading = [&](std::int32_t value) {
         return GarageLine{GarageMessage::upgrading, category, item.cell, value};
     };

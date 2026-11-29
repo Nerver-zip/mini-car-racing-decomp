@@ -1,6 +1,7 @@
 {
  "executable_sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
  "evidence": {
+    "localedges": "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
   "graph": "docs/FRONTEND-STATE-GRAPH.md",
   "inv": "analysis/evidence/FRONTEND-INVESTIGATION.md",
   "multi": "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
@@ -1094,7 +1095,301 @@
   {"status": "observed", "evidence": "network", "quote": "| host `0x85` | `Surrender` | chat line `Player has surrendered!`, button dimmed |",
    "edges": [
     "network_race_panel network_panel_unsupported[role=host] -> network_race_panel:disabled"
-   ]}
+   ]},
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "a click selects an occupied or an empty row.",
+   "edges": [
+    "drivers select_existing_driver -> drivers:selection_updated",
+    "drivers select_empty_driver_row -> drivers:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Controls and Delete on an empty row did nothing.",
+   "edges": [
+    "drivers open_driver_configuration[row=empty] -> drivers:ignored",
+    "drivers open_driver_delete_confirmation[row=empty] -> drivers:ignored"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "`No` with several drivers returned to Drivers with the same row.",
+   "edges": [
+    "driver_delete_confirmation confirm_driver_delete_no[other_drivers] -> drivers:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "`Yes` with several drivers removed the row, moved later drivers up and highlighted the last driver.",
+   "edges": [
+    "driver_delete_confirmation confirm_driver_delete_yes[other_drivers] -> drivers:transitioned"
+   ],
+   "differs": "The original highlights the last driver after the delete; native highlights slot 0 and moves the pilot there."
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Controls from Drivers, `Ok` returned to Drivers.",
+   "edges": [
+    "driver_configuration confirm_driver_configuration[origin=drivers] -> drivers:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "The driver picker opens on the stored pilot, not on the Drivers highlight; a click selects another row.",
+   "edges": [
+    "driver_picker select_existing_driver -> driver_picker:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "`Buy car` at 15000 with 11500 shows `Not enough money!`; `Ok` returns to the selector.",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=single_championship] -> vehicle_selector:transitioned",
+    "vehicle_selector dismiss_funds_dialog[box=funds] -> vehicle_selector:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "The same box appears for an unaffordable first car in Versus, Fun and split-screen Championship.",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=versus] -> vehicle_selector:transitioned",
+    "vehicle_selector buy_selected_vehicle[game=fun] -> vehicle_selector:transitioned",
+    "vehicle_selector buy_selected_vehicle[game=split_championship] -> vehicle_selector:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Time Trial course selector: `<` returns to the previous course.",
+   "edges": [
+    "course_selector course_previous_stage[selector=time_trial] -> course_selector:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Versus course selector: `>`, `<`, `>>`, `<<` and `Random` change the course.",
+   "edges": [
+    "course_selector course_next_stage[selector=versus] -> course_selector:selection_updated",
+    "course_selector course_previous_stage[selector=versus] -> course_selector:selection_updated",
+    "course_selector course_next_league[selector=versus] -> course_selector:selection_updated",
+    "course_selector course_previous_league[selector=versus] -> course_selector:selection_updated",
+    "course_selector course_random[selector=versus] -> course_selector:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Versus course selector `Cancel`, `Yes` opens the main menu.",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=course_selector,game=versus] -> main_menu:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Fun tracks: `<` returns to the previous track.",
+   "edges": [
+    "course_selector course_previous_stage[selector=fun] -> course_selector:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Garage Sell mode: empty front, back, special and extra slots and stock armor do nothing.",
+   "edges": [
+    "championship_garage garage_slot_front[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_back[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_special[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_extra[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_armor[transaction=sell] -> championship_garage:ignored"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Garage Sell mode: a click on a list item switches to Buy mode;",
+   "edges": [
+    "championship_garage garage_list_cell[transaction=sell] -> championship_garage:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "A tab keeps Sell mode; `Buy` returns to Buy mode.",
+   "edges": [
+    "championship_garage garage_begin_buy -> championship_garage:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Garage Buy mode: empty front, back and extra slots do nothing.",
+   "edges": [
+    "championship_garage garage_slot_front[transaction=buy] -> championship_garage:ignored",
+    "championship_garage garage_slot_back[transaction=buy] -> championship_garage:ignored",
+    "championship_garage garage_slot_extra[transaction=buy] -> championship_garage:ignored"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "An unaffordable front slot upgrade shows `Not enough money!`.",
+   "edges": [
+    "championship_garage garage_slot_front[transaction=buy] -> championship_garage:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "The same box for the back slot and for Jumpjets,",
+   "edges": [
+    "championship_garage garage_slot_back[transaction=buy] -> championship_garage:transitioned",
+    "championship_garage garage_slot_extra[transaction=buy] -> championship_garage:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Escape leaves the garage `Not enough money!` box open.",
+   "edges": [
+    "championship_garage key_escape[box=funds] -> championship_garage:ignored"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Sell mode on upgraded armor sells one level (3000 to 4000).",
+   "edges": [
+    "championship_garage garage_slot_armor[transaction=sell] -> championship_garage:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Sell mode swap button shows `Swap weapons!`.",
+   "edges": [
+    "championship_garage garage_swap[transaction=sell] -> championship_garage:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Game-menu Controls: a binding button enters capture.",
+   "edges": [
+    "driver_configuration capture_driver_binding[origin=game_menu] -> driver_configuration:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "`Default` replaced `W` with `UP`; `Cancel` then showed `Cancel changes?`.",
+   "edges": [
+    "driver_configuration restore_driver_defaults[origin=game_menu] -> driver_configuration:selection_updated",
+    "driver_configuration cancel_driver_configuration[origin=game_menu] -> binding_cancel_confirmation:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "`Yes` in that box returned to the game menu.",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_yes[origin=game_menu] -> championship_menu:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "With a save, Load is preselected; Time Trial then `Ok` opens the car selector.",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=usable,choice=time_trial] -> vehicle_selector:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "and selects it again after Time Trial.",
+   "edges": [
+    "single_player_setup select_load_championship[save=usable] -> single_player_setup:selection_updated"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "With money `-5` the original still offers and preselects Load,",
+   "edges": [
+    "single_player_setup select_load_championship[save=unusable] -> single_player_setup:disabled"
+   ],
+   "differs": "A save native cannot decode keeps Load dimmed; the original offers it (native choice)."
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "With that save, New Championship, `Ok` shows `Savegame will be lost! Continue?`; `No` returns.",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=unusable,choice=new] -> savegame_lost_confirmation:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "With that save, Time Trial, `Ok` opens the car selector.",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=unusable,choice=time_trial] -> vehicle_selector:transitioned"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "Escape leaves the first-driver box open.",
+   "edges": [
+    "first_run_driver_prompt key_escape -> first_run_driver_prompt:ignored"
+   ]
+  },
+  {
+   "status": "observed",
+   "evidence": "localedges",
+   "quote": "First-run configuration `Default` stays on the configuration",
+   "edges": [
+    "first_run_driver_configuration restore_driver_defaults[origin=first_run] -> first_run_driver_configuration:selection_updated"
+   ]
+  },
+  {
+   "status": "static",
+   "evidence": "localedges",
+   "quote": "a changed configuration asks `Cancel changes?` also for a new driver,",
+   "edges": [
+    "driver_configuration cancel_driver_configuration[origin=new_driver] -> binding_cancel_confirmation:transitioned",
+    "binding_cancel_confirmation confirm_prompt_yes[origin=new_driver] -> drivers:transitioned"
+   ]
+  },
+  {
+   "status": "static",
+   "evidence": "localedges",
+   "quote": "and `No` (`0x590`) returns to it.",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_no[origin=game_menu] -> driver_configuration:transitioned",
+    "binding_cancel_confirmation confirm_prompt_no[origin=new_driver] -> driver_configuration:transitioned"
+   ]
+  },
+  {
+   "status": "static",
+   "evidence": "localedges",
+   "quote": "A `Not enough money!` box has no control 2, so Escape is ignored over the car selectors",
+   "edges": [
+    "vehicle_selector key_escape[box=funds] -> vehicle_selector:ignored",
+    "championship_car_selector key_escape[box=funds] -> championship_car_selector:ignored"
+   ]
+  }
  ],
  "missing": [
   {"id": "M01", "edge": "Championship game menu Start (last player) -> Championship race; native shows the unsupported notice", "original": "observed", "evidence": "graph", "quote": "ChampionshipMenu --> ChampionshipRace: Start (English Multiplayer and Single Player New Championship routes observed)"},
@@ -1146,7 +1441,7 @@
   "Network client side, sessions, ready, kick, chat and message boxes are absent (M07 to M17); panel buttons other than Quit do nothing.",
   "Keyboard Escape is mostly static or inferred, and unexamined on pause, network and session screens.",
   "Network and Fun contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred; most of them also lack a unit test and a script.",
-  "Driver operations beyond one driver are unobserved: delete with several drivers, Controls and Delete on an empty row (native allows both), and configuration edits opened from the game menu.",
+  "Native highlights the stored pilot on Drivers (slot 0 after a delete); the original highlights the last driver. A save native cannot decode keeps Load dimmed.",
   "No check runs the SDL frontend here: hit areas, focus, name field, race-viewer boxes and return codes are outside the matrix."
  ]
 }
