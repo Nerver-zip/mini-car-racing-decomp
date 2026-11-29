@@ -97,10 +97,22 @@ Each row of the register carries the detail and the next step.
 | Intro audio/video offset (FE-07) | A recording of a real screen and speakers | Headless timing and recorded soundtrack; recorder start latency varies | Sync unmeasured | Owner listens, or records both |
 | Race loudness (FE-13) | A decision: matching the original raises race volume that was earlier tuned by ear (one-shots about 20 dB, idle engine 15 dB) | Recovered the law from the instructions; with it an idle race records within 0.1 dB of the original. Kept on the unpushed local branch `mcr-race-volume` | Race stays much quieter than the original | Owner listens and decides; distance attenuation and non-idle levels are still unmeasured |
 
-Everything else open is unfinished work, not a blocker. Network client screens
-(session join, client lobby, ready, kick, chat, message boxes) are observed
-but not built; the goal excludes multiplayer racing, and whether these screens
-are wanted before that is the owner's call.
+Network client screens (session join, client lobby, ready, kick, chat, message
+boxes) are also blocked, by scope:
+
+- Missing: native screens and transitions that the original reaches only after
+  finding or joining a peer.
+- Tried: the original's screens were captured headlessly with native
+  DirectPlay; native has the session list and host-only lobby, which need no
+  peer.
+- Failure: reaching the rest natively needs working network play or a
+  simulated peer. The goal forbids implementing multiplayer and forbids
+  "fake multiplayer".
+- Impact: most of the unobserved or missing edges and several absent controls.
+- Next step: the owner decides whether network play comes into scope, or
+  allows a clearly labelled diagnostic route like the post-race screens.
+
+Everything else open is unfinished work, not a blocker.
 
 ## Test results
 

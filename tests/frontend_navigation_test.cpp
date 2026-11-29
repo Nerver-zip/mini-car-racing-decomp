@@ -1206,6 +1206,7 @@ void test_local_players() {
     pick(A::toggle_player_combo_2, A::select_player_row_2);
     (void)act(A::confirm_multiplayer_entry);
     CHECK(state.multiplayer_error == MultiplayerError::duplicate_driver);
+    CHECK(mcr::app::frontend_keys_are_silent(state));
     (void)act(A::dismiss_multiplayer_error);
 
     // Gaps close; Cancel on 0x67 keeps nothing, Ok keeps the slots.

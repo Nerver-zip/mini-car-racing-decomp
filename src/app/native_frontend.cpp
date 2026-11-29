@@ -2222,8 +2222,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     state.binding_capture_index < state.driver_bindings.size();
                 // Every key press sounds, whether or not focus moves; message
                 // boxes, open combo lists and a binding capture are silent.
-                if (!combo && !capturing &&
-                    !frontend_screen_is_silent(state.screen))
+                if (!combo && !capturing && !frontend_keys_are_silent(state))
                     play_sound(focus_sound);
                 const bool name_editor =
                     state.screen == FrontendScreen::driver_name_editor ||

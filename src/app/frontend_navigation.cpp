@@ -1688,6 +1688,11 @@ bool frontend_screen_is_silent(FrontendScreen screen) noexcept {
            screen == FrontendScreen::binding_cancel_confirmation;
 }
 
+bool frontend_keys_are_silent(const FrontendNavigationState& state) noexcept {
+    return frontend_screen_is_silent(state.screen) ||
+           state.multiplayer_error == MultiplayerError::duplicate_driver;
+}
+
 std::uint16_t frontend_garage_sound(std::int32_t credits_before,
                                     std::int32_t credits_after) noexcept {
     if (credits_after < credits_before) return 194U;

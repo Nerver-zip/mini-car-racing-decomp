@@ -534,6 +534,10 @@ struct FrontendTransitionResult {
     std::int32_t credits_before, std::int32_t credits_after) noexcept;
 // The Yes/No boxes and the garage request no hover or key sounds.
 [[nodiscard]] bool frontend_screen_is_silent(FrontendScreen screen) noexcept;
+// Key presses are also silent under the duplicate-driver box (observed with
+// Escape), which does not change the screen.
+[[nodiscard]] bool frontend_keys_are_silent(
+    const FrontendNavigationState& state) noexcept;
 
 // Driver record of local player `player` (0..3), or frontend_no_player.
 [[nodiscard]] std::uint8_t frontend_player_slot(

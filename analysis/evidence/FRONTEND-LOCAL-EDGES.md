@@ -185,8 +185,8 @@ Native frames after one and two `Tab` presses equal `s0025`, `s0026` in the
 
 Changed: the garage keyboard order; no hover or key sounds in the garage;
 194 on a purchase and 195 on a sale; 193 for game-menu `Options` and when
-`Yes` returns to the main menu. Still different: native sounds keys on the
-duplicate-driver box. Local edges left unobserved: window close (`O03`); the
+`Yes` returns to the main menu, and keys are silent under the duplicate-driver
+box (`frontend_keys_are_silent`, unit test only). Local edges left unobserved: window close (`O03`); the
 unsupported-notice rows and diagnostic `O22` are native-only screens with no
 original counterpart (**inferred**). Also not observed: slot-upgrade sounds, swap
 and special-slot keys, and the car selector's money box keys.
