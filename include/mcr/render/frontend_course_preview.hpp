@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -19,7 +20,29 @@ struct FrontendCourseSprite {
     std::vector<FrontendCoursePixel> pixels;
 };
 
-// DAT 52..86: signed 16-bit width, height and count followed by four-byte
+// Previews of the course selector: the 35 league courses, then the 11 Fun
+// tracks.
+inline constexpr std::size_t frontend_league_course_count = 35U;
+inline constexpr std::size_t frontend_course_preview_count = 46U;
+
+// Overlay sprite of a preview: DAT 52..86 and 92..102 (tables VA 0x46cbb8 and
+// 0x46cf78; DAT 87..91 belong to the eighth league, which is not offered).
+[[nodiscard]] constexpr std::size_t frontend_course_sprite_id(
+    std::size_t preview) noexcept {
+    return preview < frontend_league_course_count
+               ? 52U + preview
+               : 92U + (preview - frontend_league_course_count);
+}
+
+// Landscape (DAT 103..108) under each preview, from the same tables.
+inline constexpr std::array<std::uint8_t, frontend_course_preview_count>
+    frontend_course_background_ids{
+        103, 106, 106, 103, 106, 105, 103, 106, 108, 105, 106, 108,
+        106, 104, 103, 104, 103, 104, 108, 108, 106, 104, 103, 104,
+        105, 104, 104, 105, 103, 103, 105, 104, 104, 106, 108,
+        104, 106, 103, 106, 104, 105, 108, 106, 106, 105, 106};
+
+// Course overlay: signed 16-bit width, height and count followed by four-byte
 // x/y/opacity/threshold records. See 0x43fec9..0x440007 in the pinned EXE.
 [[nodiscard]] inline std::optional<FrontendCourseSprite> decode_frontend_course_sprite(
     std::span<const std::byte> bytes) {

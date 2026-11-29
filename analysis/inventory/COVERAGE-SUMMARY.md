@@ -73,7 +73,7 @@ tags:
 - FUNCTION_MAP rows: 196
 - Unique addresses in the map: 213
 - Linked recognized functions: 209
-- Native implementation paths: 77 (30 shared by multiple original functions)
+- Native implementation paths: 78 (31 shared by multiple original functions)
 - Addresses contained in a larger recognized function: 0
 - Addresses outside any recognized function: 4
 - Missing addresses: 0

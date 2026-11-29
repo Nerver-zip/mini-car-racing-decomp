@@ -360,10 +360,13 @@ load_main_menu_image(const std::filesystem::path& path) {
         add("Ok", 183, 285, 125, 31, A::confirm_championship_options);
         add("Cancel", 331, 285, 125, 31, A::cancel_championship_options);
     } else if (state.screen == S::course_selector) {
-        add("<<", 357, 224, 57, 31, A::course_previous_league, K::arrow);
+        // Fun tracks have no leagues: both league arrows are disabled.
+        const bool leagues = !frontend_fun_course_selector(state);
+        add("<<", 357, 224, 57, 31, A::course_previous_league, K::arrow,
+            leagues);
         add("<", 426, 224, 57, 31, A::course_previous_stage, K::arrow);
         add(">", 485, 224, 57, 31, A::course_next_stage, K::arrow);
-        add(">>", 554, 224, 57, 31, A::course_next_league, K::arrow);
+        add(">>", 554, 224, 57, 31, A::course_next_league, K::arrow, leagues);
         add("Random", 426, 260, 116, 22, A::course_random);
         add("Ok", 387, 438, 112, 22, A::confirm_selected_course);
         add("Cancel", 511, 438, 112, 22, A::cancel_course_selector);
@@ -1429,13 +1432,6 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     const auto pointer_art = render::decode_frontend_pointer(load_dat_resource(
         dat_path, render::frontend_pointer_resource_id, 64U * 1024U));
     if (!pointer_art) throw std::runtime_error("DAT pointer sprite is invalid");
-    // FUN_0044ed90 and FUN_0044edc0 read the pinned 7x5 course table at
-    // VA 0x46cbb8: DAT 52..86 contain overlays and 103..108 landscapes.
-    constexpr std::array<std::size_t, 35U> course_background_ids{{
-        103, 106, 106, 103, 106, 105, 103, 106, 108, 105,
-        106, 108, 106, 104, 103, 104, 103, 104, 108, 108,
-        106, 104, 103, 104, 105, 104, 104, 105, 103, 103,
-        105, 104, 104, 106, 108}};
     std::array<formats::FrontendImage, 6U> course_backgrounds{};
     for (std::size_t i = 0; i < course_backgrounds.size(); ++i) {
         const auto encoded = load_dat_resource(dat_path, 103U + i, 128U * 1024U);
@@ -1446,9 +1442,11 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         }
         course_backgrounds[i] = *image;
     }
-    std::array<render::FrontendCourseSprite, 35U> course_sprites{};
+    std::array<render::FrontendCourseSprite,
+               render::frontend_course_preview_count> course_sprites{};
     for (std::size_t i = 0; i < course_sprites.size(); ++i) {
-        const auto encoded = load_dat_resource(dat_path, 52U + i, 128U * 1024U);
+        const auto encoded = load_dat_resource(
+            dat_path, render::frontend_course_sprite_id(i), 128U * 1024U);
         auto sprite = render::decode_frontend_course_sprite(encoded);
         if (!sprite) throw std::runtime_error("DAT course preview sprite is invalid");
         course_sprites[i] = std::move(*sprite);
@@ -1601,7 +1599,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             throw std::runtime_error("could not create frontend canvas texture");
         }
         auto preview_epoch = std::chrono::steady_clock::now();
-        auto preview_course = state.selected_course;
+        std::size_t preview_course = state.selected_course;
         auto preview_restarts = state.course_preview_restarts;
         const char* capture_env = std::getenv("MCR_FRONTEND_CAPTURE");
         bool capture_requested = capture_env != nullptr && *capture_env != '\0';
@@ -1824,12 +1822,18 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     visible.selected_vehicle,
                     visible.player_emblems[visible.local_turn], angle);
             }
+            const std::size_t preview_index =
+                visible.screen == FrontendScreen::course_selector &&
+                        frontend_fun_course_selector(visible)
+                    ? render::frontend_league_course_count +
+                          visible.selected_fun_track
+                    : visible.selected_course;
             if ((visible.screen == FrontendScreen::course_selector ||
                  visible.screen == FrontendScreen::championship_menu) &&
-                visible.selected_course < course_sprites.size()) {
-                if (preview_course != visible.selected_course ||
+                preview_index < course_sprites.size()) {
+                if (preview_course != preview_index ||
                     preview_restarts != visible.course_preview_restarts) {
-                    preview_course = visible.selected_course;
+                    preview_course = preview_index;
                     preview_restarts = visible.course_preview_restarts;
                     preview_epoch = std::chrono::steady_clock::now();
                 }
@@ -1847,9 +1851,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         reverse = true;
                     }
                 }
-                auto pixels = course_backgrounds[course_background_ids[visible.selected_course] - 103U].rgb565;
-                render::overlay_frontend_course_sprite(pixels, course_sprites[visible.selected_course],
-                                                      phase, reverse);
+                auto pixels =
+                    course_backgrounds
+                        [render::frontend_course_background_ids[preview_index] -
+                         103U]
+                            .rgb565;
+                render::overlay_frontend_course_sprite(
+                    pixels, course_sprites[preview_index], phase, reverse);
                 course_preview_pixels.assign(pixels.begin(), pixels.end());
             }
             const bool needs_text = state.screen == FrontendScreen::driver_name_editor ||
@@ -1945,7 +1953,12 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                            frontend_active_driver_slot(state))
                     << ' '
                     << static_cast<unsigned>(state.selected_vehicle) << ' '
-                    << static_cast<unsigned>(state.selected_course) << ' '
+                    // The Fun selector reports its track in this column.
+                    << static_cast<unsigned>(
+                           frontend_fun_course_selector(state)
+                               ? state.selected_fun_track
+                               : state.selected_course)
+                    << ' '
                     << static_cast<unsigned>(state.single_player_choice) << ' '
                     << static_cast<unsigned>(
                            state.player_emblems[state.local_turn])

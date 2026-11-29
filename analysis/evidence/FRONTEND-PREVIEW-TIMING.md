@@ -105,7 +105,9 @@ opened or changed the screen.
 ## Unverified
 
 - RNG seeding and sequence, so which courses Random yields in a given session.
-- What mode values 7, 8 and 9 (11-entry list, no league) correspond to.
+- Modes 7, 8 and 9 (11-entry list, no league) are the Fun games; see
+  [local players](FRONTEND-LOCAL-PLAYERS.md). Which value is which game is not
+  established.
 - Random behaviour in Championship or under progress locks (only Time Trial
   was run).
 - Whether returning to either screen from a nested dialog keeps the phase, and

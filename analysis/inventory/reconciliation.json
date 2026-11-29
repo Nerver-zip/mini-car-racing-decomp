@@ -5098,18 +5098,22 @@
     {
      "address": "0x00404f70",
      "evidence_codes": [
-      "FE"
+      "FE",
+      "FL"
      ],
      "evidence_docs": [
-      "analysis/evidence/FRONTEND-INVESTIGATION.md"
+      "analysis/evidence/FRONTEND-INVESTIGATION.md",
+      "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE` for full callback",
+     "fidelity_text": "Fun branch `STATIC_VERIFIED`, ends and Random observed; league branch `NONE` for the full callback",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Normal-mode league reset follows pinned instructions and unit tests; random and nonstandard modes remain incomplete and full behavior is not runtime matched.",
+     "limitations": "Network branches, the eighth league and the RNG seed are not reproduced.",
      "mapping": "one_to_one",
-     "native_paths": [],
-     "responsibility": "Course selector callback; league navigation resets stage before clamping.",
+     "native_paths": [
+      "tests/frontend_navigation_test.cpp"
+     ],
+     "responsibility": "Course selector callback: `<`, `>` stop at the stage ends; league navigation resets stage before clamping; Random draws stage (modulo 5, or 11 in modes 7..9) and then a league unless it is `-1`.",
      "row_index": 10,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -11277,18 +11281,22 @@
     {
      "address": "0x0044ed90",
      "evidence_codes": [
-      "FE"
+      "FE",
+      "FL"
      ],
      "evidence_docs": [
-      "analysis/evidence/FRONTEND-INVESTIGATION.md"
+      "analysis/evidence/FRONTEND-INVESTIGATION.md",
+      "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`STATIC_VERIFIED`",
+     "fidelity_text": "`STATIC_VERIFIED`; the 11 Fun entries also match captured frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Normal 7x5 table copied from pinned `.data`; nonstandard selection branch is unimplemented.",
+     "limitations": "Seven leagues and the 11 Fun tracks copied from pinned `.data`; the eighth league is not offered.",
      "mapping": "one_to_one",
-     "native_paths": [],
-     "responsibility": "Maps league and stage to the preview landscape DAT ID.",
+     "native_paths": [
+      "include/mcr/render/frontend_course_preview.hpp"
+     ],
+     "responsibility": "Maps league and stage (league `-1`: Fun track) to the preview landscape DAT ID.",
      "row_index": 8,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -11305,18 +11313,22 @@
     {
      "address": "0x0044edc0",
      "evidence_codes": [
-      "FE"
+      "FE",
+      "FL"
      ],
      "evidence_docs": [
-      "analysis/evidence/FRONTEND-INVESTIGATION.md"
+      "analysis/evidence/FRONTEND-INVESTIGATION.md",
+      "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`STATIC_VERIFIED`",
+     "fidelity_text": "`STATIC_VERIFIED`; the 11 Fun entries also match captured frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Normal 7x5 table selects DAT 52..86; nonstandard selection branch is unimplemented.",
+     "limitations": "DAT 52..86 and 92..102; the eighth league (87..91) is not offered.",
      "mapping": "one_to_one",
-     "native_paths": [],
-     "responsibility": "Maps league and stage to the preview overlay DAT ID.",
+     "native_paths": [
+      "include/mcr/render/frontend_course_preview.hpp"
+     ],
+     "responsibility": "Maps league and stage (league `-1`: Fun track) to the preview overlay DAT ID.",
      "row_index": 9,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -11844,6 +11856,10 @@
    "fn_004106e0",
    "fn_00416e60"
   ],
+  "include/mcr/render/frontend_course_preview.hpp": [
+   "fn_0044ed90",
+   "fn_0044edc0"
+  ],
   "include/mcr/render/material_diagnostic.hpp": [
    "fn_00414d00",
    "fn_004153d0",
@@ -12029,6 +12045,7 @@
    "fn_00416e60"
   ],
   "tests/frontend_navigation_test.cpp": [
+   "fn_00404f70",
    "fn_004290c0",
    "fn_0042fda0"
   ],
@@ -12120,6 +12137,10 @@
    "fn_004106a0",
    "fn_004106e0",
    "fn_00416e60"
+  ],
+  "include/mcr/render/frontend_course_preview.hpp": [
+   "fn_0044ed90",
+   "fn_0044edc0"
   ],
   "include/mcr/render/material_diagnostic.hpp": [
    "fn_00414d00",
@@ -12399,6 +12420,7 @@
    "fn_00440080"
   ],
   "tests/frontend_navigation_test.cpp": [
+   "fn_00404f70",
    "fn_004290c0",
    "fn_0042fda0"
   ],
@@ -12470,6 +12492,7 @@
   "include/mcr/render/asphalt_duell_course_tile_map_renderer.hpp": 1,
   "include/mcr/render/asphalt_duell_tile_renderer.hpp": 11,
   "include/mcr/render/destruction_effect.hpp": 5,
+  "include/mcr/render/frontend_course_preview.hpp": 2,
   "include/mcr/render/material_diagnostic.hpp": 3,
   "include/mcr/render/native_ghost_blend.hpp": 1,
   "include/mcr/render/native_projection.hpp": 3,
@@ -12521,7 +12544,7 @@
   "tests/datfile_index_test.cpp": 1,
   "tests/destruction_effect_test.cpp": 3,
   "tests/frontend_compose_test.cpp": 1,
-  "tests/frontend_navigation_test.cpp": 2,
+  "tests/frontend_navigation_test.cpp": 3,
   "tests/ghost_track_test.cpp": 1,
   "tests/native_race_projection_asset_test.cpp": 3,
   "tests/original_differential_test.cpp": 1,
@@ -12549,6 +12572,7 @@
   "include/mcr/render/asphalt_duell_course_tile_map_renderer.hpp": true,
   "include/mcr/render/asphalt_duell_tile_renderer.hpp": true,
   "include/mcr/render/destruction_effect.hpp": true,
+  "include/mcr/render/frontend_course_preview.hpp": true,
   "include/mcr/render/material_diagnostic.hpp": true,
   "include/mcr/render/native_ghost_blend.hpp": true,
   "include/mcr/render/native_projection.hpp": true,

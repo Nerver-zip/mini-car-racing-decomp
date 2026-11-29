@@ -448,6 +448,8 @@ struct FrontendNavigationState {
     bool funds_dialog_open{};
     bool first_run_configuration{};
     std::uint8_t selected_course{};
+    // Track of the Fun-mode selector, 0..10; each new session starts at 0.
+    std::uint8_t selected_fun_track{};
     // Random draws use the C runtime generator; the platform seeds it. The
     // original's seed and sequence are unverified.
     std::uint32_t course_random_state{1U};
@@ -509,6 +511,17 @@ struct FrontendTransitionResult {
 // objective's separate Pause Quit action).
 [[nodiscard]] FrontendTransitionResult apply_frontend_action(
     FrontendNavigationState& state, FrontendAction action);
+
+// Tracks of the Fun-mode selector, the same for all three Fun games (table VA
+// 0x46cf78 is indexed by the track only).
+inline constexpr std::uint8_t frontend_fun_track_count = 11U;
+
+// The course selector shows "Fun tracks" (modes 7..9, RVA 0x4d4e..0x4e24).
+[[nodiscard]] constexpr bool frontend_fun_course_selector(
+    const FrontendNavigationState& state) noexcept {
+    return state.local_mode_session &&
+           state.split_screen_mode == SplitScreenMode::fun;
+}
 
 // Starting money for a money slider value (RVA 0x4dc9f and 0x1858f).
 [[nodiscard]] std::int32_t frontend_mode_money(std::uint8_t step) noexcept;

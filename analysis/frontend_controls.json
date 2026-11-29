@@ -115,10 +115,10 @@
    {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"}
   ]},
   {"id": "0x7A", "title": "Course select", "controls": [
-   {"id": "0x456", "kind": "button", "label": "<<", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x456", "kind": "button", "label": "<<", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "disabled on the Fun-track selector"},
    {"id": "0x457", "kind": "button", "label": "<", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x459", "kind": "button", "label": ">", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
-   {"id": "0x455", "kind": "button", "label": ">>", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
+   {"id": "0x455", "kind": "button", "label": ">>", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "disabled on the Fun-track selector"},
    {"id": "0x1", "kind": "button", "label": "Ok", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x4E6", "kind": "edit", "label": "Chat input", "original": {"status": "unobserved", "evidence": "spec"}, "native": {"status": "absent", "evidence": "controls"}, "note": "chat input not shown in local play"},

@@ -605,13 +605,14 @@ modem and serial dialogs are not run on the observed path.
 
 Native notes: `versus_options` and `fun_options` follow the edges above. One to
 four local players take turns at the selector and game menu
-([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)); the Fun-track
-selector is not implemented. With TCP/IP the native routes open an
+([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)). The last
+player's Fun Start opens the "Fun tracks" course selector (11 tracks for each
+of the three games; `Cancel` asks `Really exit game?`; observed). With TCP/IP the native routes open an
 always-empty session list and a local-only lobby; no socket is used. The car selector, garage,
 Select car, Controls, Options and Quit work in every local-mode session; the
 Fun and split-screen Championship cases are inferred from the Versus and single
-player observations. The last player's Championship or Fun Start, and Ok of the Versus course
-selector, show the unsupported notice. No Versus or Fun race exists. Keyboard slider input is not
+player observations. The last player's Championship Start, and Ok of the Versus and Fun course
+selectors, show the unsupported notice. No Versus or Fun race exists. Keyboard slider input is not
 implemented, and the sliders add no release sound.
 
 The sampled Multiplayer panel has four local-player selectors, `Network

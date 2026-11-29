@@ -595,6 +595,67 @@ void test_menu_sound_rules() {
     }
 }
 
+void test_fun_course_selector() {
+    using A = FrontendAction;
+    using S = FrontendScreen;
+    using mcr::app::FrontendTransitionStatus;
+    for (const auto game : {A::select_fun_deathmatch,
+                            A::select_fun_capture_flag,
+                            A::select_fun_keep_flag}) {
+        FrontendNavigationState state;
+        const auto act = [&state](A action) {
+            return mcr::app::apply_frontend_action(state, action);
+        };
+        (void)act(A::open_multiplayer);
+        (void)act(A::confirm_multiplayer_entry);
+        (void)act(A::select_fun_mode);
+        (void)act(A::confirm_split_screen);
+        (void)act(game);
+        state.selected_course = 17U;
+        state.selected_fun_track = 9U;
+        (void)act(A::confirm_mode_options);
+        (void)act(A::buy_selected_vehicle);
+        CHECK(act(A::start_championship).to == S::course_selector);
+        CHECK(state.selected_fun_track == 0U);
+
+        // The ends stop without restarting the preview.
+        const auto restarts = state.course_preview_restarts;
+        CHECK(act(A::course_previous_stage).status ==
+              FrontendTransitionStatus::ignored);
+        CHECK(act(A::course_previous_league).status ==
+              FrontendTransitionStatus::ignored);
+        CHECK(act(A::course_next_league).status ==
+              FrontendTransitionStatus::ignored);
+        CHECK(state.course_preview_restarts == restarts);
+        for (unsigned track = 1U; track <= 10U; ++track) {
+            (void)act(A::course_next_stage);
+            CHECK(state.selected_fun_track == track);
+        }
+        CHECK(act(A::course_next_stage).status ==
+              FrontendTransitionStatus::ignored);
+        CHECK(state.course_preview_restarts == restarts + 10U);
+        (void)act(A::course_previous_stage);
+        CHECK(state.selected_fun_track == 9U);
+
+        // One rand() per press, modulo 11.
+        state.course_random_state = 1U;
+        (void)act(A::course_random);
+        CHECK(state.selected_fun_track == 41U % 11U);
+        (void)act(A::course_random);
+        CHECK(state.selected_fun_track == 18467U % 11U);
+        CHECK(state.selected_course == 17U);
+
+        CHECK(act(A::cancel_course_selector).to == S::exit_confirmation);
+        CHECK(act(A::confirm_prompt_no).to == S::course_selector);
+        const auto ok = act(A::confirm_selected_course);
+        CHECK(ok.to == S::unsupported_mode_notice);
+        CHECK(ok.effect == FrontendEffect::launch_unsupported_championship);
+        CHECK(act(A::confirm_unsupported_boundary).to == S::course_selector);
+        (void)act(A::cancel_course_selector);
+        CHECK(act(A::confirm_prompt_yes).to == S::main_menu);
+    }
+}
+
 void test_versus_and_fun_routes() {
     using A = FrontendAction;
     using S = FrontendScreen;
@@ -637,12 +698,11 @@ void test_versus_and_fun_routes() {
         CHECK(act(A::close_garage).to == S::championship_menu);
         (void)act(A::quit_championship);
         CHECK(act(A::confirm_prompt_no).to == S::championship_menu);
-        // Versus asks for a course first; Fun stops at the menu.
+        // Both ask for a course first and only then show the notice.
         auto start = act(A::start_championship);
-        if (versus) {
-            CHECK(start.to == S::course_selector);
-            start = act(A::confirm_selected_course);
-        }
+        CHECK(start.to == S::course_selector);
+        CHECK(mcr::app::frontend_fun_course_selector(state) != versus);
+        start = act(A::confirm_selected_course);
         CHECK(start.to == S::unsupported_mode_notice);
         CHECK(start.effect == FrontendEffect::launch_unsupported_championship);
     }
@@ -1074,6 +1134,7 @@ int main() {
     test_not_enough_money_boxes_block_other_input();
     test_time_trial_selector_takes_every_car();
     test_versus_and_fun_routes();
+    test_fun_course_selector();
     test_main_menu_routes();
     test_observed_single_player_time_trial_entry();
     test_course_cancel_dialog_destinations();

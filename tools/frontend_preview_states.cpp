@@ -19,12 +19,6 @@
 
 namespace {
 
-// DAT 103..108 landscape of each course (FUN_0044ed90 / FUN_0044edc0 table).
-constexpr std::array<std::size_t, 35U> backgrounds{
-    103, 106, 106, 103, 106, 105, 103, 106, 108, 105, 106, 108,
-    106, 104, 103, 104, 103, 104, 108, 108, 106, 104, 103, 104,
-    105, 104, 104, 105, 103, 103, 105, 104, 104, 106, 108};
-
 std::vector<std::byte> resource(std::ifstream& dat,
                                 const mcr::formats::DatfileIndex& index,
                                 std::size_t id) {
@@ -119,12 +113,17 @@ int main(int argc, char** argv) try {
                                    mcr::render::frontend_pointer_resource_id));
             return output ? 0 : 1;
         }
-        for (std::size_t course = 0; course < backgrounds.size(); ++course) {
+        // The 35 league courses, then the 11 Fun tracks.
+        for (std::size_t course = 0;
+             course < mcr::render::frontend_course_preview_count; ++course) {
             const auto image = std::get<mcr::formats::FrontendImage>(
                 mcr::formats::decode_asphalt_duell_frontend_image(
-                    resource(dat, index, backgrounds[course])));
+                    resource(dat, index,
+                             mcr::render::frontend_course_background_ids
+                                 [course])));
             const auto sprite = mcr::render::decode_frontend_course_sprite(
-                resource(dat, index, 52U + course));
+                resource(dat, index,
+                         mcr::render::frontend_course_sprite_id(course)));
             if (!sprite) throw std::runtime_error("invalid course sprite");
             for (int reverse = 0; reverse < 2; ++reverse) {
                 for (unsigned phase = 0; phase < 256U; phase += 2U) {

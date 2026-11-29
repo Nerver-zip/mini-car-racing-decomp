@@ -6663,6 +6663,1362 @@
      50
     ]
    }
+  },
+  {
+   "id": "fun_tracks_dm_t00b",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t00b.png",
+    "sha256": "6a2dee3eaedc4981f0706e286a931f3ae871bbd3fade1f6d2b028581bf865f34",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t00"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_left_end",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_left_end.png",
+    "sha256": "77c633d6e58c47f5998a949f85ba5acfec08ad36c213bbcdf05eb854903e04d1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_left_end"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_dim_ll",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_dim_ll.png",
+    "sha256": "28ee47d81798f2452871fe1b9f3c85bdd953c9c6604d9fba7857e6a447f1d1f2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_dim_ll"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_dim_rr",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_dim_rr.png",
+    "sha256": "0a46750d1951f4ab0eeac2aa3981bf99868bfe5d03752c4acc32bfbc6ead1adf",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_dim_rr"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t01",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t01.png",
+    "sha256": "4316a3d9559ff4f2c4e4f126699fa26ac65c8d82912823bd6522faec287f5219",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t01"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t02",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t02.png",
+    "sha256": "eef6f970dbc9fdcf4ae1b3b13783aa21d7831e6273a5327913558a12f445b7ad",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t02"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t03",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t03.png",
+    "sha256": "7e49adeeed5c05f4616c457433493caab665a3ef1d9892e9d2a0a89e7ab550e5",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t03"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t04",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t04.png",
+    "sha256": "fa0e32da92a608eafa6365bfb7e734dadd791b430b2456866d9aae2281061baa",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t04"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t05",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t05.png",
+    "sha256": "12598fe88bec3414b2e1cfa3a05ce38982fa19a885b14052c9eb032bb2f5ae94",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t05"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t06",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t06.png",
+    "sha256": "32d3bd2c41af6f04bb602d430bf0069b0d8b0d49a12068b5eeb766ca9bd1096c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t06"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t07",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t07.png",
+    "sha256": "40bba0844488d496a9b1083c851f9070c1b5eeeab0d65599b93186926e12e322",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t07"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t08",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t08.png",
+    "sha256": "80f1beefd37e64d9cc2e75212b263ea00359f1bdf5752dc3650e5f15095cd0da",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t08"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t09",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t09.png",
+    "sha256": "d3931063cab37f1595030ebc4c071911fb2ec00a8bc33dde2d1be62fff1f7f8d",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t09"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_t10",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_t10.png",
+    "sha256": "154886e598c20114060ca2c95f872ac7e0b6e8b9b82b312d378fc6610b7801d3",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_t10"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_right_end",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_right_end.png",
+    "sha256": "3c70b9849e8c7ef07a9ceb0e8c3d2045b2bb90b2ebf56a11850a26d568e2efcc",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_right_end"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_back09",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_back09.png",
+    "sha256": "417ab3721386f5c02200a362e8f423695a13f23f45499f99b1125f69d30ac699",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_back09"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_cancel",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_cancel.png",
+    "sha256": "593e22071602ef19ccdb49b408a8129ef07f1b27de62fe42025fcc822e0b408c",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_cancel"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "box": [
+     138,
+     142,
+     364,
+     198
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_dm_no",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run1/dm_no.png",
+    "sha256": "f51ac7c0be5dc4fbd655d27c1ccb37f56fef6a12646e1af85ce9934918cdfca1",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "dm_no"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ctf_t00",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ctf_t00.png",
+    "sha256": "3518b8a33e81bc0af735e8d19da729ac14708afbe2407f532e26a80d16f2e8b4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ctf_t00"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ctf_t02",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ctf_t02.png",
+    "sha256": "4211b0ca7d541d340db415f39be46148122431523dc79b1f7fcb921d1a26494b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ctf_t02"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ctf_t08",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ctf_t08.png",
+    "sha256": "6b2f23fc7d7051e5675a82137a37bd7405a4499e74622f0817fb32a0906722a4",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ctf_t08"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ctf_right_end",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ctf_right_end.png",
+    "sha256": "e18febff533d003007e9320b1689b69654222c3e66be6abe0b2f8ec1ba081589",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ctf_right_end"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ctf_back",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ctf_back.png",
+    "sha256": "1b0e3e58ccaeb00a1e652cf710856f979e082e5f36cc05941201a26de9091f61",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ctf_down7"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ctf_cancel",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ctf_cancel.png",
+    "sha256": "f7c8b54aed8346b3b560598eb7f494fe617ac8ef8b2323d0b30b4fd5093c110e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ctf_cancel"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "box": [
+     138,
+     142,
+     364,
+     198
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ctf_yes",
+   "screen": "main_menu",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ctf_yes.png",
+    "sha256": "36a13cde717f4917535a0b46874af6acdf6cfb543391e0382ca6a313fb5f1b8e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ctf_yes"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "panel": [
+     0,
+     0,
+     187,
+     480
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ktf_t00",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ktf_t00.png",
+    "sha256": "53dd0d13c2de6a30b08ea25903f716acbb3e760aeac0432bc7257c71e564b837",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ktf_t00"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ktf_t02",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ktf_t02.png",
+    "sha256": "aeb9fc0827a05d7771e1da30354f8da4a63dbc4f72acff915408ccfef2c638ef",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ktf_t02"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ktf_t08",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ktf_t08.png",
+    "sha256": "2e0def8e76a56fedf238770f6e9811de3ba974a9421fd8a1341ebe1e963f6ccb",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ktf_t08"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ktf_right_end",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ktf_right_end.png",
+    "sha256": "1048d7e30d32e7d68fb54ec17d755a994883da7dc9823fb9e7e1dea1c7e6c357",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ktf_right_end"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ktf_cancel",
+   "screen": "exit_confirmation",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ktf_cancel.png",
+    "sha256": "d1a9acb27e6fb72d3f930a7f6563d7d77c4bb6fb3f9321614d585893b7d45f5a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ktf_cancel"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "box": [
+     138,
+     142,
+     364,
+     198
+    ]
+   }
+  },
+  {
+   "id": "fun_tracks_ktf_no",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-fun-tracks/run2/ktf_no.png",
+    "sha256": "f2192663ecfc4c259709bf09aa57043262bb77c6634f1ef91b3d9d46bda0bf35",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-fun-tracks",
+    "capture": "ktf_no"
+   },
+   "phase": "preview fixed at phase 0 natively; the original is at its capture phase",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "preview": [
+     354,
+     87,
+     256,
+     128
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ],
+    "records": [
+     15,
+     115,
+     270,
+     50
+    ]
+   }
+  },
+  {
+   "id": "local_run3_fun_start_p2",
+   "screen": "course_selector",
+   "original": {
+    "path": "analysis/raw/qa-harness/frontend-local-players/run3/fun_start_p2.png",
+    "sha256": "837b93c68f1f66efedb5da99851c649b7f450c0373d1ee722196d65955e06548",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-local-fun",
+    "capture": "fun_start_p2"
+   },
+   "phase": "preview phase differs",
+   "regions": {
+    "caption": [
+     427,
+     64,
+     118,
+     18
+    ],
+    "arrows": [
+     357,
+     224,
+     254,
+     31
+    ]
+   }
   }
  ]
 }

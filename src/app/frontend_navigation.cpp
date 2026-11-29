@@ -47,6 +47,13 @@ bool bindings_changed(const FrontendNavigationState& state) noexcept {
     return state.driver_bindings != opening_bindings(state);
 }
 
+// Microsoft C runtime rand().
+std::uint32_t draw_course_random(FrontendNavigationState& state) noexcept {
+    state.course_random_state =
+        state.course_random_state * 214013U + 2531011U;
+    return (state.course_random_state >> 16U) & 0x7fffU;
+}
+
 // RVA 0x2c430: Cancel with changed bindings asks "Cancel changes?" first.
 FrontendTransitionResult ask_binding_cancel(
     FrontendNavigationState& state) noexcept {
@@ -136,6 +143,8 @@ void leave_local_game(FrontendNavigationState& state) noexcept {
 // with the same money.
 void reset_session(FrontendNavigationState& state, std::int32_t money) noexcept {
     state.selected_vehicle = 0U;
+    // RVA 0x19339 zeroes the course choice of a new game.
+    state.selected_fun_track = 0U;
     state.championship_credits = money;
     state.loadout = {};
     state.funds_dialog_open = false;
@@ -902,6 +911,38 @@ FrontendTransitionResult apply_frontend_action(
         return result_for(from, state, FrontendTransitionStatus::not_modelled);
 
     case FrontendScreen::course_selector:
+        if (frontend_fun_course_selector(state)) {
+            // RVA 0x4fdd..0x4505c, 0x51c7..0x5247: "<" and ">" stop at the
+            // ends without restarting the preview. The league arrows are
+            // disabled. RVA 0x5267..0x52bc: Random draws the track only.
+            auto next = state.selected_fun_track;
+            if (action == FrontendAction::course_previous_stage ||
+                action == FrontendAction::course_next_stage) {
+                if (action == FrontendAction::course_previous_stage && next > 0U)
+                    --next;
+                else if (action == FrontendAction::course_next_stage &&
+                         next + 1U < frontend_fun_track_count)
+                    ++next;
+                else
+                    return result_for(from, state,
+                                      FrontendTransitionStatus::ignored);
+            } else if (action == FrontendAction::course_random) {
+                next = static_cast<std::uint8_t>(draw_course_random(state) %
+                                                 frontend_fun_track_count);
+            } else if (action == FrontendAction::course_previous_league ||
+                       action == FrontendAction::course_next_league) {
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
+            }
+            if (action == FrontendAction::course_previous_stage ||
+                action == FrontendAction::course_next_stage ||
+                action == FrontendAction::course_random) {
+                state.selected_fun_track = next;
+                ++state.course_preview_restarts;
+                return result_for(from, state,
+                                  FrontendTransitionStatus::selection_updated);
+            }
+        }
         if (action == FrontendAction::course_previous_stage ||
             action == FrontendAction::course_next_stage ||
             action == FrontendAction::course_previous_league ||
@@ -946,14 +987,11 @@ FrontendTransitionResult apply_frontend_action(
         if (action == FrontendAction::course_random) {
             // Stage first, then league, as in the original; a repeat of the
             // current course is possible (see FRONTEND-PREVIEW-TIMING.md).
-            const auto draw = [&state] {
-                state.course_random_state =
-                    state.course_random_state * 214013U + 2531011U;
-                return (state.course_random_state >> 16U) & 0x7fffU;
-            };
-            const auto stage = draw() % frontend_courses_per_league;
-            const auto league = draw() % (frontend_course_count /
-                                          frontend_courses_per_league);
+            const auto stage =
+                draw_course_random(state) % frontend_courses_per_league;
+            const auto league =
+                draw_course_random(state) %
+                (frontend_course_count / frontend_courses_per_league);
             state.selected_course = static_cast<std::uint8_t>(
                 league * frontend_courses_per_league + stage);
             ++state.course_preview_restarts;
@@ -962,8 +1000,8 @@ FrontendTransitionResult apply_frontend_action(
         }
         if (action == FrontendAction::confirm_selected_course) {
             if (state.local_mode_session) {
-                // Versus asks for the course after the last player's Start;
-                // there is no Versus race.
+                // Versus and Fun ask for the course after the last player's
+                // Start; there is no race for these modes.
                 state.notice_return = FrontendScreen::course_selector;
                 state.screen = FrontendScreen::unsupported_mode_notice;
                 return result_for(
@@ -1009,7 +1047,7 @@ FrontendTransitionResult apply_frontend_action(
                                   FrontendTransitionStatus::transitioned);
             }
             if (state.local_mode_session && !state.network_session &&
-                state.split_screen_mode == SplitScreenMode::versus) {
+                state.split_screen_mode != SplitScreenMode::championship) {
                 state.screen = FrontendScreen::course_selector;
                 return result_for(from, state,
                                   FrontendTransitionStatus::transitioned);

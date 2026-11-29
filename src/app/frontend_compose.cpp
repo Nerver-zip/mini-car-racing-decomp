@@ -122,6 +122,9 @@ void draw_widget(Canvas& canvas, const FrontendComposeAssets& assets,
                      {rect.x, rect.y, frontend_arrow_art_width + 1,
                       frontend_arrow_art_height},
                      widget.focused);
+        // A disabled arrow is darkened over its 56x32 template rectangle
+        // (Fun-track league arrows, fitted to the original at zero residual).
+        if (!widget.enabled) canvas.plate({rect.x, rect.y, 56, 32});
         break;
     case FrontendWidgetKind::special:
     case FrontendWidgetKind::special_small:
@@ -479,6 +482,12 @@ void compose_course_selector(Canvas& canvas,
     const auto& font = *assets.font;
     // Template 0x7A.
     canvas.label(font, "Select a course", {380, 23, 253, 24});
+    if (frontend_fun_course_selector(state)) {
+        // String 0x150; the record captions are hidden and no record drawn.
+        canvas.label(font, "Fun tracks", {427, 64, 118, 18});
+        canvas.blit(assets.course_preview, 256, 128, 354, 87);
+        return;
+    }
     canvas.label(font, league_name(state), {427, 64, 118, 18});
     canvas.label(font, "Best Driver:", {37, 118, 96, 17});
     canvas.label(font, "Best Time:", {37, 143, 96, 17});

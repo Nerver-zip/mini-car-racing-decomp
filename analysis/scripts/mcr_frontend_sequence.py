@@ -36,7 +36,7 @@ def fit_course(frame, states):
     x, y = COURSE_ORIGIN
     target = levels(frame[y:y + 128, x:x + 256]).astype(int)
     best = None
-    for course in range(35):
+    for course in range(len(states) // 256):
         block = rgb565_levels(states[course * 256:(course + 1) * 256]).astype(int)
         # One level of tolerance covers the display's 565 to 888 expansion.
         bad = (np.abs(block - target) > 1).any(-1).sum((1, 2))

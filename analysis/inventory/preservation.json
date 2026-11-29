@@ -365,10 +365,12 @@
    "entry_rva": "0x00004f70",
    "entry_va": "0x00404f70",
    "evidence": [
-    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+    "tests/frontend_navigation_test.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Course selector callback; league navigation resets stage before clamping.",
+   "fidelity_scope": "Course selector callback: `<`, `>` stop at the stage ends; league navigation resets stage before clamping; Random draws stage (modulo 5, or 11 in modes 7..9) and then a league unless it is `-1`.",
    "id": "fn_00404f70",
    "implementation": "partial",
    "known_divergences": [],
@@ -11483,10 +11485,12 @@
    "entry_rva": "0x0004ed90",
    "entry_va": "0x0044ed90",
    "evidence": [
-    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+    "include/mcr/render/frontend_course_preview.hpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Maps league and stage to the preview landscape DAT ID.",
+   "fidelity_scope": "Maps league and stage (league `-1`: Fun track) to the preview landscape DAT ID.",
    "id": "fn_0044ed90",
    "implementation": "partial",
    "known_divergences": [],
@@ -11499,10 +11503,12 @@
    "entry_rva": "0x0004edc0",
    "entry_va": "0x0044edc0",
    "evidence": [
-    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+    "include/mcr/render/frontend_course_preview.hpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Maps league and stage to the preview overlay DAT ID.",
+   "fidelity_scope": "Maps league and stage (league `-1`: Fun track) to the preview overlay DAT ID.",
    "id": "fn_0044edc0",
    "implementation": "partial",
    "known_divergences": [],
