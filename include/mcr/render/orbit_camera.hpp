@@ -56,6 +56,11 @@ private:
     bool has_bounds_{};
 };
 
+// Row-major picker transform (rotation, scale and angle) before the signed
+// 8.8 conversion; wheel groups compose with it first (FUN_00416470).
+[[nodiscard]] std::array<float, 16> native_picker_projection_matrix(
+    double angle_degrees) noexcept;
+
 // Reproduces the picker matrix coefficient conversion in FUN_00416470 /
 // FUN_004255d0 after FUN_00413450's setup and FUN_00416e60's dynamic rotation.
 // The matrix is divided by its common scale of 25 for viewer framing. Native

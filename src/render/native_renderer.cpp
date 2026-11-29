@@ -1007,7 +1007,7 @@ struct NativeRenderer::Impl {
                                bool backface_culling,
                                bool reverse_scanline_winding,
                                bool show_native_wheels,
-                               std::span<const std::uint8_t> picker_light_levels) {
+                               const NativePickerProjection* picker_vehicle) {
         const auto setup_start = profiling_enabled
             ? std::chrono::steady_clock::now()
             : std::chrono::steady_clock::time_point{};
@@ -1040,15 +1040,15 @@ struct NativeRenderer::Impl {
             scanline_native_viewport_clipping_succeeded =
                 race_clipping_succeeded;
         } else if (camera.native_picker_view_enabled()) {
-            auto result = project_native_picker_geometry(
-                scene->projection_vertices,
-                native_picker_transform_coefficients_8_8(
-                    camera.native_picker_transform_angle_degrees()), 2);
+            auto result = picker_vehicle
+                ? NativePickerProjectionResult{*picker_vehicle}
+                : project_native_picker_geometry(
+                      scene->projection_vertices,
+                      native_picker_transform_coefficients_8_8(
+                          camera.native_picker_transform_angle_degrees()), 2);
             if (const auto* projection =
                     std::get_if<NativePickerProjection>(&result)) {
                 native_projection = *projection;
-                native_projection->native_face_light_levels.assign(
-                    picker_light_levels.begin(), picker_light_levels.end());
                 // The picker draw routine (0x402303..0x402330) passes half the
                 // control size to FUN_00413700 as the model origin.
                 const auto offset_x = viewport_width / 2;
@@ -1150,6 +1150,9 @@ struct NativeRenderer::Impl {
             profile.scanline_setup_cpu_nanoseconds +=
                 elapsed_nanoseconds(setup_start);
         }
+        // Both original paths sort faces and keep no per-pixel depth.
+        const bool painter_order =
+            race_projection_enabled || picker_vehicle != nullptr;
         const auto raster_car = [&](const NativePickerProjection* projection,
                                     const NativeVisibilityRuns* visibility_runs,
                                     std::int32_t visibility_top,
@@ -1161,7 +1164,7 @@ struct NativeRenderer::Impl {
                  face_index < scene->scanline_faces.size(); ++face_index) {
                 face_order.push_back(face_index);
             }
-            if (race_projection_enabled) {
+            if (painter_order) {
                 const auto average_projected_depth = [&](const ScanlineCpuFace& face) {
                     std::int64_t sum = 0;
                     for (std::size_t corner = 0U; corner < face.corner_count; ++corner) {
@@ -1191,7 +1194,7 @@ struct NativeRenderer::Impl {
                     });
             }
 
-            const bool native_face_culling_available = race_projection_enabled &&
+            const bool native_face_culling_available = painter_order &&
                 projection->native_face_visibility.size() ==
                     scene->scanline_faces.size();
             for (const auto face_index : face_order) {
@@ -1358,7 +1361,7 @@ struct NativeRenderer::Impl {
                         const auto pixel = static_cast<std::size_t>(span.y) *
                             static_cast<std::size_t>(render_width) +
                             static_cast<std::size_t>(x);
-                        if (!race_projection_enabled &&
+                        if (!painter_order &&
                             *interpolated_depth > depth[pixel]) {
                             continue;
                         }
@@ -1391,7 +1394,7 @@ struct NativeRenderer::Impl {
                                      scene->scanline_palette[palette_offset + 2U]};
                         }
                         covered[pixel] = 1U;
-                        if (!race_projection_enabled) {
+                        if (!painter_order) {
                             depth[pixel] = *interpolated_depth;
                         }
                         supersample_pixels[pixel] =
@@ -2078,7 +2081,9 @@ void NativeRenderer::draw(const OrbitCamera& camera,
                                      options.backface_culling,
                                      options.reverse_scanline_winding,
                                      options.show_native_wheels,
-                                     options.picker_face_light_levels);
+                                     options.picker_vehicle_projection
+                                         ? &*options.picker_vehicle_projection
+                                         : nullptr);
     } else {
     glUseProgram(impl_->mesh_program);
     glUniformMatrix4fv(glGetUniformLocation(impl_->mesh_program, "uMvp"),

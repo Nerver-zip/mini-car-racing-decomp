@@ -328,17 +328,6 @@ extract_ring_local_wheel_vertex(const NativeWheelAssembly& wheels,
         std::span<const float, 12U>{composed.data(), 12U});
 }
 
-[[nodiscard]] std::int32_t x87_nearest_even(float value) noexcept {
-    const auto magnitude = std::abs(static_cast<double>(value));
-    auto integral = std::floor(magnitude);
-    const auto fraction = magnitude - integral;
-    if (fraction > 0.5 ||
-        (fraction == 0.5 && std::fmod(integral, 2.0) != 0.0)) {
-        integral += 1.0;
-    }
-    return static_cast<std::int32_t>(std::signbit(value) ? -integral : integral);
-}
-
 [[nodiscard]] std::array<std::int8_t, 3U> native_face_normal_bytes(
     const std::array<double, 3U>& first,
     const std::array<double, 3U>& second,
@@ -354,24 +343,22 @@ extract_ring_local_wheel_vertex(const NativeWheelAssembly& wheels,
         ab_z * ac_x - ab_x * ac_z,
         ab_x * ac_y - ab_y * ac_x,
     };
+    // FUN_004155b0 stores the cross product as binary32 and keeps the length
+    // on the x87 stack (53-bit precision).
     const auto length = std::sqrt(
-        cross[0U] * cross[0U] + cross[1U] * cross[1U] +
-        cross[2U] * cross[2U]);
-    if (!std::isfinite(length) || length == 0.0F) {
-        // FUN_004155b0 sends a zero-length normal through x87 division and
-        // __ftol's integer-indefinite result, then clamps to -127.
-        return {-127, -127, -127};
-    }
-
+        static_cast<double>(cross[0U]) * cross[0U] +
+        static_cast<double>(cross[1U]) * cross[1U] +
+        static_cast<double>(cross[2U]) * cross[2U]);
     std::array<std::int8_t, 3U> result{};
+    // A zero length gives __ftol the integer indefinite, whose low dword is 0.
+    if (!std::isfinite(length) || length == 0.0) return result;
+
     for (std::size_t axis = 0U; axis < cross.size(); ++axis) {
-        const auto scaled = cross[axis] / length * 127.0F + 0.5F;
-        // The original x87 __ftol uses round-to-nearest-even under the
-        // captured default control word; truncation changes some negative
-        // normal components by one.
-        const auto rounded = static_cast<float>(x87_nearest_even(scaled));
-        const auto clamped = std::clamp(rounded, -127.0F, 127.0F);
-        result[axis] = static_cast<std::int8_t>(clamped);
+        // 0x41567a..0x4156a5: multiply by 128.0 (VA 0x45c610), add 0.5, __ftol
+        // (VA 0x451f30, truncation) and clamp to [-127, 127].
+        const auto scaled = static_cast<std::int32_t>(
+            static_cast<double>(cross[axis]) / length * 128.0 + 0.5);
+        result[axis] = static_cast<std::int8_t>(std::clamp(scaled, -127, 127));
     }
     return result;
 }
@@ -623,7 +610,12 @@ NativePickerProjectionResult project_native_race_body_group0(
     return project_native_picker_geometry(source_vertices, row_major_8_8, 1);
 }
 
-NativePickerProjectionResult project_native_race_vehicle_zero_angle(
+namespace {
+
+// FUN_00413a60 with per-group matrices. Projection mode 1 is the race (with a
+// reference anchor), mode 2 the vehicle picker (without one).
+[[nodiscard]] NativePickerProjectionResult project_native_vehicle(
+    std::int32_t projection_mode,
     const formats::AsphaltDuellMeshPayloadView& payload,
     const NativeWheelAssembly& zero_angle_wheels,
     std::span<const float, 16U> row_major_main_matrix,
@@ -634,6 +626,7 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
     const NativeWheelAssembly* face_normal_wheels,
     std::optional<std::array<std::int32_t, 3U>> light,
     bool reference_anchor_is_model_origin) {
+    const bool race = projection_mode == 1;
     if (payload.header_word_count < 10U || payload.header_words[1U] != 1U) {
         return NativePickerProjectionError::invalid_source_geometry;
     }
@@ -641,7 +634,7 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
         return NativePickerProjectionError::unsupported_wheel_pose;
     }
     const auto prepared_result = prepare_native_race_body_source_vertices(
-        payload, z_alignment_reference, true);
+        payload, z_alignment_reference, race);
     const auto* prepared =
         std::get_if<NativeRaceBodyPreparedVertices>(&prepared_result);
     if (prepared == nullptr) {
@@ -722,7 +715,7 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
     // four transformed centers. This anchor follows the physical vehicle
     // reference through the same 8.8 matrix and stays separate from bounds.
     std::array<std::int32_t, 3U> reference_anchor{};
-    for (std::size_t row = 0U; row < reference_anchor.size(); ++row) {
+    for (std::size_t row = 0U; race && row < reference_anchor.size(); ++row) {
         if (reference_anchor_is_model_origin) {
             reference_anchor[row] = transform_row(
                 group_coefficients[0U], row,
@@ -751,7 +744,7 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
     }
 
     auto projection_result = normalize_projected_points(
-        transformed, 1, &reference_anchor);
+        transformed, projection_mode, race ? &reference_anchor : nullptr);
     auto* projection = std::get_if<NativePickerProjection>(&projection_result);
     if (projection == nullptr) return projection_result;
 
@@ -762,6 +755,41 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
         return NativePickerProjectionError::invalid_source_geometry;
     }
     return projection_result;
+}
+
+} // namespace
+
+NativePickerProjectionResult project_native_race_vehicle_zero_angle(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_main_matrix,
+    std::int32_t z_alignment_reference,
+    std::span<const float> native_face_orientation_matrix,
+    double steering_radians,
+    double wheel_spin_radians,
+    const NativeWheelAssembly* face_normal_wheels,
+    std::optional<std::array<std::int32_t, 3U>> light,
+    bool reference_anchor_is_model_origin) {
+    return project_native_vehicle(
+        1, payload, zero_angle_wheels, row_major_main_matrix,
+        z_alignment_reference, native_face_orientation_matrix,
+        steering_radians, wheel_spin_radians, face_normal_wheels, light,
+        reference_anchor_is_model_origin);
+}
+
+NativePickerProjectionResult project_native_picker_vehicle(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_transform,
+    std::span<const float, 16U> row_major_orientation,
+    std::int32_t z_alignment_reference) {
+    // FUN_00413450 rotates (58,0,0) by the camera's light angle and keeps the
+    // 8.8 result; the picker passes 0.7 radians (0x401c6b).
+    constexpr std::array<std::int32_t, 3U> light{58 * 196, 58 * 165, 0};
+    return project_native_vehicle(
+        2, payload, zero_angle_wheels, row_major_transform,
+        z_alignment_reference, row_major_orientation, 0.0, 0.0, nullptr,
+        light, false);
 }
 
 NativePickerProjectionResult project_native_race_vehicle_pose(
@@ -907,22 +935,6 @@ bool apply_native_main_viewport_mode1(
     }
 
     return bounds.height > 0 && bounds.width > 0;
-}
-
-std::optional<std::vector<std::uint8_t>> native_picker_face_light_levels(
-    const formats::AsphaltDuellMeshPayloadView& payload,
-    std::span<const formats::AsphaltDuellMeshVertex> body_vertices,
-    const NativeWheelAssembly& wheels,
-    std::span<const float, 16U> row_major_orientation) {
-    // FUN_00413450 rotates (58,0,0) by the camera's light angle and keeps the
-    // 8.8 result; the picker passes 0.7 radians (0x401c6b).
-    constexpr std::array<std::int32_t, 3U> light{58 * 196, 58 * 165, 0};
-    NativePickerProjection faces;
-    if (!prepare_native_faces(faces, payload, body_vertices, wheels, nullptr,
-                              row_major_orientation, 0.0, 0.0, light)) {
-        return std::nullopt;
-    }
-    return std::move(faces.native_face_light_levels);
 }
 
 bool apply_native_picker_viewport_mode2(

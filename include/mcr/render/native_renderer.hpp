@@ -26,8 +26,10 @@ struct NativeRendererConfig {
 };
 
 struct NativeFrameOptions {
-    // Original face light levels for the picker view; ignored when empty.
-    std::vector<std::uint8_t> picker_face_light_levels{};
+    // Complete picker projection (project_native_picker_vehicle). The scanline
+    // preview then applies the original face gate, light and depth order
+    // instead of its diagnostic whole-mesh projection and depth buffer.
+    std::optional<NativePickerProjection> picker_vehicle_projection{};
     int width{1280};
     int height{800};
     bool wireframe{};

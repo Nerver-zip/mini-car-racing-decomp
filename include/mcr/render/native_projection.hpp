@@ -112,15 +112,6 @@ prepare_native_race_body_source_vertices(
     std::int32_t z_alignment_reference,
     bool three_way_y_center_correction = true);
 
-// Original face light levels for the vehicle picker, body faces then wheels.
-// row_major_orientation is the unscaled picker rotation.
-[[nodiscard]] std::optional<std::vector<std::uint8_t>>
-native_picker_face_light_levels(
-    const formats::AsphaltDuellMeshPayloadView& payload,
-    std::span<const formats::AsphaltDuellMeshVertex> body_vertices,
-    const NativeWheelAssembly& wheels,
-    std::span<const float, 16U> row_major_orientation);
-
 // Reproduces the mode-2 body/wheel-group-zero portion of FUN_00413a60 for
 // source XYZ copied directly by FUN_00417ae0. Coefficients are the row-major
 // 3x4 signed 8.8 values produced by FUN_00416470/FUN_004255d0. Products and
@@ -142,6 +133,21 @@ native_picker_face_light_levels(
 [[nodiscard]] NativePickerProjectionResult project_native_race_body_group0(
     std::span<const formats::AsphaltDuellMeshVertex> source_vertices,
     const std::array<std::int32_t, 12>& row_major_8_8);
+
+// The vehicle picker's draw (FUN_00413700 from VA 0x402330) uses the race
+// mesh pipeline in projection mode 2: FUN_00413a60 transforms each wheel group
+// through its own FUN_00416470 matrix, FUN_00413e40 gates and lights faces and
+// FUN_00414140 orders them by depth. The loader flag is zero (0x401dba), so
+// FUN_004176d0 omits the one-third Y correction. Inputs are the unposed wheel
+// assembly, the row-major picker transform (renderer +0x204) and orientation
+// (+0x244), and the per-row Z reference (+0x2e0). The result still needs the
+// mode-2 viewport adjustment.
+[[nodiscard]] NativePickerProjectionResult project_native_picker_vehicle(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_transform,
+    std::span<const float, 16U> row_major_orientation,
+    std::int32_t z_alignment_reference);
 
 // Projects the complete mode-1 body plus 64 generated wheels for the captured
 // zero-steering/zero-spin race pose. The body comes from the DAT payload;

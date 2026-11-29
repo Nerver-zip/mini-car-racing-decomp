@@ -5155,3 +5155,73 @@ fitted per capture (rows above the price plate, RGB565): 4.1..13.0% of car
 pixels differ in 15 captures; the Time Trial row 0 capture differs in 24.8%
 (cause unverified; its fitted angle may fall between two native steps). Geometry
 and livery agree visually in all 16.
+
+## Picker wheel and edge residual closed (frontend milestone)
+
+Canonical EXE `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+**Observed (static):**
+
+- The picker draw (`0x402303..0x40235e`) calls `FUN_00416e60`, `FUN_00413700`
+  and `FUN_004137a0` on a preview object in projection mode 2 (`0x401c3f`).
+- `FUN_00413700` (RVA `0x13700`) calls `FUN_00413a60` with its group flag set
+  (`0x413733`), so each vertex group gets a `FUN_00416470` matrix
+  (`0x413b4c..0x413b64`), composed before 8.8 quantization, as in a race.
+- `FUN_004137a0` reaches `FUN_00413df0`, which runs `FUN_00413e40` (face gate
+  and light) and then `FUN_00414140` (depth sort) for either mode
+  (`0x413dfc`, `0x413e06`). There is no per-pixel depth test.
+- `FUN_004155b0` (RVA `0x155b0`) scales each unit-normal component by the
+  binary32 at VA `0x45c610`, which is **128.0**, adds 0.5, calls `__ftol`
+  (`0x451f30`: control word `or ah,0x0c`, truncation) and clamps to
+  [-127, 127] (`0x41567a..0x4156a5`).
+
+**Corrections:** native projected the picker's wheels with the whole-body
+matrix, used a depth buffer and screen winding there, and built face normals
+(race and picker) with 127 and round-to-nearest-even. The earlier statement
+that the captured control word makes `__ftol` round to nearest is wrong for
+this helper. A zero-length normal now gives 0 (low dword of the x87 integer
+indefinite; **inferred**, no capture of such a face), not -127.
+`project_native_picker_vehicle` now shares the race pipeline.
+
+**Observed (comparison):** the 16 `g7-tt-car*`/`g7-ch-car*` captures against
+all 360 integer angles (`+0x1824` is an integer), paint 8, comparing pixels
+the native car covers in the 171x93 control rectangle. Each best angle is
+unique: its neighbours differ in at least 42% of car pixels.
+
+| Model | Angle TT/CH | Before TT/CH (% car pixels) | Pipeline only | Pipeline and normals |
+| - | - | - | - | - |
+| 0 | 196/184 | 22.20/5.53 | 17.24/0.00 | 0/0 |
+| 1 | 356/344 | 11.61/9.16 | 5.60/3.51 | 0/0 |
+| 2 | 156/144 | 4.30/3.61 | 0.00/0.00 | 0/0 |
+| 3 | 316/304 | 5.34/4.12 | 0.00/0.00 | 0/0 |
+| 4 | 116/104 | 4.47/5.27 | 0.26/0.72 | 0/0 |
+| 5 | 276/264 | 8.31/5.40 | 2.37/0.13 | 0/0 |
+| 6 | 76/64 | 7.76/6.52 | 1.60/0.86 | 0/0 |
+| 7 | 236/224 | 4.90/3.79 | 0.00/0.00 | 0/0 |
+
+The remainder after the pipeline change was one-step shade differences on
+whole faces, which the normal rule removed.
+
+**Race effect of the normal rule:** `mcr_race_viewer` before and after this
+rule was compared with cached original frames of `audio-c4-booster`,
+`audio-c3-drift`, `audio-c0-crash` and `spark-effects-trace` (64 frames).
+Mean MAE fell in all four runs (for example 0.15222 to 0.15206 on course 4).
+Of 821 pixels that changed, 525 became exact and 14 stopped being exact; seven
+frames have one more differing pixel and none more than one. The cached runs
+cover models 2 and 7 only.
+
+**Parity rows:** after the change, selector rows with a controlled angle have
+no differing pixel in the preview region. `local_run1_p2_no` and
+`garage_g7_ch_cancel_no` still differ there only because the scenario angle is
+not their capture phase: a sweep matches them with zero differing car pixels
+(model 0, paint 11, 182 degrees; model 7, paint 8, 344 degrees). Other full
+frame differences lie outside the preview.
+
+**Limits:** the angle is still fitted per capture, not read from the running
+original. The local prepared-face capture behind the MCR-09 132-face level
+comparison was not available, so that count was not re-run; the A1 sample
+levels in `mcr_native_race_projection_asset_tests` still hold. Apart
+from the paint 11 capture above, other paints were not swept.
+
+Reproduce: run `frontend-parity-single-player`, `-time-trial` and
+`-garage-selector`, then `python3 analysis/scripts/mcr_frontend_parity.py`.

@@ -240,7 +240,7 @@ std::array<float, 16> native_picker_orientation_matrix(
     return multiply_native_matrices(dynamic, base);
 }
 
-std::array<std::int32_t, 12> native_picker_transform_coefficients_8_8(
+std::array<float, 16> native_picker_projection_matrix(
     double angle_degrees) noexcept {
     constexpr float radians_per_degree = 0.017453292F;
     const auto wrapped_degrees = std::fmod(
@@ -262,7 +262,12 @@ std::array<std::int32_t, 12> native_picker_transform_coefficients_8_8(
     rotate_game_matrix(dynamic, 1, 0.0F);
     rotate_game_matrix(dynamic, 0, 0.0F);
     rotate_game_matrix(dynamic, 2, picker_angle);
-    auto native_row_major = multiply_native_matrices(dynamic, base);
+    return multiply_native_matrices(dynamic, base);
+}
+
+std::array<std::int32_t, 12> native_picker_transform_coefficients_8_8(
+    double angle_degrees) noexcept {
+    const auto native_row_major = native_picker_projection_matrix(angle_degrees);
     std::array<std::int32_t, 12> coefficients{};
     for (std::size_t row = 0; row < 3U; ++row) {
         for (std::size_t column = 0; column < 4U; ++column) {

@@ -24,7 +24,7 @@ struct NativeVehiclePreview::Impl {
     render::OrbitCamera camera;
     std::optional<std::size_t> loaded_model;
     std::int32_t loaded_paint{};
-    // The loaded payload and prepared geometry, kept for per-angle lighting.
+    // The loaded payload and unposed wheels, projected anew for each angle.
     std::vector<std::byte> payload_bytes;
     std::optional<render::VehicleMesh> loaded_mesh;
     std::optional<render::PinnedWheelTexture> wheel_texture;
@@ -84,23 +84,6 @@ struct NativeVehiclePreview::Impl {
         if (wheel_texture && !render::append_pinned_wheel_texture(*material, *wheel_texture)) {
             throw std::runtime_error("could not attach vehicle preview wheel texture");
         }
-        // The picker loader re-centres the car like the race loader, without
-        // the race's extra Y correction. Its per-row Z reference table
-        // (0x401cf8..0x401d1e) is zero except -89 for the last row.
-        const auto prepared_result = render::prepare_native_race_body_source_vertices(
-            *view, model == 7U ? -89 : 0, false);
-        const auto* prepared =
-            std::get_if<render::NativeRaceBodyPreparedVertices>(&prepared_result);
-        if (prepared == nullptr) {
-            throw std::runtime_error("could not centre vehicle preview");
-        }
-        mesh->source_vertices = prepared->vertices;
-        if (mesh->native_wheels) {
-            for (auto& vertex : mesh->native_wheels->vertices) {
-                vertex.position[1] += prepared->translation.y;
-                vertex.position[2] += prepared->translation.z;
-            }
-        }
         renderer.replace_scene(*mesh, *material);
         loaded_mesh = *mesh;
         camera.fit(mesh->display_minimum, mesh->display_maximum);
@@ -125,18 +108,27 @@ std::vector<std::uint8_t> NativeVehiclePreview::frame(std::size_t model,
     options.height = height;
     options.show_texture_atlas = false;
     options.native_scanline_preview = true;
+    options.backface_culling = true;
     const auto decoded =
         formats::decode_asphalt_duell_mesh_payload(impl_->payload_bytes);
     const auto* view = std::get_if<formats::AsphaltDuellMeshPayloadView>(&decoded);
-    if (view != nullptr && impl_->loaded_mesh && impl_->loaded_mesh->native_wheels) {
-        const auto orientation = render::native_picker_orientation_matrix(
-            impl_->camera.native_picker_transform_angle_degrees());
-        if (auto levels = render::native_picker_face_light_levels(
-                *view, impl_->loaded_mesh->source_vertices,
-                *impl_->loaded_mesh->native_wheels, orientation)) {
-            options.picker_face_light_levels = std::move(*levels);
-        }
+    if (view == nullptr || !impl_->loaded_mesh || !impl_->loaded_mesh->native_wheels) {
+        throw std::runtime_error("vehicle preview has no wheel assembly");
     }
+    const auto transformed_degrees =
+        impl_->camera.native_picker_transform_angle_degrees();
+    // The picker's per-row Z reference table (0x401cf8..0x401d1e) is zero
+    // except -89 for the last row.
+    auto projected = render::project_native_picker_vehicle(
+        *view, *impl_->loaded_mesh->native_wheels,
+        render::native_picker_projection_matrix(transformed_degrees),
+        render::native_picker_orientation_matrix(transformed_degrees),
+        model == 7U ? -89 : 0);
+    auto* projection = std::get_if<render::NativePickerProjection>(&projected);
+    if (projection == nullptr) {
+        throw std::runtime_error("could not project vehicle preview");
+    }
+    options.picker_vehicle_projection = std::move(*projection);
     impl_->renderer.draw(impl_->camera, options);
     int actual_width = 0, actual_height = 0;
     auto pixels = impl_->renderer.read_rgba(actual_width, actual_height);

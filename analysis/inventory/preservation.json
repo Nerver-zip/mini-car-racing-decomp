@@ -2551,16 +2551,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000155b0",
    "entry_va": "0x004155b0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
+    "src/render/native_projection.cpp",
+    "tests/vehicle_render_data_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Face normal bytes: normalized cross product times 128.0 (VA `0x45c610`) plus 0.5, `__ftol` truncation, clamp to [-127, 127] (`0x41567a..0x4156a5`).",
    "id": "fn_004155b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004155b0",
    "primary_category": "game_logic"
   },

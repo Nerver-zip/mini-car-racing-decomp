@@ -50,7 +50,9 @@ cached captures only in pointer, animation and listed unmodelled state. Drivers,
 bindings, options and Time Trial records persist in the original
 [profile layout](../formats/ASPHALT-DUELL-PROFILE.md); the Time Trial pause and
 finish boxes return to the course selector. The car picker draws the captured
-geometry and livery; its placement and face lighting now follow the original; the paint
+geometry and livery through the original mesh pipeline (no differing car pixel in 16
+captures at fitted angles,
+[picker evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md)); the paint
 is the driver emblem ([evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). The
 animated pointer (DAT 139) is drawn. One to four local players take turns at the
 car selector and game menu

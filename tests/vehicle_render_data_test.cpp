@@ -128,6 +128,29 @@ std::vector<std::byte> make_wheel_material_region(bool invalid_sample = false) {
     return bytes;
 }
 
+// One body quad and one triangle with face normal (1,0,1)/sqrt(2).
+std::vector<std::byte> make_slanted_payload() {
+    std::vector<std::byte> bytes;
+    append_u32(bytes, 1);
+    append_u32(bytes, 1);
+    for (const float word : {0.05F, -0.05F, 0.0F, 0.1F, 0.02F, 0.02F, 0.1F}) {
+        append_u32(bytes, std::bit_cast<std::uint32_t>(word));
+    }
+    append_u32(bytes, 4);
+    append_vertex(bytes, 0, 0, 0);
+    append_vertex(bytes, 0, 10, 0);
+    append_vertex(bytes, -10, 0, 10);
+    append_vertex(bytes, -10, 10, 10);
+    append_u32(bytes, 2);
+    append_face(bytes, {0, 1, 2, 0}, 3);
+    append_face(bytes, {0, 1, 3, 2}, 4);
+    append_u32(bytes, 0);
+    append_u32(bytes, 0);
+    bytes.push_back(std::byte{0});
+    bytes.push_back(std::byte{0});
+    return bytes;
+}
+
 bool check(bool condition, const char* message) {
     if (!condition) std::cerr << "FAIL: " << message << '\n';
     return condition;
@@ -1379,6 +1402,51 @@ int main() {
     textured_face.texture_selector = 0;
     ok &= check(mcr::render::native_face_uses_texture(textured_face),
                 "positive source selector binding is independent of the three color bytes");
+
+    {
+        const auto encoded_slant = make_slanted_payload();
+        const auto decoded_slant =
+            mcr::formats::decode_asphalt_duell_mesh_payload(encoded_slant);
+        const auto* view =
+            std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&decoded_slant);
+        ok &= check(view != nullptr, "slanted payload decodes");
+        if (view == nullptr) return 1;
+        const auto slant_mesh = mcr::render::prepare_vehicle_mesh(*view);
+        const auto* vehicle = std::get_if<mcr::render::VehicleMesh>(&slant_mesh);
+        ok &= check(vehicle != nullptr && vehicle->native_wheels,
+                    "slanted payload has wheels");
+        if (vehicle == nullptr || !vehicle->native_wheels) return 1;
+        // FUN_004155b0 (RVA 0x155b0) scales the unit normal by 128.0 (VA
+        // 0x45c610), adds 0.5 and truncates: 91, not 90. With this orientation
+        // FUN_00413e40 turns that into level 27 under the picker light.
+        constexpr std::array<float, 16U> orientation{
+            32.0F, 0.0F, -8013.0F / 256.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F};
+        constexpr std::array<float, 16U> transform{
+            1.0F, 0.0F, 0.0F, 0.0F,
+            0.0F, 1.0F, 0.0F, 0.0F,
+            0.0F, 0.0F, 1.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F};
+        // The picker draw (VA 0x402330) uses the per-group mesh pipeline.
+        const auto picked = mcr::render::project_native_picker_vehicle(
+            *view, *vehicle->native_wheels, transform, orientation, 0);
+        const auto* projection =
+            std::get_if<mcr::render::NativePickerProjection>(&picked);
+        const auto faces = 2U + vehicle->native_wheels->faces.size();
+        ok &= check(projection != nullptr &&
+                        projection->vertices.size() ==
+                            4U + vehicle->native_wheels->vertices.size() &&
+                        projection->native_face_visibility.size() == faces &&
+                        projection->native_face_light_levels.size() == faces &&
+                        !projection->reference_anchor.valid &&
+                        (projection->bounds.y_origin & 1) == 0,
+                    "picker vehicle projection is mode 2 with gated, lit faces");
+        ok &= check(projection != nullptr &&
+                        projection->native_face_light_levels[0] == 27U,
+                    "face normals use the original 128 scale and truncation");
+    }
 
     auto material_encoded = make_material_payload();
     const auto material_decoded =
