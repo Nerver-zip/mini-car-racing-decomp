@@ -109,6 +109,9 @@ public:
         std::span<const std::uint16_t> pixels, std::uint16_t alpha_0_to_256);
     // Draw a premultiplied-independent RGBA overlay at the fitted background
     // viewport. A zero alpha pixel leaves the race frame unchanged.
+    // Clear the whole window and centre a width x height image in it for the
+    // overlays that follow, whatever size the window has now.
+    void begin_letterboxed_frame(std::size_t width, std::size_t height);
     void draw_screen_overlay_rgba(std::size_t width, std::size_t height,
                                   std::span<const std::uint8_t> rgba);
     // Install a mode-1 projection produced from the current mesh's source

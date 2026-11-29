@@ -1,14 +1,50 @@
 #include "mcr/render/native_renderer.hpp"
 
+#include <SDL3/SDL.h>
+
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <numbers>
+#include <vector>
+
+namespace {
+
+// A window manager can make the race window larger than the 640x480 picture:
+// the overlay must stay centred, with the rest cleared.
+bool letterbox_follows_window_size() {
+    mcr::render::NativeRenderer renderer({"MCR renderer letterbox", 640, 480, true});
+    if (!SDL_SetWindowSize(renderer.window(), 780, 500) ||
+        !SDL_SyncWindow(renderer.window())) {
+        return false;
+    }
+    // The GL drawable takes the new size at the next swap.
+    renderer.present();
+    const std::vector<std::uint8_t> picture(640U * 480U * 4U, 255U);
+    renderer.begin_letterboxed_frame(640U, 480U);
+    renderer.draw_screen_overlay_rgba(640U, 480U, picture);
+    int width = 0;
+    int height = 0;
+    const auto pixels = renderer.read_rgba(width, height);
+    const auto red = [&](int x, int y) {
+        return pixels[(static_cast<std::size_t>(y) * width + x) * 4U];
+    };
+    // 640x480 scaled into 780x500 is 667x500 at x 56.
+    return width == 780 && height == 500 && red(20, 250) == 0U &&
+           red(760, 250) == 0U && red(60, 5) == 255U && red(718, 495) == 255U &&
+           red(390, 250) == 255U;
+}
+
+}  // namespace
 
 int main() {
     try {
+        if (!letterbox_follows_window_size()) {
+            std::cerr << "overlay did not follow a resized window\n";
+            return 1;
+        }
         mcr::render::NativeRenderer renderer({"MCR renderer smoke", 320, 240, true});
         mcr::render::VehicleMesh mesh;
         mesh.source_vertices = {{-1, -1, 0}, {1, -1, 0}, {0, 1, 0}};

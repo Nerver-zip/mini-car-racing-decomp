@@ -676,6 +676,8 @@ void present_race_canvas(render::NativeRenderer& renderer,
         rgba.push_back(static_cast<std::uint8_t>((blue << 3U) | (blue >> 2U)));
         rgba.push_back(255U);
     }
+    renderer.begin_letterboxed_frame(frontend_canvas_width,
+                                     frontend_canvas_height);
     renderer.draw_screen_overlay_rgba(frontend_canvas_width,
                                       frontend_canvas_height, rgba);
     renderer.present();
@@ -733,32 +735,38 @@ void present_race_canvas(render::NativeRenderer& renderer,
             if (mouse) present();
             continue;
         }
-        if (event.type == SDL_EVENT_QUIT) return std::nullopt;
-        if (event.type == SDL_EVENT_WINDOW_EXPOSED ||
-            event.type == SDL_EVENT_WINDOW_RESIZED) {
-            present();
-        } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-            const auto key = event.key.key;
-            if (key == SDLK_UP || key == SDLK_LEFT) {
-                focused = (focused + count - 1) % count;
-                present();
-            } else if (key == SDLK_DOWN || key == SDLK_RIGHT ||
-                       key == SDLK_TAB) {
-                focused = (focused + 1) % count;
-                present();
-            } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER ||
-                       key == SDLK_SPACE) {
-                return focused;
+        // Drain the queue and redraw once: a present waits for the display,
+        // so one per motion event falls ever further behind the mouse.
+        bool redraw = false;
+        do {
+            if (event.type == SDL_EVENT_QUIT) return std::nullopt;
+            if (event.type == SDL_EVENT_WINDOW_EXPOSED ||
+                event.type == SDL_EVENT_WINDOW_RESIZED) {
+                redraw = true;
+            } else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                const auto key = event.key.key;
+                if (key == SDLK_UP || key == SDLK_LEFT) {
+                    focused = (focused + count - 1) % count;
+                    redraw = true;
+                } else if (key == SDLK_DOWN || key == SDLK_RIGHT ||
+                           key == SDLK_TAB) {
+                    focused = (focused + 1) % count;
+                    redraw = true;
+                } else if (key == SDLK_RETURN || key == SDLK_KP_ENTER ||
+                           key == SDLK_SPACE) {
+                    return focused;
+                }
+            } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                const int hit = hit_test(event.motion.x, event.motion.y);
+                if (hit >= 0) focused = hit;
+                redraw = true;
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                const int hit = hit_test(event.button.x, event.button.y);
+                if (hit >= 0) return hit;
             }
-        } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
-            const int hit = hit_test(event.motion.x, event.motion.y);
-            if (hit >= 0) focused = hit;
-            present();
-        } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                   event.button.button == SDL_BUTTON_LEFT) {
-            const int hit = hit_test(event.button.x, event.button.y);
-            if (hit >= 0) return hit;
-        }
+        } while (SDL_PollEvent(&event));
+        if (redraw) present();
     }
 }
 
@@ -2199,6 +2207,18 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
     render::NativeFrameOptions frame;
     frame.width = options.width;
     frame.height = options.height;
+    // A window manager may resize or tile the window; captures keep the
+    // requested size.
+    const auto fit_frame_to_window = [&] {
+        int width = 0;
+        int height = 0;
+        if (!options.capture_path &&
+            SDL_GetWindowSizeInPixels(renderer.window(), &width, &height) &&
+            width > 0 && height > 0) {
+            frame.width = width;
+            frame.height = height;
+        }
+    };
     frame.show_texture_atlas = false;
     frame.native_scanline_preview = false;
     auto projected_culling_mode = options.projected_culling_mode;
@@ -4199,6 +4219,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
         };
         const auto render_frame = [&](std::uint64_t rendered_tick,
                                       bool present_frame = true) {
+            fit_frame_to_window();
             renderer.draw(camera, frame);
             if (hud_arrow_position_valid && active_race_projection) {
                 const auto vehicle_pixels =
@@ -4867,8 +4888,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 }
             }
         }
-        frame.width = options.width;
-        frame.height = options.height;
+        fit_frame_to_window();
         frame.race_projection_preview = use_a1_matrix_projection &&
             active_race_projection.has_value();
         frame.backface_culling = frame.race_projection_preview &&

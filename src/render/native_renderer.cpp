@@ -1834,6 +1834,32 @@ void NativeRenderer::draw_screen_overlay_rgb565_alpha(
     }
 }
 
+void NativeRenderer::begin_letterboxed_frame(std::size_t image_width,
+                                             std::size_t image_height) {
+    if (image_width == 0U || image_height == 0U) {
+        throw std::invalid_argument("letterboxed frame has no size");
+    }
+    impl_->make_current();
+    int width = 0;
+    int height = 0;
+    if (!SDL_GetWindowSizeInPixels(impl_->window, &width, &height))
+        sdl_error("could not query drawable size");
+    width = std::max(width, 1);
+    height = std::max(height, 1);
+    const double scale = std::min(
+        static_cast<double>(width) / static_cast<double>(image_width),
+        static_cast<double>(height) / static_cast<double>(image_height));
+    impl_->last_viewport_width = std::max(1, static_cast<int>(std::lround(
+        scale * static_cast<double>(image_width))));
+    impl_->last_viewport_height = std::max(1, static_cast<int>(std::lround(
+        scale * static_cast<double>(image_height))));
+    impl_->last_viewport_x = (width - impl_->last_viewport_width) / 2;
+    impl_->last_viewport_y = (height - impl_->last_viewport_height) / 2;
+    glViewport(0, 0, width, height);
+    glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
+
 void NativeRenderer::draw_screen_overlay_rgba(
     std::size_t width, std::size_t height,
     std::span<const std::uint8_t> rgba) {
@@ -2041,7 +2067,11 @@ void NativeRenderer::draw(const OrbitCamera& camera,
     impl_->last_viewport_width = viewport_width;
     impl_->last_viewport_height = viewport_height;
     glViewport(0, 0, width, height);
-    glClearColor(0.055F, 0.070F, 0.090F, 1.0F);
+    // Around a race picture the bars are black, like the menus'.
+    if (impl_->background_texture != 0U)
+        glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
+    else
+        glClearColor(0.055F, 0.070F, 0.090F, 1.0F);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     impl_->draw_background(viewport_x, viewport_y, viewport_width, viewport_height);
     if (impl_->background_texture != 0U)
