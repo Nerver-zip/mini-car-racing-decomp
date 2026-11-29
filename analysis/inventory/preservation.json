@@ -8831,16 +8831,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003dc50",
    "entry_va": "0x0043dc50",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Race status strip; draws the health sprite frame `trunc((max(health,0)-1)*11/max)` (`0x43e0d4..0x43e129`).",
    "id": "fn_0043dc50",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043dc50",
    "primary_category": "game_logic"
   },

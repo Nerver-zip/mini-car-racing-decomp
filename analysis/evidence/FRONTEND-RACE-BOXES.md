@@ -82,9 +82,14 @@ at those ticks. Full 640x480 comparison, including the pointer:
 | tick 425 | 3,287 | 835 | 507 | 19 | 103 |
 | tick 2224 | 3,119 | 669 | 207 | 1 | 301 |
 
-At tick 425 the native health bar already shows about 5 pixels of damage while
-the original bar is still full; at 2224 the bars look the same. The cause is
-**unverified**. The remaining scene pixels were not attributed. The held
+At tick 425 the native health bar showed about 5 pixels of damage while the
+original bar was full; at 2224 the bars looked the same. The cause was the
+native bar quantisation, not damage: an earlier capture with identical `KEY`
+inputs has health 75/80 from the barrier contact at sim tick 282, and the
+original draws frame `trunc((health - 1) * 11 / max)`, full at 75
+([HUD note](MCR-11-1-HUD-FULL-FRAME.md#6-status-strip-and-health-bar)). The
+formula is now native; the phase-matched pixel counts above predate it and were
+not re-measured. The remaining scene pixels were not attributed. The held
 `Cancel race` button art differs from the original only inside the pointer.
 
 ```sh

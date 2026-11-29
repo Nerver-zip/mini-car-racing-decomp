@@ -268,8 +268,10 @@ inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,
 //  * dark top/left bevel (row 461, column 160), light bottom/right
 //    (row 468, column 211), slot interior 161..210 x 462..467;
 //  * the fill is quantised to ten 5-px steps: 80/80 -> 50 px,
-//    60/80 -> 40 px, 40/80 -> 25 px, 20/80 -> 10 px, which is exactly
-//    round-half-to-even(health * 10 / max) * 5;
+//    60/80 -> 40 px, 40/80 -> 25 px, 20/80 -> 10 px. The step is the sprite
+//    frame trunc((max(health,0) - 1) * 11 / max_health), computed at
+//    0x43e0d4..0x43e129 (constants 0x45c394 = 1.0, 0x45d7f8 = 11.0), so
+//    75/80 still shows a full bar;
 //  * the fill colour follows the level: 10 = #00ff00, 9 = #4aff18,
 //    8 = #84ff18, 7 = (214,255,16) (health 58/80, lap-c0 finish frame),
 //    5 = #f7ff21, 2 = #ff4518 (intermediate levels interpolated);
@@ -292,12 +294,9 @@ inline constexpr std::array<std::array<std::uint8_t, 3U>, 11U>
 
 [[nodiscard]] inline int hud_health_level(int health, int max_health) noexcept {
     if (max_health <= 0 || health <= 0) return 0;
-    const long long num = static_cast<long long>(health) * 10;
-    const long long den = max_health;
-    long long q = num / den;
-    const long long r = num % den;
-    if (2 * r > den || (2 * r == den && (q & 1) != 0)) ++q;
-    return static_cast<int>(std::clamp<long long>(q, 0, 10));
+    const long long frame =
+        (static_cast<long long>(health) - 1) * 11 / max_health;
+    return static_cast<int>(std::clamp<long long>(frame, 0, 10));
 }
 
 inline void hud_draw_status_health(std::vector<std::uint16_t>& pixels,

@@ -33,10 +33,15 @@ int main() {
 
     // Health-level quantisation measured on the original course-30 damage
     // frames: 80/80 -> 50 px (level 10), 60/80 -> 40 px (8), 40/80 -> 25 px (5),
-    // 20/80 -> 10 px (2); round-half-to-even. The course-0 finish frame is
-    // 58/80 -> 35 px (7).
+    // 20/80 -> 10 px (2). The course-0 finish frame is 58/80 -> 35 px (7).
+    // 0x43e0d4..0x43e129 gives trunc((health - 1) * 11 / max): the phase-matched
+    // course-0 pause shows a full bar at 75/80.
     CHECK(hud_health_level(80, 80) == 10);
     CHECK(hud_health_level(78, 80) == 10);
+    CHECK(hud_health_level(75, 80) == 10);
+    CHECK(hud_health_level(73, 80) == 9);
+    CHECK(hud_health_level(65, 80) == 8);
+    CHECK(hud_health_level(1, 80) == 0);
     CHECK(hud_health_level(60, 80) == 8);
     CHECK(hud_health_level(58, 80) == 7);
     CHECK(hud_health_level(40, 80) == 5);

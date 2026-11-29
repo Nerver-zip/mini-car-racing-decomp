@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 634,
+  "high": 635,
   "low": 152,
-  "medium": 573
+  "medium": 572
  },
  "functions": [
   {
@@ -12197,21 +12197,24 @@
   {
    "body_size": 1298,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0003dc50",
    "entry_va": "0x0043dc50",
    "id": "fn_0043dc50",
    "incoming_code_refs": 10,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043dc50",
    "outgoing_code_refs": 47,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0043dc50",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "hud",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -27941,13 +27944,13 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 215,
+ "mapped_function_count": 216,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 37,
   "camera": 11,
   "collision": 22,
-  "hud": 29,
+  "hud": 30,
   "input": 15,
   "menus": 30,
   "networking": 9,
@@ -27955,7 +27958,7 @@
   "persistence": 32,
   "physics": 31,
   "race_lifecycle": 16,
-  "rendering": 93,
+  "rendering": 94,
   "resources": 49,
   "startup": 44,
   "timing": 6,

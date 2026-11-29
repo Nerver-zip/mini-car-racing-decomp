@@ -183,11 +183,19 @@ The health slot and fill were measured on the course-30 damage sequence
 | 20/80 | 10 px | `#ff4518` |
 | < 0 | 0 (black slot) | black |
 
-The widths equal `round-half-to-even(health * 10 / max_health) * 5`; the
-colour table is pinned at the sampled levels (10, 9, 8, 7, 5, 2) and
-interpolated between them. Full-frame capture ticks are the telemetry
-`sim_tick_index`, not `game_tick`; aligning the lava-damage frames this way
-reproduces 80 -> 50, 60 -> 40, 40 -> 25, 20 -> 10 exactly. The bevel is dark on the
+The widths equal `5 * frame`, with
+`frame = trunc((max(health, 0) - 1) * 11 / max_health)`. **Observed** in the
+instructions of `FUN_0043dc50` (executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`): health
+`+0x908` is clamped at 0 and cached (`0x43de6d..0x43de8e`), then
+`0x43e0d4..0x43e129` subtracts 1.0 (`0x45c394`), divides by `+0x904`,
+multiplies by 11.0 (`0x45d7f8`), truncates and passes the result as the sprite
+frame. All seven rows above agree, and the course-0 pause at 75/80 shows a full
+bar. An earlier fit, `round-half-to-even(health * 10 / max_health)`, differed at
+values such as 75/80. The colour table is pinned at the sampled levels (10, 9,
+8, 7, 5, 2) and interpolated between them. Full-frame capture ticks are the
+telemetry `sim_tick_index`, not `game_tick`; aligning the lava-damage frames
+this way reproduces 80 -> 50, 60 -> 40, 40 -> 25, 20 -> 10 exactly. The bevel is dark on the
 top/left (row 461, column 160) and light on the bottom/right (row 468, column
 211). The earlier fixed `health / max_health * 50` green formula was wrong in
 both width quantisation and colour.
