@@ -9,7 +9,9 @@ import stat
 import struct
 import sys
 import tempfile
+import os
 import unittest
+import unittest.mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -617,6 +619,20 @@ class QaHarnessTest(unittest.TestCase):
             self.assertIsNone(report["first_raw_divergence"])
             self.assertIsNone(report["first_relative_divergence"])
             self.assertEqual(report["image_comparisons"][0]["mae_rgb"], 0.0)
+
+
+class HeadlessViewerEnvironmentTests(unittest.TestCase):
+    def test_callers_display_and_driver_are_not_inherited(self):
+        from analysis.qa_harness.native_adapter import headless_environment
+
+        desktop = {"DISPLAY": ":1", "WAYLAND_DISPLAY": "wayland-1",
+                   "XAUTHORITY": "/home/x/.Xauthority",
+                   "SDL_VIDEODRIVER": "x11", "SDL_VIDEO_DRIVER": "x11"}
+        with unittest.mock.patch.dict(os.environ, desktop):
+            env = headless_environment()
+        self.assertFalse({"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY"} & env.keys())
+        self.assertEqual(env["SDL_VIDEODRIVER"], "offscreen")
+        self.assertEqual(env["SDL_VIDEO_DRIVER"], "offscreen")
 
 
 if __name__ == "__main__":
