@@ -23,7 +23,7 @@ evidence from the original. Only Time Trial launches racing, as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is `9931542`.
+  one; the code described here is `63d7704`.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
 - Reference: executable SHA-256
@@ -69,8 +69,8 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 
 | Where | Difference | Cause |
 | --- | --- | --- |
-| Race audio (FE-13) | Native mix about 15 dB quieter | Unverified; a provisional 0.10 trim is in the mixer (D-14) |
-| Pause at matched race ticks (FE-13) | 835 and 669 of 307,200 pixels over one level; health bar differs at one | Unverified |
+| Race audio (FE-13) | Native mix about 15 dB quieter | Found: a provisional 0.10 trim and linear volume bytes (D-14); the original uses its volume table with no trim. A fix waits for the owner's approval |
+| Pause at matched race ticks (FE-13) | 835 and 669 of 307,200 pixels over one level, measured before the health-bar fix | The health-bar part was the native fill formula, now fixed; the rest is unverified; not re-measured |
 | Time Trial ghost (FE-20) | Up to 13 pixels | Unverified |
 | Finish box (FE-06) | 78 pixels | See the finish evidence |
 | Options slide-in (FE-16) | 5 to 40 pixels in compared steps; step rate not established | Open |
@@ -95,7 +95,7 @@ Each row of the register carries the detail and the next step.
 | --- | --- | --- | --- | --- |
 | Pause box response on the owner's compositor (FE-23) | A check on that desktop | A resized window on a private X display places both correctly | Mouse smoothness unconfirmed | Owner pauses a race |
 | Intro audio/video offset (FE-07) | A recording of a real screen and speakers | Headless timing and recorded soundtrack; recorder start latency varies | Sync unmeasured | Owner listens, or records both |
-| Race loudness (FE-13) | A decision: matching the original raises race volume that was earlier tuned by ear | Recorded both programs through one chain | Race is much quieter than the original | Owner decides; then apply the recovered volume law and remeasure |
+| Race loudness (FE-13) | A decision: matching the original raises race volume that was earlier tuned by ear (one-shots about 20 dB, idle engine 15 dB) | Recovered the law from the instructions; with it an idle race records within 0.1 dB of the original. Kept on the unpushed local branch `mcr-race-volume` | Race stays much quieter than the original | Owner listens and decides; distance attenuation and non-idle levels are still unmeasured |
 
 Everything else open is unfinished work, not a blocker. Network client screens
 (session join, client lobby, ready, kick, chat, message boxes) are observed
@@ -104,7 +104,8 @@ are wanted before that is the owner's call.
 
 ## Test results
 
-At `9931542`, local builds with no desktop display available:
+At `9931542` (the health-bar commit `63d7704` reran `dev` and `core` `ctest`,
+Python tests and four affected scenarios), local builds with no desktop display available:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
 - `core` `ctest`: 66/66 run, one skipped; the full intro decode is disabled in
