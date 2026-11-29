@@ -573,6 +573,7 @@ if(MCR_BUILD_TESTS)
       if(MCR_XVFB_RUN)
         add_test(NAME native-renderer-smoke
           COMMAND "${CMAKE_COMMAND}" -E env
+                  --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
                   LIBGL_ALWAYS_SOFTWARE=1
                   SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
                   "${MCR_XVFB_RUN}" -a
@@ -580,6 +581,7 @@ if(MCR_BUILD_TESTS)
                   "$<TARGET_FILE:mcr_native_renderer_smoke_tests>")
         add_test(NAME native-renderer-ghosting
           COMMAND "${CMAKE_COMMAND}" -E env
+                  --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
                   LIBGL_ALWAYS_SOFTWARE=1
                   SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
                   "${MCR_XVFB_RUN}" -a
@@ -587,6 +589,7 @@ if(MCR_BUILD_TESTS)
                   "$<TARGET_FILE:mcr_native_renderer_ghosting_tests>")
         add_test(NAME native-track-renderer-texture-smoke
           COMMAND "${CMAKE_COMMAND}" -E env
+                  --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
                   LIBGL_ALWAYS_SOFTWARE=1
                   SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
                   "${MCR_XVFB_RUN}" -a
@@ -672,7 +675,9 @@ if(MCR_BUILD_TESTS)
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
         add_test(NAME mcr06-canonical-appearance-validation
-          COMMAND "${Python3_EXECUTABLE}"
+          COMMAND "${CMAKE_COMMAND}" -E env
+                  --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
+                  "${Python3_EXECUTABLE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_mcr06_asset_validation.py"
                   --viewer "$<TARGET_FILE:mcr_vehicle_viewer>"
                   --dat "${MCR_DAT_ASSET}"
