@@ -57,6 +57,21 @@ so the English block is active; the German `BZ:` (252) is not drawn.
 Each row is a list of byte pairs `(x, v)`: pixel `x` (absolute from the left of the row), `v = alpha << 5 | (run - 1)`.
 Coverage is `8 - alpha` of 8 (alpha 0 = solid).
 
+## Palette run images (resources 227 and 228)
+
+**Static** (`FUN_0043e710`, `0x43e7c1..0x43e8da`; `FUN_0043fd70`) and
+**observed** frames, executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+A type-1 image is: u32 type, width, height, byte size, conversion flag; u16
+colour count; that many RGB565 colours; then u16 words with the colour index in
+the low bits (as many bits as the count needs) and run length minus one above.
+Resource 227 is the 640x20 status strip. Resource 228 is a set: u32
+`0x03025241`, u32 count, count runtime pointers, then type-1 images (eleven
+50x6 health-bar frames). Type 0 and the other sets (229..232) are not decoded.
+Implementation: `decode_hud_image`, `decode_hud_image_set`; test
+`time-trial-hud`.
+
 ## Implementation
 
 `mcr::formats::decode_hud_sprite` (`include/mcr/formats/asphalt_duell_hud_sprite.hpp`),

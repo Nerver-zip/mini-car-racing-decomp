@@ -45,6 +45,10 @@ def commands(scenario):
             lines.append(f"click {step['x']} {step['y']}")
         elif step["action"] == "key" and len(step["key"]) > 1:
             lines.append(f"gamekey {step['key']}")
+        elif step["action"] == "key" and scenario.get("original_dinput_keys"):
+            # SendInput sets the key state the shim reads while the capture
+            # loop (0x42ba60) blocks the message pump.
+            lines.append(f"gamekey {step['key'].upper()} 400")
         elif step["action"] == "key":
             lines.append(f"key {step['key']}")
         else:
@@ -66,9 +70,17 @@ def run_original(scenario):
            if k not in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY",
                         "SDL_VIDEODRIVER", "SDL_VIDEO_DRIVER")}
     seconds = min(900, 120 + 5 * len(scenario["steps"]))
+    options = []
+    if scenario.get("original_dinput_keys"):
+        # The original reads a binding capture through DirectInput, which Wine
+        # does not feed from injected events; the QA shim supplies Q and W.
+        config = RUNS.parent / "walk-shim-config.txt"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text("MODE=interactive\nPAUSE_AT_START=0\nEXIT_ON_DONE=0\nMENU_KEYS=1\n")
+        options = ["--qa-shim-config", str(config)]
     env.update(MCR03_TIMEOUT_SECONDS=str(seconds), MCR03_GAME_LANGUAGE="english")
     process = subprocess.Popen(
-        ["bash", str(ROOT / "analysis/scripts/run-mcr03-wine.sh"), "--drive", MOUNT],
+        ["bash", str(ROOT / "analysis/scripts/run-mcr03-wine.sh"), "--drive", *options, MOUNT],
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     run = None
     try:

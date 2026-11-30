@@ -353,6 +353,26 @@ void test_model_parameters_differ() {
     assert(s_micro.speed_2d > s_cruiser.speed_2d);
 }
 
+void test_wheel_anchors_keep_the_pre_contact_pose() {
+    // FUN_00408230 writes the anchors once per tick (0x408534), before course
+    // contact moves the car; skid and wheel effects keep that pose.
+    OriginalVehicleContactAnchors anchors;
+    anchors.wheelbase = 0.2F;
+    anchors.local_points = {{{{0.1F, 0.05F, 0.0F}}, {{0.1F, -0.05F, 0.0F}},
+                             {{-0.1F, -0.05F, 0.0F}}, {{-0.1F, 0.05F, 0.0F}}}};
+    auto params = OriginalVehicleParameters::from_model_index(2U);
+    params.model_contact_anchors = anchors;
+    const auto world = make_ground_world(32.0F);
+    auto state = canonical_a1_initial_state();
+    state.pos_x = 0.0;
+    state.pos_y = 0.0;
+    state.pos_z = -0.05;
+    assert(step_original_vehicle(state, {}, params, world));
+    const auto settled =
+        transform_original_vehicle_contact_anchors(state, anchors);
+    assert(state.wheel_positions[0][2] < settled[0][2] - 1e-3);
+}
+
 void test_drift_grip_loss_recovery_and_skid_marks() {
     const auto params = OriginalVehicleParameters::from_model_index(2U);
     // Grip loss, skid marks and drift smoke are grounded-contact behaviors:
@@ -1386,6 +1406,7 @@ int main() {
     test_original_course_start_initializer();
     test_original_time_trial_start_assignment();
     test_original_model_contact_anchors();
+    test_wheel_anchors_keep_the_pre_contact_pose();
     test_original_model_wheel_radius();
     test_model_parameters_differ();
     test_drift_grip_loss_recovery_and_skid_marks();

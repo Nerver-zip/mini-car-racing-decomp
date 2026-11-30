@@ -987,6 +987,29 @@ bool apply_native_picker_viewport_mode2(
     return bounds.height > 0 && bounds.width > 0;
 }
 
+float original_render_angle(double radians) noexcept {
+    const auto word = static_cast<std::uint16_t>(static_cast<std::int64_t>(
+        radians / 2.0 / static_cast<double>(3.1415925F) *
+        static_cast<double>(65535.8984375F)));
+    return static_cast<float>(word) * std::bit_cast<float>(0x38c90fdaU);
+}
+
+NativeRaceShadowPose original_race_shadow_pose(
+    double pitch, float ground_pitch, double roll, float ground_roll,
+    double position_z, double forward_z, float center_offset,
+    double ground_z) noexcept {
+    const auto z = static_cast<float>(
+        static_cast<double>(static_cast<float>(position_z)) -
+        static_cast<double>(static_cast<float>(forward_z)) * center_offset);
+    const auto height =
+        static_cast<float>(static_cast<double>(z) - ground_z);
+    return {
+        original_render_angle((static_cast<double>(ground_pitch) + pitch) / 2.0),
+        original_render_angle((static_cast<double>(ground_roll) + roll) / 2.0),
+        height < 0.0F ? 0.0F : height,
+    };
+}
+
 std::optional<NativeRaceGroundShadow> project_native_race_ground_shadow(
     const formats::AsphaltDuellMeshPayloadView& payload,
     const NativeWheelAssembly& zero_angle_wheels,

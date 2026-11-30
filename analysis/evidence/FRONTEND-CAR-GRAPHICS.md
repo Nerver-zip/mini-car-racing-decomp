@@ -128,3 +128,65 @@ xvfb-run -a -s "-screen 0 640x480x24" python3 \
   analysis/scripts/mcr-frontend-scenario.py \
   analysis/qa_harness/scenarios/frontend-time-trial-ghost-destruction-excellent.json
 ```
+
+## Remaining Time Trial pixels recovered (2026-11-30)
+
+Executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. Supersedes
+the "cause unverified" entries and counts of the previous section.
+
+**Observed** in the instructions:
+
+- Respawn shadow: `FUN_0040b9c0` gives the shadow the mean of the car's and the
+  ground's pitch and roll (`+0x7c0/+0x7c4`, `0x40bc06..0x40bc5c`) and takes the
+  height at the render position `pos - forward * +0x7dc`
+  (`0x40bada..0x40bb15`, `0x40bbcf..0x40bbff`). Angles are truncated to 16-bit
+  turns. Native used the car's full pitch.
+- Destruction effect: `FUN_00423c50` builds course visibility runs under a
+  type-1 sprite before `FUN_00401120` draws it (`0x423f4c..0x423f66`); runs
+  meeting mask 6 (ground) or 4 (above) are skipped. Native drew the fireball
+  unmasked.
+- `FUN_0043c390` draws race messages only while the race tick modulo 120 exceeds
+  60 (`0x43d757..0x43d764`), and skips the minimap marker of a destroyed driver
+  (`0x43d1bb..0x43d1c3`). Native phased the `False Start!` blink from the
+  crossing and kept the marker.
+- Status strip: DAT 227 is the 640x20 strip, a type-1 palette run image drawn by
+  `FUN_0043e710`. It replaces the fitted block-mean table (former D-11).
+- Starting lamps: DAT 357 holds a two-frame 14x13 `BM15` bank (11x11 red and
+  green discs). It replaces the fitted ring discs. The caller that selects the
+  bank was not traced (**inferred** from the frames matching).
+
+**Observed** frames, headless Wine, same recorded false-start inputs, ticks 30,
+48, 60, 72, 90 and every 30 to 510 of race 1. A second original run at the
+default setting also saved the post-HUD 640x480 frames. Native post-HUD frames
+differ from them in 19 pixels (13 over 8 levels) at every tick, all on the
+corners and edges of the health-slot bevel (`x` 160..163 and 207..211, `y`
+461..468), which native draws flat; the original slot sprite was not decoded.
+Banner, lamps, marker, effect, car and shadow have no differing pixel.
+
+The anti-aliased pre-HUD comparison and the ghost race are recorded in the
+[report](../../docs/FRONTEND-REPORT.md#measured-remaining-differences).
+
+```sh
+xvfb-run -a -s "-screen 0 640x480x24" python3 \
+  analysis/scripts/mcr-frontend-scenario.py \
+  analysis/qa_harness/scenarios/frontend-time-trial-ghost-destruction-excellent.json
+```
+
+The post-HUD, pause, finish and drift comparisons used temporary local drivers
+that were not kept; the shim writes post-HUD frames to `frames_full` in its IO
+directory.
+
+## Left-turn comparison after the corrections
+
+Cached originals of the first comparison, default and `Excellent`
+(`mcr_qa_harness.py compare --car-graphics`), car box ticks 0, 119, 180, 240,
+359: `Excellent` 0, 0, 222, 140, 18 (before 5, 37, 268, 237, 42); default 0, 0,
+220, 141, 18 (before 4, 10, 256, 229, 43). The differing pixels are in the drift
+smoke; its cause is **unverified**. Outside the box, 11x11 discs are lamps that
+the replay comparison does not draw. Telemetry stays within `1e-5`.
+
+**Observed** the same day, new headless capture of `c8_offroad_dust`
+(`mcr_qa_harness.py capture-original`, then `compare` with and without the
+post-contact anchor recomputation): pixels over 8 levels at ticks 500..1736 were
+103..625 with it and 0..238 without it, no sampled tick worse.

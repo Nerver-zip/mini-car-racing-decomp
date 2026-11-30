@@ -47,6 +47,8 @@ typedef char* LPSTR;
 
 /* DirectInput keyboard scan codes (set 1) verified in FUN_0042a022 / default config. */
 #define DIK_ESCAPE 0x01U
+#define DIK_Q      0x10U
+#define DIK_W      0x11U
 #define DIK_R      0x13U
 #define DIK_RETURN 0x1CU
 #define DIK_SPACE  0x39U
@@ -419,6 +421,7 @@ static HANDLE g_telem_handle = INVALID_HANDLE_VALUE;
 
 static int      g_hooks_installed = 0;
 static int      g_in_race = 0;
+static int g_menu_keys = 0;
 static uint32_t g_base_ms = 10000U;
 static uint32_t g_virt_ms = 10000U;
 static uint32_t g_call_seq = 0U;
@@ -693,6 +696,8 @@ static void parse_config_line(const char* key, const char* val) {
     if (c_streq(key, "MODE")) {
         if (c_streq(val, "interactive")) g_mode = QA_MODE_INTERACTIVE;
         else if (c_streq(val, "batch")) g_mode = QA_MODE_BATCH;
+    } else if (c_streq(key, "MENU_KEYS")) {
+        g_menu_keys = (int)parse_u32(val, 0);
     } else if (c_streq(key, "MAX_SIM_TICKS")) {
         g_max_sim_ticks = parse_u32(val, 0);
     } else if (c_streq(key, "MAX_TOTAL_STEPS")) {
@@ -2388,6 +2393,11 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
         if (GetAsyncKeyState(0x0D) & 0x8000) keys[DIK_RETURN] = 0x80U;
         if (GetAsyncKeyState(0x1B) & 0x8000) keys[DIK_ESCAPE] = 0x80U;
         if (GetAsyncKeyState(0x20) & 0x8000) keys[DIK_SPACE]  = 0x80U;
+        if (g_menu_keys) {
+            /* MENU_KEYS=1: let a binding capture see the two keys QA binds. */
+            if (GetAsyncKeyState('Q') & 0x8000) keys[DIK_Q] = 0x80U;
+            if (GetAsyncKeyState('W') & 0x8000) keys[DIK_W] = 0x80U;
+        }
         return DI_OK;
     }
 

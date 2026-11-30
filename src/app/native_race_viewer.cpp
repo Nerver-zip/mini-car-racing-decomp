@@ -2057,12 +2057,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> lamp_sprite_bank;
     try {
         fire_sprite_bank_data = read_resource(
             dat_file, index, 357U, 8U * 1024U * 1024U, "BM15 fire sprite");
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
+        lamp_sprite_bank = formats::find_bm15_lamp_bank(fire_sprite_bank_data);
         if (!fire_sprite_bank) {
             std::cerr << "fire_sprite_bank=unavailable bank_not_found\n";
         }
@@ -2443,6 +2445,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
         render::NativeSkidRasterPool native_skid_raster_pool;
         // FUN_00407ce0 clears the four per-wheel phase bytes before race updates.
         std::array<std::uint8_t, 4U> skid_pattern_states{};
+        std::array<render::NativeSkidWheelTrail, 4U> skid_wheel_trails{};
         const simulation::SkidMarkPool* skid_cache_pool{};
         std::uint64_t skid_cache_generation{};
         bool skid_background_uploaded{};
@@ -2484,6 +2487,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             double x{};
             double y{};
             double z{};
+            std::int32_t layer{};
             bool active{};
         };
         FireballSpriteState fireball_sprite;
@@ -2500,6 +2504,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
         int hud_max_health{80};
         std::optional<formats::HudSprite> hud_lap_label;  // resource 218
         std::optional<formats::HudSprite> hud_colon;      // resource 223
+        std::optional<formats::HudImage> hud_status_strip; // resource 227
+        std::vector<formats::HudImage> hud_health_frames;  // resource 228
         // Hidden-vehicle scene marker state, prepared with the current race
         // projection and completed after the body raster pass.
         bool hud_arrow_position_valid{};
@@ -2604,6 +2610,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 skid_cache_generation != active_skid_marks.render_generation()) {
                 native_skid_raster_pool.clear();
                 skid_pattern_states.fill(0U);
+                skid_wheel_trails.fill({});
                 skid_cache_pool = &active_skid_marks;
                 skid_cache_generation = active_skid_marks.render_generation();
             }
@@ -2653,8 +2660,15 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     return render::NativeSkidRasterPoint{
                         static_cast<std::int32_t>(x), static_cast<std::int32_t>(y)};
                 };
-                const auto start = local_point(*projected_start);
+                auto start = local_point(*projected_start);
                 const auto end = local_point(*projected_end);
+                const auto wheel = static_cast<std::size_t>(seg.wheel_index);
+                if (start && end && wheel < skid_wheel_trails.size()) {
+                    const auto stored = skid_wheel_trails[wheel].start(
+                        seg.created_tick,
+                        {(*projected_start)[0], (*projected_start)[1]});
+                    start = local_point({stored.x, stored.y});
+                }
                 if (start && end) {
                     constexpr std::int64_t clip_min = -32'768;
                     constexpr std::int64_t clip_max = 32'767;
@@ -2684,7 +2698,6 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                             visibility_top = bounds.top;
                         }
                     }
-                    const auto wheel = static_cast<std::size_t>(seg.wheel_index);
                     const auto initial_phase = wheel < skid_pattern_states.size()
                         ? skid_pattern_states[wheel]
                         : std::uint8_t{};
@@ -2697,6 +2710,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                             std::get_if<render::NativeSkidRasterLine>(&rasterized)) {
                         if (wheel < skid_pattern_states.size()) {
                             skid_pattern_states[wheel] = line->pattern_state;
+                            skid_wheel_trails[wheel].store(seg.created_tick, {
+                                line->endpoint.x + (*raster_camera)[0],
+                                line->endpoint.y + (*raster_camera)[1]});
                         }
                         for (const auto& record : line->records) {
                             const auto world_x = static_cast<std::int64_t>(record.x) +
@@ -2856,6 +2872,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                             read_resource(dat_file, index, 218U, 4096U, "HUD label"));
                         hud_colon = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
+                        hud_status_strip = formats::decode_hud_image(
+                            read_resource(dat_file, index, 227U, 8192U, "HUD strip"));
+                        hud_health_frames = formats::decode_hud_image_set(
+                            read_resource(dat_file, index, 228U, 4096U, "HUD health"))
+                            .value_or(std::vector<formats::HudImage>{});
                         hud_bt_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 242U, 4096U, "HUD label"));
                         hud_false_start_banner = formats::decode_hud_sprite(
@@ -2871,6 +2892,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                         hud_bt_label.reset();
                         hud_lap_label.reset();
                         hud_colon.reset();
+                        hud_status_strip.reset();
+                        hud_health_frames.clear();
                         hud_big_digits = {};
                         hud_small_digits = {};
                     }
@@ -3714,6 +3737,23 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                                 static_cast<int>(course.raster.width);
                             const int raster_h =
                                 static_cast<int>(course.raster.height);
+                            // FUN_00423c50 builds the course runs under the
+                            // sprite before FUN_00401120 draws it, so scenery
+                            // hides it (0x423f4c..0x423f66).
+                            std::optional<render::NativeVisibilityRuns> cover;
+                            if (course.visibility) {
+                                const auto built = render::build_native_visibility_runs(
+                                    course.visibility->grid(),
+                                    {left, top, left + width, top + height},
+                                    course.camera[0], course.camera[1]);
+                                if (const auto* runs =
+                                        std::get_if<render::NativeVisibilityRuns>(&built)) {
+                                    cover = *runs;
+                                }
+                            }
+                            const std::uint16_t cover_mask =
+                                render::destruction_visibility_mask(
+                                    static_cast<std::uint8_t>(fireball_sprite.layer));
                             for (int y = 0; y < height; ++y) {
                                 const int py = top + y;
                                 if (py < 0 || py >= raster_h) continue;
@@ -3733,6 +3773,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                                         (x & 1) == 0 ? (alpha_byte >> 4U)
                                                      : (alpha_byte & 0xfU);
                                     if (alpha == 0U) continue;
+                                    if (cover && !render::native_sprite_pixel_visible(
+                                            *cover, top, px, py, cover_mask)) {
+                                        continue;
+                                    }
                                     const auto palette_index =
                                         std::to_integer<std::size_t>(
                                             frame.color_indices[
@@ -3774,92 +3818,61 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                         }
                     }
                 }
-                if (hud_lamps != 0U) {
-                    // Lamp discs at the gantry light points (metadata words 3..38).
-                    // Sprite look is approximate; positions use the same world->raster
-                    // projection as the skid marks.
-                    const auto offsets = course_camera_offsets();
-                    const auto rgb565 = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-                        return static_cast<std::uint16_t>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
-                    };
-                    // Original lamps are 11x11 shaded discs with a bright
-                    // core, a saturated mid ring and a dark bezel. The ring
-                    // colours below are the measured radial means of the four
-                    // stage-1 red lamps (frame 120) and four stage-3 green
-                    // lamps (frame 359); the previous radius-4 linear ramp was
-                    // too small and decayed too fast.
+                if (hud_lamps != 0U && lamp_sprite_bank) {
+                    // Starting lamps at the gantry light points (metadata
+                    // words 3..38): the type-1 sprites of DAT 357, projected
+                    // like the other sprites. Stages 1 and 2 light red
+                    // frames, stage 3 the green frame at the lower points.
                     const auto draw_lamp = [&](const formats::AsphaltDuellCoursePoint& p,
-                                               const std::array<std::array<std::uint8_t, 3U>, 6U>& rings) {
+                                               std::size_t colour) {
                         const auto projected = render::project_original_race_world_point(
-                            {p.x, p.y, p.z}, original_camera_matrix, offsets);
+                            {p.x, p.y, p.z}, original_camera_matrix,
+                            course_camera_offsets());
                         if (!projected) return;
-                        const std::int64_t cx = static_cast<std::int64_t>((*projected)[0]) - course.camera[0];
-                        const std::int64_t cy = static_cast<std::int64_t>((*projected)[1]) - course.camera[1];
-                        constexpr std::int64_t radius = 5;
-                        for (std::int64_t y = -radius; y <= radius; ++y) {
-                            for (std::int64_t x = -radius; x <= radius; ++x) {
-                                const double d2 = static_cast<double>(x * x + y * y);
-                                if (d2 > static_cast<double>(radius * radius)) continue;
-                                const auto ring = static_cast<std::size_t>(
-                                    std::min<std::int64_t>(
-                                        radius,
-                                        static_cast<std::int64_t>(
-                                            std::lround(std::sqrt(d2)))));
-                                const auto& colour = rings[ring];
-                                const std::int64_t px = cx + x;
-                                const std::int64_t py = cy + y;
-                                if (px < 0 || py < 0 ||
-                                    px >= static_cast<std::int64_t>(course.raster.width) ||
-                                    py >= static_cast<std::int64_t>(course.raster.height)) {
+                        const auto& frame = lamp_sprite_bank->frames[colour];
+                        const int left = (*projected)[0] - course.camera[0] + frame.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + frame.y_offset;
+                        for (int y = 0; y < frame.height; ++y) {
+                            const int py = top + y;
+                            if (py < 0 || py >= static_cast<int>(course.raster.height)) continue;
+                            for (int x = 0; x < frame.width; ++x) {
+                                const int px = left + x;
+                                if (px < 0 || px >= static_cast<int>(course.raster.width)) continue;
+                                const auto pixel = static_cast<std::size_t>(y) * frame.width +
+                                                   static_cast<std::size_t>(x);
+                                const auto nibbles = std::to_integer<unsigned>(
+                                    frame.alpha_nibbles[pixel / 2U]);
+                                const unsigned alpha =
+                                    (pixel & 1U) == 0U ? nibbles >> 4U : nibbles & 0xfU;
+                                if (alpha == 0U) continue;
+                                const auto index = std::to_integer<std::size_t>(
+                                    frame.color_indices[pixel]);
+                                if (index >= lamp_sprite_bank->palette.size()) continue;
+                                const unsigned src = lamp_sprite_bank->palette[index];
+                                auto& dst = composited_raster_pixels[
+                                    static_cast<std::size_t>(py) * course.raster.width +
+                                    static_cast<std::size_t>(px)];
+                                if (alpha >= 8U) {
+                                    dst = static_cast<std::uint16_t>(src);
                                     continue;
                                 }
-                                composited_raster_pixels[static_cast<std::size_t>(py) *
-                                    course.raster.width + static_cast<std::size_t>(px)] =
-                                    rgb565(colour[0], colour[1], colour[2]);
+                                const unsigned inv = 8U - alpha;
+                                const unsigned base = dst;
+                                dst = static_cast<std::uint16_t>(
+                                    (((((src >> 11U) & 31U) * alpha +
+                                       ((base >> 11U) & 31U) * inv) >> 3U) << 11U) |
+                                    (((((src >> 5U) & 63U) * alpha +
+                                       ((base >> 5U) & 63U) * inv) >> 3U) << 5U) |
+                                    (((src & 31U) * alpha + (base & 31U) * inv) >> 3U));
                             }
                         }
                     };
                     for (std::size_t g = 0; g < course.payload.gantry_light_count(); ++g) {
                         const auto set = course.payload.gantry_light_set(g);
                         if (!set) continue;
-                        // Original countdown lamps (owner screenshots plus
-                        // the valid-start full frames): stages 1 and 2 light
-                        // the four red lamps only; stage 3 switches the red
-                        // lamps off and lights the green lamps at the lower
-                        // points. The frames show no separately visible yellow
-                        // row on this course, so the yellow bit is displayed
-                        // as red. Colours are the HUD constructor palette
-                        // (0xff2020 red, 0x60ff60 green).
-                        const std::array<std::array<std::uint8_t, 3U>, 6U>
-                            red_rings{{
-                                {{255, 170, 181}},
-                                {{255, 165, 170}},
-                                {{255, 149, 152}},
-                                {{255, 107, 115}},
-                                {{216, 46, 47}},
-                                {{81, 16, 14}},
-                            }};
-                        const std::array<std::array<std::uint8_t, 3U>, 6U>
-                            green_rings{{
-                                {{202, 235, 198}},
-                                {{196, 235, 190}},
-                                {{178, 235, 170}},
-                                {{146, 228, 137}},
-                                {{102, 187, 81}},
-                                {{55, 131, 37}},
-                            }};
-                        if (hud_lamps & simulation::kLampRed) {
-                            draw_lamp(set->red, red_rings);
-                        }
-                        if (hud_lamps & simulation::kLampYellow) {
-                            // The stage-2 row is drawn in the same red shade in
-                            // the original frames; the yellow point sits one
-                            // lamp row below the red point.
-                            draw_lamp(set->yellow, red_rings);
-                        }
-                        if (hud_lamps & simulation::kLampGreen) {
-                            draw_lamp(set->green, green_rings);
-                        }
+                        if (hud_lamps & simulation::kLampRed) draw_lamp(set->red, 0U);
+                        if (hud_lamps & simulation::kLampYellow) draw_lamp(set->yellow, 0U);
+                        if (hud_lamps & simulation::kLampGreen) draw_lamp(set->green, 1U);
                     }
                 }
                 // Collision billboard: original resource and frame cadence;
@@ -3925,6 +3938,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     sprites.best_label = hud_bt_label;
                     sprites.false_start_banner = hud_false_start_banner;
                     sprites.colon = hud_colon;
+                    sprites.status_strip = hud_status_strip;
+                    sprites.health_frames = hud_health_frames;
                     sprites.big_digits = hud_big_digits;
                     sprites.small_digits = hud_small_digits;
                     render::TimeTrialHudState hud_state;
@@ -3946,7 +3961,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                         course.payload.minimap_world_scale());
                     hud_state.marker_x = marker.x;
                     hud_state.marker_y = marker.y;
-                    hud_state.marker_visible = hud_minimap.has_value();
+                    // FUN_0043c390 skips the marker of a destroyed driver
+                    // (+0x795 == 0, 0x43d1bb..0x43d1c3).
+                    hud_state.marker_visible =
+                        hud_minimap.has_value() && !hud_display_destroyed;
                     if (std::getenv("MCR_DEBUG_MINIMAP_MARKER") != nullptr) {
                         std::cout << "marker tick=" << active_state.tick
                                   << " x=" << marker.x << " y=" << marker.y
@@ -4042,10 +4060,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 vehicle.payload, *vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
                 vehicle.prepared_race_body_source->z_alignment_reference,
-                visual_heading, visual_wheel_steer,
-                visual_wheel_spin,
+                render::original_render_angle(visual_heading),
+                visual_wheel_steer, visual_wheel_spin,
                 captured_a1_face_orientation_matrix(), captured_a1_light,
-                active_state.pitch, visual_roll, sample_rows);
+                render::original_render_angle(active_state.pitch),
+                render::original_render_angle(visual_roll), sample_rows);
             const auto* pose =
                 std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) {
@@ -4159,19 +4178,23 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 elapsed_nanoseconds(visibility_start);
 
             const auto shadow_start = std::chrono::steady_clock::now();
-            const auto height_above_ground = std::max(
-                0.0F,
-                static_cast<float>(active_state.pos_z) -
-                    static_cast<float>(active_state.ground_z));
+            const auto shadow_pose = render::original_race_shadow_pose(
+                active_state.pitch, active_state.target_pitch,
+                active_state.roll, active_state.target_roll,
+                active_state.pos_z, active_state.forward_z,
+                orig_params.model_contact_anchors
+                    ? orig_params.model_contact_anchors->center_offset
+                    : 0.0F,
+                active_state.ground_z);
             const auto shadow = render::project_native_race_ground_shadow(
                 vehicle.payload,
                 *vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
                 vehicle.prepared_race_body_source->z_alignment_reference,
-                visual_heading,
-                active_state.pitch,
-                active_state.roll,
-                height_above_ground,
+                render::original_render_angle(visual_heading),
+                shadow_pose.pitch,
+                shadow_pose.roll,
+                shadow_pose.height_above_ground,
                 (*viewport_offsets)[0],
                 (*viewport_offsets)[1],
                 static_cast<std::int32_t>(raster_width),
@@ -4499,7 +4522,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     hud_false_start_banner_visible =
                         session.driver().false_start &&
                         render::false_start_banner_visible_for(
-                            session.driver().false_start_ticks);
+                            // Race tick as sampled: the drawn frame is two
+                            // behind the coordinator count. The exact edge
+                            // tick was not sampled.
+                            session.countdown_timer() - 2);
                     if (session.driver().explosion_age == 0 &&
                         !hud_display_destroyed) {
                         hud_frozen_state = last_stepped_state;
@@ -4518,6 +4544,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                         fireball_sprite.x = session.driver().destruction_x;
                         fireball_sprite.y = session.driver().destruction_y;
                         fireball_sprite.z = session.driver().destruction_z;
+                        fireball_sprite.layer = hud_frozen_state.surface_material;
                         fireball_sprite.active = true;
                     }
                     if (session.driver().explosion_age < 0) {

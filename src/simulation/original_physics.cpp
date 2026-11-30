@@ -917,6 +917,7 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
 
     OriginalVehicleContactAnchors result;
     result.wheelbase = field_7d0 - field_7cc;
+    result.center_offset = field_7dc;
     result.local_points = {{
         {{field_7d0 - field_7dc, -field_7d4, 0.0F}},
         {{field_7d0 - field_7dc, -field_7d8, 0.0F}},
@@ -1566,6 +1567,8 @@ bool step_original_vehicle(
 
     // 2. FUN_00408230 produces four transformed anchors; FUN_004083f0 reduces
     // their XY coordinates to the exact ground-query candidate AABB.
+    // This is the only write of the anchors in a tick (call at 0x408534):
+    // FUN_0040b460 emits from them after contact without recomputing.
     state.prev_wheel_positions = state.wheel_positions;
     update_wheel_positions(state, params);
 
@@ -1989,8 +1992,6 @@ bool step_original_vehicle(
             }
         }
     }
-
-    update_wheel_positions(state, params);
 
     // FUN_00413220 runs once per tick before FUN_0040b460's emission loop
     // (0x420618 -> 0x420653).

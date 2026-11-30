@@ -225,6 +225,25 @@ project_native_race_vehicle_zero_angle(
     std::int32_t offset_x,
     std::int32_t offset_y) noexcept;
 
+// Angle as the original render record holds it: FUN_0040b9c0 truncates to a
+// 16-bit turn (0x40bb19..0x40bc5c) and the scene pass multiplies the word by
+// 2*pi/65536 (0x45cfac).
+[[nodiscard]] float original_render_angle(double radians) noexcept;
+
+struct NativeRaceShadowPose {
+    float pitch{};
+    float roll{};
+    float height_above_ground{};
+};
+
+// Shadow inputs of FUN_0040b9c0: pitch and roll are the mean of the car's and
+// the ground's (+0x7c0/+0x7c4, 0x40bc06..0x40bc5c); the height is taken at the
+// render position, stepped back along the forward vector (0x40bbcf..0x40bbff).
+[[nodiscard]] NativeRaceShadowPose original_race_shadow_pose(
+    double pitch, float ground_pitch, double roll, float ground_roll,
+    double position_z, double forward_z, float center_offset,
+    double ground_z) noexcept;
+
 struct NativeRaceGroundShadow {
     std::array<NativeProjectedVertex, 4U> polygon{};
     // Screen-space {left, top, right, bottom} written by FUN_004138d0.

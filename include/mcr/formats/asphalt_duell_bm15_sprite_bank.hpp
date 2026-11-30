@@ -68,6 +68,11 @@ using Bm15SpriteBankParseResult =
     std::span<const std::byte> resource) noexcept;
 
 // The ten-frame collision animation observed in resource 357 at tick 795.
+// The starting-lamp bank of DAT 357: two 14x13 frames anchored at (-7,-6),
+// frame 0 red and frame 1 green, each an 11x11 disc.
+[[nodiscard]] std::optional<Bm15SpriteBank> find_bm15_lamp_bank(
+    std::span<const std::byte> resource) noexcept;
+
 [[nodiscard]] std::optional<Bm15SpriteBank> find_bm15_spark_bank(
     std::span<const std::byte> resource) noexcept;
 

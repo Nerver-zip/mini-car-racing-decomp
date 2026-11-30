@@ -12,9 +12,9 @@ tags:
 
 ## Summary
 
-**The definition of done in the frontend goal (section 13) is met for the
-owner's reduced scope, with stated limits** ([verdict](#verdict-on-goal-section-13)).
-The
+**The definition of done in the frontend goal (section 13) is not met on one
+point** ([verdict](#verdict-on-goal-section-13)): drift-smoke pixels in the
+Time Trial have no established cause. The
 native frontend covers the intro, main menu, drivers, options, local Single
 Player and Multiplayer setup, car and course selection, garage, game menu and
 Time Trial with pause, finish and ghost. Compared screens mostly differ from
@@ -23,8 +23,8 @@ the [gap register](FRONTEND-GAPS.md) is open. Only Time Trial launches racing,
 as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
-  (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is `28cec9c`.
+  (`e387112`). The code described is the commit that last changed this file; the
+  fidelity corrections below were made on top of `3c591ba`.
   The draft PR images predate the closing passes.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
@@ -67,13 +67,23 @@ as required.
   matrices, audio comparison, a parallel scenario runner, and a replay harness
   that cannot reach the caller's display.
 
+- Fidelity pass: skid marks keep the pre-contact wheel pose and the stored
+  raster point; respawn shadow pose, destruction-sprite masking, starting-lamp
+  sprites, status strip and health frames, `False Start!` blink and the marker of
+  a destroyed car now follow the original
+  ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30),
+  [skid marks](../analysis/evidence/FRONTEND-RACE-BOXES.md#skid-mark-causes-established-2026-11-30)).
+- Binding changes for new and first-run drivers were observed through the QA
+  `dinput.dll` shim and match
+  ([local edges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md#binding-changes-for-new-and-first-run-drivers-2026-11-30)).
+
 ## Comparison coverage
 
 | Dimension | Covered | Denominator |
 | --- | --- | --- |
 | Reference checkpoints compared | 300 | 302 |
 | Dialog templates composed and matched | 26 | 33 (3 on opaque controls only, 4 not built) |
-| Behaviour edges observed in the original | 398 | 494 (19 static, 16 inferred, 61 unobserved) |
+| Behaviour edges observed in the original | 405 | 494 (14 static, 14 inferred, 61 unobserved) |
 | Behaviour edges run by a unit test or scripted replay | 354 | 494 |
 | Animations compared as sampled sequences | 6 | 6 |
 | Template controls exercised in the original | 157 | 212 (10 more static) |
@@ -88,17 +98,17 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 
 | Where | Difference | Cause |
 | --- | --- | --- |
-| Pause at matched race ticks (FE-13) | 467 and 601 of 307,200 pixels over one level | Pointer 205/160, status-strip reconstruction 207, skid-mark edges 55/234 (at most 0.076%, on dark marks, largest cluster 14; cause not established), minimap marker none |
+| Pause at matched race ticks (FE-13) | 187 and 160 of 307,200 pixels over one level, all inside the pointer box (321..340 x 241..264); skid-mark pixels identical | Animated pointer phase |
+| Finish box (FE-06) | Box region 0; 308 over one level: 144 fading skid-mark pixels (at most 11 levels), the rest the pointer | Mark lifetimes are `3600 + floor(600 r / 32767)` with `r` from the original's shared random stream, which native does not reproduce; fade alpha differs by that draw |
+| Time Trial false start, race 1, 19 ticks 30..510 (FE-24) | 0 differing post-HUD pixels at the default setting; pre-HUD frames at both settings differ only by the banner (1,849), which that capture stage lacks | None |
+| Time Trial ghost, race 2 (FE-20) | 0 pixels at the sampled ticks, `Excellent` | None |
+| Left-turn drift, both settings (FE-24) | Car box (120x120) 0, 0, 222, 140, 18 at ticks 0, 119, 180, 240, 359 (default 220, 141 at 180, 240), at most 90 levels; the differing pixels are in the drift smoke. Outside it, 11x11 lamp discs the replay tool does not draw (no session) | Smoke cause **not established** ([blocked](#blocked-sub-items)) |
+| Off-road dust drive, course 8 (`c8_offroad_dust`) | Pixels over 8 levels at the 17 sampled ticks after the start fell from 103..625 to 0..238 with the anchor correction (tick 0 unchanged) | Remainder not examined; counted with the blocked smoke item |
 | Race audio (FE-13) | Barrier 0.825 original, 0.801/0.809 native (-0.26/-0.17 dB); crash mix -1.2..+2.4 dB; destruction within 0.8 dB except the respawn window (-7.0, +0.2, -2.1 dB across recordings); skid requests identical | Inferred: recording tempo and timing extrapolation |
-| Time Trial ghost (FE-20) | 0 ghost pixels in sampled frames (380 starting-lamp pixels without a ghost) | Wheel posing fixed |
-| Finish box (FE-06) | 78 pixels | See the finish evidence |
 | Slide-in (FE-16) | Options 5 to 40 pixels, name editor 35 to 76, `Controls` 21 to 164; step rate not established | Native rebuilds the panel by keying out the tinted scene (measured for editor and `Controls`) |
-| Car graphics Excellent (FE-24) | Car 5 to 268 pixels; ghost 0; debris ticks no Excellent-only pixel; after respawn 237 and 266 (default 80, 147) | Causes unverified; capture-stage banner 1,849 and lamps excluded |
-| Time Trial destruction, race tick 120 (FE-24) | 387 pixels at both settings | Native draws part of an effect over the fence; cause unverified (occlusion inferred) |
 | Undecodable save | Original offers Load, native does not | Native choice |
 
-The finish box figure predates the HUD sprite height fix and was not
-re-measured.
+The audio, slide-in and menu figures were not re-measured in the fidelity pass.
 
 ## Gap register reconciliation
 
@@ -112,7 +122,7 @@ re-measured.
 
 FE-03, FE-10, FE-17, FE-18 and FE-21 also carry parts moved to later PRs.
 The coverage figures below were recounted after the final pass.
-FE-07, FE-11 and FE-16 each carry one blocked sub-item, FE-15 three.
+FE-07, FE-11, FE-16 and FE-24 each carry one blocked sub-item, FE-15 one.
 
 ### Blocked sub-items
 
@@ -121,7 +131,7 @@ FE-07, FE-11 and FE-16 each carry one blocked sub-item, FE-15 three.
 | FE-07 intro device offset | Audio-to-video offset and display scaling on a physical device | Private null-sink recording; owner listened | No instrument or physical capture available | Sync is judged by ear only | Record screen and line output on real hardware |
 | FE-11 DirectSound | Mixing and resampling on a real device | Wine recording through a null sink | No real DirectSound device | Overlapping voices and 192 gain (5..8% in Wine) unconfirmed | Record on a Windows machine with the original |
 | FE-16 step rate | Slide step rate (follows the display flip) | Frame captures under Xvfb | No vsync there | Native uses 16 ms per step | Capture the original on a vsynced display |
-| New or first-run driver with changed bindings, 7 edges (FE-15) | `Cancel changes?` for such a driver | X11 `W`, `SendInput` `Enter` and `Q` during capture | The original's capture took no injected key | Native follows the handler (static) and the observed existing-driver cases | Inject through the DirectInput shim or use a physical keyboard |
+| Drift-smoke pixels (FE-24) | Which original value or rule differs for the smoke ribbons at `left_turn` ticks 180 and 240 | Anchor pose corrected (256 to 220, 229 to 141 car-box pixels at default); ribbon half-width, direction bytes, alpha and noise-row formulas of `0x43a7d0` match native; pinned noise table in use | No further difference found within the time limit; the ring writer's three extra bytes (`+0x13`) and the ribbon rasterizer `0x43a090` were not traced to the pixels | Smoke edges differ by up to 90 levels under a drifting car | Dump the original quad records at tick 180 and compare them with `build_native_smoke_ribbon_quads` |
 | Native unsupported-mode notice, 4 edges (FE-15) | An original counterpart | Championship `Start` walked on the original | The original starts the race; the box is native only | Native-defined behaviour | Remove with the race backend (later PR) |
 
 ## Coverage matrix
@@ -135,8 +145,8 @@ stay in scope. Edge classification is by screen and guard name.
 | Dialog templates matched | 20/21 | 6/12 | 26/33 |
 | Controls exercised in the original | 135/135 | 22/77 | 157/212 |
 | Controls implemented (partial / absent) | 133/135 (2 / 0) | 12/77 (10 / 55) | 145/212 |
-| Behaviour edges observed | 367/378 | 31/116 | 398/494 |
-| Edges static / inferred / unobserved | 5 / 2 / 4 | 14 / 14 / 57 | 19 / 16 / 61 |
+| Behaviour edges observed | 374/378 | 31/116 | 405/494 |
+| Edges static / inferred / unobserved | 0 / 0 / 4 | 14 / 14 / 57 | 14 / 14 / 61 |
 | Edges with unit test or script | 324/378 | 30/116 | 354/494 |
 | Known missing transitions | 0 | 19 (M19 German by owner decision) | 19 |
 
@@ -144,27 +154,30 @@ Reference checkpoints (300 of 302) were not split.
 
 ## Verdict on goal section 13
 
-**Met for the owner's reduced scope, with the limits below.** Every in-scope
-row of the register is resolved, verified with bounded residuals, or carries a
-concretely blocked sub-item. It is not met for the goal as originally written:
-race modes, network play and German are moved to later pull requests.
+**Not met on one point, for the owner's reduced scope.** Section 13 requires
+remaining visual differences to be justified: the drift-smoke pixels under
+FE-24 are measured and localized but their cause is not established. The other
+differences listed above have an established or previously accepted cause; the
+remaining in-scope blocked items are recorded with the five fields. The goal as
+originally written is also not met: race modes, network play and German are
+moved to later pull requests.
 
 Limits the owner should know:
 
-- Remaining pixel differences are measured and localized, but for some the
-  cause is **not established**: skid-mark edges at a matched pause (FE-13),
-  destruction effect clipping and post-respawn car and shadow pixels at both
-  graphics settings (FE-24). They are small; no major screen differs.
-- 11 of 378 in-scope behaviour edges are blocked: 7 need a key binding the
-  headless original does not accept, 4 exist only natively.
+- Drift smoke differs (above). Only the sampled courses, models and ticks were
+  compared; other health levels use decoded frames but were not re-captured.
+- Dust, smoke and skid emission now use the pre-contact wheel pose; the course 8
+  dust drive was re-compared, the other dust themes were not.
+- The `False Start!` blink edge tick lies between the sampled ticks.
+- 4 of 378 in-scope behaviour edges are not observable: they exist only natively.
 - Device audio, DirectSound mixing and vsynced slide timing need real
   hardware.
 - The two in-scope controls marked partial stop at excluded behaviour:
   Multiplayer `Ok` with TCP/IP, and Championship `Start`.
 - Several results rest on the owner's report rather than instruments: pause
   menu, intro sound timing, car preview smoothness, finish-box engine sound.
-- Several observations used injected state, and a native choice remains for a
-  save it cannot decode.
+- Several observations used injected state (including `Q`/`W` supplied through
+  the DirectInput shim), and a native choice remains for a save it cannot decode.
 
 ## Owner decisions (2026-11-29)
 
@@ -182,15 +195,16 @@ Limits the owner should know:
 
 ## Test results
 
-At `28cec9c`, local builds with no desktop display available:
+On the fidelity pass, local builds with no desktop display available:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
-- `core` `ctest`: 66/66; the full intro decode runs in `dev`.
+- `core` `ctest`: 66/66, two not run (one disabled, one skipped).
 - Python tests: 197 run, 2 skipped. Documentation, audit, transition coverage,
   control inventory and diff checks pass.
-- 83 frontend scenarios pass (21 minutes with the parallel runner); parity
-  comparison 300 compared, 2 skipped.
-- Native smoke test and both Wine runner smoke tests: pass.
+- The full frontend scenario set and parity comparison were not rerun in this
+  pass (last results at `28cec9c`: 83 pass; 300 compared, 2 skipped). Rerun:
+  `frontend-edges-drivers`, `frontend-edges-first-run`, `frontend-race-box-input`,
+  `frontend-time-trial-finish`, the ghost/destruction scenario at both settings.
 
 Known test problem from the earlier pass: two Time Trial scenarios failed once
 because the virtual X server had died (cause unknown, not reproduced). Two

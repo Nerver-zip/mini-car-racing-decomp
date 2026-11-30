@@ -237,3 +237,32 @@ Native differences found and corrected:
 | --- | --- | --- | --- | --- | --- |
 | Changed configuration of a new or first-run driver (7 edges: `Cancel` and `Escape` opening `Cancel changes?`, and `Escape`, `Yes`, `No` in that box) | The box for a driver whose bindings were changed in that session | `W` through X11 and `Enter` through `SendInput` after clicking `Throttle` (`frontend-edges-drivers` capture 21, `first-run` capture 5); earlier `SendInput` `Q` ([keyboard](FRONTEND-KEYBOARD.md)) | The original stayed in capture; no injected key became a binding, and `Default` cannot change default bindings | Native behaviour rests on the handler at `0x2c430` (no test of the caller) and the observed existing-driver cases | Feed the capture through the DirectInput shim, or use a physical keyboard |
 | Native unsupported-mode notice (4 edges: `Ok` and `Escape` from the game menu and course selector) | Any original counterpart | `Start` of a Championship walked (`frontend-edges-split` capture 44) | The original starts the race; the box exists only natively | The edges are native-defined | Remove them when the race modes are implemented (later PR) |
+
+## Binding changes for new and first-run drivers (2026-11-30)
+
+The binding capture (`0x42ba60`) is a blocking loop that polls the DirectInput
+keyboard state (`FUN_0042b730`, `GetDeviceState` at `0x42b6cd`) for up to
+20,000 ms without pumping messages. **Observed:** with `MENU_KEYS=1` the QA
+`dinput.dll` shim reports `Q` and `W` from `GetAsyncKeyState` outside a race,
+and a held `W` sent by the Win32 `SendInput` helper binds it. XTest keys did not
+(shim loaded, original stayed in capture).
+
+Scenarios `frontend-edges-drivers` and `frontend-edges-first-run`
+(`original_dinput_keys`) now bind `W` to `Throttle` of a new driver and a
+first-run driver. Runs `20261130T110710Z-1397329` and
+`20261130T110551Z-1395624`: every step (27 and 11) has no pixel over 8 levels
+outside the pointer box, including `Cancel` and `Escape` opening
+`Cancel changes?` and `Escape`, `No`, `Yes` in it. Wine profile restored by the
+walk script. This supersedes the blocked group of 7 edges above; native needed
+no change.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+winegcc -o analysis/raw/mcr03-win32-sendinput.exe \
+  analysis/scripts/mcr03-win32-sendinput.c -luser32
+xvfb-run -a -s "-screen 0 640x480x24" python3 \
+  analysis/scripts/mcr-frontend-scenario.py \
+  analysis/qa_harness/scenarios/frontend-edges-first-run.json
+python3 analysis/scripts/mcr_frontend_walk_original.py \
+  frontend-edges-first-run=<native capture directory>
+```

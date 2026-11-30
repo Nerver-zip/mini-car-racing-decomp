@@ -223,8 +223,12 @@ NativeSkidRasterResult rasterize_native_skid_line(
     const auto abs_delta_x = x86_abs_i32(delta_x);
     const auto abs_delta_y = x86_abs_i32(delta_y);
     const bool y_is_major = abs_delta_x <= abs_delta_y;
-    const auto major_steps = y_is_major ? abs_delta_y : abs_delta_x;
-    if (major_steps <= 0) return result;
+    // Equal endpoints take the y-major branch with the divisor and count
+    // forced to one (0x439721..0x439757): the point is sampled once, the phase
+    // toggles and the written-back endpoint is one row further.
+    const auto major_steps =
+        y_is_major ? std::max<std::int32_t>(abs_delta_y, 1) : abs_delta_x;
+    if (major_steps < 0) return result;
     if (major_steps > maximum_skid_line_steps) {
         return NativeSkidRasterError::step_limit_exceeded;
     }
@@ -780,6 +784,19 @@ bool composite_native_smoke_ribbons_rgb565(
         rasterize_smoke_quad(pixels, width, height, quad, alpha_lut, noise_table);
     }
     return true;
+}
+
+bool native_sprite_pixel_visible(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y, std::uint16_t mask) noexcept {
+    const auto row = static_cast<std::int64_t>(y) - top;
+    if (row < 0 || static_cast<std::uint64_t>(row) >= runs.rows.size()) {
+        return false;
+    }
+    for (const auto& run : runs.rows[static_cast<std::size_t>(row)]) {
+        if (x >= run.left_x && x < run.right_x) return (run.code & mask) == 0U;
+    }
+    return false;
 }
 
 bool apply_native_ground_shadow_rgb565(

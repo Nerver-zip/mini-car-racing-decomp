@@ -64,9 +64,9 @@ Native edges: **494**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 174 | 139 | 31 | 54 | 398 |
-| static | 0 | 1 | 0 | 18 | 19 |
-| inferred | 0 | 1 | 0 | 15 | 16 |
+| observed | 174 | 141 | 31 | 59 | 405 |
+| static | 0 | 0 | 0 | 14 | 14 |
+| inferred | 0 | 0 | 0 | 14 | 14 |
 | unobserved | 2 | 3 | 3 | 53 | 61 |
 | Total | 176 | 144 | 34 | 140 | 494 |
 
@@ -78,7 +78,7 @@ known items, not complete denominators.
 | Screen | Edges | Observed | Static | Inferred | Unobserved | Unit or scenario | Neither |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `about` | 2 | 2 | 0 | 0 | 0 | 2 | 0 |
-| `binding_cancel_confirmation` | 12 | 8 | 2 | 2 | 0 | 5 | 7 |
+| `binding_cancel_confirmation` | 12 | 12 | 0 | 0 | 0 | 5 | 7 |
 | `championship_car_selector` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
 | `championship_garage` | 46 | 46 | 0 | 0 | 0 | 32 | 14 |
 | `championship_menu` | 52 | 33 | 3 | 0 | 16 | 33 | 19 |
@@ -87,13 +87,13 @@ known items, not complete denominators.
 | `championship_pause` | 3 | 3 | 0 | 0 | 0 | 1 | 2 |
 | `championship_race` | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
 | `course_selector` | 30 | 30 | 0 | 0 | 0 | 26 | 4 |
-| `driver_configuration` | 21 | 19 | 2 | 0 | 0 | 14 | 7 |
+| `driver_configuration` | 21 | 21 | 0 | 0 | 0 | 14 | 7 |
 | `driver_delete_confirmation` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
 | `driver_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `driver_picker` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
 | `drivers` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
 | `exit_confirmation` | 84 | 57 | 0 | 13 | 14 | 54 | 30 |
-| `first_run_driver_configuration` | 7 | 6 | 1 | 0 | 0 | 6 | 1 |
+| `first_run_driver_configuration` | 7 | 7 | 0 | 0 | 0 | 6 | 1 |
 | `first_run_driver_prompt` | 2 | 2 | 0 | 0 | 0 | 1 | 1 |
 | `first_run_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `fun_options` | 10 | 10 | 0 | 0 | 0 | 9 | 1 |
@@ -123,7 +123,7 @@ known items, not complete denominators.
 2. Network client side, sessions, ready, kick, chat and message boxes are absent (M07 to M17); panel buttons other than Quit do nothing.
 3. Keyboard Escape is unexamined on network and session screens (later PR).
 4. Network contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred (later PR).
-5. In scope, 11 edges cannot be observed: changed configuration of a new or first-run driver (7) and the native unsupported notice (4); see the edge walks in FRONTEND-LOCAL-EDGES.md.
+5. In scope, 4 edges cannot be observed: the native unsupported notice; see the edge walks in FRONTEND-LOCAL-EDGES.md.
 6. A save native cannot decode keeps Load dimmed; the original still offers it.
 7. No check runs the SDL frontend here: hit areas, focus, name field, race-viewer boxes and return codes are outside the matrix.
 
@@ -232,12 +232,12 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | 31 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> DriverConfiguration: Default restores the original nine bindings (English route observed from Controls) |
 | 32 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | Clicking `Default` at 110 seconds restored all original bindings |
 | 33 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Enter starts a binding; keys during capture silent; Escape asks `Cancel changes?` |
-| 34 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape (`0x273e7`) clicks the control with template ID 2 when it is enabled and visible |
+| 34 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
 | 35 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | First-run `Cancel` without a change opens the main menu |
 | 36 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `Cancel changes?` in the first-run flow and from Drivers > `Controls` |
 | 37 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstDriverConfiguration --> MainMenu: Ok (English route observed in bounded first-driver flow) |
 | 38 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | With Throttle changed to `Q`, `Cancel` shows `Cancel changes?` |
-| 39 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape (`0x273e7`) clicks the control with template ID 2 when it is enabled and visible |
+| 39 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
 | 40 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstRunPrompt --> FirstRunNameEditor: Ok (English route observed) |
 | 41 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstRunNameEditor --> FirstDriverConfiguration: Done! with default Player (English route observed) |
 | 42 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | the first-driver name editor shows `Player`, a disabled `Cancel` |
@@ -245,7 +245,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | 44 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverDeleteConfirmation --> FirstRunPrompt: Yes, when deleting the only driver (English route observed) |
 | 45 | observed | 2 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `No` returns with `Q` kept. |
 | 46 | observed | 2 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `Yes` leaves (main menu in the first run, Drivers from `Controls`) |
-| 47 | inferred | 2 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | \| Yes/No `0xD1` \| No \| silent, Up/Down, Enter, Escape ignored \| |
+| 47 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
 | 48 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> SinglePlayerSetup: Ok, Player selected (English route observed) |
 | 49 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> DriverPicker: Ok while an empty row is selected; no transition (English route observed) |
 | 50 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> DriverPicker: select an empty row; its highlight becomes red (English route observed) |
@@ -443,8 +443,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | 242 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With that save, Time Trial, `Ok` opens the car selector. |
 | 243 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Escape leaves the first-driver box open. |
 | 244 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | First-run configuration `Default` stays on the configuration |
-| 245 | static | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | a changed configuration asks `Cancel changes?` also for a new driver, |
-| 246 | static | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | and `No` (`0x590`) returns to it. |
+| 245 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
+| 246 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
 | 247 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Options: `Excellent` then `Good` selected Good |
 | 248 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Split-screen Championship Options: `Easy`, `Hard`, `Medium` move the mark |
 | 249 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| Game-menu Options \| volume slider click \| 194 \| |
@@ -481,15 +481,15 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | confirm_prompt_no | origin=drivers | driver_configuration | transitioned | observed | 45 | unit |
 | confirm_prompt_no | origin=first_run | first_run_driver_configuration | transitioned | observed | 45 | unit, 2 scen. |
 | confirm_prompt_no | origin=game_menu | driver_configuration | transitioned | observed | 260 | neither |
-| confirm_prompt_no | origin=new_driver | driver_configuration | transitioned | static | 246 | neither |
+| confirm_prompt_no | origin=new_driver | driver_configuration | transitioned | observed | 246 | neither |
 | confirm_prompt_yes | origin=drivers | drivers | transitioned | observed | 46 | unit, 1 scen. |
 | confirm_prompt_yes | origin=first_run | main_menu | transitioned | observed | 46 | unit, 2 scen. |
 | confirm_prompt_yes | origin=game_menu | championship_menu | transitioned | observed | 237 | neither |
-| confirm_prompt_yes | origin=new_driver | drivers | transitioned | static | 245 | neither |
+| confirm_prompt_yes | origin=new_driver | drivers | transitioned | observed | 245 | neither |
 | key_escape | origin=drivers | (same) | ignored | observed | 259 | neither |
-| key_escape | origin=first_run | (same) | ignored | inferred | 47 | 1 scen. |
+| key_escape | origin=first_run | (same) | ignored | observed | 47 | 1 scen. |
 | key_escape | origin=game_menu | (same) | ignored | observed | 260 | neither |
-| key_escape | origin=new_driver | (same) | ignored | inferred | 47 | neither |
+| key_escape | origin=new_driver | (same) | ignored | observed | 47 | neither |
 
 ### championship_car_selector
 
@@ -706,7 +706,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | cancel_driver_configuration | origin=drivers | drivers | transitioned | observed | 23 | unit, 4 scen. |
 | cancel_driver_configuration | origin=game_menu | binding_cancel_confirmation | transitioned | observed | 236 | neither |
 | cancel_driver_configuration | origin=game_menu | championship_menu | transitioned | observed | 26 | unit, 5 scen. |
-| cancel_driver_configuration | origin=new_driver | binding_cancel_confirmation | transitioned | static | 245 | neither |
+| cancel_driver_configuration | origin=new_driver | binding_cancel_confirmation | transitioned | observed | 245 | neither |
 | cancel_driver_configuration | origin=new_driver | drivers | transitioned | observed | 24 | 2 scen. |
 | capture_driver_binding | origin=drivers | (same) | selection_updated | observed | 29 | 2 scen. |
 | capture_driver_binding | origin=game_menu | (same) | selection_updated | observed | 235 | neither |
@@ -718,7 +718,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | key_escape | origin=drivers | drivers | transitioned | observed | 259 | 1 scen. |
 | key_escape | origin=game_menu | binding_cancel_confirmation | transitioned | observed | 260 | neither |
 | key_escape | origin=game_menu | championship_menu | transitioned | observed | 253 | 4 scen. |
-| key_escape | origin=new_driver | binding_cancel_confirmation | transitioned | static | 34 | neither |
+| key_escape | origin=new_driver | binding_cancel_confirmation | transitioned | observed | 34 | neither |
 | key_escape | origin=new_driver | drivers | transitioned | observed | 259 | neither |
 | restore_driver_defaults | origin=drivers | (same) | selection_updated | observed | 31 | 1 scen. |
 | restore_driver_defaults | origin=game_menu | (same) | selection_updated | observed | 236 | 1 scen. |
@@ -865,7 +865,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | cancel_driver_configuration | origin=first_run | main_menu | transitioned | observed | 35 | unit, 1 scen. |
 | capture_driver_binding | origin=first_run | (same) | selection_updated | observed | 38 | 3 scen. |
 | confirm_first_run_driver_configuration | origin=first_run | main_menu | transitioned | observed | 37 | unit, 4 scen. |
-| key_escape | origin=first_run | binding_cancel_confirmation | transitioned | static | 39 | 1 scen. |
+| key_escape | origin=first_run | binding_cancel_confirmation | transitioned | observed | 39 | 1 scen. |
 | key_escape | origin=first_run | main_menu | transitioned | observed | 262 | 1 scen. |
 | restore_driver_defaults | origin=first_run | (same) | selection_updated | observed | 244 | neither |
 

@@ -161,6 +161,10 @@ including the scene behind the transparent HUD.
 
 ## 6. Status strip and health bar
 
+**Superseded 2026-11-30:** the strip is DAT 227 and the fill frames are DAT
+228, both decoded ([car graphics](FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30)).
+The fitted gradient, colour table and bevel described below were removed.
+
 The strip is a deterministic two-dimensional gradient (light top-left to dark
 bottom-right) with a fixed dither phase; it is pixel-identical across runs.
 `hud_draw_status_strip` reproduces it from a 20 x 160 block-mean table (4-px
@@ -205,6 +209,11 @@ top/left (row 461, column 160) and light on the bottom/right (row 468, column
 both width quantisation and colour.
 
 ## 7. Countdown lamps
+
+**Superseded 2026-11-30:** the lamps are the two-frame `BM15` bank of DAT 357
+([car graphics](FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30));
+the fitted ring discs were removed. The blink in section 9 follows the race
+tick, not the crossing (same note).
 
 `FUN_00420fb0` advances stage 0..5 at coordinator ticks > {120, 240, 360, 480,
 1200}; `FUN_00421170` returns the lamp set for a stage: stage 1 red, stage 2

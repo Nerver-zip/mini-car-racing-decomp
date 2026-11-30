@@ -967,6 +967,34 @@ int main() {
                         vertical_line->endpoint.y == 4,
                     "original skid raster handles vertical major-axis lines");
 
+        const auto still = mcr::render::rasterize_native_skid_line(
+            {3, 3}, {3, 3}, 1U, clear_rows, 0, 0x6U);
+        const auto* still_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&still);
+        ok &= check(still_line && still_line->records.size() == 1U &&
+                        still_line->records[0].x == 3 &&
+                        still_line->records[0].y == 3 &&
+                        still_line->endpoint.x == 3 &&
+                        still_line->endpoint.y == 4 &&
+                        still_line->pattern_state == 0U,
+                    "equal skid endpoints sample once and store the next row");
+
+        mcr::render::NativeSkidWheelTrail trail;
+        ok &= check(trail.start(10U, {1, 2}).y == 2,
+                    "a seed tick takes the projected skid point");
+        trail.store(10U, {1, 3});
+        ok &= check(trail.start(11U, {1, 2}).y == 3 &&
+                        trail.start(12U, {1, 2}).y == 2,
+                    "only the next tick continues from the stored skid point");
+
+        mcr::render::NativeVisibilityRuns sprite_rows;
+        sprite_rows.rows = {{{0, 4, 0U}, {4, 8, 2U}}};
+        ok &= check(
+            mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 3, 5, 0x6U) &&
+                !mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 4, 5, 0x6U) &&
+                mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 4, 5, 0x4U),
+            "sprite pixels follow the half-open course runs and the layer mask");
+
         mcr::render::NativeVisibilityRuns masked_rows;
         masked_rows.rows = {
             {{0, 0, 1U}, {2, 2, 0U}},

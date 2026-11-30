@@ -40,6 +40,9 @@ struct OriginalVehicleContactAnchors {
     std::array<std::array<float, 3U>, 4U> local_points{};
     // Derived wheelbase: field_7d0 - field_7cc from FUN_00408110 / FUN_00408590 (0x408b39).
     float wheelbase{0.0F};
+    // field_7dc: longitudinal centre the render position steps back along the
+    // forward vector (FUN_0040b9c0, 0x40bada..0x40bb15).
+    float center_offset{0.0F};
 };
 
 struct CourseTriangleFace {

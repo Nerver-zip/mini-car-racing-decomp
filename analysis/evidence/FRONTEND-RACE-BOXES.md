@@ -164,3 +164,36 @@ Key repeat; several keys or buttons at once; input on the two-button `0x65`
 pause beyond `Ok`, `Escape` and `Cancel race` ([composition](FRONTEND-POSTRACE.md#two-button-pause-0x65)); the
 effect of losing the window focus while a button is held; pressed art on a
 physical display.
+
+## Skid-mark causes established (2026-11-30)
+
+Executable SHA-256 as above. Supersedes the skid bound and "cause not
+established" statements earlier in this note.
+
+**Observed** in the instructions:
+
+- The wheel anchors (driver `+0x8c4`) are written only by `FUN_00408230`, called
+  at `0x408534` in the per-driver update. `FUN_0040b460` emits from them after
+  course contact without recomputing. Native recomputed them after contact, so
+  its marks used the settled pose. This is the cause of the measured pixels.
+- `FUN_00425010` walks from the stored raster point (`+0xb10`, seeded by
+  `FUN_00424f80` at `0x40b62d`) and `FUN_00439590` writes the stepped endpoint
+  back. With equal endpoints the walk takes the y-major branch with count one
+  (`0x439721..0x439757`): one sample, one phase toggle, stored point one row
+  further. Native now keeps both (`NativeSkidWheelTrail`).
+
+**Observed** frames, native `frontend-race-box-input` against the same original
+pause captures, pixels over one level: tick 425 468 -> 382, tick 2224 568 -> 368
+after the anchor change; no differing pixel on a skid mark at either tick. The
+endpoint change alone moved tick 2224 from 601 to 568 and did not account for
+the rest.
+
+Tests: `vehicle-render-data` (equal endpoints, wheel trail), `original-physics`
+(anchors keep the pre-contact pose).
+
+Final rerun with the strip and health sprites: pauses differ in 187 and 160
+pixels over one level, all in the pointer box. The finish box capture of
+`frontend-time-trial-finish` against the original of 2026-11-27 has no pixel over
+one level in the box; 144 fading mark pixels (at most 11 levels) and the pointer
+differ. Fading follows the per-record lifetime drawn from the original's shared
+random stream, which native does not reproduce.

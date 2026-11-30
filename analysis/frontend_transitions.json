@@ -153,7 +153,7 @@
    "edges": [
     "driver_configuration key_escape[origin=drivers] -> binding_cancel_confirmation:transitioned"
    ]},
-  {"status": "static", "evidence": "keyboard", "quote": "Escape (`0x273e7`) clicks the control with template ID 2 when it is enabled and visible",
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
    "edges": [
     "driver_configuration key_escape[origin=new_driver] -> binding_cancel_confirmation:transitioned"
    ]},
@@ -173,7 +173,7 @@
    "edges": [
     "first_run_driver_configuration capture_driver_binding[origin=first_run] -> first_run_driver_configuration:selection_updated"
    ]},
-  {"status": "static", "evidence": "keyboard", "quote": "Escape (`0x273e7`) clicks the control with template ID 2 when it is enabled and visible",
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
    "edges": [
     "first_run_driver_configuration key_escape[origin=first_run] -> binding_cancel_confirmation:transitioned"
    ]},
@@ -207,7 +207,7 @@
     "binding_cancel_confirmation confirm_prompt_yes[origin=drivers] -> drivers:transitioned",
     "binding_cancel_confirmation confirm_prompt_yes[origin=first_run] -> main_menu:transitioned"
    ]},
-  {"status": "inferred", "evidence": "keyboard", "quote": "| Yes/No `0xD1` | No | silent, Up/Down, Enter, Escape ignored |",
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
    "edges": [
     "binding_cancel_confirmation key_escape[origin=first_run] -> binding_cancel_confirmation:ignored",
     "binding_cancel_confirmation key_escape[origin=new_driver] -> binding_cancel_confirmation:ignored"
@@ -1092,12 +1092,12 @@
    "edges": [
     "first_run_driver_configuration restore_driver_defaults[origin=first_run] -> first_run_driver_configuration:selection_updated"
    ]},
-  {"status": "static", "evidence": "localedges", "quote": "a changed configuration asks `Cancel changes?` also for a new driver,",
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
    "edges": [
     "driver_configuration cancel_driver_configuration[origin=new_driver] -> binding_cancel_confirmation:transitioned",
     "binding_cancel_confirmation confirm_prompt_yes[origin=new_driver] -> drivers:transitioned"
    ]},
-  {"status": "static", "evidence": "localedges", "quote": "and `No` (`0x590`) returns to it.",
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
    "edges": [
     "binding_cancel_confirmation confirm_prompt_no[origin=new_driver] -> driver_configuration:transitioned"
    ]},
@@ -1292,7 +1292,7 @@
   "Network client side, sessions, ready, kick, chat and message boxes are absent (M07 to M17); panel buttons other than Quit do nothing.",
   "Keyboard Escape is unexamined on network and session screens (later PR).",
   "Network contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred (later PR).",
-  "In scope, 11 edges cannot be observed: changed configuration of a new or first-run driver (7) and the native unsupported notice (4); see the edge walks in FRONTEND-LOCAL-EDGES.md.",
+  "In scope, 4 edges cannot be observed: the native unsupported notice; see the edge walks in FRONTEND-LOCAL-EDGES.md.",
   "A save native cannot decode keeps Load dimmed; the original still offers it.",
   "No check runs the SDL frontend here: hit areas, focus, name field, race-viewer boxes and return codes are outside the matrix."
  ]

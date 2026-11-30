@@ -144,9 +144,8 @@ Last updated **2026-11-27**.
 reconciliation and preservation audit are the foundation for choosing and
 scoping reconstruction work. **MCR-11.1** (faithful Time Trial presentation) is
 in progress on `mcr-11.1-time-trial-reconstruction` as **Draft PR #17**: the
-post-HUD 640x480 capture, HUD layout/sprites/minimap/timers, a 20x80 status
-strip (MAE 0.953), a five-level health bar (including 70/80 = 45 px
-`#4aff18`), lamp stages with shaded discs, false-start `False Start!` banner,
+post-HUD 640x480 capture, HUD layout/sprites/minimap/timers, the DAT 227 status
+strip and DAT 228 health frames, lamp stages with the DAT 357 sprites, false-start `False Start!` banner,
 and destruction particle capture/integration are implemented and compared on
 full frames. The default destruction renderer draws recovered A1 debris
 geometry with the `BM15` fireball. The component-fragment flat color and
@@ -214,7 +213,7 @@ snapshot as current without checking the commit.
 
 | Section 14 outcome | State |
 | --- | --- |
-| Countdown and lights; valid/false start | V logic and timing (course 0, row 2; all 35 courses reproduce the false start); lamp sprite approximate |
+| Countdown and lights; valid/false start | V logic and timing (course 0, row 2; all 35 courses reproduce the false start); lamp sprites from DAT 357 |
 | Destruction and damage | Damage, respawn timer and pose V; explosion visual is a frame-fitted 2D overlay, original renderer code **not located** |
 | Speed/accel/traction/armor dataflow | V at Time Trial upgrade levels (engine +2, tires +2, armor +0); other levels formula-only, unreachable in this mode |
 | Off-road slowdown | V on class 1 (courses 8, 23); face flag 2 shows no effect on course 0; theme-9 volcanic off-road effect (health -2, lava hop, velocity-derived steering kick) **Verified** on course 27 (`MCR-10-VOLCANIC-SURFACE.md`); snow/water themes unmeasured |
@@ -272,16 +271,14 @@ approved-capture task.
   alpha; the running time is `car+0xae8 * 100 / 120`, the lap display is
   `laps_started + 1`, and the best time comes from the profile table through
   `--profile` (course `N` uses tick index `160+N`; A1 entry 160 = 4770 ticks
-  -> 00:39:75). The health fill
-  is `round-half-to-even(health*10/max)*5` px with the measured
-  green/yellow/red ramp; the destroyed bar is black. Countdown lamps light red
-  at stage 1 and red+yellow at stage 2, and are off at green; the lower green
-  discs are static scenery. `compare_mcr111_hud_frames.py` renders the native
+  -> 00:39:75). The health fill,
+  status strip and lamps are decoded resources since 2026-11-30
+  ([note](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30)).
+  `compare_mcr111_hud_frames.py` renders the native
   640x480 frame and compares it with the retained original replay: on a
   valid-start course-0 run the full-frame MAE is 0.96-1.13, the status strip
   2.82 and the alignment-control background 0.12-0.45; the health interior is
-  pixel-exact at 40/80 and at destruction. Remaining gaps: status-strip dither
-  phase (D-11), intermediate health colours (D-12), minimap/marker edges, the
+  pixel-exact at 40/80 and at destruction. Remaining gaps recorded then: minimap/marker edges, the
   hidden-vehicle arrow fill (the 57-frame sample confirms its direction; exact
   visibility branch and full-window geometry comparison remain open), the
   destruction debris renderer,
@@ -691,7 +688,7 @@ Next work, in priority order:
    (dead-car physics), plus the off-map background repetition in that window.
 2. Extend collision coverage beyond barriers: obstacles, high speed and
    height-aware cases.
-3. Reduce the visual approximations: explosion renderer, lamp sprite,
+3. Reduce the visual approximations: explosion renderer,
    `LAP`/colon sprites, status bar, banner mapping, minimap marker pixel
    compare, and the D-10 mid-flight shadow-edge residual.
 4. Extend cross-course/model captures: Time Trial lap total beyond course 0,

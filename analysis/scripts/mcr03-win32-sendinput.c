@@ -87,6 +87,10 @@ static int resolve_key(const char *name, WORD *virtual_key, int *extended)
         *virtual_key = VK_RETURN;
         return 1;
     }
+    if (strcmp(name, "Q") == 0 || strcmp(name, "W") == 0) {
+        *virtual_key = (WORD)name[0];
+        return 1;
+    }
     if (strcmp(name, "Tab") == 0) {
         *virtual_key = VK_TAB;
         return 1;
