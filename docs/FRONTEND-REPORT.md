@@ -23,8 +23,8 @@ racing, as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is `56fc482` plus the third
-  closing pass; the draft PR images predate that pass.
+  one; the code described here is `ac698b9`. The draft PR images predate the
+  closing passes.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
 - Reference: executable SHA-256
@@ -161,8 +161,7 @@ Reference checkpoints (300 of 302) were not split.
 
 ## Test results
 
-Third closing pass (uncommitted tree on `56fc482`), local builds with no
-desktop display:
+At `ac698b9`, local builds with no desktop display:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
 - `core` `ctest`: 66/66; one test disabled and one skipped.
@@ -170,9 +169,10 @@ desktop display:
   inventory and diff checks pass.
 - All 71 frontend scenarios pass (16.4 minutes with the parallel runner).
 - Parity comparison: 300 compared, 2 skipped (the Championship race and pause).
-- The Wine runner smoke tests were not rerun. The `native-race-projection`
-  local-capture test cannot run here (its capture is absent), so it did not
-  cover the wheel change.
+- Native smoke test and both Wine runner smoke tests: pass. The scenarios and
+  parity ran on the same sources just before they were committed.
+- The `native-race-projection` local-capture test cannot run here (its capture
+  is absent), so it did not cover the wheel change.
 
 Known test problem from the earlier pass: two Time Trial scenarios failed once
 because the virtual X server had died (cause unknown, not reproduced). Two
