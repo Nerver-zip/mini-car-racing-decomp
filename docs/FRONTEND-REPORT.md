@@ -12,9 +12,9 @@ tags:
 
 ## Summary
 
-**The definition of done in the frontend goal (section 13) is still not met**,
-also with the owner's reduced scope ([verdict](#verdict-on-goal-section-13)):
-one in-scope comparison has not been made. The
+**The definition of done in the frontend goal (section 13) is met for the
+owner's reduced scope, with stated limits** ([verdict](#verdict-on-goal-section-13)).
+The
 native frontend covers the intro, main menu, drivers, options, local Single
 Player and Multiplayer setup, car and course selection, garage, game menu and
 Time Trial with pause, finish and ghost. Compared screens mostly differ from
@@ -77,7 +77,7 @@ as required.
 | Behaviour edges run by a unit test or scripted replay | 354 | 494 |
 | Animations compared as sampled sequences | 6 | 6 |
 | Template controls exercised in the original | 157 | 212 (10 more static) |
-| Template controls implemented natively | 140 | 212 (17 partial, 55 absent) |
+| Template controls implemented natively | 145 | 212 (12 partial, 55 absent) |
 
 Outside the 494 edges: 19 known original transitions missing natively and 22
 SDL or race-viewer edges listed by hand. These lists are not completeness
@@ -93,7 +93,8 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 | Time Trial ghost (FE-20) | 0 ghost pixels in sampled frames (380 starting-lamp pixels without a ghost) | Wheel posing fixed |
 | Finish box (FE-06) | 78 pixels | See the finish evidence |
 | Slide-in (FE-16) | Options 5 to 40 pixels, name editor 35 to 76, `Controls` 21 to 164; step rate not established | Native rebuilds the panel by keying out the tinted scene (measured for editor and `Controls`) |
-| Car graphics Excellent (FE-24) | Car matched; ghost and debris not compared | Not captured (keeps section 13 unmet) |
+| Car graphics Excellent (FE-24) | Car 5 to 268 pixels; ghost 0; debris ticks no Excellent-only pixel; after respawn 237 and 266 (default 80, 147) | Causes unverified; capture-stage banner 1,849 and lamps excluded |
+| Time Trial destruction, race tick 120 (FE-24) | 387 pixels at both settings | Native draws part of an effect over the fence; cause unverified (occlusion inferred) |
 | Undecodable save | Original offers Load, native does not | Native choice |
 
 The finish box figure predates the HUD sprite height fix and was not
@@ -122,7 +123,6 @@ FE-07, FE-11 and FE-16 each carry one blocked sub-item, FE-15 three.
 | FE-16 step rate | Slide step rate (follows the display flip) | Frame captures under Xvfb | No vsync there | Native uses 16 ms per step | Capture the original on a vsynced display |
 | New or first-run driver with changed bindings, 7 edges (FE-15) | `Cancel changes?` for such a driver | X11 `W`, `SendInput` `Enter` and `Q` during capture | The original's capture took no injected key | Native follows the handler (static) and the observed existing-driver cases | Inject through the DirectInput shim or use a physical keyboard |
 | Native unsupported-mode notice, 4 edges (FE-15) | An original counterpart | Championship `Start` walked on the original | The original starts the race; the box is native only | Native-defined behaviour | Remove with the race backend (later PR) |
-| M19 launcher language (FE-15) | German frontend text, art and captures | English launch observed in Wine; `StartUp.exe` strings (static) and the game's `/s:` handling read | The choice is made by a separate launcher (`StartUp.exe`, English or Deutsch) that passes `/s:0` or `/s:1`; honouring it needs every German text and picture reconstructed and compared | Native is English only; the stored language byte `+0x9` is kept but ignored | Owner decides whether German is in scope |
 
 ## Coverage matrix
 
@@ -134,32 +134,37 @@ stay in scope. Edge classification is by screen and guard name.
 | --- | --- | --- | --- |
 | Dialog templates matched | 20/21 | 6/12 | 26/33 |
 | Controls exercised in the original | 135/135 | 22/77 | 157/212 |
-| Controls implemented (partial / absent) | 128/135 (7 / 0) | 12/77 (10 / 55) | 140/212 |
+| Controls implemented (partial / absent) | 133/135 (2 / 0) | 12/77 (10 / 55) | 145/212 |
 | Behaviour edges observed | 367/378 | 31/116 | 398/494 |
 | Edges static / inferred / unobserved | 5 / 2 / 4 | 14 / 14 / 57 | 19 / 16 / 61 |
 | Edges with unit test or script | 324/378 | 30/116 | 354/494 |
-| Known missing transitions | 1 (M19) | 18 | 19 |
+| Known missing transitions | 0 | 19 (M19 German by owner decision) | 19 |
 
 Reference checkpoints (300 of 302) were not split.
 
 ## Verdict on goal section 13
 
-**Not met, by one item, for the owner's reduced scope:** ghost and debris at
-`Excellent` are not compared (FE-24). That comparison was not attempted in the
-final pass and is not blocked; next step: capture a ghost and a destruction at
-`Excellent`. The other in-scope gaps are resolved, bounded or blocked. For the
-goal as originally written (race modes, network play) it is not met either.
+**Met for the owner's reduced scope, with the limits below.** Every in-scope
+row of the register is resolved, verified with bounded residuals, or carries a
+concretely blocked sub-item. It is not met for the goal as originally written:
+race modes, network play and German are moved to later pull requests.
 
-- Frontend completeness: 367 of 378 in-scope edges are observed. The other 11
-  are blocked: 7 need a key binding the headless original does not accept, 4
-  exist only natively. The launcher language selection (M19) is absent and
-  awaits an owner decision on German; if German is required, this is not met.
-- Visual fidelity: remaining differences are measured and localized. The skid
-  edge cause is not established; ghost and debris at `Excellent` remain the
-  uncompared item above.
-- Behaviour, audio: device audio, DirectSound mixing and vsynced slide timing
-  stay blocked on real hardware.
-- Reporting: every row is resolved, bounded, moved or has recorded blockers.
+Limits the owner should know:
+
+- Remaining pixel differences are measured and localized, but for some the
+  cause is **not established**: skid-mark edges at a matched pause (FE-13),
+  destruction effect clipping and post-respawn car and shadow pixels at both
+  graphics settings (FE-24). They are small; no major screen differs.
+- 11 of 378 in-scope behaviour edges are blocked: 7 need a key binding the
+  headless original does not accept, 4 exist only natively.
+- Device audio, DirectSound mixing and vsynced slide timing need real
+  hardware.
+- The two in-scope controls marked partial stop at excluded behaviour:
+  Multiplayer `Ok` with TCP/IP, and Championship `Start`.
+- Several results rest on the owner's report rather than instruments: pause
+  menu, intro sound timing, car preview smoothness, finish-box engine sound.
+- Several observations used injected state, and a native choice remains for a
+  save it cannot decode.
 
 ## Owner decisions (2026-11-29)
 
@@ -168,7 +173,8 @@ goal as originally written (race modes, network play) it is not met either.
   were later recorded (see FE-13); distance fading was implemented afterwards.
 - The pause menu on the owner's compositor and the intro sound timing were
   reported as fine (by ear and eye, not instrument-measured).
-- **Out of this pull request:** network play, Championship and the other racing
+- **Out of this pull request:** German (the launcher language choice, M19,
+  decided 2026-11-30), network play, Championship and the other racing
   modes, with the screens and transitions only they reach (network join, client
   lobby, ready, kick, chat and message boxes; post-race flow; turns after a
   race; championship saving). FE-14 and parts of FE-03, FE-10, FE-15,

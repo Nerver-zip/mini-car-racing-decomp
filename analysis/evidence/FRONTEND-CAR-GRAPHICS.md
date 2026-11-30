@@ -67,12 +67,64 @@ channel inside the 120x120 box at `(260,170)` around the car.
   tick 119 the extra car-box pixels are on the rows and columns that already
   differ at Good; their cause is **unverified**.
 - A `false_start_long` capture at Excellent matches at tick 0 (5 pixels). Its
-  later frames are not comparable because the native replay does not reproduce
-  the false start, so **destruction debris at Excellent is unverified**. The
-  ghost at Excellent is not compared either (unit test of the blend only).
+  later frames are not comparable because that batch replay does not reproduce
+  the false start; destruction was compared in the live session below.
 
 ```sh
 python3 analysis/scripts/mcr_qa_harness.py compare \
   --original-run analysis/raw/fe24/aa2-sh1 --car-graphics 2 \
   --out-dir analysis/raw/fe24/cmp-aa2-n2
+```
+
+## Ghost and destruction debris at Excellent
+
+**Observed** 2026-11-30, headless Wine, QA shim in interactive mode, the
+recorded false-start inputs of the [ghost note](FRONTEND-GHOST.md) (course 0,
+model 2), profile dword `0` set to `2` for one run and left at `1` for a second
+run of race 1; profile restored. Native frames come from the live frontend at
+the same race ticks, with a synthetic profile (driver emblem 8, the same
+paint). Comparison is exact RGB565 over 640x460 without the two HUD boxes
+`(0,0)-(150,110)` and `(440,0)-(640,75)`.
+
+Sensitivity: between the two settings the original frames differ in 1,329
+pixels at tick 30 and 77 to 480 pixels at the debris ticks 60 to 150.
+
+Race 2 (ghost):
+
+| Race tick | 30 | 60 | 90 | 450 | 480 | 510 | 570 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Native Excellent against original Excellent | 0 | 0 | 0 | 380 | 380 | 380 | 380 |
+| Native Good against original Excellent | 1631 | 1312 | 1312 | 1692 | 2897 | 2666 | 2160 |
+
+The ghost is visible at 30 and from 480; no differing pixel is on it. The 380
+pixels are the four starting lamps, also present without a ghost.
+
+Race 1 (destruction at tick 41, respawn near 478), sampled at 30, 48, 60, 72
+and every 30 ticks from 90 to 510:
+
+- Ticks 30, 48 and 60: 0 pixels.
+- Ticks 72 to 450 contain only the following, with identical counts for the
+  default pair (original and native at Good):
+  - `False Start!` banner, 1,849 pixels in `(257,40)-(383,62)`: the native
+    capture includes it, the original pre-HUD stage does not. The banner itself
+    is not compared here.
+  - Starting lamps, 380 to 765 pixels.
+  - Tick 120 only: 387 pixels in `(355,140)-(396,157)`, where native draws part
+    of an effect over the fence and the original cuts it along a slanted edge.
+    **Unverified** cause (sprite occlusion is inferred).
+  - Tick 90 only: one further pixel.
+  - So no debris pixel is specific to Excellent.
+- After the respawn, ticks 480 and 510, outside the lamps: 237 and 266 pixels
+  at Excellent, 80 and 147 at the default. They are on the car, its shadow
+  outline and a road line within `(275,139)-(367,251)`. Cause
+  **unverified**; the size is that of the car residual above.
+
+No native change was needed. Captures and the comparison script are ignored
+under `analysis/raw/fe24x/`; the original run is the ghost note's drive
+commands plus one `STEP` per recorded span. The native side is:
+
+```sh
+xvfb-run -a -s "-screen 0 640x480x24" python3 \
+  analysis/scripts/mcr-frontend-scenario.py \
+  analysis/qa_harness/scenarios/frontend-time-trial-ghost-destruction-excellent.json
 ```

@@ -1,0 +1,114 @@
+{
+  "name": "frontend-time-trial-ghost-destruction-excellent",
+  "reference_language": "english",
+  "initial_profile": "synthetic: Car Graphics Excellent, driver Player, emblem 8",
+  "startup": "skip intro with Escape",
+  "env": {
+    "MCR_QA_RACE_BOX_LOG": "1",
+    "MCR_FRONTEND_PREVIEW_PHASE": "52",
+    "MCR_QA_INPUT_RACES": "1",
+    "MCR_QA_RACE_CAPTURE_TICKS": "1:30,1:48,1:60,1:72,1:90,1:120,1:150,1:180,1:210,1:240,1:270,1:300,1:330,1:360,1:390,1:420,1:450,1:480,1:510,2:30,2:60,2:90,2:450,2:480,2:510,2:570"
+  },
+  "input_spans_from": "analysis/qa_harness/scenarios/ghost_c0_false_start_inputs.json",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "nav_driver_picker_1"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_2"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_3",
+      "expect_single_player_choice": 2
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 449,
+      "expect": "vehicle_selector",
+      "capture": "vehicle_micro",
+      "expect_vehicle": 0
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "nav_vehicle_selector_4",
+      "expect_vehicle": 1
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "capture": "vehicle_streetcruiser",
+      "expect_vehicle": 2
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 431,
+      "expect": "course_selector",
+      "capture": "course_league_a"
+    },
+    {
+      "action": "click",
+      "expect": "time_trial_race",
+      "capture": "race_start",
+      "screen_capture": true,
+      "x": 443,
+      "y": 449,
+      "sleep": 3
+    },
+    {
+      "action": "wait",
+      "expect": "time_trial_race",
+      "capture": "finish_dialog",
+      "screen_capture": true,
+      "await_race_box": 1,
+      "sleep": 1
+    },
+    {
+      "action": "click",
+      "expect": "time_trial_race",
+      "capture": "race_again",
+      "screen_capture": true,
+      "sleep": 20,
+      "x": 228,
+      "y": 298
+    }
+  ],
+  "expected_final_state": "time_trial_race",
+  "profile": "profile.ini",
+  "seed_profile": {
+    "car_graphics": 2,
+    "drivers": [
+      [
+        "Player",
+        8
+      ]
+    ],
+    "players": [
+      0
+    ]
+  }
+}

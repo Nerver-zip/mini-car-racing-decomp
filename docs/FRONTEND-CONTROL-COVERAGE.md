@@ -40,10 +40,10 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | Original observed | 157/212 | 157/207 |
 | Original static only | 10/212 | 10/207 |
 | Original unobserved | 45/212 | 40/207 |
-| Native implemented | 140/212 | 140/207 |
-| Native partial | 17/212 | 17/207 |
+| Native implemented | 145/212 | 145/207 |
+| Native partial | 12/212 | 12/207 |
 | Native absent | 55/212 | 50/207 |
-| Observed and implemented | 140/212 | 140/207 |
+| Observed and implemented | 145/212 | 145/207 |
 
 ## Per template
 
@@ -56,7 +56,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0x6D` | Modem | 4 | 0/4 | 4/4 | 0/4 | 0/4 | 0/4 | 4/4 |
 | `0x71` | Serial port | 3 | 0/3 | 3/3 | 0/3 | 0/3 | 0/3 | 3/3 |
 | `0x73` | Split screen | 9 | 9/9 | 0/9 | 0/9 | 9/9 | 0/9 | 0/9 |
-| `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 28/29 | 1/29 | 0/29 |
+| `0x74` | Car upgrade / garage | 29 | 29/29 | 0/29 | 0/29 | 29/29 | 0/29 | 0/29 |
 | `0x78` | Car purchase / selector | 4 | 4/4 | 0/4 | 0/4 | 4/4 | 0/4 | 0/4 |
 | `0x79` | Fun-mode options | 10 | 9/10 | 0/10 | 1/10 | 9/10 | 0/10 | 1/10 |
 | `0x7A` | Course select | 8 | 7/8 | 0/8 | 1/8 | 7/8 | 0/8 | 1/8 |
@@ -80,7 +80,7 @@ Neither status claims pixel, timing, sound or behavioural parity, and
 | `0xD2` | Message box | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 | `0xD4` | Driver picker | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
 | `0xD6` | Driver name | 3 | 3/3 | 0/3 | 0/3 | 3/3 | 0/3 | 0/3 |
-| `0xDB` | Options | 8 | 8/8 | 0/8 | 0/8 | 4/8 | 4/8 | 0/8 |
+| `0xDB` | Options | 8 | 8/8 | 0/8 | 0/8 | 8/8 | 0/8 | 0/8 |
 | `0xDE` | About | 1 | 1/1 | 0/1 | 0/1 | 1/1 | 0/1 | 0/1 |
 
 ## Unobserved controls

@@ -83,7 +83,7 @@
    {"id": "0x45F", "kind": "button", "label": "Tire slot 3", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x460", "kind": "button", "label": "Tire slot 4", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x466", "kind": "button", "label": "Special slot", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "Buy-mode click writes the line only; selling observed"},
-   {"id": "0x468", "kind": "button", "label": "Extra slot", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "partial", "evidence": "nav"}, "note": "Jumpjet upgrade ladder not observed, so not modelled"},
+   {"id": "0x468", "kind": "button", "label": "Extra slot", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "Jumpjet levels cost 1000 each; upgrade and full-slot line observed"},
    {"id": "0x44B", "kind": "check", "label": "Weapons tab", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x44C", "kind": "check", "label": "Defense tab", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
    {"id": "0x44E", "kind": "check", "label": "Special tab", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
@@ -284,10 +284,10 @@
    {"id": "0x1", "kind": "button", "label": "Done!", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}}
   ]},
   {"id": "0xDB", "title": "Options", "controls": [
-   {"id": "0x511", "kind": "check", "label": "Normal", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
-   {"id": "0x514", "kind": "check", "label": "Good", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "partial", "evidence": "nav"}, "note": "default selection. stored and persisted; no rendering consumer"},
-   {"id": "0x517", "kind": "check", "label": "Excellent", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
-   {"id": "0x51A", "kind": "check", "label": "Realistic car shadow", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "partial", "evidence": "nav"}, "note": "stored and persisted; no rendering consumer"},
+   {"id": "0x511", "kind": "check", "label": "Normal", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "drawn as Good, as in the original Time Trial (FRONTEND-CAR-GRAPHICS.md)"},
+   {"id": "0x514", "kind": "check", "label": "Good", "original": {"status": "observed", "evidence": "garage"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "default selection; Time Trial draws it like the original; evidence FRONTEND-CAR-GRAPHICS.md"},
+   {"id": "0x517", "kind": "check", "label": "Excellent", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "2x2 samples for car, ghost and debris (FRONTEND-CAR-GRAPHICS.md)"},
+   {"id": "0x51A", "kind": "check", "label": "Realistic car shadow", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "stored; ignored in Time Trial as in the original (FRONTEND-CAR-GRAPHICS.md)"},
    {"id": "0x442", "kind": "check", "label": "Hidden check box", "original": {"status": "observed", "evidence": "postrace"}, "native": {"status": "implemented", "evidence": "nav"}, "note": "inert in the original (hidden and disabled); native has no control"},
    {"id": "0x42F", "kind": "slider", "label": "Sound-Volume", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "audio"}, "note": "applied to frontend, intro and race; race levels not compared as recordings"},
    {"id": "0x2", "kind": "button", "label": "Cancel", "original": {"status": "observed", "evidence": "inv"}, "native": {"status": "implemented", "evidence": "nav"}},
