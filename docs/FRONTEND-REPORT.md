@@ -23,7 +23,7 @@ racing, as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the closing pass sits uncommitted on top of `26c24bb` until committed.
+  one; the code described here is `794be97`.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
 - Reference: executable SHA-256
@@ -153,18 +153,15 @@ Reference checkpoints (300 of 302) were not split.
 
 ## Test results
 
-Closing pass (changes on top of `26c24bb`), local builds with no desktop
-display available:
+At `794be97`, local builds with no desktop display available:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
-- `core` `ctest`: 66/66, one skipped.
+- `core` `ctest`: 66/66, one skipped; the full intro decode runs in `dev`.
 - Python tests: 197 run, 2 skipped. Documentation, audit, coverage, control
   inventory and diff checks pass.
-- 16 affected frontend scenarios pass, including the two new ones
-  (`frontend-selector-press`, `frontend-focus-memory`).
-- Not repeated in this pass: the full scenario set, the parity comparison and
-  the smoke tests outside `ctest`. The last full run, at `34b40d6`, had 61
-  scenarios passing and parity 300 compared, 2 skipped.
+- 63 frontend scenarios pass (16 minutes with the parallel runner); parity
+  comparison 300 compared, 2 skipped.
+- Native smoke test and both Wine runner smoke tests: pass.
 
 Known test problems: two Time Trial scenarios failed once because the virtual X
 server had died (cause unknown, not reproduced). Two ignored captures cited in
