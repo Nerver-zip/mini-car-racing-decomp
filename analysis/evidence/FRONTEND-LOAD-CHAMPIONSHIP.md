@@ -125,6 +125,18 @@ showed `1. race`. The Hard single-player menu shows `Rank 1/1. race`.
   `game_menu_1700` is a split-screen capture and is now compared with
   `frontend-parity-split-championship`.
 
+## Game menu picture and the Moon league
+
+Static (instructions only). The game menu draws control `0x451` from
+`[dialog+0x1764]` = {league, race}: overlay through `0x44edc0`, background
+through `0x44ed90`. Both read the 12-byte records at VA `0x46cbb8` (ten per
+league): {track, overlay DAT, background DAT}. Leagues 0..6 give tracks
+`5*league + race%5`, overlays `52..86`; league 7 gives tracks 35..39, overlays
+87..91 and background DAT 107 for every race. Native shows the first race of the
+league (DAT 87 over 107 for Moon), as it has no later race. Seeding league 7 in
+a copy of the load scenario showed a lunar landscape with a track outline in
+native; no original capture exists.
+
 ## Comparison
 
 Native scenarios `frontend-parity-load-championship` and `-hard` seed synthetic
@@ -145,8 +157,8 @@ rows are identical, including the trade-in value 45725.
 - The reader does not write the race counter; the one injected check above
   showed the first race, as native always does. Loading after a real race in
   the middle of a league was not tried.
-- League 7 (`Moon`) saves: the menu picture is not reproduced (left empty), and
-  no such save was produced.
+- League 7 (`Moon`) saves: no such save was produced by the original, and the
+  menu picture below is not compared with it.
 - The split-screen championship is never saved (static).
 
 ```sh

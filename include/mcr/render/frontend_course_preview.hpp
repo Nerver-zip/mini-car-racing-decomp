@@ -24,11 +24,17 @@ struct FrontendCourseSprite {
 // tracks.
 inline constexpr std::size_t frontend_league_course_count = 35U;
 inline constexpr std::size_t frontend_course_preview_count = 46U;
+// Preview of the eighth ("Moon") league on the championship menu only: first
+// race of table VA 0x46cbc0 (track 35, overlay DAT 87, background DAT 107).
+inline constexpr std::size_t frontend_moon_preview = frontend_course_preview_count;
+inline constexpr std::size_t frontend_moon_sprite_id = 87U;
+inline constexpr std::size_t frontend_moon_background_id = 107U;
 
 // Overlay sprite of a preview: DAT 52..86 and 92..102 (tables VA 0x46cbb8 and
-// 0x46cf78; DAT 87..91 belong to the eighth league, which is not offered).
+// 0x46cf78; DAT 87..91 belong to the eighth league).
 [[nodiscard]] constexpr std::size_t frontend_course_sprite_id(
     std::size_t preview) noexcept {
+    if (preview == frontend_moon_preview) return frontend_moon_sprite_id;
     return preview < frontend_league_course_count
                ? 52U + preview
                : 92U + (preview - frontend_league_course_count);
@@ -41,6 +47,19 @@ inline constexpr std::array<std::uint8_t, frontend_course_preview_count>
         106, 104, 103, 104, 103, 104, 108, 108, 106, 104, 103, 104,
         105, 104, 104, 105, 103, 103, 105, 104, 104, 106, 108,
         104, 106, 103, 106, 104, 105, 108, 106, 106, 105, 106};
+
+// Menu preview of a championship league's first race.
+[[nodiscard]] constexpr std::size_t frontend_championship_preview(
+    std::size_t league) noexcept {
+    return league < 7U ? league * 5U : frontend_moon_preview;
+}
+
+[[nodiscard]] constexpr std::size_t frontend_course_background_id(
+    std::size_t preview) noexcept {
+    return preview == frontend_moon_preview
+               ? frontend_moon_background_id
+               : frontend_course_background_ids[preview];
+}
 
 // Course overlay: signed 16-bit width, height and count followed by four-byte
 // x/y/opacity/threshold records. See 0x43fec9..0x440007 in the pinned EXE.

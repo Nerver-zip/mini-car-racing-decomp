@@ -532,6 +532,10 @@ struct FrontendTransitionResult {
 // sale, 0 for none (observed). Swaps and refused actions leave it unchanged.
 [[nodiscard]] std::uint16_t frontend_garage_sound(
     std::int32_t credits_before, std::int32_t credits_after) noexcept;
+// ID queued when the screen opens and stopped when it is left (static):
+// 196 Not qualified, 197 New league, 0 otherwise.
+[[nodiscard]] std::uint16_t frontend_screen_stinger(
+    FrontendScreen screen) noexcept;
 // The Yes/No boxes and the garage request no hover or key sounds.
 [[nodiscard]] bool frontend_screen_is_silent(FrontendScreen screen) noexcept;
 // Key presses are also silent under the duplicate-driver box (observed with

@@ -101,9 +101,16 @@ phase of the counter relative to dialog changes is not matched.
   Xvfb nothing is vsynced (one burst saw steps 1 and 10 in consecutive frames,
   about 70 ms apart), which says nothing about original hardware. Native keeps
   16 ms per step.
-- Omitting focus and check marks on panels other than Options is inferred.
-  Whether headings or list contents of other panels travel is unverified;
-  native keeps them. Off-screen row wrapping is still not reproduced.
+- What travels is the dialog drawn once by `0x4294b0` into a colour-keyed
+  surface. It clears the focus and marks every control dirty except those of
+  window class `0x82` (static) (`0x429567`..`0x429586`), so static headings,
+  titles and key names travel on no panel. This applies to all nine left panels
+  (**static**; observed only on Options). Native now leaves them out of the
+  Drivers, picker, name, multiplayer and Controls panels.
+- The picker and Drivers call `0x4294b0` before their later set-up calls
+  (`0x442707`, `0x4405ad`), so whether list rows, combo values and button
+  captions travel depends on when they are filled; not established. Native
+  keeps them. Off-screen row wrapping is still not reproduced.
 
 ## Related observation
 

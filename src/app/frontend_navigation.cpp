@@ -1124,6 +1124,13 @@ FrontendTransitionResult apply_frontend_action(
         if (action == FrontendAction::confirm_prompt_yes) {
             // In the observed Single Player and course-selector contexts,
             // Yes returned to Main while leaving the process active.
+            // Leaving an options box this way still stores the emblems
+            // (static: RVA 0x2fa08 jumps to the store loop on any result).
+            const auto left = state.confirmation_return;
+            if (left == FrontendScreen::championship_options ||
+                left == FrontendScreen::versus_options ||
+                left == FrontendScreen::fun_options)
+                store_emblems(state);
             state.screen = FrontendScreen::main_menu;
             state.confirmation_return = FrontendScreen::main_menu;
             state.single_player_choice = SinglePlayerChoice::unknown;
@@ -1691,6 +1698,11 @@ bool frontend_screen_is_silent(FrontendScreen screen) noexcept {
 bool frontend_keys_are_silent(const FrontendNavigationState& state) noexcept {
     return frontend_screen_is_silent(state.screen) ||
            state.multiplayer_error == MultiplayerError::duplicate_driver;
+}
+
+std::uint16_t frontend_screen_stinger(FrontendScreen screen) noexcept {
+    if (screen == FrontendScreen::not_qualified) return 196U;
+    return screen == FrontendScreen::new_league ? 197U : 0U;
 }
 
 std::uint16_t frontend_garage_sound(std::int32_t credits_before,

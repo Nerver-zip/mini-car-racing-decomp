@@ -311,6 +311,34 @@ in the mix were not separated or aligned, and nothing was compared by ear.
   saves the slider value (`0x436cb0`); `Cancel` restores the master it opened
   with (`0x436d80`).
 
+## Screens not traced at run time (static)
+
+Read with `objdump` from the instructions only; no queue trace or recording.
+Addresses are virtual.
+
+- 192 is the dialog slot `+0xb0` (`0x4479f0`, which queues it unconditionally),
+  called for a hover onto another enabled non-static control (`0x4278b3`) and
+  for a key with a focused control (`0x427393`). Its silent replacements
+  (`0x403080`, `0x4298f0`) are used by the Yes/No box class (`0x45c288`), one
+  other class (`0x45cbf4`) and the garage-type classes (`0x45cd64`,
+  `0x45ced0`, `0x45cfb0`, `0x45d140`, `0x45d8e0`).
+- The classes loading `0x89` (`0x45c7a4`), `0x7A` (`0x45cb3c`), the car
+  selector (`0x45c1c4`), `0x7C` (`0x45ca84`), `0x87` (`0x45c9cc`), `0x91`
+  (`0x45c914`), `0x93` (`0x45c85c`) and the game menu (`0x45ccac`) keep
+  `0x4479f0`: hover and keys sound there.
+- Only the nine left-panel initializers set the 193 field (`0x4294b0`), so
+  setup, selector and post-race screens appear without it.
+- `0x91` Not qualified queues 196 in its slot `+0x5c` (`0x41d5f0`); `0x93` New
+  league queues 197 (`0x41d830`). Slot `+0x8c` of both (`0x41d670`) stops that
+  voice before closing. No queue call was found for `0x7C` or `0x87`.
+  Inferred: slot `+0x5c` runs when the dialog opens and `+0x8c` is its button.
+- The emblem is an ordinary enabled control: hover queues 192; its click
+  handler (RVA `0x2ec3d`) queues nothing.
+- Native: `frontend_screen_stinger` plays and stops 196/197, and the emblem
+  hover now sounds 192. Fun options, course and car selectors and championship
+  setup already followed the rules. `frontend-postrace-new-league` asserts the
+  requests (diagnostic route); nothing was compared by ear or recording.
+
 ## Audible output comparison
 
 Tool: `analysis/scripts/mcr_frontend_audio_compare.py`. Original: the headless

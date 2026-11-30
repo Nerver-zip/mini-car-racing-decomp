@@ -83,9 +83,16 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 | --- | --- |
 | Verified | FE-06, FE-19, FE-22 (pointer, owner report) |
 | Verified with bounded residuals | FE-01, FE-02, FE-04, FE-05, FE-08, FE-09, FE-17 |
-| Measured difference not yet fixed | FE-13 |
-| Open: missing screens or behaviour | FE-03, FE-10, FE-14, FE-18, FE-21 |
-| Open: verification incomplete | FE-07, FE-11, FE-12, FE-15, FE-16, FE-20, FE-23 |
+| Needs the owner | FE-07 (also hardware), FE-13 (race level decision), FE-23 |
+| Needs network play (in part) | FE-03, FE-10, FE-15, FE-18, FE-21 |
+| Needs championship or Versus racing (in part) | FE-03, FE-10, FE-14 |
+| Needs physical hardware (in part) | FE-07, FE-11 (DirectSound device), FE-16 (step rate) |
+| Unfinished work, no blocker (alone or in part) | FE-03, FE-11, FE-12, FE-14, FE-15, FE-16, FE-18, FE-20, FE-21 |
+
+A row can appear under several needs. The static-only results of the latest
+batch (196/197 and emblem sounds, emblem storing after options `Cancel`, the
+Moon picture, static headings on sliding panels) still lack an observation of
+the original.
 
 Each row of the register carries the detail and the next step.
 
@@ -126,6 +133,11 @@ At `4a83b50`, local builds with no desktop display available:
 - 61 frontend scenarios pass (17 minutes with the parallel runner); parity
   comparison 300 compared, 2 skipped.
 - Native smoke test and both Wine runner smoke tests: pass.
+
+The later static batch (menu sounds, emblem storing, Moon picture, panel
+statics) was checked with `dev` and `core` `ctest` (one new compose test fixed
+and re-run alone afterwards), the Python tests and 11 affected scenarios; the
+full scenario set and parity comparison were not repeated.
 
 Known test problems: two Time Trial scenarios failed once because the virtual X
 server had died (cause unknown, not reproduced). Two ignored captures cited in

@@ -1517,6 +1517,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     const auto pointer_art = render::decode_frontend_pointer(load_dat_resource(
         dat_path, render::frontend_pointer_resource_id, 64U * 1024U));
     if (!pointer_art) throw std::runtime_error("DAT pointer sprite is invalid");
+    // DAT 103..108; 107 is the Moon landscape.
     std::array<formats::FrontendImage, 6U> course_backgrounds{};
     for (std::size_t i = 0; i < course_backgrounds.size(); ++i) {
         const auto encoded = load_dat_resource(dat_path, 103U + i, 128U * 1024U);
@@ -1528,7 +1529,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         course_backgrounds[i] = *image;
     }
     std::array<render::FrontendCourseSprite,
-               render::frontend_course_preview_count> course_sprites{};
+               render::frontend_course_preview_count + 1U> course_sprites{};
     for (std::size_t i = 0; i < course_sprites.size(); ++i) {
         const auto encoded = load_dat_resource(
             dat_path, render::frontend_course_sprite_id(i), 128U * 1024U);
@@ -1560,6 +1561,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     const auto slide_sound = load_frontend_sound(dat_path, 193U);
     const auto volume_sound = load_frontend_sound(dat_path, 194U);
     const auto sale_sound = load_frontend_sound(dat_path, 195U);
+    const auto not_qualified_sound = load_frontend_sound(dat_path, 196U);
+    const auto new_league_sound = load_frontend_sound(dat_path, 197U);
     const auto intro_media = load_dat_resource(dat_path, 358U,
                                                128U * 1024U * 1024U);
     const auto parsed_intro = formats::parse_msd_container(intro_media);
@@ -1697,19 +1700,37 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         const auto play_sound = [&](const audio::AudioClip& clip) {
             // QA: one resource ID per request.
             if (const char* log = std::getenv("MCR_FRONTEND_SOUND_LOG")) {
-                const int id = &clip == &focus_sound   ? 192
-                               : &clip == &slide_sound ? 193
-                               : &clip == &sale_sound  ? 195
-                                                       : 194;
+                const int id = &clip == &focus_sound           ? 192
+                               : &clip == &slide_sound         ? 193
+                               : &clip == &sale_sound          ? 195
+                               : &clip == &not_qualified_sound ? 196
+                               : &clip == &new_league_sound    ? 197
+                                                               : 194;
                 std::ofstream(log, std::ios::app) << id << '\n';
             }
             if (audio_backend && audio_backend->available()) {
-                (void)audio_backend->play(
+                return audio_backend->play(
                     clip, audio::AudioMixer::Parameters{
                               audio::original_effect_gain(frontend_volume_master(
                                   frontend_audible_volume(state))),
                               0.0F, 1.0F, 8, false});
             }
+            return -1;
+        };
+        // The Not qualified and New league screens sound while they are open
+        // and their button stops the sound.
+        std::uint16_t stinger{};
+        int stinger_voice{-1};
+        const auto update_stinger = [&] {
+            const auto wanted = frontend_screen_stinger(state.screen);
+            if (wanted == stinger) return;
+            if (stinger_voice >= 0)
+                audio_backend->stop(stinger_voice);
+            stinger = wanted;
+            stinger_voice =
+                wanted == 196U   ? play_sound(not_qualified_sound)
+                : wanted == 197U ? play_sound(new_league_sound)
+                                 : -1;
         };
         // Kept for the whole session: reopening the garage does not restart
         // the original's counters.
@@ -1914,6 +1935,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 garage_hover = -1;
                 persist();
             }
+            update_stinger();
             const auto visible = is_modal(state) ? underlying_state(state)
                                                  : state;
             const bool showing_vehicle =
@@ -1944,17 +1966,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     ? render::frontend_league_course_count +
                           visible.selected_fun_track
                     : visible.selected_course;
-            // The championship menu previews the league's first course. The
-            // eighth league's art is not loaded, so its picture stays empty.
+            // The championship menu previews the league's first course.
             const bool championship_menu =
                 visible.screen == FrontendScreen::championship_menu;
             const std::size_t shown_preview =
                 !championship_menu ? preview_index
-                : visible.championship_league < 7U
-                    ? std::size_t{visible.championship_league} * 5U
-                    : course_sprites.size();
-            if (shown_preview == course_sprites.size())
-                course_preview_pixels.clear();
+                : render::frontend_championship_preview(
+                      visible.championship_league);
             if ((visible.screen == FrontendScreen::course_selector ||
                  championship_menu) &&
                 shown_preview < course_sprites.size()) {
@@ -1980,7 +1998,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 }
                 auto pixels =
                     course_backgrounds
-                        [render::frontend_course_background_ids[shown_preview] -
+                        [render::frontend_course_background_id(shown_preview) -
                          103U]
                             .rgb565;
                 render::overlay_frontend_course_sprite(
@@ -2420,6 +2438,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     }
                     if (is_pointer_only(control)) {
                         if (focused != static_cast<int>(i)) {
+                            // The emblem takes the focus, with its sound.
+                            if (!frontend_screen_is_silent(state.screen))
+                                play_sound(focus_sound);
                             focused = static_cast<int>(i);
                             redraw = true;
                         }

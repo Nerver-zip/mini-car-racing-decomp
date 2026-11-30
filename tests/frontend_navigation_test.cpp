@@ -1165,6 +1165,31 @@ void test_driver_emblem() {
                                 FrontendAction::confirm_championship_options);
     CHECK(state.driver_emblems[0] == 10U);
 
+    // Leaving an options box by Cancel and Yes stores them too; No does not.
+    state.screen = FrontendScreen::split_screen;
+    (void)apply_frontend_action(state, FrontendAction::confirm_split_screen);
+    state.player_emblems[0] = 4U;
+    (void)apply_frontend_action(state,
+                                FrontendAction::cancel_championship_options);
+    (void)apply_frontend_action(state, FrontendAction::confirm_prompt_no);
+    CHECK(state.driver_emblems[0] == 10U);
+    (void)apply_frontend_action(state,
+                                FrontendAction::cancel_championship_options);
+    (void)apply_frontend_action(state, FrontendAction::confirm_prompt_yes);
+    CHECK(state.driver_emblems[0] == 4U);
+    for (const auto options :
+         {FrontendScreen::versus_options, FrontendScreen::fun_options}) {
+        state.screen = options;
+        state.player_emblems[0] = options == FrontendScreen::fun_options ? 6U : 5U;
+        (void)apply_frontend_action(state, FrontendAction::close_panel);
+        (void)apply_frontend_action(state, FrontendAction::confirm_prompt_yes);
+        CHECK(state.driver_emblems[0] == state.player_emblems[0]);
+    }
+    CHECK(mcr::app::frontend_screen_stinger(FrontendScreen::not_qualified) ==
+          196U);
+    CHECK(mcr::app::frontend_screen_stinger(FrontendScreen::new_league) == 197U);
+    CHECK(mcr::app::frontend_screen_stinger(FrontendScreen::race_results) == 0U);
+
     // Records move with their drivers.
     state.driver_names[1] = "Other";
     state.driver_emblems[1] = 2U;

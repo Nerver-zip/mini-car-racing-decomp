@@ -58,7 +58,13 @@ int main() {
         frontend_glyph_blend_rgb565(0x1234U, 0xffffU, 0) == 0x1234U &&
         frontend_glyph_blend_rgb565(0x1234U, 0xffffU, 15) == 0xffffU &&
         frontend_glyph_blend_rgb565(0x0000U, 0xffffU, 5) == 0x52aaU &&
-        frontend_panel_tint_rgb565(0xffffU) == 0x38efU;
+        frontend_panel_tint_rgb565(0xffffU) == 0x38efU &&
+        mcr::render::frontend_championship_preview(6U) == 30U &&
+        mcr::render::frontend_course_sprite_id(
+            mcr::render::frontend_championship_preview(7U)) == 87U &&
+        mcr::render::frontend_course_background_id(
+            mcr::render::frontend_championship_preview(7U)) == 107U &&
+        mcr::render::frontend_course_background_id(45U) == 106U;
     if (!ok) std::cerr << "frontend skin regression failed\n";
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

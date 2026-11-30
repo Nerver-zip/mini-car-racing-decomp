@@ -5,7 +5,8 @@
   "startup": "skip intro with Escape",
   "description": "diagnostic route only; table transcribed from the original capture of FRONTEND-POSTRACE.md run 1; Ok opens the game menu",
   "expected_final_state": "championship_menu",
-  "expected_sound_events": "not asserted",
+  "expected_sound_events": "193 at the intro skip, 197 for New league (static)",
+  "expected_sounds": [193, 197],
   "env": {
     "MCR_FRONTEND_POST_RACE": "screen=new_league;outcome=new_league"
   },

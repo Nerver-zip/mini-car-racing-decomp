@@ -252,6 +252,8 @@ void compose_controls(Canvas& canvas, const FrontendComposeAssets& assets,
                       const FrontendNavigationState& state) {
     const auto& font = *assets.font;
     // Template 0xCF: title and one key name under each binding button.
+    // All are static-class controls, which a sliding panel leaves out.
+    if (assets.panel_arriving) return;
     // A new driver is not in the list yet; the title names the typed text.
     const auto name = state.pending_new_driver && !state.edited_driver_name.empty()
                           ? std::string_view(state.edited_driver_name)
@@ -368,8 +370,10 @@ void compose_multiplayer(Canvas& canvas, const FrontendComposeAssets& assets,
                          const FrontendNavigationState& state) {
     const auto& font = *assets.font;
     // Template 0x67.
-    canvas.label(font, "Local Players:", {7, 86, 147, 18});
-    canvas.label(font, "Network Connection:", {7, 275, 151, 18});
+    if (!assets.panel_arriving) {
+        canvas.label(font, "Local Players:", {7, 86, 147, 18});
+        canvas.label(font, "Network Connection:", {7, 275, 151, 18});
+    }
     std::array<std::pair<int, std::string_view>, 5U> boxes{};
     for (std::size_t player = 0U; player < state.player_combos.size();
          ++player)
@@ -1020,20 +1024,26 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
         break;
     case S::drivers:
         canvas.window(assets.window, frontend_panel_width(state.screen));
-        canvas.label(font, "Drivers:", {7, 89, 158, 19});
+        // Static-class controls do not travel with a sliding panel.
+        if (!assets.panel_arriving)
+            canvas.label(font, "Drivers:", {7, 89, 158, 19});
         driver_list(canvas, assets, state, {7, 110, 158, 187},
                     state.drivers_row, widgets);
         break;
     case S::driver_picker:
         canvas.window(assets.window, frontend_panel_width(state.screen));
-        canvas.label(font, "Choose driver:", {7, 97, 166, 19});
+        // Static-class controls do not travel with a sliding panel.
+        if (!assets.panel_arriving)
+            canvas.label(font, "Choose driver:", {7, 97, 166, 19});
         driver_list(canvas, assets, state, {7, 123, 158, 173},
                     state.selected_driver_slot, widgets);
         break;
     case S::driver_name_editor:
     case S::first_run_name_editor:
         canvas.window(assets.window, frontend_panel_width(state.screen));
-        canvas.label(font, "Driver's name:", {7, 96, 150, 25});
+        // Static-class controls do not travel with a sliding panel.
+        if (!assets.panel_arriving)
+            canvas.label(font, "Driver's name:", {7, 96, 150, 25});
         // The caret leaves with the focus (observed).
         text_field(canvas, assets,
                    std::any_of(widgets.begin(), widgets.end(),

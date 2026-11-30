@@ -65,6 +65,50 @@ int main() {
         CHECK(app::frontend_panel_width(app::FrontendScreen::about) == 0);
     }
 
+    // A sliding panel leaves out static-class labels (instructions
+    // 0x4294b0: they are not drawn into the travelling span list).
+    {
+        formats::SystemFont solid;
+        for (const char c : std::string_view(
+                 "LocalPlayersNetworkConnectionDriversChoosedriver:'s name"))
+        {
+            auto& glyph = solid.glyphs[static_cast<unsigned char>(c)];
+            glyph.width = 1U;
+            glyph.height = 1U;
+        }
+        solid.pixels = {15U};
+        app::FrontendComposeAssets assets;
+        const std::vector<std::uint16_t> black(640U * 480U, 0U);
+        assets.scene = black;
+        assets.font = &solid;
+        const auto lit = [](const render::FrontendCanvas& canvas, int top,
+                            int bottom) {
+            int count = 0;
+            for (int y = top; y < bottom; ++y)
+                for (int x = 7; x < 157; ++x)
+                    if (canvas.at(x, y) != 0U) ++count;
+            return count;
+        };
+        struct Label {
+            app::FrontendScreen screen;
+            int top, bottom;
+        };
+        for (const auto label :
+             {Label{app::FrontendScreen::multiplayer_entry, 86, 104},
+              Label{app::FrontendScreen::drivers, 89, 108},
+              Label{app::FrontendScreen::driver_picker, 97, 116},
+              Label{app::FrontendScreen::driver_name_editor, 96, 121}}) {
+            app::FrontendNavigationState state;
+            state.screen = label.screen;
+            render::FrontendCanvas shown;
+            render::FrontendCanvas arriving;
+            app::compose_frontend_screen(shown, assets, state, {});
+            app::compose_frontend_slide_panel(arriving, assets, state, {});
+            CHECK(lit(shown, label.top, label.bottom) > 0);
+            CHECK(lit(arriving, label.top, label.bottom) == 0);
+        }
+    }
+
     // A held button shows its pressed art with the caption one pixel
     // down-right, over the focused art; otherwise focus art is used.
     {

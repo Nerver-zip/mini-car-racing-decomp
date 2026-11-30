@@ -178,7 +178,8 @@ and the game pointer.
   network selector, keyboard input and the absence of a preview restart on a
   clamped `<`/`>` (static only) are **unverified**. Native keeps showing the
   notice for a network Fun game.
-- Emblem store point for Fun mode (**inferred** from the other two).
+- Emblem store point for Fun mode is static only
+  ([emblem note](FRONTEND-EMBLEM.md#store-point-after-the-options-boxes)).
 - What follows a race for several players (whose menu, second-race selectors)
   was not mapped; native stays on the last player's menu after the notice.
 - Selector `Cancel` then `Yes` for players 2 to 4 (**inferred**).

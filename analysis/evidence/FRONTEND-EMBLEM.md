@@ -82,6 +82,19 @@ differs.
 - Parity rows `emblem_*`; scenarios `frontend-parity-emblem` and
   `frontend-emblem-race`.
 
+## Store point after the options boxes
+
+Static (instructions only). `0x42f840` switches on the game type (table
+`0x42fb88`): the New Championship, split Championship (`0x89`), Versus (`0x7E`)
+and Fun (`0x79`, object `+0x1780`) cases run their dialog and then all reach
+`0x42fa76`. That loop writes byte `+0x7d` for every present player
+(`0x42fa76`..`0x42faf4`) **before** the dialog result is tested (`0x42fafa`).
+So `Cancel` followed by `Yes` on an options box stores the emblems too; only
+`No` on `Savegame will be lost!` returns without storing (`0x42fa25`). `Cancel`
+on the setup screen itself is a different path and keeps the old value
+(observed). Native now stores on `Yes` from the three options boxes (tests in
+`frontend_navigation_test`). **Unverified** at run time.
+
 ## Paint comparison
 
 Run `20261129T151929Z-4172993` cycled the emblem through all thirteen values on Single Player setup
@@ -97,9 +110,10 @@ value (104 combinations).
 
 - Players 5 to 8 (network only) are not modelled.
 - Network requests and synchronisation of emblems.
-- Where New Championship, Fun and network games store the value; native uses
-  the options `Ok` (observed for split-screen Championship and Versus).
+- Network games' store point. New Championship and Fun are static only
+  ([below](#store-point-after-the-options-boxes)).
 - The saved-championship source (byte `+0x7e`) is not modelled.
-- Click and hover sounds of the emblem were not captured; native is silent.
+- Emblem sounds were not captured; the static rule (192 on hover, none on
+  click) is in the [audio note](FRONTEND-AUDIO.md).
 - Garage and game menu were not examined for a use of the paint beyond the car
   selector; race paint was observed for one model and value only.
