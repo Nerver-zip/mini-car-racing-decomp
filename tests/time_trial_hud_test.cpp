@@ -1,3 +1,4 @@
+#include "mcr/formats/asphalt_duell_minimap.hpp"
 #include "mcr/render/time_trial_hud.hpp"
 
 #include <cstdlib>
@@ -189,6 +190,19 @@ int main() {
         }
         CHECK(match);
         CHECK(painted == 21U);
+    }
+
+    // Marker placement (RVA 0x3c390): rounding adds 0.5 and truncates toward
+    // zero, so a negative term rounds toward the centre, unlike floor.
+    {
+        const auto centre = mcr::formats::course_minimap_marker_pixel(0.0, 0.0, 5.16667F);
+        CHECK(centre.x == 75 && centre.y == 75);
+        const auto east = mcr::formats::course_minimap_marker_pixel(10.0, 0.0, 5.16667F);
+        CHECK(east.x == 112 && east.y == 112);
+        const auto west = mcr::formats::course_minimap_marker_pixel(-10.0, 0.0, 5.16667F);
+        CHECK(west.x == 39 && west.y == 39);
+        const auto corner = mcr::formats::course_minimap_marker_pixel(-100.0, 0.0, 5.16667F);
+        CHECK(corner.x == 0 && corner.y == 0);
     }
 
     // False-start banner timing (false-start-banner 6-tick capture): off at

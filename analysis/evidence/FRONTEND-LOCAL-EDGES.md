@@ -190,3 +190,50 @@ box (`frontend_keys_are_silent`, unit test only). Local edges left unobserved: w
 unsupported-notice rows and diagnostic `O22` are native-only screens with no
 original counterpart (**inferred**). Also not observed: slot-upgrade sounds, swap
 and special-slot keys, and the car selector's money box keys.
+
+## Edge walks (2026-11-30)
+
+Executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+English, `mcr_frontend_walk_original.py`: the inputs of each native scenario
+`frontend-edges-*` were replayed with the same seeded profile in one headless
+`run-mcr03-wine.sh --drive` session each, and every settled frame was compared
+with the native frame outside a box around the pointer. The Wine profile and
+registry files were restored and hash-checked. Captures `wNN.png` and
+`walk-report.json` are ignored in the run directories.
+
+How verified (**observed**): the comparison is automatic. Frames either have
+no pixel over 8 levels or differ only inside the rotating car or course
+preview; the Championship pause frames (native shows its unsupported notice)
+and a sample of the preview-only frames were checked by eye. The capture
+numbers below are the ones cited for a transition edge.
+
+| Scenario | Run | Covers | Captures cited |
+| --- | --- | --- | --- |
+| `frontend-edges-single` | `20261130T065658Z-1170536` | single-player Championship: Escape on setup, options, car selector, game menu, garage and game-menu screens; both `Not enough money!` boxes; a Sell-mode list click that buys | 4, 5, 8, 9, 15, 21, 22, 25, 27, 30, 32, 36, 41 |
+| `frontend-edges-split` | `20261130T065933Z-1173266` | split-screen Championship with two drivers: exit boxes (`Yes` and `No`), game-menu children, the second player turn, and `Escape` twice in the Championship race (the pause box stays open) | 5, 6, 9, 10, 13, 14, 18, 19, 20, 21, 22, 25, 26, 27, 28, 30, 33, 35, 37, 46 |
+| `frontend-edges-fun` | `20261130T070238Z-1176702` | Fun mode with two drivers: exit boxes (`Yes` and `No`), game-menu children, `Quit`, the second player turn and the Fun course selector | 6, 7, 14, 15, 20, 21, 25, 26, 27, 28, 29, 32, 33, 34, 35, 37, 40, 42, 46, 54, 55 |
+| `frontend-edges-versus` | `20261130T070654Z-1180979` | Versus with two drivers: exit boxes from options, car selector, game menu and course selector; course arrows at both ends | 5, 6, 9, 10, 13, 14, 22, 28, 40, 41 |
+| `frontend-edges-tt` | `20261130T070922Z-1183582` | Time Trial: exit boxes from setup, car selector and course selector; course arrows at both ends | 3, 4, 8, 9, 12, 18, 31 |
+| `frontend-edges-savegame` | `20261130T065601Z-1169295` | a saved championship: `Escape` leaves `Savegame will be lost!` open | 5 |
+| `frontend-edges-drivers` | `20261130T064943Z-1161430` | Drivers and two drivers with `Throttle` bound to `W`: configuration `Escape`, `Default`, `Cancel changes?` (`Escape`, `No`, `Yes`), delete box `Escape`, and a new driver (captures 0..20 only) | 4, 8, 13, 17 |
+| `frontend-edges-gamemenu-bind` | `20261130T065353Z-1166546` | game-menu `Controls` after `Default`: `Cancel changes?` with `Escape`, `No`, `Yes` | 8, 9, 10 |
+| `frontend-edges-first-run` | `20261130T065143Z-1163702` | no profile: `Escape` on the first name box (captures 0..4 only) | 2 |
+| `frontend-edges-first-run-plain` | `20261130T065302Z-1165430` | no profile: first driver, `Escape` on the unchanged configuration opens Main | 3 |
+| `frontend-edges-delete-last` | `20261130T065510Z-1168065` | one driver: `Escape` leaves the delete box open | 3 |
+
+Native differences found and corrected:
+
+- `No` in the exit box over Championship Options gave the focus to `Ok`; the
+  original shows the control focused before the box (`Hard` after the pointer
+  crossed it). Native now restores it on every screen.
+- `Yes` in `Cancel changes?` focused `Done!` (Drivers) or `Start` (game menu);
+  the original keeps `Controls`.
+- Opening the configuration after naming a new driver focused `Ok`; the
+  original keeps the button last used to leave that dialog (`Default`).
+
+### Edges that could not be observed
+
+| Group | Missing evidence | Attempted | Failure | Impact | Next step |
+| --- | --- | --- | --- | --- | --- |
+| Changed configuration of a new or first-run driver (7 edges: `Cancel` and `Escape` opening `Cancel changes?`, and `Escape`, `Yes`, `No` in that box) | The box for a driver whose bindings were changed in that session | `W` through X11 and `Enter` through `SendInput` after clicking `Throttle` (`frontend-edges-drivers` capture 21, `first-run` capture 5); earlier `SendInput` `Q` ([keyboard](FRONTEND-KEYBOARD.md)) | The original stayed in capture; no injected key became a binding, and `Default` cannot change default bindings | Native behaviour rests on the handler at `0x2c430` (no test of the caller) and the observed existing-driver cases | Feed the capture through the DirectInput shim, or use a physical keyboard |
+| Native unsupported-mode notice (4 edges: `Ok` and `Escape` from the game menu and course selector) | Any original counterpart | `Start` of a Championship walked (`frontend-edges-split` capture 44) | The original starts the race; the box exists only natively | The edges are native-defined | Remove them when the race modes are implemented (later PR) |

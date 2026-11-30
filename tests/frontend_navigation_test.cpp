@@ -1520,6 +1520,14 @@ void test_keyboard_rules() {
 
     CHECK(frontend_restores_focus(S::main_menu, S::about));
     CHECK(frontend_restores_focus(S::drivers, S::driver_name_editor));
+    CHECK(frontend_restores_focus(S::drivers, S::binding_cancel_confirmation));
+    CHECK(frontend_restores_box_focus(S::exit_confirmation,
+                                      S::championship_options));
+    CHECK(!frontend_restores_box_focus(S::exit_confirmation, S::main_menu));
+    CHECK(frontend_restores_box_focus(S::binding_cancel_confirmation,
+                                      S::driver_configuration));
+    CHECK(!frontend_restores_box_focus(S::binding_cancel_confirmation,
+                                       S::drivers));
     CHECK(!frontend_restores_focus(S::drivers, S::main_menu));
 }
 

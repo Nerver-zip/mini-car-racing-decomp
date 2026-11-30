@@ -722,6 +722,11 @@ enum class FrontendComboResult : std::uint8_t { move, accept, cancel };
 [[nodiscard]] bool frontend_restores_focus(FrontendScreen parent,
                                            FrontendScreen child) noexcept;
 
+// Whether closing `box` onto `screen` shows the control that had the focus
+// when the box opened: any "No" to the exit box, and "No" to "Cancel changes?".
+[[nodiscard]] bool frontend_restores_box_focus(FrontendScreen box,
+                                               FrontendScreen screen) noexcept;
+
 // The pointer entered `action`'s control (nullopt: no control) in the garage.
 // Writes the description line the original shows on hover; returns whether the
 // line changed.

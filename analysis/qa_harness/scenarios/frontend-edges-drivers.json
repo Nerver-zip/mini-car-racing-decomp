@@ -1,0 +1,70 @@
+{
+  "name": "frontend-edges-drivers",
+  "reference_language": "english",
+  "initial_profile": "seeded synthetic drivers",
+  "startup": "skip intro with Escape",
+  "profile": "profile.ini",
+  "expected_final_state": "drivers",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_PREVIEW_PHASE": "0"
+  },
+  "seed_profile": {
+    "drivers": [
+      [
+        "Alpha",
+        0
+      ],
+      [
+        "Bravo",
+        4
+      ]
+    ],
+    "players": [
+      0,
+      1
+    ],
+    "bindings": [
+      [
+        0,
+        1,
+        17
+      ],
+      [
+        1,
+        1,
+        17
+      ]
+    ]
+  },
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "w00"},
+    {"action": "click", "x": 80, "y": 198, "expect": "drivers", "capture": "w01"},
+    {"action": "click", "x": 80, "y": 123, "expect": "drivers", "capture": "w02"},
+    {"action": "click", "x": 80, "y": 345, "expect": "driver_configuration", "capture": "w03"},
+    {"action": "key", "key": "Escape", "expect": "drivers", "capture": "w04"},
+    {"action": "click", "x": 80, "y": 345, "expect": "driver_configuration", "capture": "w05"},
+    {"action": "click", "x": 270, "y": 408, "expect": "driver_configuration", "capture": "w06"},
+    {"action": "key", "key": "Escape", "expect": "binding_cancel_confirmation", "capture": "w07"},
+    {"action": "key", "key": "Escape", "expect": "binding_cancel_confirmation", "capture": "w08"},
+    {"action": "click", "x": 406, "y": 300, "expect": "driver_configuration", "capture": "w09"},
+    {"action": "key", "key": "Escape", "expect": "binding_cancel_confirmation", "capture": "w10"},
+    {"action": "click", "x": 233, "y": 300, "expect": "drivers", "capture": "w11"},
+    {"action": "click", "x": 80, "y": 378, "expect": "driver_delete_confirmation", "capture": "w12"},
+    {"action": "key", "key": "Escape", "expect": "driver_delete_confirmation", "capture": "w13"},
+    {"action": "click", "x": 400, "y": 299, "expect": "drivers", "capture": "w14"},
+    {"action": "click", "x": 80, "y": 315, "expect": "driver_name_editor", "capture": "w15"},
+    {"action": "click", "x": 80, "y": 412, "expect": "driver_configuration", "capture": "w16"},
+    {"action": "key", "key": "Escape", "expect": "drivers", "capture": "w17"},
+    {"action": "click", "x": 80, "y": 315, "expect": "driver_name_editor", "capture": "w18"},
+    {"action": "click", "x": 80, "y": 412, "expect": "driver_configuration", "capture": "w19"},
+    {"action": "click", "x": 186, "y": 135, "expect": "driver_configuration", "capture": "w20"},
+    {"action": "key", "key": "Return", "expect": "driver_configuration", "capture": "w21"},
+    {"action": "click", "x": 445, "y": 408, "expect": "binding_cancel_confirmation", "capture": "w22"},
+    {"action": "key", "key": "Escape", "expect": "binding_cancel_confirmation", "capture": "w23"},
+    {"action": "click", "x": 406, "y": 300, "expect": "driver_configuration", "capture": "w24"},
+    {"action": "key", "key": "Escape", "expect": "binding_cancel_confirmation", "capture": "w25"},
+    {"action": "click", "x": 233, "y": 300, "expect": "drivers", "capture": "w26"}
+  ]
+}

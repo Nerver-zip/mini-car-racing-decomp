@@ -109,14 +109,50 @@ tick 2224 was not read. The position comes from the fitted
 `course_minimap_position`; the original's marker placement was not recovered.
 Skid-mark edges were not investigated.
 
-The held `Cancel race` button art differs from the original only inside the
-pointer. Before the first fix the totals were 835 and 669.
+### Marker recovered and skid edges bounded (2026-11-30)
+
+The marker placement is now recovered (**static**, executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, race HUD
+RVA `0x3c390`, instructions `0x3d18c`..`0x3d243`): with `a`, `b` the car's
+doubles `+0x6f8`, `+0x700`, `c` and `s` the cosine and sine of the double at VA
+`0x45d7f0` (-0.78539815) and `k` the float at `+0x3800`,
+`x = trunc((a c - b s) k + 0.5) + W/2 - 2` and
+`y = trunc(-(a s + b c) k + 0.5) + W/2 - 2`, where `W/2` is half the mask width
+(155 is taken from the decoded mask), negative values become 0 and a row over
+480 becomes 474. The fitted transform used `floor` and an offset one pixel
+larger in `x`, which explains the observed displacement. Native
+`course_minimap_marker_pixel` now follows this (`time_trial_hud_test`).
+
+Native run `20261130T063118.979272Z` of `frontend-race-box-input` against the
+same original captures: the top-left 160x160 has no pixel over one level at
+tick 425, and at tick 2224 only the 28 skid-mark pixels that cross it; the
+marker colours select 804 and 364 pixels in both images.
+
+| Pause | Over one level | Pointer | Status strip | Skid-mark edges |
+| --- | --- | --- | --- | --- |
+| tick 425 | 467 | 205 (animated frame differs per run) | 207 | 55 (0.018%) |
+| tick 2224 | 601 | 160 | 207 | 234 (0.076%, one of them in the box) |
+
+Skid-mark bound (**observed** from the two frames): every remaining pixel
+outside pointer and strip lies on or beside a dark mark; 49 of 55 and 208 of
+234 original values occur in the native frame within one pixel (51 and 212 the
+other way). In the earlier classification of this run the full-intensity mark
+colour `0x2104` covers 1943/1963 pixels (original/native, 1920 shared) at tick
+425 and 3106/3102 (2972 shared) at tick 2224, and the largest 8-connected
+cluster of differing pixels is 4 and 14. No record is old enough to fade at tick
+783 (lifetime 3600..4200, fade over the last 1200), so the lifetime draw of
+the private random generator does not explain tick 425. The cause is not
+established; a one-pixel difference in projected sample positions is
+**inferred**. The residual is accepted as bounded, not as matched.
 
 ```sh
 xvfb-run -a -s "-screen 0 640x480x24" python3 \
   analysis/scripts/mcr-frontend-scenario.py \
   analysis/qa_harness/scenarios/frontend-race-box-input.json
 ```
+
+The held `Cancel race` button art differs from the original only inside the
+pointer. Before the first fix the totals were 835 and 669.
 
 ## Recorded audio across pause, cancel and re-entry
 

@@ -3941,7 +3941,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                             std::getenv("MCR_DEBUG_FORCE_HEALTH")) {
                         hud_state.health = std::atoi(forced_health);  // QA aid only
                     }
-                    const auto marker = formats::course_minimap_position(
+                    const auto marker = formats::course_minimap_marker_pixel(
                         active_state.pos_x, active_state.pos_y,
                         course.payload.minimap_world_scale());
                     hud_state.marker_x = marker.x;

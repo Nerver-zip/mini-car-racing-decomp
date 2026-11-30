@@ -1902,7 +1902,19 @@ bool frontend_restores_focus(FrontendScreen parent,
     return parent == S::drivers &&
            (child == S::driver_name_editor ||
             child == S::driver_configuration ||
-            child == S::driver_delete_confirmation);
+            child == S::driver_delete_confirmation ||
+            // "Yes" to "Cancel changes?" keeps the opening button.
+            child == S::binding_cancel_confirmation);
+}
+
+bool frontend_restores_box_focus(FrontendScreen box,
+                                 FrontendScreen screen) noexcept {
+    using S = FrontendScreen;
+    // "Yes" to the exit box always leads to the main menu.
+    if (box == S::exit_confirmation) return screen != S::main_menu;
+    return box == S::binding_cancel_confirmation &&
+           (screen == S::driver_configuration ||
+            screen == S::first_run_driver_configuration);
 }
 
 bool frontend_pointer_focus_sounds(bool target_focused, bool target_row,

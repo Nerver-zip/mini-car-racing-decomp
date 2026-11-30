@@ -1915,28 +1915,22 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     state.screen != last_view->first)
                     configuration_focus = focused;
                 focused = default_focus(state, controls);
-                // Reopening Controls from the Drivers list keeps the button
-                // it was closed with (observed).
-                if (last_view && last_view->first == FrontendScreen::drivers &&
+                // Reopening Controls from the Drivers list, or after naming a
+                // new driver, keeps the button it was closed with (observed).
+                if (last_view &&
+                    (last_view->first == FrontendScreen::drivers ||
+                     last_view->first == FrontendScreen::driver_name_editor) &&
                     state.screen == FrontendScreen::driver_configuration &&
                     configuration_focus >= 0 &&
                     configuration_focus < static_cast<int>(controls.size()))
                     focused = configuration_focus;
-                // Closing "Not enough money!", or "No" over the car selector,
+                // Closing "Not enough money!", or "No" to the exit box,
                 // restores the earlier focus.
                 if (last_view &&
                     ((last_view->second && !box_open(state) &&
                       last_view->first == state.screen) ||
-                     (last_view->first == FrontendScreen::exit_confirmation &&
-                      (state.screen == FrontendScreen::vehicle_selector ||
-                       state.screen == FrontendScreen::course_selector ||
-                       state.screen == FrontendScreen::championship_menu)) ||
-                     // "No" keeps Cancel highlighted (observed).
-                     (last_view->first ==
-                          FrontendScreen::binding_cancel_confirmation &&
-                      (state.screen == FrontendScreen::driver_configuration ||
-                       state.screen ==
-                           FrontendScreen::first_run_driver_configuration))))
+                     frontend_restores_box_focus(last_view->first,
+                                                 state.screen)))
                     focused = underlying_focus;
                 if (last_view &&
                     frontend_restores_focus(state.screen, last_view->first) &&
@@ -1949,7 +1943,9 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                          FrontendScreen::championship_car_selector ||
                      last_view->first ==
                          FrontendScreen::championship_options_menu ||
-                     last_view->first == FrontendScreen::driver_configuration)) {
+                     last_view->first == FrontendScreen::driver_configuration ||
+                     last_view->first ==
+                         FrontendScreen::binding_cancel_confirmation)) {
                     for (std::size_t i = 0U; i < controls.size(); ++i) {
                         if (controls[i].action == *menu_focus)
                             focused = static_cast<int>(i);

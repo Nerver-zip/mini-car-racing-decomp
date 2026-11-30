@@ -1,0 +1,30 @@
+{
+  "name": "frontend-edges-delete-last",
+  "reference_language": "english",
+  "initial_profile": "seeded synthetic drivers",
+  "startup": "skip intro with Escape",
+  "profile": "profile.ini",
+  "expected_final_state": "driver_delete_confirmation",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_PREVIEW_PHASE": "0"
+  },
+  "seed_profile": {
+    "drivers": [
+      [
+        "Player",
+        8
+      ]
+    ],
+    "players": [
+      0
+    ]
+  },
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "w00"},
+    {"action": "click", "x": 80, "y": 198, "expect": "drivers", "capture": "w01"},
+    {"action": "click", "x": 80, "y": 378, "expect": "driver_delete_confirmation", "capture": "w02"},
+    {"action": "key", "key": "Escape", "expect": "driver_delete_confirmation", "capture": "w03"}
+  ]
+}

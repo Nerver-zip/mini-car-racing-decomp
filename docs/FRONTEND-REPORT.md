@@ -1,6 +1,6 @@
 ---
 title: "Frontend completion report"
-summary: "State of the frontend completion goal: corrections, comparison coverage, measured differences, test results, open and blocked items. The definition of done is not met."
+summary: "State of the frontend completion goal: corrections, comparison coverage, measured differences, test results and blocked items, with the verdict on the definition of done."
 category: tracking
 status: current
 tags:
@@ -12,19 +12,20 @@ tags:
 
 ## Summary
 
-**The definition of done in the frontend goal (section 13) is not met**, also
-with the owner's reduced scope ([verdict](#verdict-on-goal-section-13)). The
+**The definition of done in the frontend goal (section 13) is still not met**,
+also with the owner's reduced scope ([verdict](#verdict-on-goal-section-13)):
+one in-scope comparison has not been made. The
 native frontend covers the intro, main menu, drivers, options, local Single
 Player and Multiplayer setup, car and course selection, garage, game menu and
 Time Trial with pause, finish and ghost. Compared screens mostly differ from
-the original only inside the mouse pointer. Two rows of the
-[gap register](FRONTEND-GAPS.md) are unfinished. Only Time Trial launches
-racing, as required.
+the original only inside the mouse pointer or an animated preview. No row of
+the [gap register](FRONTEND-GAPS.md) is open. Only Time Trial launches racing,
+as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is `ac698b9`. The draft PR images predate the
-  closing passes.
+  one; the code described here is that of the final pass (after `81992ef`).
+  The draft PR images predate the closing passes.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
 - Reference: executable SHA-256
@@ -57,7 +58,12 @@ racing, as required.
 - Third closing pass: empty and code page 1252 driver names behave as
   observed, wheel spin and steering are composed into the wheel matrices (ghost
   wheel pixels gone), and positional race one-shots fade with distance.
-- QA: named scenarios, cached original comparisons, transition and control
+- Final pass: focus restored after `No` in the exit box on every screen, kept
+  on the opening button after `Yes` in `Cancel changes?`, kept when the
+  configuration follows a new driver's name, and the minimap marker placed by
+  the original's formula.
+- QA: edge walks replayed on the original and compared automatically
+  (`mcr_frontend_walk_original.py`), named scenarios, cached original comparisons, transition and control
   matrices, audio comparison, a parallel scenario runner, and a replay harness
   that cannot reach the caller's display.
 
@@ -67,8 +73,8 @@ racing, as required.
 | --- | --- | --- |
 | Reference checkpoints compared | 300 | 302 |
 | Dialog templates composed and matched | 26 | 33 (3 on opaque controls only, 4 not built) |
-| Behaviour edges observed in the original | 316 | 494 (52 static, 64 inferred, 62 unobserved) |
-| Behaviour edges run by a unit test or scripted replay | 286 | 494 |
+| Behaviour edges observed in the original | 398 | 494 (19 static, 16 inferred, 61 unobserved) |
+| Behaviour edges run by a unit test or scripted replay | 354 | 494 |
 | Animations compared as sampled sequences | 6 | 6 |
 | Template controls exercised in the original | 157 | 212 (10 more static) |
 | Template controls implemented natively | 140 | 212 (17 partial, 55 absent) |
@@ -82,12 +88,12 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 
 | Where | Difference | Cause |
 | --- | --- | --- |
-| Pause at matched race ticks (FE-13) | 431 and 623 of 307,200 pixels over one level | Pointer 148/160, status-strip reconstruction 207, minimap marker 21/22 (same sprite, one pixel off at tick 425), skid-mark edges 55/233 (inferred rasterisation), box 0/1 |
+| Pause at matched race ticks (FE-13) | 467 and 601 of 307,200 pixels over one level | Pointer 205/160, status-strip reconstruction 207, skid-mark edges 55/234 (at most 0.076%, on dark marks, largest cluster 14; cause not established), minimap marker none |
 | Race audio (FE-13) | Barrier 0.825 original, 0.801/0.809 native (-0.26/-0.17 dB); crash mix -1.2..+2.4 dB; destruction within 0.8 dB except the respawn window (-7.0, +0.2, -2.1 dB across recordings); skid requests identical | Inferred: recording tempo and timing extrapolation |
 | Time Trial ghost (FE-20) | 0 ghost pixels in sampled frames (380 starting-lamp pixels without a ghost) | Wheel posing fixed |
 | Finish box (FE-06) | 78 pixels | See the finish evidence |
 | Slide-in (FE-16) | Options 5 to 40 pixels, name editor 35 to 76, `Controls` 21 to 164; step rate not established | Native rebuilds the panel by keying out the tinted scene (measured for editor and `Controls`) |
-| Car graphics Excellent (FE-24) | Car matched; ghost and debris not compared | Not captured |
+| Car graphics Excellent (FE-24) | Car matched; ghost and debris not compared | Not captured (keeps section 13 unmet) |
 | Undecodable save | Original offers Load, native does not | Native choice |
 
 The finish box figure predates the HUD sprite height fix and was not
@@ -98,15 +104,14 @@ re-measured.
 | Status | Rows | Count |
 | --- | --- | --- |
 | Resolved | FE-19, FE-23 | 2 |
-| Verified with bounded residuals | FE-01, FE-02, FE-03, FE-04, FE-05, FE-06, FE-07, FE-08, FE-09, FE-10, FE-11, FE-12, FE-16, FE-17, FE-18, FE-20, FE-21, FE-22, FE-24 | 19 |
+| Verified with bounded residuals | FE-01, FE-02, FE-03, FE-04, FE-05, FE-06, FE-07, FE-08, FE-09, FE-10, FE-11, FE-12, FE-13, FE-15, FE-16, FE-17, FE-18, FE-20, FE-21, FE-22, FE-24 | 21 |
 | Moved to later PR (whole row) | FE-14 | 1 |
-| Open: unfinished | FE-13, FE-15 | 2 |
+| Open: unfinished | none | 0 |
 | Blocked (whole row) | none | 0 |
 
 FE-03, FE-10, FE-17, FE-18 and FE-21 also carry parts moved to later PRs.
-The coverage figures below were not recounted for the second pass: edges it
-observed (FE-03) are still listed as inferred.
-FE-07, FE-11, FE-15 and FE-16 each carry one blocked sub-item.
+The coverage figures below were recounted after the final pass.
+FE-07, FE-11 and FE-16 each carry one blocked sub-item, FE-15 three.
 
 ### Blocked sub-items
 
@@ -115,6 +120,8 @@ FE-07, FE-11, FE-15 and FE-16 each carry one blocked sub-item.
 | FE-07 intro device offset | Audio-to-video offset and display scaling on a physical device | Private null-sink recording; owner listened | No instrument or physical capture available | Sync is judged by ear only | Record screen and line output on real hardware |
 | FE-11 DirectSound | Mixing and resampling on a real device | Wine recording through a null sink | No real DirectSound device | Overlapping voices and 192 gain (5..8% in Wine) unconfirmed | Record on a Windows machine with the original |
 | FE-16 step rate | Slide step rate (follows the display flip) | Frame captures under Xvfb | No vsync there | Native uses 16 ms per step | Capture the original on a vsynced display |
+| New or first-run driver with changed bindings, 7 edges (FE-15) | `Cancel changes?` for such a driver | X11 `W`, `SendInput` `Enter` and `Q` during capture | The original's capture took no injected key | Native follows the handler (static) and the observed existing-driver cases | Inject through the DirectInput shim or use a physical keyboard |
+| Native unsupported-mode notice, 4 edges (FE-15) | An original counterpart | Championship `Start` walked on the original | The original starts the race; the box is native only | Native-defined behaviour | Remove with the race backend (later PR) |
 | M19 launcher language (FE-15) | German frontend text, art and captures | English launch observed in Wine; `StartUp.exe` strings (static) and the game's `/s:` handling read | The choice is made by a separate launcher (`StartUp.exe`, English or Deutsch) that passes `/s:0` or `/s:1`; honouring it needs every German text and picture reconstructed and compared | Native is English only; the stored language byte `+0x9` is kept but ignored | Owner decides whether German is in scope |
 
 ## Coverage matrix
@@ -128,23 +135,31 @@ stay in scope. Edge classification is by screen and guard name.
 | Dialog templates matched | 20/21 | 6/12 | 26/33 |
 | Controls exercised in the original | 135/135 | 22/77 | 157/212 |
 | Controls implemented (partial / absent) | 128/135 (7 / 0) | 12/77 (10 / 55) | 140/212 |
-| Behaviour edges observed | 284/378 | 32/116 | 316/494 |
-| Edges static / inferred / unobserved | 39 / 50 / 5 | 13 / 14 / 57 | 52 / 64 / 62 |
-| Edges with unit test or script | 256/378 | 30/116 | 286/494 |
+| Behaviour edges observed | 367/378 | 31/116 | 398/494 |
+| Edges static / inferred / unobserved | 5 / 2 / 4 | 14 / 14 / 57 | 19 / 16 / 61 |
+| Edges with unit test or script | 324/378 | 30/116 | 354/494 |
 | Known missing transitions | 1 (M19) | 18 | 19 |
 
 Reference checkpoints (300 of 302) were not split.
 
 ## Verdict on goal section 13
 
-**Section 13 is not met, even with the owner's scope reduction.**
+**Not met, by one item, for the owner's reduced scope:** ghost and debris at
+`Excellent` are not compared (FE-24). That comparison was not attempted in the
+final pass and is not blocked; next step: capture a ghost and a destruction at
+`Excellent`. The other in-scope gaps are resolved, bounded or blocked. For the
+goal as originally written (race modes, network play) it is not met either.
 
-- Frontend completeness: 89 in-scope edges rest on instructions or inference,
-  and the launcher language selection is absent.
-- Visual fidelity: the pause marker and skid-edge pixels (FE-13) have no
-  justified bound. Ghost and debris at `Excellent` are not compared (FE-24).
-- Reporting: rows are reconciled, but two remain unfinished rather than
-  resolved, bounded or blocked.
+- Frontend completeness: 367 of 378 in-scope edges are observed. The other 11
+  are blocked: 7 need a key binding the headless original does not accept, 4
+  exist only natively. The launcher language selection (M19) is absent and
+  awaits an owner decision on German; if German is required, this is not met.
+- Visual fidelity: remaining differences are measured and localized. The skid
+  edge cause is not established; ghost and debris at `Excellent` remain the
+  uncompared item above.
+- Behaviour, audio: device audio, DirectSound mixing and vsynced slide timing
+  stay blocked on real hardware.
+- Reporting: every row is resolved, bounded, moved or has recorded blockers.
 
 ## Owner decisions (2026-11-29)
 
@@ -161,18 +176,22 @@ Reference checkpoints (300 of 302) were not split.
 
 ## Test results
 
-At `ac698b9`, local builds with no desktop display:
+Final pass sources, local builds with no desktop display:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
 - `core` `ctest`: 66/66; one test disabled and one skipped.
 - Python tests: 197 run, 2 skipped. Documentation, audit, coverage, control
   inventory and diff checks pass.
-- All 71 frontend scenarios pass (16.4 minutes with the parallel runner).
+- All 82 frontend scenarios pass (18.4 minutes with the parallel runner).
 - Parity comparison: 300 compared, 2 skipped (the Championship race and pause).
-- Native smoke test and both Wine runner smoke tests: pass. The scenarios and
-  parity ran on the same sources just before they were committed.
+- Eleven edge walks replayed on the original; results and limits in the
+  [edge walks](../analysis/evidence/FRONTEND-LOCAL-EDGES.md#edge-walks-2026-11-30).
+  The native fixes they led to are checked by those captures; the focus
+  restoration rules also by `frontend_navigation_test`, the new-driver focus by
+  the walk only.
+- The native smoke test and Wine smoke tests were not rerun in the final pass.
 - The `native-race-projection` local-capture test cannot run here (its capture
-  is absent), so it did not cover the wheel change.
+  is absent).
 
 Known test problem from the earlier pass: two Time Trial scenarios failed once
 because the virtual X server had died (cause unknown, not reproduced). Two
@@ -186,4 +205,6 @@ cmake --preset core && cmake --build --preset core && ctest --preset core --outp
 python3 -m unittest discover -s tests -p 'test_*.py'
 python3 analysis/scripts/mcr-frontend-scenarios.py
 python3 analysis/scripts/mcr_frontend_parity.py
+# Wine, headless; NAME=<scenario output directory>
+python3 analysis/scripts/mcr_frontend_walk_original.py split=<dir>
 ```

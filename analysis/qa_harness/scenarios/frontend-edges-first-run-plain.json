@@ -1,0 +1,19 @@
+{
+  "name": "frontend-edges-first-run-plain",
+  "reference_language": "english",
+  "initial_profile": "missing",
+  "startup": "skip intro with Escape",
+  "profile": "profile.ini",
+  "expected_final_state": "main_menu",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_PREVIEW_PHASE": "0"
+  },
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "first_run_driver_prompt", "capture": "w00"},
+    {"action": "click", "x": 319, "y": 292, "expect": "first_run_name_editor", "capture": "w01"},
+    {"action": "click", "x": 80, "y": 412, "expect": "first_run_driver_configuration", "capture": "w02"},
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "w03"}
+  ]
+}

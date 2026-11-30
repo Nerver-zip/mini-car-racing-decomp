@@ -172,9 +172,8 @@ inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t wid
 }
 
 // Vehicle marker: the seven-shade yellow-green diamond measured on the
-// original frames. The measured anchor is (floor(x) + 1, floor(y)) from the
-// fitted minimap transform; the sprite is heading-independent (checked at
-// yaw 0.78..3.03).
+// original frames. Its top-left comes from course_minimap_marker_pixel; the
+// sprite is heading-independent (checked at yaw 0.78..3.03).
 inline void hud_draw_minimap_marker(std::vector<std::uint16_t>& pixels,
                                     std::size_t width, std::size_t height,
                                     long x, long y) {
@@ -379,8 +378,8 @@ struct TimeTrialHudState {
     int best_centis{};     // best time, 0 when the profile has no record
     int health{};
     int max_health{80};
-    double marker_x{};
-    double marker_y{};
+    long marker_x{};  // course_minimap_marker_pixel
+    long marker_y{};
     bool marker_visible{};
     bool false_start_banner_visible{};
 };
@@ -407,9 +406,8 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
         // clipped row loses no ink.
         hud_draw_minimap(pixels, width, height, 0, -1, *minimap);
         if (state.marker_visible) {
-            hud_draw_minimap_marker(pixels, width, height,
-                                    static_cast<long>(state.marker_x) + 1,
-                                    static_cast<long>(state.marker_y));
+            hud_draw_minimap_marker(pixels, width, height, state.marker_x,
+                                    state.marker_y);
         }
     }
     if (sprites.best_label) {

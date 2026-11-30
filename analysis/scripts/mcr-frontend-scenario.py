@@ -75,7 +75,8 @@ def settled_capture(directory, settle_seconds):
 
 
 def seeded_profile(seed):
-    """A synthetic version-2 profile: {"drivers": [[name, emblem]], "players": [..]}.
+    """A synthetic version-2 profile: {"drivers": [[name, emblem]], "players": [..],
+    "bindings": [[driver, slot, code]]}.
 
     Records carry the default bindings; no course record is set. An optional
     "championships" map gives a driver slot a synthetic saved championship:
@@ -111,6 +112,10 @@ def seeded_profile(seed):
                                     for w, v in enumerate(car))):
                 data[start + offset:start + offset + 4] = value.to_bytes(
                     4, "little", signed=True)
+    # Optional [driver, binding index, scan code] changes.
+    for driver, slot, code in seed.get("bindings", []):
+        at = 0x330 + driver * 0x2e4 + 0x11 + slot * 12 + 4
+        data[at:at + 4] = code.to_bytes(4, "little")
     data[0x1a50:] = (2).to_bytes(4, "little")
     return bytes(data)
 
