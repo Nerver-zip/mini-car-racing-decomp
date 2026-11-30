@@ -6,6 +6,7 @@ $MCR03_RUN_DIR/drive.cmd are executed in order:
 
     click X Y | move X Y | press X Y | release X Y | key NAME [X Y] | gamekey NAME [HOLD_MS] (Win32 SendInput)
     wait SECONDS | shot NAME | quit
+    clickshots X Y NAME COUNT          (COUNT back-to-back captures during a click)
     keyshot NAME HOLD_MS SHOT         (gamekey held; SHOT is captured mid-hold)
     spawn DESKTOP | raise DESKTOP     (second loopback-only game instance;
                                        needs run-mcr03-wine.sh --native-directplay;
@@ -112,6 +113,15 @@ def execute(words):
         time.sleep(int(args[1]) / 2000)
         shot(args[2])
         held.join()
+    elif verb == "clickshots":
+        clicker = threading.Thread(target=execute, args=(["click", args[0], args[1]],))
+        clicker.start()
+        raw = RUN / "drive-burst"
+        for index in range(int(args[3])):
+            subprocess.run(["import", "-window", "root", "-depth", "8",
+                            f"ppm:{raw}-{args[2]}-{index:02d}.ppm"],
+                           check=False, timeout=10)
+        clicker.join()
     elif verb == "wait":
         time.sleep(float(args[0]))
     elif verb == "shot":

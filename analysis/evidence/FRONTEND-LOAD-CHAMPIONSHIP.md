@@ -135,7 +135,14 @@ league): {track, overlay DAT, background DAT}. Leagues 0..6 give tracks
 87..91 and background DAT 107 for every race. Native shows the first race of the
 league (DAT 87 over 107 for Moon), as it has no later race. Seeding league 7 in
 a copy of the load scenario showed a lunar landscape with a track outline in
-native; no original capture exists.
+native.
+
+**Observed** 2026-11-29 with a **state-injected** save (synthetic profile,
+league 7; run `20261130T012122Z-774114`): the original shows `Moon` on the setup
+and the lunar picture on the game menu. In a 258x129 crop of the preview, all
+33,282 pixels match, within one RGB565 level, one of five native preview phases;
+the 28,677 pixels equal in all five have no mismatch. The best single phase (192)
+differs in 87 pixels. The animation phase was not otherwise fitted.
 
 ## Comparison
 
@@ -157,8 +164,7 @@ rows are identical, including the trade-in value 45725.
 - The reader does not write the race counter; the one injected check above
   showed the first race, as native always does. Loading after a real race in
   the middle of a league was not tried.
-- League 7 (`Moon`) saves: no such save was produced by the original, and the
-  menu picture below is not compared with it.
+- League 7 (`Moon`) saves: no such save was produced by the original itself.
 - The split-screen championship is never saved (static).
 
 ```sh

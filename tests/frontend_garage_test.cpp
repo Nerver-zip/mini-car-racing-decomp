@@ -64,6 +64,13 @@ void test_jumpjet_levels() {
     CHECK(raised.changed && credits == 500 && loadout.extra.level == 2U);
     CHECK(text(raised) == "Upgrading for 1000 Credits!");
     CHECK(garage_upgrade_slot(loadout, credits, S::extra).not_enough_money);
+    // Observed: the cell purchase that reaches level five already says so.
+    credits = 3000;
+    GarageOutcome bought;
+    for (int level = 3; level <= 5; ++level)
+        bought = garage_buy_item(loadout, credits, C::special, 2U);
+    CHECK(bought.changed && credits == 0 && loadout.extra.level == 5U);
+    CHECK(text(bought) == "No more upgrades available!");
 }
 
 void test_slots_per_model() {

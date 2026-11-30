@@ -93,7 +93,14 @@ So `Cancel` followed by `Yes` on an options box stores the emblems too; only
 `No` on `Savegame will be lost!` returns without storing (`0x42fa25`). `Cancel`
 on the setup screen itself is a different path and keeps the old value
 (observed). Native now stores on `Yes` from the three options boxes (tests in
-`frontend_navigation_test`). **Unverified** at run time.
+`frontend_navigation_test`).
+
+**Observed** 2026-11-29 (run `20261130T012122Z-774114`): the profile file was
+read after each step. After an emblem click and `Ok`, byte `+0x7d` was unchanged
+with the options box open and still unchanged after `Cancel`; after `Yes` it
+held the new value (5 to 6 from Championship Options on Single Player, 6 to 7
+from Fun mode options on split screen). The Championship `Yes` also rewrote the
+stored player slot `+0xb`. Versus and split Championship were not repeated.
 
 ## Paint comparison
 
@@ -110,10 +117,10 @@ value (104 combinations).
 
 - Players 5 to 8 (network only) are not modelled.
 - Network requests and synchronisation of emblems.
-- Network games' store point. New Championship and Fun are static only
-  ([below](#store-point-after-the-options-boxes)).
+- Network games' store point; Versus and split Championship store points are
+  static only ([below](#store-point-after-the-options-boxes)).
 - The saved-championship source (byte `+0x7e`) is not modelled.
-- Emblem sounds were not captured; the static rule (192 on hover, none on
-  click) is in the [audio note](FRONTEND-AUDIO.md).
+- Emblem hover queuing 192 is observed; no sound on click is static
+  ([audio note](FRONTEND-AUDIO.md)).
 - Garage and game menu were not examined for a use of the paint beyond the car
   selector; race paint was observed for one model and value only.

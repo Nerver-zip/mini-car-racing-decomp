@@ -334,10 +334,30 @@ Addresses are virtual.
   Inferred: slot `+0x5c` runs when the dialog opens and `+0x8c` is its button.
 - The emblem is an ordinary enabled control: hover queues 192; its click
   handler (RVA `0x2ec3d`) queues nothing.
+- Observed later ([below](#observed-stingers-emblem-hover-and-garage-requests)):
+  192 on emblem hover, 196 and 197 on opening, 196 stopping on leave.
 - Native: `frontend_screen_stinger` plays and stops 196/197, and the emblem
   hover now sounds 192. Fun options, course and car selectors and championship
   setup already followed the rules. `frontend-postrace-new-league` asserts the
   requests (diagnostic route); nothing was compared by ear or recording.
+
+### Observed: stingers, emblem hover and garage requests
+
+2026-11-29, pinned EXE/DAT, English, headless runner (`--drive` with the QA
+shim traces and a private null sink), run `20261130T012122Z-774114`. Money,
+race counter and standings were **state-injected** in process memory; local
+traces are in `analysis/raw/obs-20261129/`.
+
+- Hovering the Single Player emblem queued one 192 (call `0x447a0a`).
+- Not qualified queued 196 (call `0x41d646`); New league queued 197 (call
+  `0x41d863`). The shim logged both in its race file.
+- Leaving Not qualified about 1.5 s after it opened cut the output to exact
+  zero about 1.2 s after the sound began, well short of its 7.5 s. The stop on
+  leaving New league was not measured (that dialog was left after the sound
+  had ended).
+- Garage: cell purchases, a weapon slot upgrade and further Jumpjet cell
+  purchases queued 194; selling a weapon and the Jumpjets queued 195. The
+  two-slot swap and a click on a full Jumpjet cell queued nothing.
 
 ## Audible output comparison
 

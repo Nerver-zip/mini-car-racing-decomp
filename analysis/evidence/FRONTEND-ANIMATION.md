@@ -110,7 +110,21 @@ phase of the counter relative to dialog changes is not matched.
 - The picker and Drivers call `0x4294b0` before their later set-up calls
   (`0x442707`, `0x4405ad`), so whether list rows, combo values and button
   captions travel depends on when they are filled; not established. Native
-  keeps them. Off-screen row wrapping is still not reproduced.
+  keeps them only where not observed otherwise (below). Off-screen row wrapping
+  is still not reproduced.
+
+### Observed on the picker, Drivers and multiplayer panels
+
+2026-11-29, run `20261130T013824Z-805055`,
+back-to-back captures during the opening click (`clickshots` drive command;
+local `analysis/raw/obs-20261129/`). Mid-slide frames show no headings, as read
+statically. They also show **no list rows or row mark** (picker, Drivers: an
+empty black box) and **no combo values** (multiplayer), while button captions
+travel. Native kept rows and values; corrected. After the correction, picker
+steps 0..10 differ in 3 to 545 pixels (seen in the panel background, not in
+text) Drivers steps 4, 5 and 10 in 41 to 312, and
+multiplayer steps 0..3, 5..7 and 9 in 0 to 498 (columns 0..199, rows 80..439). The name editor and Controls
+panels were not captured mid-slide.
 
 ## Related observation
 

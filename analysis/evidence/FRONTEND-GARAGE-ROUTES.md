@@ -305,6 +305,18 @@ observed.
   description with the price. Native showed the base-price description for a
   full Extra cell; corrected (`garage_buy_item`, test).
 
+### Observed 2026-11-29
+
+Run `20261130T012122Z-774114`, model 2, money **state-injected**:
+
+- Cell purchases and a slot upgrade queued 194, sales 195.
+- The single swap button exchanged the two front weapons with their levels,
+  queuing nothing.
+- Jumpjets cost 1000 at each of five levels. The purchase that filled them
+  showed `No more upgrades available!` at once; a sixth cell click charged and
+  queued nothing. Native showed the item description after that purchase;
+  corrected. Nitro was not bought.
+
 ## Native comparison
 
 The scenarios `frontend-parity-garage*` replay the click sequences of runs g2,

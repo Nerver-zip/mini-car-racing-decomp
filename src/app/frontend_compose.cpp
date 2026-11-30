@@ -183,8 +183,9 @@ void driver_list(Canvas& canvas, const FrontendComposeAssets& assets,
     const std::uint16_t highlight = focused ? 0xf800U : 0xa000U;
     constexpr std::uint16_t separator = 0x4208U;
     const int top = area.y + 5;
-    // The startup first-run prompt covers an unfilled list (observed).
-    if (state.startup_driver_prompt) return;
+    // The startup first-run prompt covers an unfilled list, and a sliding
+    // panel carries an empty box without rows or mark (observed).
+    if (state.startup_driver_prompt || assets.panel_arriving) return;
     if (selected >= 0 && selected < 8)
         canvas.fill({area.x + 5, top + row_height * selected, area.width - 10,
                      row_height},
@@ -383,7 +384,10 @@ void compose_multiplayer(Canvas& canvas, const FrontendComposeAssets& assets,
     boxes[4] = {300, state.network_tcp_ip ? "TCP/IP" : "No network"};
     for (std::size_t i = 0U; i < boxes.size(); ++i) {
         const auto& [y, value] = boxes[i];
-        text_field(canvas, assets, value, {7, y, 149, 25});
+        // Combo values do not travel with a sliding panel (observed).
+        text_field(canvas, assets,
+                   assets.panel_arriving ? std::string_view() : value,
+                   {7, y, 149, 25});
         const bool open = i == 4U ? state.network_combo_open
                                   : state.open_player_combo == i;
         if (assets.combo_arrow.size() >= 196U)

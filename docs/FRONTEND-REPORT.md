@@ -90,8 +90,13 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 | Unfinished work, no blocker (alone or in part) | FE-03, FE-11, FE-12, FE-14, FE-15, FE-16, FE-18, FE-20, FE-21 |
 
 A row can appear under several needs. The static-only results of the latest
-batch (196/197 and emblem sounds, emblem storing after options `Cancel`, the
-Moon picture, static headings on sliding panels) still lack an observation of
+batch were then observed on the running original (2026-11-29, state injection
+where noted): 196/197, the 196 stop on leaving, emblem hover sound, emblem
+storing after options `Cancel` (Championship, Fun), the Moon picture, sliding
+panels and the garage upgrade, sale, swap and full-slot cases. Two native
+differences were corrected (list rows and combo values on sliding panels; the
+line after the purchase that fills Jumpjets/Nitro). The 197 stop still lacks an
+observation of
 the original.
 
 Each row of the register carries the detail and the next step.
@@ -138,6 +143,12 @@ The later static batch (menu sounds, emblem storing, Moon picture, panel
 statics) was checked with `dev` and `core` `ctest` (one new compose test fixed
 and re-run alone afterwards), the Python tests and 11 affected scenarios; the
 full scenario set and parity comparison were not repeated.
+
+After the 2026-11-29 observations and the two corrections: `dev` `ctest` 73/73
+(one local-capture test skipped), `core` `ctest` without failures, 197 Python
+tests (2 skipped), and 15 garage, panel and multiplayer scenarios. One of them,
+`frontend-garage-hover`, failed once to redraw while other tests ran and passed
+alone.
 
 Known test problems: two Time Trial scenarios failed once because the virtual X
 server had died (cause unknown, not reproduced). Two ignored captures cited in

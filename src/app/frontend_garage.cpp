@@ -227,6 +227,11 @@ GarageOutcome garage_buy_item(VehicleLoadout& loadout, std::int32_t& credits,
     if (credits < *price) return {description(level), false, true};
     credits -= *price;
     item = {index, static_cast<std::uint8_t>(level + 1U)};
+    // The purchase that fills Jumpjets or Nitro already says so (observed).
+    if (*slot == GarageSlot::extra && item.level >= garage_maximum_level)
+        return {GarageLine{GarageMessage::no_more_upgrades,
+                           GarageCategory::weapons, 0U, 0},
+                true, false};
     return {description(item.level), true, false};
 }
 

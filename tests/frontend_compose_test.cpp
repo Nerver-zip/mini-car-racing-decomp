@@ -107,6 +107,17 @@ int main() {
             CHECK(lit(shown, label.top, label.bottom) > 0);
             CHECK(lit(arriving, label.top, label.bottom) == 0);
         }
+        // Observed: neither combo values nor driver rows travel.
+        app::FrontendNavigationState state;
+        state.driver_names[0] = "I";
+        for (const auto screen : {app::FrontendScreen::drivers,
+                                  app::FrontendScreen::driver_picker,
+                                  app::FrontendScreen::multiplayer_entry}) {
+            state.screen = screen;
+            render::FrontendCanvas arriving;
+            app::compose_frontend_slide_panel(arriving, assets, state, {});
+            CHECK(lit(arriving, 112, 142) == 0);
+        }
     }
 
     // A held button shows its pressed art with the caption one pixel
