@@ -23,7 +23,7 @@ evidence from the original. Only Time Trial launches racing, as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is `4a83b50`.
+  one; the code described here is `34b40d6`.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
 - Reference: executable SHA-256
@@ -123,14 +123,14 @@ Everything else open is unfinished work, not a blocker.
 
 ## Test results
 
-At `4a83b50`, local builds with no desktop display available:
+At `34b40d6`, local builds with no desktop display available:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
 - `core` `ctest`: 66/66 run, one skipped; the full intro decode is disabled in
   this preset and runs in `dev`.
 - Python tests: 197 run, 2 skipped. Documentation, audit, coverage, control
   inventory and diff checks pass.
-- 61 frontend scenarios pass (17 minutes with the parallel runner); parity
+- 61 frontend scenarios pass (19 minutes with the parallel runner); parity
   comparison 300 compared, 2 skipped.
 - Native smoke test and both Wine runner smoke tests: pass.
 
