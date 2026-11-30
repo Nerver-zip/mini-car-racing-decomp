@@ -294,7 +294,8 @@ Observed and reconstructed:
   `BT:` (242) at (480,19), best/running timers at x 500/y 20 and 40, timer
   colon DAT 223, minimap 1:1 at (0,0), status strip at y 460..479, health slot
   x 161..210/y 462..467.
-- HUD sprite header `{rows+1, width}` (the height is `word0 - 1`), correcting
+- HUD sprite header (read here as `{rows+1, width}`; corrected 2026-11-29 to
+  `{rows, width}`, height `word0`), correcting
   the earlier swapped decode.
 - Minimap run-coded alpha (same `(x, v)` coding as the HUD sprites), 1:1 draw
   and the fitted marker transform; the marker position matches at the start,

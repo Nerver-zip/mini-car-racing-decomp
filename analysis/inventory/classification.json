@@ -12640,7 +12640,8 @@
    "subsystem_tags": [
     "collision",
     "hud",
-    "rendering"
+    "rendering",
+    "resources"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -27961,7 +27962,7 @@
   "physics": 31,
   "race_lifecycle": 16,
   "rendering": 94,
-  "resources": 49,
+  "resources": 50,
   "startup": 44,
   "timing": 6,
   "vehicle_data": 23,

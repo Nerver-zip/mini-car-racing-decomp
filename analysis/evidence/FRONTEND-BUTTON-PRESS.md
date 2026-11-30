@@ -60,3 +60,48 @@ Dialog window procedure, read with `objdump -d -M intel` (RVAs):
   buttons draw no pressed state natively.
 - Pressed look while Enter is held, and hover states of screens other than
   those captured in other comparisons.
+
+## Closing-pass observations (2026-11-29)
+
+Executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`,
+English, headless runner `--drive` with the shim's queue trace, run
+`20261130T020916Z-848992`; captures stay under `analysis/raw/`. Profile INI
+restored afterwards.
+
+Observed on the original:
+
+- Held arrows on the car and course selectors (`>`, `>>`, `Random`) show
+  recessed art; the selection changes on release. `Enter` held on the car
+  selector's arrow shows the same art. `Enter` held on `Options` (main menu)
+  and on `Yes` shows only the focused art.
+- A held `Yes` of `Really exit game?` shows pressed art; moved away it shows
+  focused art and release does nothing.
+- Selector sound requests: 192 for hover and key focus; none for arrow,
+  `Random` or `Buy car` activation, nor in the message box.
+- Volume slider: press and drag queue nothing, release queues 194; `Left` and
+  `Up` move the focus (192) instead of stepping the value.
+- Moving the pointer onto the Drivers list gives the list the focus (bright
+  highlight, one 192) and it keeps it when the pointer leaves.
+- Reopened `Controls` keeps `Cancel` focused. A new driver may repeat an
+  existing name.
+- `You cannot select a driver twice!`: `Left`, `Right`, `Space`, `Tab` and
+  `Down` do nothing; held `Enter` shows focused art and closes on release.
+
+Static: key captions come from a pointer table indexed by DirectInput code,
+filled around RVA `0x2a444` (English strings when the language flag is not 1)
+and read at VA `0x42be6b`, with `???` (`0x463fac`) for an empty entry. Observed
+captions (nine defaults and some letters) agree. Digit, keypad and other
+captions are static only; F1..F12 have no entry in that routine and their
+on-screen caption was not observed.
+
+Native: `frontend-selector-press` reproduces the ten sound requests of the
+same inputs (after the menu's arrival 193) and its arrow-pressed and
+`Yes`-pressed captures differ from the originals over those buttons only in
+the pointer (135, 106 and 91 pixels). `frontend-focus-memory` matches the
+reopened `Controls` button row with no differing pixel and the focused list
+except 192 pointer pixels. Held-`Enter` arrow art is implemented but not
+captured natively. Pressed art of the special (garage) buttons is inferred from
+the arrows; tab pressed art is not drawn. `Space` and arrows on the
+duplicate-driver box do nothing natively by code, not scripted. Focus memory
+after leaving the Drivers screen is inferred.

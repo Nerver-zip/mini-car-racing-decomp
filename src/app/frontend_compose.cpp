@@ -1,4 +1,5 @@
 #include "mcr/app/frontend_compose.hpp"
+#include "mcr/app/frontend_profile.hpp"
 
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
@@ -11,6 +12,8 @@
 #include <tuple>
 
 namespace mcr::app {
+[[nodiscard]] std::string frontend_binding_key_name(std::uint16_t scancode);
+
 namespace {
 
 // Static control rectangles are the RT_DIALOG rectangles of the pinned
@@ -122,8 +125,10 @@ void draw_widget(Canvas& canvas, const FrontendComposeAssets& assets,
                             widget.selected);
         break;
     case FrontendWidgetKind::arrow:
-        canvas.blit(assets.special, frontend_arrow_art_width,
-                    frontend_arrow_art_height, rect.x, rect.y);
+        // A held arrow shows the recessed DAT 121 art (observed).
+        canvas.blit(widget.pressed ? assets.special_selected : assets.special,
+                    frontend_arrow_art_width, frontend_arrow_art_height,
+                    rect.x, rect.y);
         // Arrow captions are centred over a width of 58.
         pushed_label(canvas, font, widget.label,
                      {rect.x, rect.y, frontend_arrow_art_width + 1,
@@ -135,7 +140,9 @@ void draw_widget(Canvas& canvas, const FrontendComposeAssets& assets,
         break;
     case FrontendWidgetKind::special:
     case FrontendWidgetKind::special_small:
-        canvas.blit(widget.selected ? assets.special_selected : assets.special,
+        // Pressed art of the special buttons is inferred from the arrows.
+        canvas.blit(widget.selected || widget.pressed ? assets.special_selected
+                                                      : assets.special,
                     frontend_arrow_art_width, frontend_arrow_art_height,
                     rect.x, rect.y);
         pushed_label(canvas,
@@ -271,27 +278,8 @@ void compose_controls(Canvas& canvas, const FrontendComposeAssets& assets,
                                            {402, 210, 128, 25},
                                            {402, 270, 128, 25}}};
     for (std::size_t i = 0U; i < fields.size(); ++i) {
-        const auto code = state.driver_bindings[i];
-        std::string key;
-        switch (code) {
-        case 0x52U: key = "UP"; break;
-        case 0x50U: key = "LEFT"; break;
-        case 0x4fU: key = "RIGHT"; break;
-        case 0x51U: key = "DOWN"; break;
-        case 0x2cU: key = "SPACE"; break;
-        case 0xe2U: key = "LALT"; break;
-        case 0xe0U: key = "LCTRL"; break;
-        case 0xe1U: key = "LSHIFT"; break;
-        case 0x39U: key = "CAPS"; break;
-        default:
-            // SDL scancodes 4..29 are A..Z; the original shows the letter
-            // (observed for A, D, E, F, R and W). Other names are open.
-            key = code >= 4U && code <= 29U
-                      ? std::string(1U, static_cast<char>('A' + (code - 4U)))
-                      : "SCANCODE " + std::to_string(code);
-            break;
-        }
-        canvas.label(font, key, fields[i]);
+        canvas.label(font, frontend_binding_key_name(state.driver_bindings[i]),
+                     fields[i]);
     }
 }
 
@@ -918,16 +906,16 @@ void compose_not_qualified(Canvas& canvas, const FrontendComposeAssets& assets,
     plate_label(canvas, font, driver_name(state), {184, 367, 273, 27});
 }
 
-// Template 0x93 over DAT 154 with the 200x199 DAT 155 title.
+// Template 0x93 over DAT 154 with the 200x200 DAT 155 title.
 void compose_new_league(Canvas& canvas, const FrontendComposeAssets& assets,
                         const FrontendNavigationState& state) {
     const auto& font = *assets.font;
-    if (assets.new_league_title.size() >= 200U * 199U) {
+    if (assets.new_league_title.size() >= 200U * 200U) {
         // Black copy at +4 from the white one, which starts 2 pixels above and
         // left of the control (fitted to the capture).
         for (const auto& [origin_x, origin_y, color] :
              {std::tuple{222, 114, black}, std::tuple{218, 110, white}}) {
-            for (int y = 0; y < 199; ++y) {
+            for (int y = 0; y < 200; ++y) {
                 for (int x = 0; x < 200; ++x) {
                     unsigned coverage = assets.new_league_title
                         [static_cast<std::size_t>(y * 200 + x)];
@@ -951,6 +939,44 @@ void compose_new_league(Canvas& canvas, const FrontendComposeAssets& assets,
 }
 
 }  // namespace
+
+// English key names of the original, indexed by DirectInput code: the table
+// built by the instructions around RVA 0x2a444 and read at 0x2be6b, which
+// shows "???" for a code without an entry. Observed on screen: the nine
+// default keys and some letters; the other names are static.
+std::string frontend_binding_key_name(std::uint16_t scancode) {
+    static constexpr std::pair<std::uint8_t, std::string_view> names[] = {
+        {0x02, "1"}, {0x03, "2"}, {0x04, "3"}, {0x05, "4"}, {0x06, "5"},
+        {0x07, "6"}, {0x08, "7"}, {0x09, "8"}, {0x0a, "9"}, {0x0b, "0"},
+        {0x0c, "-"}, {0x0d, "="}, {0x0e, "Backspace"}, {0x0f, "Tab"}, {0x10, "Q"},
+        {0x11, "W"}, {0x12, "E"}, {0x13, "R"}, {0x14, "T"}, {0x15, "Y"},
+        {0x16, "U"}, {0x17, "I"}, {0x18, "O"}, {0x19, "P"}, {0x1a, "["},
+        {0x1b, "]"}, {0x1c, "Enter"}, {0x1d, "LCTRL"}, {0x1e, "A"}, {0x1f, "S"},
+        {0x20, "D"}, {0x21, "F"}, {0x22, "G"}, {0x23, "H"}, {0x24, "J"},
+        {0x25, "K"}, {0x26, "L"}, {0x27, ";"}, {0x28, "'"}, {0x29, "`"},
+        {0x2a, "LSHIFT"}, {0x2b, "\\"}, {0x2c, "Z"}, {0x2d, "X"}, {0x2e, "C"},
+        {0x2f, "V"}, {0x30, "B"}, {0x31, "N"}, {0x32, "M"}, {0x33, ","},
+        {0x34, "."}, {0x35, "/"}, {0x36, "RSHIFT"}, {0x37, "Pad *"},
+        {0x38, "LALT"}, {0x39, "SPACE"}, {0x3a, "CAPS"}, {0x45, "NumLock"},
+        {0x47, "Pad 7"}, {0x48, "Pad 8"}, {0x49, "Pad 9"}, {0x4a, "Pad -"},
+        {0x4b, "Pad 4"}, {0x4c, "Pad 5"}, {0x4d, "Pad 6"}, {0x4e, "Pad +"},
+        {0x4f, "Pad 1"}, {0x50, "Pad 2"}, {0x51, "Pad 3"}, {0x52, "Pad 0"},
+        {0x53, "Pad ."}, {0x56, "<"}, {0x70, "KANA"}, {0x79, "Conv"},
+        {0x7b, "NoCo"}, {0x7d, "Yen"}, {0x8d, "PAD="}, {0x90, "CF"}, {0x91, "AT"},
+        {0x92, "Colo"}, {0x93, "UnLi"}, {0x94, "KANJI"}, {0x95, "Stop"},
+        {0x96, "AX"}, {0x97, "Unlab"}, {0x9c, "Pad Enter"}, {0x9d, "RCTRL"},
+        {0xb3, "PAD,"}, {0xb5, "Pad /"}, {0xb8, "RALT"}, {0xc7, "HOME"},
+        {0xc8, "UP"}, {0xc9, "PGUP"}, {0xcb, "LEFT"}, {0xcd, "RIGHT"},
+        {0xcf, "END"}, {0xd0, "DOWN"}, {0xd1, "PGDN"}, {0xd2, "INS"},
+        {0xd3, "DEL"}, {0xdb, "LWIN"}, {0xdc, "RWIN"}, {0xdd, "APPS"}
+    };
+    if (const auto code = directinput_from_sdl_scancode(scancode)) {
+        for (const auto& [dik, name] : names)
+            if (dik == *code) return std::string(name);
+    }
+    return "???";
+}
+
 
 int frontend_panel_width(FrontendScreen screen) noexcept {
     switch (screen) {
@@ -1184,41 +1210,50 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
 void compose_frontend_modal(render::FrontendCanvas& canvas,
                             const FrontendComposeAssets& assets,
                             const FrontendNavigationState& state,
-                            std::string_view focused_label) {
+                            std::string_view focused_label,
+                            std::string_view pressed_label) {
     if (assets.font == nullptr) return;
     const auto& font = *assets.font;
     const int yes_no_focus = focused_label == "Yes"  ? 0
                              : focused_label == "No" ? 1
                                                      : -1;
     const bool ok_focused = focused_label == "Ok";
+    const int yes_no_pressed = pressed_label == "Yes"  ? 0
+                               : pressed_label == "No" ? 1
+                                                       : -1;
+    const bool ok_pressed = pressed_label == "Ok";
     switch (state.screen) {
     case S::exit_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font,
-                                "Really exit game?", yes_no_focus);
+                                "Really exit game?", yes_no_focus,
+                                yes_no_pressed);
         break;
     case S::binding_cancel_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font,
-                                "Cancel changes?", yes_no_focus);
+                                "Cancel changes?", yes_no_focus,
+                                yes_no_pressed);
         break;
     case S::savegame_lost_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font,
                                 "Savegame will be lost! Continue?",
-                                yes_no_focus);
+                                yes_no_focus,
+                                yes_no_pressed);
         break;
     case S::driver_delete_confirmation:
         render::draw_yes_no_box(canvas, assets.widgets, font,
-                                "Really delete driver?", yes_no_focus);
+                                "Really delete driver?", yes_no_focus,
+                                yes_no_pressed);
         break;
     case S::first_run_driver_prompt:
         render::draw_message_box(canvas, assets.widgets, font,
                                  "Please create your first driver!",
-                                 ok_focused);
+                                 ok_focused, ok_pressed);
         break;
     case S::championship_garage:
     case S::vehicle_selector:
     case S::championship_car_selector:
         render::draw_message_box(canvas, assets.widgets, font,
-                                 "Not enough money!", ok_focused);
+                                 "Not enough money!", ok_focused, ok_pressed);
         break;
     case S::multiplayer_entry:
         render::draw_message_box(
@@ -1226,18 +1261,22 @@ void compose_frontend_modal(render::FrontendCanvas& canvas,
             state.multiplayer_error == MultiplayerError::no_driver
                 ? "Please select at least one driver!"
                 : "You cannot select a driver twice!",
-            ok_focused);
+            ok_focused, ok_pressed);
         break;
     case S::time_trial_pause:
         render::draw_pause_box(canvas, assets.widgets, font,
                                focused_label == "Start again"   ? 0
                                : focused_label == "Cancel race" ? 1
                                : ok_focused                     ? 2
+                                                                : -1,
+                               pressed_label == "Start again"   ? 0
+                               : pressed_label == "Cancel race" ? 1
+                               : ok_pressed                     ? 2
                                                                 : -1);
         break;
     case S::unsupported_mode_notice:  // Native-only boundary notice.
         render::draw_message_box(canvas, assets.widgets, font,
-                                 "Game backend unavailable for this mode", ok_focused);
+                                 "Game backend unavailable for this mode", ok_focused, ok_pressed);
         break;
     default:
         break;

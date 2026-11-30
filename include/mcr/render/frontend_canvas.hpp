@@ -302,7 +302,8 @@ inline constexpr FrontendRect message_box_ok{261, 282, 118, 23};
 inline void draw_message_box(FrontendCanvas& canvas,
                              const FrontendWidgetArt& art,
                              const formats::SystemFont& font,
-                             std::string_view message, bool focused) noexcept {
+                             std::string_view message, bool focused,
+                             bool pressed = false) noexcept {
     canvas.tint(message_box);
     canvas.frame(art, message_box);
     canvas.fill({message_box_text.x, message_box_text.y,
@@ -310,7 +311,7 @@ inline void draw_message_box(FrontendCanvas& canvas,
                 0x0000U);
     canvas.centered_text(font, message, message_box_text, 0xffffU);
     canvas.button(art, font, "Ok", message_box_ok.x, message_box_ok.y,
-                  message_box_ok.width, focused);
+                  message_box_ok.width, focused, pressed);
 }
 
 // Dialog template 0x8F (253x152): the race Pause box with "Start again",

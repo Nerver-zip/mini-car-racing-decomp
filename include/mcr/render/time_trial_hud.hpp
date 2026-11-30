@@ -23,12 +23,12 @@ namespace mcr::render {
 // resources decoded with formats::decode_hud_sprite.
 //
 // Layout (640x480):
-//  * `LAP` label (resource 218, 31x17) at (9, 1)
-//  * lap number (big digits 198..207, 25x37) at (40, 1)
+//  * `LAP` label (resource 218, 31x18) at (9, 1)
+//  * lap number (big digits 198..207, 25x38) at (40, 1)
 //  * minimap mask (155x155 coverage, 1:1) at (0, 0)
 //  * vehicle marker diamond at the minimap world transform (top-left)
-//  * `BT:` label (resource 242, 21x15) at (480, 20)
-//  * best time digits (small digits 208..217, 13x19) from x = 500, y = 20
+//  * `BT:` label (resource 242, 21x16) at (480, 20)
+//  * best time digits (small digits 208..217, 13x20) from x = 500, y = 20
 //  * running time digits from x = 500, y = 40
 //  * timer colon = resource 223 (8x13); digit advance 13, colon advance 8
 //  * status strip covers rows 460..479; health slot at x 160..211,

@@ -1160,7 +1160,7 @@ struct FrontendArt {
         // The English title; DAT 156 is the German one.
         auto title = formats::decode_hud_sprite(
             load_dat_resource(dat, 155U, 64U * 1024U));
-        if (!title || title->width != 200U || title->height != 199U)
+        if (!title || title->width != 200U || title->height != 200U)
             throw std::runtime_error("DAT new league title is invalid");
         new_league_title = std::move(title->coverage);
         for (std::size_t i = 0U; i < frontend_garage_item_count; ++i) {
@@ -1653,6 +1653,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         int underlying_focus = -1;
         // Focus a parent panel had when it opened a child (main, Drivers).
         std::map<FrontendScreen, int> parent_focus;
+        // Button the Controls screen was last left with.
+        int configuration_focus = -1;
         // Control Enter went down on; it is activated on release.
         int enter_pressed = -1;
         // Push control holding the left button; it activates on release.
@@ -1894,7 +1896,18 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                             underlying_focus = static_cast<int>(i);
                 }
                 const auto controls = controls_for(state);
+                if (last_view &&
+                    last_view->first == FrontendScreen::driver_configuration &&
+                    state.screen != last_view->first)
+                    configuration_focus = focused;
                 focused = default_focus(state, controls);
+                // Reopening Controls from the Drivers list keeps the button
+                // it was closed with (observed).
+                if (last_view && last_view->first == FrontendScreen::drivers &&
+                    state.screen == FrontendScreen::driver_configuration &&
+                    configuration_focus >= 0 &&
+                    configuration_focus < static_cast<int>(controls.size()))
+                    focused = configuration_focus;
                 // Closing "Not enough money!", or "No" over the car selector,
                 // restores the earlier focus.
                 if (last_view &&
@@ -2051,7 +2064,18 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 const auto widgets = widgets_for(
                     visible, under_controls,
                     is_modal(state) ? underlying_focus : focused,
-                    !is_modal(state) && mouse_over_pressed ? mouse_pressed : -1);
+                    is_modal(state)       ? -1
+                    : mouse_over_pressed  ? mouse_pressed
+                    // Enter held on an arrow shows its pressed art; push
+                    // buttons keep the focused art (observed).
+                    : enter_pressed >= 0 &&
+                            enter_pressed < static_cast<int>(
+                                                under_controls.size()) &&
+                            under_controls[static_cast<std::size_t>(
+                                               enter_pressed)]
+                                    .kind == FrontendWidgetKind::arrow
+                        ? enter_pressed
+                        : -1);
                 compose_frontend_screen(canvas, assets, visible, widgets);
             }
             if (is_modal(state)) {
@@ -2061,7 +2085,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     canvas, assets, state,
                     valid ? std::string_view(
                                 controls[static_cast<std::size_t>(focused)].label)
-                          : std::string_view{});
+                          : std::string_view{},
+                    valid && mouse_over_pressed && mouse_pressed >= 0 &&
+                            mouse_pressed < static_cast<int>(controls.size())
+                        ? std::string_view(
+                              controls[static_cast<std::size_t>(mouse_pressed)]
+                                  .label)
+                        : std::string_view{});
             }
             if (slide_pending) {
                 slide_pending = false;
@@ -2341,11 +2371,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     focused = step_focus(controls, focused, direction);
                 } else if (key == FrontendKey::enter && on_control) {
                     enter_pressed = focused;
+                    redraw = true;
                 }
             } else if (event.type == SDL_EVENT_KEY_UP &&
                        frontend_key(event.key.key) == FrontendKey::enter) {
                 const auto controls = controls_for(state);
                 const int pressed = std::exchange(enter_pressed, -1);
+                if (pressed >= 0) redraw = true;
                 if (pressed >= 0 && pressed == focused &&
                     static_cast<std::size_t>(pressed) < controls.size()) {
                     const auto control =
@@ -2458,8 +2490,23 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         if (!frontend_screen_is_silent(state.screen) &&
                             frontend_pointer_focus_sounds(false, row, from_row))
                             play_sound(focus_sound);
-                        if (!row) {
-                            focused = static_cast<int>(i);
+                        // Over a row the list itself takes the focus
+                        // (observed on the Drivers screen).
+                        int target = static_cast<int>(i);
+                        if (row) {
+                            const auto list = std::find_if(
+                                controls.begin(), controls.end(),
+                                [](const UiControl& candidate) {
+                                    return candidate.kind ==
+                                           FrontendWidgetKind::list;
+                                });
+                            target = list == controls.end()
+                                         ? focused
+                                         : static_cast<int>(
+                                               list - controls.begin());
+                        }
+                        if (focused != target) {
+                            focused = target;
                             redraw = true;
                         }
                     }

@@ -23,6 +23,15 @@ int failures = 0;
 int main() {
     using namespace mcr;
 
+    // Key names of the original's table, by SDL scancode.
+    CHECK(app::frontend_binding_key_name(0x52U) == "UP");
+    CHECK(app::frontend_binding_key_name(0x39U) == "CAPS");
+    CHECK(app::frontend_binding_key_name(0x04U) == "A");
+    CHECK(app::frontend_binding_key_name(0x1eU) == "1");
+    CHECK(app::frontend_binding_key_name(0x59U) == "Pad 1");
+    CHECK(app::frontend_binding_key_name(0x28U) == "Enter");
+    CHECK(app::frontend_binding_key_name(0x3aU) == "???");  // F1: no entry.
+
     // Pointer sprite: one frame, 2x1, an opaque pixel then a 4/7 blend.
     {
         std::vector<std::byte> blob;

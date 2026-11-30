@@ -72,6 +72,10 @@ x 41..63; 218 is 31 px wide and appears at x 10..38. The earlier layout
 
 ## 3. HUD sprite format correction
 
+**Corrected 2026-11-29** (frontend closing pass): the height is `word0` and the
+last row ends with the resource; the reading below dropped that row
+([race boxes](FRONTEND-RACE-BOXES.md#phase-matched-pause-pixels)).
+
 The race-HUD run-coded sprites use the header `{rows + 1, width, X, rows + 1
 row offsets}`; the pixel height is `word0 - 1`. Evidence:
 

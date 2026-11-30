@@ -12,14 +12,14 @@ namespace mcr::formats {
 // and banners (DAT resources 198..252; see formats/ASPHALT-DUELL-HUD-SPRITE.md).
 // `coverage` holds 0..8 per pixel (8 = solid colour, 0 = transparent).
 //
-// Header (little-endian u32 words): `rows + 1`, `width`, one word `X`
-// (unexplained, preserved in the loader), then `rows + 1` row offsets; the
-// last offset ends the final row. `height == rows == word0 - 1`.
+// Header (little-endian u32 words): `rows`, `width`, one word `X`
+// (unexplained, preserved in the loader), then `rows` row start offsets; the
+// last row ends at the end of the resource.
 // Evidence: the prepared runtime struct for resource 198 packs the header as
-// `{38, 25}` and its row table has 38 entries, while the original full frame
-// shows a 23 x 36 glyph; resource 218 (`LAP`) is `{18, 31}` and appears as a
-// 29 x 17 glyph. The previous decoder swapped these and produced 38 x 25 and
-// 18 x 31.
+// `{38, 25}` with a 38-entry row table; the blit loop of `FUN_0043f760` runs
+// over that row count; resource 218 is `{18, 31}` and the original frame draws
+// its 18th row at half coverage (FRONTEND-RACE-BOXES evidence). An earlier
+// reading, `height == word0 - 1`, dropped that row.
 //
 // Each row is a list of byte pairs `(x, v)`: `x` is the first pixel and
 // `v = alpha << 5 | (run - 1)` with a 3-bit alpha code
@@ -39,9 +39,9 @@ struct HudSprite {
         return v;
     };
     if (blob.size() < 16) return std::nullopt;
-    const std::uint32_t rows_plus_one = u32(0);
+    const std::uint32_t rows = u32(0);
     const std::uint32_t width = u32(4);
-    if (rows_plus_one < 2U || rows_plus_one > 257U || width < 1U || width > 256U) {
+    if (rows < 1U || rows > 256U || width < 1U || width > 256U) {
         return std::nullopt;
     }
     std::vector<std::uint32_t> offs;
@@ -54,8 +54,11 @@ struct HudSprite {
             prev = v;
         }
     }
-    if (offs.size() != static_cast<std::size_t>(rows_plus_one)) return std::nullopt;
-    const std::uint32_t height = rows_plus_one - 1U;
+    // Row data starts after the table, so the scan cannot stop short of it.
+    if (offs.size() < rows) return std::nullopt;
+    offs.resize(rows);
+    offs.push_back(static_cast<std::uint32_t>(blob.size()));
+    const std::uint32_t height = rows;
     HudSprite s;
     s.width = width;
     s.height = height;

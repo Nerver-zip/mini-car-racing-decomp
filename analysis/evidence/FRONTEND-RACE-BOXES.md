@@ -77,20 +77,33 @@ around those ticks match only at race ticks 783 and 2582 (tick + 358; 610 and
 tick away). `MCR_QA_RACE_PAUSE_TICKS` (QA only) opens the real native pause box
 at those ticks. Full 640x480 comparison, including the pointer:
 
-| Pause | Pixels differing | Over one level | Of which status strip (y 460..479) | Box (253x152) outside pointer, over one level | Scene outside both |
-| --- | --- | --- | --- | --- | --- |
-| tick 425 | 3,287 | 835 | 507 | 19 | 103 |
-| tick 2224 | 3,119 | 669 | 207 | 1 | 301 |
+Re-measured in the closing pass (2026-11-29) against the same original
+captures, after the health-bar formula and the HUD sprite height were fixed
+(native run `frontend-race-box-input`; full 640x480 frame):
 
-At tick 425 the native health bar showed about 5 pixels of damage while the
-original bar was full; at 2224 the bars looked the same. The cause was the
-native bar quantisation, not damage: an earlier capture with identical `KEY`
-inputs has health 75/80 from the barrier contact at sim tick 282, and the
-original draws frame `trunc((health - 1) * 11 / max)`, full at 75
-([HUD note](MCR-11-1-HUD-FULL-FRAME.md#6-status-strip-and-health-bar)). The
-formula is now native; the phase-matched pixel counts above predate it and were
-not re-measured. The remaining scene pixels were not attributed. The held
-`Cancel race` button art differs from the original only inside the pointer.
+| Pause | Differing | Over one level | Pointer | Status strip | Minimap marker | Skid-mark edges | HUD, rest of box |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| tick 425 | 2,874 | 431 (0.14%) | 148 | 207 | 21 | 55 (19 inside the box rectangle) | 0 |
+| tick 2224 | 3,073 | 623 (0.20%) | 160 | 207 | 22 | 233 | 1 (box) |
+
+Attribution of the pixels over one level, by region and visual inspection:
+
+- Pointer: the animated pointer frame.
+- Status strip: the same 207 pixels in both frames, at the strip ends and
+  beside the health slot. The strip is a block-mean reconstruction of the
+  original gradient ([HUD note](MCR-11-1-HUD-FULL-FRAME.md#6-status-strip-and-health-bar)).
+- Skid-mark edges: one-pixel differences along the dark marks. The cause
+  (line rasterisation) is inferred.
+- Minimap marker: the native diamond differs from the original dot; its shape
+  was fitted, not recovered.
+
+Before the sprite fix, 47 further pixels (tick 425: 26 below `LAP`, the lap
+digit and the timer; 2224: 22) came from `decode_hud_sprite` dropping the last
+row. A DAT 218 pixel of the original, RGB565 `(18, 41, 23)`, is exactly that
+row's half coverage over the native background `(6, 20, 15)`.
+
+The held `Cancel race` button art differs from the original only inside the
+pointer. Before the first fix the totals were 835 and 669.
 
 ```sh
 xvfb-run -a -s "-screen 0 640x480x24" python3 \

@@ -1,0 +1,157 @@
+{
+ "name": "frontend-selector-press",
+ "reference_language": "english",
+ "description": "FE-08/FE-11: pressed art of selector arrows and a message-box button, and selector sound requests",
+ "initial_profile": "native default Player",
+ "startup": "skip intro with Escape",
+ "env": {
+  "MCR_FRONTEND_PREVIEW_PHASE": "52"
+ },
+ "steps": [
+  {
+   "action": "key",
+   "expect": "main_menu",
+   "capture": "main",
+   "key": "Escape"
+  },
+  {
+   "action": "click",
+   "expect": "driver_picker",
+   "capture": "picker",
+   "x": 80,
+   "y": 110
+  },
+  {
+   "action": "click",
+   "expect": "single_player_setup",
+   "capture": "setup",
+   "x": 95,
+   "y": 398
+  },
+  {
+   "action": "click",
+   "expect": "single_player_setup",
+   "capture": "time_trial",
+   "x": 530,
+   "y": 410
+  },
+  {
+   "action": "click",
+   "expect": "vehicle_selector",
+   "capture": "vehicle",
+   "x": 440,
+   "y": 449
+  },
+  {
+   "action": "move",
+   "expect": "vehicle_selector",
+   "capture": "car_arrow_hover",
+   "x": 535,
+   "y": 372
+  },
+  {
+   "action": "press",
+   "expect": "vehicle_selector",
+   "capture": "car_arrow_pressed",
+   "x": 535,
+   "y": 372
+  },
+  {
+   "action": "release",
+   "expect": "vehicle_selector",
+   "capture": "car_arrow_released",
+   "x": 535,
+   "y": 372
+  },
+  {
+   "action": "click",
+   "expect": "vehicle_selector",
+   "capture": "car_left",
+   "x": 465,
+   "y": 372
+  },
+  {
+   "action": "click",
+   "expect": "course_selector",
+   "capture": "course",
+   "x": 440,
+   "y": 431
+  },
+  {
+   "action": "move",
+   "expect": "course_selector",
+   "capture": "course_arrow_hover",
+   "x": 515,
+   "y": 238
+  },
+  {
+   "action": "press",
+   "expect": "course_selector",
+   "capture": "course_arrow_pressed",
+   "x": 515,
+   "y": 238
+  },
+  {
+   "action": "release",
+   "expect": "course_selector",
+   "capture": "course_arrow_released",
+   "x": 515,
+   "y": 238
+  },
+  {
+   "action": "click",
+   "expect": "exit_confirmation",
+   "capture": "exit_box",
+   "x": 565,
+   "y": 445
+  },
+  {
+   "action": "move",
+   "expect": "exit_confirmation",
+   "capture": "yes_hover",
+   "x": 232,
+   "y": 299
+  },
+  {
+   "action": "press",
+   "expect": "exit_confirmation",
+   "capture": "yes_pressed",
+   "x": 232,
+   "y": 299
+  },
+  {
+   "action": "move",
+   "expect": "exit_confirmation",
+   "capture": "yes_away",
+   "x": 100,
+   "y": 400
+  },
+  {
+   "action": "release",
+   "expect": "exit_confirmation",
+   "capture": "yes_away_released",
+   "x": 100,
+   "y": 400
+  },
+  {
+   "action": "click",
+   "expect": "course_selector",
+   "capture": "no",
+   "x": 404,
+   "y": 299
+  }
+ ],
+ "expected_final_state": "course_selector",
+ "expected_sounds": [
+  193,
+  192,
+  193,
+  192,
+  192,
+  192,
+  192,
+  192,
+  192,
+  192
+ ]
+}

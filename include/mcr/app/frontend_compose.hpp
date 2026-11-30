@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace mcr::app {
@@ -120,11 +121,15 @@ void compose_frontend_slide_frame(render::FrontendCanvas& frame,
                                   std::span<const std::uint16_t> scene,
                                   int width, int step) noexcept;
 
+// Caption the Controls screen shows for an SDL scancode binding.
+[[nodiscard]] std::string frontend_binding_key_name(std::uint16_t scancode);
+
 // The yes/no, first-driver and garage message boxes. `focused_label` is the
 // caption of the focused box button, or empty.
 void compose_frontend_modal(render::FrontendCanvas& canvas,
                             const FrontendComposeAssets& assets,
                             const FrontendNavigationState& state,
-                            std::string_view focused_label);
+                            std::string_view focused_label,
+                            std::string_view pressed_label = {});
 
 }  // namespace mcr::app

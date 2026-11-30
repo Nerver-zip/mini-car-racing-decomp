@@ -267,8 +267,8 @@ approved-capture task.
   198..207 at (40,1), `BZ:` 252 at (480,20), small timer digits 208..217 with
   the DAT 223 colon at x 500/y 20 and 40, minimap 1:1 at (0,0) with the fitted
   marker transform, 640x20 status strip at y 460..479 and the health slot
-  x 161..210/y 462..467. The sprite header was corrected to `{rows+1, width}`
-  (198 is 25x37, 218 is 31x17); the minimap slice uses the same run-coded
+  x 161..210/y 462..467. The sprite header was corrected to `{rows, width}`
+  (198 is 25x38, 218 is 31x18); the minimap slice uses the same run-coded
   alpha; the running time is `car+0xae8 * 100 / 120`, the lap display is
   `laps_started + 1`, and the best time comes from the profile table through
   `--profile` (course `N` uses tick index `160+N`; A1 entry 160 = 4770 ticks
@@ -830,7 +830,7 @@ traces and artifact hashes remain in the
 - Full 640x480 original capture: 17th fail-closed shim hook at `0x43d45e`
   (`frames_full`), pre-HUD capture retained. Harness export and exact-tick
   native replay are unchanged.
-- HUD: run-coded sprites 198..225/233..252, corrected `{rows+1,width}` header,
+- HUD: run-coded sprites 198..225/233..252, corrected `{rows,width}` header (2026-11-29: height is `word0`),
   minimap slice decode and marker, timers/lap/best time, status strip and
   quantised health bar, countdown lamp stages, false-start banner (DAT 240,
   (256,40), red) with measured 120-tick blink phase, hidden-vehicle yellow
