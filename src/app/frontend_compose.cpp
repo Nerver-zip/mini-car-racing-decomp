@@ -140,7 +140,8 @@ void draw_widget(Canvas& canvas, const FrontendComposeAssets& assets,
         break;
     case FrontendWidgetKind::special:
     case FrontendWidgetKind::special_small:
-        // Pressed art of the special buttons is inferred from the arrows.
+        // Held "Ok" (garage) and "Quit" (game menu) recess like arrows
+        // (observed).
         canvas.blit(widget.selected || widget.pressed ? assets.special_selected
                                                       : assets.special,
                     frontend_arrow_art_width, frontend_arrow_art_height,
@@ -1028,9 +1029,14 @@ void compose_frontend_slide_panel(render::FrontendCanvas& canvas,
                                   FrontendNavigationState state,
                                   std::span<const FrontendWidget> widgets) {
     std::vector<FrontendWidget> arriving(widgets.begin(), widgets.end());
+    const bool name_editor = state.screen == S::driver_name_editor ||
+                             state.screen == S::first_run_name_editor;
     for (auto& widget : arriving) {
         widget.focused = false;
         widget.selected = false;
+        // The name editor travels with "Ok" and reads "Done!" once in place
+        // (observed from Drivers; the first-run route is inferred).
+        if (name_editor && widget.label == "Done!") widget.label = "Ok";
     }
     assets.panel_arriving = true;
     state.pending_sound_volume = 0;
@@ -1071,9 +1077,14 @@ void compose_frontend_screen(render::FrontendCanvas& canvas,
     case S::driver_name_editor:
     case S::first_run_name_editor:
         canvas.window(assets.window, frontend_panel_width(state.screen));
-        // Static-class controls do not travel with a sliding panel.
-        if (!assets.panel_arriving)
-            canvas.label(font, "Driver's name:", {7, 96, 150, 25});
+        // Static-class controls do not travel with a sliding panel. The name
+        // field travels empty, its channels darkened to a quarter (observed).
+        if (assets.panel_arriving) {
+            text_field(canvas, assets, {}, {7, 126, 150, 25});
+            canvas.plate({7, 126, 150, 25});
+            break;
+        }
+        canvas.label(font, "Driver's name:", {7, 96, 150, 25});
         // The caret leaves with the focus (observed).
         text_field(canvas, assets,
                    std::any_of(widgets.begin(), widgets.end(),

@@ -192,3 +192,35 @@ and the game pointer.
   box sounds, keyboard handling of the combos: **unverified**.
 - A Versus course selector with an existing record was not captured; showing it
   follows the static reading.
+
+## Game-menu routes in split-screen Championship and Fun (2026-11-30)
+
+Pinned EXE/DAT, English, two synthetic local drivers (`Alpha`, `Bravo`),
+headless runs `20261130T041305Z-986210` and `20261130T041848Z-993573` (first
+set) and `20261130T043302Z-1008194` (player 2). Prefix profile restored.
+
+**Observed**
+
+- Split-screen Championship (both players) and Fun (both players) follow the
+  Versus and single-player game-menu routes: `Upgrade`/`Ok`,
+  `Select car`/`Cancel`, `Options`/`Ok`, `Controls`/`Cancel`, `Escape`/`No`,
+  `Quit`/`No`, observed for both players of both modes (split-screen
+  Championship player 1 in run `20261130T041305Z-986210`).
+- `No` after `Quit` or `Escape` keeps the earlier focus.
+- After player 1 closes `Select car` with `Cancel` (`Buy car` dimmed for the
+  owned car), player 2's first selector opens with `Buy car` still dimmed and a
+  click does nothing; `>` or `<` enables it. A new session opens it enabled.
+- Fun player 2: selector `Cancel`, `No`, `Cancel`, `Yes` opens the main menu.
+
+**Native** now keeps the focus and the dimmed button (navigation test;
+scenarios `frontend-parity-local-menus`, 37 checkpoints, and
+`frontend-parity-local-second-menus`, 42). With one RGB565 level allowed,
+differences are the pointer, the course preview phase in game menus and the car
+angle in selectors (at most 189 pixels outside the preview box on selector
+frames without a menu).
+
+**Not captured:** menu child routes of players 3 and 4 and `Escape` on a second
+player's selector. Championship player 1's `Upgrade`, `Options`, `Controls`,
+`Escape` and `Quit` frames are not in the rerunnable scenario; they were
+compared once, before the focus correction, and differed after `Escape`/`Quit`
+`No` only in that focus.

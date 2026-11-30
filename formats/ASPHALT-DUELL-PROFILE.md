@@ -190,9 +190,8 @@ emblem for `charlie` and set a course 0 record (SHA-256 of the file
 - Deleting `alpha` in the original then left a record area equal to moving
   `charlie` down and zeroing the vacated record. Header byte `+0xb` stayed `1`,
   now an empty record. Native then stored `0`; it now keeps the index as the
-  original does (profile tests). A native load treats an empty-record pilot as
-  safe: the driver picker falls back to the first driver when it opens (what the
-  original's picker highlights then is **unverified**).
+  original does (profile tests). What the picker shows
+  then was observed later ([below](#stored-pilot-on-an-empty-record)).
 - One native error was corrected: native had written `0xff` at `+0x7d` of the
   vacated record.
 
@@ -241,3 +240,22 @@ completed a Time Trial setup.
   non-ASCII names were not exercised.
 - Only one populated course entry (A1) exists as captured asset evidence; the
   course-to-entry formula is derived from the pinned instructions.
+
+## Stored pilot on an empty record
+
+**Observed** 2026-11-30 (run `20261130T035535Z-967027`, same pinned EXE/DAT).
+The original loaded a file written by native after deleting the driver before
+the pilot (SHA-256
+`3ed4a8a5421aed32da8f8407b3f0f20a7a04b66fe040f21d92772f3c99973940`; header
+byte `+0xb` is `1`, an empty record; scenario `frontend-profile-empty-pilot`).
+The picker highlighted that `<Empty>` row; `Ok` and `Enter` did nothing; other
+empty rows could be highlighted and `Ok` still did nothing. Native used to fall
+back to the first driver and now keeps the empty highlight. Its three picker
+frames differ from the original in 194, 172 and 148 pixels, all inside the
+pointer. This replaces the "unverified" fallback above.
+
+**Observed** in the same run: `F1`, `F5`, `F10` and `F12` pressed during a
+binding capture are ignored and the next letter binds. Native ignores `F1`..`F12`
+(the other eight are inferred; scenario `frontend-binding-function-key`).
+
+Not established: empty and non-ASCII names; header bytes `+0x8`/`+0xf`.

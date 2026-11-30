@@ -179,3 +179,32 @@ python3 analysis/scripts/mcr_frontend_sequence.py \
 ```
 
 The slide directory must exist before the run.
+
+## Second closing pass (2026-11-30)
+
+Executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`,
+English, headless runner. Captures stay under `analysis/raw/`; the prefix
+profile and registry files were restored afterwards.
+
+**Observed** (run `20261130T035535Z-967027`, burst captures): name editor
+mid-slide at steps 3, 6..9 and 10; `Controls` at steps 7, 8 and 10.
+
+- The name field travels empty, channels shifted right by two (the plate
+  tint), without the `Driver's name:` heading.
+- The editor travels with the caption `Ok`; it reads `Done!` once in place
+  (observed from Drivers; the first-run route is inferred).
+- `Controls` travels with its buttons only: no heading, no key captions.
+- Steps 7 and 8 of `Controls`, compared over the full 640 pixels, show no
+  wrapped off-screen content: native clipping matches.
+
+**Native** (scenario `frontend-slide-panels`, one RGB565 level allowed):
+name editor steps 3/6/7/8/9/10 differ in 46/56/63/64/76/35 pixels; `Controls`
+steps 7/8/10 in 164/94/21.
+
+**Cause of the residual (measured):** a temporary build painted the pixels
+that `compose_frontend_slide_frame` leaves out because the settled panel equals
+the tinted scene there. All differing pixels of steps 3 and 9 (editor) and 7,
+8 and 10 (`Controls`) lie on them (46, 76, 164, 94, 21). Native has no
+separate panel surface and rebuilds it by that key. The step rate stays
+unestablished.

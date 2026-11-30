@@ -487,3 +487,36 @@ each run.
 - The race mix was separated only for countdown and idle engine; the absence of in-race music
   rests on the static looping-call-site inventory (the variable course-object id
   at `0x41171e` was not enumerated) and silence once channels are stopped.
+
+## Scripted crash and destruction, recorded (2026-11-30)
+
+Pinned EXE/DAT, English, volume 100, private null sink on both sides.
+`mcr_frontend_audio_compare.py original|native|analyze --scripted NAME` drives
+the QA scenario's tick inputs: the original through the batch shim, native live
+with `MCR_QA_INPUT_PACED=1`. The batch original ran at roughly 70 ticks per
+second, so recordings are mapped to ticks piecewise linearly through the
+one-shot onsets. Native requests are the traced ones (same ticks).
+
+**Observed**, least-squares gain against DAT PCM:
+
+| Request (tick, resource) | Original | Native |
+| --- | --- | --- |
+| Destruction (36, 364) | 0.999 | 1.000 |
+| Countdown and green (119, 239, 359) | 0.992..1.003 | 0.991..1.001 |
+| Barrier (795, 368) | 0.825 | 0.903 (+0.8 dB) |
+| Barrier (867, 368), correlation about 0.12 | 0.070 | 0.066 (unreliable) |
+
+Mix RMS in 60-tick windows, native minus original:
+
+- `audio_c0_destruction`: -0.5..+0.8 dB for ticks 0..420. The window 420..480
+  gives -7.0 dB; it lies next to the respawn engine restart (478) where the
+  original's time mapping is extrapolated (**inferred** cause).
+- `audio_c0_crash`: -1.2..+2.4 dB over ticks 0..1020 (largest at the green
+  signal window 360); the original skid loop plays from tick 753 to 972 and
+  those windows differ by -1.2..+1.5 dB.
+
+**Unverified:** the 0.8 dB of the first barrier hit is not attributed (the
+original's queued volume byte was not traced; the native strength formula uses
+an unverified `nominal_speed` mapping; Wine resampling is another candidate).
+The skid loop was measured only inside the mix, not isolated. Distance fading
+is still not implemented. Nothing was compared by ear.

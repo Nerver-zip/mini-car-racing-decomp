@@ -477,6 +477,10 @@ struct FrontendNavigationState {
     GarageLine garage_line{};
     PostRaceReport post_race{};
     bool funds_dialog_open{};
+    // "Buy car" keeps the dimmed look it had when the game menu's car selector
+    // closed: the next player's first selector opens with it until an arrow
+    // is used (observed in split-screen Championship and Fun).
+    bool buy_car_stays_dimmed{};
     bool first_run_configuration{};
     std::uint8_t selected_course{};
     // Track of the Fun-mode selector, 0..10; each new session starts at 0.

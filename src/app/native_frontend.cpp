@@ -380,7 +380,10 @@ load_main_menu_image(const std::filesystem::path& path) {
         if (state.funds_dialog_open) {
             add_rect("Ok", render::message_box_ok, A::dismiss_funds_dialog);
         } else {
-            add_vehicle_selector(true, A::cancel_vehicle_selector);
+            add_vehicle_selector(
+                state.vehicle_purchase_return == S::course_selector ||
+                    !state.buy_car_stays_dimmed,
+                A::cancel_vehicle_selector);
         }
     } else if (state.screen == S::championship_car_selector) {
         if (state.funds_dialog_open) {
@@ -1220,6 +1223,15 @@ struct FrontendArt {
                            control_is_selected(state, control),
                            control.slider,
                            static_cast<int>(i) == pressed});
+        // A capturing binding button stays recessed (observed).
+        if (control.binding_index &&
+            *control.binding_index == state.binding_capture_index)
+            widgets.back().pressed = true;
+        // The garage mode buttons have no pressed art of their own
+        // (observed); only the selected one is recessed.
+        if (control.action == FrontendAction::garage_begin_buy ||
+            control.action == FrontendAction::garage_begin_sell)
+            widgets.back().pressed = false;
     }
     return widgets;
 }
@@ -1917,7 +1929,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                       last_view->first == state.screen) ||
                      (last_view->first == FrontendScreen::exit_confirmation &&
                       (state.screen == FrontendScreen::vehicle_selector ||
-                       state.screen == FrontendScreen::course_selector)) ||
+                       state.screen == FrontendScreen::course_selector ||
+                       state.screen == FrontendScreen::championship_menu)) ||
                      // "No" keeps Cancel highlighted (observed).
                      (last_view->first ==
                           FrontendScreen::binding_cancel_confirmation &&
@@ -2287,7 +2300,12 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     controls[static_cast<std::size_t>(focused)].enabled;
                 redraw = true;
                 if (capturing) {
-                    if (!event.key.repeat) {
+                    // The original keeps capturing on function keys (observed
+                    // F1, F5, F10, F12; the others are inferred).
+                    const bool function_key =
+                        event.key.scancode >= SDL_SCANCODE_F1 &&
+                        event.key.scancode <= SDL_SCANCODE_F12;
+                    if (!event.key.repeat && !function_key) {
                         state.driver_bindings[state.binding_capture_index] =
                             static_cast<std::uint16_t>(event.key.scancode);
                         state.binding_capture_index = 0xffU;

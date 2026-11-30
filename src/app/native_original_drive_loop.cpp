@@ -490,8 +490,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             }
         }
 
-        if (!qa_script.empty()) {
+        if (!qa_script.empty() &&
+            std::getenv("MCR_QA_INPUT_PACED") == nullptr) {
             // Run ahead of real time; results depend only on the tick index.
+            // MCR_QA_INPUT_PACED keeps real time for audio recordings.
             step_count = simulation::FixedStepClock::maximum_steps_per_frame;
         }
 

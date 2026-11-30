@@ -674,6 +674,34 @@ void test_driver_create_bind_and_first_run_recovery() {
         state, FrontendAction::confirm_selected_driver);
     CHECK(transition.to == FrontendScreen::single_player_setup);
 
+    // A stored pilot on an empty record stays highlighted and cannot be
+    // confirmed (observed with a native-written file).
+    FrontendNavigationState emptied;
+    emptied.driver_names[0] = "bravo";
+    emptied.selected_driver_slot = 1U;
+    transition = mcr::app::apply_frontend_action(
+        emptied, FrontendAction::open_single_player);
+    CHECK(transition.to == FrontendScreen::driver_picker);
+    CHECK(emptied.selected_driver_slot == 1U);
+    transition = mcr::app::apply_frontend_action(
+        emptied, FrontendAction::confirm_selected_driver);
+    CHECK(transition.to == FrontendScreen::driver_picker);
+
+    // "Buy car" stays dimmed for the next player's selector until an arrow.
+    FrontendNavigationState stale;
+    stale.screen = FrontendScreen::championship_car_selector;
+    stale.selected_vehicle = stale.loadout.model;
+    (void)mcr::app::apply_frontend_action(
+        stale, FrontendAction::close_championship_car_selector);
+    stale.screen = FrontendScreen::vehicle_selector;
+    stale.vehicle_purchase_return = FrontendScreen::championship_menu;
+    stale.championship_credits = 11500;
+    transition = mcr::app::apply_frontend_action(
+        stale, FrontendAction::buy_selected_vehicle);
+    CHECK(transition.to == FrontendScreen::vehicle_selector);
+    (void)mcr::app::apply_frontend_action(stale, FrontendAction::vehicle_next);
+    CHECK(!stale.buy_car_stays_dimmed);
+
     FrontendNavigationState first_run;
     (void)mcr::app::apply_frontend_action(first_run, FrontendAction::open_drivers);
     (void)mcr::app::apply_frontend_action(

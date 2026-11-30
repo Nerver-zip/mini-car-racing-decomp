@@ -91,6 +91,13 @@ static int resolve_key(const char *name, WORD *virtual_key, int *extended)
         *virtual_key = VK_TAB;
         return 1;
     }
+    if (name[0] == 'F' && name[1] != '\0') {
+        int number = atoi(name + 1);
+        if (number >= 1 && number <= 12) {
+            *virtual_key = (WORD)(VK_F1 + number - 1);
+            return 1;
+        }
+    }
     if (name[0] != '\0' && name[1] == '\0') {
         unsigned char key = (unsigned char)name[0];
         if ((key >= 'a' && key <= 'z') || (key >= 'A' && key <= 'Z') ||

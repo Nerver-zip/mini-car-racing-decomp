@@ -12,9 +12,14 @@ Raw audio stays under the ignored analysis/raw/qa-harness/fa/.
 
 With --race the three modes drive a Time Trial pause, resume, cancel and
 re-entry instead, and analyze prints the sounding stretches of both sides.
+
+With --scripted SCENARIO (a QA scenario such as audio_c0_crash) the race is
+driven by its tick-indexed inputs on both sides, and analyze fits the one-shot
+effects and compares the mix level in tick windows aligned on the green signal.
 """
 import argparse
 import contextlib
+import dataclasses
 import hashlib
 import importlib.util
 import json
@@ -24,6 +29,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 import time
 
 import numpy as np
@@ -483,6 +489,179 @@ def run_native(volume, executable, race=False):
     print("captured", directory)
 
 
+# ---- scripted race ------------------------------------------------------
+
+# Zeitfahren course 0 with model 2, in the native frontend.
+SCRIPTED_NATIVE_PLAN = RACE_PLAN[:4] + [
+    (36, "click", "time-trial", (530, 410)),
+    (39, "click", "mode-ok", (443, 449)),
+    (42, "click", "next-car", (530, 373)),
+    (45, "click", "next-car", (530, 373)),
+    (48, "click", "buy", (438, 432)),
+    (51, "click", "start", (443, 449)),
+]
+
+
+def load_qa():
+    sys.path.insert(0, str(ROOT / "analysis"))
+    from qa_harness import scenario as qa
+    return qa
+
+
+def run_scripted(side, name, executable, mount):
+    qa = load_qa()
+    sc = qa.resolve_scenario(str(ROOT / f"analysis/qa_harness/scenarios/{name}.json"))
+    directory = OUT / f"scripted-{name}-{side}"
+    shutil.rmtree(directory, ignore_errors=True)
+    directory.mkdir(parents=True)
+    saved = INI.read_bytes()
+    if side == "original":
+        config = directory / "config.txt"
+        qa.write_shim_config(config, dataclasses.replace(sc, render_stride=1),
+                             mode="batch")
+        clicks, start = qa.build_zeitfahren_clicks(sc.course, sc.model)
+        args = ["--qa-shim-config", str(config), "--qa-io-dir",
+                str(directory / "io"), "--skip-trailer-after", "60"]
+        for at, x, y in clicks:
+            args += ["--click-after", str(at), str(x), str(y)]
+        try:
+            INI.write_bytes(profile_with_volume(saved, 100))
+            with private_audio_server() as runtime:
+                env = {**os.environ, "MCR03_AUDIO_RUNTIME_DIR": str(runtime),
+                       "MCR03_GAME_LANGUAGE": "english", "MCR03_CAPTURE_SCREEN": "1",
+                       "MCR03_CAPTURE_DELAY_SECONDS": str(start + 8),
+                       "MCR03_TIMEOUT_SECONDS": str(max(220, start + 60))}
+                with recording(runtime, directory / "capture.raw"), \
+                        (directory / "runner.log").open("wb") as log:
+                    subprocess.run(
+                        ["bash", str(ROOT / "analysis/scripts/run-mcr03-wine.sh"),
+                         *args, mount], env=env, stdout=log, stderr=log,
+                        check=True, timeout=max(220, start + 60) + 60)
+        finally:
+            INI.write_bytes(saved)
+    else:
+        spec = importlib.util.spec_from_file_location(
+            "mcr_frontend_smoke", ROOT / "analysis/scripts/mcr-native-frontend-smoke.py")
+        smoke = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(smoke)
+        profile = directory / "profile.ini"
+        profile.write_bytes(profile_with_volume(saved, 100))
+        inputs = directory / "input-script.txt"
+        # Both sides count ticks from the race load, countdown included.
+        inputs.write_text("".join(
+            f"{span.start_tick} {span.end_tick} {span.mask}\n" for span in sc.spans))
+        env = smoke.private_display_environment()
+        with private_audio_server() as runtime, \
+                recording(runtime, directory / "capture.raw"), \
+                (directory / "process.log").open("wb") as log:
+            env.update({"SDL_AUDIODRIVER": "pulseaudio",
+                        "SDL_AUDIO_DRIVER": "pulseaudio",
+                        "XDG_RUNTIME_DIR": str(runtime),
+                        "PULSE_SERVER": f"unix:{runtime}/pulse/native",
+                        "MCR_QA_INPUT_SCRIPT": str(inputs),
+                        "MCR_QA_INPUT_PACED": "1",
+                        "MCR_AUDIO_EVENT_LOG": str(directory / "events.csv")})
+            process = subprocess.Popen(
+                [str(executable), "--dat", str(DAT), "--font8",
+                 str(ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"),
+                 "--profile", str(profile)], cwd=ROOT, env=env, stdout=log, stderr=log)
+            try:
+                began = time.monotonic()
+                for at, _, _, value in SCRIPTED_NATIVE_PLAN:
+                    time.sleep(max(0, began + at - 20 - time.monotonic()))
+                    smoke.send_input(smoke.CLICK_HELPER, str(value[0]),
+                                     str(value[1]), environment=env)
+                time.sleep(sc.max_sim_ticks / 120 + 6)
+            finally:
+                process.terminate()
+                process.wait(timeout=5)
+    print("captured", directory)
+
+
+# Requests of the scripted scenarios' queue traces, equal on both sides
+# (analysis/evidence/MCR-11-2-RACE-AUDIO.md): (tick, resource).
+SCRIPTED_REQUESTS = {
+    "audio_c0_crash": [(119, 360), (239, 360), (359, 361), (795, 368), (867, 368)],
+    "audio_c0_destruction": [(36, 364), (119, 360), (239, 360), (359, 361)],
+}
+
+
+def scripted_report(name):
+    """One-shot gains, and 250-tick-aligned mix levels, at the traced ticks.
+
+    The batch-mode original runs slower than real time, so time is mapped to
+    ticks piecewise linearly through the found one-shot onsets.
+    """
+    qa = load_qa()
+    sc = qa.resolve_scenario(str(ROOT / f"analysis/qa_harness/scenarios/{name}.json"))
+    result = {}
+    for side, method in (("original", resample_sinc), ("native", resample)):
+        capture = load_capture(OUT / f"scripted-{name}-{side}" / "capture.raw")
+        mono = capture.mean(axis=1)
+        # Locate the green signal first; requests are searched in time order.
+        green = effect(361, method)
+        green_at = int(np.argmax(correlate(mono, green.mean(axis=1))))
+        anchors, one_shots = [(359, green_at)], []
+        previous = following = (359, green_at)
+        requests = SCRIPTED_REQUESTS[name]
+        # Backwards from the green signal first, then forwards.
+        for tick, resource_id in (
+                sorted((r for r in requests if r[0] < 359), reverse=True)
+                + sorted(r for r in requests if r[0] >= 359)):
+            template = effect(resource_id, method)
+            if tick == 359:
+                at = green_at
+            else:
+                # 0.4 to 1.9 s per 120 ticks backwards, up to 2.5 s forwards.
+                if tick < 359:
+                    low = following[1] - int((following[0] - tick) / 120 * 1.9 * RATE)
+                    high = following[1] - int((following[0] - tick) / 120 * 0.4 * RATE)
+                else:
+                    low = previous[1] + int((tick - previous[0]) / 120 * 0.4 * RATE)
+                    high = previous[1] + int((tick - previous[0]) / 120 * 2.5 * RATE)
+                low = max(0, low)
+                score = correlate(mono[low:high + len(template)], template.mean(axis=1))
+                at = low + int(np.argmax(score))
+                anchors.append((tick, at))
+            score = float(correlate(mono[at:at + len(template)],
+                                    template.mean(axis=1))[0])
+            gains = stereo_gains(capture[at:at + len(template)], template)
+            one_shots.append({"tick": tick, "id": resource_id,
+                              "time": round(at / RATE, 3), "score": round(score, 3),
+                              "gain": [round(g, 4) for g in gains]})
+            if tick >= 359:
+                previous = (tick, at)
+            else:
+                following = (tick, at)
+        anchors.sort()
+        one_shots.sort(key=lambda e: e["tick"])
+        ticks, samples = zip(*anchors)
+        rate_before = (samples[1] - samples[0]) / (ticks[1] - ticks[0])
+        rate_after = (samples[-1] - samples[-2]) / (ticks[-1] - ticks[-2])
+
+        def sample_of(tick):
+            if tick < ticks[0]:
+                return samples[0] - (ticks[0] - tick) * rate_before
+            if tick > ticks[-1]:
+                return samples[-1] + (tick - ticks[-1]) * rate_after
+            return float(np.interp(tick, ticks, samples))
+
+        levels = []
+        for tick in range(0, sc.max_sim_ticks - 59, 60):
+            window = capture[max(0, int(sample_of(tick))):int(sample_of(tick + 60))]
+            power = float((window ** 2).mean()) if len(window) else 0.0
+            levels.append([tick, round(10 * math.log10(max(power, 1e-12)), 1)])
+        result[side] = {"one_shots": one_shots, "levels": levels}
+    (OUT / f"scripted-{name}.json").write_text(json.dumps(result, indent=1))
+    for a, b in zip(result["original"]["one_shots"], result["native"]["one_shots"]):
+        print("one-shot", a["tick"], a["id"], "original", a["gain"], a["score"],
+              "native", b["gain"], b["score"])
+    print("ticks original native difference (dBFS RMS, 60-tick windows)")
+    for (tick, a), (_, b) in zip(result["original"]["levels"],
+                                 result["native"]["levels"]):
+        print(tick, a, b, round(b - a, 1))
+
+
 # ---- report -------------------------------------------------------------
 
 def report(volumes):
@@ -530,13 +709,20 @@ def main():
     parser.add_argument("mode", choices=("original", "native", "analyze"))
     parser.add_argument("--race", action="store_true",
                         help="use the pause/cancel/re-entry race plan")
+    parser.add_argument("--scripted", metavar="SCENARIO",
+                        help="drive a race with a QA scenario's inputs")
     parser.add_argument("--volume", type=int, action="append", choices=range(101),
                         metavar="0..100")
     parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")
     parser.add_argument("--mount", default="/mnt/asphalt")
     args = parser.parse_args()
     volumes = args.volume or [100]
-    if args.mode == "analyze":
+    if args.scripted:
+        if args.mode == "analyze":
+            scripted_report(args.scripted)
+        else:
+            run_scripted(args.mode, args.scripted, args.exe.resolve(), args.mount)
+    elif args.mode == "analyze":
         (race_report if args.race else report)(volumes)
     elif args.mode == "original":
         for volume in volumes:

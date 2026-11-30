@@ -105,3 +105,27 @@ captured natively. Pressed art of the special (garage) buttons is inferred from
 the arrows; tab pressed art is not drawn. `Space` and arrows on the
 duplicate-driver box do nothing natively by code, not scripted. Focus memory
 after leaving the Drivers screen is inferred.
+
+## Second closing pass (2026-11-30)
+
+Executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`,
+English, headless runner. Captures stay under `analysis/raw/`; the prefix
+profile and registry files were restored afterwards.
+
+**Observed** (run `20261130T035535Z-967027`, `--drive`):
+
+- A held garage tab, selected or not, shows only the focused art; moving away
+  and releasing selects nothing.
+- Held `Buy` and `Sell` show no pressed art; only the selected one is recessed.
+- Held garage `Ok` and game-menu `Quit` show the recessed art, so the earlier
+  inference holds for these two.
+- A binding button stays recessed while its capture waits for a key.
+
+**Native:** `Buy`/`Sell` no longer take a pressed look (the previous inference
+was wrong) and the capturing button stays recessed. Scenario
+`frontend-garage-press`: the `away` captures of the tab and `Sell` differ in no
+pixel of the button rectangle; the held captures of tab, `Sell`, `Buy`, `Ok`
+and `Quit` differ in 70..137 pixels, all inside the pointer at the click
+position. This resolves the tab and special-button items listed above. Radio
+pressed art remains inferred.

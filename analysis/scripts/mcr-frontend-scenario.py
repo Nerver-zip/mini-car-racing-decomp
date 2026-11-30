@@ -136,7 +136,7 @@ def main():
                         "MCR_FRONTEND_GARAGE_FRAMES", "MCR_FRONTEND_POST_RACE",
                         "MCR_FRONTEND_NETWORK_PANEL", "MCR_QA_RACE_CAPTURE_TICKS",
                         "MCR_QA_INPUT_RACES", "MCR_QA_RACE_PAUSE_TICKS",
-                        "MCR_QA_RACE_BOX_LOG"):
+                        "MCR_QA_RACE_BOX_LOG", "MCR_FRONTEND_SLIDE_DIR"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value
     spans_source = scenario.get("input_spans_from")
@@ -156,6 +156,9 @@ def main():
             f"{span['start_tick'] + offset} {span['end_tick'] + offset} "
             f"{int(span['mask_hex'], 16)}\n" for span in spans))
         env["MCR_QA_INPUT_SCRIPT"] = str(script)
+    if "MCR_FRONTEND_SLIDE_DIR" in env:
+        # "<screen>-<step>.bmp" slide frames go to the output directory.
+        env["MCR_FRONTEND_SLIDE_DIR"] = str(out)
     if "MCR_QA_RACE_CAPTURE_TICKS" in env:
         # Race frames the viewer writes itself as race<N>_<tick>.ppm.
         env["MCR_QA_RACE_CAPTURE_DIR"] = str(out)

@@ -88,7 +88,7 @@ int main() {
         again.screen = FrontendScreen::main_menu;
         static_cast<void>(mcr::app::apply_frontend_action(
             again, FrontendAction::open_single_player));
-        ok &= check(again.selected_driver_slot == 0U);
+        ok &= check(again.selected_driver_slot == 1U);
     }
 
     // Deleting the first driver moves the second one and its controls down.

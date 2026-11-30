@@ -623,7 +623,9 @@ of the three games; `Cancel` asks `Really exit game?`; observed). With TCP/IP th
 always-empty session list and a local-only lobby; no socket is used. The car selector, garage,
 Select car, Controls, Options and Quit work in every local-mode session; the
 Fun and split-screen Championship cases are inferred from the Versus and single
-player observations. The last player's Championship Start, and Ok of the Versus and Fun course
+player observations. Their game-menu routes were later observed for two players
+([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md#game-menu-routes-in-split-screen-championship-and-fun-2026-11-30));
+the coverage matrix has not been reclassified. The last player's Championship Start, and Ok of the Versus and Fun course
 selectors, show the unsupported notice. No Versus or Fun race exists. Keyboard input follows the
 [keyboard note](../analysis/evidence/FRONTEND-KEYBOARD.md) (Enter moves a slider
 to its minimum; arrows only move the focus); the sliders add no release sound.

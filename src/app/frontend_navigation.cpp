@@ -155,6 +155,7 @@ void reset_session(FrontendNavigationState& state, std::int32_t money) noexcept 
     // RVA 0x19339 zeroes the course choice of a new game.
     state.selected_fun_track = 0U;
     state.championship_credits = money;
+    state.buy_car_stays_dimmed = false;  // A new game redraws it (observed).
     state.loadout = {};
     state.funds_dialog_open = false;
     state.vehicle_purchase_return = FrontendScreen::championship_menu;
@@ -249,6 +250,7 @@ void take_car(FrontendNavigationState& state, std::int32_t credits) noexcept {
 
 // Picker callback 0x401ea0 wraps its eight rows at either end.
 void step_vehicle(FrontendNavigationState& state, FrontendAction action) noexcept {
+    state.buy_car_stays_dimmed = false;
     state.selected_vehicle = static_cast<std::uint8_t>(
         (state.selected_vehicle +
          (action == FrontendAction::vehicle_previous ? 7U : 1U)) %
@@ -476,9 +478,8 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendEffect::quit_application);
         }
         if (action == FrontendAction::open_single_player) {
-            // The picker opens on the stored pilot (profile byte +0xb).
-            if (state.driver_names.at(state.selected_driver_slot).empty())
-                state.selected_driver_slot = 0U;
+            // The picker opens on the stored pilot (profile byte +0xb), also
+            // when that record is empty; Ok then does nothing (observed).
             state.screen = FrontendScreen::driver_picker;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -956,6 +957,11 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::buy_selected_vehicle) {
+            if (state.vehicle_purchase_return !=
+                    FrontendScreen::course_selector &&
+                state.buy_car_stays_dimmed)
+                return result_for(from, state,
+                                  FrontendTransitionStatus::ignored);
             if (state.vehicle_purchase_return ==
                 FrontendScreen::course_selector) {
                 // Time Trial takes any car without money.
@@ -1266,11 +1272,14 @@ FrontendTransitionResult apply_frontend_action(
                 return result_for(from, state,
                                   FrontendTransitionStatus::transitioned);
             }
+            state.buy_car_stays_dimmed = false;
             take_car(state, total - price);
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
         }
         if (action == FrontendAction::close_championship_car_selector) {
+            state.buy_car_stays_dimmed =
+                state.selected_vehicle == state.loadout.model;
             state.selected_vehicle = state.loadout.model;
             state.screen = FrontendScreen::championship_menu;
             return result_for(from, state,
