@@ -251,27 +251,32 @@ equals it in the false-start run.
 "after" the per-model radius. The 380 pixels are at the starting lamps and
 present without a ghost. Positions matched at the sampled ticks.
 
-### Remaining ghost pixels
+### Wheel posing, corrected
 
-Rechecked on the lap frames at race ticks 420, 480 and 3540 (9, 13 and 11
-pixels besides the lamps), allowing no RGB565 difference.
+The 9, 13 and 11 pixels of the previous build ("after" column) were on the
+ghost's wheels. Cause (**instructions**): `FUN_00416470` builds, per wheel group,
+`Tz(-pivot) Rx(-spin) Tz(+pivot)`, the odd-group mirror, `Rz(steer)` for groups
+1 and 2 and the placement (`0x4164a1..0x416581`), multiplies by the body matrix
+and converts the result to 8.8 (`0x4255d0`: `ftol(m * 256 + 0.5)`); the integer
+ring vertices are never posed. The pivots `+0x2c4`/`+0x2c8` are mesh header
+words 6 and 7. Native posed the ring vertices in floating point, rounded them
+and used the unposed group matrix.
 
-- In the enlarged crops, the 480 pixels lie on or beside the two visible
-  wheels and the 3540 pixels form one patch on the partly hidden rear wheel.
-  The 420 crop was not inspected.
-- Playback in the original passes record bytes 11 and 12 to the renderer
-  unchanged (`0x40e92a..0x40e933`), which scales each by `2*pi/256`
-  (`0x423fe5..0x424017`). Native passes the same angles.
-- A temporary build that offset one byte at playback by +1 or -1 (steer, then
-  spin) lowered none of the three counts; spin offsets raised all of them. So
-  the recorded angles are not the evident cause.
-- **Unverified:** the native wheel pose and rasterization
-  (`pose_native_wheel_assembly`, documented there as a diagnostic
-  approximation of `FUN_00416470`) is the remaining suspect. No original
-  vertex capture was compared, so nothing was changed.
-- **Noted, not changed:** the native player car passes the unquantized wheel
-  spin to the projector, while the original quantizes it to a byte
-  (`0x40bba6..0x40bbc3`). This does not affect the ghost.
+Native now composes the pose into the group matrix. The player car's steering
+and spin are also truncated to bytes as at `0x40bb86..0x40bbc3` (steering was
+rounded and clamped, spin unquantized). Rerun of both scenarios, same method:
+
+| Run, race tick | Differing pixels | Of which at the ghost |
+| --- | --- | --- |
+| lap 420, 480 | 380, 380 (starting lamps) | 0, 0 |
+| lap 3540 | 0 | 0 |
+| false start 30 | 0 | 0 |
+| false start 480, 510, 570 | 380 each (starting lamps) | 0 |
+
+Regression: `vehicle-render-data` (a one-byte spin changes the projection).
+Original wheel vertices were not dumped; the frame equality covers model 2 on
+course 0 at default anti-aliasing and these ticks only. The 380 lamp pixels are
+present without a ghost.
 
 `Start again` (the third attempt shows the same race-tick-480 frame as the
 second) was checked natively. Discard on leaving follows from the track's

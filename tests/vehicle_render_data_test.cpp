@@ -531,6 +531,45 @@ int main() {
                         b->translation.z == 83 && a->vertices[0].z == 0,
                     "race preparation applies -(min(body,0) - reference) to body Z");
     }
+    {
+        // FUN_00416470: steering and spin go into each wheel's 8.8 matrix and
+        // the ring vertices stay unposed, so a one-byte spin (which would not
+        // move a rounded vertex of a small ring) still changes the projection.
+        std::array<float, 16U> main_matrix{};
+        main_matrix[0] = main_matrix[5] = main_matrix[10] = 16.0F;
+        mcr::render::NativeWheelAssembly ring;
+        for (std::size_t group = 0U; group < 4U; ++group)
+            ring.wheels[group] = {{0.0, 0.0, 0.0}, 0.02, 0.01};
+        for (std::size_t i = 0U; i < 64U; ++i)
+            ring.vertices[i] =
+                {{static_cast<double>(i % 2U), static_cast<double>(i % 5U),
+                  static_cast<double>(i % 7U)},
+                 static_cast<std::uint8_t>(i / 16U + 1U)};
+        for (auto& face : ring.faces) {
+            face.wheel_id = 1U;
+            face.corner_count = 3U;
+            face.vertex_indices = {0U, 1U, 2U, 2U};
+        }
+        auto header = race_header;
+        header[6] = header[7] = std::bit_cast<std::uint32_t>(0.02F);
+        auto payload = race_payload;
+        payload.header_words = header;
+        const auto project = [&](double spin) {
+            return mcr::render::project_native_race_vehicle_zero_angle(
+                payload, ring, main_matrix, 0, {}, 0.0, spin);
+        };
+        const auto still = project(0.0);
+        const auto turned = project(0.024543691);
+        const auto* a = std::get_if<mcr::render::NativePickerProjection>(&still);
+        const auto* b = std::get_if<mcr::render::NativePickerProjection>(&turned);
+        bool moved = false;
+        if (a && b)
+            for (std::size_t i = 3U; i < a->vertices.size(); ++i)
+                moved = moved || a->vertices[i].y != b->vertices[i].y ||
+                        a->vertices[i].z_16_16 != b->vertices[i].z_16_16;
+        ok &= check(a && b && moved,
+                    "wheel spin is composed into the 8.8 group matrix");
+    }
     const auto race_vertices_without_third_correction =
         mcr::render::prepare_native_race_body_source_vertices(
             race_payload, 30, false);

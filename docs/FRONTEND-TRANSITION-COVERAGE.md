@@ -53,9 +53,9 @@ Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
 (not that it asserts every field). `scenario` means a script in
 `analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
 model and its expected screens match. The SDL frontend is not run by this
-tool. 64 of 69 scripts replay completely; the rest stop at
+tool. 65 of 71 scripts replay completely; the rest stop at
 their first input the model cannot reproduce.
-24 unit-test calls match no enumerated edge (states the test
+25 unit-test calls match no enumerated edge (states the test
 builds by hand, or inputs with no native control) and are not counted.
 
 ## Totals
@@ -877,7 +877,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | cancel_driver_configuration | origin=first_run | binding_cancel_confirmation | transitioned | observed | 36 | unit, 1 scen. |
 | cancel_driver_configuration | origin=first_run | main_menu | transitioned | observed | 35 | unit, 1 scen. |
 | capture_driver_binding | origin=first_run | (same) | selection_updated | observed | 38 | 2 scen. |
-| confirm_first_run_driver_configuration | origin=first_run | main_menu | transitioned | observed | 37 | unit, 3 scen. |
+| confirm_first_run_driver_configuration | origin=first_run | main_menu | transitioned | observed | 37 | unit, 4 scen. |
 | key_escape | origin=first_run | binding_cancel_confirmation | transitioned | static | 39 | neither |
 | key_escape | origin=first_run | main_menu | transitioned | static | 39 | neither |
 | restore_driver_defaults | origin=first_run | (same) | selection_updated | observed | 267 | neither |
@@ -886,7 +886,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| confirm_first_run_driver_prompt | - | first_run_name_editor | transitioned | observed | 40 | unit, 5 scen. |
+| confirm_first_run_driver_prompt | - | first_run_name_editor | transitioned | observed | 40 | unit, 6 scen. |
 | key_escape | - | (same) | ignored | observed | 266 | neither |
 
 ### first_run_name_editor
@@ -894,7 +894,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | cancel_name_disabled | - | (same) | disabled | observed | 42 | neither |
-| complete_first_run_name | - | first_run_driver_configuration | transitioned | observed | 41 | unit, 5 scen. |
+| complete_first_run_name | - | first_run_driver_configuration | transitioned | observed | 41 | unit, 6 scen. |
 | key_escape | - | (same) | ignored | static | 43 | unit |
 
 ### fun_options
@@ -918,7 +918,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | key_escape | - | (same) | transitioned, quit_application | observed | 7 | unit |
 | open_about | - | about | transitioned | observed | 5 | unit, 2 scen. |
-| open_drivers | - | drivers | transitioned | observed | 3 | unit, 11 scen. |
+| open_drivers | - | drivers | transitioned | observed | 3 | unit, 12 scen. |
 | open_multiplayer | - | multiplayer_entry | transitioned | observed | 2 | unit, 25 scen. |
 | open_options | - | options | transitioned | observed | 4 | unit, 4 scen. |
 | open_single_player | - | driver_picker | transitioned | observed | 1 | unit, 25 scen. |

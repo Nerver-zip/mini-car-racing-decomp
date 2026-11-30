@@ -7735,7 +7735,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A1 B1 in run `20261110T223240Z-89518` records `+0x284/+0x288=0` and `+0x2c4/+0x2c8=0.31f`; the latter fields are captured pivot translations, not angles. Dynamic original values and per-frame matrix parity remain unverified. The captured `+0x244` matrix is from one pose only.",
+     "limitations": "A1 B1 in run `20261110T223240Z-89518` records `+0x284/+0x288=0` and `+0x2c4/+0x2c8=0.31f`; the latter fields are captured pivot translations, not angles. Dynamic original values and per-frame matrix parity remain unverified. The captured `+0x244` matrix is from one pose only. 2026-11-30: spin and steering composed into the wheel matrix remove the ghost wheel pixels in sampled frames ([ghost](../analysis/evidence/FRONTEND-GHOST.md#wheel-posing-corrected)); the pivot is mesh header word 6/7 for vertices (the face gate still uses 0.31).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",
@@ -9269,7 +9269,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for Backspace and both limits",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "ASCII only; numeric-style fields, the character history and other edit boxes are not reconstructed.",
+     "limitations": "Typed text is converted to code page 1252 bytes (observed with Unicode input; a real keyboard layout is unverified). The editor accepts an empty name, which keeps no driver. Numeric-style fields, the character history and other edit boxes are not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [
       "tests/frontend_navigation_test.cpp"
@@ -10803,7 +10803,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for countdown and idle engine level at volume 100",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Distance falloff not implemented.",
+     "limitations": "Distance falloff follows the instructions for the local listener and positional one-shots only; its recorded effect is bounded, not matched (barrier -0.17..-0.26 dB).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Per-record volume: unchanged without coordinates; otherwise linear distance falloff to radius `0x38000` from up to four listeners, then `master/100`.",

@@ -136,6 +136,8 @@ bool save_file_checks() {
     ok &= check(file.bytes()[0x330U + 0x7dU] == std::byte{0xff});
 
     file.select_driver(2U);
+    ok &= check(!file.blank_record(0U));
+    ok &= check(file.blank_record(7U));
     ok &= check(file.delete_driver(0U) && file.driver_count() == 2U);
     ok &= check(file.driver_name(0U) == "B" && file.driver_name(1U) == "C");
     // The pilot byte is not adjusted and now names the vacated record.

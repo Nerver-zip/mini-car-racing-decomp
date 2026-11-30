@@ -355,6 +355,36 @@ bool edit_frontend_driver_name(std::string& name, unsigned char character,
     return false;
 }
 
+// The editor stores one ANSI (code page 1252) byte per typed character; a
+// character outside the code page arrives as '?' (observed). Calls `append`
+// once per UTF-8 character of `text`.
+template <typename Append>
+void for_each_frontend_ansi(std::string_view text, Append&& append) {
+    constexpr std::array<std::uint16_t, 32U> high{
+        0x20ac, 0,      0x201a, 0x0192, 0x201e, 0x2026, 0x2020, 0x2021,
+        0x02c6, 0x2030, 0x0160, 0x2039, 0x0152, 0,      0x017d, 0,
+        0,      0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+        0x02dc, 0x2122, 0x0161, 0x203a, 0x0153, 0,      0x017e, 0x0178};
+    for (std::size_t i = 0U; i < text.size();) {
+        const auto lead = static_cast<unsigned char>(text[i++]);
+        std::uint32_t code = lead;
+        const int more = lead >= 0xf0U ? 3 : lead >= 0xe0U ? 2
+                         : lead >= 0xc0U ? 1 : 0;
+        if (more > 0) code = lead & (0x3fU >> more);
+        for (int n = 0; n < more && i < text.size(); ++n)
+            code = (code << 6U) | (static_cast<unsigned char>(text[i++]) & 0x3fU);
+        unsigned char byte = '?';
+        if ((code >= 0x20U && code < 0x7fU) || (code >= 0xa0U && code <= 0xffU))
+            byte = static_cast<unsigned char>(code);
+        else if (code < 0x20U || code == 0x7fU)
+            continue;
+        else
+            for (std::size_t n = 0U; n < high.size(); ++n)
+                if (high[n] == code) byte = static_cast<unsigned char>(0x80U + n);
+        append(byte);
+    }
+}
+
 // Frontend binding order: up, left, right, down, Space, left Alt, left Ctrl,
 // left Shift, Caps Lock (SDL scancodes).
 inline constexpr std::array<std::uint16_t, 9U> default_driver_bindings{
@@ -509,6 +539,8 @@ struct FrontendNavigationState {
         default_driver_binding_sets()};
     std::uint8_t binding_capture_index{0xffU};
     bool pending_new_driver{};
+    // A driver confirmed with an empty name: the first unused record is zeroed.
+    bool blank_driver_record{};
     // The first-run prompt reached from startup, before the Drivers list is
     // filled; `OK` ends it.
     bool startup_driver_prompt{};

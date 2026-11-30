@@ -1,0 +1,168 @@
+{
+ "reference_language": "english",
+ "initial_profile": "missing profile file; written inside the run directory",
+ "profile": "AsphaltDuell.ini",
+ "startup": "skip intro with Escape",
+ "cleanup": "terminate native process and private Xvfb session",
+ "env": {
+  "MCR_QA_RACE_BOX_LOG": "1",
+  "MCR_FRONTEND_PREVIEW_PHASE": "52"
+ },
+ "name": "frontend-profile-empty-name",
+ "description": "FE-02: an empty driver name opens an n/a configuration and keeps no driver",
+ "expected_final_state": "drivers",
+ "expected_sound_events": "not asserted",
+ "expected_drivers": [
+  "Player"
+ ],
+ "steps": [
+  {
+   "action": "key",
+   "key": "Escape",
+   "expect": "first_run_driver_prompt",
+   "capture": "prompt"
+  },
+  {
+   "action": "click",
+   "x": 320,
+   "y": 292,
+   "expect": "first_run_name_editor",
+   "capture": "editor"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "first_run_name_editor",
+   "capture": "erase"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "first_run_name_editor",
+   "capture": "erase"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "first_run_name_editor",
+   "capture": "erase"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "first_run_name_editor",
+   "capture": "erase"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "first_run_name_editor",
+   "capture": "erase"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "first_run_name_editor",
+   "capture": "erase"
+  },
+  {
+   "action": "click",
+   "x": 80,
+   "y": 412,
+   "expect": "first_run_driver_configuration",
+   "capture": "empty_config"
+  },
+  {
+   "action": "click",
+   "x": 95,
+   "y": 408,
+   "expect": "first_run_driver_prompt",
+   "capture": "prompt_again"
+  },
+  {
+   "action": "click",
+   "x": 320,
+   "y": 292,
+   "expect": "first_run_name_editor",
+   "capture": "editor_again"
+  },
+  {
+   "action": "click",
+   "x": 80,
+   "y": 412,
+   "expect": "first_run_driver_configuration",
+   "capture": "config_player"
+  },
+  {
+   "action": "click",
+   "x": 95,
+   "y": 408,
+   "expect": "main_menu",
+   "capture": "main"
+  },
+  {
+   "action": "click",
+   "x": 80,
+   "y": 198,
+   "expect": "drivers",
+   "capture": "drivers"
+  },
+  {
+   "action": "click",
+   "x": 80,
+   "y": 313,
+   "expect": "driver_name_editor",
+   "capture": "new_editor"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "driver_name_editor",
+   "capture": "erase2"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "driver_name_editor",
+   "capture": "erase2"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "driver_name_editor",
+   "capture": "erase2"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "driver_name_editor",
+   "capture": "erase2"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "driver_name_editor",
+   "capture": "erase2"
+  },
+  {
+   "action": "key",
+   "key": "BackSpace",
+   "expect": "driver_name_editor",
+   "capture": "erase2"
+  },
+  {
+   "action": "click",
+   "x": 80,
+   "y": 412,
+   "expect": "driver_configuration",
+   "capture": "empty_config2"
+  },
+  {
+   "action": "click",
+   "x": 95,
+   "y": 408,
+   "expect": "drivers",
+   "capture": "drivers_after"
+  }
+ ]
+}

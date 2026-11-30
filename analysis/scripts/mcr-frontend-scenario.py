@@ -92,7 +92,7 @@ def seeded_profile(seed):
     bindings = (0xcd, 0xc8, 0xcb, 0xd0, 0x1d, 0x2a, 0x3a, 0x39, 0x38)
     for index, (name, emblem) in enumerate(seed["drivers"]):
         start = 0x330 + index * 0x2e4
-        data[start:start + 0x11] = name.encode("ascii").ljust(0x11, b"\0")
+        data[start:start + 0x11] = name.encode("cp1252", "surrogateescape").ljust(0x11, b"\0")
         for slot, code in enumerate(bindings):
             at = start + 0x11 + slot * 12
             data[at:at + 12] = b"".join(

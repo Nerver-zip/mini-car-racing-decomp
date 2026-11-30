@@ -2270,14 +2270,11 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                         state.screen == FrontendScreen::first_run_name_editor) &&
                        focused == 0) {
                 // Control 0 of both name editors is the field.
-                for (const unsigned char character :
-                     std::string_view(event.text.text)) {
-                    // Only ASCII: SDL delivers UTF-8, the original one ANSI byte.
-                    if (character >= 32U && character <= 126U) {
+                for_each_frontend_ansi(
+                    event.text.text, [&](unsigned char character) {
                         (void)edit_frontend_driver_name(
                             state.edited_driver_name, character, name_width);
-                    }
-                }
+                    });
                 redraw = true;
             } else if (event.type == SDL_EVENT_KEY_DOWN) {
                 // Repeats count: the dialog does not test the repeat bit.

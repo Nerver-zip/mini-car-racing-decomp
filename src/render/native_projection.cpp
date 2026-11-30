@@ -133,34 +133,6 @@ namespace {
     return projection;
 }
 
-[[nodiscard]] std::array<std::int32_t, 12> wheel_group_coefficients_8_8(
-    std::span<const float, 16U> main_matrix, std::uint16_t group_id,
-    float track_width, float front_y_offset, float rear_y_offset,
-    float vertical_offset) noexcept {
-    const bool odd_group = (group_id & 1U) != 0U;
-    const auto side = odd_group ? -0.5F : 0.5F;
-    const std::array<float, 16U> group_matrix{{
-        odd_group ? -1.0F : 1.0F, 0.0F, 0.0F, track_width * side,
-        0.0F, 1.0F, 0.0F, group_id < 3U ? front_y_offset : rear_y_offset,
-        0.0F, 0.0F, 1.0F, vertical_offset,
-        0.0F, 0.0F, 0.0F, 1.0F,
-    }};
-
-    std::array<float, 16U> composed{};
-    for (std::size_t row = 0U; row < 4U; ++row) {
-        for (std::size_t column = 0U; column < 4U; ++column) {
-            double value = 0.0;
-            for (std::size_t inner = 0U; inner < 4U; ++inner) {
-                value += static_cast<double>(main_matrix[row * 4U + inner]) *
-                         group_matrix[inner * 4U + column];
-            }
-            composed[row * 4U + column] = static_cast<float>(value);
-        }
-    }
-    return native_projection_matrix_coefficients_8_8(
-        std::span<const float, 12U>{composed.data(), 12U});
-}
-
 [[nodiscard]] std::array<float, 16U> multiply_row_major_4x4(
     std::span<const float, 16U> left,
     std::span<const float, 16U> right) noexcept {
@@ -291,6 +263,57 @@ extract_ring_local_wheel_vertex(const NativeWheelAssembly& wheels,
             0.0F, 1.0F, 0.0F, 0.0F,
             0.0F, 0.0F, 1.0F, 0.0F,
             0.0F, 0.0F, 0.0F, 1.0F};
+}
+
+[[nodiscard]] std::array<std::int32_t, 12> wheel_group_coefficients_8_8(
+    std::span<const float, 16U> main_matrix, std::uint16_t group_id,
+    float track_width, float front_y_offset, float rear_y_offset,
+    float vertical_offset, float spin_pivot_z, double steering_radians,
+    double wheel_spin_radians) noexcept {
+    const bool odd_group = (group_id & 1U) != 0U;
+    const auto side = odd_group ? -0.5F : 0.5F;
+    const std::array<float, 16U> group_matrix{{
+        odd_group ? -1.0F : 1.0F, 0.0F, 0.0F, track_width * side,
+        0.0F, 1.0F, 0.0F, group_id < 3U ? front_y_offset : rear_y_offset,
+        0.0F, 0.0F, 1.0F, vertical_offset,
+        0.0F, 0.0F, 0.0F, 1.0F,
+    }};
+    // FUN_00416470 (0x4164a1..0x416581) composes Tz(-pivot), Rx(-spin),
+    // Tz(+pivot), the odd-group mirror and, for groups 1/2, Rz(steering) into
+    // the group matrix before the 8.8 conversion (0x4255d0). The ring vertices
+    // themselves are never posed.
+    std::array<float, 16U> wheel_pose = group_matrix;
+    if (steering_radians != 0.0 || wheel_spin_radians != 0.0) {
+        wheel_pose = translation_z(-spin_pivot_z);
+        wheel_pose = multiply_row_major_4x4(
+            rotation_x(static_cast<float>(-wheel_spin_radians)), wheel_pose);
+        wheel_pose = multiply_row_major_4x4(
+            translation_z(spin_pivot_z), wheel_pose);
+        if (odd_group) {
+            wheel_pose = multiply_row_major_4x4(scale_x(-1.0F), wheel_pose);
+        }
+        if (group_id < 3U) {
+            wheel_pose = multiply_row_major_4x4(
+                rotation_z(static_cast<float>(steering_radians)), wheel_pose);
+        }
+        wheel_pose[3] += group_matrix[3];
+        wheel_pose[7] += group_matrix[7];
+        wheel_pose[11] += group_matrix[11];
+    }
+
+    std::array<float, 16U> composed{};
+    for (std::size_t row = 0U; row < 4U; ++row) {
+        for (std::size_t column = 0U; column < 4U; ++column) {
+            double value = 0.0;
+            for (std::size_t inner = 0U; inner < 4U; ++inner) {
+                value += static_cast<double>(main_matrix[row * 4U + inner]) *
+                         wheel_pose[inner * 4U + column];
+            }
+            composed[row * 4U + column] = static_cast<float>(value);
+        }
+    }
+    return native_projection_matrix_coefficients_8_8(
+        std::span<const float, 12U>{composed.data(), 12U});
 }
 
 [[nodiscard]] std::array<std::int32_t, 12U> face_group_orientation_8_8(
@@ -672,7 +695,9 @@ namespace {
     for (std::uint16_t group_id = 1U; group_id <= 4U; ++group_id) {
         group_coefficients[group_id] = wheel_group_coefficients_8_8(
             row_major_main_matrix, group_id, header_track_width,
-            adjusted_front_y, adjusted_rear_y, header_vertical_offset);
+            adjusted_front_y, adjusted_rear_y, header_vertical_offset,
+            std::bit_cast<float>(payload.header_words[group_id < 3U ? 6U : 7U]),
+            steering_radians, wheel_spin_radians);
     }
 
     std::vector<std::array<std::int32_t, 3U>> transformed;
@@ -850,46 +875,10 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
             native_face_orientation_matrix.first<16U>(), pose_matrix);
         posed_face_orientation_view = posed_face_orientation_matrix;
     }
-    auto posed_wheels = (steering_radians == 0.0 && wheel_spin_radians == 0.0)
-        ? zero_angle_wheels
-        : pose_native_wheel_assembly(
-              zero_angle_wheels, steering_radians, wheel_spin_radians);
-    // The active-race projection consumes integer source tuples. Match the
-    // native viewer conversion (`trunc(value+0.5)`) after applying the wheel
-    // pose so the shared projector receives integral local coordinates.
-    if (steering_radians != 0.0 || wheel_spin_radians != 0.0) {
-        for (auto& vertex : posed_wheels.vertices) {
-            if (vertex.wheel_id < 1U || vertex.wheel_id > 4U) {
-            return NativePickerProjectionError::invalid_wheel_geometry;
-        }
-            const auto& wheel = posed_wheels.wheels[vertex.wheel_id - 1U];
-            const auto side_sign = (vertex.wheel_id & 1U) != 0U ? -1.0 : 1.0;
-            const std::array<double, 3U> local{
-                (vertex.position[0] - wheel.center[0]) * side_sign,
-                vertex.position[1] - wheel.center[1],
-                vertex.position[2] - wheel.center[2],
-            };
-            std::array<double, 3U> rounded{};
-            for (std::size_t axis = 0U; axis < local.size(); ++axis) {
-                const auto integer = std::trunc(local[axis] + 0.5);
-                if (!std::isfinite(integer) ||
-                    integer < std::numeric_limits<std::int32_t>::min() ||
-                    integer > std::numeric_limits<std::int32_t>::max()) {
-                    return NativePickerProjectionError::unsupported_wheel_pose;
-                }
-                rounded[axis] = integer;
-            }
-            vertex.position = {
-                wheel.center[0] + rounded[0] * side_sign,
-                wheel.center[1] + rounded[1],
-                wheel.center[2] + rounded[2],
-            };
-        }
-    }
     return project_native_race_vehicle_zero_angle(
-        payload, posed_wheels, posed_main_matrix, z_alignment_reference,
+        payload, zero_angle_wheels, posed_main_matrix, z_alignment_reference,
         posed_face_orientation_view, steering_radians, wheel_spin_radians,
-        &zero_angle_wheels, light, true, vertical_samples);
+        nullptr, light, true, vertical_samples);
 }
 
 bool apply_native_main_viewport_mode1(

@@ -1,0 +1,40 @@
+{
+ "name": "frontend-profile-ansi-name",
+ "reference_language": "english",
+ "initial_profile": "synthetic: one driver with the code page 1252 name the original stored",
+ "description": "FE-02: a non-ASCII stored name is shown and kept byte for byte",
+ "profile": "AsphaltDuell.ini",
+ "seed_profile": {
+  "drivers": [
+   [
+    "\u00e9\u00df\u00fc\u00c7\u20ac\u00ff?",
+    255
+   ]
+  ],
+  "players": [
+   0
+  ]
+ },
+ "startup": "skip intro with Escape",
+ "expected_final_state": "drivers",
+ "expected_sound_events": "not asserted",
+ "expected_drivers": [
+  "\u00e9\u00df\u00fc\u00c7\u0080\u00ff?"
+ ],
+ "cleanup": "terminate native process and private Xvfb session",
+ "steps": [
+  {
+   "action": "key",
+   "key": "Escape",
+   "expect": "main_menu",
+   "capture": "main"
+  },
+  {
+   "action": "click",
+   "x": 80,
+   "y": 198,
+   "expect": "drivers",
+   "capture": "drivers"
+  }
+ ]
+}

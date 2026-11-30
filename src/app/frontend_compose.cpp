@@ -264,7 +264,7 @@ void compose_controls(Canvas& canvas, const FrontendComposeAssets& assets,
     // All are static-class controls, which a sliding panel leaves out.
     if (assets.panel_arriving) return;
     // A new driver is not in the list yet; the title names the typed text.
-    const auto name = state.pending_new_driver && !state.edited_driver_name.empty()
+    const auto name = state.pending_new_driver
                           ? std::string_view(state.edited_driver_name)
                           : driver_name(state);
     plate_label(canvas, font, "Configuration for " + std::string(name),
@@ -946,6 +946,8 @@ void compose_new_league(Canvas& canvas, const FrontendComposeAssets& assets,
 // shows "???" for a code without an entry. Observed on screen: the nine
 // default keys and some letters; the other names are static.
 std::string frontend_binding_key_name(std::uint16_t scancode) {
+    // A driver confirmed without a name has no bindings (observed).
+    if (scancode == 0U) return "n/a";
     static constexpr std::pair<std::uint8_t, std::string_view> names[] = {
         {0x02, "1"}, {0x03, "2"}, {0x04, "3"}, {0x05, "4"}, {0x06, "5"},
         {0x07, "6"}, {0x08, "7"}, {0x09, "8"}, {0x0a, "9"}, {0x0b, "0"},

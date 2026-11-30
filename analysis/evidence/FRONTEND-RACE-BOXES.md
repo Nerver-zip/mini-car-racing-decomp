@@ -102,6 +102,13 @@ digit and the timer; 2224: 22) came from `decode_hud_sprite` dropping the last
 row. A DAT 218 pixel of the original, RGB565 `(18, 41, 23)`, is exactly that
 row's half coverage over the native background `(6, 20, 15)`.
 
+Rechecked 2026-11-30 after the wheel and audio changes: the totals are
+unchanged (431, 623). At tick 425 the original and native marker sprites have
+the same 21 shades, native displaced one pixel right and one up; the offset at
+tick 2224 was not read. The position comes from the fitted
+`course_minimap_position`; the original's marker placement was not recovered.
+Skid-mark edges were not investigated.
+
 The held `Cancel race` button art differs from the original only inside the
 pointer. Before the first fix the totals were 835 and 669.
 

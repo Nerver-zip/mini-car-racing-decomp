@@ -36,11 +36,14 @@ FrontendTransitionResult result_for(
 // the defaults.
 const std::array<std::uint16_t, 9U>& opening_bindings(
     const FrontendNavigationState& state) noexcept {
-    return state.pending_new_driver
-               ? default_driver_bindings
-               : state.driver_binding_sets[std::min<std::size_t>(
-                     frontend_active_driver_slot(state),
-                     state.driver_binding_sets.size() - 1U)];
+    // A driver without a name has no record to load: all "n/a" (observed).
+    static constexpr std::array<std::uint16_t, 9U> unbound{};
+    if (state.pending_new_driver)
+        return state.edited_driver_name.empty() ? unbound
+                                                : default_driver_bindings;
+    return state.driver_binding_sets[std::min<std::size_t>(
+        frontend_active_driver_slot(state),
+        state.driver_binding_sets.size() - 1U)];
 }
 
 bool bindings_changed(const FrontendNavigationState& state) noexcept {
@@ -1353,15 +1356,8 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::driver_name_editor:
         if (action == FrontendAction::save_driver_name) {
-            if (state.pending_new_driver && state.edited_driver_name.empty()) {
-                return result_for(from, state,
-                                  FrontendTransitionStatus::ignored);
-            }
             state.configuration_return = FrontendScreen::drivers;
-            state.driver_bindings =
-                state.pending_new_driver
-                    ? default_driver_bindings
-                    : state.driver_binding_sets.at(state.drivers_row);
+            state.driver_bindings = opening_bindings(state);
             state.screen = FrontendScreen::driver_configuration;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -1390,13 +1386,15 @@ FrontendTransitionResult apply_frontend_action(
         }
         if (action == FrontendAction::confirm_driver_configuration ||
             action == FrontendAction::cancel_driver_configuration) {
-            if (state.pending_new_driver) {
+            if (state.pending_new_driver && state.edited_driver_name.empty()) {
+                // The record is written but stays unused (observed).
+                state.blank_driver_record = true;
+                state.pending_new_driver = false;
+            } else if (state.pending_new_driver) {
                 const auto empty = std::find(state.driver_names.begin(),
                                              state.driver_names.end(), "");
                 if (empty != state.driver_names.end()) {
-                    *empty = state.edited_driver_name.empty()
-                                 ? std::string{"Player"}
-                                 : state.edited_driver_name;
+                    *empty = state.edited_driver_name;
                     state.selected_driver_slot = static_cast<std::uint8_t>(
                         std::distance(state.driver_names.begin(), empty));
                     state.driver_emblems[state.selected_driver_slot] = 0xffU;
@@ -1498,6 +1496,7 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::first_run_name_editor:
         if (action == FrontendAction::complete_first_run_name) {
+            state.driver_bindings = opening_bindings(state);
             state.screen = FrontendScreen::first_run_driver_configuration;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -1521,12 +1520,21 @@ FrontendTransitionResult apply_frontend_action(
         // An unchanged Cancel leaves like Ok and keeps the driver (observed).
         if (action == FrontendAction::confirm_first_run_driver_configuration ||
             action == FrontendAction::cancel_driver_configuration) {
+            if (state.edited_driver_name.empty()) {
+                // No driver exists, so the first-driver box returns over the
+                // Drivers list (observed).
+                state.blank_driver_record = true;
+                state.startup_driver_prompt = false;
+                state.edited_driver_name = "Player";
+                state.driver_bindings = default_driver_bindings;
+                state.screen = FrontendScreen::first_run_driver_prompt;
+                return result_for(from, state,
+                                  FrontendTransitionStatus::transitioned);
+            }
             const auto empty = std::find(state.driver_names.begin(),
                                          state.driver_names.end(), "");
             if (empty != state.driver_names.end()) {
-                *empty = state.edited_driver_name.empty()
-                             ? std::string{"Player"}
-                             : state.edited_driver_name;
+                *empty = state.edited_driver_name;
                 state.selected_driver_slot = static_cast<std::uint8_t>(
                     std::distance(state.driver_names.begin(), empty));
                 state.driver_binding_sets[state.selected_driver_slot] =

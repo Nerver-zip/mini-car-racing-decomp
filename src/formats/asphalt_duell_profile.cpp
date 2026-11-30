@@ -294,6 +294,15 @@ bool AsphaltDuellSaveFile::rename_driver(std::size_t slot,
     return true;
 }
 
+bool AsphaltDuellSaveFile::blank_record(std::size_t slot) noexcept {
+    if (slot < driver_count() || slot >= asphalt_duell_profile_record_count)
+        return false;
+    const auto record = std::span<std::byte>{bytes_}.subspan(
+        record_start(slot), asphalt_duell_profile_record_size);
+    std::fill(record.begin(), record.end(), std::byte{0});
+    return true;
+}
+
 bool AsphaltDuellSaveFile::delete_driver(std::size_t slot) noexcept {
     const auto count = driver_count();
     if (slot >= count) return false;

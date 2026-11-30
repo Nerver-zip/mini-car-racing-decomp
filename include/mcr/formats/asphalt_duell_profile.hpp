@@ -187,6 +187,8 @@ public:
     // Keeping the pilot selection on the same driver is a native choice; the
     // original's behaviour for the selection byte is unverified.
     bool delete_driver(std::size_t slot) noexcept;
+    // Zeroes an unused record, as confirming an empty name does.
+    bool blank_record(std::size_t slot) noexcept;
 
     [[nodiscard]] std::optional<AsphaltDuellBindings> bindings(
         std::size_t slot) const noexcept;

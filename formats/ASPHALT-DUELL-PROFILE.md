@@ -34,11 +34,11 @@ ignored local prefix profile
 | --- | --- | --- |
 | `0x0000` | `4` | Anti-aliasing radio group `0..2` (Options dialog `0xdb`, `0x436b60`/`0x436c20`); default `1`. |
 | `0x0004` | `4` | Alpha-shadow checkbox: checked when the value is not `1`; default `1`. |
-| `0x0008` | `1` | Default `1`; meaning **unverified**. |
+| `0x0008` | `1` | Default `1`. **Static**: read at `0x43ca3a`, `0x43ccbf`, `0x43d046`, where a nonzero value zeroes a destination row before drawing; no UI writer was found; purpose **unverified**. Native preserves it. |
 | `0x0009` | `1` | Language byte, overwritten from the `/s:` launch argument (`0x44ff96..0x44ffc4`). |
 | `0x000a` | `1` | Sound volume `0..100` (`0x436cc6`); default `100`. |
 | `0x000b` | `4` | Four signed driver slots, `-1` for none: local players 1..4 of Multiplayer, the first also the single-player pilot (**observed**; written at VA `0x430b6c..0x430bae` and `0x4429a7`, [local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)). Deleting a driver does not adjust them in `0x40200` (**static**). |
-| `0x000f` | `1` | **Unverified**. |
+| `0x000f` | `1` | Not written by the default builder and no access was found (a search of the instructions after calls to the buffer getter, not proof); `0` in observed files; **inferred** padding. Native preserves it. |
 | `0x0010` | `0x280` | Forty 16-byte record-holder names, one per course ID (only 35 courses exist). |
 | `0x0290` | `0xa0` | Forty signed tick entries; course `N` is entry `160 + N` of the 200-dword table at `0x10`. Default `-1`. |
 | `0x0330` | `0x1720` | Eight `0x2e4`-byte driver records. |
@@ -236,8 +236,8 @@ completed a Time Trial setup.
   been verified against the original's control dispatch.
 - The name editor keeps at most 16 characters, and only while the name is
   narrower than 120 pixels in the system font
-  ([investigation](../analysis/evidence/FRONTEND-INVESTIGATION.md)); empty and
-  non-ASCII names were not exercised.
+  ([investigation](../analysis/evidence/FRONTEND-INVESTIGATION.md)); names are
+  code page 1252 bytes ([below](#empty-and-non-ascii-names)).
 - Only one populated course entry (A1) exists as captured asset evidence; the
   course-to-entry formula is derived from the pinned instructions.
 
@@ -258,4 +258,36 @@ pointer. This replaces the "unverified" fallback above.
 binding capture are ignored and the next letter binds. Native ignores `F1`..`F12`
 (the other eight are inferred; scenario `frontend-binding-function-key`).
 
-Not established: empty and non-ASCII names; header bytes `+0x8`/`+0xf`.
+## Empty and non-ASCII names
+
+**Static**: the name editor's `OK` (`0x4404e0`) saves the record without
+testing the name (`0x440350`); `WM_CHAR` (`0x4290c0`) accepts bytes
+`0x20..0xFF`.
+
+**Observed** 2026-11-30 (run `20261130T051143Z-1052649`, same pinned EXE/DAT,
+headless, no profile at start; the prefix profile was restored):
+
+| Action | Original |
+| --- | --- |
+| First run, empty name, `Done!` | Configuration titled `Configuration for ` with all nine bindings `n/a`. |
+| `Ok` there | Drivers list, all empty, under `Please create your first driver!`; `Ok` reopens the editor with `Player`. The record is all zero (`+0x7d` too); the four player slots stay `-1`. |
+| `New Driver` with one driver, empty name, `Done!`, `Ok` | Same `n/a` configuration; back on Drivers with one driver; the second record is all zero. |
+| Characters U+00E9, U+00DF, U+00FC, U+00C7, U+20AC, U+00FF, U+4E2D (Unicode `SendInput`) | Stored `e9 df fc c7 80 ff 3f` and shown in the editor, title and list (the byte `0x80` shows as a blank). |
+
+Native: an empty name opens the `n/a` configuration, keeps no driver and zeroes
+the first unused record; typed UTF-8 is converted to code page 1252 with `?`
+for other characters; the title no longer falls back to another driver. Tests:
+profile and navigation tests; scenarios `frontend-profile-empty-name` and
+`frontend-profile-ansi-name`.
+
+Compared at 8 levels of luminance: the two `n/a` configurations differ in 187
+and 160 pixels (pointer), the stored non-ASCII name list in 180 (pointer; the
+glyph rows are identical). The first-driver box after the empty first run
+differs in 2,594 pixels inside `(7,405)-(165,431)`: the original keeps the
+pointer and hover art on the `Done!` button behind the box; native draws
+neither. The final Drivers frame was not compared (the native scenario stores a
+different first driver).
+
+Not established: `Cancel` and `Default` on the `n/a` configuration (native
+treats an unchanged `Cancel` as `Ok`, **inferred**); typing non-ASCII through a
+real keyboard layout on either side.

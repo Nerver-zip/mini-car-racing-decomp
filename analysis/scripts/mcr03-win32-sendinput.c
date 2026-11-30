@@ -173,8 +173,24 @@ static int run_drive_sequence(void)
     return failed;
 }
 
+/* "U00E9": one character delivered as WM_CHAR (name editor input). */
+static int send_character(const char *name)
+{
+    INPUT input[2];
+    memset(input, 0, sizeof(input));
+    input[0].type = input[1].type = INPUT_KEYBOARD;
+    input[0].ki.wScan = input[1].ki.wScan = (WORD)strtoul(name + 1, NULL, 16);
+    input[0].ki.dwFlags = KEYEVENTF_UNICODE;
+    input[1].ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+    UINT sent = SendInput(2, input, sizeof(input[0]));
+    write_result("SendInput %s unicode count=%u\n", name, sent);
+    return sent == 2 ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 3 && argv[1][0] == 'U' && strlen(argv[1]) == 5)
+        return send_character(argv[1]);
     WORD virtual_key = 0;
     int extended = 0;
     /* "ShiftTab" holds Shift around Tab. */

@@ -2141,6 +2141,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
         if (!sound_log) std::cerr << "could not open audio event log\n";
         else sound_log << "tick,id,resource\n";
     }
+    // Positional one-shots keep their source and fade with the car's distance.
+    struct PositionalVoice {
+        float x{}, y{};
+        unsigned level{};
+        bool active{};
+    };
+    std::array<PositionalVoice, audio::AudioMixer::voice_count> placed{};
+    std::array<float, 2U> listener{};
     // `level` overrides the queued volume byte (the barrier sound only).
     const auto play_sound = [&](audio::SoundId id, std::uint64_t tick,
                                 std::optional<unsigned> level = std::nullopt) {
@@ -2158,7 +2166,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 parameters.gain = audio::original_race_voice_gain(
                     level.value_or(audio::original_queued_level(options.master_volume)),
                     options.master_volume, positional);
-                (void)sound_backend->play(*sound_clips[i], parameters);
+                const int slot = sound_backend->play(*sound_clips[i], parameters);
+                if (slot >= 0)
+                    placed[static_cast<std::size_t>(slot)] = {
+                        listener[0], listener[1],
+                        level.value_or(audio::original_queued_level(
+                            options.master_volume)),
+                        positional};
             }
         }
     };
@@ -2202,8 +2216,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             audio::AudioMixer::Parameters p;
             p.gain = gain[i]; p.pitch = pitch[i]; p.priority = 1; p.loop = true;
             if (loop_slots[i] >= 0 && !sound_backend->update(loop_slots[i], p)) loop_slots[i] = -1;
-            if (loop_slots[i] < 0 && sound_clips[clip_indices[i]])
+            if (loop_slots[i] < 0 && sound_clips[clip_indices[i]]) {
                 loop_slots[i] = sound_backend->play(*sound_clips[clip_indices[i]], p);
+                if (loop_slots[i] >= 0)
+                    placed[static_cast<std::size_t>(loop_slots[i])] = {};
+            }
         }
     };
     renderer.set_race_smoke_noise_table(smoke_noise_table);
@@ -3998,10 +4015,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             // of 2.0 / 1.3 (~1.538x) for visual front wheel steering during drift/turn.
             constexpr float kPi = 3.14159265358979323846F;
             constexpr float kSlideYawMultiplier = 1.3F;
-            const auto byte_steer = static_cast<std::int8_t>(std::clamp(
-                std::lround((static_cast<double>(active_state.visual_steer_angle) /
-                             (static_cast<double>(kSlideYawMultiplier) * static_cast<double>(kPi))) * 256.0),
-                -128L, 127L));
+            // Both bytes are truncations (0x40bb86..0x40bbc3, factor
+            // 255.9999) of which only the low byte is kept.
+            const auto angle_byte = [](double value, double half_turn) {
+                return static_cast<std::uint8_t>(static_cast<std::int64_t>(
+                    value / half_turn / static_cast<double>(kPi) *
+                    static_cast<double>(255.99989F)));
+            };
+            const auto byte_steer = angle_byte(
+                static_cast<double>(active_state.visual_steer_angle),
+                static_cast<double>(kSlideYawMultiplier));
+            const double visual_wheel_spin =
+                static_cast<double>(angle_byte(
+                    static_cast<double>(active_state.wheel_spin), 2.0)) *
+                (2.0 * static_cast<double>(kPi) / 256.0);
             const double visual_wheel_steer =
                 static_cast<double>(byte_steer) * (2.0 * static_cast<double>(kPi) / 256.0);
             // FUN_0040b9c0 (0x40b9d2..0x40bad9, 0x40bb5d..0x40bb82): body roll
@@ -4016,7 +4043,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 captured_a1_main_matrix(),
                 vehicle.prepared_race_body_source->z_alignment_reference,
                 visual_heading, visual_wheel_steer,
-                static_cast<double>(active_state.wheel_spin),
+                visual_wheel_spin,
                 captured_a1_face_orientation_matrix(), captured_a1_light,
                 active_state.pitch, visual_roll, sample_rows);
             const auto* pose =
@@ -4417,6 +4444,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 loop_controls.reset();
                 loop_slots = {-1, -1};
                 if (sound_backend) sound_backend->clear();
+                placed = {};
                 collision_sparks.clear();
                 if (ghost_track) ghost_track->begin_race();
                 ghost_race_steps = 0U;
@@ -4426,6 +4454,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 [&](const simulation::OriginalVehicleState& state,
                     simulation::SkidMarkPool& marks) {
                     last_stepped_state = state;
+                    listener = {static_cast<float>(state.pos_x),
+                                static_cast<float>(state.pos_y)};
+                    for (std::size_t slot = 0U; slot < placed.size(); ++slot) {
+                        auto& voice = placed[slot];
+                        if (!voice.active || !sound_backend) continue;
+                        audio::AudioMixer::Parameters p;
+                        p.gain = audio::original_race_voice_gain(
+                            audio::original_attenuated_level(
+                                voice.level, listener[0], listener[1],
+                                voice.x, voice.y),
+                            options.master_volume, true);
+                        voice.active =
+                            sound_backend->update(static_cast<int>(slot), p);
+                    }
                     // The race tick counts every step since the race load,
                     // countdown included (`[+0x16d4]`).
                     if (ghost_track) {

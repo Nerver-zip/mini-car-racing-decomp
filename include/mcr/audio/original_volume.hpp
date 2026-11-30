@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace mcr::audio {
 // FUN_004429e0 (RVA 0x429e0) of the pinned executable fills table[1..255] with
@@ -42,6 +43,30 @@ namespace mcr::audio {
     master = std::min(master, 100U);
     if (positional) level = level * master / 100U;
     return original_table_gain(level * master / 100U);
+}
+
+// Distance fading of a positional voice (0x4440d0). Both points pass through
+// 0x444690/0x4446f0 (turned by -pi/4, the second axis scaled by 0.6, 16.16);
+// the level falls linearly to zero at 0x38000. The listener is the local
+// driver. The master factor is applied by original_race_voice_gain.
+[[nodiscard]] inline unsigned original_attenuated_level(
+    unsigned level, float listener_x, float listener_y, float source_x,
+    float source_y) noexcept {
+    constexpr double half_root = 0.70710676908493042;
+    const auto project = [](float x, float y, double& u, double& v) {
+        u = std::trunc((x * half_root - y * half_root + 30.0) * 65536.0);
+        v = std::trunc((-x * half_root - y * half_root + 30.0) * 65536.0 *
+                       static_cast<double>(0.6F));
+    };
+    double lu{}, lv{}, su{}, sv{};
+    project(listener_x, listener_y, lu, lv);
+    project(source_x, source_y, su, sv);
+    constexpr unsigned radius = 0x38000U;
+    const double distance = std::trunc(std::hypot(lu - su, lv - sv));
+    if (!(distance <= radius)) return 0U;
+    return static_cast<unsigned>(
+        (radius - static_cast<unsigned>(distance)) *
+        static_cast<std::uint64_t>(std::min(level, 255U)) / radius);
 }
 
 // Volume byte stored by a queued one-shot (0x443ea5..0x443ecc).

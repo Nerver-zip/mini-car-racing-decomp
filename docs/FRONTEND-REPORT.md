@@ -17,13 +17,14 @@ with the owner's reduced scope ([verdict](#verdict-on-goal-section-13)). The
 native frontend covers the intro, main menu, drivers, options, local Single
 Player and Multiplayer setup, car and course selection, garage, game menu and
 Time Trial with pause, finish and ghost. Compared screens mostly differ from
-the original only inside the mouse pointer. Four rows of the
+the original only inside the mouse pointer. Two rows of the
 [gap register](FRONTEND-GAPS.md) are unfinished. Only Time Trial launches
 racing, as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is `1e5d9a4`.
+  one; the code described here is `56fc482` plus the third
+  closing pass; the draft PR images predate that pass.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
 - Reference: executable SHA-256
@@ -53,6 +54,9 @@ racing, as required.
   recessed, `Buy`/`Sell` lost their invented pressed art, the name editor
   travels as the original does, the game menu keeps its focus after `No`, and a
   dimmed `Buy car` carries to the next player's selector.
+- Third closing pass: empty and code page 1252 driver names behave as
+  observed, wheel spin and steering are composed into the wheel matrices (ghost
+  wheel pixels gone), and positional race one-shots fade with distance.
 - QA: named scenarios, cached original comparisons, transition and control
   matrices, audio comparison, a parallel scenario runner, and a replay harness
   that cannot reach the caller's display.
@@ -78,15 +82,15 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 
 | Where | Difference | Cause |
 | --- | --- | --- |
-| Pause at matched race ticks (FE-13) | 431 and 623 of 307,200 pixels over one level | Pointer 148/160, status-strip reconstruction 207, minimap marker 21/22, skid-mark edges 55/233 (inferred rasterisation), box 0/1 |
-| Race audio (FE-13) | First barrier hit 0.825 original, 0.903 native (+0.8 dB); crash mix -1.2..+2.4 dB, destruction -0.5..+0.8 dB except -7.0 dB in the respawn window; skid not isolated; no distance fading | Unattributed |
-| Time Trial ghost (FE-20) | Up to 13 pixels | Unverified |
+| Pause at matched race ticks (FE-13) | 431 and 623 of 307,200 pixels over one level | Pointer 148/160, status-strip reconstruction 207, minimap marker 21/22 (same sprite, one pixel off at tick 425), skid-mark edges 55/233 (inferred rasterisation), box 0/1 |
+| Race audio (FE-13) | Barrier 0.825 original, 0.801/0.809 native (-0.26/-0.17 dB); crash mix -1.2..+2.4 dB; destruction within 0.8 dB except the respawn window (-7.0, +0.2, -2.1 dB across recordings); skid requests identical | Inferred: recording tempo and timing extrapolation |
+| Time Trial ghost (FE-20) | 0 ghost pixels in sampled frames (380 starting-lamp pixels without a ghost) | Wheel posing fixed |
 | Finish box (FE-06) | 78 pixels | See the finish evidence |
 | Slide-in (FE-16) | Options 5 to 40 pixels, name editor 35 to 76, `Controls` 21 to 164; step rate not established | Native rebuilds the panel by keying out the tinted scene (measured for editor and `Controls`) |
 | Car graphics Excellent (FE-24) | Car matched; ghost and debris not compared | Not captured |
 | Undecodable save | Original offers Load, native does not | Native choice |
 
-The finish box and ghost figures predate the HUD sprite height fix and were not
+The finish box figure predates the HUD sprite height fix and was not
 re-measured.
 
 ## Gap register reconciliation
@@ -94,9 +98,9 @@ re-measured.
 | Status | Rows | Count |
 | --- | --- | --- |
 | Resolved | FE-19, FE-23 | 2 |
-| Verified with bounded residuals | FE-01, FE-03, FE-04, FE-05, FE-06, FE-07, FE-08, FE-09, FE-10, FE-11, FE-12, FE-16, FE-17, FE-18, FE-21, FE-22, FE-24 | 17 |
+| Verified with bounded residuals | FE-01, FE-02, FE-03, FE-04, FE-05, FE-06, FE-07, FE-08, FE-09, FE-10, FE-11, FE-12, FE-16, FE-17, FE-18, FE-20, FE-21, FE-22, FE-24 | 19 |
 | Moved to later PR (whole row) | FE-14 | 1 |
-| Open: unfinished | FE-02, FE-13, FE-15, FE-20 | 4 |
+| Open: unfinished | FE-13, FE-15 | 2 |
 | Blocked (whole row) | none | 0 |
 
 FE-03, FE-10, FE-17, FE-18 and FE-21 also carry parts moved to later PRs.
@@ -137,19 +141,16 @@ Reference checkpoints (300 of 302) were not split.
 
 - Frontend completeness: 89 in-scope edges rest on instructions or inference,
   and the launcher language selection is absent.
-- Visual fidelity: the ghost pixels (FE-20) and the pause marker and skid-edge
-  pixels (FE-13) have no justified bound. Ghost and debris at `Excellent` are not compared (FE-24).
-- Behaviour and audio: the 0.8 dB barrier difference is unattributed and the
-  skid loop was not isolated (FE-13); empty and non-ASCII driver names are
-  unobserved (FE-02).
-- Reporting: rows are reconciled, but four remain unfinished rather than
+- Visual fidelity: the pause marker and skid-edge pixels (FE-13) have no
+  justified bound. Ghost and debris at `Excellent` are not compared (FE-24).
+- Reporting: rows are reconciled, but two remain unfinished rather than
   resolved, bounded or blocked.
 
 ## Owner decisions (2026-11-29)
 
 - Race audio uses the original volume law with no trim. Countdown and idle
   engine are measured against the original; crash, destruction and skid levels
-  follow the instructions only, and distance fading is not implemented.
+  were later recorded (see FE-13); distance fading was implemented afterwards.
 - The pause menu on the owner's compositor and the intro sound timing were
   reported as fine (by ear and eye, not instrument-measured).
 - **Out of this pull request:** network play, Championship and the other racing
@@ -160,16 +161,18 @@ Reference checkpoints (300 of 302) were not split.
 
 ## Test results
 
-At `1e5d9a4`, local builds with no desktop display available:
+Third closing pass (uncommitted tree on `56fc482`), local builds with no
+desktop display:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
 - `core` `ctest`: 66/66; one test disabled and one skipped.
 - Python tests: 197 run, 2 skipped. Documentation, audit, coverage, control
   inventory and diff checks pass.
-- All 69 frontend scenarios pass (16.4 minutes with the parallel runner).
+- All 71 frontend scenarios pass (16.4 minutes with the parallel runner).
 - Parity comparison: 300 compared, 2 skipped (the Championship race and pause).
-- Native smoke test and both Wine runner smoke tests: pass. The scenarios and
-  parity ran on the same sources just before they were committed.
+- The Wine runner smoke tests were not rerun. The `native-race-projection`
+  local-capture test cannot run here (its capture is absent), so it did not
+  cover the wheel change.
 
 Known test problem from the earlier pass: two Time Trial scenarios failed once
 because the virtual X server had died (cause unknown, not reproduced). Two

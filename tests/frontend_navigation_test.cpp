@@ -778,6 +778,53 @@ void test_driver_selection_and_first_run_recovery() {
     CHECK(transition.to == FrontendScreen::main_menu);
 }
 
+// 0x4440d0 distance fading in the turned, 0.6-squashed 16.16 space.
+void test_positional_voice_fading() {
+    using mcr::audio::original_attenuated_level;
+    CHECK(original_attenuated_level(240U, 1.0F, 5.0F, 1.0F, 5.0F) == 240U);
+    CHECK(original_attenuated_level(240U, 9.0F, 5.0F, 1.0F, 5.0F) == 0U);
+    // One unit along the first turned axis: d = 1 of a 3.5 radius.
+    const auto level = original_attenuated_level(
+        255U, 0.70710678F, -0.70710678F, 0.0F, 0.0F);
+    CHECK(level == 182U);
+}
+
+// Observed: an empty name opens an "n/a" configuration and keeps no driver.
+void test_empty_driver_name() {
+    FrontendNavigationState state;
+    state.driver_names = {};
+    begin_first_run(state);
+    (void)apply_frontend_action(state,
+        FrontendAction::confirm_first_run_driver_prompt);
+    state.edited_driver_name.clear();
+    (void)apply_frontend_action(state, FrontendAction::complete_first_run_name);
+    CHECK(state.driver_bindings[0] == 0U);
+    const auto back = apply_frontend_action(
+        state, FrontendAction::confirm_first_run_driver_configuration);
+    CHECK(back.to == FrontendScreen::first_run_driver_prompt);
+    CHECK(frontend_driver_count(state) == 0U);
+    CHECK(state.blank_driver_record);
+    CHECK(state.edited_driver_name == "Player");
+
+    FrontendNavigationState later;
+    later.driver_names[0] = "a";
+    later.screen = FrontendScreen::drivers;
+    (void)apply_frontend_action(later, FrontendAction::open_new_driver);
+    later.edited_driver_name.clear();
+    (void)apply_frontend_action(later, FrontendAction::save_driver_name);
+    CHECK(later.screen == FrontendScreen::driver_configuration);
+    CHECK(later.driver_bindings[0] == 0U);
+    (void)apply_frontend_action(later,
+        FrontendAction::confirm_driver_configuration);
+    CHECK(later.screen == FrontendScreen::drivers);
+    CHECK(frontend_driver_count(later) == 1U);
+
+    std::string typed;
+    mcr::app::for_each_frontend_ansi("a\xc3\xa9\xe2\x82\xac\xe4\xb8\xad",
+        [&](unsigned char c) { typed.push_back(static_cast<char>(c)); });
+    CHECK(typed == "a\xe9\x80?");
+}
+
 }  // namespace
 
 void test_menu_sound_rules() {
@@ -1522,6 +1569,8 @@ int main() {
     test_local_players();
     test_keyboard_rules();
     test_race_box_input();
+    test_empty_driver_name();
+    test_positional_voice_fading();
     if (g_failures != 0) {
         std::cerr << g_failures << " frontend navigation checks failed\n";
         return EXIT_FAILURE;

@@ -459,8 +459,7 @@ original loop trace.
 Native: `original_race_voice_gain` in `include/mcr/audio/original_volume.hpp`,
 `barrier_sound_level` in the vehicle state, no mix trim.
 
-Not covered: distance attenuation (destruction, oil and glue are treated as
-unattenuated, an upper bound), recorded barrier, destruction, skid and hazard
+Not covered then: distance attenuation ([added later](#distance-fading-barrier-and-skid-2026-11-30)), recorded barrier, destruction, skid and hazard
 levels, other volume settings in a race, and clipping of loud overlaps.
 
 Reproduce (about 10 minutes; needs `/mnt/asphalt` and numpy):
@@ -518,5 +517,44 @@ Mix RMS in 60-tick windows, native minus original:
 **Unverified:** the 0.8 dB of the first barrier hit is not attributed (the
 original's queued volume byte was not traced; the native strength formula uses
 an unverified `nominal_speed` mapping; Wine resampling is another candidate).
-The skid loop was measured only inside the mix, not isolated. Distance fading
-is still not implemented. Nothing was compared by ear.
+Later results for fading, skid and the barrier are in the next section. Nothing was compared by ear.
+
+## Distance fading, barrier and skid (2026-11-30)
+
+**Instructions.** `0x4440d0` returns `(R - d) * byte / R` times `master / 100`,
+`R = 0x38000` (`0x42000a`), 0 beyond it. Source and listener (driver position,
+`0x41f29d..0x41f2f0`) pass through `0x444690`/`0x4446f0`, set up at
+`0x41ec54..0x41ec80`: `u = (x cos a + y sin a + 30) * 65536`,
+`v = 0.6 * (x sin a - y cos a + 30) * 65536`, `a = -pi/4`, truncated.
+
+Native now applies this to the positional one-shots (barrier, destruction, oil,
+glue), updated every simulation step from the car's position
+(`original_attenuated_level`, test `frontend-navigation`). Local car loops are at
+distance 0. Computer or remote cars do not exist natively.
+
+**Barrier 0.8 dB.** The source stays at the impact while the car moves away.
+From the original telemetry and DAT 368, level 240 (read back from the earlier
+native gain) predicts a fitted gain of 0.905 without fading and 0.858 with it at
+the 58 ticks/s measured between the green signal and the hit, 0.815 at 120.
+Measured:
+
+| | Original | Native before | Native now (three runs) |
+| --- | --- | --- | --- |
+| Barrier (795, 368) | 0.825 | 0.903 (+0.8 dB) | 0.801, 0.809 (-0.26, -0.17 dB) |
+
+(two distinct values read over the runs). **Inferred:** the rest follows the
+different recording tempo (the batch original runs below 120 ticks/s); the
+model alone does not close it (0.858 predicted against 0.825). The original
+volume byte itself was not traced.
+
+**Respawn window.** The destruction run's ticks 420..480 window gave -7.0 dB
+before, then +0.2 and -2.1 dB in two further native recordings against the same
+original capture. All other windows stayed within 0.8 dB. The window lies past
+the last timing anchor (tick 359), so its value depends on the extrapolated
+mapping (**inferred**).
+
+**Skid loop.** Isolated at the request level on `audio_c0_crash`: the original
+loop trace (`audio_loops.txt`, id 365, record flags bit 0 clear) and the native
+`MCR_AUDIO_LOOP_LOG` are active on the same 166 ticks (753..972 with gaps) with
+the same volume byte on all 166, at 22,050 Hz. The recorded skid was not
+separated from the mix.

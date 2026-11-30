@@ -197,6 +197,7 @@ void store_frontend_profile(const FrontendNavigationState& state,
         if (state.saved_championships[slot].erase)
             file.erase_championship(slot);
     }
+    if (state.blank_driver_record) file.blank_record(file.driver_count());
     file.select_driver(count == 0U ? std::nullopt
                                    : std::optional<std::size_t>{
                                          state.selected_driver_slot});
