@@ -24,7 +24,7 @@ as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is that of the final pass (after `81992ef`).
+  one; the code described here is `28cec9c`.
   The draft PR images predate the closing passes.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
@@ -182,22 +182,15 @@ Limits the owner should know:
 
 ## Test results
 
-Final pass sources, local builds with no desktop display:
+At `28cec9c`, local builds with no desktop display available:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
-- `core` `ctest`: 66/66; one test disabled and one skipped.
-- Python tests: 197 run, 2 skipped. Documentation, audit, coverage, control
-  inventory and diff checks pass.
-- All 82 frontend scenarios pass (18.4 minutes with the parallel runner).
-- Parity comparison: 300 compared, 2 skipped (the Championship race and pause).
-- Eleven edge walks replayed on the original; results and limits in the
-  [edge walks](../analysis/evidence/FRONTEND-LOCAL-EDGES.md#edge-walks-2026-11-30).
-  The native fixes they led to are checked by those captures; the focus
-  restoration rules also by `frontend_navigation_test`, the new-driver focus by
-  the walk only.
-- The native smoke test and Wine smoke tests were not rerun in the final pass.
-- The `native-race-projection` local-capture test cannot run here (its capture
-  is absent).
+- `core` `ctest`: 66/66; the full intro decode runs in `dev`.
+- Python tests: 197 run, 2 skipped. Documentation, audit, transition coverage,
+  control inventory and diff checks pass.
+- 83 frontend scenarios pass (21 minutes with the parallel runner); parity
+  comparison 300 compared, 2 skipped.
+- Native smoke test and both Wine runner smoke tests: pass.
 
 Known test problem from the earlier pass: two Time Trial scenarios failed once
 because the virtual X server had died (cause unknown, not reproduced). Two
