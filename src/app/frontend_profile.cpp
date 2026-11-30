@@ -137,7 +137,7 @@ void load_frontend_profile(const formats::AsphaltDuellSaveFile& file,
         }
     }
     state.selected_driver_slot =
-        static_cast<std::uint8_t>(file.selected_driver().value_or(0U));
+        static_cast<std::uint8_t>(file.pilot_index().value_or(0U));
     state.driver_bindings =
         state.driver_binding_sets[state.selected_driver_slot];
     for (std::size_t player = 1U; player < frontend_local_player_limit;

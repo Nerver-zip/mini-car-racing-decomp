@@ -52,6 +52,8 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   option, session list, lobby and network panels.
 - [Driver emblem and car paint](FRONTEND-EMBLEM.md): click cycle, record byte
   `0x7d`, selector and race paint.
+- [Car graphics and shadow](FRONTEND-CAR-GRAPHICS.md): the two Options
+  settings, their Time Trial overrides and the 2x2 comparison.
 - [Time Trial ghost car](FRONTEND-GHOST.md): recording, session-only
   lifetime, playback and half-transparent drawing.
 - [Frontend multiplayer routes](FRONTEND-MULTIPLAYER-ROUTES.md): multiplayer

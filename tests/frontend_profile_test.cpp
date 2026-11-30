@@ -66,6 +66,31 @@ int main() {
     ok &= check(reloaded.course_record_ticks == state.course_record_ticks);
     ok &= check(reloaded.course_record_drivers[3] == "B");
 
+    // Deleting a driver keeps the stored pilot index, even when it then names
+    // an empty record, through a save and reload.
+    {
+        auto kept_file = file;
+        FrontendNavigationState kept = reloaded;
+        kept.screen = FrontendScreen::driver_delete_confirmation;
+        kept.deleted_driver_slot = 0U;
+        static_cast<void>(mcr::app::apply_frontend_action(
+            kept, FrontendAction::confirm_driver_delete_yes));
+        ok &= check(kept.selected_driver_slot == 1U);
+        mcr::app::store_frontend_profile(kept, kept_file);
+        ok &= check(kept_file.driver_count() == 1U &&
+                    kept_file.pilot_index() == 1U &&
+                    !kept_file.selected_driver());
+        FrontendNavigationState again;
+        mcr::app::load_frontend_profile(kept_file, again);
+        ok &= check(again.selected_driver_slot == 1U &&
+                    again.driver_names[1].empty() &&
+                    again.driver_bindings == mcr::app::default_driver_bindings);
+        again.screen = FrontendScreen::main_menu;
+        static_cast<void>(mcr::app::apply_frontend_action(
+            again, FrontendAction::open_single_player));
+        ok &= check(again.selected_driver_slot == 0U);
+    }
+
     // Deleting the first driver moves the second one and its controls down.
     reloaded.screen = FrontendScreen::driver_delete_confirmation;
     reloaded.deleted_driver_slot = 0U;

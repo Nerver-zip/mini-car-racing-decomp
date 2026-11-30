@@ -82,7 +82,7 @@ def seeded_profile(seed):
     {"league", "difficulty", "credits", "car": [16 words]}.
     """
     data = bytearray(0x1a54)
-    data[0:4] = (1).to_bytes(4, "little")      # anti-aliasing
+    data[0:4] = seed.get("car_graphics", 1).to_bytes(4, "little")
     data[4:8] = (1).to_bytes(4, "little")      # alpha shadows off
     data[8] = 1
     data[0xa] = 100

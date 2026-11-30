@@ -138,7 +138,8 @@ bool save_file_checks() {
     file.select_driver(2U);
     ok &= check(file.delete_driver(0U) && file.driver_count() == 2U);
     ok &= check(file.driver_name(0U) == "B" && file.driver_name(1U) == "C");
-    ok &= check(file.selected_driver() == 1U);
+    // The pilot byte is not adjusted and now names the vacated record.
+    ok &= check(file.pilot_index() == 2U && !file.selected_driver());
     // The vacated record is all zero, unlike the 0xff emblem of a record the
     // default buffer never used.
     const auto vacated = std::span{file.bytes()}.subspan(

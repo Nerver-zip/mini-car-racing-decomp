@@ -1478,13 +1478,15 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
                            const std::filesystem::path& system_font8_path,
                            std::size_t course, std::size_t vehicle,
                            std::size_t paint, unsigned master_volume,
+                           std::size_t car_graphics,
                            FrontendRaceRecord& record) {
     std::vector<std::string> arguments{
         "mini-car-racing", "--dat", dat_path.string(), "--font8",
         system_font8_path.string(), "--drive", "--time-trial",
         "--frontend-session", "--size", "640", "480", "--course",
         std::to_string(course), "--model", std::to_string(vehicle),
-        "--variant", std::to_string(paint), "--master-volume", std::to_string(master_volume)};
+        "--variant", std::to_string(paint), "--master-volume", std::to_string(master_volume),
+        "--car-graphics", std::to_string(car_graphics)};
     std::vector<char*> argv;
     argv.reserve(arguments.size());
     for (auto& argument : arguments) argv.push_back(argument.data());
@@ -2644,7 +2646,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             const int race_exit = run_race(
                 dat_path, system_font8_path, course, state.selected_vehicle,
                 state.player_emblems[0],
-                frontend_volume_master(state.sound_volume), record);
+                frontend_volume_master(state.sound_volume),
+                static_cast<std::size_t>(state.car_graphics_quality), record);
             if (record.improved && record.best_ticks) {
                 state.course_record_ticks.at(course) = *record.best_ticks;
                 state.course_record_drivers.at(course) =

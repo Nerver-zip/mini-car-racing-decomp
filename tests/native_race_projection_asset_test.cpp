@@ -1173,6 +1173,21 @@ int main(int argc, char** argv) {
         return fail("zero pose did not expose the DAT axle reference");
     }
 
+    // "Excellent" keeps x and doubles the sample rows (0x4134eb, 0x4158a0).
+    const auto tall_result = mcr::render::project_native_race_vehicle_pose(
+        *payload, *mesh->native_wheels, main_matrix, 0, 0.0, 0.0, 0.0,
+        face_orientation_matrix, std::nullopt, 0.0, 0.0, 2);
+    const auto* tall =
+        std::get_if<mcr::render::NativePickerProjection>(&tall_result);
+    if (tall == nullptr || tall->vertical_samples != 2 ||
+        zero_pose->vertical_samples != 1 ||
+        tall->bounds.x_origin != zero_pose->bounds.x_origin ||
+        tall->bounds.width != zero_pose->bounds.width ||
+        (tall->bounds.y_origin % 2) != 0 ||
+        std::abs(tall->bounds.height - 2 * zero_pose->bounds.height) > 4) {
+        return fail("2x2 race projection did not double only the sample rows");
+    }
+
     // FUN_00417ae0 initializes +0x31 to zero for resource faces, while
     // FUN_00415ec0 assigns 1-4 only to generated wheel faces. Resource byte
     // +31 is opaque and varies in DAT 261, so it must not make body-face

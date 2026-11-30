@@ -17,7 +17,7 @@ with the owner's reduced scope ([verdict](#verdict-on-goal-section-13)). The
 native frontend covers the intro, main menu, drivers, options, local Single
 Player and Multiplayer setup, car and course selection, garage, game menu and
 Time Trial with pause, finish and ghost. Compared screens mostly differ from
-the original only inside the mouse pointer. Eight rows of the
+the original only inside the mouse pointer. Seven rows of the
 [gap register](FRONTEND-GAPS.md) are unfinished. Only Time Trial launches
 racing, as required.
 
@@ -78,7 +78,7 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 | Time Trial ghost (FE-20) | Up to 13 pixels | Unverified |
 | Finish box (FE-06) | 78 pixels | See the finish evidence |
 | Options slide-in (FE-16) | 5 to 40 pixels in compared steps; step rate not established | Open |
-| Car graphics options (FE-24) | No rendering effect natively; not compared | Not implemented |
+| Car graphics Excellent (FE-24) | Car matched; ghost and debris not compared | Not captured |
 | Undecodable save | Original offers Load, native does not | Native choice |
 
 The finish box and ghost figures predate the HUD sprite height fix and were not
@@ -89,13 +89,13 @@ re-measured.
 | Status | Rows | Count |
 | --- | --- | --- |
 | Resolved | FE-19, FE-23 | 2 |
-| Verified with bounded residuals | FE-01, FE-04, FE-05, FE-06, FE-07, FE-09, FE-10, FE-11, FE-12, FE-17, FE-18, FE-21, FE-22 | 13 |
+| Verified with bounded residuals | FE-01, FE-04, FE-05, FE-06, FE-07, FE-09, FE-10, FE-11, FE-12, FE-17, FE-18, FE-21, FE-22, FE-24 | 14 |
 | Moved to later PR (whole row) | FE-14 | 1 |
-| Open: unfinished | FE-02, FE-03, FE-08, FE-13, FE-15, FE-16, FE-20, FE-24 | 8 |
+| Open: unfinished | FE-02, FE-03, FE-08, FE-13, FE-15, FE-16, FE-20 | 7 |
 | Blocked (whole row) | none | 0 |
 
 FE-03, FE-10, FE-17, FE-18 and FE-21 also carry parts moved to later PRs.
-FE-07, FE-11 and FE-16 each carry one blocked sub-item.
+FE-07, FE-11, FE-15 and FE-16 each carry one blocked sub-item.
 
 ### Blocked sub-items
 
@@ -104,6 +104,7 @@ FE-07, FE-11 and FE-16 each carry one blocked sub-item.
 | FE-07 intro device offset | Audio-to-video offset and display scaling on a physical device | Private null-sink recording; owner listened | No instrument or physical capture available | Sync is judged by ear only | Record screen and line output on real hardware |
 | FE-11 DirectSound | Mixing and resampling on a real device | Wine recording through a null sink | No real DirectSound device | Overlapping voices and 192 gain (5..8% in Wine) unconfirmed | Record on a Windows machine with the original |
 | FE-16 step rate | Slide step rate (follows the display flip) | Frame captures under Xvfb | No vsync there | Native uses 16 ms per step | Capture the original on a vsynced display |
+| M19 launcher language (FE-15) | German frontend text, art and captures | English launch observed in Wine; `StartUp.exe` strings (static) and the game's `/s:` handling read | The choice is made by a separate launcher (`StartUp.exe`, English or Deutsch) that passes `/s:0` or `/s:1`; honouring it needs every German text and picture reconstructed and compared | Native is English only; the stored language byte `+0x9` is kept but ignored | Owner decides whether German is in scope |
 
 ## Coverage matrix
 
@@ -131,11 +132,11 @@ Reference checkpoints (300 of 302) were not split.
   FE-03 has uncaptured local cases and the launcher language selection is
   absent.
 - Visual fidelity: garage tab pressed art (FE-08), two mid-slide panels
-  (FE-16), the ghost pixels (FE-20) and the car graphics options (FE-24) are
-  open; none of these has a justified bound.
+  (FE-16) and the ghost pixels (FE-20) are open; none of these has a
+  justified bound. Ghost and debris at `Excellent` are not compared (FE-24).
 - Behaviour and audio: crash, destruction and skid levels are unmeasured
-  (FE-13); a deleted pilot is stored differently (FE-02).
-- Reporting: rows are reconciled, but eight remain unfinished rather than
+  (FE-13).
+- Reporting: rows are reconciled, but seven remain unfinished rather than
   resolved, bounded or blocked.
 
 ## Owner decisions (2026-11-29)
@@ -168,6 +169,11 @@ server had died (cause unknown, not reproduced). Two ignored captures cited in
 the [frontend investigation](../analysis/evidence/FRONTEND-INVESTIGATION.md)
 (`frontend-main-panels`, 2026-11-27) are no longer on disk; which cleanup
 removed them is unknown.
+
+After that commit (car graphics `Excellent`, the kept pilot index and the M19
+record), `dev` and `core` `ctest`, the Python tests and the document checks were
+rerun, and only seven affected scenarios plus two temporary `Excellent` ghost
+scenarios; all passed. The 63-scenario and parity runs were not repeated.
 
 ```sh
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure

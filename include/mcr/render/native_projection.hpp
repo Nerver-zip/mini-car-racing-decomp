@@ -51,6 +51,10 @@ struct NativePickerProjection {
     std::vector<std::uint8_t> native_face_visibility;
     // Present only when a caller supplies original renderer lighting fields.
     std::vector<std::uint8_t> native_face_light_levels{};
+    // Sample rows per output row: 2 for the race's "Excellent" anti-aliasing
+    // (renderer +0x174 == 2), whose vertex y and anchor y are then in sample
+    // rows; 1 otherwise.
+    std::int32_t vertical_samples{1};
 };
 
 // FUN_00413e40's signed 8.8 normal transform and fixed-point light dot.
@@ -174,7 +178,8 @@ project_native_race_vehicle_zero_angle(
     // false: reference_anchor is the projected axle midpoint (zero-pose
     // metadata); true: the projected prepared-space model origin, which the
     // original pins at a fixed screen point (see the pose path).
-    bool reference_anchor_is_model_origin = false);
+    bool reference_anchor_is_model_origin = false,
+    std::int32_t vertical_samples = 1);
 
 // Diagnostic pose path for the interactive A1 viewer. It composes an inferred
 // local Z-yaw about the prepared-space model origin (verified against original B1 captures), poses the generated wheel
@@ -194,7 +199,9 @@ project_native_race_vehicle_zero_angle(
     std::span<const float> native_face_orientation_matrix = {},
     std::optional<std::array<std::int32_t, 3U>> light = std::nullopt,
     double pitch_radians = 0.0,
-    double roll_radians = 0.0);
+    double roll_radians = 0.0,
+    // 2 doubles the screen y scale for the 2x2 sample grid (0x4134eb).
+    std::int32_t vertical_samples = 1);
 
 // Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
 // Offsets and viewport dimensions are in logical pixels; projected vertices

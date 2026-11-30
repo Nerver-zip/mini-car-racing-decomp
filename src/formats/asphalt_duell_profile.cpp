@@ -157,15 +157,22 @@ void AsphaltDuellSaveFile::set_volume(std::uint8_t volume) noexcept {
 }
 
 std::optional<std::size_t>
-AsphaltDuellSaveFile::selected_driver() const noexcept {
+AsphaltDuellSaveFile::pilot_index() const noexcept {
     const auto slot = std::to_integer<std::size_t>(bytes_[pilot_offset]);
-    if (slot >= driver_count()) return std::nullopt;
+    if (slot >= asphalt_duell_profile_record_count) return std::nullopt;
+    return slot;
+}
+
+std::optional<std::size_t>
+AsphaltDuellSaveFile::selected_driver() const noexcept {
+    const auto slot = pilot_index();
+    if (!slot || *slot >= driver_count()) return std::nullopt;
     return slot;
 }
 
 void AsphaltDuellSaveFile::select_driver(
     std::optional<std::size_t> slot) noexcept {
-    bytes_[pilot_offset] = slot && *slot < driver_count()
+    bytes_[pilot_offset] = slot && *slot < asphalt_duell_profile_record_count
                                ? static_cast<std::byte>(*slot)
                                : std::byte{0xff};
 }
@@ -290,7 +297,6 @@ bool AsphaltDuellSaveFile::rename_driver(std::size_t slot,
 bool AsphaltDuellSaveFile::delete_driver(std::size_t slot) noexcept {
     const auto count = driver_count();
     if (slot >= count) return false;
-    const auto selected = selected_driver();
     const auto begin = bytes_.begin();
     const auto at = [begin](std::size_t offset) {
         return begin + static_cast<std::ptrdiff_t>(offset);
@@ -302,12 +308,8 @@ bool AsphaltDuellSaveFile::delete_driver(std::size_t slot) noexcept {
     const auto last = record_start(count - 1U);
     std::fill(at(last), at(last + asphalt_duell_profile_record_size),
               std::byte{0});
-    if (selected) {
-        if (*selected == slot)
-            select_driver(std::nullopt);
-        else if (*selected > slot)
-            select_driver(*selected - 1U);
-    }
+    // The pilot byte is left alone, even when it now names an empty record
+    // (0x440200..0x44029e does not touch +0xb; observed after a deletion).
     return true;
 }
 

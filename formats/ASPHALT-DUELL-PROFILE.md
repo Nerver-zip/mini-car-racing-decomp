@@ -189,8 +189,10 @@ emblem for `charlie` and set a course 0 record (SHA-256 of the file
   file (modification time changed) with **no differing byte**.
 - Deleting `alpha` in the original then left a record area equal to moving
   `charlie` down and zeroing the vacated record. Header byte `+0xb` stayed `1`,
-  now an empty record; native stores `0` in that case (it falls back to the
-  first driver). This is a deliberate remaining byte difference.
+  now an empty record. Native then stored `0`; it now keeps the index as the
+  original does (profile tests). A native load treats an empty-record pilot as
+  safe: the driver picker falls back to the first driver when it opens (what the
+  original's picker highlights then is **unverified**).
 - One native error was corrected: native had written `0xff` at `+0x7d` of the
   vacated record.
 

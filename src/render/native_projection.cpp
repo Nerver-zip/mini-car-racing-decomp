@@ -625,7 +625,8 @@ namespace {
     double wheel_spin_radians,
     const NativeWheelAssembly* face_normal_wheels,
     std::optional<std::array<std::int32_t, 3U>> light,
-    bool reference_anchor_is_model_origin) {
+    bool reference_anchor_is_model_origin,
+    std::int32_t vertical_samples = 1) {
     const bool race = projection_mode == 1;
     if (payload.header_word_count < 10U || payload.header_words[1U] != 1U) {
         return NativePickerProjectionError::invalid_source_geometry;
@@ -744,7 +745,8 @@ namespace {
     }
 
     auto projection_result = normalize_projected_points(
-        transformed, projection_mode, race ? &reference_anchor : nullptr);
+        transformed, vertical_samples == 2 ? 2 : projection_mode,
+        race ? &reference_anchor : nullptr);
     auto* projection = std::get_if<NativePickerProjection>(&projection_result);
     if (projection == nullptr) return projection_result;
 
@@ -754,6 +756,7 @@ namespace {
                               wheel_spin_radians, light)) {
         return NativePickerProjectionError::invalid_source_geometry;
     }
+    projection->vertical_samples = vertical_samples == 2 ? 2 : 1;
     return projection_result;
 }
 
@@ -769,12 +772,13 @@ NativePickerProjectionResult project_native_race_vehicle_zero_angle(
     double wheel_spin_radians,
     const NativeWheelAssembly* face_normal_wheels,
     std::optional<std::array<std::int32_t, 3U>> light,
-    bool reference_anchor_is_model_origin) {
+    bool reference_anchor_is_model_origin,
+    std::int32_t vertical_samples) {
     return project_native_vehicle(
         1, payload, zero_angle_wheels, row_major_main_matrix,
         z_alignment_reference, native_face_orientation_matrix,
         steering_radians, wheel_spin_radians, face_normal_wheels, light,
-        reference_anchor_is_model_origin);
+        reference_anchor_is_model_origin, vertical_samples);
 }
 
 NativePickerProjectionResult project_native_picker_vehicle(
@@ -803,7 +807,8 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     std::span<const float> native_face_orientation_matrix,
     std::optional<std::array<std::int32_t, 3U>> light,
     double pitch_radians,
-    double roll_radians) {
+    double roll_radians,
+    std::int32_t vertical_samples) {
     if (!std::isfinite(heading_radians) ||
         !std::isfinite(steering_radians) ||
         !std::isfinite(wheel_spin_radians) ||
@@ -831,8 +836,13 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     // pivot only coincided at the A1 reference yaw.
     const auto pose_matrix = build_vehicle_pose_matrix(
         heading_radians, pitch_radians, roll_radians);
-    const auto posed_main_matrix = multiply_row_major_4x4(
+    auto posed_main_matrix = multiply_row_major_4x4(
         row_major_main_matrix, pose_matrix);
+    // The renderer scales screen y before the 8.8 quantization (0x4134eb).
+    if (vertical_samples == 2) {
+        for (std::size_t column = 4U; column < 8U; ++column)
+            posed_main_matrix[column] *= 2.0F;
+    }
     std::array<float, 16U> posed_face_orientation_matrix{};
     std::span<const float> posed_face_orientation_view;
     if (native_face_orientation_matrix.size() >= 16U) {
@@ -879,7 +889,7 @@ NativePickerProjectionResult project_native_race_vehicle_pose(
     return project_native_race_vehicle_zero_angle(
         payload, posed_wheels, posed_main_matrix, z_alignment_reference,
         posed_face_orientation_view, steering_radians, wheel_spin_radians,
-        &zero_angle_wheels, light, true);
+        &zero_angle_wheels, light, true, vertical_samples);
 }
 
 bool apply_native_main_viewport_mode1(

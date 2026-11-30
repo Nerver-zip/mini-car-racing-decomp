@@ -7502,7 +7502,7 @@
       "docs/MCR-06-HANDOFF.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the mode-1 horizontal branch only, in the single observed RGB565 display mode: 9,381 of 12,570 fully covered pixels exact and the rest within one RGB channel level across eight near-time race pairs. The 2\u00d72 picker branch is `NONE`.",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the mode-1 horizontal branch only, in the single observed RGB565 display mode: 9,381 of 12,570 fully covered pixels exact and the rest within one RGB channel level across eight near-time race pairs. The 2\u00d72 picker branch is `NONE`. The 2\u00d72 branch also draws the Time Trial car at `Excellent` ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md), matched ticks on one course and model).",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Other display formats are unverified. The samples are not frame-locked.",
      "mapping": "one_to_one",
@@ -7534,7 +7534,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for sampled frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The 2x2 branch is not reconstructed. [ghost note](../analysis/evidence/FRONTEND-GHOST.md)",
+     "limitations": "The 2x2 branch (`0x4151a5`, `native_ghost_2x2_rgb565`) is reconstructed from instructions and unit-tested only. [ghost note](../analysis/evidence/FRONTEND-GHOST.md), [car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_ghost_blend.hpp"
@@ -8392,7 +8392,7 @@
      "limitations": "The single-view branch uses rectangle `(0,0)..(639,459)`. Buffer-base provenance and allocation extent, split-view selection, and fully initialized race-start camera values are unresolved.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`.",
+     "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
      "row_index": 124,
      "section": "Vehicle rendering (MCR-05/06)"
     }

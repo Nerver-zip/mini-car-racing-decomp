@@ -1443,11 +1443,10 @@ FrontendTransitionResult apply_frontend_action(
                 [](const std::string& name) { return !name.empty(); });
             if (any_driver) {
                 // The last driver is highlighted (observed). The stored pilot
-                // is not adjusted; an emptied slot falls back to the first.
+                // is not adjusted, even onto an empty record (observed); the
+                // driver picker falls back to the first when it opens.
                 state.drivers_row = static_cast<std::uint8_t>(
                     frontend_driver_count(state) - 1U);
-                if (state.driver_names.at(state.selected_driver_slot).empty())
-                    state.selected_driver_slot = 0U;
                 state.screen = FrontendScreen::drivers;
             } else {
                 state.pending_new_driver = true;

@@ -145,6 +145,9 @@ struct Options {
     std::optional<std::filesystem::path> drive_diagnostic_trace_path;
     std::vector<DriveCaptureRequest> drive_captures;
     std::int32_t projected_culling_mode{1};
+    // Options "Car Graphics": 0 Normal, 1 Good, 2 Excellent. The Time Trial
+    // draws Normal as Good (0x41eed3..0x41eeee).
+    std::size_t car_graphics{1U};
     bool drive_mode{};
     bool no_audio{};
     unsigned master_volume{100U};  // original 0..100 Sound-Volume
@@ -383,6 +386,10 @@ void print_usage(std::ostream& out, const char* executable) {
             if (!parse_size(take("--model"), options.initial_model) ||
                 options.initial_model >= formats::asphalt_duell_vehicle_model_count)
                 throw std::runtime_error("--model must be in the range 0-7");
+        } else if (arg == "--car-graphics") {
+            if (!parse_size(take("--car-graphics"), options.car_graphics) ||
+                options.car_graphics > 2U)
+                throw std::runtime_error("--car-graphics must be 0, 1 or 2");
         } else if (arg == "--variant") {
             std::size_t parsed{};
             if (!parse_size(take("--variant"), parsed) ||
@@ -1264,6 +1271,17 @@ build_canonical_destruction_geometry(
     return geometry;
 }
 
+// FUN_004156c0 for the race's sample grid.
+[[nodiscard]] bool apply_race_viewport(
+    render::NativePickerProjection& projection, std::int32_t width,
+    std::int32_t height, std::int32_t offset_x, std::int32_t offset_y) {
+    return projection.vertical_samples == 2
+        ? render::apply_native_picker_viewport_mode2(projection, width, height,
+                                                     offset_x, offset_y)
+        : render::apply_native_main_viewport_mode1(projection, width, height,
+                                                   offset_x, offset_y);
+}
+
 [[nodiscard]] std::size_t draw_canonical_destruction_debris(
     std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
     const CanonicalDestructionGeometry& geometry,
@@ -1278,7 +1296,8 @@ build_canonical_destruction_geometry(
     std::array<std::int32_t, 3U> light,
     std::span<const float, 16U> projection_matrix,
     std::array<float, 2U> course_offsets,
-    std::array<std::int32_t, 2U> raster_camera) {
+    std::array<std::int32_t, 2U> raster_camera,
+    std::size_t sample_rows) {
     struct ScreenVertex {
         double x{};
         double y{};
@@ -1350,7 +1369,8 @@ build_canonical_destruction_geometry(
             for (std::size_t column = 0U; column < 4U; ++column) {
                 projection_8_8[row * 4U + column] =
                     render::native_projection_coefficient_to_8_8(
-                        static_cast<float>(matrix[row * 4U + column]));
+                        static_cast<float>(matrix[row * 4U + column]) *
+                        (row == 1U ? static_cast<float>(sample_rows) : 1.0F));
             }
         }
         // FUN_00413700 passes the per-vertex-group flag to FUN_00413a60.
@@ -1405,7 +1425,8 @@ build_canonical_destruction_geometry(
             out.x = origin_x +
                     static_cast<double>(transform_row(0U)) / 131072.0;
             out.y = origin_y -
-                    static_cast<double>(transform_row(1U)) / 65536.0;
+                    static_cast<double>(transform_row(1U)) /
+                        (65536.0 * static_cast<double>(sample_rows));
             out.depth = transform_row(2U);
         }
         std::optional<render::NativeVisibilityRuns> particle_visibility;
@@ -1534,7 +1555,8 @@ build_canonical_destruction_geometry(
                 // horizontal 2x sample buffer before FUN_00414d00 resolves
                 // each pair to the DirectDraw target.
                 const double fixed_x = std::trunc(source.x * 2.0 * 65536.0);
-                const double integer_y = std::trunc(source.y);
+                const double integer_y = std::trunc(
+                    source.y * static_cast<double>(sample_rows));
                 if (!std::isfinite(fixed_x) ||
                     fixed_x < std::numeric_limits<std::int32_t>::min() ||
                     fixed_x > std::numeric_limits<std::int32_t>::max() ||
@@ -1588,7 +1610,8 @@ build_canonical_destruction_geometry(
         return 0U;
     }
     const auto render_width = width * 2U;
-    const auto sample_count = render_width * height;
+    const auto render_height = height * sample_rows;
+    const auto sample_count = render_width * render_height;
     std::vector<std::uint16_t> sample_pixels(sample_count, 0U);
     std::vector<std::uint8_t> sample_covered(sample_count, 0U);
     std::vector<std::uint32_t> packed_pairs(width * height, 0U);
@@ -1596,6 +1619,21 @@ build_canonical_destruction_geometry(
     auto active_record = std::numeric_limits<std::size_t>::max();
     const auto resolve_record = [&] {
         if (active_record == std::numeric_limits<std::size_t>::max()) return;
+        if (sample_rows == 2U) {
+            for (std::size_t i = 0U; i < sample_count; ++i) {
+                if (sample_covered[i] == 0U) sample_pixels[i] = 0U;
+                if (sample_pixels[i] != 0U) ++drawn;
+            }
+            if (!render::resolve_native_2x_rgb16(
+                    sample_pixels, render_width, render_height, pixels, width,
+                    0U, 0U, pixel_format)) {
+                throw std::runtime_error(
+                    "canonical destruction 2x2 resolve rejected its buffers");
+            }
+            std::fill(sample_covered.begin(), sample_covered.end(), 0U);
+            active_record = std::numeric_limits<std::size_t>::max();
+            return;
+        }
         for (std::size_t y = 0U; y < height; ++y) {
             for (std::size_t x = 0U; x < width; ++x) {
                 const auto first_index = y * render_width + x * 2U;
@@ -1628,7 +1666,7 @@ build_canonical_destruction_geometry(
             std::span<const render::NativeProjectedVertex>(
                 face.vertices.data(), face.corner_count),
             static_cast<std::int32_t>(render_width),
-            static_cast<std::int32_t>(height));
+            static_cast<std::int32_t>(render_height));
         const auto* spans =
             std::get_if<std::vector<render::NativeScanlineSpan>>(&raster);
         if (spans == nullptr) continue;
@@ -1652,7 +1690,8 @@ build_canonical_destruction_geometry(
             texture = &face_material->textures[texture_index];
         }
         for (const auto& span : *spans) {
-            if (span.y < 0 || span.y >= static_cast<std::int32_t>(height)) {
+            if (span.y < 0 ||
+                span.y >= static_cast<std::int32_t>(render_height)) {
                 continue;
             }
             auto packed_uv = span.packed_uv;
@@ -1665,7 +1704,7 @@ build_canonical_destruction_geometry(
                         const auto code =
                             render::native_visibility_mode1_code(
                                 visibility.runs, visibility.top, x,
-                                span.y);
+                                span.y / static_cast<std::int32_t>(sample_rows));
                         if (!code ||
                             (*code & face.visibility_mask) != 0U) {
                             packed_uv += span.packed_uv_step;
@@ -1976,6 +2015,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
     std::optional<formats::SystemFont> frontend_pause_font;
     std::optional<FrontendWidgetPixels> frontend_widgets;
     // Course record; a frontend session owns it across races.
+    // Sample rows of the car anti-aliasing: "Excellent" resolves 2x2.
+    const std::int32_t sample_rows = options.car_graphics == 2U ? 2 : 1;
     std::optional<std::int32_t> record_ticks = options.best_record_ticks;
     int record_centis = options.best_time_centis;
     if (frontend_record != nullptr && frontend_record->best_ticks) {
@@ -2706,14 +2747,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 vehicle.prepared_race_body_source->z_alignment_reference,
                 sample->yaw, sample->steer, sample->spin,
                 captured_a1_face_orientation_matrix(), captured_a1_light,
-                sample->pitch, sample->roll);
+                sample->pitch, sample->roll, sample_rows);
             const auto* pose = std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) return;
             render::NativeRaceGhost ghost;
             ghost.projection = *pose;
             const auto offsets = render::native_drive_projection_centering_offsets(
                 ghost.projection, anchor[0], anchor[1]);
-            if (!offsets || !render::apply_native_main_viewport_mode1(
+            if (!offsets || !apply_race_viewport(
                     ghost.projection, static_cast<std::int32_t>(raster_width),
                     static_cast<std::int32_t>(raster_height),
                     (*offsets)[0], (*offsets)[1])) {
@@ -2924,7 +2965,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                                 destruction_face_orientation,
                                 captured_a1_light,
                                 original_camera_matrix,
-                                course_camera_offsets(), course.camera);
+                                course_camera_offsets(), course.camera,
+                                static_cast<std::size_t>(sample_rows));
                         static bool logged_canonical_debris = false;
                         if (!logged_canonical_debris) {
                             logged_canonical_debris = true;
@@ -3976,7 +4018,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 visual_heading, visual_wheel_steer,
                 static_cast<double>(active_state.wheel_spin),
                 captured_a1_face_orientation_matrix(), captured_a1_light,
-                active_state.pitch, visual_roll);
+                active_state.pitch, visual_roll, sample_rows);
             const auto* pose =
                 std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) {
@@ -3991,7 +4033,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 throw std::runtime_error(
                     "inferred A1 vehicle bounds cannot be centered safely");
             }
-            if (!render::apply_native_main_viewport_mode1(
+            if (!apply_race_viewport(
                     placed, static_cast<std::int32_t>(raster_width),
                     static_cast<std::int32_t>(raster_height),
                     (*viewport_offsets)[0], (*viewport_offsets)[1])) {
@@ -4039,7 +4081,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
             if (course.visibility) {
                 const auto& bounds = active_race_projection->bounds;
                 const int centre_x = bounds.x_origin + bounds.width / 4;
-                const int centre_y = bounds.y_origin + bounds.height / 2;
+                // Bounds height is in sample rows.
+                const int rows_height = bounds.height / sample_rows;
+                const int centre_y = bounds.y_origin + rows_height / 2;
                 hud_arrow_x = static_cast<double>(centre_x);
                 hud_arrow_y = static_cast<double>(centre_y);
                 hud_arrow_angle = 0.0;
@@ -4063,7 +4107,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     course.visibility->grid(),
                     {bounds.x_origin, bounds.y_origin,
                      bounds.x_origin + bounds.width / 2,
-                     bounds.y_origin + bounds.height},
+                     bounds.y_origin + rows_height},
                     course.camera[0], course.camera[1]);
                 const auto* visibility =
                     std::get_if<render::NativeVisibilityRuns>(&visibility_result);

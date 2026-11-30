@@ -409,6 +409,9 @@ def cmd_compare(args: argparse.Namespace) -> int:
         viewer_path=args.viewer,
         dat_path=args.dat,
         backend=args.native_backend,
+        extra_viewer_args=[]
+        if args.car_graphics is None
+        else ["--car-graphics", str(args.car_graphics)],
     )
     tols = {
         "planar_rel_dist": args.pos_tol,
@@ -533,6 +536,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-false-start",
         action="store_true",
         help="Allow comparing telemetry that triggered a pre-green false start instead of failing closed",
+    )
+    p_cmp.add_argument(
+        "--car-graphics",
+        type=int,
+        choices=(0, 1, 2),
+        default=None,
+        help="Options Car Graphics level of the Original capture (profile dword 0), passed to Native",
     )
     p_cmp.add_argument("--pos-tol", type=float, default=0.05)
     p_cmp.add_argument("--speed-tol", type=float, default=0.10)

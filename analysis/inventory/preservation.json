@@ -3496,7 +3496,7 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`.",
+   "fidelity_scope": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
    "id": "fn_0041ed10",
    "implementation": "not_implemented",
    "known_divergences": [],

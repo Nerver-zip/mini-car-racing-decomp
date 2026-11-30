@@ -94,6 +94,16 @@ int main() {
         // One covered sample: three quarters background.
         check(native_ghost_rgb565(0xf800U, 0U, 0x0000U) == 0x3800U, "single sample");
         static_assert(native_ghost_rgb565(0x001fU, 0x001fU, 0x001fU) == 0x001fU);
+
+        using mcr::render::native_ghost_2x2_rgb565;
+        check(native_ghost_2x2_rgb565({0U, 0U, 0U, 0U}, 0x1234U) == 0x1234U,
+              "uncovered quad");
+        check(native_ghost_2x2_rgb565(
+                  {0xffffU, 0xffffU, 0xffffU, 0xffffU}, 0x0000U) == 0x7befU,
+              "half white quad");
+        // One covered sample of four: seven eighths background.
+        check(native_ghost_2x2_rgb565({0xf800U, 0U, 0U, 0U}, 0x0000U) == 0x1800U,
+              "single sample of four");
     }
     return failures == 0 ? 0 : 1;
 }

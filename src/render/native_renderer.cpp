@@ -1024,8 +1024,10 @@ struct NativeRenderer::Impl {
         const auto surface_height = race_projection_enabled && background_texture != 0U
             ? static_cast<int>(background_height) : viewport_height;
         const auto render_width = surface_width * 2;
+        const int race_rows = race_projection_enabled
+            ? race_projection_input->vertical_samples : 1;
         const auto render_height = race_projection_enabled
-            ? surface_height : surface_height * 2;
+            ? surface_height * race_rows : surface_height * 2;
         if (surface_width <= 0 || surface_height <= 0 ||
             surface_width > std::numeric_limits<std::int16_t>::max() / 2 ||
             render_height > std::numeric_limits<std::int16_t>::max()) {
@@ -1239,7 +1241,7 @@ struct NativeRenderer::Impl {
                             projection->bounds.x_origin) * 2.0 + native_x;
                         screen_y = static_cast<double>(
                             projection->bounds.y_origin) *
-                            (race_projection_enabled ? 1.0 : 2.0) + native_y;
+                            (race_projection_enabled ? race_rows : 2) + native_y;
                         const auto z_range = std::max(native_max_z - native_min_z, 1.0);
                         const auto normalized_depth =
                             (native_z - native_min_z) / z_range;
@@ -1344,7 +1346,8 @@ struct NativeRenderer::Impl {
                         std::uint16_t run_code = 0;
                         if (race_projection_enabled && visibility_runs) {
                             const auto code = native_visibility_mode1_code(
-                                *visibility_runs, visibility_top, x, span.y);
+                                *visibility_runs, visibility_top, x,
+                                span.y / race_rows);
                             if (!code || (*code & visibility_mask) != 0U) continue;
                             run_code = *code;
                             span_visible = true;
@@ -1415,18 +1418,25 @@ struct NativeRenderer::Impl {
                        ghost.visibility_top, ghost.visibility_mask, false);
             for (int y = 0; y < surface_height; ++y) {
                 for (int x = 0; x < surface_width; ++x) {
-                    const auto first = static_cast<std::size_t>(y) *
+                    const auto first = static_cast<std::size_t>(y * race_rows) *
                         static_cast<std::size_t>(render_width) +
                         static_cast<std::size_t>(x) * 2U;
+                    const auto sample = [&](std::size_t index) {
+                        return covered[index] != 0U ? supersample_pixels[index]
+                                                    : std::uint16_t{0U};
+                    };
                     auto& destination = resolved_pixels[
                         static_cast<std::size_t>(y) *
                             static_cast<std::size_t>(surface_width) +
                         static_cast<std::size_t>(x)];
-                    destination = native_ghost_rgb565(
-                        covered[first] != 0U ? supersample_pixels[first] : std::uint16_t{0U},
-                        covered[first + 1U] != 0U ? supersample_pixels[first + 1U]
-                                                  : std::uint16_t{0U},
-                        destination);
+                    const auto below = first + static_cast<std::size_t>(render_width);
+                    destination = race_rows == 2
+                        ? native_ghost_2x2_rgb565(
+                              {sample(first), sample(first + 1U), sample(below),
+                               sample(below + 1U)},
+                              destination)
+                        : native_ghost_rgb565(sample(first), sample(first + 1U),
+                                              destination);
                 }
             }
             covered.assign(render_pixel_count, 0U);
@@ -1444,7 +1454,7 @@ struct NativeRenderer::Impl {
         const auto resolve_start = profiling_enabled
             ? std::chrono::steady_clock::now()
             : std::chrono::steady_clock::time_point{};
-        if (race_projection_enabled) {
+        if (race_projection_enabled && race_rows == 1) {
             auto& packed_pixels = scanline_packed_pixels;
             packed_pixels.resize(static_cast<std::size_t>(surface_width) *
                                  static_cast<std::size_t>(surface_height));
@@ -1476,13 +1486,19 @@ struct NativeRenderer::Impl {
                 throw std::runtime_error(
                     "native mode-1 RGB565 scanline resolve rejected its frame buffers");
             }
-        } else if (!resolve_native_2x_rgb16(
+        } else {
+          if (race_projection_enabled) {
+              for (std::size_t i = 0U; i < render_pixel_count; ++i)
+                  if (covered[i] == 0U) supersample_pixels[i] = 0U;
+          }
+          if (!resolve_native_2x_rgb16(
                        supersample_pixels, static_cast<std::size_t>(render_width),
                        static_cast<std::size_t>(render_height), resolved_pixels,
                        static_cast<std::size_t>(surface_width), 0U, 0U,
                        pixel_format)) {
-            throw std::runtime_error(
-                "native 2x RGB565 scanline resolve rejected its frame buffers");
+              throw std::runtime_error(
+                  "native 2x RGB565 scanline resolve rejected its frame buffers");
+          }
         }
         std::vector<std::uint8_t> player_covered;
         if (ghost_enabled && race_ghost->over_player) {
@@ -1497,10 +1513,11 @@ struct NativeRenderer::Impl {
                     static_cast<std::size_t>(x);
                 const auto source_x = static_cast<std::size_t>(x) * 2U;
                 const auto source_y = static_cast<std::size_t>(y) *
-                    (race_projection_enabled ? 1U : 2U);
+                    (race_projection_enabled
+                         ? static_cast<std::size_t>(race_rows) : 2U);
                 const auto source_row = source_y *
                     static_cast<std::size_t>(render_width) + source_x;
-                const bool pixel_covered = race_projection_enabled
+                const bool pixel_covered = race_projection_enabled && race_rows == 1
                     ? (covered[source_row] != 0U || covered[source_row + 1U] != 0U)
                     : (covered[source_row] != 0U ||
                        covered[source_row + 1U] != 0U ||

@@ -148,6 +148,9 @@ public:
     void set_volume(std::uint8_t volume) noexcept;
     // Header byte +0xb: the single-player pilot and local player 1; -1 means
     // none.
+    // Header byte +0xb as stored; it may name an empty record after a deletion.
+    [[nodiscard]] std::optional<std::size_t> pilot_index() const noexcept;
+    // The stored pilot, only when it names an existing driver.
     [[nodiscard]] std::optional<std::size_t> selected_driver() const noexcept;
     void select_driver(std::optional<std::size_t> slot) noexcept;
     // Header bytes +0xc..+0xe: local players 2..4 as signed record indices
