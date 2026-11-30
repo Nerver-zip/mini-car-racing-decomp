@@ -23,7 +23,7 @@ racing, as required.
 
 - Branch `mcr-frontend-reconstruction`, parent `mcr-11.2-spark-race-audio`
   (`e387112`). The head is the commit that last changed this file or a later
-  one; the code described here is `794be97`.
+  one; the code described here is `2a56bf6`.
 - Draft PR: <https://github.com/Nerver-zip/mini-car-racing-decomp/pull/19>
   (carries the comparison images).
 - Reference: executable SHA-256
@@ -154,13 +154,13 @@ Reference checkpoints (300 of 302) were not split.
 
 ## Test results
 
-At `794be97`, local builds with no desktop display available:
+At `2a56bf6`, local builds with no desktop display available:
 
 - `dev` `ctest`: 73/73, one local-capture test skipped.
 - `core` `ctest`: 66/66, one skipped; the full intro decode runs in `dev`.
 - Python tests: 197 run, 2 skipped. Documentation, audit, coverage, control
   inventory and diff checks pass.
-- 63 frontend scenarios pass (16 minutes with the parallel runner); parity
+- 63 frontend scenarios pass (15 minutes with the parallel runner); parity
   comparison 300 compared, 2 skipped.
 - Native smoke test and both Wine runner smoke tests: pass.
 
