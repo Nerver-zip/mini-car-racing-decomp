@@ -437,6 +437,8 @@ static uint32_t g_step_rec_sim_tick = 0xFFFFFFFFU;
 static uint32_t g_dumped_hud = 0U;
 /* Research-only destruction scene/atlas dump (SCENE_DUMP=1 in config.txt). */
 static uint32_t g_scene_dump = 0U;
+/* Research-only smoke quad records (SMOKE_DUMP=1 in config.txt). */
+static uint32_t g_smoke_dump = 0U;
 static uint32_t g_audio_trace = 0U;
 static uint32_t g_frontend_audio_trace = 0U;
 static int      g_step_frozen = 0;
@@ -715,6 +717,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_allow_false_start = parse_u32(val, 0);
     } else if (c_streq(key, "SCENE_DUMP")) {
         g_scene_dump = parse_u32(val, 0);
+    } else if (c_streq(key, "SMOKE_DUMP")) {
+        g_smoke_dump = parse_u32(val, 0);
     } else if (c_streq(key, "AUDIO_TRACE")) {
         g_audio_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FRONTEND_AUDIO_TRACE")) {
@@ -1172,6 +1176,78 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                                                     counts, flag);
 }
 
+/* At FUN_00439eb0's only FUN_0043a090 call (0x439f25), append one record per
+ * quad of a captured frame to smoke_quads.bin: tick, the 0x50-byte quad, its
+ * four 0x28-byte projected vertices and the 0x18-byte first puff. */
+static void __fastcall hook_smoke_quad(void* ctx, uint32_t unused_edx,
+                                       const uint8_t* quad) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    const uint32_t tick = g_pending_frame_sim_tick;
+    if (tick != 0xFFFFFFFFU && quad) {
+        if (file == INVALID_HANDLE_VALUE) {
+            file = CreateFileA(QA_IO_DIR "\\smoke_quads.bin", GENERIC_WRITE,
+                               FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                               FILE_ATTRIBUTE_NORMAL, 0);
+        }
+        if (file != INVALID_HANDLE_VALUE) {
+            DWORD bw = 0;
+            WriteFile(file, &tick, 4U, &bw, 0);
+            WriteFile(file, quad, 0x50U, &bw, 0);
+            for (unsigned int i = 0; i < 4U; ++i) {
+                WriteFile(file,
+                          (const void*)(uintptr_t)rd_u32(quad, i * 4U),
+                          0x28U, &bw, 0);
+            }
+            WriteFile(file,
+                      (const void*)(uintptr_t)(rd_u32(quad, 0x2cU) - 0x13U),
+                      0x18U, &bw, 0);
+        }
+    }
+    /* At the two residual frames, record the same screen pixels immediately
+     * before and after each original quad.  Keep this research trace opt-in via
+     * SMOKE_DUMP, and never alter the rasterizer or its input. */
+    uint16_t before[11];
+    uint16_t after[11];
+    int trace_pixels = 0;
+    uint32_t pitch = 0U;
+    uint32_t buffer = 0U;
+    static const uint16_t xs[11] = {292,292,292,292,292,292,292,292,292,292,298};
+    static const uint16_t ys[11] = {228,229,230,231,232,233,234,235,236,237,236};
+    if ((tick == 240U || tick == 359U) && ctx && quad) {
+        const uint8_t* c = (const uint8_t*)ctx;
+        buffer = rd_u32(c, 0x2800U);
+        pitch = rd_u32(c, 0x2890U);
+        const uint32_t height = rd_u32(c, 0x2894U);
+        const uint32_t width = rd_u32(c, 0x2898U);
+        if (buffer >= 0x10000U && buffer < 0x7fff0000U &&
+            width > 298U && height > 237U && pitch >= width && pitch <= 8192U) {
+            const uint16_t* pixels = (const uint16_t*)(uintptr_t)buffer;
+            for (unsigned int i = 0; i < 11U; ++i)
+                before[i] = pixels[(uint32_t)ys[i] * pitch + xs[i]];
+            trace_pixels = 1;
+        }
+    }
+    typedef void (__fastcall *smoke_quad_fn)(void*, uint32_t, const uint8_t*);
+    ((smoke_quad_fn)(uintptr_t)0x0043A090U)(ctx, unused_edx, quad);
+    if (trace_pixels) {
+        const uint16_t* pixels = (const uint16_t*)(uintptr_t)buffer;
+        for (unsigned int i = 0; i < 11U; ++i)
+            after[i] = pixels[(uint32_t)ys[i] * pitch + xs[i]];
+        static HANDLE trace = INVALID_HANDLE_VALUE;
+        if (trace == INVALID_HANDLE_VALUE) {
+            trace = CreateFileA(QA_IO_DIR "\\smoke_pixels.bin", GENERIC_WRITE,
+                                FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                FILE_ATTRIBUTE_NORMAL, 0);
+        }
+        if (trace != INVALID_HANDLE_VALUE) {
+            DWORD bw = 0;
+            WriteFile(trace, &tick, sizeof(tick), &bw, 0);
+            WriteFile(trace, before, sizeof(before), &bw, 0);
+            WriteFile(trace, after, sizeof(after), &bw, 0);
+        }
+    }
+}
+
 /* Log queue requests, not sound output: the manager may be disabled or later
  * reject/steal the voice. Coordinates are logged as their raw float bits. */
 static int32_t __fastcall hook_audio_enqueue(void* queue, uint32_t unused_edx,
@@ -1313,6 +1389,7 @@ static const HookSite g_hook_sites[] = {
     { "flat_face",  0x00413E2BU, TARGET_FLAT_FACE,    (void*)hook_flat_face },
     { "sprite_blit0", 0x00423F66U, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
     { "sprite_blit1", 0x004241ABU, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
+    { "smoke_quad", 0x00439F25U, 0x0043A090U, (void*)hook_smoke_quad },
     /* MCR-10 c4-bounce sf capture: the minimal all-proven trampoline at
      * the lateral-block cos call. */
     { "lat_cos",    0x00408E43U, TARGET_TRIG_COS,      (void*)hook_lat_cos_minimal },
@@ -1326,6 +1403,7 @@ static int install_hooks_fail_closed(void) {
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
+        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
         if (insn[0] != 0xE8U) {
             char msg[128];
@@ -1356,6 +1434,7 @@ static int install_hooks_fail_closed(void) {
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
+        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
         DWORD old_prot = 0;
         if (!VirtualProtect((LPVOID)insn, 5U, PAGE_EXECUTE_READWRITE, &old_prot)) {
@@ -1760,6 +1839,23 @@ static char __fastcall hook_loop_step(void* coord) {
 
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
     char ok = real_fn(coord);
+
+    /* SMOKE_DUMP: (coordinator tick, smoke-pool cursor gate +0x62d4) per step;
+     * the pool is the ECX of the FUN_00413220 call at 0x420618. */
+    if (g_smoke_dump && coord) {
+        static HANDLE gate_file = INVALID_HANDLE_VALUE;
+        if (gate_file == INVALID_HANDLE_VALUE) {
+            gate_file = CreateFileA(QA_IO_DIR "\\smoke_gate.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                    FILE_ATTRIBUTE_NORMAL, 0);
+        }
+        if (gate_file != INVALID_HANDLE_VALUE) {
+            const uint32_t row[2] = {rd_u32(cptr, OFF_COORD_TICK),
+                                     rd_u32(cptr, 0x3405cU + 0x62d4U)};
+            DWORD bw = 0;
+            WriteFile(gate_file, row, 8U, &bw, 0);
+        }
+    }
 
     /* Snapshot the five persistent driver audio handles after the race step.
      * These are queue state/parameters, not proof of DirectSound playback. */

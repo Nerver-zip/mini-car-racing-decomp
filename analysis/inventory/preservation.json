@@ -8667,6 +8667,7 @@
    "entry_rva": "0x0003a090",
    "entry_va": "0x0043a090",
    "evidence": [
+    "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "src/render/native_visibility_runs.cpp",
@@ -8674,7 +8675,7 @@
     "tests/vehicle_render_data_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "c3/c8 RGB565 blend/occlusion parity.",
+   "fidelity_scope": "c3/c8 RGB565 blend/occlusion and sampled left_turn visibility endpoints; other cases unverified.",
    "id": "fn_0043a090",
    "implementation": "partial",
    "known_divergences": [],

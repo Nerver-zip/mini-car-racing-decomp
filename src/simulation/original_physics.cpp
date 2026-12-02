@@ -729,7 +729,7 @@ void OriginalSmokePool::clear() noexcept {
     cursors_ = {};
     sequences_ = {};
     active_ = {};
-    cursor_gate_ = 2U;
+    cursor_gate_ = 0U;
     ++generation_;
 }
 

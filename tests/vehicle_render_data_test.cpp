@@ -1217,6 +1217,26 @@ int main() {
                                            [](std::uint16_t p) { return p != 0x2104U; });
         ok &= check(changed > 0, "smoke ribbon visibly blends covered RGB565 pixels");
 
+        {
+            // 0x43a3f5..0x43a432: across/along share one register. With the
+            // along step negative, each pixel carries 1/256 into across, so a
+            // 512-pixel span starting at across 4 reads columns 4, 5 and 6.
+            auto quad = quads[1];
+            quad.vertices = {{{0, 0, 4, 200}, {0, 1, 4, 200},
+                              {512 << 16, 1, 4, 0}, {512 << 16, 0, 4, 0}}};
+            quad.alpha0 = quad.alpha1 = 255;
+            quad.u0 = quad.u1 = 0;
+            std::array<std::uint8_t, mcr::render::kNativeSmokeNoiseRows *
+                                         mcr::render::kNativeSmokeNoiseWidth> noise{};
+            noise[5] = 255U; // only column 5 of noise row 0 is opaque
+            std::vector<std::uint16_t> row(512U, 0U);
+            const std::array<mcr::render::NativeSmokeRibbonQuad, 1U> one{quad};
+            ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                            row, 512, 1, one, noise) &&
+                            row[0] == 0U && row[300] != 0U,
+                        "FUN_0043a090 packed texel step carries along into across");
+        }
+
         // Visibility occlusion gate: layer 0 tests code & 0x6.
         std::vector<std::uint16_t> occluded_pixels(64U * 64U, 0x2104U);
         auto occluded_quads = quads;
@@ -1233,6 +1253,26 @@ int main() {
                         std::all_of(occluded_pixels.begin(), occluded_pixels.end(),
                                     [](std::uint16_t p) { return p == 0x2104U; }),
                     "visibility code bit 2 occludes layer-0 smoke ribbons");
+
+        {
+            // The original consumes each visibility endpoint inclusively in
+            // FUN_0043a090: the boundary belongs to the preceding run.
+            auto quad = quads[1];
+            quad.vertices = {{{0, 0, 16, 0}, {0, 1, 16, 0},
+                              {16 << 16, 1, 16, 0}, {16 << 16, 0, 16, 0}}};
+            quad.alpha0 = quad.alpha1 = 255;
+            quad.u0 = quad.u1 = 0;
+            mcr::render::NativeVisibilityRuns vis;
+            vis.rows = {{{0, 8, 4U}, {8, 16, 0U}}};
+            quad.visibility_runs = std::move(vis);
+            quad.visibility_top = 0;
+            std::vector<std::uint16_t> row(16U, 0U);
+            const std::array<mcr::render::NativeSmokeRibbonQuad, 1U> one{quad};
+            ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                            row, 16, 1, one, fallback_noise) &&
+                            row[7] == 0U && row[8] == 0U && row[9] != 0U,
+                        "smoke visibility boundary pixel uses preceding run");
+        }
 
         // Zero-alpha quad leaves surface unchanged; invalid buffer dimensions reject safely.
         std::vector<std::uint16_t> untouched(64U * 64U, 0x2104U);

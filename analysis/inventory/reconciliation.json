@@ -3642,6 +3642,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
@@ -7062,7 +7063,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` and `c8_offroad_dust` (called once per step in `step_original_vehicle` and post-death in `native_original_drive_loop.cpp`)",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Wheel trails initialize with flags `0` (`0x41ff2d`); the writer for rise-flag bit `0x10` remains unlocated.",
+     "limitations": "Gate after coordinator tick `g` observed as `(-g) mod 3` (2026-11-30); interactive countdown phase unverified. Wheel trails initialize with flags `0` (`0x41ff2d`); the writer for rise-flag bit `0x10` remains unlocated.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -9792,7 +9793,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for `c3_drift_lean` (kind 1 drift smoke) and `c8_offroad_dust` (kind 2 off-road dust) frame captures",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Per-wheel quads preserve order and visibility occlusion; z-sorting across unrelated scene sprites beyond a wheel's ribbon is unverified.",
+     "limitations": "Wheel strips draw 3..0 (head-inserted list, `0x42473f..0x424748`); z-sorting across unrelated scene sprites beyond a wheel's ribbon is unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
@@ -9825,14 +9826,14 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for RGB565 blend, occlusion bitmask, and pinned `0x46484c` table loading on `c3_drift_lean` and `c8_offroad_dust` captures",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Fixed-point span-edge stepping produces minor 1 px boundary/dithering residuals along ribbon edges; requires local pinned executable for `0x46484c` noise bytes (fallback table otherwise per D-04).",
+     "limitations": "2026-12-02 ([evidence](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#drift-smoke-cause-2026-11-30)): inclusive visibility endpoints corrected; 0/0/0 car-box pixels over 8 levels on sampled `left_turn` 180/240/359, Good and Excellent; other cases unverified; requires local pinned executable for `0x46484c` noise bytes (fallback table otherwise per D-04).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp",
       "src/render/pinned_wheel_texture.cpp",
       "tests/vehicle_render_data_test.cpp"
      ],
-     "responsibility": "Smoke/dust ribbon RGB565 scanline rasterizer (`FUN_00423c50` `+0x1ac08`); steps edge `(x, u, v)` (`u` across `1..31`, `v` along `5..252`), looks up the 256\u00d732 `.data` noise table at `VA 0x46484c` (`[seq_row*32 + u]`) and `[0x7f8]` alpha LUT (`[alpha_row*32 + u]`), computes `mix = (noise * alpha) >> 7`, selects lit or 1/3-shadowed RGB565 color from bit-0 of the span code, and stores blended 16-bit words into `[+0x2800]`.",
+     "responsibility": "Smoke/dust ribbon RGB565 scanline rasterizer (`FUN_00423c50` `+0x1ac08`); steps edge `(x, u, v)` (both texture coordinates packed in one register along a span, `0x43a3f5..0x43a432`) (`u` across `1..31`, `v` along `5..252`), looks up the 256\u00d732 `.data` noise table at `VA 0x46484c` (`[seq_row*32 + u]`) and `[0x7f8]` alpha LUT (`[alpha_row*32 + u]`), computes `mix = (noise * alpha) >> 7`, selects lit or 1/3-shadowed RGB565 color from bit-0 of the span code, and stores blended 16-bit words into `[+0x2800]`.",
      "row_index": 161,
      "section": "MCR-07 scene submission and course-face consumers"
     }

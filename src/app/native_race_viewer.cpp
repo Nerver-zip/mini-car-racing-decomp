@@ -4235,8 +4235,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                 course.visibility ? std::optional<render::NativeVisibilityGrid>(
                                         course.visibility->grid())
                                   : std::nullopt;
-            for (std::size_t wheel = 0U;
-                 wheel < simulation::OriginalSmokePool::kWheelCount; ++wheel) {
+            // FUN_00424610 prepends type-2 nodes to the +0x1ac08 list
+            // (0x42473f..0x424748), so the wheel trails draw 3, 2, 1, 0.
+            for (std::size_t wheel = simulation::OriginalSmokePool::kWheelCount;
+                 wheel-- > 0U;) {
                 const auto trail = active_smoke_pool.wheel_trail_puffs(wheel);
                 if (trail.size() < 2U) continue;
                 std::vector<render::NativeSmokeTrailPuffInput> inputs;

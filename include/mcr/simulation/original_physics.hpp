@@ -243,6 +243,10 @@ struct OriginalSmokePuff {
 // cursor gate (owner +0x62d4 initialized to 2; cycles 1,0,2 and the per-wheel
 // cursors advance only when it is zero), so all four wheels emit one new slot
 // every 3rd qualifying tick. Aging decrements each lifetime once per tick.
+// A green-start replay omits the countdown: sim tick 0 is coordinator tick 360,
+// so 359 gate steps precede it.
+inline constexpr std::int16_t kOriginalSmokeStepsBeforeGreen = 359;
+
 class OriginalSmokePool {
 public:
     static constexpr std::size_t kWheelCount = 4U;
@@ -266,11 +270,14 @@ private:
     std::array<std::array<OriginalSmokePuff, kSlotsPerWheel>, kWheelCount> slots_{};
     // FUN_00413060 per-wheel ring cursors (+0x120), active flags (+0x134),
     // monotonic sequence counters (+0x138), and the shared owner +0x62d4 gate
-    // (FUN_00412f50 0x412fb4 initializes +0x62d4 to 2).
+    // The
+    // observed gate after coordinator tick g (+0x41074) is (-g) mod 3, so a
+    // pool stepped once per tick from race load starts at 0. FUN_00412f50
+    // (0x412fb4) writes 2; the steps between that and tick 0 are not traced.
     std::array<std::size_t, kWheelCount> cursors_{};
     std::array<std::uint16_t, kWheelCount> sequences_{};
     std::array<bool, kWheelCount> active_{};
-    std::uint32_t cursor_gate_{2U};
+    std::uint32_t cursor_gate_{0U};
     std::uint64_t generation_{};
 };
 

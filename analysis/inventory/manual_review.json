@@ -718,9 +718,10 @@
   },
   "fn_0043a090": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 RGB565 blend/occlusion parity.",
+   "scope": "c3/c8 RGB565 blend/occlusion and sampled left_turn visibility endpoints; other cases unverified.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/FRONTEND-CAR-GRAPHICS.md"
    ]
   },
   "fn_0043aa10": {

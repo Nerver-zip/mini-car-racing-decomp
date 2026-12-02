@@ -57,6 +57,21 @@ def wait_race_box(path, number, process, timeout=180):
     raise RuntimeError(f"race box {number} did not open")
 
 
+def wait_race_frame(path, process, timeout=180):
+    """Wait for a complete 640x480 QA frame from the current race."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("native frontend exited before the race frame")
+        header = b"P6\n640 480\n255\n"
+        if path.is_file() and path.stat().st_size == len(header) + 640 * 480 * 3:
+            with path.open("rb") as stream:
+                if stream.read(len(header)) == header:
+                    return
+        time.sleep(0.02)
+    raise RuntimeError("race frame did not arrive: " + path.name)
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -223,6 +238,10 @@ def main():
                         # Needs MCR_QA_RACE_BOX_LOG.
                         wait_race_box(out / "process.log", step["await_race_box"],
                                       process)
+                    if "await_race_frame" in step:
+                        # Captures are renamed after each race, so this names
+                        # the current race and cannot reuse an earlier frame.
+                        wait_race_frame(out / step["await_race_frame"], process)
                     time.sleep(step.get("sleep", 0))
                     if step.get("screen_capture"):
                         # Race frames have no state log; the screen is not

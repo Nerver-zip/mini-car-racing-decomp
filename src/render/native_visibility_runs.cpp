@@ -385,10 +385,8 @@ void draw_smoke_span_segment(
     std::uint16_t* row_pixels,
     std::int32_t x_begin,
     std::int32_t x_end,
-    std::int32_t& v_8_8,
-    std::int32_t& u_8_8,
-    std::int32_t dv_dy,
-    std::int32_t du_dy,
+    std::uint32_t& texel,
+    std::uint32_t texel_step,
     const NativeSmokeRibbonQuad& quad,
     const std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth>&
         alpha_lut,
@@ -398,8 +396,8 @@ void draw_smoke_span_segment(
     const auto src_components =
         native_smoke_kind_rgb565_components(quad.kind, shadowed);
     for (std::int32_t x = x_begin; x < x_end; ++x) {
-        const std::int32_t t = (u_8_8 >> 8) & 0xff;
-        const std::size_t col = static_cast<std::size_t>(std::clamp(v_8_8 >> 8, 0, 31));
+        const auto t = static_cast<std::int32_t>((texel >> 8U) & 0xffU);
+        const std::size_t col = std::min<std::size_t>(texel >> 24U, 31U);
         const std::size_t noise_row = static_cast<std::size_t>(
             ((quad.u0 * (255 - t) + quad.u1 * t) >> 8) & 0xff);
         const std::size_t alpha_row = static_cast<std::size_t>(std::clamp(
@@ -411,8 +409,7 @@ void draw_smoke_span_segment(
         if (mix > 0) {
             row_pixels[x] = blend_smoke_pixel_rgb565(row_pixels[x], src_components, mix);
         }
-        v_8_8 += dv_dy;
-        u_8_8 += du_dy;
+        texel += texel_step;
     }
 }
 
@@ -492,13 +489,19 @@ void rasterize_smoke_quad(
             std::int32_t x_right = std::min(right.x_16_16 >> 16, width);
             if (x_right > x_left) {
                 const std::int32_t span_w = (right.x_16_16 >> 16) - x_left;
-                const std::int32_t step_v = (right.v_8_8 - left.v_8_8) / span_w;
-                const std::int32_t step_u = (right.u_8_8 - left.u_8_8) / span_w;
-                std::int32_t v_8_8 = left.v_8_8;
-                std::int32_t u_8_8 = left.u_8_8;
+                // 0x43a3f5..0x43a432: across (high half) and along (low
+                // half) share one 32-bit register, so a negative along
+                // step carries into the across coordinate every pixel.
+                const auto pack = [](std::int32_t across, std::int32_t along) {
+                    return (static_cast<std::uint32_t>(across) << 16U) |
+                           (static_cast<std::uint32_t>(along) & 0xffffU);
+                };
+                const std::uint32_t texel_step =
+                    pack((right.v_8_8 - left.v_8_8) / span_w,
+                         (right.u_8_8 - left.u_8_8) / span_w);
+                std::uint32_t texel = pack(left.v_8_8, left.u_8_8);
                 if (x_left < 0) {
-                    v_8_8 += step_v * (-x_left);
-                    u_8_8 += step_u * (-x_left);
+                    texel += texel_step * static_cast<std::uint32_t>(-x_left);
                     x_left = 0;
                 }
                 if (x_left < x_right) {
@@ -517,34 +520,39 @@ void rasterize_smoke_quad(
                     }
                     if (runs_row == nullptr || runs_row->empty()) {
                         draw_smoke_span_segment(row_pixels, x_left, x_right,
-                                                v_8_8, u_8_8, step_v, step_u,
-                                                quad, alpha_lut, noise_table,
+                                                texel, texel_step, quad, alpha_lut, noise_table,
                                                 false);
                     } else {
                         std::int32_t cur_x = x_left;
                         for (const auto& run : *runs_row) {
-                            if (run.right_x <= cur_x) continue;
+                            // The original smoke rasterizer scans while
+                            // endpoint < x (0x43a490..0x43a4a5) and advances
+                            // to endpoint + 1 (0x43a4d8..0x43a4e8).
+                            // A boundary pixel therefore belongs to this run.
+                            const auto inclusive_end =
+                                static_cast<std::int32_t>(run.right_x) + 1;
+                            if (inclusive_end <= cur_x) continue;
                             if (run.left_x > cur_x) {
                                 const auto gap_end = std::min<std::int32_t>(
                                     x_right, run.left_x);
                                 draw_smoke_span_segment(
-                                    row_pixels, cur_x, gap_end, v_8_8, u_8_8,
-                                    step_v, step_u, quad, alpha_lut,
+                                    row_pixels, cur_x, gap_end, texel,
+                                    texel_step, quad, alpha_lut,
                                     noise_table, false);
                                 cur_x = gap_end;
                                 if (cur_x >= x_right) break;
                             }
                             const auto seg_end = std::min<std::int32_t>(
-                                x_right, run.right_x);
+                                x_right, inclusive_end);
                             if (seg_end > cur_x) {
                                 if ((run.code & vis_mask) != 0U) {
                                     const auto skipped = seg_end - cur_x;
-                                    v_8_8 += step_v * skipped;
-                                    u_8_8 += step_u * skipped;
+                                    texel += texel_step *
+                                             static_cast<std::uint32_t>(skipped);
                                 } else {
                                     draw_smoke_span_segment(
-                                        row_pixels, cur_x, seg_end, v_8_8,
-                                        u_8_8, step_v, step_u, quad, alpha_lut,
+                                        row_pixels, cur_x, seg_end, texel,
+                                        texel_step, quad, alpha_lut,
                                         noise_table, (run.code & 1U) != 0U);
                                 }
                                 cur_x = seg_end;
@@ -553,8 +561,8 @@ void rasterize_smoke_quad(
                         }
                         if (cur_x < x_right) {
                             draw_smoke_span_segment(row_pixels, cur_x, x_right,
-                                                    v_8_8, u_8_8, step_v,
-                                                    step_u, quad, alpha_lut,
+                                                    texel, texel_step, quad,
+                                                    alpha_lut,
                                                     noise_table, false);
                         }
                     }

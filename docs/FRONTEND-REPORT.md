@@ -12,9 +12,9 @@ tags:
 
 ## Summary
 
-**The definition of done in the frontend goal (section 13) is not met on one
-point** ([verdict](#verdict-on-goal-section-13)): drift-smoke pixels in the
-Time Trial have no established cause. The
+**The definition of done in the frontend goal (section 13) remains under
+audit** ([verdict](#verdict-on-goal-section-13)). The nine sampled drift-smoke
+pixels have been corrected; broader validation remains. The
 native frontend covers the intro, main menu, drivers, options, local Single
 Player and Multiplayer setup, car and course selection, garage, game menu and
 Time Trial with pause, finish and ghost. Compared screens mostly differ from
@@ -102,8 +102,8 @@ proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 | Finish box (FE-06) | Box region 0; 308 over one level: 144 fading skid-mark pixels (at most 11 levels), the rest the pointer | Mark lifetimes are `3600 + floor(600 r / 32767)` with `r` from the original's shared random stream, which native does not reproduce; fade alpha differs by that draw |
 | Time Trial false start, race 1, 19 ticks 30..510 (FE-24) | 0 differing post-HUD pixels at the default setting; pre-HUD frames at both settings differ only by the banner (1,849), which that capture stage lacks | None |
 | Time Trial ghost, race 2 (FE-20) | 0 pixels at the sampled ticks, `Excellent` | None |
-| Left-turn drift, both settings (FE-24) | Car box (120x120) 0, 0, 222, 140, 18 at ticks 0, 119, 180, 240, 359 (default 220, 141 at 180, 240), at most 90 levels; the differing pixels are in the drift smoke. Outside it, 11x11 lamp discs the replay tool does not draw (no session) | Smoke cause **not established** ([blocked](#blocked-sub-items)) |
-| Off-road dust drive, course 8 (`c8_offroad_dust`) | Pixels over 8 levels at the 17 sampled ticks after the start fell from 103..625 to 0..238 with the anchor correction (tick 0 unchanged) | Remainder not examined; counted with the blocked smoke item |
+| Left-turn drift, both settings (FE-24) | Car box (120x120), pixels over 8 levels at ticks 0, 119, 180, 240, 359: 0, 0, 0, 0, 0 (previously 0, 0, 0, 8, 1). Outside it, lamp discs the replay tool does not draw (no session) | Inclusive visibility endpoints corrected; [evidence and limits](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#drift-smoke-cause-2026-11-30). Other courses and models remain unverified. |
+| Off-road dust drive, course 8 (`c8_offroad_dust`, new capture, default setting) | 0 pixels over 8 levels at the 18 sampled ticks after tick 0 (previous native on the same capture: up to 238); tick 0: 388 pixels, the four start lamps | Lamps are not drawn by the replay tool (no session). The tick 1736 frame needed a direct viewer run: the harness 120 s limit expired once the machine was busy |
 | Race audio (FE-13) | Barrier 0.825 original, 0.801/0.809 native (-0.26/-0.17 dB); crash mix -1.2..+2.4 dB; destruction within 0.8 dB except the respawn window (-7.0, +0.2, -2.1 dB across recordings); skid requests identical | Inferred: recording tempo and timing extrapolation |
 | Slide-in (FE-16) | Options 5 to 40 pixels, name editor 35 to 76, `Controls` 21 to 164; step rate not established | Native rebuilds the panel by keying out the tinted scene (measured for editor and `Controls`) |
 | Undecodable save | Original offers Load, native does not | Native choice |
@@ -122,7 +122,7 @@ The audio, slide-in and menu figures were not re-measured in the fidelity pass.
 
 FE-03, FE-10, FE-17, FE-18 and FE-21 also carry parts moved to later PRs.
 The coverage figures below were recounted after the final pass.
-FE-07, FE-11, FE-16 and FE-24 each carry one blocked sub-item, FE-15 one.
+FE-07, FE-11, FE-16 and FE-15 each carry one blocked sub-item.
 
 ### Blocked sub-items
 
@@ -131,7 +131,6 @@ FE-07, FE-11, FE-16 and FE-24 each carry one blocked sub-item, FE-15 one.
 | FE-07 intro device offset | Audio-to-video offset and display scaling on a physical device | Private null-sink recording; owner listened | No instrument or physical capture available | Sync is judged by ear only | Record screen and line output on real hardware |
 | FE-11 DirectSound | Mixing and resampling on a real device | Wine recording through a null sink | No real DirectSound device | Overlapping voices and 192 gain (5..8% in Wine) unconfirmed | Record on a Windows machine with the original |
 | FE-16 step rate | Slide step rate (follows the display flip) | Frame captures under Xvfb | No vsync there | Native uses 16 ms per step | Capture the original on a vsynced display |
-| Drift-smoke pixels (FE-24) | Which original value or rule differs for the smoke ribbons at `left_turn` ticks 180 and 240 | Anchor pose corrected (256 to 220, 229 to 141 car-box pixels at default); ribbon half-width, direction bytes, alpha and noise-row formulas of `0x43a7d0` match native; pinned noise table in use | No further difference found within the time limit; the ring writer's three extra bytes (`+0x13`) and the ribbon rasterizer `0x43a090` were not traced to the pixels | Smoke edges differ by up to 90 levels under a drifting car | Dump the original quad records at tick 180 and compare them with `build_native_smoke_ribbon_quads` |
 | Native unsupported-mode notice, 4 edges (FE-15) | An original counterpart | Championship `Start` walked on the original | The original starts the race; the box is native only | Native-defined behaviour | Remove with the race backend (later PR) |
 
 ## Coverage matrix
@@ -154,17 +153,17 @@ Reference checkpoints (300 of 302) were not split.
 
 ## Verdict on goal section 13
 
-**Not met on one point, for the owner's reduced scope.** Section 13 requires
-remaining visual differences to be justified: the drift-smoke pixels under
-FE-24 are measured and localized but their cause is not established. The other
-differences listed above have an established or previously accepted cause; the
-remaining in-scope blocked items are recorded with the five fields. The goal as
-originally written is also not met: race modes, network play and German are
-moved to later pull requests.
+The nine sampled smoke pixels are corrected in Good and Excellent, with the
+new boundary regression and cached visual comparisons. The overall section 13
+claim remains unproven pending final validation and a requirement-by-requirement
+audit. Device audio and vsynced timing remain blocked as recorded above; some
+other behaviour was explicitly deferred by the owner to later pull requests.
 
 Limits the owner should know:
 
-- Drift smoke differs (above). Only the sampled courses, models and ticks were
+- The sampled drift-smoke pixels now match. The smoke gate phase was compared in
+  green-start replays; the interactive countdown count is not verified.
+  Only the sampled courses, models and ticks were
   compared; other health levels use decoded frames but were not re-captured.
 - Dust, smoke and skid emission now use the pre-contact wheel pose; the course 8
   dust drive was re-compared, the other dust themes were not.
@@ -194,6 +193,31 @@ Limits the owner should know:
   FE-17, FE-18 and FE-21 carry these to later pull requests.
 
 ## Test results
+
+On 2026-12-02 after the visibility-boundary correction: `dev` built and
+ran 72 tests successfully with one local-capture test skipped; `core` built
+and ran 65 successfully with that capture test skipped and the intro decode
+disabled in this preset. Python: 199 tests, two skipped (after the scenario synchronization change). Documentation,
+preservation audit and `git diff --check` passed. The `release` preset built
+with warnings in existing test sources. The sampled Good and Excellent
+left-turn comparisons and the new boundary regression passed. These results
+do not replace the earlier full frontend scenario run or establish other
+courses and models.
+
+The `frontend-time-trial-cycles` scenario also passed against the rebuilt
+`release` executable under private Xvfb: seven Esc/Quit returns and one
+finish across courses 0, 5 and 10, with the recorded same-course frame pairs
+identical. An initial release run failed because its fixed six-second wait
+allowed the second scripted race to finish before Esc. The scenario now waits
+for a complete tick-480 race capture and for each race-box-open event before
+proceeding; it still sends the real Esc key and exercises the real menu.
+The first invocation without Xvfb was rejected by the isolation guard.
+
+
+After the drift-smoke correction: `dev` `ctest` 73/73 (one local-capture test
+skipped), `core` 66/66 (one disabled, one skipped), 197 Python tests (2
+skipped), documentation, audit, transition coverage, control inventory and diff
+checks pass. The earlier results below predate it.
 
 On the fidelity pass, local builds with no desktop display available:
 

@@ -212,6 +212,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     bool hud_shadow_authoritative = false;
     simulation::SkidMarkPool skidmarks;
     simulation::OriginalSmokePool smoke_pool;
+    // Replays start at green; only the shared gate's phase depends on this.
+    if (options.playback_replay) {
+        smoke_pool.step_lifetimes(simulation::kOriginalSmokeStepsBeforeGreen);
+    }
     std::optional<simulation::TimeTrialSession> session;
     if (options.time_trial) session.emplace(*options.time_trial);
     std::optional<simulation::OriginalVehicleReplayResult> expected_playback;

@@ -1350,7 +1350,20 @@ void test_drift_lean_and_offroad_dust() {
     const auto theme1_offroad = make_offroad_world(1U, 1U);
     SkidMarkPool offroad_skids;
     OriginalSmokePool offroad_smoke;
-    assert(offroad_smoke.cursor_gate() == 2U);
+    assert(offroad_smoke.cursor_gate() == 0U);
+    {
+        // Gate observed in the original (+0x62d4): (-g) mod 3 after
+        // coordinator tick g; green-start replay tick 0 is g = 360.
+        OriginalSmokePool gate;
+        for (int g = 1; g <= 6; ++g) {
+            gate.step_lifetimes(1);
+            assert(gate.cursor_gate() == static_cast<std::uint32_t>((600 - g) % 3));
+        }
+        OriginalSmokePool replay;
+        replay.step_lifetimes(kOriginalSmokeStepsBeforeGreen);
+        replay.step_lifetimes(1);
+        assert(replay.cursor_gate() == 0U);
+    }
     auto offroad_car = canonical_a1_initial_state();
     // Force high slip while touching an off-road face (flag 1): should arm
     // 72 ticks, emit theme-1 kind-4 dust, and suppress skid marks completely.
