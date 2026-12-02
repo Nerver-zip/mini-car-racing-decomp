@@ -36,6 +36,34 @@ class FrontendTransitionCoverageTest(unittest.TestCase):
             steps = json.loads(path.read_text(encoding="utf-8"))["steps"]
             self.assertEqual(scenario["steps"], len(steps), scenario["name"])
 
+    def test_replay_does_not_credit_unmodeled_or_mismatched_steps(self):
+        replay = next(s for s in self.dump["scenarios"]
+                      if s["name"] == "frontend-empty-bindings-cancel-default")
+        self.assertIn("name text input and focus are not modeled", replay["stopped"])
+        for edge in self.dump["edges"]:
+            if (edge["screen"] == "first_run_driver_configuration" and
+                    edge["action"] == "cancel_driver_configuration" and
+                    edge["to"] == "main_menu"):
+                self.assertNotIn("frontend-empty-bindings-cancel-default",
+                                 edge["scenarios"])
+            if (edge["screen"] == "driver_configuration" and
+                    edge["action"] == "key_escape" and
+                    edge["to"] == "championship_menu"):
+                self.assertNotIn("frontend-edges-gamemenu-bind", edge["scenarios"])
+
+    def test_empty_first_driver_destinations_are_enumerated_honestly(self):
+        rows = {row["id"]: row for row in coverage.statuses(self.curated, self.dump)}
+        prefix = "first_run_driver_configuration "
+        suffix = "[origin=first_run] -> first_run_driver_prompt:transitioned"
+        for action in ("confirm_first_run_driver_configuration",
+                       "cancel_driver_configuration"):
+            self.assertEqual(rows[prefix + action + suffix]["original"], "observed")
+        self.assertEqual(rows[prefix + "key_escape" + suffix]["original"],
+                         "observed")
+        confirmation = ("binding_cancel_confirmation confirm_prompt_yes"
+                        "[origin=first_run] -> first_run_driver_prompt:transitioned")
+        self.assertEqual(rows[confirmation]["original"], "observed")
+
     def test_unlisted_edges_default_to_unobserved(self):
         curated = {**self.curated, "rules": []}
         rows = coverage.statuses(curated, self.dump)

@@ -1669,6 +1669,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         std::map<FrontendScreen, int> parent_focus;
         // Button the Controls screen was last left with.
         int configuration_focus = -1;
+        int first_run_configuration_focus = -1;
         // Control Enter went down on; it is activated on release.
         int enter_pressed = -1;
         // Push control holding the left button; it activates on release.
@@ -1905,28 +1906,38 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 // show the prompt over the Drivers panel with "Done!" focused.
                 if (state.startup_driver_prompt ||
                     (state.screen == FrontendScreen::first_run_driver_prompt &&
-                     last_view && last_view->first ==
-                         FrontendScreen::first_run_driver_configuration)) {
+                     last_view &&
+                     (last_view->first == FrontendScreen::first_run_driver_configuration ||
+                      last_view->first == FrontendScreen::binding_cancel_confirmation))) {
                     const auto under = controls_for(underlying_state(state));
                     for (std::size_t i = 0U; i < under.size(); ++i)
                         if (under[i].label == "Done!")
                             underlying_focus = static_cast<int>(i);
                 }
                 const auto controls = controls_for(state);
-                if (last_view &&
-                    last_view->first == FrontendScreen::driver_configuration &&
-                    state.screen != last_view->first)
-                    configuration_focus = focused;
+                if (last_view && state.screen != last_view->first) {
+                    if (last_view->first == FrontendScreen::driver_configuration)
+                        configuration_focus = focused;
+                    else if (last_view->first ==
+                             FrontendScreen::first_run_driver_configuration)
+                        first_run_configuration_focus = focused;
+                }
                 focused = default_focus(state, controls);
-                // Reopening Controls from the Drivers list, or after naming a
-                // new driver, keeps the button it was closed with (observed).
+                // Reopening Controls or a first-run configuration retains the
+                // last button of that configuration (observed separately).
                 if (last_view &&
+                    state.screen == FrontendScreen::driver_configuration &&
                     (last_view->first == FrontendScreen::drivers ||
                      last_view->first == FrontendScreen::driver_name_editor) &&
-                    state.screen == FrontendScreen::driver_configuration &&
                     configuration_focus >= 0 &&
                     configuration_focus < static_cast<int>(controls.size()))
                     focused = configuration_focus;
+                if (last_view &&
+                    state.screen == FrontendScreen::first_run_driver_configuration &&
+                    last_view->first == FrontendScreen::first_run_name_editor &&
+                    first_run_configuration_focus >= 0 &&
+                    first_run_configuration_focus < static_cast<int>(controls.size()))
+                    focused = first_run_configuration_focus;
                 // Closing "Not enough money!", or "No" to the exit box,
                 // restores the earlier focus.
                 if (last_view &&

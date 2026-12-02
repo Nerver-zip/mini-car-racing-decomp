@@ -14,6 +14,7 @@ The Wine profile is restored afterwards. Frames and report stay ignored.
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -44,7 +45,14 @@ def commands(scenario):
         if step["action"] == "click":
             lines.append(f"click {step['x']} {step['y']}")
         elif step["action"] == "key" and len(step["key"]) > 1:
-            lines.append(f"gamekey {step['key']}")
+            # X11 scenario names differ from the case-sensitive Win32 helper.
+            key = {"BackSpace": "Backspace", "Return": "Enter",
+                   "space": "Space"}.get(step["key"], step["key"])
+            allowed = {"Up", "Down", "Left", "Right", "Escape", "Space",
+                       "Backspace", "Enter", "Tab", "ShiftTab"}
+            if key not in allowed and key not in {f"F{i}" for i in range(1, 13)}:
+                raise ValueError("unsupported Win32 scenario key: " + key)
+            lines.append(f"gamekey {key}")
         elif step["action"] == "key" and scenario.get("original_dinput_keys"):
             # SendInput sets the key state the shim reads while the capture
             # loop (0x42ba60) blocks the message pump.
@@ -58,6 +66,47 @@ def commands(scenario):
         changed = step["expect"] != scenario["steps"][index - 1]["expect"]
         lines += [f"wait {8 if slow else 2.5 if changed else 1.2}", f"shot w{index:02d}"]
     return "\n".join(lines + ["quit"]) + "\n"
+
+
+def validate_drive_log(log, expected, run):
+    """Reject missing/failed inputs before treating screenshots as evidence."""
+    entries = []
+    for line in log.splitlines():
+        match = re.match(r"^t=\d+(?:\.\d+)? (.+)$", line)
+        if match:
+            entries.append([match.group(1), []])
+        elif entries:
+            entries[-1][1].append(line)
+    actual = [command for command, _ in entries]
+    if actual != expected:
+        raise RuntimeError("original driver did not execute the complete command sequence")
+    for command, output in entries:
+        words = command.split()
+        detail = "\n".join(output)
+        if words[0] == "click" and "sent XTEST left click" not in detail:
+            raise RuntimeError("original click failed: " + command)
+        if words[0] == "key" and (f"held {words[1]} for" not in detail or
+                                   "on private display" not in detail):
+            raise RuntimeError("original X11 key failed: " + command)
+        if words[0] == "gamekey" and (
+                f"SendInput {words[1]} scan-code=" not in detail or
+                "key-down=1 key-up=1" not in detail):
+            raise RuntimeError("original Win32 key failed: " + command)
+        if words[0] == "shot" and not (run / (words[1] + ".png")).is_file():
+            raise RuntimeError("original screenshot missing: " + command)
+
+
+def validate_runner_termination(returncode, output, result, expected):
+    """Accept only the runner result associated with a completed drive/quit."""
+    if returncode == 0:
+        return "runner-exit-zero"
+    if (returncode == 1 and expected and expected[-1] == "quit" and
+            result.strip() == "Wine entrypoint process exit status: 1" and
+            "Wine returned a nonzero status" in output):
+        # The driver sends wineserver -k at quit. This is bounded termination,
+        # not evidence that the original application exited normally.
+        return "wine-exit-one-after-driver-quit"
+    raise RuntimeError(f"original runner failed ({returncode}): " + output[-800:])
 
 
 def run_original(scenario):
@@ -97,6 +146,20 @@ def run_original(scenario):
             process.wait(timeout=60)
     if run is None:
         raise RuntimeError("no run directory: " + output.decode(errors="replace")[-800:])
+    drive_log = run / "drive.log"
+    if not drive_log.is_file():
+        raise RuntimeError("original driver log is missing")
+    expected = commands(scenario).splitlines()
+    validate_drive_log(drive_log.read_text(errors="replace"), expected, run)
+    result_path = run / "result.txt"
+    result = result_path.read_text(errors="replace") if result_path.is_file() else ""
+    termination = validate_runner_termination(
+        process.returncode, output.decode(errors="replace"), result, expected)
+    (run / "walker-run-status.json").write_text(json.dumps({
+        "runner_exit_code": process.returncode,
+        "termination": termination,
+        "note": "Forced quit is not proof of normal application exit."
+    }, indent=1) + "\n")
     return run
 
 
@@ -143,6 +206,7 @@ def main():
             run = run_original(scenario)
             rows = compare(scenario, native, run)
             report = {"scenario": name, "run": run.name, "native": str(native),
+                      "runner": json.loads((run / "walker-run-status.json").read_text()),
                       "steps": rows}
             (run / "walk-report.json").write_text(json.dumps(report, indent=1) + "\n")
             print(f"{name}: run {run.name}")

@@ -207,6 +207,19 @@ preview; the Championship pause frames (native shows its unsupported notice)
 and a sample of the preview-only frames were checked by eye. The capture
 numbers below are the ones cited for a transition edge.
 
+**Walker audit, 2026-12-02.** The Win32 helper is case-sensitive. The former
+walker passed X11 names `Return` and `BackSpace` unchanged, and Wine's
+explorer could report success even when the helper logged usage. The walk
+records `20261130T064943Z-1161430` and
+`20261130T065143Z-1163702` each contain a failed `Return` after their
+respective cited ranges (0..20 and 0..4); no claim after those failures is
+supported by those runs. The remaining listed edge-walk logs had no helper
+usage or lost-window messages in this audit. The walker now translates these
+key names and rejects incomplete sequences, failed inputs and missing shots;
+the application state must still be checked by comparison. The initially
+failed empty-name walk `20261202T114333Z-3572733` is not evidence: its
+`BackSpace` inputs were rejected by the helper.
+
 | Scenario | Run | Covers | Captures cited |
 | --- | --- | --- | --- |
 | `frontend-edges-single` | `20261130T065658Z-1170536` | single-player Championship: Escape on setup, options, car selector, game menu, garage and game-menu screens; both `Not enough money!` boxes; a Sell-mode list click that buys | 4, 5, 8, 9, 15, 21, 22, 25, 27, 30, 32, 36, 41 |

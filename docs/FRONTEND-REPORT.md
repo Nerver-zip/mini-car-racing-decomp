@@ -39,6 +39,10 @@ as required.
   pacing, audio start, skip inputs and destination follow the original.
 - Menus: keyboard navigation, release activation and pressed art, pointer
   responsiveness, menu sounds and volume law, slide-in panels.
+- Empty first-run bindings: observed unchanged `Cancel`, `Default`,
+  changed-binding confirmation, `Escape` and return; corrected configuration and prompt
+  focus. All 21 Cancel/Default and 10 Escape checkpoints match outside the pointer area. The
+  original walk ended with Wine status 1 after the scripted forced quit.
 - First-driver prompt: the underlying `Done!` focus is restored after an
   empty name, reducing the sampled difference from 2,668 to 171 pointer pixels;
   the scenario checks that button region against its startup state.
@@ -86,8 +90,8 @@ as required.
 | --- | --- | --- |
 | Reference checkpoints compared | 300 | 302 |
 | Dialog templates composed and matched | 26 | 33 (3 on opaque controls only, 4 not built) |
-| Behaviour edges observed in the original | 405 | 494 (14 static, 14 inferred, 61 unobserved) |
-| Behaviour edges run by a unit test or scripted replay | 354 | 494 |
+| Behaviour edges observed in the original | 409 | 498 (14 static, 14 inferred, 61 unobserved) |
+| Behaviour edges run by a unit test or scripted replay | 354 | 498 |
 | Animations compared as sampled sequences | 6 | 6 |
 | Template controls exercised in the original | 157 | 212 (10 more static) |
 | Template controls implemented natively | 145 | 212 (12 partial, 55 absent) |
@@ -147,9 +151,9 @@ stay in scope. Edge classification is by screen and guard name.
 | Dialog templates matched | 20/21 | 6/12 | 26/33 |
 | Controls exercised in the original | 135/135 | 22/77 | 157/212 |
 | Controls implemented (partial / absent) | 133/135 (2 / 0) | 12/77 (10 / 55) | 145/212 |
-| Behaviour edges observed | 374/378 | 31/116 | 405/494 |
+| Behaviour edges observed | 378/382 | 31/116 | 409/498 |
 | Edges static / inferred / unobserved | 0 / 0 / 4 | 14 / 14 / 57 | 14 / 14 / 61 |
-| Edges with unit test or script | 324/378 | 30/116 | 354/494 |
+| Edges with unit test or script | 324/382 | 30/116 | 354/498 |
 | Known missing transitions | 0 | 19 (M19 German by owner decision) | 19 |
 
 Reference checkpoints (300 of 302) were not split.
@@ -171,7 +175,7 @@ Limits the owner should know:
 - Dust, smoke and skid emission now use the pre-contact wheel pose; the course 8
   dust drive was re-compared, the other dust themes were not.
 - The `False Start!` blink edge tick lies between the sampled ticks.
-- 4 of 378 in-scope behaviour edges are not observable: they exist only natively.
+- Four of 382 in-scope behaviour edges exist only natively.
 - Device audio, DirectSound mixing and vsynced slide timing need real
   hardware.
 - The two in-scope controls marked partial stop at excluded behaviour:

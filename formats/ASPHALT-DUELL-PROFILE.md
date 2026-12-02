@@ -294,6 +294,34 @@ that the button region matches the startup prompt, preventing a focus
 regression without proprietary assets. The final Drivers frame was not
 compared (the native scenario stores a different first driver).
 
-Not established: `Cancel` and `Default` on the `n/a` configuration (native
-treats an unchanged `Cancel` as `Ok`, **inferred**); typing non-ASCII through a
-real keyboard layout on either side.
+**Observed 2026-12-02:** on the first-run `n/a` configuration, unchanged
+`Cancel` returns to the first-driver prompt. Reopening the editor and the
+empty configuration retains the previous `Cancel` focus. `Default` fills
+the bindings; `Cancel` then opens `Cancel changes?`, whose `Yes` returns
+to the first-driver prompt with `Done!` focused underneath. Native focus
+restoration was corrected for both returns. The 21 named checkpoints in
+`frontend-empty-bindings-cancel-default` match the original within eight
+color levels outside a 64×64 pointer area. Original:
+`analysis/raw/runtime-traces/mcr03/followup/20261202T115759Z-3585833/`;
+native:
+`analysis/raw/qa-harness/frontend-scenarios/frontend-empty-bindings-cancel-default/20261202T115509.640595Z/`.
+The original runner returned Wine status 1 after the driver's bounded
+`wineserver -k` quit; the complete input log and screenshot sequence were
+validated, but this is not evidence of a normal original-game exit.
+
+On 2026-12-02, `Escape` from the unchanged empty-name configuration also
+returned to the first-driver prompt. All 10 checkpoints of
+`frontend-empty-bindings-escape` matched outside the 64×64 pointer area at
+an eight-level threshold. Original run
+`analysis/raw/runtime-traces/mcr03/followup/20261202T121435Z-3600501/`,
+native run
+`analysis/raw/qa-harness/frontend-scenarios/frontend-empty-bindings-escape/20261202T121617.206885Z/`.
+The original runner reported Wine status 1 after the driver's bounded forced
+quit; the input log and captures passed the walker checks, but normal
+application exit was not established by this run.
+
+An earlier attempt used X11 spelling `BackSpace` with a case-sensitive
+Win32 helper that expects `Backspace`; its screenshots after that input are
+not evidence of the empty-name path. The walker now translates key names and
+rejects missing or failed input logs. Typing non-ASCII through a real
+keyboard layout on either side remains unverified.

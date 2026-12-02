@@ -1,0 +1,89 @@
+{
+  "name": "frontend-empty-bindings-escape",
+  "reference_language": "english",
+  "initial_profile": "missing",
+  "profile": "AsphaltDuell.ini",
+  "startup": "skip intro",
+  "cleanup": "terminate native and private Xvfb",
+  "expected_final_state": "first_run_driver_prompt",
+  "env": {
+    "MCR_FRONTEND_PREVIEW_PHASE": "52"
+  },
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "first_run_driver_prompt",
+      "capture": "prompt"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 292,
+      "expect": "first_run_name_editor",
+      "capture": "editor"
+    },
+    {
+      "action": "key",
+      "key": "BackSpace",
+      "expect": "first_run_name_editor",
+      "capture": "erase_a0"
+    },
+    {
+      "action": "key",
+      "key": "BackSpace",
+      "expect": "first_run_name_editor",
+      "capture": "erase_a1"
+    },
+    {
+      "action": "key",
+      "key": "BackSpace",
+      "expect": "first_run_name_editor",
+      "capture": "erase_a2"
+    },
+    {
+      "action": "key",
+      "key": "BackSpace",
+      "expect": "first_run_name_editor",
+      "capture": "erase_a3"
+    },
+    {
+      "action": "key",
+      "key": "BackSpace",
+      "expect": "first_run_name_editor",
+      "capture": "erase_a4"
+    },
+    {
+      "action": "key",
+      "key": "BackSpace",
+      "expect": "first_run_name_editor",
+      "capture": "erase_a5"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 412,
+      "expect": "first_run_driver_configuration",
+      "capture": "empty_config"
+    },
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "first_run_driver_prompt",
+      "capture": "escape_empty"
+    }
+  ],
+  "description": "Escape from first-run empty-name binding configuration",
+  "identical_regions": [
+    {
+      "first": "prompt",
+      "second": "escape_empty",
+      "rect": [
+        7,
+        405,
+        165,
+        431
+      ]
+    }
+  ]
+}

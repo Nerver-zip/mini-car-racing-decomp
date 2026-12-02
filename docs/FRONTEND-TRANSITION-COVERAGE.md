@@ -53,24 +53,25 @@ Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
 (not that it asserts every field). `scenario` means a script in
 `analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
 model and its expected screens match. The SDL frontend is not run by this
-tool. 75 of 83 scripts replay completely; the rest stop at
-their first input the model cannot reproduce.
-25 unit-test calls match no enumerated edge (states the test
+tool. 73 of 85 scripts replay completely; the rest stop at
+their first input the model cannot reproduce. A mismatched step is not
+credited; name text and keyboard focus are not simulated.
+24 unit-test calls match no enumerated edge (states the test
 builds by hand, or inputs with no native control) and are not counted.
 
 ## Totals
 
-Native edges: **494**.
+Native edges: **498**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 174 | 141 | 31 | 59 | 405 |
+| observed | 171 | 140 | 35 | 63 | 409 |
 | static | 0 | 0 | 0 | 14 | 14 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
 | unobserved | 2 | 3 | 3 | 53 | 61 |
-| Total | 176 | 144 | 34 | 140 | 494 |
+| Total | 173 | 143 | 38 | 144 | 498 |
 
-Outside the 494: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
+Outside the 498: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
 
 ## Per screen
@@ -78,7 +79,7 @@ known items, not complete denominators.
 | Screen | Edges | Observed | Static | Inferred | Unobserved | Unit or scenario | Neither |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `about` | 2 | 2 | 0 | 0 | 0 | 2 | 0 |
-| `binding_cancel_confirmation` | 12 | 12 | 0 | 0 | 0 | 5 | 7 |
+| `binding_cancel_confirmation` | 13 | 13 | 0 | 0 | 0 | 5 | 8 |
 | `championship_car_selector` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
 | `championship_garage` | 46 | 46 | 0 | 0 | 0 | 32 | 14 |
 | `championship_menu` | 52 | 33 | 3 | 0 | 16 | 33 | 19 |
@@ -87,13 +88,13 @@ known items, not complete denominators.
 | `championship_pause` | 3 | 3 | 0 | 0 | 0 | 1 | 2 |
 | `championship_race` | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
 | `course_selector` | 30 | 30 | 0 | 0 | 0 | 26 | 4 |
-| `driver_configuration` | 21 | 21 | 0 | 0 | 0 | 14 | 7 |
+| `driver_configuration` | 21 | 21 | 0 | 0 | 0 | 13 | 8 |
 | `driver_delete_confirmation` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
 | `driver_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `driver_picker` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
 | `drivers` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
 | `exit_confirmation` | 84 | 57 | 0 | 13 | 14 | 54 | 30 |
-| `first_run_driver_configuration` | 7 | 7 | 0 | 0 | 0 | 6 | 1 |
+| `first_run_driver_configuration` | 10 | 10 | 0 | 0 | 0 | 7 | 3 |
 | `first_run_driver_prompt` | 2 | 2 | 0 | 0 | 0 | 1 | 1 |
 | `first_run_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `fun_options` | 10 | 10 | 0 | 0 | 0 | 9 | 1 |
@@ -199,269 +200,273 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | # | Status | Edges | Source | Quote |
 | --- | --- | --- | --- | --- |
-| 1 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> DriverPicker: Single Player (English route observed) |
-| 2 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> MultiplayerEntry: Multiplayer (English route observed) |
-| 3 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> Drivers: Drivers (English route observed) |
-| 4 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> GlobalOptions: Options (English route observed) |
-| 5 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> About: About (English route observed) |
-| 6 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> [*]: Quit (English route observed; clean process exit) |
-| 7 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape exits (observed earlier |
-| 8 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | About --> MainMenu: Ok (English route observed) |
-| 9 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | \| About `0xDE` \| Aha \| Escape ignored, Enter closes \| |
-| 10 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | GlobalOptions --> MainMenu: Done! (English route observed) |
-| 11 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | GlobalOptions --> MainMenu: Cancel; discard changes (English route observed) |
-| 12 | observed | 3 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | selected Excellent graphics at 52 seconds, enabled realistic shadow at 56, and moved the volume slider near minimum at 60 |
-| 13 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | When Normal then Excellent graphics, realistic shadow on, and a low volume value were selected |
-| 14 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Space ignored, Enter on volume moves it to minimum without sound 194, Escape cancels |
-| 15 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Drivers --> MainMenu: Done! (English route observed) |
-| 16 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Drivers --> NewDriverNameEditor: New Driver (English route observed) |
-| 17 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Drivers --> DriverConfiguration: Controls (English route observed) |
-| 18 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Drivers --> DriverDeleteConfirmation: Delete (English route observed) |
-| 19 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | list is one stop with a brighter mark, Enter on list ignored, Escape ignored |
-| 20 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | NewDriverNameEditor --> DriverConfiguration: Done! with current text |
-| 21 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | NewDriverNameEditor --> Drivers: Cancel (English route observed; Player row unchanged) |
-| 22 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | letters ignored on buttons; Left/Right/Tab move focus; Enter on field is Done; Escape cancels |
-| 23 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> Drivers: Cancel after opening from Controls (English route observed) |
-| 24 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> Drivers: Cancel after New Driver; create selected Player row (English route observed) |
-| 25 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> Drivers: Ok after New Driver; create selected Player row (English route observed) |
-| 26 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> ChampionshipMenu: Cancel from game-menu Controls (English route observed) |
-| 27 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> ChampionshipMenu: Ok from game-menu Controls (observed, no binding changed) |
-| 28 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `Cancel changes?` in the first-run flow and from Drivers > `Controls` |
-| 29 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverBindingCapture --> DriverConfiguration: press a key; displayed binding changes (English route observed) |
-| 30 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | Sending `E` after clicking `Extra` changed its displayed binding from `SPACE` to `E` |
-| 31 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> DriverConfiguration: Default restores the original nine bindings (English route observed from Controls) |
-| 32 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | Clicking `Default` at 110 seconds restored all original bindings |
-| 33 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Enter starts a binding; keys during capture silent; Escape asks `Cancel changes?` |
-| 34 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
-| 35 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | First-run `Cancel` without a change opens the main menu |
-| 36 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `Cancel changes?` in the first-run flow and from Drivers > `Controls` |
-| 37 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstDriverConfiguration --> MainMenu: Ok (English route observed in bounded first-driver flow) |
-| 38 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | With Throttle changed to `Q`, `Cancel` shows `Cancel changes?` |
-| 39 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
-| 40 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstRunPrompt --> FirstRunNameEditor: Ok (English route observed) |
-| 41 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstRunNameEditor --> FirstDriverConfiguration: Done! with default Player (English route observed) |
-| 42 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | the first-driver name editor shows `Player`, a disabled `Cancel` |
-| 43 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverDeleteConfirmation --> Drivers: No (English route observed; existing Player retained) |
-| 44 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverDeleteConfirmation --> FirstRunPrompt: Yes, when deleting the only driver (English route observed) |
-| 45 | observed | 2 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `No` returns with `Q` kept. |
-| 46 | observed | 2 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `Yes` leaves (main menu in the first run, Drivers from `Controls`) |
-| 47 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
-| 48 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> SinglePlayerSetup: Ok, Player selected (English route observed) |
-| 49 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> DriverPicker: Ok while an empty row is selected; no transition (English route observed) |
-| 50 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> DriverPicker: select an empty row; its highlight becomes red (English route observed) |
-| 51 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> MainMenu: Cancel (English route observed) |
-| 52 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape cancels (observed earlier) |
-| 53 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Single Player setup \| emblem, twice \| image changes on each click \| |
-| 54 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Single Player setup \| `Load Championship` (dimmed) \| no change \| |
-| 55 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Selecting `Time Trial` and then `Ok` opens `Choose your car` |
-| 56 | observed | 1 | [loadchamp](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) | `New Championship`, `Ok` opens the confirmation |
-| 57 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> VehicleSelector: Ok, Time Trial selected (English route observed) |
-| 58 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> ChampionshipOptions: Ok, New Championship selected (English route observed) |
-| 59 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> SavegameLostPrompt: Ok, New Championship over a saved game (English route observed) |
-| 60 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> ChampionshipMenu: Ok, Load Championship selected (saved game; English route observed) |
-| 61 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> ReallyExitGame: Cancel (English route observed) |
-| 62 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SavegameLostPrompt --> SinglePlayerSetup: No (English route observed) |
-| 63 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SavegameLostPrompt --> ChampionshipOptions: Yes, save erased (English route observed) |
-| 64 | observed | 3 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipOptions --> ChampionshipOptions: select Easy, Medium, or Hard (English route observed) |
-| 65 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | With `Hard` selected, `Cancel` (391,295) shows `Really exit game?` |
-| 66 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipOptions --> SinglePlayerChampionshipCarSelector: Ok, Easy selected (English route observed) |
-| 67 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipOptions --> MultiplayerVehicleSelector: Ok, Medium selected (English route observed in Multiplayer path) |
-| 68 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipOptions --> ReallyExitGame: Cancel after Single Player / New Championship (English route observed) |
-| 69 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network options \| `Ok` \| car selector (as local), then game menu with a chat panel \| |
-| 70 | inferred | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | network Championship options `Cancel` (native shows the exit box, inferred) |
-| 71 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | template order; Escape = control 2 (game menu: Quit) |
-| 72 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `0x67` \| `Cancel` (after TCP/IP `Ok`) \| Main menu \| observed \| |
-| 73 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Multiplayer entry \| player combos 1, 3, 4 \| list with the driver and `<No Player>` |
-| 74 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Network combo (80,313): drops `No network` and `TCP/IP` only. |
-| 75 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Choosing `TCP/IP` (80,347) updates the field. |
-| 76 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | the second row (80,194) selected the second driver |
-| 77 | observed | 2 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `<No Player>`, Bravo, `<No Player>`, Delta opens the split screen with Bravo and Delta as players 1 and 2. |
-| 78 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | All four `<No Player>`, `Ok`: `Please select at least one driver!`. |
-| 79 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | One driver twice: `You cannot select a driver twice!`. |
-| 80 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `Ok` returns with the combos kept. |
-| 81 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x67` \| `Ok`, TCP/IP \| panel widens to `0x80` |
-| 82 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Left/Right move as stated; Escape leaves the screen |
-| 83 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Emblem of player 1 (286,99): image changes. |
-| 84 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Versus-Mode` (319,412) and `Fun-Modes` (531,412): move the selection mark. |
-| 85 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Split screen \| `Championship` after `Versus-Mode` \| mark returns \| |
-| 86 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Ok` (444,449): Versus options or Fun-mode options. |
-| 87 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `0x73` \| `Ok`, Championship \| `0x89` \| observed \| |
-| 88 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Cancel` (568,449): `Really exit game?` box. |
-| 89 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Easy` (320,100), `Hard` (320,161) \| mark moves |
-| 90 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Versus options \| `Easy`, `Medium` \| mark moves \| |
-| 91 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Laps slider at x=386 / x=486 (y=201) |
-| 92 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Computer slider at x=386 (y=234) |
-| 93 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Money slider at x=486 (y=267) |
-| 94 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `Cancel` (394,300) \| `Really exit game?`; `No` keeps the edited values; `Yes` goes to Main menu \| |
-| 95 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `Ok` (231,300) \| `Choose your car` \| |
-| 96 | observed | 3 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| Three game types (320, 97 / 127 / 157) \| mark moves \| |
-| 97 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Minutes` (199,225) / `Score` (199,194) \| mark moves |
-| 98 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Limit slider at x=555 (y=212) |
-| 99 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Money slider at x=555 (y=259) |
-| 100 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `Cancel` (393,302) \| `Really exit game?`; `No` keeps values; `Yes` goes to Main menu \| |
-| 101 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `Ok` (245,302) \| `Choose your car` \| |
-| 102 | observed | 6 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Observed in Versus, Championship and Time Trial. |
-| 103 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | VehicleSelector --> CourseSelector: Buy car, Micro selected and affordable (English route observed) |
-| 104 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerChampionshipCarSelector --> ChampionshipMenu: Buy car at 10000 with 11500 funds |
-| 105 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `0x78` \| `Buy car` \| `0xC3` \| observed (Versus and Fun, one player) \| |
-| 106 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MultiplayerVehicleSelector --> ChampionshipMenu: Buy car, initial Micro (English route observed) |
-| 107 | observed | 2 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network options \| `Ok` \| car selector (as local), then game menu with a chat panel \| |
-| 108 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | VehicleSelector --> ReallyExitGame: Cancel opens confirmation (English route observed) |
-| 109 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerChampionshipCarSelector --> ReallyExitGame: Cancel (English route observed) |
-| 110 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | First selector, `Cancel`: `Really exit game?`. |
-| 111 | static | 3 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape (`0x273e7`) clicks the control with template ID 2 when it is enabled and visible |
-| 112 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> CourseSelector: single-right arrow; changes preview within League A (English route observed) |
-| 113 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> CourseSelector: double-right arrow; stage resets to first and league increments, clamped at G (instructions; English A to B observed) |
-| 114 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> CourseSelector: double-left arrow; stage resets to first and league decrements, clamped at A (instructions; initial English boundary observed) |
-| 115 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> CourseSelector: Random; selection displays League F (English route observed) |
-| 116 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> TimeTrialRace: Ok, initial League A selection (English route observed) |
-| 117 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> ReallyExitGame: Cancel opens prompt (English route observed) |
-| 118 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape opens the exit box; focus kept after No |
-| 119 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Versus (one and four players) \| `Select a course` (League A, records, `Random`), then `Ok` starts the race |
-| 120 | observed | 2 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Versus and Fun course selector `Cancel` shows `Really exit game?`. |
-| 121 | observed | 3 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `<` on the first track and clicks on `<<` and `>>` left the track unchanged |
-| 122 | observed | 2 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | a further `>` kept the eleventh |
-| 123 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `Random` kept the screen and chose Fun tracks, including repeats. |
-| 124 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `Ok` started a race (Deathmatch, Keep the Flag; the race was not examined). |
-| 125 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `Start` there opens the next player's selector. |
-| 126 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Fun mode (Deathmatch, two players) \| `Select a course` titled `Fun tracks` |
-| 127 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Versus (one and four players) \| `Select a course` (League A, records, `Random`) |
-| 128 | observed | 2 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipMenu --> ChampionshipRace: Start (English Multiplayer and Single Player New Championship routes observed) |
-| 129 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network Championship menu \| `Start` \| race, no course selector \| |
-| 130 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network Versus menu \| `Start` \| course selector with a chat panel, then race \| |
-| 131 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Upgrade` \| garage \| |
-| 132 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Select car` \| selector as above \| |
-| 133 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Controls` \| `Configuration for <driver>` with default bindings \| |
-| 134 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Options` \| panel `0xDB` \| |
-| 135 | observed | 1 | [loadchamp](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) | the garage shows the saved parts |
-| 136 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | Clicking `Select car` at (270, 441) at 132 opened `Choose your car` |
-| 137 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | clicking its `Cancel` at (454, 408) at 120 returned to `Gamemen |
-| 138 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | at (390, 441) at 103 seconds opened a panel |
-| 139 | observed | 3 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Quit` then `Yes` \| Main menu (Versus, g6; both Championship contexts, g6 and g7) \| |
-| 140 | static | 3 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | template order; Escape = control 2 (game menu: Quit) |
-| 141 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | (596,456) returns to the game menu |
-| 142 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipGarage --> ChampionshipGarage: Weapons, Defense, or Special tab |
-| 143 | observed | 2 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Defense and Special strips are in `g3-cK-defense` / `-special` |
-| 144 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Sell`, then a filled slot, removes **one level** |
-| 145 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Clicking an available cell installs the item in a free matching slot. |
-| 146 | observed | 4 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | With 200 credits, an item with a free slot, motor, armor and tire each show `Not enough money!` |
-| 147 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Ok` over the garage, with the price on the bottom line |
-| 148 | observed | 6 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Clicking an installed slot in buy mode raises it one level. |
-| 149 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | With Ram-Booster installed, two clicks leave credits (143700) and the slot unchanged |
-| 150 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | A click on the empty slot changes nothing and the line stays blank. |
-| 151 | observed | 6 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | (examples: machinegun 600, Missile 500, mine 750, Ram-Booster 1650, Nitro level 1 1000, tire level 5 2250, motor level 5 4500) |
-| 152 | observed | 2 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | No visible change when selling a stock tire or motor or an empty slot. |
-| 153 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | the first swap button exchanges front slots 1 and 2 and the second exchanges 2 and 3 |
-| 154 | observed | 2 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipMenuCarSelector --> ChampionshipMenuCarSelector: arrows, owned car shown first with Buy car dimmed |
-| 155 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Buy car` dimmed for that model |
-| 156 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Clicking it shows `Not enough money!` with `Ok` |
-| 157 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Buying another model replaces the car; the new car's garage is empty and unupgraded. |
-| 158 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Ok` returns to the selector. |
-| 159 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Cancel` returns to the game menu without an exit box (Versus and Championship). |
-| 160 | observed | 2 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | returned to `Gamemenü` by 122. Reopening Options at 125 and clicking `Done!` |
-| 161 | observed | 3 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Normal`, `Good`, `Excellent` \| mark moves \| |
-| 162 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Realistic car shadow` \| mark toggles on \| |
-| 163 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> SinglePlayerSetup: No after setup Cancel (English route observed) |
-| 164 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> ChampionshipOptions: No after Championship Options Cancel (English route observed) |
-| 165 | observed | 3 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> MainMenu: Yes from observed Single Player setup, Championship Options, or Championship car-selector contexts (process remains active) |
-| 166 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | with `Hard` kept; `Cancel` then `Yes` opens the main menu. |
-| 167 | inferred | 2 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | network Championship options `Cancel` (native shows the exit box, inferred) |
-| 168 | observed | 3 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `No` keeps the shown car (Versus, Championship, Time Trial). |
-| 169 | observed | 2 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Yes` goes to Main menu (Versus and Time Trial here |
-| 170 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> CourseSelector: No after CourseSelector Cancel; League A remains selected (English route observed) |
-| 171 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> MainMenu: Yes after CourseSelector Cancel; process remains active (English route observed) |
-| 172 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `No` returns with `Cancel` highlighted |
-| 173 | observed | 2 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `No` returned to the same track (Deathmatch, Keep the Flag); `Yes` opened the main menu (Capture the Flag). |
-| 174 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> ChampionshipMenu: No from Championship game menu (English route observed) |
-| 175 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | - `Quit` (604,444): `Really exit game?`; `No` returns to the game menu. |
-| 176 | observed | 3 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Quit` then `Yes` \| Main menu (Versus, g6; both Championship contexts, g6 and g7) \| |
-| 177 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| exit box (split) \| `No` \| `0x73` \| observed \| |
-| 178 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| exit box (split) \| `Yes` \| Main menu \| observed \| |
-| 179 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| exit box (options) \| `No` \| same options screen \| observed (both) \| |
-| 180 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| exit box (options) \| `Yes` \| Main menu \| observed (both) \| |
-| 181 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host \| `Cancel`, box `No` / `Yes` \| lobby / Main menu (Yes seen from options) \| |
-| 182 | inferred | 1 | [graph](FRONTEND-STATE-GRAPH.md) | NetworkLobbyExitPrompt --> MainMenu: Yes (inferred from the options box) |
-| 183 | observed | 2 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `0x85` \| `Quit Game` \| box; `No` returns, `Yes` goes to Main menu \| |
-| 184 | inferred | 10 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | \| Yes/No `0xD1` \| No \| silent, Up/Down, Enter, Escape ignored \| |
-| 185 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | TimeTrialRace --> TimeTrialPause: Esc scan code delivered by Win32 SendInput (English route observed) |
-| 186 | observed | 1 | [finish](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md) | \| `20261127T151725Z-1198218` \| click `No` at 220 s \| Course selector |
-| 187 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | TimeTrialPause --> CourseSelector: Cancel race (English route observed; transition interval unsampled) |
-| 188 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | TimeTrialPause --> TimeTrialRace: Start again; same course restarts and clock returns near zero (English route observed) |
-| 189 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | TimeTrialPause --> TimeTrialRace: Ok; resumes active race and clock advances (English route observed) |
-| 190 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | Escape in a Championship race opens `Pause` with `Cancel race` and `Ok`. |
-| 191 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Cancel race` shows `Race results` without a confirmation |
-| 192 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` closes it and the race continues |
-| 193 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` opens `Overall Rating` |
-| 194 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` returns to the game menu after races 1 to 9. |
-| 195 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | After the tenth rating without qualification |
-| 196 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | After the tenth rating with the first place (state-injected) |
-| 197 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | The button returns to the Main menu. |
-| 198 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` opens the game menu with `League B` |
-| 199 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
-| 200 | static | 3 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
-| 201 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
-| 202 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
-| 203 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x80` \| `Create` (several seconds) \| `0x82` lobby |
-| 204 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x80` \| no session \| list empty, `Join` dimmed \| |
-| 205 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x80` \| `Cancel` \| `0x67`, TCP/IP still selected \| |
-| 206 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host \| own emblem \| next emblem |
-| 207 | observed | 3 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host \| three mode buttons \| selection moves \| |
-| 208 | observed | 3 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host alone \| `Ok` \| `0x89`, `0x7E` or `0x79` |
-| 209 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host \| `Cancel`, box `No` / `Yes` \| lobby / Main menu |
-| 210 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | order emblems, (Ok, Cancel, game types) / (game types, Ok, Cancel) |
-| 211 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `0x85` \| `Quit Game` \| box; `No` returns, `Yes` goes to Main menu \| |
-| 212 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `0x85` \| `Surrender` \| chat line `Player has surrendered!`, button dimmed \| |
-| 213 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `0x85` \| `Surrender` \| chat line `Player has surrendered!`, button dimmed \| |
-| 214 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | a click selects an occupied or an empty row. |
-| 215 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Controls and Delete on an empty row did nothing. |
-| 216 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `No` with several drivers returned to Drivers with the same row. |
-| 217 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `Yes` with several drivers removed the row, moved later drivers up and highlighted the last driver. |
-| 218 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Controls from Drivers, `Ok` returned to Drivers. |
-| 219 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | The driver picker opens on the stored pilot, not on the Drivers highlight; a click selects another row. |
-| 220 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `Buy car` at 15000 with 11500 shows `Not enough money!`; `Ok` returns to the selector. |
-| 221 | observed | 3 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | The same box appears for an unaffordable first car in Versus, Fun and split-screen Championship. |
-| 222 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Time Trial course selector: `<` returns to the previous course. |
-| 223 | observed | 5 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Versus course selector: `>`, `<`, `>>`, `<<` and `Random` change the course. |
-| 224 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Versus course selector `Cancel`, `Yes` opens the main menu. |
-| 225 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Fun tracks: `<` returns to the previous track. |
-| 226 | observed | 5 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Garage Sell mode: empty front, back, special and extra slots and stock armor do nothing. |
-| 227 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Garage Sell mode: a click on a list item switches to Buy mode; |
-| 228 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | A tab keeps Sell mode; `Buy` returns to Buy mode. |
-| 229 | observed | 3 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Garage Buy mode: empty front, back and extra slots do nothing. |
-| 230 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | An unaffordable front slot upgrade shows `Not enough money!`. |
-| 231 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | The same box for the back slot and for Jumpjets, |
-| 232 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Escape leaves the garage `Not enough money!` box open. |
-| 233 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Sell mode on upgraded armor sells one level (3000 to 4000). |
-| 234 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Sell mode swap button shows `Swap weapons!`. |
-| 235 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Game-menu Controls: a binding button enters capture. |
-| 236 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `Default` replaced `W` with `UP`; `Cancel` then showed `Cancel changes?`. |
-| 237 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `Yes` in that box returned to the game menu. |
-| 238 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With a save, Load is preselected; Time Trial then `Ok` opens the car selector. |
-| 239 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | and selects it again after Time Trial. |
-| 240 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With money `-5` the original still offers and preselects Load, |
-| 241 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With that save, New Championship, `Ok` shows `Savegame will be lost! Continue?`; `No` returns. |
-| 242 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With that save, Time Trial, `Ok` opens the car selector. |
-| 243 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Escape leaves the first-driver box open. |
-| 244 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | First-run configuration `Default` stays on the configuration |
-| 245 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
-| 246 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
-| 247 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Options: `Excellent` then `Good` selected Good |
-| 248 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Split-screen Championship Options: `Easy`, `Hard`, `Medium` move the mark |
-| 249 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| Game-menu Options \| volume slider click \| 194 \| |
-| 250 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Multiplayer: network combo `TCP/IP`, then `No network` |
-| 251 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Escape does nothing and is silent |
-| 252 | observed | 1 | [raceboxes](../analysis/evidence/FRONTEND-RACE-BOXES.md) | \| `Escape`, `Space` \| nothing \| nothing \| |
-| 253 | observed | 13 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-single` \| `20261130T065658Z-1170536` \| single-player Championship: Escape on setup, options, car selector, game menu, garage and game-menu screens; both `Not enough money!` boxes; a Sell-mode list click that buys \| |
-| 254 | observed | 20 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-split` \| `20261130T065933Z-1173266` \| split-screen Championship with two drivers: exit boxes (`Yes` and `No`), game-menu children, the second player turn, and `Escape` twice in the Championship race (the pause box stays open) \| |
-| 255 | observed | 21 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-fun` \| `20261130T070238Z-1176702` \| Fun mode with two drivers: exit boxes (`Yes` and `No`), game-menu children, `Quit`, the second player turn and the Fun course selector \| |
-| 256 | observed | 10 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-versus` \| `20261130T070654Z-1180979` \| Versus with two drivers: exit boxes from options, car selector, game menu and course selector; course arrows at both ends \| |
-| 257 | observed | 7 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-tt` \| `20261130T070922Z-1183582` \| Time Trial: exit boxes from setup, car selector and course selector; course arrows at both ends \| |
-| 258 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-savegame` \| `20261130T065601Z-1169295` \| a saved championship: `Escape` leaves `Savegame will be lost!` open \| |
-| 259 | observed | 4 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-drivers` \| `20261130T064943Z-1161430` \| Drivers and two drivers with `Throttle` bound to `W`: configuration `Escape`, `Default`, `Cancel changes?` (`Escape`, `No`, `Yes`), delete box `Escape`, and a new driver (captures 0..20 only) \| |
-| 260 | observed | 3 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-gamemenu-bind` \| `20261130T065353Z-1166546` \| game-menu `Controls` after `Default`: `Cancel changes?` with `Escape`, `No`, `Yes` \| |
-| 261 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-first-run` \| `20261130T065143Z-1163702` \| no profile: `Escape` on the first name box (captures 0..4 only) \| |
-| 262 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-first-run-plain` \| `20261130T065302Z-1165430` \| no profile: first driver, `Escape` on the unchanged configuration opens Main \| |
-| 263 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-delete-last` \| `20261130T065510Z-1168065` \| one driver: `Escape` leaves the delete box open \| |
+| 1 | observed | 1 | [profile](../formats/ASPHALT-DUELL-PROFILE.md) | returned to the first-driver prompt. All 10 checkpoints of |
+| 2 | observed | 1 | [profile](../formats/ASPHALT-DUELL-PROFILE.md) | \| `Ok` there \| Drivers list, all empty |
+| 3 | observed | 1 | [profile](../formats/ASPHALT-DUELL-PROFILE.md) | `Cancel` returns to the first-driver prompt. |
+| 4 | observed | 1 | [profile](../formats/ASPHALT-DUELL-PROFILE.md) | the bindings; `Cancel` then opens `Cancel changes?`, whose `Yes` returns |
+| 5 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> DriverPicker: Single Player (English route observed) |
+| 6 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> MultiplayerEntry: Multiplayer (English route observed) |
+| 7 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> Drivers: Drivers (English route observed) |
+| 8 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> GlobalOptions: Options (English route observed) |
+| 9 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> About: About (English route observed) |
+| 10 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MainMenu --> [*]: Quit (English route observed; clean process exit) |
+| 11 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape exits (observed earlier |
+| 12 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | About --> MainMenu: Ok (English route observed) |
+| 13 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | \| About `0xDE` \| Aha \| Escape ignored, Enter closes \| |
+| 14 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | GlobalOptions --> MainMenu: Done! (English route observed) |
+| 15 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | GlobalOptions --> MainMenu: Cancel; discard changes (English route observed) |
+| 16 | observed | 3 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | selected Excellent graphics at 52 seconds, enabled realistic shadow at 56, and moved the volume slider near minimum at 60 |
+| 17 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | When Normal then Excellent graphics, realistic shadow on, and a low volume value were selected |
+| 18 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Space ignored, Enter on volume moves it to minimum without sound 194, Escape cancels |
+| 19 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Drivers --> MainMenu: Done! (English route observed) |
+| 20 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Drivers --> NewDriverNameEditor: New Driver (English route observed) |
+| 21 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Drivers --> DriverConfiguration: Controls (English route observed) |
+| 22 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Drivers --> DriverDeleteConfirmation: Delete (English route observed) |
+| 23 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | list is one stop with a brighter mark, Enter on list ignored, Escape ignored |
+| 24 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | NewDriverNameEditor --> DriverConfiguration: Done! with current text |
+| 25 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | NewDriverNameEditor --> Drivers: Cancel (English route observed; Player row unchanged) |
+| 26 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | letters ignored on buttons; Left/Right/Tab move focus; Enter on field is Done; Escape cancels |
+| 27 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> Drivers: Cancel after opening from Controls (English route observed) |
+| 28 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> Drivers: Cancel after New Driver; create selected Player row (English route observed) |
+| 29 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> Drivers: Ok after New Driver; create selected Player row (English route observed) |
+| 30 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> ChampionshipMenu: Cancel from game-menu Controls (English route observed) |
+| 31 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> ChampionshipMenu: Ok from game-menu Controls (observed, no binding changed) |
+| 32 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `Cancel changes?` in the first-run flow and from Drivers > `Controls` |
+| 33 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverBindingCapture --> DriverConfiguration: press a key; displayed binding changes (English route observed) |
+| 34 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | Sending `E` after clicking `Extra` changed its displayed binding from `SPACE` to `E` |
+| 35 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverConfiguration --> DriverConfiguration: Default restores the original nine bindings (English route observed from Controls) |
+| 36 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | Clicking `Default` at 110 seconds restored all original bindings |
+| 37 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Enter starts a binding; keys during capture silent; Escape asks `Cancel changes?` |
+| 38 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
+| 39 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | First-run `Cancel` without a change opens the main menu |
+| 40 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `Cancel changes?` in the first-run flow and from Drivers > `Controls` |
+| 41 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstDriverConfiguration --> MainMenu: Ok (English route observed in bounded first-driver flow) |
+| 42 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | With Throttle changed to `Q`, `Cancel` shows `Cancel changes?` |
+| 43 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
+| 44 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstRunPrompt --> FirstRunNameEditor: Ok (English route observed) |
+| 45 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | FirstRunNameEditor --> FirstDriverConfiguration: Done! with default Player (English route observed) |
+| 46 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | the first-driver name editor shows `Player`, a disabled `Cancel` |
+| 47 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverDeleteConfirmation --> Drivers: No (English route observed; existing Player retained) |
+| 48 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverDeleteConfirmation --> FirstRunPrompt: Yes, when deleting the only driver (English route observed) |
+| 49 | observed | 2 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `No` returns with `Q` kept. |
+| 50 | observed | 2 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | `Yes` leaves (main menu in the first run, Drivers from `Controls`) |
+| 51 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
+| 52 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> SinglePlayerSetup: Ok, Player selected (English route observed) |
+| 53 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> DriverPicker: Ok while an empty row is selected; no transition (English route observed) |
+| 54 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> DriverPicker: select an empty row; its highlight becomes red (English route observed) |
+| 55 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | DriverPicker --> MainMenu: Cancel (English route observed) |
+| 56 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape cancels (observed earlier) |
+| 57 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Single Player setup \| emblem, twice \| image changes on each click \| |
+| 58 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Single Player setup \| `Load Championship` (dimmed) \| no change \| |
+| 59 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | Selecting `Time Trial` and then `Ok` opens `Choose your car` |
+| 60 | observed | 1 | [loadchamp](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) | `New Championship`, `Ok` opens the confirmation |
+| 61 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> VehicleSelector: Ok, Time Trial selected (English route observed) |
+| 62 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> ChampionshipOptions: Ok, New Championship selected (English route observed) |
+| 63 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> SavegameLostPrompt: Ok, New Championship over a saved game (English route observed) |
+| 64 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> ChampionshipMenu: Ok, Load Championship selected (saved game; English route observed) |
+| 65 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerSetup --> ReallyExitGame: Cancel (English route observed) |
+| 66 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SavegameLostPrompt --> SinglePlayerSetup: No (English route observed) |
+| 67 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SavegameLostPrompt --> ChampionshipOptions: Yes, save erased (English route observed) |
+| 68 | observed | 3 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipOptions --> ChampionshipOptions: select Easy, Medium, or Hard (English route observed) |
+| 69 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | With `Hard` selected, `Cancel` (391,295) shows `Really exit game?` |
+| 70 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipOptions --> SinglePlayerChampionshipCarSelector: Ok, Easy selected (English route observed) |
+| 71 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipOptions --> MultiplayerVehicleSelector: Ok, Medium selected (English route observed in Multiplayer path) |
+| 72 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipOptions --> ReallyExitGame: Cancel after Single Player / New Championship (English route observed) |
+| 73 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network options \| `Ok` \| car selector (as local), then game menu with a chat panel \| |
+| 74 | inferred | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | network Championship options `Cancel` (native shows the exit box, inferred) |
+| 75 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | template order; Escape = control 2 (game menu: Quit) |
+| 76 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `0x67` \| `Cancel` (after TCP/IP `Ok`) \| Main menu \| observed \| |
+| 77 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Multiplayer entry \| player combos 1, 3, 4 \| list with the driver and `<No Player>` |
+| 78 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Network combo (80,313): drops `No network` and `TCP/IP` only. |
+| 79 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Choosing `TCP/IP` (80,347) updates the field. |
+| 80 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | the second row (80,194) selected the second driver |
+| 81 | observed | 2 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `<No Player>`, Bravo, `<No Player>`, Delta opens the split screen with Bravo and Delta as players 1 and 2. |
+| 82 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | All four `<No Player>`, `Ok`: `Please select at least one driver!`. |
+| 83 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | One driver twice: `You cannot select a driver twice!`. |
+| 84 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `Ok` returns with the combos kept. |
+| 85 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x67` \| `Ok`, TCP/IP \| panel widens to `0x80` |
+| 86 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Left/Right move as stated; Escape leaves the screen |
+| 87 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Emblem of player 1 (286,99): image changes. |
+| 88 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Versus-Mode` (319,412) and `Fun-Modes` (531,412): move the selection mark. |
+| 89 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Split screen \| `Championship` after `Versus-Mode` \| mark returns \| |
+| 90 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Ok` (444,449): Versus options or Fun-mode options. |
+| 91 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `0x73` \| `Ok`, Championship \| `0x89` \| observed \| |
+| 92 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Cancel` (568,449): `Really exit game?` box. |
+| 93 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Easy` (320,100), `Hard` (320,161) \| mark moves |
+| 94 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| Versus options \| `Easy`, `Medium` \| mark moves \| |
+| 95 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Laps slider at x=386 / x=486 (y=201) |
+| 96 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Computer slider at x=386 (y=234) |
+| 97 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Money slider at x=486 (y=267) |
+| 98 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `Cancel` (394,300) \| `Really exit game?`; `No` keeps the edited values; `Yes` goes to Main menu \| |
+| 99 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `Ok` (231,300) \| `Choose your car` \| |
+| 100 | observed | 3 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| Three game types (320, 97 / 127 / 157) \| mark moves \| |
+| 101 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | `Minutes` (199,225) / `Score` (199,194) \| mark moves |
+| 102 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Limit slider at x=555 (y=212) |
+| 103 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Money slider at x=555 (y=259) |
+| 104 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `Cancel` (393,302) \| `Really exit game?`; `No` keeps values; `Yes` goes to Main menu \| |
+| 105 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `Ok` (245,302) \| `Choose your car` \| |
+| 106 | observed | 6 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Observed in Versus, Championship and Time Trial. |
+| 107 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | VehicleSelector --> CourseSelector: Buy car, Micro selected and affordable (English route observed) |
+| 108 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerChampionshipCarSelector --> ChampionshipMenu: Buy car at 10000 with 11500 funds |
+| 109 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| `0x78` \| `Buy car` \| `0xC3` \| observed (Versus and Fun, one player) \| |
+| 110 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | MultiplayerVehicleSelector --> ChampionshipMenu: Buy car, initial Micro (English route observed) |
+| 111 | observed | 2 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network options \| `Ok` \| car selector (as local), then game menu with a chat panel \| |
+| 112 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | VehicleSelector --> ReallyExitGame: Cancel opens confirmation (English route observed) |
+| 113 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | SinglePlayerChampionshipCarSelector --> ReallyExitGame: Cancel (English route observed) |
+| 114 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | First selector, `Cancel`: `Really exit game?`. |
+| 115 | static | 3 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape (`0x273e7`) clicks the control with template ID 2 when it is enabled and visible |
+| 116 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> CourseSelector: single-right arrow; changes preview within League A (English route observed) |
+| 117 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> CourseSelector: double-right arrow; stage resets to first and league increments, clamped at G (instructions; English A to B observed) |
+| 118 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> CourseSelector: double-left arrow; stage resets to first and league decrements, clamped at A (instructions; initial English boundary observed) |
+| 119 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> CourseSelector: Random; selection displays League F (English route observed) |
+| 120 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> TimeTrialRace: Ok, initial League A selection (English route observed) |
+| 121 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | CourseSelector --> ReallyExitGame: Cancel opens prompt (English route observed) |
+| 122 | observed | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | Escape opens the exit box; focus kept after No |
+| 123 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Versus (one and four players) \| `Select a course` (League A, records, `Random`), then `Ok` starts the race |
+| 124 | observed | 2 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Versus and Fun course selector `Cancel` shows `Really exit game?`. |
+| 125 | observed | 3 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `<` on the first track and clicks on `<<` and `>>` left the track unchanged |
+| 126 | observed | 2 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | a further `>` kept the eleventh |
+| 127 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `Random` kept the screen and chose Fun tracks, including repeats. |
+| 128 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `Ok` started a race (Deathmatch, Keep the Flag; the race was not examined). |
+| 129 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `Start` there opens the next player's selector. |
+| 130 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Fun mode (Deathmatch, two players) \| `Select a course` titled `Fun tracks` |
+| 131 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Versus (one and four players) \| `Select a course` (League A, records, `Random`) |
+| 132 | observed | 2 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipMenu --> ChampionshipRace: Start (English Multiplayer and Single Player New Championship routes observed) |
+| 133 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network Championship menu \| `Start` \| race, no course selector \| |
+| 134 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| network Versus menu \| `Start` \| course selector with a chat panel, then race \| |
+| 135 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Upgrade` \| garage \| |
+| 136 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Select car` \| selector as above \| |
+| 137 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Controls` \| `Configuration for <driver>` with default bindings \| |
+| 138 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Options` \| panel `0xDB` \| |
+| 139 | observed | 1 | [loadchamp](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) | the garage shows the saved parts |
+| 140 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | Clicking `Select car` at (270, 441) at 132 opened `Choose your car` |
+| 141 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | clicking its `Cancel` at (454, 408) at 120 returned to `Gamemen |
+| 142 | observed | 1 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | at (390, 441) at 103 seconds opened a panel |
+| 143 | observed | 3 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Quit` then `Yes` \| Main menu (Versus, g6; both Championship contexts, g6 and g7) \| |
+| 144 | static | 3 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | template order; Escape = control 2 (game menu: Quit) |
+| 145 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | (596,456) returns to the game menu |
+| 146 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipGarage --> ChampionshipGarage: Weapons, Defense, or Special tab |
+| 147 | observed | 2 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Defense and Special strips are in `g3-cK-defense` / `-special` |
+| 148 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Sell`, then a filled slot, removes **one level** |
+| 149 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Clicking an available cell installs the item in a free matching slot. |
+| 150 | observed | 4 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | With 200 credits, an item with a free slot, motor, armor and tire each show `Not enough money!` |
+| 151 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Ok` over the garage, with the price on the bottom line |
+| 152 | observed | 6 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Clicking an installed slot in buy mode raises it one level. |
+| 153 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | With Ram-Booster installed, two clicks leave credits (143700) and the slot unchanged |
+| 154 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | A click on the empty slot changes nothing and the line stays blank. |
+| 155 | observed | 6 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | (examples: machinegun 600, Missile 500, mine 750, Ram-Booster 1650, Nitro level 1 1000, tire level 5 2250, motor level 5 4500) |
+| 156 | observed | 2 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | No visible change when selling a stock tire or motor or an empty slot. |
+| 157 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | the first swap button exchanges front slots 1 and 2 and the second exchanges 2 and 3 |
+| 158 | observed | 2 | [graph](FRONTEND-STATE-GRAPH.md) | ChampionshipMenuCarSelector --> ChampionshipMenuCarSelector: arrows, owned car shown first with Buy car dimmed |
+| 159 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Buy car` dimmed for that model |
+| 160 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Clicking it shows `Not enough money!` with `Ok` |
+| 161 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Buying another model replaces the car; the new car's garage is empty and unupgraded. |
+| 162 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Ok` returns to the selector. |
+| 163 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Cancel` returns to the game menu without an exit box (Versus and Championship). |
+| 164 | observed | 2 | [inv](../analysis/evidence/FRONTEND-INVESTIGATION.md) | returned to `Gamemenü` by 122. Reopening Options at 125 and clicking `Done!` |
+| 165 | observed | 3 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Normal`, `Good`, `Excellent` \| mark moves \| |
+| 166 | observed | 1 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Realistic car shadow` \| mark toggles on \| |
+| 167 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> SinglePlayerSetup: No after setup Cancel (English route observed) |
+| 168 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> ChampionshipOptions: No after Championship Options Cancel (English route observed) |
+| 169 | observed | 3 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> MainMenu: Yes from observed Single Player setup, Championship Options, or Championship car-selector contexts (process remains active) |
+| 170 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | with `Hard` kept; `Cancel` then `Yes` opens the main menu. |
+| 171 | inferred | 2 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | network Championship options `Cancel` (native shows the exit box, inferred) |
+| 172 | observed | 3 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `No` keeps the shown car (Versus, Championship, Time Trial). |
+| 173 | observed | 2 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | `Yes` goes to Main menu (Versus and Time Trial here |
+| 174 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> CourseSelector: No after CourseSelector Cancel; League A remains selected (English route observed) |
+| 175 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> MainMenu: Yes after CourseSelector Cancel; process remains active (English route observed) |
+| 176 | observed | 1 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `No` returns with `Cancel` highlighted |
+| 177 | observed | 2 | [local](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | `No` returned to the same track (Deathmatch, Keep the Flag); `Yes` opened the main menu (Capture the Flag). |
+| 178 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | ReallyExitGame --> ChampionshipMenu: No from Championship game menu (English route observed) |
+| 179 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | - `Quit` (604,444): `Really exit game?`; `No` returns to the game menu. |
+| 180 | observed | 3 | [garage](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | \| `Quit` then `Yes` \| Main menu (Versus, g6; both Championship contexts, g6 and g7) \| |
+| 181 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| exit box (split) \| `No` \| `0x73` \| observed \| |
+| 182 | observed | 1 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| exit box (split) \| `Yes` \| Main menu \| observed \| |
+| 183 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| exit box (options) \| `No` \| same options screen \| observed (both) \| |
+| 184 | observed | 2 | [multi](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | \| exit box (options) \| `Yes` \| Main menu \| observed (both) \| |
+| 185 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host \| `Cancel`, box `No` / `Yes` \| lobby / Main menu (Yes seen from options) \| |
+| 186 | inferred | 1 | [graph](FRONTEND-STATE-GRAPH.md) | NetworkLobbyExitPrompt --> MainMenu: Yes (inferred from the options box) |
+| 187 | observed | 2 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `0x85` \| `Quit Game` \| box; `No` returns, `Yes` goes to Main menu \| |
+| 188 | inferred | 10 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | \| Yes/No `0xD1` \| No \| silent, Up/Down, Enter, Escape ignored \| |
+| 189 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | TimeTrialRace --> TimeTrialPause: Esc scan code delivered by Win32 SendInput (English route observed) |
+| 190 | observed | 1 | [finish](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md) | \| `20261127T151725Z-1198218` \| click `No` at 220 s \| Course selector |
+| 191 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | TimeTrialPause --> CourseSelector: Cancel race (English route observed; transition interval unsampled) |
+| 192 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | TimeTrialPause --> TimeTrialRace: Start again; same course restarts and clock returns near zero (English route observed) |
+| 193 | observed | 1 | [graph](FRONTEND-STATE-GRAPH.md) | TimeTrialPause --> TimeTrialRace: Ok; resumes active race and clock advances (English route observed) |
+| 194 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | Escape in a Championship race opens `Pause` with `Cancel race` and `Ok`. |
+| 195 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Cancel race` shows `Race results` without a confirmation |
+| 196 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` closes it and the race continues |
+| 197 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` opens `Overall Rating` |
+| 198 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` returns to the game menu after races 1 to 9. |
+| 199 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | After the tenth rating without qualification |
+| 200 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | After the tenth rating with the first place (state-injected) |
+| 201 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | The button returns to the Main menu. |
+| 202 | observed | 1 | [postrace](../analysis/evidence/FRONTEND-POSTRACE.md) | `Ok` opens the game menu with `League B` |
+| 203 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
+| 204 | static | 3 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
+| 205 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
+| 206 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | no control 2: Escape ignored |
+| 207 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x80` \| `Create` (several seconds) \| `0x82` lobby |
+| 208 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x80` \| no session \| list empty, `Join` dimmed \| |
+| 209 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x80` \| `Cancel` \| `0x67`, TCP/IP still selected \| |
+| 210 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host \| own emblem \| next emblem |
+| 211 | observed | 3 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host \| three mode buttons \| selection moves \| |
+| 212 | observed | 3 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host alone \| `Ok` \| `0x89`, `0x7E` or `0x79` |
+| 213 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| `0x82` host \| `Cancel`, box `No` / `Yes` \| lobby / Main menu |
+| 214 | static | 1 | [keyboard](../analysis/evidence/FRONTEND-KEYBOARD.md) | order emblems, (Ok, Cancel, game types) / (game types, Ok, Cancel) |
+| 215 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `0x85` \| `Quit Game` \| box; `No` returns, `Yes` goes to Main menu \| |
+| 216 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `0x85` \| `Surrender` \| chat line `Player has surrendered!`, button dimmed \| |
+| 217 | observed | 1 | [network](../analysis/evidence/FRONTEND-NETWORK.md) | \| host `0x85` \| `Surrender` \| chat line `Player has surrendered!`, button dimmed \| |
+| 218 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | a click selects an occupied or an empty row. |
+| 219 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Controls and Delete on an empty row did nothing. |
+| 220 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `No` with several drivers returned to Drivers with the same row. |
+| 221 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `Yes` with several drivers removed the row, moved later drivers up and highlighted the last driver. |
+| 222 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Controls from Drivers, `Ok` returned to Drivers. |
+| 223 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | The driver picker opens on the stored pilot, not on the Drivers highlight; a click selects another row. |
+| 224 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `Buy car` at 15000 with 11500 shows `Not enough money!`; `Ok` returns to the selector. |
+| 225 | observed | 3 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | The same box appears for an unaffordable first car in Versus, Fun and split-screen Championship. |
+| 226 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Time Trial course selector: `<` returns to the previous course. |
+| 227 | observed | 5 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Versus course selector: `>`, `<`, `>>`, `<<` and `Random` change the course. |
+| 228 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Versus course selector `Cancel`, `Yes` opens the main menu. |
+| 229 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Fun tracks: `<` returns to the previous track. |
+| 230 | observed | 5 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Garage Sell mode: empty front, back, special and extra slots and stock armor do nothing. |
+| 231 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Garage Sell mode: a click on a list item switches to Buy mode; |
+| 232 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | A tab keeps Sell mode; `Buy` returns to Buy mode. |
+| 233 | observed | 3 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Garage Buy mode: empty front, back and extra slots do nothing. |
+| 234 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | An unaffordable front slot upgrade shows `Not enough money!`. |
+| 235 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | The same box for the back slot and for Jumpjets, |
+| 236 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Escape leaves the garage `Not enough money!` box open. |
+| 237 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Sell mode on upgraded armor sells one level (3000 to 4000). |
+| 238 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Sell mode swap button shows `Swap weapons!`. |
+| 239 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Game-menu Controls: a binding button enters capture. |
+| 240 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `Default` replaced `W` with `UP`; `Cancel` then showed `Cancel changes?`. |
+| 241 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | `Yes` in that box returned to the game menu. |
+| 242 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With a save, Load is preselected; Time Trial then `Ok` opens the car selector. |
+| 243 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | and selects it again after Time Trial. |
+| 244 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With money `-5` the original still offers and preselects Load, |
+| 245 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With that save, New Championship, `Ok` shows `Savegame will be lost! Continue?`; `No` returns. |
+| 246 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | With that save, Time Trial, `Ok` opens the car selector. |
+| 247 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Escape leaves the first-driver box open. |
+| 248 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | First-run configuration `Default` stays on the configuration |
+| 249 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
+| 250 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | every step (27 and 11) has no pixel over 8 levels |
+| 251 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Options: `Excellent` then `Good` selected Good |
+| 252 | observed | 2 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Split-screen Championship Options: `Easy`, `Hard`, `Medium` move the mark |
+| 253 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| Game-menu Options \| volume slider click \| 194 \| |
+| 254 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Multiplayer: network combo `TCP/IP`, then `No network` |
+| 255 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Escape does nothing and is silent |
+| 256 | observed | 1 | [raceboxes](../analysis/evidence/FRONTEND-RACE-BOXES.md) | \| `Escape`, `Space` \| nothing \| nothing \| |
+| 257 | observed | 13 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-single` \| `20261130T065658Z-1170536` \| single-player Championship: Escape on setup, options, car selector, game menu, garage and game-menu screens; both `Not enough money!` boxes; a Sell-mode list click that buys \| |
+| 258 | observed | 20 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-split` \| `20261130T065933Z-1173266` \| split-screen Championship with two drivers: exit boxes (`Yes` and `No`), game-menu children, the second player turn, and `Escape` twice in the Championship race (the pause box stays open) \| |
+| 259 | observed | 21 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-fun` \| `20261130T070238Z-1176702` \| Fun mode with two drivers: exit boxes (`Yes` and `No`), game-menu children, `Quit`, the second player turn and the Fun course selector \| |
+| 260 | observed | 10 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-versus` \| `20261130T070654Z-1180979` \| Versus with two drivers: exit boxes from options, car selector, game menu and course selector; course arrows at both ends \| |
+| 261 | observed | 7 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-tt` \| `20261130T070922Z-1183582` \| Time Trial: exit boxes from setup, car selector and course selector; course arrows at both ends \| |
+| 262 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-savegame` \| `20261130T065601Z-1169295` \| a saved championship: `Escape` leaves `Savegame will be lost!` open \| |
+| 263 | observed | 4 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-drivers` \| `20261130T064943Z-1161430` \| Drivers and two drivers with `Throttle` bound to `W`: configuration `Escape`, `Default`, `Cancel changes?` (`Escape`, `No`, `Yes`), delete box `Escape`, and a new driver (captures 0..20 only) \| |
+| 264 | observed | 3 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-gamemenu-bind` \| `20261130T065353Z-1166546` \| game-menu `Controls` after `Default`: `Cancel changes?` with `Escape`, `No`, `Yes` \| |
+| 265 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-first-run` \| `20261130T065143Z-1163702` \| no profile: `Escape` on the first name box (captures 0..4 only) \| |
+| 266 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-first-run-plain` \| `20261130T065302Z-1165430` \| no profile: first driver, `Escape` on the unchanged configuration opens Main \| |
+| 267 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-delete-last` \| `20261130T065510Z-1168065` \| one driver: `Escape` leaves the delete box open \| |
 
 ## Matrix
 
@@ -471,478 +476,482 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | main_menu | transitioned | observed | 8 | unit, 1 scen. |
-| key_escape | - | (same) | ignored | observed | 9 | unit, 1 scen. |
+| close_panel | - | main_menu | transitioned | observed | 12 | unit, 1 scen. |
+| key_escape | - | (same) | ignored | observed | 13 | unit, 1 scen. |
 
 ### binding_cancel_confirmation
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| confirm_prompt_no | origin=drivers | driver_configuration | transitioned | observed | 45 | unit |
-| confirm_prompt_no | origin=first_run | first_run_driver_configuration | transitioned | observed | 45 | unit, 2 scen. |
-| confirm_prompt_no | origin=game_menu | driver_configuration | transitioned | observed | 260 | neither |
-| confirm_prompt_no | origin=new_driver | driver_configuration | transitioned | observed | 246 | neither |
-| confirm_prompt_yes | origin=drivers | drivers | transitioned | observed | 46 | unit, 1 scen. |
-| confirm_prompt_yes | origin=first_run | main_menu | transitioned | observed | 46 | unit, 2 scen. |
-| confirm_prompt_yes | origin=game_menu | championship_menu | transitioned | observed | 237 | neither |
-| confirm_prompt_yes | origin=new_driver | drivers | transitioned | observed | 245 | neither |
-| key_escape | origin=drivers | (same) | ignored | observed | 259 | neither |
-| key_escape | origin=first_run | (same) | ignored | observed | 47 | 1 scen. |
-| key_escape | origin=game_menu | (same) | ignored | observed | 260 | neither |
-| key_escape | origin=new_driver | (same) | ignored | observed | 47 | neither |
+| confirm_prompt_no | origin=drivers | driver_configuration | transitioned | observed | 49 | unit |
+| confirm_prompt_no | origin=first_run | first_run_driver_configuration | transitioned | observed | 49 | unit, 2 scen. |
+| confirm_prompt_no | origin=game_menu | driver_configuration | transitioned | observed | 264 | neither |
+| confirm_prompt_no | origin=new_driver | driver_configuration | transitioned | observed | 250 | neither |
+| confirm_prompt_yes | origin=drivers | drivers | transitioned | observed | 50 | unit, 1 scen. |
+| confirm_prompt_yes | origin=first_run | first_run_driver_prompt | transitioned | observed | 4 | neither |
+| confirm_prompt_yes | origin=first_run | main_menu | transitioned | observed | 50 | unit, 2 scen. |
+| confirm_prompt_yes | origin=game_menu | championship_menu | transitioned | observed | 241 | neither |
+| confirm_prompt_yes | origin=new_driver | drivers | transitioned | observed | 249 | neither |
+| key_escape | origin=drivers | (same) | ignored | observed | 263 | neither |
+| key_escape | origin=first_run | (same) | ignored | observed | 51 | 1 scen. |
+| key_escape | origin=game_menu | (same) | ignored | observed | 264 | neither |
+| key_escape | origin=new_driver | (same) | ignored | observed | 51 | neither |
 
 ### championship_car_selector
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| buy_selected_vehicle | - | (same) | disabled | observed | 155 | unit |
-| buy_selected_vehicle | - | (same) | transitioned | observed | 156 | unit, 3 scen. |
-| buy_selected_vehicle | - | championship_menu | transitioned | observed | 157 | unit, 2 scen. |
-| close_championship_car_selector | - | championship_menu | transitioned | observed | 159 | unit, 8 scen. |
-| dismiss_funds_dialog | box=funds | (same) | selection_updated | observed | 158 | unit, 2 scen. |
-| key_escape | - | championship_menu | transitioned | observed | 253 | 3 scen. |
-| key_escape | box=funds | (same) | ignored | observed | 253 | 1 scen. |
-| vehicle_next | - | (same) | selection_updated | observed | 154 | unit, 5 scen. |
-| vehicle_previous | - | (same) | selection_updated | observed | 154 | unit |
+| buy_selected_vehicle | - | (same) | disabled | observed | 159 | unit |
+| buy_selected_vehicle | - | (same) | transitioned | observed | 160 | unit, 3 scen. |
+| buy_selected_vehicle | - | championship_menu | transitioned | observed | 161 | unit, 2 scen. |
+| close_championship_car_selector | - | championship_menu | transitioned | observed | 163 | unit, 8 scen. |
+| dismiss_funds_dialog | box=funds | (same) | selection_updated | observed | 162 | unit, 2 scen. |
+| key_escape | - | championship_menu | transitioned | observed | 257 | 3 scen. |
+| key_escape | box=funds | (same) | ignored | observed | 257 | 1 scen. |
+| vehicle_next | - | (same) | selection_updated | observed | 158 | unit, 5 scen. |
+| vehicle_previous | - | (same) | selection_updated | observed | 158 | unit |
 
 ### championship_garage
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_garage | - | championship_menu | transitioned | observed | 141 | unit, 16 scen. |
-| dismiss_funds_dialog | box=funds | (same) | selection_updated | observed | 147 | unit, 2 scen. |
-| garage_begin_buy | - | (same) | selection_updated | observed | 228 | 4 scen. |
-| garage_begin_sell | - | (same) | selection_updated | observed | 144 | unit, 7 scen. |
-| garage_defense | - | (same) | selection_updated | observed | 143 | 5 scen. |
-| garage_list_cell | transaction=buy | (same) | selection_updated | observed | 145 | unit, 10 scen. |
-| garage_list_cell | transaction=buy | (same) | transitioned | observed | 146 | 1 scen. |
-| garage_list_cell | transaction=sell | (same) | selection_updated | observed | 227 | unit, 1 scen. |
-| garage_list_cell | transaction=sell | (same) | transitioned | observed | 253 | neither |
-| garage_slot_armor | transaction=buy | (same) | selection_updated | observed | 148 | 4 scen. |
-| garage_slot_armor | transaction=buy | (same) | transitioned | observed | 146 | 1 scen. |
-| garage_slot_armor | transaction=sell | (same) | ignored | observed | 226 | neither |
-| garage_slot_armor | transaction=sell | (same) | selection_updated | observed | 233 | neither |
-| garage_slot_back | transaction=buy | (same) | ignored | observed | 229 | neither |
-| garage_slot_back | transaction=buy | (same) | selection_updated | observed | 148 | 1 scen. |
-| garage_slot_back | transaction=buy | (same) | transitioned | observed | 231 | neither |
-| garage_slot_back | transaction=sell | (same) | ignored | observed | 226 | neither |
-| garage_slot_back | transaction=sell | (same) | selection_updated | observed | 151 | 1 scen. |
-| garage_slot_extra | transaction=buy | (same) | ignored | observed | 229 | neither |
-| garage_slot_extra | transaction=buy | (same) | selection_updated | observed | 148 | 1 scen. |
-| garage_slot_extra | transaction=buy | (same) | transitioned | observed | 231 | neither |
-| garage_slot_extra | transaction=sell | (same) | ignored | observed | 226 | neither |
-| garage_slot_extra | transaction=sell | (same) | selection_updated | observed | 151 | 1 scen. |
-| garage_slot_front | transaction=buy | (same) | ignored | observed | 229 | neither |
-| garage_slot_front | transaction=buy | (same) | selection_updated | observed | 148 | 1 scen. |
-| garage_slot_front | transaction=buy | (same) | transitioned | observed | 230 | neither |
-| garage_slot_front | transaction=sell | (same) | ignored | observed | 226 | 1 scen. |
-| garage_slot_front | transaction=sell | (same) | selection_updated | observed | 151 | unit, 3 scen. |
-| garage_slot_motor | transaction=buy | (same) | selection_updated | observed | 148 | 5 scen. |
-| garage_slot_motor | transaction=buy | (same) | transitioned | observed | 146 | 1 scen. |
-| garage_slot_motor | transaction=sell | (same) | ignored | observed | 152 | 1 scen. |
-| garage_slot_motor | transaction=sell | (same) | selection_updated | observed | 151 | 1 scen. |
-| garage_slot_special | transaction=buy | (same) | ignored | observed | 150 | 2 scen. |
-| garage_slot_special | transaction=buy | (same) | selection_updated | observed | 149 | 1 scen. |
-| garage_slot_special | transaction=sell | (same) | ignored | observed | 226 | neither |
-| garage_slot_special | transaction=sell | (same) | selection_updated | observed | 151 | 2 scen. |
-| garage_slot_tire | transaction=buy | (same) | selection_updated | observed | 148 | 3 scen. |
-| garage_slot_tire | transaction=buy | (same) | transitioned | observed | 146 | unit, 2 scen. |
-| garage_slot_tire | transaction=sell | (same) | ignored | observed | 152 | 1 scen. |
-| garage_slot_tire | transaction=sell | (same) | selection_updated | observed | 151 | 1 scen. |
-| garage_special | - | (same) | selection_updated | observed | 143 | unit, 6 scen. |
-| garage_swap | transaction=buy | (same) | selection_updated | observed | 153 | 1 scen. |
-| garage_swap | transaction=sell | (same) | selection_updated | observed | 234 | neither |
-| garage_weapons | - | (same) | selection_updated | observed | 142 | unit, 1 scen. |
-| key_escape | - | (same) | ignored | observed | 253 | unit, 3 scen. |
-| key_escape | box=funds | (same) | ignored | observed | 232 | neither |
+| close_garage | - | championship_menu | transitioned | observed | 145 | unit, 16 scen. |
+| dismiss_funds_dialog | box=funds | (same) | selection_updated | observed | 151 | unit, 2 scen. |
+| garage_begin_buy | - | (same) | selection_updated | observed | 232 | 4 scen. |
+| garage_begin_sell | - | (same) | selection_updated | observed | 148 | unit, 7 scen. |
+| garage_defense | - | (same) | selection_updated | observed | 147 | 5 scen. |
+| garage_list_cell | transaction=buy | (same) | selection_updated | observed | 149 | unit, 10 scen. |
+| garage_list_cell | transaction=buy | (same) | transitioned | observed | 150 | 1 scen. |
+| garage_list_cell | transaction=sell | (same) | selection_updated | observed | 231 | unit, 1 scen. |
+| garage_list_cell | transaction=sell | (same) | transitioned | observed | 257 | neither |
+| garage_slot_armor | transaction=buy | (same) | selection_updated | observed | 152 | 4 scen. |
+| garage_slot_armor | transaction=buy | (same) | transitioned | observed | 150 | 1 scen. |
+| garage_slot_armor | transaction=sell | (same) | ignored | observed | 230 | neither |
+| garage_slot_armor | transaction=sell | (same) | selection_updated | observed | 237 | neither |
+| garage_slot_back | transaction=buy | (same) | ignored | observed | 233 | neither |
+| garage_slot_back | transaction=buy | (same) | selection_updated | observed | 152 | 1 scen. |
+| garage_slot_back | transaction=buy | (same) | transitioned | observed | 235 | neither |
+| garage_slot_back | transaction=sell | (same) | ignored | observed | 230 | neither |
+| garage_slot_back | transaction=sell | (same) | selection_updated | observed | 155 | 1 scen. |
+| garage_slot_extra | transaction=buy | (same) | ignored | observed | 233 | neither |
+| garage_slot_extra | transaction=buy | (same) | selection_updated | observed | 152 | 1 scen. |
+| garage_slot_extra | transaction=buy | (same) | transitioned | observed | 235 | neither |
+| garage_slot_extra | transaction=sell | (same) | ignored | observed | 230 | neither |
+| garage_slot_extra | transaction=sell | (same) | selection_updated | observed | 155 | 1 scen. |
+| garage_slot_front | transaction=buy | (same) | ignored | observed | 233 | neither |
+| garage_slot_front | transaction=buy | (same) | selection_updated | observed | 152 | 1 scen. |
+| garage_slot_front | transaction=buy | (same) | transitioned | observed | 234 | neither |
+| garage_slot_front | transaction=sell | (same) | ignored | observed | 230 | 1 scen. |
+| garage_slot_front | transaction=sell | (same) | selection_updated | observed | 155 | unit, 3 scen. |
+| garage_slot_motor | transaction=buy | (same) | selection_updated | observed | 152 | 5 scen. |
+| garage_slot_motor | transaction=buy | (same) | transitioned | observed | 150 | 1 scen. |
+| garage_slot_motor | transaction=sell | (same) | ignored | observed | 156 | 1 scen. |
+| garage_slot_motor | transaction=sell | (same) | selection_updated | observed | 155 | 1 scen. |
+| garage_slot_special | transaction=buy | (same) | ignored | observed | 154 | 2 scen. |
+| garage_slot_special | transaction=buy | (same) | selection_updated | observed | 153 | 1 scen. |
+| garage_slot_special | transaction=sell | (same) | ignored | observed | 230 | neither |
+| garage_slot_special | transaction=sell | (same) | selection_updated | observed | 155 | 2 scen. |
+| garage_slot_tire | transaction=buy | (same) | selection_updated | observed | 152 | 3 scen. |
+| garage_slot_tire | transaction=buy | (same) | transitioned | observed | 150 | unit, 2 scen. |
+| garage_slot_tire | transaction=sell | (same) | ignored | observed | 156 | 1 scen. |
+| garage_slot_tire | transaction=sell | (same) | selection_updated | observed | 155 | 1 scen. |
+| garage_special | - | (same) | selection_updated | observed | 147 | unit, 6 scen. |
+| garage_swap | transaction=buy | (same) | selection_updated | observed | 157 | 1 scen. |
+| garage_swap | transaction=sell | (same) | selection_updated | observed | 238 | neither |
+| garage_weapons | - | (same) | selection_updated | observed | 146 | unit, 1 scen. |
+| key_escape | - | (same) | ignored | observed | 257 | unit, 3 scen. |
+| key_escape | box=funds | (same) | ignored | observed | 236 | neither |
 
 ### championship_menu
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape | game=fun | exit_confirmation | transitioned | observed | 255 | 3 scen. |
-| key_escape | game=network_championship | exit_confirmation | transitioned | static | 140 | neither |
-| key_escape | game=network_fun | exit_confirmation | transitioned | static | 140 | neither |
-| key_escape | game=network_versus | exit_confirmation | transitioned | static | 140 | neither |
-| key_escape | game=single_championship | exit_confirmation | transitioned | observed | 253 | 1 scen. |
-| key_escape | game=split_championship | exit_confirmation | transitioned | observed | 254 | 2 scen. |
-| key_escape | game=versus | exit_confirmation | transitioned | observed | 256 | 1 scen. |
-| open_championship_car_selector | game=fun | championship_car_selector | transitioned | observed | 255 | 3 scen. |
+| key_escape | game=fun | exit_confirmation | transitioned | observed | 259 | 3 scen. |
+| key_escape | game=network_championship | exit_confirmation | transitioned | static | 144 | neither |
+| key_escape | game=network_fun | exit_confirmation | transitioned | static | 144 | neither |
+| key_escape | game=network_versus | exit_confirmation | transitioned | static | 144 | neither |
+| key_escape | game=single_championship | exit_confirmation | transitioned | observed | 257 | 1 scen. |
+| key_escape | game=split_championship | exit_confirmation | transitioned | observed | 258 | 2 scen. |
+| key_escape | game=versus | exit_confirmation | transitioned | observed | 260 | 1 scen. |
+| open_championship_car_selector | game=fun | championship_car_selector | transitioned | observed | 259 | 3 scen. |
 | open_championship_car_selector | game=network_championship | championship_car_selector | transitioned | unobserved | - | neither |
 | open_championship_car_selector | game=network_fun | championship_car_selector | transitioned | unobserved | - | neither |
 | open_championship_car_selector | game=network_versus | championship_car_selector | transitioned | unobserved | - | neither |
-| open_championship_car_selector | game=single_championship | championship_car_selector | transitioned | observed | 136 | 4 scen. |
-| open_championship_car_selector | game=split_championship | championship_car_selector | transitioned | observed | 254 | 3 scen. |
-| open_championship_car_selector | game=versus | championship_car_selector | transitioned | observed | 132 | 4 scen. |
-| open_championship_garage | game=fun | championship_garage | transitioned, open_garage | observed | 255 | unit, 3 scen. |
+| open_championship_car_selector | game=single_championship | championship_car_selector | transitioned | observed | 140 | 4 scen. |
+| open_championship_car_selector | game=split_championship | championship_car_selector | transitioned | observed | 258 | 3 scen. |
+| open_championship_car_selector | game=versus | championship_car_selector | transitioned | observed | 136 | 4 scen. |
+| open_championship_garage | game=fun | championship_garage | transitioned, open_garage | observed | 259 | unit, 3 scen. |
 | open_championship_garage | game=network_championship | championship_garage | transitioned, open_garage | unobserved | - | neither |
 | open_championship_garage | game=network_fun | championship_garage | transitioned, open_garage | unobserved | - | neither |
 | open_championship_garage | game=network_versus | championship_garage | transitioned, open_garage | unobserved | - | neither |
-| open_championship_garage | game=single_championship | championship_garage | transitioned, open_garage | observed | 135 | 7 scen. |
-| open_championship_garage | game=split_championship | championship_garage | transitioned, open_garage | observed | 254 | 2 scen. |
-| open_championship_garage | game=versus | championship_garage | transitioned, open_garage | observed | 131 | unit, 10 scen. |
-| open_championship_options | game=fun | championship_options_menu | transitioned | observed | 255 | 3 scen. |
+| open_championship_garage | game=single_championship | championship_garage | transitioned, open_garage | observed | 139 | 7 scen. |
+| open_championship_garage | game=split_championship | championship_garage | transitioned, open_garage | observed | 258 | 2 scen. |
+| open_championship_garage | game=versus | championship_garage | transitioned, open_garage | observed | 135 | unit, 10 scen. |
+| open_championship_options | game=fun | championship_options_menu | transitioned | observed | 259 | 3 scen. |
 | open_championship_options | game=network_championship | championship_options_menu | transitioned | unobserved | - | neither |
 | open_championship_options | game=network_fun | championship_options_menu | transitioned | unobserved | - | neither |
 | open_championship_options | game=network_versus | championship_options_menu | transitioned | unobserved | - | neither |
-| open_championship_options | game=single_championship | championship_options_menu | transitioned | observed | 138 | 4 scen. |
-| open_championship_options | game=split_championship | championship_options_menu | transitioned | observed | 254 | 2 scen. |
-| open_championship_options | game=versus | championship_options_menu | transitioned | observed | 134 | 2 scen. |
-| open_driver_configuration | game=fun | driver_configuration | transitioned | observed | 255 | 3 scen. |
+| open_championship_options | game=single_championship | championship_options_menu | transitioned | observed | 142 | 4 scen. |
+| open_championship_options | game=split_championship | championship_options_menu | transitioned | observed | 258 | 2 scen. |
+| open_championship_options | game=versus | championship_options_menu | transitioned | observed | 138 | 2 scen. |
+| open_driver_configuration | game=fun | driver_configuration | transitioned | observed | 259 | 3 scen. |
 | open_driver_configuration | game=network_championship | driver_configuration | transitioned | unobserved | - | neither |
 | open_driver_configuration | game=network_fun | driver_configuration | transitioned | unobserved | - | neither |
 | open_driver_configuration | game=network_versus | driver_configuration | transitioned | unobserved | - | neither |
-| open_driver_configuration | game=single_championship | driver_configuration | transitioned | observed | 137 | 3 scen. |
-| open_driver_configuration | game=split_championship | driver_configuration | transitioned | observed | 254 | 2 scen. |
-| open_driver_configuration | game=versus | driver_configuration | transitioned | observed | 133 | unit, 2 scen. |
-| quit_championship | game=fun | exit_confirmation | transitioned | observed | 255 | unit, 3 scen. |
+| open_driver_configuration | game=single_championship | driver_configuration | transitioned | observed | 141 | 3 scen. |
+| open_driver_configuration | game=split_championship | driver_configuration | transitioned | observed | 258 | 2 scen. |
+| open_driver_configuration | game=versus | driver_configuration | transitioned | observed | 137 | unit, 2 scen. |
+| quit_championship | game=fun | exit_confirmation | transitioned | observed | 259 | unit, 3 scen. |
 | quit_championship | game=network_championship | exit_confirmation | transitioned | unobserved | - | neither |
 | quit_championship | game=network_fun | exit_confirmation | transitioned | unobserved | - | neither |
 | quit_championship | game=network_versus | exit_confirmation | transitioned | unobserved | - | neither |
-| quit_championship | game=single_championship | exit_confirmation | transitioned | observed | 139 | 5 scen. |
-| quit_championship | game=split_championship | exit_confirmation | transitioned | observed | 139 | 3 scen. |
-| quit_championship | game=versus | exit_confirmation | transitioned | observed | 139 | unit, 2 scen. |
-| start_championship | game=fun,turn=last | course_selector | transitioned | observed | 126 | unit, 3 scen. |
-| start_championship | game=fun,turn=not_last | vehicle_selector | transitioned | observed | 255 | 4 scen. |
-| start_championship | game=network_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 129 | 1 scen. |
+| quit_championship | game=single_championship | exit_confirmation | transitioned | observed | 143 | 5 scen. |
+| quit_championship | game=split_championship | exit_confirmation | transitioned | observed | 143 | 3 scen. |
+| quit_championship | game=versus | exit_confirmation | transitioned | observed | 143 | unit, 2 scen. |
+| start_championship | game=fun,turn=last | course_selector | transitioned | observed | 130 | unit, 3 scen. |
+| start_championship | game=fun,turn=not_last | vehicle_selector | transitioned | observed | 259 | 4 scen. |
+| start_championship | game=network_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 133 | 1 scen. |
 | start_championship | game=network_fun,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | unobserved | - | 1 scen. |
-| start_championship | game=network_versus,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 130 | neither |
-| start_championship | game=single_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 128 | unit, 2 scen. |
-| start_championship | game=split_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 128 | unit, 2 scen. |
-| start_championship | game=split_championship,turn=not_last | vehicle_selector | transitioned | observed | 254 | unit, 4 scen. |
-| start_championship | game=versus,turn=last | course_selector | transitioned | observed | 127 | unit, 4 scen. |
-| start_championship | game=versus,turn=not_last | vehicle_selector | transitioned | observed | 125 | unit, 2 scen. |
+| start_championship | game=network_versus,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 134 | neither |
+| start_championship | game=single_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 132 | unit, 2 scen. |
+| start_championship | game=split_championship,turn=last | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 132 | unit, 2 scen. |
+| start_championship | game=split_championship,turn=not_last | vehicle_selector | transitioned | observed | 258 | unit, 4 scen. |
+| start_championship | game=versus,turn=last | course_selector | transitioned | observed | 131 | unit, 4 scen. |
+| start_championship | game=versus,turn=not_last | vehicle_selector | transitioned | observed | 129 | unit, 2 scen. |
 
 ### championship_options
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_championship_options | game=network | exit_confirmation | transitioned | inferred | 70 | neither |
-| cancel_championship_options | game=single_championship | exit_confirmation | transitioned | observed | 68 | 1 scen. |
-| cancel_championship_options | game=split_championship | exit_confirmation | transitioned | observed | 65 | unit, 1 scen. |
-| confirm_championship_options | game=network | vehicle_selector | transitioned | observed | 69 | 1 scen. |
-| confirm_championship_options | game=single_championship | vehicle_selector | transitioned | observed | 66 | unit, 8 scen. |
-| confirm_championship_options | game=split_championship | vehicle_selector | transitioned | observed | 67 | unit, 6 scen. |
-| key_escape | game=network | exit_confirmation | transitioned | static | 71 | neither |
-| key_escape | game=single_championship | exit_confirmation | transitioned | observed | 253 | 1 scen. |
-| key_escape | game=split_championship | exit_confirmation | transitioned | observed | 254 | 1 scen. |
+| cancel_championship_options | game=network | exit_confirmation | transitioned | inferred | 74 | neither |
+| cancel_championship_options | game=single_championship | exit_confirmation | transitioned | observed | 72 | 1 scen. |
+| cancel_championship_options | game=split_championship | exit_confirmation | transitioned | observed | 69 | unit, 1 scen. |
+| confirm_championship_options | game=network | vehicle_selector | transitioned | observed | 73 | 1 scen. |
+| confirm_championship_options | game=single_championship | vehicle_selector | transitioned | observed | 70 | unit, 8 scen. |
+| confirm_championship_options | game=split_championship | vehicle_selector | transitioned | observed | 71 | unit, 6 scen. |
+| key_escape | game=network | exit_confirmation | transitioned | static | 75 | neither |
+| key_escape | game=single_championship | exit_confirmation | transitioned | observed | 257 | 1 scen. |
+| key_escape | game=split_championship | exit_confirmation | transitioned | observed | 258 | 1 scen. |
 | select_championship_easy | game=network | (same) | selection_updated | unobserved | - | neither |
-| select_championship_easy | game=single_championship | (same) | selection_updated | observed | 64 | 4 scen. |
-| select_championship_easy | game=split_championship | (same) | selection_updated | observed | 248 | 1 scen. |
+| select_championship_easy | game=single_championship | (same) | selection_updated | observed | 68 | 4 scen. |
+| select_championship_easy | game=split_championship | (same) | selection_updated | observed | 252 | 1 scen. |
 | select_championship_hard | game=network | (same) | selection_updated | unobserved | - | neither |
-| select_championship_hard | game=single_championship | (same) | selection_updated | observed | 64 | 1 scen. |
-| select_championship_hard | game=split_championship | (same) | selection_updated | observed | 65 | unit, 1 scen. |
+| select_championship_hard | game=single_championship | (same) | selection_updated | observed | 68 | 1 scen. |
+| select_championship_hard | game=split_championship | (same) | selection_updated | observed | 69 | unit, 1 scen. |
 | select_championship_medium | game=network | (same) | selection_updated | unobserved | - | neither |
-| select_championship_medium | game=single_championship | (same) | selection_updated | observed | 64 | 1 scen. |
-| select_championship_medium | game=split_championship | (same) | selection_updated | observed | 248 | 1 scen. |
+| select_championship_medium | game=single_championship | (same) | selection_updated | observed | 68 | 1 scen. |
+| select_championship_medium | game=split_championship | (same) | selection_updated | observed | 252 | 1 scen. |
 
 ### championship_options_menu
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_options_cancel | - | championship_menu | transitioned | observed | 160 | 5 scen. |
-| championship_options_done | - | championship_menu | transitioned | observed | 160 | 4 scen. |
-| drag_slider_volume | - | (same) | selection_updated | observed | 249 | 1 scen. |
-| key_escape | - | championship_menu | transitioned | observed | 253 | 3 scen. |
-| options_excellent | - | (same) | selection_updated | observed | 161 | 1 scen. |
-| options_good | - | (same) | selection_updated | observed | 161 | 1 scen. |
-| options_normal | - | (same) | selection_updated | observed | 161 | 1 scen. |
-| options_toggle_shadow | - | (same) | selection_updated | observed | 162 | 2 scen. |
+| championship_options_cancel | - | championship_menu | transitioned | observed | 164 | 5 scen. |
+| championship_options_done | - | championship_menu | transitioned | observed | 164 | 4 scen. |
+| drag_slider_volume | - | (same) | selection_updated | observed | 253 | 1 scen. |
+| key_escape | - | championship_menu | transitioned | observed | 257 | 3 scen. |
+| options_excellent | - | (same) | selection_updated | observed | 165 | 1 scen. |
+| options_good | - | (same) | selection_updated | observed | 165 | 1 scen. |
+| options_normal | - | (same) | selection_updated | observed | 165 | 1 scen. |
+| options_toggle_shadow | - | (same) | selection_updated | observed | 166 | 2 scen. |
 
 ### championship_pause
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_pause_cancel_race `d` | - | race_results | transitioned | observed | 191 | neither |
-| championship_pause_resume `d` | - | championship_race | transitioned | observed | 192 | unit |
-| key_escape `d` | - | (same) | unresolved | observed | 254 | neither |
+| championship_pause_cancel_race `d` | - | race_results | transitioned | observed | 195 | neither |
+| championship_pause_resume `d` | - | championship_race | transitioned | observed | 196 | unit |
+| key_escape `d` | - | (same) | unresolved | observed | 258 | neither |
 
 ### championship_race
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_race_escape `d` | - | championship_pause | transitioned | observed | 190 | neither |
+| championship_race_escape `d` | - | championship_pause | transitioned | observed | 194 | neither |
 
 ### course_selector
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_course_selector | selector=fun | exit_confirmation | transitioned | observed | 120 | unit, 2 scen. |
-| cancel_course_selector | selector=time_trial | exit_confirmation | transitioned | observed | 117 | unit, 3 scen. |
-| cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 120 | unit, 2 scen. |
-| confirm_selected_course | selector=fun | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 124 | unit, 2 scen. |
-| confirm_selected_course | selector=time_trial | time_trial_race | transitioned, launch_time_trial | observed | 116 | unit, 10 scen. |
-| confirm_selected_course | selector=versus | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 119 | unit, 2 scen. |
-| course_next_league | selector=fun | (same) | disabled | observed | 121 | unit |
-| course_next_league | selector=time_trial | (same) | selection_updated | observed | 113 | unit, 5 scen. |
-| course_next_league | selector=versus | (same) | selection_updated | observed | 223 | 1 scen. |
-| course_next_stage | selector=fun | (same) | ignored | observed | 122 | unit, 2 scen. |
-| course_next_stage | selector=fun | (same) | selection_updated | observed | 122 | unit, 2 scen. |
-| course_next_stage | selector=time_trial | (same) | ignored | observed | 257 | unit, 1 scen. |
-| course_next_stage | selector=time_trial | (same) | selection_updated | observed | 112 | unit, 2 scen. |
-| course_next_stage | selector=versus | (same) | ignored | observed | 256 | 1 scen. |
-| course_next_stage | selector=versus | (same) | selection_updated | observed | 223 | 1 scen. |
-| course_previous_league | selector=fun | (same) | disabled | observed | 121 | unit |
-| course_previous_league | selector=time_trial | (same) | selection_updated | observed | 114 | unit, 2 scen. |
-| course_previous_league | selector=versus | (same) | selection_updated | observed | 223 | neither |
-| course_previous_stage | selector=fun | (same) | ignored | observed | 121 | unit, 2 scen. |
-| course_previous_stage | selector=fun | (same) | selection_updated | observed | 225 | unit, 1 scen. |
-| course_previous_stage | selector=time_trial | (same) | ignored | observed | 257 | unit, 1 scen. |
-| course_previous_stage | selector=time_trial | (same) | selection_updated | observed | 222 | neither |
-| course_previous_stage | selector=versus | (same) | ignored | observed | 256 | 1 scen. |
-| course_previous_stage | selector=versus | (same) | selection_updated | observed | 223 | neither |
-| course_random | selector=fun | (same) | selection_updated | observed | 123 | unit |
-| course_random | selector=time_trial | (same) | selection_updated | observed | 115 | unit |
-| course_random | selector=versus | (same) | selection_updated | observed | 223 | neither |
-| key_escape | selector=fun | exit_confirmation | transitioned | observed | 255 | 1 scen. |
-| key_escape | selector=time_trial | exit_confirmation | transitioned | observed | 118 | unit, 1 scen. |
-| key_escape | selector=versus | exit_confirmation | transitioned | observed | 256 | 1 scen. |
+| cancel_course_selector | selector=fun | exit_confirmation | transitioned | observed | 124 | unit, 2 scen. |
+| cancel_course_selector | selector=time_trial | exit_confirmation | transitioned | observed | 121 | unit, 2 scen. |
+| cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 124 | unit, 2 scen. |
+| confirm_selected_course | selector=fun | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 128 | unit, 2 scen. |
+| confirm_selected_course | selector=time_trial | time_trial_race | transitioned, launch_time_trial | observed | 120 | unit, 9 scen. |
+| confirm_selected_course | selector=versus | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 123 | unit, 2 scen. |
+| course_next_league | selector=fun | (same) | disabled | observed | 125 | unit |
+| course_next_league | selector=time_trial | (same) | selection_updated | observed | 117 | unit, 5 scen. |
+| course_next_league | selector=versus | (same) | selection_updated | observed | 227 | 1 scen. |
+| course_next_stage | selector=fun | (same) | ignored | observed | 126 | unit, 2 scen. |
+| course_next_stage | selector=fun | (same) | selection_updated | observed | 126 | unit, 2 scen. |
+| course_next_stage | selector=time_trial | (same) | ignored | observed | 261 | unit, 1 scen. |
+| course_next_stage | selector=time_trial | (same) | selection_updated | observed | 116 | unit, 2 scen. |
+| course_next_stage | selector=versus | (same) | ignored | observed | 260 | 1 scen. |
+| course_next_stage | selector=versus | (same) | selection_updated | observed | 227 | 1 scen. |
+| course_previous_league | selector=fun | (same) | disabled | observed | 125 | unit |
+| course_previous_league | selector=time_trial | (same) | selection_updated | observed | 118 | unit, 2 scen. |
+| course_previous_league | selector=versus | (same) | selection_updated | observed | 227 | neither |
+| course_previous_stage | selector=fun | (same) | ignored | observed | 125 | unit, 2 scen. |
+| course_previous_stage | selector=fun | (same) | selection_updated | observed | 229 | unit, 1 scen. |
+| course_previous_stage | selector=time_trial | (same) | ignored | observed | 261 | unit, 1 scen. |
+| course_previous_stage | selector=time_trial | (same) | selection_updated | observed | 226 | neither |
+| course_previous_stage | selector=versus | (same) | ignored | observed | 260 | 1 scen. |
+| course_previous_stage | selector=versus | (same) | selection_updated | observed | 227 | neither |
+| course_random | selector=fun | (same) | selection_updated | observed | 127 | unit |
+| course_random | selector=time_trial | (same) | selection_updated | observed | 119 | unit |
+| course_random | selector=versus | (same) | selection_updated | observed | 227 | neither |
+| key_escape | selector=fun | exit_confirmation | transitioned | observed | 259 | 1 scen. |
+| key_escape | selector=time_trial | exit_confirmation | transitioned | observed | 122 | unit, 1 scen. |
+| key_escape | selector=versus | exit_confirmation | transitioned | observed | 260 | 1 scen. |
 
 ### driver_configuration
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_driver_configuration | origin=drivers | binding_cancel_confirmation | transitioned | observed | 28 | unit, 1 scen. |
-| cancel_driver_configuration | origin=drivers | drivers | transitioned | observed | 23 | unit, 4 scen. |
-| cancel_driver_configuration | origin=game_menu | binding_cancel_confirmation | transitioned | observed | 236 | neither |
-| cancel_driver_configuration | origin=game_menu | championship_menu | transitioned | observed | 26 | unit, 5 scen. |
-| cancel_driver_configuration | origin=new_driver | binding_cancel_confirmation | transitioned | observed | 245 | neither |
-| cancel_driver_configuration | origin=new_driver | drivers | transitioned | observed | 24 | 2 scen. |
-| capture_driver_binding | origin=drivers | (same) | selection_updated | observed | 29 | 2 scen. |
-| capture_driver_binding | origin=game_menu | (same) | selection_updated | observed | 235 | neither |
-| capture_driver_binding | origin=new_driver | (same) | selection_updated | observed | 30 | 1 scen. |
-| confirm_driver_configuration | origin=drivers | drivers | transitioned | observed | 218 | unit, 1 scen. |
-| confirm_driver_configuration | origin=game_menu | championship_menu | transitioned | observed | 27 | unit, 1 scen. |
-| confirm_driver_configuration | origin=new_driver | drivers | transitioned | observed | 25 | unit, 1 scen. |
-| key_escape | origin=drivers | binding_cancel_confirmation | transitioned | observed | 33 | neither |
-| key_escape | origin=drivers | drivers | transitioned | observed | 259 | 1 scen. |
-| key_escape | origin=game_menu | binding_cancel_confirmation | transitioned | observed | 260 | neither |
-| key_escape | origin=game_menu | championship_menu | transitioned | observed | 253 | 4 scen. |
-| key_escape | origin=new_driver | binding_cancel_confirmation | transitioned | observed | 34 | neither |
-| key_escape | origin=new_driver | drivers | transitioned | observed | 259 | neither |
-| restore_driver_defaults | origin=drivers | (same) | selection_updated | observed | 31 | 1 scen. |
-| restore_driver_defaults | origin=game_menu | (same) | selection_updated | observed | 236 | 1 scen. |
-| restore_driver_defaults | origin=new_driver | (same) | selection_updated | observed | 32 | unit |
+| cancel_driver_configuration | origin=drivers | binding_cancel_confirmation | transitioned | observed | 32 | unit, 1 scen. |
+| cancel_driver_configuration | origin=drivers | drivers | transitioned | observed | 27 | unit, 3 scen. |
+| cancel_driver_configuration | origin=game_menu | binding_cancel_confirmation | transitioned | observed | 240 | neither |
+| cancel_driver_configuration | origin=game_menu | championship_menu | transitioned | observed | 30 | unit, 5 scen. |
+| cancel_driver_configuration | origin=new_driver | binding_cancel_confirmation | transitioned | observed | 249 | neither |
+| cancel_driver_configuration | origin=new_driver | drivers | transitioned | observed | 28 | 1 scen. |
+| capture_driver_binding | origin=drivers | (same) | selection_updated | observed | 33 | 2 scen. |
+| capture_driver_binding | origin=game_menu | (same) | selection_updated | observed | 239 | neither |
+| capture_driver_binding | origin=new_driver | (same) | selection_updated | observed | 34 | neither |
+| confirm_driver_configuration | origin=drivers | drivers | transitioned | observed | 222 | unit, 1 scen. |
+| confirm_driver_configuration | origin=game_menu | championship_menu | transitioned | observed | 31 | unit, 1 scen. |
+| confirm_driver_configuration | origin=new_driver | drivers | transitioned | observed | 29 | unit |
+| key_escape | origin=drivers | binding_cancel_confirmation | transitioned | observed | 37 | neither |
+| key_escape | origin=drivers | drivers | transitioned | observed | 263 | 1 scen. |
+| key_escape | origin=game_menu | binding_cancel_confirmation | transitioned | observed | 264 | neither |
+| key_escape | origin=game_menu | championship_menu | transitioned | observed | 257 | 3 scen. |
+| key_escape | origin=new_driver | binding_cancel_confirmation | transitioned | observed | 38 | neither |
+| key_escape | origin=new_driver | drivers | transitioned | observed | 263 | neither |
+| restore_driver_defaults | origin=drivers | (same) | selection_updated | observed | 35 | 1 scen. |
+| restore_driver_defaults | origin=game_menu | (same) | selection_updated | observed | 240 | 1 scen. |
+| restore_driver_defaults | origin=new_driver | (same) | selection_updated | observed | 36 | unit |
 
 ### driver_delete_confirmation
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| confirm_driver_delete_no | last_driver | drivers | transitioned | observed | 43 | 1 scen. |
-| confirm_driver_delete_no | other_drivers | drivers | transitioned | observed | 216 | 1 scen. |
-| confirm_driver_delete_yes | last_driver | first_run_driver_prompt | transitioned | observed | 44 | unit, 1 scen. |
-| confirm_driver_delete_yes | other_drivers | drivers | transitioned | observed | 217 | unit, 3 scen. |
-| key_escape | last_driver | (same) | ignored | observed | 263 | unit, 1 scen. |
-| key_escape | other_drivers | (same) | ignored | observed | 259 | neither |
+| confirm_driver_delete_no | last_driver | drivers | transitioned | observed | 47 | 1 scen. |
+| confirm_driver_delete_no | other_drivers | drivers | transitioned | observed | 220 | 1 scen. |
+| confirm_driver_delete_yes | last_driver | first_run_driver_prompt | transitioned | observed | 48 | unit, 1 scen. |
+| confirm_driver_delete_yes | other_drivers | drivers | transitioned | observed | 221 | unit, 2 scen. |
+| key_escape | last_driver | (same) | ignored | observed | 267 | unit, 1 scen. |
+| key_escape | other_drivers | (same) | ignored | observed | 263 | neither |
 
 ### driver_name_editor
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_driver_name | new_driver | drivers | transitioned | observed | 21 | 1 scen. |
-| key_escape | new_driver | drivers | transitioned | observed | 22 | neither |
-| save_driver_name | new_driver | driver_configuration | transitioned | observed | 20 | unit, 3 scen. |
+| cancel_driver_name | new_driver | drivers | transitioned | observed | 25 | 1 scen. |
+| key_escape | new_driver | drivers | transitioned | observed | 26 | neither |
+| save_driver_name | new_driver | driver_configuration | transitioned | observed | 24 | unit, 1 scen. |
 
 ### driver_picker
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_driver_picker | - | main_menu | transitioned | observed | 51 | 1 scen. |
-| confirm_selected_driver | row=empty | (same) | ignored | observed | 49 | unit, 2 scen. |
-| confirm_selected_driver | row=occupied | single_player_setup | transitioned | observed | 48 | unit, 28 scen. |
-| key_escape | - | main_menu | transitioned | observed | 52 | neither |
-| select_empty_driver_row | - | (same) | selection_updated | observed | 50 | unit, 5 scen. |
-| select_existing_driver | - | (same) | selection_updated | observed | 219 | unit, 2 scen. |
+| cancel_driver_picker | - | main_menu | transitioned | observed | 55 | 1 scen. |
+| confirm_selected_driver | row=empty | (same) | ignored | observed | 53 | unit, 2 scen. |
+| confirm_selected_driver | row=occupied | single_player_setup | transitioned | observed | 52 | unit, 27 scen. |
+| key_escape | - | main_menu | transitioned | observed | 56 | neither |
+| select_empty_driver_row | - | (same) | selection_updated | observed | 54 | unit, 4 scen. |
+| select_existing_driver | - | (same) | selection_updated | observed | 223 | unit, 2 scen. |
 
 ### drivers
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | main_menu | transitioned | observed | 15 | unit, 5 scen. |
-| key_escape | - | (same) | ignored | observed | 19 | unit |
-| open_driver_configuration | row=empty | (same) | ignored | observed | 215 | unit, 1 scen. |
-| open_driver_configuration | row=occupied | driver_configuration | transitioned | observed | 17 | unit, 7 scen. |
-| open_driver_delete_confirmation | row=empty | (same) | ignored | observed | 215 | unit, 1 scen. |
-| open_driver_delete_confirmation | row=occupied | driver_delete_confirmation | transitioned | observed | 18 | unit, 5 scen. |
-| open_new_driver | - | driver_name_editor | transitioned | observed | 16 | unit, 4 scen. |
-| select_empty_driver_row | - | (same) | selection_updated | observed | 214 | unit, 2 scen. |
-| select_existing_driver | - | (same) | selection_updated | observed | 214 | unit, 3 scen. |
+| close_panel | - | main_menu | transitioned | observed | 19 | unit, 4 scen. |
+| key_escape | - | (same) | ignored | observed | 23 | unit |
+| open_driver_configuration | row=empty | (same) | ignored | observed | 219 | unit, 1 scen. |
+| open_driver_configuration | row=occupied | driver_configuration | transitioned | observed | 21 | unit, 6 scen. |
+| open_driver_delete_confirmation | row=empty | (same) | ignored | observed | 219 | unit, 1 scen. |
+| open_driver_delete_confirmation | row=occupied | driver_delete_confirmation | transitioned | observed | 22 | unit, 4 scen. |
+| open_new_driver | - | driver_name_editor | transitioned | observed | 20 | unit, 2 scen. |
+| select_empty_driver_row | - | (same) | selection_updated | observed | 218 | unit, 1 scen. |
+| select_existing_driver | - | (same) | selection_updated | observed | 218 | unit, 2 scen. |
 
 ### exit_confirmation
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| confirm_prompt_no | return=championship_menu,game=fun | championship_menu | transitioned | observed | 255 | unit, 3 scen. |
+| confirm_prompt_no | return=championship_menu,game=fun | championship_menu | transitioned | observed | 259 | unit, 3 scen. |
 | confirm_prompt_no | return=championship_menu,game=network_championship | championship_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_no | return=championship_menu,game=network_fun | championship_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_no | return=championship_menu,game=network_versus | championship_menu | transitioned | unobserved | - | neither |
-| confirm_prompt_no | return=championship_menu,game=single_championship | championship_menu | transitioned | observed | 174 | 2 scen. |
-| confirm_prompt_no | return=championship_menu,game=split_championship | championship_menu | transitioned | observed | 254 | 2 scen. |
-| confirm_prompt_no | return=championship_menu,game=versus | championship_menu | transitioned | observed | 175 | unit, 2 scen. |
-| confirm_prompt_no | return=championship_options,game=network | championship_options | transitioned | inferred | 167 | neither |
-| confirm_prompt_no | return=championship_options,game=single_championship | championship_options | transitioned | observed | 164 | 2 scen. |
-| confirm_prompt_no | return=championship_options,game=split_championship | championship_options | transitioned | observed | 166 | unit, 2 scen. |
-| confirm_prompt_no | return=course_selector,game=fun | course_selector | transitioned | observed | 173 | unit, 2 scen. |
-| confirm_prompt_no | return=course_selector,game=time_trial | course_selector | transitioned | observed | 170 | unit, 3 scen. |
-| confirm_prompt_no | return=course_selector,game=versus | course_selector | transitioned | observed | 172 | 2 scen. |
-| confirm_prompt_no | return=fun_options | fun_options | transitioned | observed | 179 | unit, 1 scen. |
-| confirm_prompt_no | return=network_lobby | network_lobby | transitioned | observed | 181 | unit, 1 scen. |
-| confirm_prompt_no `d` | return=network_race_panel | network_race_panel | transitioned | observed | 183 | unit |
+| confirm_prompt_no | return=championship_menu,game=single_championship | championship_menu | transitioned | observed | 178 | 2 scen. |
+| confirm_prompt_no | return=championship_menu,game=split_championship | championship_menu | transitioned | observed | 258 | 2 scen. |
+| confirm_prompt_no | return=championship_menu,game=versus | championship_menu | transitioned | observed | 179 | unit, 2 scen. |
+| confirm_prompt_no | return=championship_options,game=network | championship_options | transitioned | inferred | 171 | neither |
+| confirm_prompt_no | return=championship_options,game=single_championship | championship_options | transitioned | observed | 168 | 2 scen. |
+| confirm_prompt_no | return=championship_options,game=split_championship | championship_options | transitioned | observed | 170 | unit, 2 scen. |
+| confirm_prompt_no | return=course_selector,game=fun | course_selector | transitioned | observed | 177 | unit, 2 scen. |
+| confirm_prompt_no | return=course_selector,game=time_trial | course_selector | transitioned | observed | 174 | unit, 3 scen. |
+| confirm_prompt_no | return=course_selector,game=versus | course_selector | transitioned | observed | 176 | 2 scen. |
+| confirm_prompt_no | return=fun_options | fun_options | transitioned | observed | 183 | unit, 1 scen. |
+| confirm_prompt_no | return=network_lobby | network_lobby | transitioned | observed | 185 | unit, 1 scen. |
+| confirm_prompt_no `d` | return=network_race_panel | network_race_panel | transitioned | observed | 187 | unit |
 | confirm_prompt_no `d` | return=network_status_panel | network_status_panel | transitioned | unobserved | - | unit |
-| confirm_prompt_no | return=single_player_setup | single_player_setup | transitioned | observed | 163 | unit, 2 scen. |
-| confirm_prompt_no | return=split_screen | split_screen | transitioned | observed | 177 | unit, 1 scen. |
-| confirm_prompt_no | return=vehicle_selector,game=fun | vehicle_selector | transitioned | observed | 255 | unit, 2 scen. |
+| confirm_prompt_no | return=single_player_setup | single_player_setup | transitioned | observed | 167 | unit, 2 scen. |
+| confirm_prompt_no | return=split_screen | split_screen | transitioned | observed | 181 | unit, 1 scen. |
+| confirm_prompt_no | return=vehicle_selector,game=fun | vehicle_selector | transitioned | observed | 259 | unit, 2 scen. |
 | confirm_prompt_no | return=vehicle_selector,game=network_championship | vehicle_selector | transitioned | unobserved | - | neither |
 | confirm_prompt_no | return=vehicle_selector,game=network_fun | vehicle_selector | transitioned | unobserved | - | neither |
 | confirm_prompt_no | return=vehicle_selector,game=network_versus | vehicle_selector | transitioned | unobserved | - | neither |
-| confirm_prompt_no | return=vehicle_selector,game=single_championship | vehicle_selector | transitioned | observed | 168 | 3 scen. |
-| confirm_prompt_no | return=vehicle_selector,game=split_championship | vehicle_selector | transitioned | observed | 254 | 1 scen. |
-| confirm_prompt_no | return=vehicle_selector,game=time_trial | vehicle_selector | transitioned | observed | 168 | unit, 3 scen. |
-| confirm_prompt_no | return=vehicle_selector,game=versus | vehicle_selector | transitioned | observed | 168 | unit, 2 scen. |
-| confirm_prompt_no | return=versus_options | versus_options | transitioned | observed | 179 | unit, 2 scen. |
-| confirm_prompt_yes | return=championship_menu,game=fun | main_menu | transitioned | observed | 255 | 1 scen. |
+| confirm_prompt_no | return=vehicle_selector,game=single_championship | vehicle_selector | transitioned | observed | 172 | 3 scen. |
+| confirm_prompt_no | return=vehicle_selector,game=split_championship | vehicle_selector | transitioned | observed | 258 | 1 scen. |
+| confirm_prompt_no | return=vehicle_selector,game=time_trial | vehicle_selector | transitioned | observed | 172 | unit, 3 scen. |
+| confirm_prompt_no | return=vehicle_selector,game=versus | vehicle_selector | transitioned | observed | 172 | unit, 2 scen. |
+| confirm_prompt_no | return=versus_options | versus_options | transitioned | observed | 183 | unit, 2 scen. |
+| confirm_prompt_yes | return=championship_menu,game=fun | main_menu | transitioned | observed | 259 | 1 scen. |
 | confirm_prompt_yes | return=championship_menu,game=network_championship | main_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_yes | return=championship_menu,game=network_fun | main_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_yes | return=championship_menu,game=network_versus | main_menu | transitioned | unobserved | - | neither |
-| confirm_prompt_yes | return=championship_menu,game=single_championship | main_menu | transitioned | observed | 176 | 3 scen. |
-| confirm_prompt_yes | return=championship_menu,game=split_championship | main_menu | transitioned | observed | 176 | 3 scen. |
-| confirm_prompt_yes | return=championship_menu,game=versus | main_menu | transitioned | observed | 176 | 1 scen. |
-| confirm_prompt_yes | return=championship_options,game=network | main_menu | transitioned | inferred | 167 | neither |
-| confirm_prompt_yes | return=championship_options,game=single_championship | main_menu | transitioned | observed | 165 | neither |
-| confirm_prompt_yes | return=championship_options,game=split_championship | main_menu | transitioned | observed | 166 | unit, 1 scen. |
-| confirm_prompt_yes | return=course_selector,game=fun | main_menu | transitioned | observed | 173 | unit, 2 scen. |
-| confirm_prompt_yes | return=course_selector,game=time_trial | main_menu | transitioned | observed | 171 | unit, 2 scen. |
-| confirm_prompt_yes | return=course_selector,game=versus | main_menu | transitioned | observed | 224 | unit, 1 scen. |
-| confirm_prompt_yes | return=fun_options | main_menu | transitioned | observed | 180 | unit, 1 scen. |
-| confirm_prompt_yes | return=network_lobby | main_menu | transitioned | inferred | 182 | neither |
-| confirm_prompt_yes `d` | return=network_race_panel | main_menu | transitioned | observed | 183 | neither |
+| confirm_prompt_yes | return=championship_menu,game=single_championship | main_menu | transitioned | observed | 180 | 3 scen. |
+| confirm_prompt_yes | return=championship_menu,game=split_championship | main_menu | transitioned | observed | 180 | 3 scen. |
+| confirm_prompt_yes | return=championship_menu,game=versus | main_menu | transitioned | observed | 180 | 1 scen. |
+| confirm_prompt_yes | return=championship_options,game=network | main_menu | transitioned | inferred | 171 | neither |
+| confirm_prompt_yes | return=championship_options,game=single_championship | main_menu | transitioned | observed | 169 | neither |
+| confirm_prompt_yes | return=championship_options,game=split_championship | main_menu | transitioned | observed | 170 | unit, 1 scen. |
+| confirm_prompt_yes | return=course_selector,game=fun | main_menu | transitioned | observed | 177 | unit, 2 scen. |
+| confirm_prompt_yes | return=course_selector,game=time_trial | main_menu | transitioned | observed | 175 | unit, 1 scen. |
+| confirm_prompt_yes | return=course_selector,game=versus | main_menu | transitioned | observed | 228 | unit, 1 scen. |
+| confirm_prompt_yes | return=fun_options | main_menu | transitioned | observed | 184 | unit, 1 scen. |
+| confirm_prompt_yes | return=network_lobby | main_menu | transitioned | inferred | 186 | neither |
+| confirm_prompt_yes `d` | return=network_race_panel | main_menu | transitioned | observed | 187 | neither |
 | confirm_prompt_yes `d` | return=network_status_panel | main_menu | transitioned | unobserved | - | neither |
-| confirm_prompt_yes | return=single_player_setup | main_menu | transitioned | observed | 165 | unit, 2 scen. |
-| confirm_prompt_yes | return=split_screen | main_menu | transitioned | observed | 178 | unit, 4 scen. |
-| confirm_prompt_yes | return=vehicle_selector,game=fun | main_menu | transitioned | observed | 255 | 2 scen. |
+| confirm_prompt_yes | return=single_player_setup | main_menu | transitioned | observed | 169 | unit, 2 scen. |
+| confirm_prompt_yes | return=split_screen | main_menu | transitioned | observed | 182 | unit, 4 scen. |
+| confirm_prompt_yes | return=vehicle_selector,game=fun | main_menu | transitioned | observed | 259 | 2 scen. |
 | confirm_prompt_yes | return=vehicle_selector,game=network_championship | main_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_yes | return=vehicle_selector,game=network_fun | main_menu | transitioned | unobserved | - | neither |
 | confirm_prompt_yes | return=vehicle_selector,game=network_versus | main_menu | transitioned | unobserved | - | neither |
-| confirm_prompt_yes | return=vehicle_selector,game=single_championship | main_menu | transitioned | observed | 165 | neither |
-| confirm_prompt_yes | return=vehicle_selector,game=split_championship | main_menu | transitioned | observed | 254 | 1 scen. |
-| confirm_prompt_yes | return=vehicle_selector,game=time_trial | main_menu | transitioned | observed | 169 | 3 scen. |
-| confirm_prompt_yes | return=vehicle_selector,game=versus | main_menu | transitioned | observed | 169 | neither |
-| confirm_prompt_yes | return=versus_options | main_menu | transitioned | observed | 180 | unit, 1 scen. |
-| key_escape | return=championship_menu,game=fun | (same) | ignored | observed | 255 | 1 scen. |
-| key_escape | return=championship_menu,game=network_championship | (same) | ignored | inferred | 184 | neither |
-| key_escape | return=championship_menu,game=network_fun | (same) | ignored | inferred | 184 | neither |
-| key_escape | return=championship_menu,game=network_versus | (same) | ignored | inferred | 184 | neither |
-| key_escape | return=championship_menu,game=single_championship | (same) | ignored | observed | 253 | 1 scen. |
-| key_escape | return=championship_menu,game=split_championship | (same) | ignored | observed | 254 | 1 scen. |
-| key_escape | return=championship_menu,game=versus | (same) | ignored | observed | 256 | 1 scen. |
-| key_escape | return=championship_options,game=network | (same) | ignored | inferred | 184 | neither |
-| key_escape | return=championship_options,game=single_championship | (same) | ignored | observed | 253 | 1 scen. |
-| key_escape | return=championship_options,game=split_championship | (same) | ignored | observed | 254 | 1 scen. |
-| key_escape | return=course_selector,game=fun | (same) | ignored | observed | 255 | 1 scen. |
-| key_escape | return=course_selector,game=time_trial | (same) | ignored | observed | 257 | 1 scen. |
-| key_escape | return=course_selector,game=versus | (same) | ignored | observed | 256 | 1 scen. |
-| key_escape | return=fun_options | (same) | ignored | observed | 255 | 1 scen. |
-| key_escape | return=network_lobby | (same) | ignored | inferred | 184 | neither |
-| key_escape `d` | return=network_race_panel | (same) | ignored | inferred | 184 | neither |
-| key_escape `d` | return=network_status_panel | (same) | ignored | inferred | 184 | neither |
-| key_escape | return=single_player_setup | (same) | ignored | observed | 257 | 1 scen. |
-| key_escape | return=split_screen | (same) | ignored | observed | 254 | 1 scen. |
-| key_escape | return=vehicle_selector,game=fun | (same) | ignored | observed | 255 | 1 scen. |
-| key_escape | return=vehicle_selector,game=network_championship | (same) | ignored | inferred | 184 | neither |
-| key_escape | return=vehicle_selector,game=network_fun | (same) | ignored | inferred | 184 | neither |
-| key_escape | return=vehicle_selector,game=network_versus | (same) | ignored | inferred | 184 | neither |
-| key_escape | return=vehicle_selector,game=single_championship | (same) | ignored | observed | 253 | 1 scen. |
-| key_escape | return=vehicle_selector,game=split_championship | (same) | ignored | observed | 254 | 1 scen. |
-| key_escape | return=vehicle_selector,game=time_trial | (same) | ignored | observed | 257 | 1 scen. |
-| key_escape | return=vehicle_selector,game=versus | (same) | ignored | observed | 256 | 1 scen. |
-| key_escape | return=versus_options | (same) | ignored | observed | 256 | 1 scen. |
+| confirm_prompt_yes | return=vehicle_selector,game=single_championship | main_menu | transitioned | observed | 169 | neither |
+| confirm_prompt_yes | return=vehicle_selector,game=split_championship | main_menu | transitioned | observed | 258 | 1 scen. |
+| confirm_prompt_yes | return=vehicle_selector,game=time_trial | main_menu | transitioned | observed | 173 | 3 scen. |
+| confirm_prompt_yes | return=vehicle_selector,game=versus | main_menu | transitioned | observed | 173 | neither |
+| confirm_prompt_yes | return=versus_options | main_menu | transitioned | observed | 184 | unit, 1 scen. |
+| key_escape | return=championship_menu,game=fun | (same) | ignored | observed | 259 | 1 scen. |
+| key_escape | return=championship_menu,game=network_championship | (same) | ignored | inferred | 188 | neither |
+| key_escape | return=championship_menu,game=network_fun | (same) | ignored | inferred | 188 | neither |
+| key_escape | return=championship_menu,game=network_versus | (same) | ignored | inferred | 188 | neither |
+| key_escape | return=championship_menu,game=single_championship | (same) | ignored | observed | 257 | 1 scen. |
+| key_escape | return=championship_menu,game=split_championship | (same) | ignored | observed | 258 | 1 scen. |
+| key_escape | return=championship_menu,game=versus | (same) | ignored | observed | 260 | 1 scen. |
+| key_escape | return=championship_options,game=network | (same) | ignored | inferred | 188 | neither |
+| key_escape | return=championship_options,game=single_championship | (same) | ignored | observed | 257 | 1 scen. |
+| key_escape | return=championship_options,game=split_championship | (same) | ignored | observed | 258 | 1 scen. |
+| key_escape | return=course_selector,game=fun | (same) | ignored | observed | 259 | 1 scen. |
+| key_escape | return=course_selector,game=time_trial | (same) | ignored | observed | 261 | 1 scen. |
+| key_escape | return=course_selector,game=versus | (same) | ignored | observed | 260 | 1 scen. |
+| key_escape | return=fun_options | (same) | ignored | observed | 259 | 1 scen. |
+| key_escape | return=network_lobby | (same) | ignored | inferred | 188 | neither |
+| key_escape `d` | return=network_race_panel | (same) | ignored | inferred | 188 | neither |
+| key_escape `d` | return=network_status_panel | (same) | ignored | inferred | 188 | neither |
+| key_escape | return=single_player_setup | (same) | ignored | observed | 261 | 1 scen. |
+| key_escape | return=split_screen | (same) | ignored | observed | 258 | 1 scen. |
+| key_escape | return=vehicle_selector,game=fun | (same) | ignored | observed | 259 | 1 scen. |
+| key_escape | return=vehicle_selector,game=network_championship | (same) | ignored | inferred | 188 | neither |
+| key_escape | return=vehicle_selector,game=network_fun | (same) | ignored | inferred | 188 | neither |
+| key_escape | return=vehicle_selector,game=network_versus | (same) | ignored | inferred | 188 | neither |
+| key_escape | return=vehicle_selector,game=single_championship | (same) | ignored | observed | 257 | 1 scen. |
+| key_escape | return=vehicle_selector,game=split_championship | (same) | ignored | observed | 258 | 1 scen. |
+| key_escape | return=vehicle_selector,game=time_trial | (same) | ignored | observed | 261 | 1 scen. |
+| key_escape | return=vehicle_selector,game=versus | (same) | ignored | observed | 260 | 1 scen. |
+| key_escape | return=versus_options | (same) | ignored | observed | 260 | 1 scen. |
 
 ### first_run_driver_configuration
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_driver_configuration | origin=first_run | binding_cancel_confirmation | transitioned | observed | 36 | unit, 1 scen. |
-| cancel_driver_configuration | origin=first_run | main_menu | transitioned | observed | 35 | unit, 1 scen. |
-| capture_driver_binding | origin=first_run | (same) | selection_updated | observed | 38 | 3 scen. |
-| confirm_first_run_driver_configuration | origin=first_run | main_menu | transitioned | observed | 37 | unit, 4 scen. |
-| key_escape | origin=first_run | binding_cancel_confirmation | transitioned | observed | 39 | 1 scen. |
-| key_escape | origin=first_run | main_menu | transitioned | observed | 262 | 1 scen. |
-| restore_driver_defaults | origin=first_run | (same) | selection_updated | observed | 244 | neither |
+| cancel_driver_configuration | origin=first_run | binding_cancel_confirmation | transitioned | observed | 40 | unit, 1 scen. |
+| cancel_driver_configuration | origin=first_run | first_run_driver_prompt | transitioned | observed | 3 | neither |
+| cancel_driver_configuration | origin=first_run | main_menu | transitioned | observed | 39 | unit |
+| capture_driver_binding | origin=first_run | (same) | selection_updated | observed | 42 | 2 scen. |
+| confirm_first_run_driver_configuration | origin=first_run | first_run_driver_prompt | transitioned | observed | 2 | unit |
+| confirm_first_run_driver_configuration | origin=first_run | main_menu | transitioned | observed | 41 | unit, 2 scen. |
+| key_escape | origin=first_run | binding_cancel_confirmation | transitioned | observed | 43 | 1 scen. |
+| key_escape | origin=first_run | first_run_driver_prompt | transitioned | observed | 1 | neither |
+| key_escape | origin=first_run | main_menu | transitioned | observed | 266 | 1 scen. |
+| restore_driver_defaults | origin=first_run | (same) | selection_updated | observed | 248 | neither |
 
 ### first_run_driver_prompt
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| confirm_first_run_driver_prompt | - | first_run_name_editor | transitioned | observed | 40 | unit, 8 scen. |
-| key_escape | - | (same) | ignored | observed | 243 | neither |
+| confirm_first_run_driver_prompt | - | first_run_name_editor | transitioned | observed | 44 | unit, 10 scen. |
+| key_escape | - | (same) | ignored | observed | 247 | neither |
 
 ### first_run_name_editor
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_name_disabled | - | (same) | disabled | observed | 42 | neither |
-| complete_first_run_name | - | first_run_driver_configuration | transitioned | observed | 41 | unit, 8 scen. |
-| key_escape | - | (same) | ignored | observed | 261 | unit, 1 scen. |
+| cancel_name_disabled | - | (same) | disabled | observed | 46 | neither |
+| complete_first_run_name | - | first_run_driver_configuration | transitioned | observed | 45 | unit, 5 scen. |
+| key_escape | - | (same) | ignored | observed | 265 | unit, 1 scen. |
 
 ### fun_options
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | exit_confirmation | transitioned | observed | 100 | unit, 1 scen. |
-| confirm_mode_options | - | vehicle_selector | transitioned | observed | 101 | unit, 6 scen. |
-| drag_slider_fun_limit | - | (same) | selection_updated | observed | 98 | unit, 1 scen. |
-| drag_slider_fun_money | - | (same) | selection_updated | observed | 99 | unit, 1 scen. |
-| key_escape | - | exit_confirmation | transitioned | observed | 255 | 1 scen. |
-| select_fun_capture_flag | - | (same) | selection_updated | observed | 96 | unit, 1 scen. |
-| select_fun_deathmatch | - | (same) | selection_updated | observed | 96 | unit, 1 scen. |
-| select_fun_keep_flag | - | (same) | selection_updated | observed | 96 | unit, 2 scen. |
-| select_fun_score_limit | - | (same) | selection_updated | observed | 97 | neither |
-| select_fun_time_limit | - | (same) | selection_updated | observed | 97 | 1 scen. |
+| close_panel | - | exit_confirmation | transitioned | observed | 104 | unit, 1 scen. |
+| confirm_mode_options | - | vehicle_selector | transitioned | observed | 105 | unit, 6 scen. |
+| drag_slider_fun_limit | - | (same) | selection_updated | observed | 102 | unit, 1 scen. |
+| drag_slider_fun_money | - | (same) | selection_updated | observed | 103 | unit, 1 scen. |
+| key_escape | - | exit_confirmation | transitioned | observed | 259 | 1 scen. |
+| select_fun_capture_flag | - | (same) | selection_updated | observed | 100 | unit, 1 scen. |
+| select_fun_deathmatch | - | (same) | selection_updated | observed | 100 | unit, 1 scen. |
+| select_fun_keep_flag | - | (same) | selection_updated | observed | 100 | unit, 2 scen. |
+| select_fun_score_limit | - | (same) | selection_updated | observed | 101 | neither |
+| select_fun_time_limit | - | (same) | selection_updated | observed | 101 | 1 scen. |
 
 ### main_menu
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape | - | (same) | transitioned, quit_application | observed | 7 | unit |
-| open_about | - | about | transitioned | observed | 5 | unit, 2 scen. |
-| open_drivers | - | drivers | transitioned | observed | 3 | unit, 14 scen. |
-| open_multiplayer | - | multiplayer_entry | transitioned | observed | 2 | unit, 28 scen. |
-| open_options | - | options | transitioned | observed | 4 | unit, 4 scen. |
-| open_single_player | - | driver_picker | transitioned | observed | 1 | unit, 30 scen. |
-| quit_main_menu | - | (same) | transitioned, quit_application | observed | 6 | unit |
+| key_escape | - | (same) | transitioned, quit_application | observed | 11 | unit |
+| open_about | - | about | transitioned | observed | 9 | unit, 2 scen. |
+| open_drivers | - | drivers | transitioned | observed | 7 | unit, 12 scen. |
+| open_multiplayer | - | multiplayer_entry | transitioned | observed | 6 | unit, 28 scen. |
+| open_options | - | options | transitioned | observed | 8 | unit, 3 scen. |
+| open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 29 scen. |
+| quit_main_menu | - | (same) | transitioned, quit_application | observed | 10 | unit |
 
 ### multiplayer_entry
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | main_menu | transitioned | observed | 72 | unit |
-| confirm_multiplayer_entry | players=duplicate | (same) | selection_updated | observed | 79 | unit, 1 scen. |
-| confirm_multiplayer_entry | players=none | (same) | selection_updated | observed | 78 | unit, 1 scen. |
-| confirm_multiplayer_entry | players=valid,network=none | split_screen | transitioned | observed | 77 | unit, 24 scen. |
-| confirm_multiplayer_entry | players=valid,network=tcp_ip | network_sessions | transitioned | observed | 81 | unit, 4 scen. |
-| dismiss_multiplayer_error | box=error | (same) | selection_updated | observed | 80 | unit, 1 scen. |
-| key_escape | - | main_menu | transitioned | observed | 82 | unit |
-| key_escape | box=error | (same) | ignored | observed | 251 | unit |
-| select_no_network | - | (same) | selection_updated | observed | 250 | neither |
-| select_player_row | row=driver | (same) | selection_updated | observed | 76 | unit, 2 scen. |
-| select_player_row | row=no_player | (same) | selection_updated | observed | 77 | unit, 3 scen. |
-| select_tcp_ip | - | (same) | selection_updated | observed | 75 | unit, 4 scen. |
-| toggle_network_combo | - | (same) | selection_updated | observed | 74 | unit, 4 scen. |
-| toggle_player_combo | - | (same) | selection_updated | observed | 73 | unit, 3 scen. |
+| close_panel | - | main_menu | transitioned | observed | 76 | unit |
+| confirm_multiplayer_entry | players=duplicate | (same) | selection_updated | observed | 83 | unit, 1 scen. |
+| confirm_multiplayer_entry | players=none | (same) | selection_updated | observed | 82 | unit, 1 scen. |
+| confirm_multiplayer_entry | players=valid,network=none | split_screen | transitioned | observed | 81 | unit, 24 scen. |
+| confirm_multiplayer_entry | players=valid,network=tcp_ip | network_sessions | transitioned | observed | 85 | unit, 4 scen. |
+| dismiss_multiplayer_error | box=error | (same) | selection_updated | observed | 84 | unit, 1 scen. |
+| key_escape | - | main_menu | transitioned | observed | 86 | unit |
+| key_escape | box=error | (same) | ignored | observed | 255 | unit |
+| select_no_network | - | (same) | selection_updated | observed | 254 | neither |
+| select_player_row | row=driver | (same) | selection_updated | observed | 80 | unit, 2 scen. |
+| select_player_row | row=no_player | (same) | selection_updated | observed | 81 | unit, 3 scen. |
+| select_tcp_ip | - | (same) | selection_updated | observed | 79 | unit, 4 scen. |
+| toggle_network_combo | - | (same) | selection_updated | observed | 78 | unit, 4 scen. |
+| toggle_player_combo | - | (same) | selection_updated | observed | 77 | unit, 3 scen. |
 
 ### network_lobby
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | exit_confirmation | transitioned | observed | 209 | unit, 1 scen. |
-| confirm_split_screen | type=championship | championship_options | transitioned | observed | 208 | 1 scen. |
-| confirm_split_screen | type=fun | fun_options | transitioned | observed | 208 | 1 scen. |
-| confirm_split_screen | type=versus | versus_options | transitioned | observed | 208 | unit, 2 scen. |
-| cycle_emblem | - | (same) | selection_updated | observed | 206 | neither |
-| key_escape | - | exit_confirmation | transitioned | static | 210 | neither |
-| select_championship_mode | - | (same) | selection_updated | observed | 207 | neither |
-| select_fun_mode | - | (same) | selection_updated | observed | 207 | 2 scen. |
-| select_versus_mode | - | (same) | selection_updated | observed | 207 | unit, 2 scen. |
+| close_panel | - | exit_confirmation | transitioned | observed | 213 | unit, 1 scen. |
+| confirm_split_screen | type=championship | championship_options | transitioned | observed | 212 | 1 scen. |
+| confirm_split_screen | type=fun | fun_options | transitioned | observed | 212 | 1 scen. |
+| confirm_split_screen | type=versus | versus_options | transitioned | observed | 212 | unit, 2 scen. |
+| cycle_emblem | - | (same) | selection_updated | observed | 210 | neither |
+| key_escape | - | exit_confirmation | transitioned | static | 214 | neither |
+| select_championship_mode | - | (same) | selection_updated | observed | 211 | neither |
+| select_fun_mode | - | (same) | selection_updated | observed | 211 | 2 scen. |
+| select_versus_mode | - | (same) | selection_updated | observed | 211 | unit, 2 scen. |
 
 ### network_race_panel
 
@@ -952,18 +961,18 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | key_escape `d` | role=host | (same) | unresolved | unobserved | - | neither |
 | network_panel_unsupported `d` | role=client | (same) | disabled | unobserved | - | neither |
 | network_panel_unsupported `d` | role=client | (same) | unresolved | unobserved | - | neither |
-| network_panel_unsupported `d` | role=host | (same) | disabled | observed | 213 | neither |
-| network_panel_unsupported `d` | role=host | (same) | unresolved | observed | 212 | unit |
+| network_panel_unsupported `d` | role=host | (same) | disabled | observed | 217 | neither |
+| network_panel_unsupported `d` | role=host | (same) | unresolved | observed | 216 | unit |
 | quit_network_panel `d` | role=client | exit_confirmation | transitioned | unobserved | - | neither |
-| quit_network_panel `d` | role=host | exit_confirmation | transitioned | observed | 211 | unit |
+| quit_network_panel `d` | role=host | exit_confirmation | transitioned | observed | 215 | unit |
 
 ### network_sessions
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | multiplayer_entry | transitioned | observed | 205 | unit, 1 scen. |
-| create_network_session | - | network_lobby | transitioned | observed | 203 | unit, 4 scen. |
-| join_network_session | - | (same) | disabled | observed | 204 | unit |
+| close_panel | - | multiplayer_entry | transitioned | observed | 209 | unit, 1 scen. |
+| create_network_session | - | network_lobby | transitioned | observed | 207 | unit, 4 scen. |
+| join_network_session | - | (same) | disabled | observed | 208 | unit |
 | key_escape | - | multiplayer_entry | transitioned | unobserved | - | neither |
 
 ### network_status_panel
@@ -980,104 +989,104 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape `d` | - | (same) | ignored | static | 202 | neither |
-| new_league_ok `d` | - | championship_menu | transitioned | observed | 198 | unit, 1 scen. |
+| key_escape `d` | - | (same) | ignored | static | 206 | neither |
+| new_league_ok `d` | - | championship_menu | transitioned | observed | 202 | unit, 1 scen. |
 
 ### not_qualified
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape `d` | - | (same) | ignored | static | 201 | neither |
-| not_qualified_ok `d` | - | main_menu | transitioned | observed | 197 | unit, 1 scen. |
+| key_escape `d` | - | (same) | ignored | static | 205 | neither |
+| not_qualified_ok `d` | - | main_menu | transitioned | observed | 201 | unit, 1 scen. |
 
 ### options
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| drag_slider_volume | - | (same) | selection_updated | observed | 12 | unit, 3 scen. |
-| key_escape | - | main_menu | transitioned | observed | 14 | unit |
-| options_cancel | - | main_menu | transitioned | observed | 11 | unit, 3 scen. |
-| options_done | - | main_menu | transitioned | observed | 10 | unit, 1 scen. |
-| options_excellent | - | (same) | selection_updated | observed | 12 | unit, 2 scen. |
-| options_good | - | (same) | selection_updated | observed | 247 | neither |
-| options_normal | - | (same) | selection_updated | observed | 13 | unit |
-| options_toggle_shadow | - | (same) | selection_updated | observed | 12 | unit, 2 scen. |
+| drag_slider_volume | - | (same) | selection_updated | observed | 16 | unit, 2 scen. |
+| key_escape | - | main_menu | transitioned | observed | 18 | unit |
+| options_cancel | - | main_menu | transitioned | observed | 15 | unit, 2 scen. |
+| options_done | - | main_menu | transitioned | observed | 14 | unit |
+| options_excellent | - | (same) | selection_updated | observed | 16 | unit, 1 scen. |
+| options_good | - | (same) | selection_updated | observed | 251 | neither |
+| options_normal | - | (same) | selection_updated | observed | 17 | unit |
+| options_toggle_shadow | - | (same) | selection_updated | observed | 16 | unit, 1 scen. |
 
 ### overall_rating
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape `d` | outcome=new_league | (same) | ignored | static | 200 | neither |
-| key_escape `d` | outcome=none | (same) | ignored | static | 200 | neither |
-| key_escape `d` | outcome=not_qualified | (same) | ignored | static | 200 | neither |
-| overall_rating_ok `d` | outcome=new_league | new_league | transitioned | observed | 196 | unit |
-| overall_rating_ok `d` | outcome=none | championship_menu | transitioned | observed | 194 | unit |
-| overall_rating_ok `d` | outcome=not_qualified | not_qualified | transitioned | observed | 195 | unit, 1 scen. |
+| key_escape `d` | outcome=new_league | (same) | ignored | static | 204 | neither |
+| key_escape `d` | outcome=none | (same) | ignored | static | 204 | neither |
+| key_escape `d` | outcome=not_qualified | (same) | ignored | static | 204 | neither |
+| overall_rating_ok `d` | outcome=new_league | new_league | transitioned | observed | 200 | unit |
+| overall_rating_ok `d` | outcome=none | championship_menu | transitioned | observed | 198 | unit |
+| overall_rating_ok `d` | outcome=not_qualified | not_qualified | transitioned | observed | 199 | unit, 1 scen. |
 
 ### race_results
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_results_ok `d` | - | overall_rating | transitioned | observed | 193 | 1 scen. |
-| key_escape `d` | - | (same) | ignored | static | 199 | neither |
+| championship_results_ok `d` | - | overall_rating | transitioned | observed | 197 | 1 scen. |
+| key_escape `d` | - | (same) | ignored | static | 203 | neither |
 
 ### savegame_lost_confirmation
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| confirm_prompt_no | - | single_player_setup | transitioned | observed | 62 | unit, 2 scen. |
-| confirm_prompt_yes | - | championship_options | transitioned | observed | 63 | unit, 1 scen. |
-| key_escape | - | (same) | ignored | observed | 258 | 1 scen. |
+| confirm_prompt_no | - | single_player_setup | transitioned | observed | 66 | unit, 2 scen. |
+| confirm_prompt_yes | - | championship_options | transitioned | observed | 67 | unit, 1 scen. |
+| key_escape | - | (same) | ignored | observed | 262 | 1 scen. |
 
 ### single_player_setup
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_single_player_setup | - | exit_confirmation | transitioned | observed | 61 | unit, 3 scen. |
-| confirm_single_player_setup | save=none,choice=new | championship_options | transitioned | observed | 58 | unit, 8 scen. |
-| confirm_single_player_setup | save=none,choice=time_trial | vehicle_selector | transitioned | observed | 57 | unit, 17 scen. |
-| confirm_single_player_setup | save=unusable,choice=new | savegame_lost_confirmation | transitioned | observed | 241 | unit |
-| confirm_single_player_setup | save=unusable,choice=time_trial | vehicle_selector | transitioned | observed | 242 | neither |
-| confirm_single_player_setup | save=usable,choice=load | championship_menu | transitioned | observed | 60 | unit, 2 scen. |
-| confirm_single_player_setup | save=usable,choice=new | savegame_lost_confirmation | transitioned | observed | 59 | unit, 2 scen. |
-| confirm_single_player_setup | save=usable,choice=time_trial | vehicle_selector | transitioned | observed | 238 | neither |
-| cycle_emblem | - | (same) | selection_updated | observed | 53 | unit, 4 scen. |
-| key_escape | - | exit_confirmation | transitioned | observed | 257 | 1 scen. |
-| select_load_championship | save=none | (same) | disabled | observed | 54 | unit |
-| select_load_championship | save=unusable | (same) | disabled | observed | 240 | unit |
-| select_load_championship | save=usable | (same) | selection_updated | observed | 239 | unit, 1 scen. |
-| select_new_championship | - | (same) | selection_updated | observed | 56 | unit, 6 scen. |
-| select_time_trial | - | (same) | selection_updated | observed | 55 | unit, 18 scen. |
+| cancel_single_player_setup | - | exit_confirmation | transitioned | observed | 65 | unit, 3 scen. |
+| confirm_single_player_setup | save=none,choice=new | championship_options | transitioned | observed | 62 | unit, 8 scen. |
+| confirm_single_player_setup | save=none,choice=time_trial | vehicle_selector | transitioned | observed | 61 | unit, 16 scen. |
+| confirm_single_player_setup | save=unusable,choice=new | savegame_lost_confirmation | transitioned | observed | 245 | unit |
+| confirm_single_player_setup | save=unusable,choice=time_trial | vehicle_selector | transitioned | observed | 246 | neither |
+| confirm_single_player_setup | save=usable,choice=load | championship_menu | transitioned | observed | 64 | unit, 2 scen. |
+| confirm_single_player_setup | save=usable,choice=new | savegame_lost_confirmation | transitioned | observed | 63 | unit, 2 scen. |
+| confirm_single_player_setup | save=usable,choice=time_trial | vehicle_selector | transitioned | observed | 242 | neither |
+| cycle_emblem | - | (same) | selection_updated | observed | 57 | unit, 3 scen. |
+| key_escape | - | exit_confirmation | transitioned | observed | 261 | 1 scen. |
+| select_load_championship | save=none | (same) | disabled | observed | 58 | unit |
+| select_load_championship | save=unusable | (same) | disabled | observed | 244 | unit |
+| select_load_championship | save=usable | (same) | selection_updated | observed | 243 | unit, 1 scen. |
+| select_new_championship | - | (same) | selection_updated | observed | 60 | unit, 6 scen. |
+| select_time_trial | - | (same) | selection_updated | observed | 59 | unit, 17 scen. |
 
 ### split_screen
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | exit_confirmation | transitioned | observed | 88 | unit, 4 scen. |
-| confirm_split_screen | type=championship | championship_options | transitioned | observed | 87 | unit, 8 scen. |
-| confirm_split_screen | type=fun | fun_options | transitioned | observed | 86 | unit, 6 scen. |
-| confirm_split_screen | type=versus | versus_options | transitioned | observed | 86 | unit, 14 scen. |
-| cycle_emblem | - | (same) | selection_updated | observed | 83 | unit, 3 scen. |
-| key_escape | - | exit_confirmation | transitioned | observed | 254 | 1 scen. |
-| select_championship_mode | - | (same) | selection_updated | observed | 85 | 1 scen. |
-| select_fun_mode | - | (same) | selection_updated | observed | 84 | unit, 6 scen. |
-| select_versus_mode | - | (same) | selection_updated | observed | 84 | unit, 14 scen. |
+| close_panel | - | exit_confirmation | transitioned | observed | 92 | unit, 4 scen. |
+| confirm_split_screen | type=championship | championship_options | transitioned | observed | 91 | unit, 8 scen. |
+| confirm_split_screen | type=fun | fun_options | transitioned | observed | 90 | unit, 6 scen. |
+| confirm_split_screen | type=versus | versus_options | transitioned | observed | 90 | unit, 14 scen. |
+| cycle_emblem | - | (same) | selection_updated | observed | 87 | unit, 3 scen. |
+| key_escape | - | exit_confirmation | transitioned | observed | 258 | 1 scen. |
+| select_championship_mode | - | (same) | selection_updated | observed | 89 | 1 scen. |
+| select_fun_mode | - | (same) | selection_updated | observed | 88 | unit, 6 scen. |
+| select_versus_mode | - | (same) | selection_updated | observed | 88 | unit, 14 scen. |
 
 ### time_trial_pause
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| key_escape | - | (same) | not_modelled | observed | 252 | neither |
-| pause_cancel_race | - | course_selector | transitioned, abandon_time_trial | observed | 187 | unit |
-| pause_resume | - | time_trial_race | transitioned, resume_time_trial | observed | 189 | unit |
-| pause_start_again | - | time_trial_race | transitioned, restart_time_trial | observed | 188 | unit |
+| key_escape | - | (same) | not_modelled | observed | 256 | neither |
+| pause_cancel_race | - | course_selector | transitioned, abandon_time_trial | observed | 191 | unit |
+| pause_resume | - | time_trial_race | transitioned, resume_time_trial | observed | 193 | unit |
+| pause_start_again | - | time_trial_race | transitioned, restart_time_trial | observed | 192 | unit |
 
 ### time_trial_race
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| escape_from_time_trial | - | time_trial_pause | transitioned | observed | 185 | unit |
-| finish_time_trial | - | course_selector | transitioned | observed | 186 | unit, 6 scen. |
+| escape_from_time_trial | - | time_trial_pause | transitioned | observed | 189 | unit |
+| finish_time_trial | - | course_selector | transitioned | observed | 190 | unit, 5 scen. |
 
 ### unsupported_mode_notice
 
@@ -1092,66 +1101,66 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| buy_selected_vehicle | game=fun | championship_menu | transitioned | observed | 105 | unit, 5 scen. |
-| buy_selected_vehicle | game=fun | (same) | transitioned | observed | 221 | neither |
-| buy_selected_vehicle | game=network_championship | championship_menu | transitioned | observed | 107 | 1 scen. |
+| buy_selected_vehicle | game=fun | championship_menu | transitioned | observed | 109 | unit, 5 scen. |
+| buy_selected_vehicle | game=fun | (same) | transitioned | observed | 225 | neither |
+| buy_selected_vehicle | game=network_championship | championship_menu | transitioned | observed | 111 | 1 scen. |
 | buy_selected_vehicle | game=network_championship | (same) | transitioned | unobserved | - | neither |
 | buy_selected_vehicle | game=network_fun | championship_menu | transitioned | unobserved | - | 1 scen. |
 | buy_selected_vehicle | game=network_fun | (same) | transitioned | unobserved | - | neither |
-| buy_selected_vehicle | game=network_versus | championship_menu | transitioned | observed | 107 | 1 scen. |
+| buy_selected_vehicle | game=network_versus | championship_menu | transitioned | observed | 111 | 1 scen. |
 | buy_selected_vehicle | game=network_versus | (same) | transitioned | unobserved | - | neither |
-| buy_selected_vehicle | game=single_championship | championship_menu | transitioned | observed | 104 | unit, 7 scen. |
-| buy_selected_vehicle | game=single_championship | (same) | transitioned | observed | 220 | unit, 2 scen. |
-| buy_selected_vehicle | game=split_championship | championship_menu | transitioned | observed | 106 | unit, 6 scen. |
-| buy_selected_vehicle | game=split_championship | (same) | transitioned | observed | 221 | neither |
-| buy_selected_vehicle | game=time_trial | course_selector | transitioned | observed | 103 | unit, 14 scen. |
-| buy_selected_vehicle | game=versus | championship_menu | transitioned | observed | 105 | unit, 14 scen. |
-| buy_selected_vehicle | game=versus | (same) | transitioned | observed | 221 | neither |
-| cancel_vehicle_selector | game=fun | exit_confirmation | transitioned | observed | 255 | unit, 2 scen. |
+| buy_selected_vehicle | game=single_championship | championship_menu | transitioned | observed | 108 | unit, 7 scen. |
+| buy_selected_vehicle | game=single_championship | (same) | transitioned | observed | 224 | unit, 2 scen. |
+| buy_selected_vehicle | game=split_championship | championship_menu | transitioned | observed | 110 | unit, 6 scen. |
+| buy_selected_vehicle | game=split_championship | (same) | transitioned | observed | 225 | neither |
+| buy_selected_vehicle | game=time_trial | course_selector | transitioned | observed | 107 | unit, 13 scen. |
+| buy_selected_vehicle | game=versus | championship_menu | transitioned | observed | 109 | unit, 14 scen. |
+| buy_selected_vehicle | game=versus | (same) | transitioned | observed | 225 | neither |
+| cancel_vehicle_selector | game=fun | exit_confirmation | transitioned | observed | 259 | unit, 2 scen. |
 | cancel_vehicle_selector | game=network_championship | exit_confirmation | transitioned | unobserved | - | neither |
 | cancel_vehicle_selector | game=network_fun | exit_confirmation | transitioned | unobserved | - | neither |
 | cancel_vehicle_selector | game=network_versus | exit_confirmation | transitioned | unobserved | - | neither |
-| cancel_vehicle_selector | game=single_championship | exit_confirmation | transitioned | observed | 109 | 2 scen. |
-| cancel_vehicle_selector | game=split_championship | exit_confirmation | transitioned | observed | 254 | 1 scen. |
-| cancel_vehicle_selector | game=time_trial | exit_confirmation | transitioned | observed | 108 | unit, 4 scen. |
-| cancel_vehicle_selector | game=versus | exit_confirmation | transitioned | observed | 110 | unit, 1 scen. |
-| dismiss_funds_dialog | box=funds | (same) | selection_updated | observed | 220 | unit, 2 scen. |
-| key_escape | box=funds | (same) | ignored | observed | 253 | unit, 1 scen. |
-| key_escape | game=fun | exit_confirmation | transitioned | observed | 255 | 1 scen. |
-| key_escape | game=network_championship | exit_confirmation | transitioned | static | 111 | neither |
-| key_escape | game=network_fun | exit_confirmation | transitioned | static | 111 | neither |
-| key_escape | game=network_versus | exit_confirmation | transitioned | static | 111 | neither |
-| key_escape | game=single_championship | exit_confirmation | transitioned | observed | 253 | 1 scen. |
-| key_escape | game=split_championship | exit_confirmation | transitioned | observed | 254 | 1 scen. |
-| key_escape | game=time_trial | exit_confirmation | transitioned | observed | 257 | 1 scen. |
-| key_escape | game=versus | exit_confirmation | transitioned | observed | 256 | 1 scen. |
-| vehicle_next | game=fun | (same) | selection_updated | observed | 255 | 1 scen. |
+| cancel_vehicle_selector | game=single_championship | exit_confirmation | transitioned | observed | 113 | 2 scen. |
+| cancel_vehicle_selector | game=split_championship | exit_confirmation | transitioned | observed | 258 | 1 scen. |
+| cancel_vehicle_selector | game=time_trial | exit_confirmation | transitioned | observed | 112 | unit, 4 scen. |
+| cancel_vehicle_selector | game=versus | exit_confirmation | transitioned | observed | 114 | unit, 1 scen. |
+| dismiss_funds_dialog | box=funds | (same) | selection_updated | observed | 224 | unit, 2 scen. |
+| key_escape | box=funds | (same) | ignored | observed | 257 | unit, 1 scen. |
+| key_escape | game=fun | exit_confirmation | transitioned | observed | 259 | 1 scen. |
+| key_escape | game=network_championship | exit_confirmation | transitioned | static | 115 | neither |
+| key_escape | game=network_fun | exit_confirmation | transitioned | static | 115 | neither |
+| key_escape | game=network_versus | exit_confirmation | transitioned | static | 115 | neither |
+| key_escape | game=single_championship | exit_confirmation | transitioned | observed | 257 | 1 scen. |
+| key_escape | game=split_championship | exit_confirmation | transitioned | observed | 258 | 1 scen. |
+| key_escape | game=time_trial | exit_confirmation | transitioned | observed | 261 | 1 scen. |
+| key_escape | game=versus | exit_confirmation | transitioned | observed | 260 | 1 scen. |
+| vehicle_next | game=fun | (same) | selection_updated | observed | 259 | 1 scen. |
 | vehicle_next | game=network_championship | (same) | selection_updated | unobserved | - | neither |
 | vehicle_next | game=network_fun | (same) | selection_updated | unobserved | - | neither |
 | vehicle_next | game=network_versus | (same) | selection_updated | unobserved | - | neither |
-| vehicle_next | game=single_championship | (same) | selection_updated | observed | 102 | unit, 5 scen. |
-| vehicle_next | game=split_championship | (same) | selection_updated | observed | 254 | 2 scen. |
-| vehicle_next | game=time_trial | (same) | selection_updated | observed | 102 | unit, 12 scen. |
-| vehicle_next | game=versus | (same) | selection_updated | observed | 102 | 8 scen. |
-| vehicle_previous | game=fun | (same) | selection_updated | observed | 255 | 1 scen. |
+| vehicle_next | game=single_championship | (same) | selection_updated | observed | 106 | unit, 5 scen. |
+| vehicle_next | game=split_championship | (same) | selection_updated | observed | 258 | 2 scen. |
+| vehicle_next | game=time_trial | (same) | selection_updated | observed | 106 | unit, 11 scen. |
+| vehicle_next | game=versus | (same) | selection_updated | observed | 106 | 8 scen. |
+| vehicle_previous | game=fun | (same) | selection_updated | observed | 259 | 1 scen. |
 | vehicle_previous | game=network_championship | (same) | selection_updated | unobserved | - | neither |
 | vehicle_previous | game=network_fun | (same) | selection_updated | unobserved | - | neither |
 | vehicle_previous | game=network_versus | (same) | selection_updated | unobserved | - | neither |
-| vehicle_previous | game=single_championship | (same) | selection_updated | observed | 102 | unit, 3 scen. |
-| vehicle_previous | game=split_championship | (same) | selection_updated | observed | 254 | 2 scen. |
-| vehicle_previous | game=time_trial | (same) | selection_updated | observed | 102 | unit, 4 scen. |
-| vehicle_previous | game=versus | (same) | selection_updated | observed | 102 | neither |
+| vehicle_previous | game=single_championship | (same) | selection_updated | observed | 106 | unit, 3 scen. |
+| vehicle_previous | game=split_championship | (same) | selection_updated | observed | 258 | 2 scen. |
+| vehicle_previous | game=time_trial | (same) | selection_updated | observed | 106 | unit, 4 scen. |
+| vehicle_previous | game=versus | (same) | selection_updated | observed | 106 | neither |
 
 ### versus_options
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | exit_confirmation | transitioned | observed | 94 | unit, 2 scen. |
-| confirm_mode_options | - | vehicle_selector | transitioned | observed | 95 | unit, 15 scen. |
-| drag_slider_versus_computer | - | (same) | selection_updated | observed | 92 | unit, 1 scen. |
-| drag_slider_versus_laps | - | (same) | selection_updated | observed | 91 | unit, 1 scen. |
-| drag_slider_versus_money | - | (same) | selection_updated | observed | 93 | unit, 10 scen. |
-| key_escape | - | exit_confirmation | transitioned | observed | 256 | 1 scen. |
-| select_championship_easy | - | (same) | selection_updated | observed | 89 | 2 scen. |
-| select_championship_hard | - | (same) | selection_updated | observed | 89 | unit |
-| select_championship_medium | - | (same) | selection_updated | observed | 90 | 1 scen. |
+| close_panel | - | exit_confirmation | transitioned | observed | 98 | unit, 2 scen. |
+| confirm_mode_options | - | vehicle_selector | transitioned | observed | 99 | unit, 15 scen. |
+| drag_slider_versus_computer | - | (same) | selection_updated | observed | 96 | unit, 1 scen. |
+| drag_slider_versus_laps | - | (same) | selection_updated | observed | 95 | unit, 1 scen. |
+| drag_slider_versus_money | - | (same) | selection_updated | observed | 97 | unit, 10 scen. |
+| key_escape | - | exit_confirmation | transitioned | observed | 260 | 1 scen. |
+| select_championship_easy | - | (same) | selection_updated | observed | 93 | 2 scen. |
+| select_championship_hard | - | (same) | selection_updated | observed | 93 | unit |
+| select_championship_medium | - | (same) | selection_updated | observed | 94 | 1 scen. |

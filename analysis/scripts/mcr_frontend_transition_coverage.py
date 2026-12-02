@@ -259,7 +259,8 @@ def render(curated: dict, dump: dict) -> str:
         f"`{SCENARIOS}/` reaches it when its inputs are replayed through the portable",
         "model and its expected screens match. The SDL frontend is not run by this",
         f"tool. {full} of {len(replays)} scripts replay completely; the rest stop at",
-        "their first input the model cannot reproduce.",
+        "their first input the model cannot reproduce. A mismatched step is not",
+        "credited; name text and keyboard focus are not simulated.",
         f"{dump['unit_calls_without_edge']} unit-test calls match no enumerated edge "
         "(states the test",
         "builds by hand, or inputs with no native control) and are not counted.",

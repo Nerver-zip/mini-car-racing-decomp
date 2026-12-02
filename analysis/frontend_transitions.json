@@ -16,9 +16,26 @@
   "emblem": "analysis/evidence/FRONTEND-EMBLEM.md",
   "preview": "analysis/evidence/FRONTEND-PREVIEW-TIMING.md",
   "audio": "analysis/evidence/FRONTEND-AUDIO.md",
-  "intro": "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+  "intro": "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+  "profile": "formats/ASPHALT-DUELL-PROFILE.md"
  },
  "rules": [
+  {"status": "observed", "evidence": "profile", "quote": "returned to the first-driver prompt. All 10 checkpoints of",
+   "edges": [
+    "first_run_driver_configuration key_escape[origin=first_run] -> first_run_driver_prompt:transitioned"
+   ]},
+  {"status": "observed", "evidence": "profile", "quote": "| `Ok` there | Drivers list, all empty",
+   "edges": [
+    "first_run_driver_configuration confirm_first_run_driver_configuration[origin=first_run] -> first_run_driver_prompt:transitioned"
+   ]},
+  {"status": "observed", "evidence": "profile", "quote": "`Cancel` returns to the first-driver prompt.",
+   "edges": [
+    "first_run_driver_configuration cancel_driver_configuration[origin=first_run] -> first_run_driver_prompt:transitioned"
+   ]},
+  {"status": "observed", "evidence": "profile", "quote": "the bindings; `Cancel` then opens `Cancel changes?`, whose `Yes` returns",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_yes[origin=first_run] -> first_run_driver_prompt:transitioned"
+   ]},
   {"status": "observed", "evidence": "graph", "quote": "MainMenu --> DriverPicker: Single Player (English route observed)",
    "edges": [
     "main_menu open_single_player -> driver_picker:transitioned"

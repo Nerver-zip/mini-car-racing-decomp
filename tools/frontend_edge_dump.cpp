@@ -694,6 +694,8 @@ enum class Pass { explore, unit, scenario };
 Pass g_pass = Pass::explore;
 bool g_diagnostic = false;
 std::string g_scenario;
+// Credit a scenario action only after its resulting screen is validated.
+std::vector<Edge*> g_pending_scenario_edges;
 
 void record(const FrontendNavigationState& before, const std::string& action,
             const std::string& guard, S to, const std::string& status,
@@ -719,7 +721,7 @@ void record(const FrontendNavigationState& before, const std::string& action,
     } else if (g_pass == Pass::unit) {
         found->second.unit = true;
     } else {
-        found->second.scenarios.insert(g_scenario);
+        g_pending_scenario_edges.push_back(&found->second);
     }
 }
 
@@ -807,12 +809,14 @@ std::string abstract(const FrontendNavigationState& s) {
     case S::first_run_driver_configuration:
         k << configuration_origin(s) << ',';
         drivers();
+        n(s.edited_driver_name.empty());
         n(s.driver_bindings != default_driver_bindings);
         if (s.configuration_return == S::championship_menu) session();
         break;
     case S::binding_cancel_confirmation:
         k << configuration_origin(s) << ',';
         n(s.confirmation_return);
+        n(s.edited_driver_name.empty());
         if (s.configuration_return == S::championship_menu) session();
         break;
     case S::driver_delete_confirmation: drivers(); break;
@@ -899,6 +903,19 @@ FrontendNavigationState first_run_seed() {
 std::vector<FrontendNavigationState> normal_seeds() {
     std::vector<FrontendNavigationState> seeds{
         FrontendNavigationState{}, drivers_seed(4U), first_run_seed()};
+    // The explorer does not synthesize text editing. Seed the two observed
+    // empty-name configurations so their distinct destinations are enumerated.
+    auto first_empty = first_run_seed();
+    (void)apply_frontend_action(first_empty, A::confirm_first_run_driver_prompt);
+    first_empty.edited_driver_name.clear();
+    (void)apply_frontend_action(first_empty, A::complete_first_run_name);
+    seeds.push_back(first_empty);
+    auto later_empty = drivers_seed(1U);
+    later_empty.screen = S::drivers;
+    (void)apply_frontend_action(later_empty, A::open_new_driver);
+    later_empty.edited_driver_name.clear();
+    (void)apply_frontend_action(later_empty, A::save_driver_name);
+    seeds.push_back(later_empty);
     for (const auto players : {2U, 4U}) {
         auto s = drivers_seed(4U);
         for (std::size_t i = 0U; i + 1U < players; ++i)
@@ -1047,6 +1064,7 @@ struct Replay {
 std::string replay_step(FrontendNavigationState& s,
                         const std::vector<std::string>& f, std::size_t index,
                         bool unchecked) {
+    g_pending_scenario_edges.clear();
     const std::string& expect = f.back();
     if (unchecked && s.screen == S::time_trial_race) {
         // Drawn by the race viewer and not checked by the scenario: no edge is
@@ -1064,6 +1082,12 @@ std::string replay_step(FrontendNavigationState& s,
             s.binding_capture_index = 0xffU;
         } else if (s.screen == S::time_trial_race) {
             if (f[1] == "Escape") run_action(s, A::escape_from_time_trial);
+        } else if ((s.screen == S::driver_name_editor ||
+                    s.screen == S::first_run_name_editor) &&
+                   f[1] != "Escape" && f[1] != "Return") {
+            // Name text and keyboard focus are not represented in this replay.
+            // Stop rather than credit transitions from an unchanged name.
+            return "name text input and focus are not modeled";
         } else if (f[1] == "Escape") {
             run_escape(s);
         } else if (f[1] == "Return") {
@@ -1099,6 +1123,8 @@ std::string replay_step(FrontendNavigationState& s,
     }
     if (screen_name(s.screen) != expect)
         return "model is on " + screen_name(s.screen) + ", expected " + expect;
+    for (auto* edge : g_pending_scenario_edges)
+        edge->scenarios.insert(g_scenario);
     return "";
 }
 
