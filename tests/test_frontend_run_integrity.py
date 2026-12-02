@@ -40,13 +40,13 @@ class RunIntegrityTest(unittest.TestCase):
             record_success(directory, scenario)
             marker = json.loads((directory / "success.json").read_text())
             self.assertEqual(marker["status"], "passed")
-            self.assertEqual(find_native(runs, "case", "second"),
+            self.assertEqual(find_native(runs, "case", "second", scenario),
                              directory / "second.bmp")
             (directory / "metadata.json").write_text("{}")
-            self.assertIsNone(find_native(runs, "case", "second"))
+            self.assertIsNone(find_native(runs, "case", "second", scenario))
             (directory / "metadata.json").write_text(json.dumps({"scenario": scenario}))
             (directory / "second.bmp").write_bytes(b"changed")
-            self.assertIsNone(find_native(runs, "case", "second"))
+            self.assertIsNone(find_native(runs, "case", "second", scenario))
 
 
 if __name__ == "__main__":

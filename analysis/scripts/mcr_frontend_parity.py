@@ -53,7 +53,8 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def find_native(scenarios: Path, scenario: str, capture: str) -> Path | None:
+def find_native(scenarios: Path, scenario: str, capture: str,
+                expected_scenario: dict) -> Path | None:
     """Newest successful capture of a named scenario checkpoint."""
     runs = sorted((scenarios / scenario).glob(f"*/{capture}.bmp"),
                   key=lambda path: path.parent.name, reverse=True)
@@ -62,9 +63,12 @@ def find_native(scenarios: Path, scenario: str, capture: str) -> Path | None:
         # Only a completed run with an intact capture is usable evidence.
         try:
             marker = json.loads((path.parent / "success.json").read_text())
-            if (marker.get("schema") == 1 and marker.get("status") == "passed"
+            metadata_path = path.parent / "metadata.json"
+            metadata = json.loads(metadata_path.read_text())
+            if (metadata.get("scenario") == expected_scenario
+                    and marker.get("schema") == 1 and marker.get("status") == "passed"
                     and marker.get("scenario") == scenario
-                    and marker.get("metadata_sha256") == sha256(path.parent / "metadata.json")
+                    and marker.get("metadata_sha256") == sha256(metadata_path)
                     and marker.get("captures", {}).get(path.name) == sha256(path)):
                 return path
         except (OSError, ValueError, AttributeError, TypeError):
@@ -103,10 +107,19 @@ def evaluate(manifest: dict, root: Path, scenarios: Path, output: Path) -> dict:
         if entry["native"] is None:
             skip("native unreachable: " + entry["unreachable_reason"])
             continue
-        native_path = find_native(scenarios, entry["native"]["scenario"],
-                                  entry["native"]["capture"])
+        scenario_name = entry["native"]["scenario"]
+        scenario_path = root / "analysis/qa_harness/scenarios" / (scenario_name + ".json")
+        try:
+            current_scenario = json.loads(scenario_path.read_text())
+            if current_scenario.get("name") != scenario_name:
+                raise ValueError("scenario name mismatch")
+        except (OSError, ValueError, TypeError, AttributeError):
+            skip("current scenario missing or invalid: " + scenario_name)
+            continue
+        native_path = find_native(scenarios, scenario_name,
+                                  entry["native"]["capture"], current_scenario)
         if native_path is None:
-            skip("no intact capture from a completed run; rerun scenario " +
+            skip("no intact capture from a completed run of the current scenario; rerun " +
                  entry["native"]["scenario"])
             continue
         original = load_original(original_path, entry["original"]["crop"])

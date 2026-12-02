@@ -256,7 +256,10 @@ it establishes scenario results, not newly certified comparison captures.
 Cached native comparisons require a `success.json` marker written after all
 scenario checks and process cleanup finish. The marker binds the scenario
 metadata and captures to SHA-256 hashes; incomplete, older unmarked, or
-modified runs are skipped. Rerun the named scenario to refresh such a cache.
+modified runs are skipped. The recorded scenario must also equal the current
+scenario definition, so editing steps or environment invalidates old captures.
+Rerun the named scenario to refresh such a cache. All 300 reachable entries
+have matching intact captures after this check (2026-12-02).
 After regenerating the 41 referenced scenarios with the marker-enabled runner
 (39 passed in 10.3 minutes with four parallel jobs and two races serial), the
 comparison produced 300 entries and skipped two Championship race entries.

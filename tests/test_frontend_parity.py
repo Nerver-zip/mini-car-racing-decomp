@@ -70,16 +70,20 @@ class EvaluateTest(unittest.TestCase):
             new.mkdir(parents=True)
             (old / "shot.bmp").write_bytes(b"verified")
             (new / "shot.bmp").write_bytes(b"partial")
-            (old / "metadata.json").write_text("{}")
+            scenario = {"name": "menus", "steps": [{"capture": "shot"}]}
+            metadata = json.dumps({"scenario": scenario}).encode()
+            (old / "metadata.json").write_bytes(metadata)
             marker = {"schema": 1, "status": "passed", "scenario": "menus",
-                      "metadata_sha256": hashlib.sha256(b"{}").hexdigest(),
+                      "metadata_sha256": hashlib.sha256(metadata).hexdigest(),
                       "captures": {"shot.bmp": hashlib.sha256(b"verified").hexdigest()}}
             (old / "success.json").write_text(json.dumps(marker))
-            self.assertEqual(parity.find_native(runs, "menus", "shot"), old / "shot.bmp")
+            self.assertEqual(parity.find_native(runs, "menus", "shot", scenario), old / "shot.bmp")
+            changed = {"name": "menus", "steps": [{"capture": "shot", "x": 1}]}
+            self.assertIsNone(parity.find_native(runs, "menus", "shot", changed))
             (old / "shot.bmp").write_bytes(b"modified")
-            self.assertIsNone(parity.find_native(runs, "menus", "shot"))
+            self.assertIsNone(parity.find_native(runs, "menus", "shot", scenario))
             (new / "success.json").write_text("{broken")
-            self.assertIsNone(parity.find_native(runs, "menus", "shot"))
+            self.assertIsNone(parity.find_native(runs, "menus", "shot", scenario))
 
     def test_metrics_ordering_newest_run_and_skips(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -88,6 +92,11 @@ class EvaluateTest(unittest.TestCase):
             original = root / "analysis/raw/original.png"
             Image.new("RGB", (1024, 768)).save(original)
             digest = hashlib.sha256(original.read_bytes()).hexdigest()
+
+            scenario = {"name": "menus", "steps": []}
+            scenario_dir = root / "analysis/qa_harness/scenarios"
+            scenario_dir.mkdir(parents=True)
+            (scenario_dir / "menus.json").write_text(json.dumps(scenario))
 
             def native(run, name, red_pixels, level=255):
                 directory = root / "runs/menus" / run
@@ -98,11 +107,12 @@ class EvaluateTest(unittest.TestCase):
                 image.save(directory / f"{name}.bmp")
                 marker_path = directory / "success.json"
                 metadata_path = directory / "metadata.json"
-                metadata_path.write_text("{}")
+                metadata = json.dumps({"scenario": scenario}).encode()
+                metadata_path.write_bytes(metadata)
                 marker = (json.loads(marker_path.read_text()) if marker_path.exists()
                           else {"schema": 1, "status": "passed",
                                 "scenario": "menus",
-                                "metadata_sha256": hashlib.sha256(b"{}").hexdigest(),
+                                "metadata_sha256": hashlib.sha256(metadata).hexdigest(),
                                 "captures": {}})
                 marker["captures"][f"{name}.bmp"] = hashlib.sha256(
                     (directory / f"{name}.bmp").read_bytes()).hexdigest()
@@ -129,6 +139,15 @@ class EvaluateTest(unittest.TestCase):
                              {"absent", "gone"})
             self.assertTrue((root / "out/far/triptych.png").is_file())
             self.assertIn("| 1 | far |", parity.markdown(report))
+            (scenario_dir / "menus.json").write_text(
+                json.dumps({"name": "menus", "steps": [{"capture": "new"}]}))
+            changed_report = parity.evaluate(manifest, root, root / "runs", root / "out")
+            self.assertEqual(changed_report["results"], [])
+            self.assertIn("current scenario", changed_report["skipped"][0]["reason"])
+            (scenario_dir / "menus.json").unlink()
+            missing_report = parity.evaluate(manifest, root, root / "runs", root / "out")
+            self.assertIn("missing or invalid", missing_report["skipped"][0]["reason"])
+            (scenario_dir / "menus.json").write_text(json.dumps(scenario))
             manifest["entries"][0]["original"]["sha256"] = "1" * 64
             with self.assertRaises(ValueError):
                 parity.evaluate(manifest, root, root / "runs", root / "out")
