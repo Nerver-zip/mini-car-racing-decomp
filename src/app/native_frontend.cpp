@@ -1901,9 +1901,12 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                       FrontendScreen::driver_delete_confirmation);
                 // A box keeps the focus of the screen it was opened over.
                 if (is_modal(state) && !was_modal) underlying_focus = focused;
-                // Startup shows the prompt over a Drivers panel that still
-                // has its initial focus on "Done!" (observed).
-                if (state.startup_driver_prompt) {
+                // Both startup and returning after an empty driver name
+                // show the prompt over the Drivers panel with "Done!" focused.
+                if (state.startup_driver_prompt ||
+                    (state.screen == FrontendScreen::first_run_driver_prompt &&
+                     last_view && last_view->first ==
+                         FrontendScreen::first_run_driver_configuration)) {
                     const auto under = controls_for(underlying_state(state));
                     for (std::size_t i = 0U; i < under.size(); ++i)
                         if (under[i].label == "Done!")

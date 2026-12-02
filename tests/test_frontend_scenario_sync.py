@@ -29,6 +29,20 @@ class RaceFrameCheckpointTest(unittest.TestCase):
                 stream.truncate(640 * 480 * 3 + 15)
             scenario.wait_race_frame(frame, live, timeout=1)
 
+    def test_region_comparison_checks_pixels_and_bounds(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as directory:
+            a, b = Path(directory) / "a.bmp", Path(directory) / "b.bmp"
+            image = Image.new("RGB", (8, 8), "black")
+            image.save(a)
+            image.putpixel((7, 7), (255, 255, 255))
+            image.save(b)
+            scenario.require_identical_region(a, b, (0, 0, 4, 4))
+            with self.assertRaisesRegex(RuntimeError, "capture region differs"):
+                scenario.require_identical_region(a, b, (0, 0, 8, 8))
+            with self.assertRaisesRegex(ValueError, "invalid comparison region"):
+                scenario.require_identical_region(a, b, (0, 0, 9, 8))
+
     def test_process_exit_is_not_a_checkpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             frame = Path(directory) / "race1_480.ppm"

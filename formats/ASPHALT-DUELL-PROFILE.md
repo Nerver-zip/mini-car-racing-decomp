@@ -282,11 +282,17 @@ profile and navigation tests; scenarios `frontend-profile-empty-name` and
 
 Compared at 8 levels of luminance: the two `n/a` configurations differ in 187
 and 160 pixels (pointer), the stored non-ASCII name list in 180 (pointer; the
-glyph rows are identical). The first-driver box after the empty first run
-differs in 2,594 pixels inside `(7,405)-(165,431)`: the original keeps the
-pointer and hover art on the `Done!` button behind the box; native draws
-neither. The final Drivers frame was not compared (the native scenario stores a
-different first driver).
+glyph rows are identical). The first-driver box after the empty first run previously differed on the
+`Done!` button behind it: the original retains the button focus. On
+2026-12-02 the native underlying focus was corrected. Comparing original
+`b2.png` from the run above with the release scenario capture
+`frontend-profile-empty-name/20261202T113453.103260Z/prompt_again.bmp`,
+pixels over eight levels fell from 2,668 to 171; all 171 lie inside
+`(96,409)-(115,430)`, the original pointer. Native QA captures omit the
+pointer by default, while live presentation draws it. The scenario now checks
+that the button region matches the startup prompt, preventing a focus
+regression without proprietary assets. The final Drivers frame was not
+compared (the native scenario stores a different first driver).
 
 Not established: `Cancel` and `Default` on the `n/a` configuration (native
 treats an unchanged `Cancel` as `Ok`, **inferred**); typing non-ASCII through a

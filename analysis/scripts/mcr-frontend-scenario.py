@@ -72,6 +72,21 @@ def wait_race_frame(path, process, timeout=180):
     raise RuntimeError("race frame did not arrive: " + path.name)
 
 
+def require_identical_region(first, second, rect):
+    """Verify an explicitly named static region in two real captures."""
+    from PIL import Image, ImageChops
+    with Image.open(first) as a, Image.open(second) as b:
+        left, top, right, bottom = rect
+        if (a.size != b.size or left < 0 or top < 0 or
+                right <= left or bottom <= top or
+                right > a.width or bottom > a.height):
+            raise ValueError("invalid comparison region")
+        difference = ImageChops.difference(
+            a.convert("RGB").crop(rect), b.convert("RGB").crop(rect))
+        if difference.getbbox() is not None:
+            raise RuntimeError(f"capture region differs: {first.name} {second.name}")
+
+
 def sha256(path):
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -313,6 +328,11 @@ def main():
                          if line.startswith("race_box ")]
                 if found != scenario["expected_race_box_log"]:
                     raise RuntimeError(f"race box states differ: {found}")
+            for comparison in scenario.get("identical_regions", []):
+                require_identical_region(
+                    out / (comparison["first"] + ".bmp"),
+                    out / (comparison["second"] + ".bmp"),
+                    tuple(comparison["rect"]))
             collected = [step["collect_race_frames"] for step in scenario["steps"]
                          if "collect_race_frames" in step]
             for entry in filter(None, env.get("MCR_QA_RACE_CAPTURE_TICKS", "").split(",")):

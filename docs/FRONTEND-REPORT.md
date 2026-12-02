@@ -39,6 +39,9 @@ as required.
   pacing, audio start, skip inputs and destination follow the original.
 - Menus: keyboard navigation, release activation and pressed art, pointer
   responsiveness, menu sounds and volume law, slide-in panels.
+- First-driver prompt: the underlying `Done!` focus is restored after an
+  empty name, reducing the sampled difference from 2,668 to 171 pointer pixels;
+  the scenario checks that button region against its startup state.
 - Drivers and profiles: original file layout (the original loads and rewrites a
   native-written file with no byte changed), separate Drivers highlight,
   empty-row, first-run and deletion behaviour.
@@ -197,12 +200,17 @@ Limits the owner should know:
 On 2026-12-02 after the visibility-boundary correction: `dev` built and
 ran 72 tests successfully with one local-capture test skipped; `core` built
 and ran 65 successfully with that capture test skipped and the intro decode
-disabled in this preset. Python: 199 tests, two skipped (after the scenario synchronization change). Documentation,
+disabled in this preset. Python: 200 tests, two skipped (including the scenario checkpoint tests). Documentation,
 preservation audit and `git diff --check` passed. The `release` preset built
 with warnings in existing test sources. The sampled Good and Excellent
 left-turn comparisons and the new boundary regression passed. These results
 do not replace the earlier full frontend scenario run or establish other
 courses and models.
+
+The final `release` build also passed `frontend-profile-empty-name` with
+the button-region regression and `frontend-parity-menus`, including deletion
+of the last driver. Both `dev` and `core` suites above were rerun after
+the final focus adjustment.
 
 The `frontend-time-trial-cycles` scenario also passed against the rebuilt
 `release` executable under private Xvfb: seven Esc/Quit returns and one

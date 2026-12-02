@@ -10,6 +10,9 @@
  },
  "name": "frontend-profile-empty-name",
  "description": "FE-02: an empty driver name opens an n/a configuration and keeps no driver",
+ "identical_regions": [
+  {"first": "prompt", "second": "prompt_again", "rect": [7, 405, 165, 431]}
+ ],
  "expected_final_state": "drivers",
  "expected_sound_events": "not asserted",
  "expected_drivers": [
