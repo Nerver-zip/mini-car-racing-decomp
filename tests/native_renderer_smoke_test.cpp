@@ -1,3 +1,4 @@
+#include "mcr/render/native_gl_config.hpp"
 #include "mcr/render/native_renderer.hpp"
 
 #include <SDL3/SDL.h>
@@ -15,6 +16,10 @@ namespace {
 // The frontend and race must exchange renderers without replacing the window.
 bool frontend_race_reuses_window() {
     if (!SDL_Init(SDL_INIT_VIDEO)) return false;
+    if (!mcr::render::configure_native_gl()) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        return false;
+    }
     SDL_Window* window = SDL_CreateWindow("MCR transition", 640, 480,
                                           SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     if (!window) {

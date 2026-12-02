@@ -1,3 +1,4 @@
+#include "mcr/render/native_gl_config.hpp"
 #include "mcr/app/native_frontend.hpp"
 #include "mcr/render/frontend_pointer.hpp"
 #include "mcr/app/frontend_profile.hpp"
@@ -1640,6 +1641,11 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     struct VideoGuard {
         ~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
     } video_guard;
+    // The race shares this window, so choose its GL/EGL configuration now.
+    if (!render::configure_native_gl()) {
+        throw std::runtime_error("SDL OpenGL attribute setup failed: " +
+                                 std::string(SDL_GetError()));
+    }
     // Keep the same window for the frontend and race. The renderer is released
     // before handing the window to the race OpenGL context and recreated on return.
     auto owned_window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>(
@@ -2645,6 +2651,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             pointer_pending = pointer_pending || pointer_moved;
             const bool due =
                 std::chrono::steady_clock::now() - last_frame >= frame_interval;
+            // The race state has no frontend canvas of its own. Keep the
+            // selection screen visible until the race presents its first frame,
+            // rather than briefly drawing the generic menu background.
+            if (launch_race || quit_process) {
+                window_open = false;
+                continue;
+            }
             if (draw_pending && (due || (received && !motion))) {
                 draw();
                 draw_pending = pointer_pending = false;
@@ -2653,9 +2666,6 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 present_with_pointer(std::nullopt);
                 pointer_pending = false;
                 last_frame = std::chrono::steady_clock::now();
-            }
-            if (launch_race || quit_process) {
-                window_open = false;
             }
         }
         vehicle_preview.reset();

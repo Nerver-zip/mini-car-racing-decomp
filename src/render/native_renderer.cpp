@@ -1,3 +1,4 @@
+#include "mcr/render/native_gl_config.hpp"
 #define GL_GLEXT_PROTOTYPES 1
 #include <GL/glcorearb.h>
 
@@ -374,16 +375,9 @@ struct NativeRenderer::Impl {
     std::size_t next_gpu_draw_query{};
 
     explicit Impl(const NativeRendererConfig& config) {
-        // The diagnostic renderer does not require a particular transfer function.
-        // Let GLX choose any compatible visual, including llvmpipe's headless ones.
-        (void)SDL_SetHint(SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER, "skip");
         if (!SDL_Init(SDL_INIT_VIDEO)) sdl_error("SDL video initialization failed");
         try {
-            if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
-                !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
-                !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE) ||
-                !SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1) ||
-                !SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24)) {
+            if (!configure_native_gl()) {
                 sdl_error("SDL OpenGL attribute setup failed");
             }
             auto flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
