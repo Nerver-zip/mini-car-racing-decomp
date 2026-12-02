@@ -10666,6 +10666,60 @@
     ]
    },
    "notes": "same synthetic digit and keypad DirectInput bindings in original and native"
+  },
+  {
+   "id": "numeric_bindings_first",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T171729Z-3965595/numeric-first.png",
+    "sha256": "26d2d2e5b9a0407cc03f4fa4325a776a25eaecb2293d5802937f6b71f44ad22b",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-numeric-bindings",
+    "capture": "bindings_first"
+   },
+   "regions": {
+    "binding_panel": [
+     5,
+     70,
+     535,
+     365
+    ]
+   },
+   "notes": "same synthetic digit and keypad bindings in original and native"
+  },
+  {
+   "id": "numeric_bindings_second",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T171729Z-3965595/numeric-second.png",
+    "sha256": "d28d4a23419559b6bdedc2a8874cf237da17bdaf295b8e2fb161edf47bcdf832",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-numeric-bindings",
+    "capture": "bindings_second"
+   },
+   "regions": {
+    "binding_panel": [
+     5,
+     70,
+     535,
+     365
+    ]
+   },
+   "notes": "same synthetic digit and keypad bindings in original and native"
   }
  ]
 }

@@ -53,7 +53,7 @@ Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
 (not that it asserts every field). `scenario` means a script in
 `analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
 model and its expected screens match. The SDL frontend is not run by this
-tool. 77 of 89 scripts replay completely; the rest stop at
+tool. 78 of 90 scripts replay completely; the rest stop at
 their first input the model cannot reproduce. A mismatched step is not
 credited; name text and keyboard focus are not simulated.
 24 unit-test calls match no enumerated edge (states the test
@@ -718,7 +718,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | capture_driver_binding | origin=drivers | (same) | selection_updated | observed | 33 | 2 scen. |
 | capture_driver_binding | origin=game_menu | (same) | selection_updated | observed | 239 | neither |
 | capture_driver_binding | origin=new_driver | (same) | selection_updated | observed | 34 | neither |
-| confirm_driver_configuration | origin=drivers | drivers | transitioned | observed | 222 | unit, 1 scen. |
+| confirm_driver_configuration | origin=drivers | drivers | transitioned | observed | 222 | unit, 2 scen. |
 | confirm_driver_configuration | origin=game_menu | championship_menu | transitioned | observed | 31 | unit, 1 scen. |
 | confirm_driver_configuration | origin=new_driver | drivers | transitioned | observed | 29 | unit |
 | key_escape | origin=drivers | binding_cancel_confirmation | transitioned | observed | 37 | neither |
@@ -769,14 +769,14 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | key_escape | - | (same) | ignored | observed | 23 | unit |
 | open_driver_configuration | row=empty | (same) | ignored | observed | 219 | unit, 1 scen. |
 | open_driver_configuration | row=none | (same) | ignored | observed | 268 | unit, 1 scen. |
-| open_driver_configuration | row=occupied | driver_configuration | transitioned | observed | 21 | unit, 7 scen. |
+| open_driver_configuration | row=occupied | driver_configuration | transitioned | observed | 21 | unit, 8 scen. |
 | open_driver_delete_confirmation | row=empty | (same) | ignored | observed | 219 | unit, 1 scen. |
 | open_driver_delete_confirmation | row=none | (same) | ignored | observed | 268 | unit, 1 scen. |
 | open_driver_delete_confirmation | row=occupied | driver_delete_confirmation | transitioned | observed | 22 | unit, 4 scen. |
 | open_new_driver | - | driver_name_editor | transitioned | observed | 20 | unit, 2 scen. |
 | open_new_driver | - | (same) | ignored | observed | 268 | unit, 1 scen. |
-| select_empty_driver_row | - | (same) | selection_updated | observed | 218 | unit, 2 scen. |
-| select_existing_driver | - | (same) | selection_updated | observed | 218 | unit, 4 scen. |
+| select_empty_driver_row | - | (same) | selection_updated | observed | 218 | unit, 3 scen. |
+| select_existing_driver | - | (same) | selection_updated | observed | 218 | unit, 5 scen. |
 
 ### exit_confirmation
 
@@ -918,7 +918,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | key_escape | - | (same) | transitioned, quit_application | observed | 11 | unit |
 | open_about | - | about | transitioned | observed | 9 | unit, 2 scen. |
-| open_drivers | - | drivers | transitioned | observed | 7 | unit, 14 scen. |
+| open_drivers | - | drivers | transitioned | observed | 7 | unit, 15 scen. |
 | open_multiplayer | - | multiplayer_entry | transitioned | observed | 6 | unit, 28 scen. |
 | open_options | - | options | transitioned | observed | 8 | unit, 3 scen. |
 | open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 32 scen. |

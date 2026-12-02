@@ -102,7 +102,11 @@ subtract, add, decimal (codes 2, 3, 11, 71, 72, 73, 74, 78, 83).
 `frontend-parity-keypad-bindings` frame differ at 169 RGB565 pixels, all
 within the pointer box (81..100, 346..366); the captions match. Wine exited
 with status 1 after the scripted forced quit. Profile and registry were
-restored and hash-checked. Other digit and keypad bindings remain static only.
+restored and hash-checked. A second isolated run `20261202T171729Z-3965595` compared the other digits
+3..9, keypad 0..6, multiply, divide, Enter and Num Lock (codes 4..10, 75..77,
+79..82, 55, 181, 156, 69). The two frames differ at 194 and 122 RGB565 pixels,
+all within the pointer; all shown captions match. Wine exited with status 1
+after scripted forced quit; the prefix profile and registry were hash-restored.
 
 Native: `frontend-selector-press` reproduces the ten sound requests of the
 same inputs (after the menu's arrival 193) and its arrow-pressed and
