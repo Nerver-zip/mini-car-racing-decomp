@@ -1,0 +1,85 @@
+{
+  "name": "frontend-parity-exit-setup",
+  "reference_language": "english",
+  "initial_profile": "one synthetic driver with emblem 9, fitted to original capture",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "exit_confirmation",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_VEHICLE_ANGLES": "0:288,2:108"
+  },
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "driver_picker"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 153,
+      "expect": "driver_picker",
+      "capture": "nav_empty_row_selected"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 398,
+      "expect": "driver_picker",
+      "capture": "driver_picker_empty_row"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 136,
+      "expect": "driver_picker",
+      "capture": "nav_driver_picker_1"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "nav_single_player_setup_2"
+    },
+    {
+      "action": "click",
+      "x": 100,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "setup_new_championship",
+      "expect_single_player_choice": 1
+    },
+    {
+      "action": "click",
+      "x": 550,
+      "y": 448,
+      "expect": "exit_confirmation",
+      "capture": "exit_over_setup"
+    }
+  ],
+  "profile": "profile.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Player",
+        9
+      ]
+    ],
+    "players": [
+      0,
+      -1,
+      -1,
+      -1
+    ]
+  }
+}

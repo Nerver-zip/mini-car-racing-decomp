@@ -609,7 +609,7 @@
     ]
    },
    "native": {
-    "scenario": "frontend-parity-single-player",
+    "scenario": "frontend-parity-exit-setup",
     "capture": "exit_over_setup"
    },
    "regions": {
@@ -619,7 +619,8 @@
      370,
      206
     ]
-   }
+   },
+   "notes": "emblem 9 fitted against visible original emblem; profile state matched for comparison"
   },
   {
    "id": "championship_options_medium",

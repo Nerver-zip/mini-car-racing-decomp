@@ -53,7 +53,7 @@ Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
 (not that it asserts every field). `scenario` means a script in
 `analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
 model and its expected screens match. The SDL frontend is not run by this
-tool. 75 of 87 scripts replay completely; the rest stop at
+tool. 76 of 88 scripts replay completely; the rest stop at
 their first input the model cannot reproduce. A mismatched step is not
 credited; name text and keyboard focus are not simulated.
 24 unit-test calls match no enumerated edge (states the test
@@ -755,11 +755,11 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | cancel_driver_picker | - | main_menu | transitioned | observed | 55 | 1 scen. |
-| confirm_selected_driver | row=empty | (same) | ignored | observed | 53 | unit, 2 scen. |
-| confirm_selected_driver | row=occupied | single_player_setup | transitioned | observed | 52 | unit, 28 scen. |
+| confirm_selected_driver | row=empty | (same) | ignored | observed | 53 | unit, 3 scen. |
+| confirm_selected_driver | row=occupied | single_player_setup | transitioned | observed | 52 | unit, 29 scen. |
 | key_escape | - | main_menu | transitioned | observed | 56 | neither |
-| select_empty_driver_row | - | (same) | selection_updated | observed | 54 | unit, 5 scen. |
-| select_existing_driver | - | (same) | selection_updated | observed | 223 | unit, 2 scen. |
+| select_empty_driver_row | - | (same) | selection_updated | observed | 54 | unit, 6 scen. |
+| select_existing_driver | - | (same) | selection_updated | observed | 223 | unit, 3 scen. |
 
 ### drivers
 
@@ -921,7 +921,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | open_drivers | - | drivers | transitioned | observed | 7 | unit, 13 scen. |
 | open_multiplayer | - | multiplayer_entry | transitioned | observed | 6 | unit, 28 scen. |
 | open_options | - | options | transitioned | observed | 8 | unit, 3 scen. |
-| open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 31 scen. |
+| open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 32 scen. |
 | quit_main_menu | - | (same) | transitioned, quit_application | observed | 10 | unit |
 
 ### multiplayer_entry
@@ -1046,7 +1046,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| cancel_single_player_setup | - | exit_confirmation | transitioned | observed | 65 | unit, 3 scen. |
+| cancel_single_player_setup | - | exit_confirmation | transitioned | observed | 65 | unit, 4 scen. |
 | confirm_single_player_setup | save=none,choice=new | championship_options | transitioned | observed | 62 | unit, 8 scen. |
 | confirm_single_player_setup | save=none,choice=time_trial | vehicle_selector | transitioned | observed | 61 | unit, 17 scen. |
 | confirm_single_player_setup | save=unusable,choice=new | savegame_lost_confirmation | transitioned | observed | 245 | unit |
@@ -1059,7 +1059,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | select_load_championship | save=none | (same) | disabled | observed | 58 | unit |
 | select_load_championship | save=unusable | (same) | disabled | observed | 244 | unit |
 | select_load_championship | save=usable | (same) | selection_updated | observed | 243 | unit, 1 scen. |
-| select_new_championship | - | (same) | selection_updated | observed | 60 | unit, 6 scen. |
+| select_new_championship | - | (same) | selection_updated | observed | 60 | unit, 7 scen. |
 | select_time_trial | - | (same) | selection_updated | observed | 59 | unit, 18 scen. |
 
 ### split_screen

@@ -108,6 +108,12 @@ SDL or race-viewer edges listed by hand. These lists are not completeness
 proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 [control](FRONTEND-CONTROL-COVERAGE.md) coverage.
 
+The `exit_over_setup` reference uses emblem 9. The older native scenario
+used a never-selected emblem and hint, producing a 0.64% mismatch. Fitting
+the profile emblem against all 13 possible values and rerunning
+`frontend-parity-exit-setup` reduced it to 0.06% (dialog region 0.0%).
+This aligns comparison state; it is not a change to game rendering.
+
 ## Measured remaining differences
 
 | Where | Difference | Cause |
