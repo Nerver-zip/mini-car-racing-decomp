@@ -35,6 +35,8 @@ as required.
 
 ## Implemented corrections
 
+- First-run arrival after the natural intro was captured in original and native;
+  the frames differ only in 182 pointer pixels.
 - Intro: decoder output now identical to the original for all 3,650 frames;
   pacing, audio start, skip inputs and destination follow the original.
   After the first frame, losing and regaining focus ends the intro; a private

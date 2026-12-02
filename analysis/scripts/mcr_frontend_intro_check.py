@@ -54,7 +54,7 @@ def read_trace(path):
 
 
 class Intro:
-    def __init__(self, executable, name, audio="dummy"):
+    def __init__(self, executable, name, audio="dummy", empty_profile=False):
         self.directory = OUT / name
         shutil.rmtree(self.directory, ignore_errors=True)
         self.directory.mkdir(parents=True)
@@ -65,9 +65,15 @@ class Intro:
                          "SDL_AUDIO_DISK_OUTPUT_FILE": str(self.directory / "capture.raw"),
                          "MCR_FRONTEND_INTRO_LOG": str(self.trace),
                          "MCR_FRONTEND_STATE_LOG": str(self.states)})
+        profile = (["--profile", str(self.directory / "missing-profile.ini")]
+                   if empty_profile else ["--no-profile"])
+        if empty_profile:
+            captures = self.directory / "captures"
+            captures.mkdir()
+            self.env["MCR_FRONTEND_CAPTURE_SEQUENCE"] = str(captures)
         self.log = (self.directory / "process.log").open("wb")
         self.process = subprocess.Popen(
-            [str(executable), "--frontend", "--no-profile", "--dat", str(DAT),
+            [str(executable), "--frontend", *profile, "--dat", str(DAT),
              "--font8", str(FONT)], cwd=ROOT, env=self.env, stdout=self.log,
             stderr=self.log)
         self.wait(lambda rows: any(r[0] == "present" for r in rows), 15)
@@ -205,15 +211,43 @@ def check_natural(executable):
     assert abs(result["end_s"] - 182.45) < 0.1
 
 
+def check_natural_empty_profile(executable):
+    """Verify the arrival state; the separate --natural check measures pacing."""
+    intro = Intro(executable, f"natural-empty-{time.time_ns()}", empty_profile=True)
+    try:
+        if not intro.ended(200):
+            raise RuntimeError("the intro did not end")
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and not intro.states.is_file():
+            time.sleep(0.05)
+        states = intro.states.read_text().splitlines() if intro.states.is_file() else []
+        if not states or states[0].split()[0] != "first_run_driver_prompt":
+            raise RuntimeError(f"unexpected empty-profile arrival: {states}")
+        rows = read_trace(intro.trace)
+        if not any(kind == "completed" for kind, _, _ in rows):
+            raise RuntimeError("intro did not finish naturally")
+        if not (intro.directory / "captures/frontend-1.bmp").is_file():
+            raise RuntimeError("missing first-run capture after natural intro")
+        print(f"PASS natural empty-profile arrival: {intro.directory}")
+    finally:
+        intro.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--exe", type=Path, default=ROOT / "build/dev/mini-car-racing")
     parser.add_argument("--natural", action="store_true")
+    parser.add_argument("--empty-profile", action="store_true",
+                        help="check first-run arrival after the natural intro")
     args = parser.parse_args()
     if not DAT.is_file() or not FONT.is_file():
         print("SKIP: local game data is missing")
         return 0
-    if args.natural:
+    if args.empty_profile and not args.natural:
+        parser.error("--empty-profile requires --natural")
+    if args.natural and args.empty_profile:
+        check_natural_empty_profile(args.exe.resolve())
+    elif args.natural:
         check_natural(args.exe.resolve())
     else:
         check_inputs(args.exe.resolve())

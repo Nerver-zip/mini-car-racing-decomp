@@ -405,6 +405,15 @@ shows the rows and keeps `Delete` focused.
 Native drew the rows and no focus; both are corrected
 (`begin_first_run`, `startup_driver_prompt`). Parity row
 `first_run_after_intro` now differs in 169 RGB565 pixels, all at the pointer
-(the list, buttons and box regions are exact). The prompt after a natural
-intro end with an empty profile was not captured: two attempts still showed
-the intro when their time bound ended.
+(the list, buttons and box regions are exact). After natural completion with an empty profile (2026-12-02), original run
+`20261202T172927Z-3982409/natural-225.png` reached the same prompt. A private
+Xvfb native run with an absent profile reached `first_run_driver_prompt` after
+frame 3649 (`natural-empty-20261202T173123Z`); the two full frames differ at
+182 RGB565 pixels, all within the original pointer box (513..532, 385..406).
+The original forced quit returned status 1; prefix profile and registry were
+restored and hash-checked. Reproduce the native check with
+`xvfb-run -a python3 analysis/scripts/mcr_frontend_intro_check.py --natural --empty-profile`.
+This option checks the natural-end destination, not frame pacing. Two runs
+of the strict `--natural` pacing check with empty profile under load completed
+and reached the prompt but failed the zero-drop criterion (279 and 15 drops);
+physical-device timing remains unmeasured.
