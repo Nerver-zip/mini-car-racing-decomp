@@ -279,3 +279,29 @@ xvfb-run -a -s "-screen 0 640x480x24" python3 \
 python3 analysis/scripts/mcr_frontend_walk_original.py \
   frontend-edges-first-run=<native capture directory>
 ```
+
+
+## Full driver list (2026-12-02)
+
+The original was launched with eight synthetic drivers, Alpha through Hotel,
+using the isolated runner and read-only media. In run
+`20261202T152848Z-3818391`, Drivers opened with no highlighted row; selecting
+first and eighth rows worked, as did selecting the eighth driver in the picker.
+In run `20261202T153255Z-3825114`, with no row selected, `Controls`, `Delete`
+and `New Driver` left the full list open. Run `20261202T154006Z-3836090`
+confirmed `New Driver` also leaves the list open after selecting the eighth
+driver. A full list without a selected row ignores Controls, Delete and New Driver.
+All three forced exits returned Wine
+status 1; the saved prefix profile and registry files were restored byte for
+byte and hash-checked.
+
+Native previously highlighted the eighth row on opening, allowed a ninth driver
+editor, and could open controls or deletion before a choice. The full list now
+opens with no selection and those three actions are ignored until appropriate.
+`frontend-parity-eight-drivers` exercises the path and checks the list region.
+Eight original/native comparisons: the initial Drivers screen has no differing
+RGB565 pixels; first and eighth selection, the two picker states, and the three
+ignored-action states differ in 187, 194, 196, 147, 187, 145 and 182 pixels
+respectively, all within the pointer bounds.
+The original captures remain ignored under the run directory; the matching
+scenario has a completed-run integrity marker.

@@ -1257,6 +1257,12 @@
   {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-delete-last` | `20261130T065510Z-1168065` | one driver: `Escape` leaves the delete box open |",
    "edges": [
     "driver_delete_confirmation key_escape[last_driver] -> driver_delete_confirmation:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "A full list without a selected row ignores Controls, Delete and New Driver.",
+   "edges": [
+    "drivers open_driver_configuration[row=none] -> drivers:ignored",
+    "drivers open_driver_delete_confirmation[row=none] -> drivers:ignored",
+    "drivers open_new_driver -> drivers:ignored"
    ]}
  ],
  "missing": [

@@ -51,6 +51,8 @@ as required.
 - First-driver prompt: the underlying `Done!` focus is restored after an
   empty name, reducing the sampled difference from 2,668 to 171 pointer pixels;
   the scenario checks that button region against its startup state.
+- Full driver list: no initial selection with eight drivers; New, Controls and
+  Delete respect the full/no-selection state, with eight original comparisons.
 - Drivers and profiles: original file layout (the original loads and rewrites a
   native-written file with no byte changed), separate Drivers highlight,
   empty-row, first-run and deletion behaviour.
@@ -93,15 +95,15 @@ as required.
 
 | Dimension | Covered | Denominator |
 | --- | --- | --- |
-| Reference checkpoints compared | 300 | 302 |
+| Reference checkpoints compared | 308 | 310 |
 | Dialog templates composed and matched | 26 | 33 (3 on opaque controls only, 4 not built) |
-| Behaviour edges observed in the original | 409 | 498 (14 static, 14 inferred, 61 unobserved) |
-| Behaviour edges run by a unit test or scripted replay | 354 | 498 |
+| Behaviour edges observed in the original | 412 | 501 (14 static, 14 inferred, 61 unobserved) |
+| Behaviour edges run by a unit test or scripted replay | 357 | 501 |
 | Animations compared as sampled sequences | 6 | 6 |
 | Template controls exercised in the original | 157 | 212 (10 more static) |
 | Template controls implemented natively | 145 | 212 (12 partial, 55 absent) |
 
-Outside the 494 edges: 19 known original transitions missing natively and 22
+Outside the 501 edges: 19 known original transitions missing natively and 22
 SDL or race-viewer edges listed by hand. These lists are not completeness
 proofs. See [transition](FRONTEND-TRANSITION-COVERAGE.md) and
 [control](FRONTEND-CONTROL-COVERAGE.md) coverage.
@@ -156,12 +158,13 @@ stay in scope. Edge classification is by screen and guard name.
 | Dialog templates matched | 20/21 | 6/12 | 26/33 |
 | Controls exercised in the original | 135/135 | 22/77 | 157/212 |
 | Controls implemented (partial / absent) | 133/135 (2 / 0) | 12/77 (10 / 55) | 145/212 |
-| Behaviour edges observed | 378/382 | 31/116 | 409/498 |
+| Behaviour edges observed | 381/385 | 31/116 | 412/501 |
 | Edges static / inferred / unobserved | 0 / 0 / 4 | 14 / 14 / 57 | 14 / 14 / 61 |
-| Edges with unit test or script | 324/382 | 30/116 | 354/498 |
+| Edges with unit test or script | 327/385 | 30/116 | 357/501 |
 | Known missing transitions | 0 | 19 (M19 German by owner decision) | 19 |
 
-Reference checkpoints (300 of 302) were not split.
+Reference checkpoints (308 of 310) were not split; 300 were compared before
+the full-driver correction, and eight after it.
 
 ## Verdict on goal section 13
 
@@ -180,7 +183,7 @@ Limits the owner should know:
 - Dust, smoke and skid emission now use the pre-contact wheel pose; the course 8
   dust drive was re-compared, the other dust themes were not.
 - The `False Start!` blink edge tick lies between the sampled ticks.
-- Four of 382 in-scope behaviour edges exist only natively.
+- Four of 385 in-scope behaviour edges exist only natively.
 - Device audio, DirectSound mixing and vsynced slide timing need real
   hardware.
 - The two in-scope controls marked partial stop at excluded behaviour:
@@ -263,8 +266,8 @@ scenario checks and process cleanup finish. The marker binds the scenario
 metadata and captures to SHA-256 hashes; incomplete, older unmarked, or
 modified runs are skipped. The recorded scenario must also equal the current
 scenario definition, so editing steps or environment invalidates old captures.
-Rerun the named scenario to refresh such a cache. All 300 reachable entries
-have matching intact captures after this check (2026-12-02).
+Rerun the named scenario to refresh such a cache. The earlier 300 reachable entries had matching intact captures after this check
+(2026-12-02); eight full-driver comparisons were added later.
 After regenerating the 41 referenced scenarios with the marker-enabled runner
 (39 passed in 10.3 minutes with four parallel jobs and two races serial), the
 comparison produced 300 entries and skipped two Championship race entries.

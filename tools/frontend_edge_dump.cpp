@@ -229,6 +229,8 @@ std::string configuration_origin(const FrontendNavigationState& s) {
 // The context that is part of an edge's identity. Everything else is folded.
 std::string guard_of(const FrontendNavigationState& s, A action) {
     const auto row = [&] {
+        if (s.screen == S::drivers && s.drivers_row >= s.driver_names.size())
+            return std::string("row=none");
         return std::string(s.driver_names[std::min<std::size_t>(
                                s.screen == S::drivers ? s.drivers_row
                                                       : s.selected_driver_slot,

@@ -403,6 +403,26 @@ void test_observed_local_edges() {
     state.driver_names[1].clear();
     state.driver_names[2].clear();
 
+    {
+        FrontendNavigationState full;
+        for (std::size_t i = 0; i < full.driver_names.size(); ++i)
+            full.driver_names[i] = "Driver" + std::to_string(i);
+        (void)mcr::app::apply_frontend_action(full, A::open_drivers);
+        CHECK(full.drivers_row == mcr::app::frontend_no_player);
+        for (const auto action : {A::open_new_driver, A::open_driver_configuration,
+                                  A::open_driver_delete_confirmation}) {
+            CHECK(mcr::app::apply_frontend_action(full, action).status ==
+                  FrontendTransitionStatus::ignored);
+            CHECK(full.screen == S::drivers);
+        }
+        (void)mcr::app::apply_frontend_action(full, A::select_empty_driver_7);
+        CHECK(full.drivers_row == 7U);
+        CHECK(mcr::app::apply_frontend_action(full, A::open_new_driver).status ==
+              FrontendTransitionStatus::ignored);
+        CHECK(mcr::app::apply_frontend_action(full, A::open_driver_configuration).status ==
+              FrontendTransitionStatus::transitioned);
+    }
+
     // Without a save the setup opens on New Championship.
     (void)act(A::select_existing_driver);
     (void)act(A::close_panel);

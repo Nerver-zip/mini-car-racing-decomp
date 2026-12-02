@@ -444,10 +444,13 @@ FrontendTransitionResult apply_frontend_action(
         state.network_session = false;
         leave_local_game(state);
         if (action == FrontendAction::open_drivers) {
-            // The panel opens on the last driver (observed).
+            // A full list opens without a selected row; otherwise the last
+            // occupied driver is selected (both observed).
             const auto count = frontend_driver_count(state);
-            state.drivers_row =
-                static_cast<std::uint8_t>(count == 0U ? 0U : count - 1U);
+            state.drivers_row = count == state.driver_names.size()
+                                    ? frontend_no_player
+                                    : static_cast<std::uint8_t>(
+                                          count == 0U ? 0U : count - 1U);
             state.screen = FrontendScreen::drivers;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -501,6 +504,8 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::open_new_driver) {
+            if (frontend_driver_count(state) == state.driver_names.size())
+                return result_for(from, state, FrontendTransitionStatus::ignored);
             state.pending_new_driver = true;
             state.edited_driver_name = "Player";
             state.screen = FrontendScreen::driver_name_editor;
@@ -510,7 +515,8 @@ FrontendTransitionResult apply_frontend_action(
         // Controls and Delete do nothing on an empty row (observed).
         if ((action == FrontendAction::open_driver_configuration ||
              action == FrontendAction::open_driver_delete_confirmation) &&
-            state.driver_names.at(state.drivers_row).empty()) {
+            (state.drivers_row >= state.driver_names.size() ||
+             state.driver_names[state.drivers_row].empty())) {
             return result_for(from, state, FrontendTransitionStatus::ignored);
         }
         if (action == FrontendAction::open_driver_configuration) {

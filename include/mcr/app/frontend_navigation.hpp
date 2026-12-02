@@ -441,8 +441,8 @@ struct FrontendNavigationState {
     FrontendScreen vehicle_purchase_return{FrontendScreen::course_selector};
     FrontendScreen configuration_return{FrontendScreen::drivers};
     std::uint8_t selected_driver_slot{};
-    // Highlighted row of the Drivers panel. It is not the pilot: the original
-    // opens the panel on the last driver and keeps the stored pilot.
+    // Highlighted row of the Drivers panel; not the stored pilot. The full
+    // eight-driver list opens without a highlight (frontend_no_player).
     std::uint8_t drivers_row{};
     std::uint8_t selected_vehicle{};
     // Stored emblem of each driver (record byte +0x7d), and the working value

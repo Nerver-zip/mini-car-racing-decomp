@@ -10422,6 +10422,222 @@
     ]
    },
    "notes": "native preview phase fixed at 52, original at its capture phase; frame content checked with course states"
+  },
+  {
+   "id": "eight_drivers_initial",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T152848Z-3818391/drivers_initial.png",
+    "sha256": "13ecc567cfb13cf3b69cf01c51026aa31106947a3f6100b0c67a2a7a78ef950e",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-eight-drivers",
+    "capture": "drivers_initial"
+   },
+   "regions": {
+    "driver_list": [
+     7,
+     110,
+     158,
+     187
+    ]
+   },
+   "notes": "eight synthetic drivers; original capture and native use the same profile"
+  },
+  {
+   "id": "eight_drivers_first",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T152848Z-3818391/drivers_first.png",
+    "sha256": "a4ba82150df5766c38c69d54c6f38686dbcb6dc40031a2ed016f2ea74a80b600",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-eight-drivers",
+    "capture": "drivers_first"
+   },
+   "regions": {
+    "driver_list": [
+     7,
+     110,
+     158,
+     187
+    ]
+   },
+   "notes": "eight synthetic drivers; original capture and native use the same profile"
+  },
+  {
+   "id": "eight_drivers_eighth",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T152848Z-3818391/drivers_eighth.png",
+    "sha256": "66b29ad835b9fa5fb49f639f55fc7baa7bc18ebd672c429b397b72c5b7685154",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-eight-drivers",
+    "capture": "drivers_eighth"
+   },
+   "regions": {
+    "driver_list": [
+     7,
+     110,
+     158,
+     187
+    ]
+   },
+   "notes": "eight synthetic drivers; original capture and native use the same profile"
+  },
+  {
+   "id": "eight_picker_initial",
+   "screen": "driver_picker",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T152848Z-3818391/picker_initial.png",
+    "sha256": "346e8d12afd187beb1d36ad57473e683ff9877fb4e54cc26a649b713f2e95d32",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-eight-drivers",
+    "capture": "picker_initial"
+   },
+   "regions": {
+    "driver_list": [
+     7,
+     123,
+     158,
+     173
+    ]
+   },
+   "notes": "eight synthetic drivers; original capture and native use the same profile"
+  },
+  {
+   "id": "eight_picker_eighth",
+   "screen": "driver_picker",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T152848Z-3818391/picker_eighth.png",
+    "sha256": "6f278928821842907e85d33d89d5770bfd5cd15fd547e7c751e89dd3cecf7830",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-eight-drivers",
+    "capture": "picker_eighth"
+   },
+   "regions": {
+    "driver_list": [
+     7,
+     123,
+     158,
+     173
+    ]
+   },
+   "notes": "eight synthetic drivers; original capture and native use the same profile"
+  },
+  {
+   "id": "eight_no_selection_controls",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T153255Z-3825114/after_controls.png",
+    "sha256": "b54239ba7ef0a11012009ca9200b4248d60851a9c1033f30a7406b08b96a563a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-eight-drivers",
+    "capture": "no_selection_controls"
+   },
+   "regions": {
+    "driver_list": [
+     7,
+     110,
+     158,
+     187
+    ]
+   },
+   "notes": "full list, no selected driver; action stays on Drivers"
+  },
+  {
+   "id": "eight_no_selection_delete",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T153255Z-3825114/after_delete.png",
+    "sha256": "42c80c8b0428e3ff3a8386edbab24725e657087bf7305d88e1a56e2c5a47cad2",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-eight-drivers",
+    "capture": "no_selection_delete"
+   },
+   "regions": {
+    "driver_list": [
+     7,
+     110,
+     158,
+     187
+    ]
+   },
+   "notes": "full list, no selected driver; action stays on Drivers"
+  },
+  {
+   "id": "eight_full_new_driver",
+   "screen": "drivers",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T153255Z-3825114/after_new.png",
+    "sha256": "9b440b266c87ff0ba184791ffdc30a28aea79b114860439c73b6681ebbcdc56a",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-eight-drivers",
+    "capture": "full_new_driver"
+   },
+   "regions": {
+    "driver_list": [
+     7,
+     110,
+     158,
+     187
+    ]
+   },
+   "notes": "full list, no selected driver; action stays on Drivers"
   }
  ]
 }

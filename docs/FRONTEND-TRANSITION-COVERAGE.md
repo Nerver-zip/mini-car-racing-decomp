@@ -53,7 +53,7 @@ Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
 (not that it asserts every field). `scenario` means a script in
 `analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
 model and its expected screens match. The SDL frontend is not run by this
-tool. 74 of 86 scripts replay completely; the rest stop at
+tool. 75 of 87 scripts replay completely; the rest stop at
 their first input the model cannot reproduce. A mismatched step is not
 credited; name text and keyboard focus are not simulated.
 24 unit-test calls match no enumerated edge (states the test
@@ -61,17 +61,17 @@ builds by hand, or inputs with no native control) and are not counted.
 
 ## Totals
 
-Native edges: **498**.
+Native edges: **501**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 171 | 140 | 35 | 63 | 409 |
+| observed | 174 | 140 | 35 | 63 | 412 |
 | static | 0 | 0 | 0 | 14 | 14 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
 | unobserved | 2 | 3 | 3 | 53 | 61 |
-| Total | 173 | 143 | 38 | 144 | 498 |
+| Total | 176 | 143 | 38 | 144 | 501 |
 
-Outside the 498: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
+Outside the 501: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
 
 ## Per screen
@@ -92,7 +92,7 @@ known items, not complete denominators.
 | `driver_delete_confirmation` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
 | `driver_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
 | `driver_picker` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
-| `drivers` | 9 | 9 | 0 | 0 | 0 | 9 | 0 |
+| `drivers` | 12 | 12 | 0 | 0 | 0 | 12 | 0 |
 | `exit_confirmation` | 84 | 57 | 0 | 13 | 14 | 54 | 30 |
 | `first_run_driver_configuration` | 10 | 10 | 0 | 0 | 0 | 7 | 3 |
 | `first_run_driver_prompt` | 2 | 2 | 0 | 0 | 0 | 1 | 1 |
@@ -467,6 +467,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | 265 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-first-run` \| `20261130T065143Z-1163702` \| no profile: `Escape` on the first name box (captures 0..4 only) \| |
 | 266 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-first-run-plain` \| `20261130T065302Z-1165430` \| no profile: first driver, `Escape` on the unchanged configuration opens Main \| |
 | 267 | observed | 1 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | \| `frontend-edges-delete-last` \| `20261130T065510Z-1168065` \| one driver: `Escape` leaves the delete box open \| |
+| 268 | observed | 3 | [localedges](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | A full list without a selected row ignores Controls, Delete and New Driver. |
 
 ## Matrix
 
@@ -757,22 +758,25 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | confirm_selected_driver | row=empty | (same) | ignored | observed | 53 | unit, 2 scen. |
 | confirm_selected_driver | row=occupied | single_player_setup | transitioned | observed | 52 | unit, 28 scen. |
 | key_escape | - | main_menu | transitioned | observed | 56 | neither |
-| select_empty_driver_row | - | (same) | selection_updated | observed | 54 | unit, 4 scen. |
+| select_empty_driver_row | - | (same) | selection_updated | observed | 54 | unit, 5 scen. |
 | select_existing_driver | - | (same) | selection_updated | observed | 223 | unit, 2 scen. |
 
 ### drivers
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| close_panel | - | main_menu | transitioned | observed | 19 | unit, 4 scen. |
+| close_panel | - | main_menu | transitioned | observed | 19 | unit, 5 scen. |
 | key_escape | - | (same) | ignored | observed | 23 | unit |
 | open_driver_configuration | row=empty | (same) | ignored | observed | 219 | unit, 1 scen. |
+| open_driver_configuration | row=none | (same) | ignored | observed | 268 | unit, 1 scen. |
 | open_driver_configuration | row=occupied | driver_configuration | transitioned | observed | 21 | unit, 6 scen. |
 | open_driver_delete_confirmation | row=empty | (same) | ignored | observed | 219 | unit, 1 scen. |
+| open_driver_delete_confirmation | row=none | (same) | ignored | observed | 268 | unit, 1 scen. |
 | open_driver_delete_confirmation | row=occupied | driver_delete_confirmation | transitioned | observed | 22 | unit, 4 scen. |
 | open_new_driver | - | driver_name_editor | transitioned | observed | 20 | unit, 2 scen. |
-| select_empty_driver_row | - | (same) | selection_updated | observed | 218 | unit, 1 scen. |
-| select_existing_driver | - | (same) | selection_updated | observed | 218 | unit, 2 scen. |
+| open_new_driver | - | (same) | ignored | observed | 268 | unit, 1 scen. |
+| select_empty_driver_row | - | (same) | selection_updated | observed | 218 | unit, 2 scen. |
+| select_existing_driver | - | (same) | selection_updated | observed | 218 | unit, 3 scen. |
 
 ### exit_confirmation
 
@@ -914,10 +918,10 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | key_escape | - | (same) | transitioned, quit_application | observed | 11 | unit |
 | open_about | - | about | transitioned | observed | 9 | unit, 2 scen. |
-| open_drivers | - | drivers | transitioned | observed | 7 | unit, 12 scen. |
+| open_drivers | - | drivers | transitioned | observed | 7 | unit, 13 scen. |
 | open_multiplayer | - | multiplayer_entry | transitioned | observed | 6 | unit, 28 scen. |
 | open_options | - | options | transitioned | observed | 8 | unit, 3 scen. |
-| open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 30 scen. |
+| open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 31 scen. |
 | quit_main_menu | - | (same) | transitioned, quit_application | observed | 10 | unit |
 
 ### multiplayer_entry
