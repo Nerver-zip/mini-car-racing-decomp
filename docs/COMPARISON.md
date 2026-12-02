@@ -664,3 +664,14 @@ material/draw path. Native reproduction of the car
 and HUD, camera-aligned comparisons for other A–G stages, and classifying the
 exact visual content and asset/material source of the dynamic type-2 object
 remain open.
+
+## MCR-11.2 audio event comparison
+
+The course-0 capture and native Time Trial replay produce the same five
+countdown, green and barrier `(tick, event ID)` rows: `(119,360)`, `(239,360)`,
+`(359,361)`, `(795,368)`, `(867,368)`. The original trace records queue
+requests, not DirectSound playback, and does not validate gain, pitch, pan,
+voice lifecycle or mixed output. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md)
+for commands and the remaining sound matrix. The native mixer is provisional
+(D-14), and the spark frame comparison is separately bounded in
+[collision evidence](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md).

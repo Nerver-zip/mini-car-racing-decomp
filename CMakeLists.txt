@@ -10,6 +10,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(mcr_core STATIC
+  src/audio/audio_clip.cpp
+  src/audio/audio_mixer.cpp
+  src/audio/race_audio_controls.cpp
   src/core/version.cpp
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
@@ -80,10 +83,21 @@ if(MCR_BUILD_VIEWER)
 
   add_executable(mcr_race_viewer
     src/app/native_race_viewer.cpp
+    src/platform/sdl_audio_backend.cpp
     src/app/native_drive_loop.cpp
     src/app/native_original_drive_loop.cpp)
   target_link_libraries(mcr_race_viewer
     PRIVATE mcr_native_renderer mcr_vehicle_simulation)
+
+  if(MCR_BUILD_TESTS)
+    add_executable(mcr_sdl_audio_backend_tests tests/sdl_audio_backend_test.cpp
+      src/platform/sdl_audio_backend.cpp)
+    target_link_libraries(mcr_sdl_audio_backend_tests PRIVATE mcr_core SDL3::SDL3)
+    add_test(NAME sdl-audio-dummy COMMAND "${CMAKE_COMMAND}" -E env
+      SDL_AUDIO_DRIVER=dummy "$<TARGET_FILE:mcr_sdl_audio_backend_tests>")
+    add_test(NAME sdl-audio-unavailable COMMAND "${CMAKE_COMMAND}" -E env
+      SDL_AUDIO_DRIVER=mcr-invalid-driver "$<TARGET_FILE:mcr_sdl_audio_backend_tests>" fail)
+  endif()
 
   add_library(mcr_native_track_renderer STATIC src/render/native_track_renderer.cpp)
   target_include_directories(mcr_native_track_renderer
@@ -329,6 +343,10 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_bm15_tests tests/asphalt_duell_bm15_test.cpp)
     target_link_libraries(mcr_bm15_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-bm15 COMMAND mcr_bm15_tests)
+
+    add_executable(mcr_audio_clip_tests tests/audio_clip_test.cpp)
+    target_link_libraries(mcr_audio_clip_tests PRIVATE mcr_core)
+    add_test(NAME audio-clip COMMAND mcr_audio_clip_tests)
 
     add_executable(mcr_datfile_catalog_tests tests/datfile_catalog_test.cpp)
     target_link_libraries(mcr_datfile_catalog_tests PRIVATE mcr_core)

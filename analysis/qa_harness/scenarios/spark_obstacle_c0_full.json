@@ -1,0 +1,98 @@
+{
+ "name": "spark_obstacle_c0_full",
+ "description": "Owner course-0 Time Trial run from spark.csv: first barrier/obstacle impact at native tick 796 (sim 795), health 80 -> 70; second impact at native tick 868 (sim 867). Dense full frames around both impacts for the missing collision-spark effect; scene_dump enabled for impact records.",
+ "max_sim_ticks": 1034,
+ "course": 0,
+ "model": 2,
+ "variant": 8,
+ "allow_false_start": true,
+ "render_stride": 60,
+ "scene_dump": true,
+ "spans": [
+  {
+   "start_tick": 362,
+   "end_tick": 746,
+   "keys": [
+    "up"
+   ],
+   "mask_hex": "0x01"
+  },
+  {
+   "start_tick": 746,
+   "end_tick": 778,
+   "keys": [
+    "up",
+    "right"
+   ],
+   "mask_hex": "0x09"
+  },
+  {
+   "start_tick": 778,
+   "end_tick": 836,
+   "keys": [
+    "up"
+   ],
+   "mask_hex": "0x01"
+  },
+  {
+   "start_tick": 850,
+   "end_tick": 872,
+   "keys": [
+    "right"
+   ],
+   "mask_hex": "0x08"
+  },
+  {
+   "start_tick": 910,
+   "end_tick": 930,
+   "keys": [
+    "down"
+   ],
+   "mask_hex": "0x02"
+  }
+ ],
+ "capture_ticks": [
+  0,
+  360,
+  788,
+  789,
+  790,
+  791,
+  792,
+  793,
+  794,
+  795,
+  796,
+  797,
+  798,
+  799,
+  800,
+  801,
+  802,
+  803,
+  804,
+  805,
+  806,
+  860,
+  861,
+  862,
+  863,
+  864,
+  865,
+  866,
+  867,
+  868,
+  869,
+  870,
+  871,
+  872,
+  873,
+  874,
+  1028,
+  1029,
+  1030,
+  1031,
+  1032,
+  1033
+ ]
+}

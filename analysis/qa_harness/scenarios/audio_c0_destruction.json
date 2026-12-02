@@ -1,0 +1,25 @@
+{
+  "name": "audio_c0_destruction",
+  "description": "False-start destruction and respawn with audio queue tracing.",
+  "max_sim_ticks": 520,
+  "course": 0,
+  "model": 2,
+  "variant": 8,
+  "allow_false_start": true,
+  "spans": [
+    {
+      "start_tick": 0,
+      "end_tick": 120,
+      "keys": [
+        "up"
+      ],
+      "mask_hex": "0x01"
+    }
+  ],
+  "capture_ticks": [
+    0,
+    519
+  ],
+  "audio_trace": true,
+  "render_stride": 60
+}

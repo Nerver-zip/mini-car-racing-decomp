@@ -1094,6 +1094,7 @@ bool step_original_vehicle(
         // `+0x894` is written only when NOT airborne; `+0x7a5 == 0`
         // (airborne) leaves it untouched.
         state.ctrl_steer_target = steer;
+        state.ctrl_throttle_target = throttle;
         if (state.recovery_timer > 0) {
             const double alpha = state.recovery_alpha;
             if (state.contact_state != GroundContactState::airborne) {
@@ -1119,6 +1120,13 @@ bool step_original_vehicle(
     }
 
     state.barrier_collided_this_tick = false;
+    state.barrier_sound_this_tick = false;
+    state.hazard_sound_count = 0U;
+    if (state.barrier_sound_cooldown > -1) --state.barrier_sound_cooldown;
+    state.collision_spark_this_tick = false;
+    if (state.collision_spark_cooldown > -1) {
+        --state.collision_spark_cooldown;
+    }
     constexpr double kInvDiv =
         1.0 / static_cast<double>(kOriginalIntegrationDivisor);
 
@@ -1151,6 +1159,7 @@ bool step_original_vehicle(
     state.speed_negative = false;
 
     double lat_threshold = 0.0;
+    const bool recovering_before_step = state.recovery_timer > 0;
     if (state.recovery_timer > 0) {
         --state.recovery_timer;
         state.grip_state = 0U;
@@ -1456,11 +1465,17 @@ bool step_original_vehicle(
         state.vel_x += dv_drive * state.forward_x;
         state.vel_y += dv_drive * state.forward_y;
 
-        if (state.contact_state != GroundContactState::airborne) {
+        {
             const double lat_nx = -state.forward_y;
             const double lat_ny = state.forward_x;
             const double v_lat = lat_nx * state.vel_x + lat_ny * state.vel_y;
-            const double max_lat_dv = (lat_threshold / 5.0) * kInvDiv;
+            // 0x4092bd reads +0x860, written at 0x4087f8/0x408819/
+            // 0x408871. In the ordinary airborne case that field still
+            // uses surface traction, unlike the native grip approximation.
+            const double slip_threshold = (recovering_before_step || state.spin_active)
+                ? lat_threshold
+                : params.max_lat_accel * static_cast<double>(surface.traction_factor);
+            const double max_lat_dv = (slip_threshold / 5.0) * kInvDiv;
             // FUN_00408590 0x4092d7..0x4092f9: +0xa00 (slip_ratio) is fabs(ratio)
             // while +0xb88 (lat_accel) keeps the signed ratio divided by 4.0.
             const double signed_slip =
@@ -1468,17 +1483,20 @@ bool step_original_vehicle(
             state.slip_ratio = static_cast<float>(std::abs(signed_slip));
             state.lat_accel = static_cast<float>(signed_slip / 4.0);
 
-            if (std::abs(v_lat) < max_lat_dv) {
-                state.grip_state = 1U;
+            if (state.contact_state != GroundContactState::airborne) {
+                // Preserve the established native friction response while
+                // its surface-scaled threshold is independently investigated.
+                const double friction_limit = (lat_threshold / 5.0) * kInvDiv;
+                if (std::abs(v_lat) < friction_limit) {
+                    state.grip_state = 1U;
+                }
+                double dv_friction = std::min(std::abs(v_lat), friction_limit);
+                if (v_lat > 0.0) {
+                    dv_friction = -dv_friction;
+                }
+                state.vel_x += dv_friction * lat_nx;
+                state.vel_y += dv_friction * lat_ny;
             }
-            double dv_friction = std::min(std::abs(v_lat), max_lat_dv);
-            if (v_lat > 0.0) {
-                dv_friction = -dv_friction;
-            }
-            state.vel_x += dv_friction * lat_nx;
-            state.vel_y += dv_friction * lat_ny;
-        } else {
-            state.slip_ratio = 0.0F;
         }
 
         state.pos_x += (state.vel_x * dt_scale) * kInvDiv;
@@ -1793,6 +1811,28 @@ bool step_original_vehicle(
             const double nx = unscaled_x / norm_len;
             const double ny = unscaled_y / norm_len;
 
+            // FUN_00409650 0x409a8a..0x409b91. Position is generated
+            // before penetration correction; the shared original RNG is not
+            // synchronized yet, so the cooldown uses a private stream.
+            if (state.speed > 1.0 && state.collision_spark_cooldown < 0 &&
+                aspect > 0.0) {
+                const double along = (fy * ny + fx * nx) *
+                    static_cast<double>(params.bounding_radius) / aspect;
+                const double across = (-fx * ny + fy * nx) *
+                    static_cast<double>(params.bounding_radius);
+                state.collision_spark_position = {
+                    static_cast<float>(state.pos_x - along * fx - across * fy),
+                    static_cast<float>(state.pos_y - along * fy + across * fx),
+                    static_cast<float>(state.pos_z + 0.05),
+                };
+                state.collision_spark_this_tick = true;
+                state.collision_spark_rng =
+                    state.collision_spark_rng * 214013U + 2531011U;
+                const auto draw = (state.collision_spark_rng >> 16U) & 0x7fffU;
+                state.collision_spark_cooldown = 20 +
+                    static_cast<std::int32_t>((draw * 20U) / 32768U);
+            }
+
             const double min_dist = std::sqrt(min_dist_sq);
             const double depth = static_cast<double>(params.bounding_radius) - min_dist;
             state.pos_x += depth * nx;
@@ -1820,6 +1860,11 @@ bool step_original_vehicle(
                 const double scale = std::clamp(
                     raw / (static_cast<double>(params.nominal_speed) * 0.5) *
                             1.4 - 0.45, 0.0, 1.0);
+                // 0x409d29..0x409da7: queue 0x170 only when the previous
+                // cooldown is nonpositive and damage strength is positive.
+                state.barrier_sound_this_tick =
+                    state.barrier_sound_cooldown <= 0 && scale > 0.0;
+                state.barrier_sound_cooldown = 20; // 120 / 6
                 state.current_health -=
                     static_cast<std::int32_t>(scale * 10.0 + 0.5);
             }
@@ -1853,6 +1898,11 @@ bool step_original_vehicle(
     state.spin_active = false;
     state.glue_prev = state.glue_active;  // 0x409542 / 0x40955a, cleared at 0x4095c7
     state.glue_active = false;
+    const auto recovery_before_hazards = state.recovery_timer;
+    const auto emit_hazard_sound = [&](audio::SoundId id) {
+        if (state.hazard_sound_count < state.hazard_sounds_this_tick.size())
+            state.hazard_sounds_this_tick[state.hazard_sound_count++] = id;
+    };
     if (!world.hazards().empty()) {
         const double fx = state.forward_x;
         const double fy = state.forward_y;
@@ -1882,6 +1932,7 @@ bool step_original_vehicle(
             const double reach = car_r + (hazard.record_type == 5U ? 0.14 : 0.0);
             if (!(rx * rx + ry * ry < reach * reach)) continue;
             if (hazard.record_type == 1U) {
+                if (!state.glue_prev) emit_hazard_sound(audio::SoundId::glue);
                 state.glue_active = true;  // kind 11 handler 0x40fda1: +0x7a6 = 1
                 continue;
             }
@@ -1890,6 +1941,7 @@ bool step_original_vehicle(
                 // overlapping tick, from the sign of the smoothed steering, or the
                 // parity of ftol(forward.x * 65536) when it is exactly zero.
                 if (!state.spin_prev) {
+                    emit_hazard_sound(audio::SoundId::oil);
                     if (state.ctrl_steer < 0.0F) {
                         state.oil_spin_dir = -1.0F;
                     } else if (state.ctrl_steer > 0.0F) {
@@ -1904,6 +1956,7 @@ bool step_original_vehicle(
                 continue;
             }
             if (hazard.record_type == 0U) {
+                if (recovery_before_hazards == 0) emit_hazard_sound(audio::SoundId::oil);
                 state.recovery_timer = 3 * static_cast<std::int32_t>(
                                                kOriginalIntegrationDivisor) / 2;
             } else if (state.hazard_cooldown == 0) {

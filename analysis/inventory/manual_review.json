@@ -458,6 +458,13 @@
   }
  },
  "fidelity_overrides": {
+  "fn_0040c280": {
+   "fidelity": "verified_bounded",
+   "scope": "Course-3 model-7 and course-4 model-2 engine and skid queue activity, frequency and volume match 1134 and 1398 original snapshots respectively; other loop channels and audible mixing remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+   ]
+  },
   "fn_00408590": {
    "fidelity": "runtime_observational",
    "scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); course-24 reverse-phase drift and the c4-bounce post-death window remain open.",
@@ -610,9 +617,10 @@
   },
   "fn_0040d380": {
    "fidelity": "verified_bounded",
-   "scope": "Post-green respawn matches a 420-tick window of the 720-tick course-0 capture; explosion renderer and sounds remain open.",
+   "scope": "Post-green respawn matches a 420-tick course-0 window; destruction sound request matches tick 36 in the false-start capture. Explosion rendering and audio playback fidelity remain open.",
    "evidence": [
-    "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+    "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
    ]
   },
   "fn_0040c9f0": {
@@ -1001,7 +1009,7 @@
    ],
    "verification": "verified_bounded",
    "unresolved": [
-    "The explosion renderer is partially reconstructed for canonical A1 debris, but its face shading/color and cross-scene behavior remain unverified; lamp sprite, sounds and lives counter are not reconstructed.",
+    "Explosion material shading and cross-scene behavior remain unverified; countdown and destruction sound requests match bounded captures, while lives counter remains incomplete.",
     "Other race modes and lap totals beyond course 0 unverified."
    ],
    "deviations": []
@@ -1175,17 +1183,26 @@
     "fn_00443170",
     "fn_00442d00"
    ],
-   "native_entries": [],
+   "native_entries": [
+    "src/audio/",
+    "src/platform/sdl_audio_backend.cpp",
+    "src/app/native_race_viewer.cpp",
+    "src/simulation/time_trial_session.cpp"
+   ],
    "call_order": "FUN_004443e10/0x444260 event queue -> FUN_00443050/0x443170 channel records -> DirectSound buffers; FUN_00442d00 resource selection.",
    "evidence": [
     "analysis/evidence/STARTUP-AND-PLATFORM.md",
-    "docs/FUNCTION_MAP.md"
+    "docs/FUNCTION_MAP.md",
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
    ],
-   "verification": "not_implemented",
+   "verification": "partial",
    "unresolved": [
-    "No native audio path; sound IDs and playback timing are untraced."
+    "Event 422 is scheduled with a private RNG and diverges after the first captured request; no separate booster or respawn request was observed in the bounded captures, and other routes remain unverified.",
+    "Original positional mixing, voice priority and sample-aligned audio parity remain unverified."
    ],
-   "deviations": []
+   "deviations": [
+    "D-14"
+   ]
   }
  ]
 }

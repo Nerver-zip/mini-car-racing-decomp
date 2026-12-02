@@ -56,6 +56,17 @@ void test_countdown_stage_schedule() {
     // appear at k = 119 / 239 / 359 (observed in the false_start_long capture).
     for (int k = 0; k < 1200; ++k) {
         tick(s, car);
+        const auto events = s.sound_events();
+        if (k == 119 || k == 239 || k == 359) {
+            CHECK(events.size() == 1U);
+            if (!events.empty()) {
+                CHECK(events[0].tick == static_cast<std::uint64_t>(k));
+                CHECK(events[0].id == (k == 359 ? mcr::audio::SoundId::green
+                                                : mcr::audio::SoundId::countdown));
+            }
+        } else {
+            CHECK(events.empty());
+        }
         if (k == 118) CHECK(s.countdown_stage() == 0);
         if (k == 119) CHECK(s.countdown_stage() == 1 && s.lamp_flag());
         if (k == 238) CHECK(s.countdown_stage() == 1);
@@ -110,6 +121,9 @@ void test_false_start_destroys_and_pins_respawn() {
     CHECK(s.driver().last_hud_event == kHudEventFalseStart);
     tick(s, car);                                        // destroyed pass
     CHECK(!car.car_active && s.driver().destroyed_count == 1);
+    CHECK(s.sound_events().size() == 1U);
+    if (!s.sound_events().empty())
+        CHECK(s.sound_events()[0].id == mcr::audio::SoundId::destruction);
     CHECK(car.respawn_timer == kRespawnDelayTicks);
     // The destruction pose is retained for the presentation camera/effect
     // (FUN_0040d380 clears the live car state before the effect is drawn).
@@ -301,13 +315,30 @@ void test_finish_locks_controls() {
     car2.pos_x = 0.5;  tick(t, car2);  // start crossing
     car2.pos_x = 2.5;  tick(t, car2);  // checkpoint 1 -> progress 1
     CHECK(t.driver().checkpoint_progress == 1);
-    car2.pos_x = -0.5; tick(t, car2);
-    car2.pos_x = 0.5;  tick(t, car2);  // finish line with progress == required
+    car2.pos_x = -0.5; tick(t, car2); // finish on return crossing
     CHECK(t.finished());
-    for (int i = 0; i < 59; ++i) tick(t, car2);
+    CHECK(t.sound_events().empty());
+    car2.pos_x = 0.5; tick(t, car2);
+    CHECK(t.sound_events().empty());
+    tick(t, car2);
+    CHECK(t.sound_events().size() == 1U);
+    if (!t.sound_events().empty())
+        CHECK(t.sound_events()[0].id == mcr::audio::SoundId::record_celebration);
+    for (int i = 0; i < 57; ++i) tick(t, car2);
     CHECK(!t.controls_locked());
     for (int i = 0; i < 3; ++i) tick(t, car2);
     CHECK(t.controls_locked());
+    c2.best_record_ticks = 0;
+    TimeTrialSession slower(c2);
+    auto car3 = make_car(-0.5);
+    for (int i = 0; i < 360; ++i) tick(slower, car3);
+    car3.pos_x = 0.5; tick(slower, car3);
+    car3.pos_x = 2.5; tick(slower, car3);
+    car3.pos_x = -0.5; tick(slower, car3);
+    CHECK(slower.finished());
+    CHECK(slower.sound_events().size() == 1U);
+    if (!slower.sound_events().empty())
+        CHECK(slower.sound_events()[0].id == mcr::audio::SoundId::finish);
 }
 
 } // namespace

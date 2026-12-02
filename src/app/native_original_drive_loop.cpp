@@ -222,6 +222,7 @@ int run_native_original_drive_loop(
             smoke_pool.clear();
             replay_input = {};
             applied_input = {};
+            if (callbacks.on_reset) callbacks.on_reset();
             ++reset_index;
             scene_changed = true;
         }
@@ -278,6 +279,7 @@ int run_native_original_drive_loop(
                     smoke_pool.clear();
                     keys.fill(false);
                     applied_input = {};
+                    if (callbacks.on_reset) callbacks.on_reset();
                     if (session) session.emplace(*options.time_trial);
                     if (options.record_trace_path &&
                         (recording.reset_events.empty() ||
@@ -305,6 +307,7 @@ int run_native_original_drive_loop(
                         smoke_pool.clear();
                         keys.fill(false);
                         applied_input = {};
+                        if (callbacks.on_reset) callbacks.on_reset();
                         clock.reset();
                         previous_frame = std::chrono::steady_clock::now();
                         scene_changed = true;
@@ -409,6 +412,9 @@ int run_native_original_drive_loop(
                 // already-emitted trails; coasting/explosion motion is not
                 // reconstructed (see MCR-10-RACE-LIFECYCLE.md).
                 smoke_pool.step_lifetimes(1);
+                state.collision_spark_this_tick = false;
+                state.barrier_sound_this_tick = false;
+                state.hazard_sound_count = 0U;
                 ++state.tick;
             }
             if (session) {
@@ -441,6 +447,9 @@ int run_native_original_drive_loop(
                         hud_shadow_state.roll = state.roll;
                     }
                     hud_shadow_state.tick = state.tick;
+                    hud_shadow_state.collision_spark_this_tick = false;
+                    hud_shadow_state.barrier_sound_this_tick = false;
+                    hud_shadow_state.hazard_sound_count = 0U;
                     (void)session->pre_step(hud_shadow_state);
                     if (hud_shadow_authoritative &&
                         hud_shadow_state.car_active) {

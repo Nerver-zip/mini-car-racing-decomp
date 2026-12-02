@@ -2,10 +2,14 @@
 
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/audio/sound_event.hpp"
+#include "mcr/audio/race_audio_controls.hpp"
 
 #include <array>
 #include <cstdint>
 #include <vector>
+#include <span>
+#include <optional>
 
 namespace mcr::simulation {
 
@@ -100,6 +104,9 @@ struct TimeTrialConfig {
     // `[+0x16d8] == 2`. Time Trial setup selects mode 1, so this stays false.
     bool lock_controls_during_countdown{false};
     std::int32_t max_health{80};
+    // Original profile tick value, distinct from the rounded HUD centiseconds.
+    // Missing means the viewer was not supplied a profile.
+    std::optional<std::int32_t> best_record_ticks;
     // QA/replay aid: retained traces whose first record is already green
     // (stage 3) do not carry the countdown phase. Starting the HUD shadow
     // session at green keeps `total_ticks` and the timer aligned with those
@@ -189,6 +196,9 @@ public:
     [[nodiscard]] std::uint8_t lamps() const noexcept { return lamps_for_stage(stage_); }
     [[nodiscard]] bool go_signal() const noexcept { return go_signal_; }  // +0x2b244
     [[nodiscard]] const TimeTrialDriverState& driver() const noexcept { return driver_; }
+    [[nodiscard]] std::span<const audio::SoundEvent> sound_events() const noexcept {
+        return {sound_events_.data(), sound_event_count_};
+    }
     // `+0xad3` (0x4084e1..0x408521): once the final lap has been started and
     // the lap tick counter exceeds +0x8b8/2 (60), FUN_00408470 zeroes the
     // driver's control values every tick; the car then coasts under physics.
@@ -206,6 +216,7 @@ private:
     void apply_damage(OriginalVehicleState& car, std::int32_t amount);
     void on_destroyed(OriginalVehicleState& car);
     void respawn(OriginalVehicleState& car);
+    void emit_sound(audio::SoundId id) noexcept;
 
     TimeTrialConfig config_;
     TimeTrialDriverState driver_{};
@@ -213,6 +224,11 @@ private:
     std::int32_t stage_{};
     bool lamp_flag_{};
     bool go_signal_{};
+    std::array<audio::SoundEvent, 4U> sound_events_{};
+    std::size_t sound_event_count_{};
+    audio::RecordSoundSchedule record_sound_;
+    std::uint32_t record_sound_rng_{}; // private approximation of shared original RNG
+    bool finish_sound_started_{};
 };
 
 } // namespace mcr::simulation

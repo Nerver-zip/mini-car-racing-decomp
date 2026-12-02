@@ -458,6 +458,15 @@ void test_airborne_landing_on_flat_plane() {
     state.contact_state = GroundContactState::airborne;
     state.airborne_flag = 1U;
 
+    // RVA 0x92d7 computes slip before the grounded-only friction gate at
+    // 0x934a. Airborne updates retain a measured lateral slip for audio.
+    auto airborne_slip = state;
+    airborne_slip.vel_x = 1.0;
+    airborne_slip.grip_state = 0U;
+    assert(step_original_vehicle(airborne_slip, {0.0F, 0.0F, 0U}, params, world));
+    assert(airborne_slip.contact_state == GroundContactState::airborne);
+    assert(airborne_slip.slip_ratio > 0.0F);
+
     bool stayed_airborne_initially = false;
     bool landed = false;
     for (int i = 0; i < 240; ++i) {
@@ -1028,10 +1037,27 @@ void test_offroad_themes_and_fatal_abyss() {
         for (int t = 0; t < 2400 && !hit; ++t) {
             assert(step_original_vehicle(wall_car, {0.0F, 1.0F, 0U}, params, wall_world));
             hit = wall_car.barrier_collided_this_tick;
+            if (!hit) assert(!wall_car.collision_spark_this_tick);
             if (!hit && wall_car.current_health != 80) { std::cerr << "t=" << t << " hp=" << wall_car.current_health << " x=" << wall_car.pos_x << " y=" << wall_car.pos_y << "\n"; std::abort(); }
         }
         assert(hit);
+        assert(wall_car.collision_spark_this_tick);
+        assert(wall_car.barrier_sound_this_tick);
+        assert(wall_car.collision_spark_cooldown >= 20 &&
+               wall_car.collision_spark_cooldown < 40);
+        assert(std::isfinite(wall_car.collision_spark_position[0]));
         assert(wall_car.current_health < 80 && wall_car.current_health >= 70);
+        auto cooldown_car = wall_car;
+        cooldown_car.pos_x = 0.05;
+        cooldown_car.vel_x = -2.0;
+        cooldown_car.vel_y = 0.0;
+        cooldown_car.speed = 2.0;
+        cooldown_car.collision_spark_cooldown = 10;
+        cooldown_car.barrier_sound_cooldown = 10;
+        assert(step_original_vehicle(cooldown_car, {0.0F, 0.0F, 0U}, params, wall_world));
+        assert(cooldown_car.barrier_collided_this_tick);
+        assert(!cooldown_car.collision_spark_this_tick);
+        assert(!cooldown_car.barrier_sound_this_tick);
     }
 
     // Course hazard records (FUN_0040fcd0 kinds 10 and 12; verified against original
@@ -1066,7 +1092,9 @@ void test_offroad_themes_and_fatal_abyss() {
             recovering = oil_car.recovery_timer > 0;
         }
         assert(recovering);
+        assert(oil_car.hazard_sound_count == 1U && oil_car.hazard_sounds_this_tick[0] == mcr::audio::SoundId::oil);
         assert(step_original_vehicle(oil_car, {0.0F, 1.0F, 0U}, params, oil_world));
+        assert(oil_car.hazard_sound_count == 0U);
         assert(oil_car.recovery_timer > 0 && oil_car.recovery_timer <= 180);
     }
 
@@ -1136,7 +1164,9 @@ void test_offroad_themes_and_fatal_abyss() {
             before = car.speed_2d;
             assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, glue_world));
             if (car.glue_active) {
+                assert(car.hazard_sound_count == 1U && car.hazard_sounds_this_tick[0] == mcr::audio::SoundId::glue);
                 assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, glue_world));
+                assert(car.hazard_sound_count == 0U);
                 dropped = car.speed_2d < before * 0.5F;
             }
         }
@@ -1158,6 +1188,7 @@ void test_offroad_themes_and_fatal_abyss() {
             spun = car.spin_active;
         }
         assert(spun && car.oil_spin_dir == -1.0F);
+        assert(car.hazard_sound_count == 1U && car.hazard_sounds_this_tick[0] == mcr::audio::SoundId::oil);
         assert(step_original_vehicle(car, {-1.0F, 1.0F, 0U}, params, spin_world));
         assert(car.ctrl_steer == -1.0F);
     }

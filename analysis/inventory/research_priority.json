@@ -1102,7 +1102,7 @@
    "score": 6
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "body_size": 389,
    "entry_rva": "0x0000eb50",
    "entry_va": "0x0040eb50",
@@ -1113,7 +1113,7 @@
    "name": "FUN_0040eb50",
    "primary_category": "game_logic",
    "reasons": [
-    "uninvestigated function with live callers",
+    "FUNCTION_MAP row is analyzed but not implemented",
     "adjacent to a verified routine",
     "1 unresolved indirect call site(s)"
    ],
@@ -1591,6 +1591,23 @@
   },
   {
    "binary_understanding": "uninvestigated",
+   "body_size": 63,
+   "entry_rva": "0x00043ef0",
+   "entry_va": "0x00443ef0",
+   "fidelity": "not_compared",
+   "function_id": "fn_00443ef0",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 11,
+   "name": "FUN_00443ef0",
+   "primary_category": "game_logic",
+   "reasons": [
+    "uninvestigated function with live callers",
+    "adjacent to a verified routine"
+   ],
+   "score": 5
+  },
+  {
+   "binary_understanding": "uninvestigated",
    "body_size": 2099,
    "entry_rva": "0x00027300",
    "entry_va": "0x00427300",
@@ -1764,36 +1781,18 @@
   },
   {
    "binary_understanding": "uninvestigated",
-   "body_size": 76,
-   "entry_rva": "0x00043fc0",
-   "entry_va": "0x00443fc0",
+   "body_size": 197,
+   "entry_rva": "0x00043d40",
+   "entry_va": "0x00443d40",
    "fidelity": "not_compared",
-   "function_id": "fn_00443fc0",
+   "function_id": "fn_00443d40",
    "implementation": "not_implemented",
    "incoming_code_refs": 6,
-   "name": "FUN_00443fc0",
+   "name": "FUN_00443d40",
    "primary_category": "game_logic",
    "reasons": [
     "uninvestigated function with live callers",
     "adjacent to a verified routine"
-   ],
-   "score": 5
-  },
-  {
-   "binary_understanding": "uninvestigated",
-   "body_size": 3608,
-   "entry_rva": "0x0004aae0",
-   "entry_va": "0x0044aae0",
-   "fidelity": "not_compared",
-   "function_id": "fn_0044aae0",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 6,
-   "name": "FUN_0044aae0",
-   "primary_category": "unclassified",
-   "reasons": [
-    "uninvestigated function with live callers",
-    "10 unresolved indirect call site(s)",
-    "large body (>=500 bytes)"
    ],
    "score": 5
   }

@@ -1,6 +1,9 @@
 #include "mcr/app/course_viewer_navigation.hpp"
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/audio/audio_clip.hpp"
+#include "mcr/audio/race_audio_controls.hpp"
+#include "mcr/platform/sdl_audio_backend.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
 #include "mcr/formats/asphalt_duell_destruction_mesh.hpp"
@@ -45,6 +48,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <span>
@@ -132,11 +136,13 @@ struct Options {
     std::vector<DriveCaptureRequest> drive_captures;
     std::int32_t projected_culling_mode{1};
     bool drive_mode{};
+    bool no_audio{};
     bool time_trial{};
     std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
     std::size_t time_trial_start_stage{0};  // QA: retained green-start replays
     int best_time_centis{};  // --best-time-centis (profile record, see HUD evidence)
     bool best_time_centis_set{};
+    std::optional<std::int32_t> best_record_ticks;
     std::optional<std::filesystem::path> profile_path;  // AsphaltDuell.ini
     bool legacy_drive_mode{};
     bool drive_diagnostics{};
@@ -243,7 +249,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--legacy-drive-live-replay PATH.mcrtrace]\n"
         << " [--time-trial] [--time-trial-laps N] [--time-trial-start-stage 0..3]"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
-        << " [--drive-capture-at TICK PATH.ppm]...\n"
+        << " [--drive-capture-at TICK PATH.ppm]... [--no-audio]\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
         << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is verified only for the A1 reference.\n"
@@ -289,6 +295,8 @@ void print_usage(std::ostream& out, const char* executable) {
             std::exit(0);
         } else if (arg == "--drive") {
             options.drive_mode = true;
+        } else if (arg == "--no-audio") {
+            options.no_audio = true;
         } else if (arg == "--time-trial") {
             options.time_trial = true;
         } else if (arg == "--time-trial-laps") {
@@ -440,11 +448,15 @@ void print_usage(std::ostream& out, const char* executable) {
             throw std::runtime_error("--drive-capture-at requires a non-empty path");
         }
     }
-    if (options.profile_path && !options.best_time_centis_set) {
+    if (options.profile_path) {
         const auto profile = read_asphalt_duell_profile(*options.profile_path);
-        if (const auto best = formats::asphalt_duell_profile_best_centis(
-                profile, options.initial_course)) {
-            options.best_time_centis = *best;
+        options.best_record_ticks = formats::asphalt_duell_profile_course_tick(
+            profile, options.initial_course);
+        if (!options.best_time_centis_set) {
+            if (const auto best = formats::asphalt_duell_profile_best_centis(
+                    profile, options.initial_course)) {
+                options.best_time_centis = *best;
+            }
         }
     }
     return options;
@@ -1739,11 +1751,13 @@ int run(const Options& options) {
     const auto destruction_assets = load_destruction_assets(options);
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
     try {
         fire_sprite_bank_data = read_resource(
             dat_file, index, 357U, 8U * 1024U * 1024U, "BM15 fire sprite");
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
+        spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
         if (!fire_sprite_bank) {
             std::cerr << "fire_sprite_bank=unavailable bank_not_found\n";
         }
@@ -1795,6 +1809,92 @@ int run(const Options& options) {
     renderer_config.height = options.height;
     renderer_config.hidden = options.capture_path.has_value();
     render::NativeRenderer renderer(renderer_config);
+    // Declare clips before the device so its callback is stopped before clip
+    // storage is released. Only the statically mapped effects are preloaded.
+    constexpr std::array<std::size_t, 10U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U};
+    // Provisional listening level: the earlier 0.02 trim was too quiet in
+    // interactive use. This is not the recovered DirectSound volume curve.
+    constexpr float provisional_mix_gain = 0.10F;
+    std::array<std::optional<audio::AudioClip>, 10U> sound_clips;
+    std::unique_ptr<platform::SdlAudioBackend> sound_backend;
+    const char* audio_env = std::getenv("MCR_AUDIO");
+    const bool audio_enabled = options.drive_mode && !options.no_audio &&
+        !(audio_env && std::string_view(audio_env) == "0");
+    if (audio_enabled) {
+        for (std::size_t i = 0; i < sound_ids.size(); ++i) {
+            try {
+                const auto bytes = read_resource(dat_file, index, sound_ids[i],
+                                                 8U * 1024U * 1024U, "race audio");
+                sound_clips[i] = audio::decode_original_pcm_u8(bytes);
+            } catch (const std::exception& error) {
+                std::cerr << "audio resource " << sound_ids[i] << ": " << error.what() << '\n';
+            }
+        }
+        sound_backend = std::make_unique<platform::SdlAudioBackend>();
+        if (!sound_backend->available())
+            std::cerr << "audio unavailable: " << SDL_GetError() << '\n';
+    }
+    std::ofstream sound_log;
+    if (const char* log_path = std::getenv("MCR_AUDIO_EVENT_LOG"); log_path && *log_path) {
+        sound_log.open(log_path);
+        if (!sound_log) std::cerr << "could not open audio event log\n";
+        else sound_log << "tick,id,resource\n";
+    }
+    const auto play_sound = [&](audio::SoundId id, std::uint64_t tick) {
+        const auto key = static_cast<std::size_t>(id);
+        if (sound_log) sound_log << tick << ',' << key << ',' << key << '\n';
+        const auto found = std::find(sound_ids.begin(), sound_ids.end(), key);
+        if (sound_backend && found != sound_ids.end()) {
+            const auto i = static_cast<std::size_t>(found - sound_ids.begin());
+            if (sound_clips[i]) {
+                audio::AudioMixer::Parameters parameters;
+                parameters.gain = provisional_mix_gain;
+                (void)sound_backend->play(*sound_clips[i], parameters);
+            }
+        }
+    };
+    audio::RaceAudioControls loop_controls;
+    std::array<int, 2U> loop_slots{-1, -1}; // engine, skid
+    std::ofstream loop_log;
+    if (const char* path = std::getenv("MCR_AUDIO_LOOP_LOG"); path && *path) {
+        loop_log.open(path);
+        if (loop_log) loop_log << "tick,engine_active,engine_hz,engine_volume,skid_active,skid_volume,slip,grounded\n";
+        else std::cerr << "could not open audio loop log\n";
+    }
+    const auto update_audio_loops = [&](const simulation::OriginalVehicleState& state,
+                                        float nominal_speed) {
+        const auto attrs = simulation::original_vehicle_attributes(vehicle.model);
+        const int base = attrs ? static_cast<int>(attrs->engine_pitch_parameter * 441.0F) : 30870;
+        const auto output = loop_controls.step({state.vel_x, state.vel_y,
+            state.ctrl_throttle_target, nominal_speed, state.slip_ratio,
+            base, state.car_active,
+            state.contact_state != simulation::GroundContactState::airborne,
+            state.booster_timer > 0});
+        if (loop_log) loop_log << (state.tick ? state.tick - 1U : 0U) << ','
+            << output.engine_active << ',' << output.engine_frequency << ','
+            << static_cast<unsigned>(output.engine_volume) << ',' << output.skid_active << ','
+            << static_cast<unsigned>(output.skid_volume) << ',' << state.slip_ratio << ','
+            << (state.contact_state != simulation::GroundContactState::airborne) << '\n';
+        if (!sound_backend || !sound_backend->available()) return;
+        const std::array<bool, 2U> active{output.engine_active, output.skid_active};
+        const std::array<float, 2U> gain{
+            provisional_mix_gain * output.engine_volume / 255.0F,
+            provisional_mix_gain * output.skid_volume / 255.0F};
+        const std::array<float, 2U> pitch{output.engine_frequency / 22050.0F, 1.0F};
+        const std::array<std::size_t, 2U> clip_indices{5U, 4U};
+        for (std::size_t i = 0; i < loop_slots.size(); ++i) {
+            if (!active[i]) {
+                if (loop_slots[i] >= 0) sound_backend->stop(loop_slots[i]);
+                loop_slots[i] = -1;
+                continue;
+            }
+            audio::AudioMixer::Parameters p;
+            p.gain = gain[i]; p.pitch = pitch[i]; p.priority = 1; p.loop = true;
+            if (loop_slots[i] >= 0 && !sound_backend->update(loop_slots[i], p)) loop_slots[i] = -1;
+            if (loop_slots[i] < 0 && sound_clips[clip_indices[i]])
+                loop_slots[i] = sound_backend->play(*sound_clips[clip_indices[i]], p);
+        }
+    };
     renderer.set_race_smoke_noise_table(smoke_noise_table);
     const bool drive_profile_enabled = (options.drive_mode || options.legacy_drive_mode) &&
         (options.drive_diagnostics || options.drive_diagnostic_trace_path.has_value());
@@ -1986,6 +2086,20 @@ int run(const Options& options) {
                   << " framing_parity=unverified\n";
         std::vector<std::uint16_t> composited_raster_pixels;
         std::vector<std::uint16_t> full_frame_pixels;
+        struct CollisionSpark {
+            std::array<float, 3U> position;
+            std::uint64_t tick;
+        };
+        std::vector<CollisionSpark> collision_sparks;
+        const auto update_collision_sparks = [&](const simulation::OriginalVehicleState& state) {
+            std::erase_if(collision_sparks, [&](const auto& spark) {
+                return state.tick < spark.tick || state.tick - spark.tick >= 59U;
+            });
+            if (state.collision_spark_this_tick) {
+                if (collision_sparks.size() >= 140U) collision_sparks.erase(collision_sparks.begin());
+                collision_sparks.push_back({state.collision_spark_position, state.tick});
+            }
+        };
         render::NativeSkidRasterPool native_skid_raster_pool;
         // FUN_00407ce0 clears the four per-wheel phase bytes before race updates.
         std::array<std::uint8_t, 4U> skid_pattern_states{};
@@ -2268,6 +2382,7 @@ int run(const Options& options) {
             simulation::step_original_vehicle(
                 orig_state, orig_in, orig_params, collision_world,
                 &skid_marks, &drift_smoke, true);
+            update_collision_sparks(orig_state);
             skid_marks.step_lifetimes(1);
             ingest_skid_emissions(orig_state, skid_marks, true);
         };
@@ -2275,6 +2390,7 @@ int run(const Options& options) {
             orig_state = make_course_initial_state();
             skid_marks.clear();
             drift_smoke.clear();
+            collision_sparks.clear();
             hud_arrow_previous_view_flag = false;
             hud_arrow_alpha = -1;
             hud_arrow_cached_pose = {};
@@ -2312,7 +2428,7 @@ int run(const Options& options) {
                 course.camera = *next_camera;
                 scene.background_raster_camera = course.camera;
             }
-            if (!native_skid_raster_pool.records().empty() ||
+            if (!collision_sparks.empty() || !native_skid_raster_pool.records().empty() ||
                 hud_lamps != 0U ||
                 hud_active || hud_explosion_age >= 0) {
                 composited_raster_pixels = course.raster.pixels;
@@ -3346,6 +3462,44 @@ int run(const Options& options) {
                         }
                     }
                 }
+                // Collision billboard: original resource and frame cadence;
+                // depth ordering and shared-RNG cooldown remain approximations.
+                if (spark_sprite_bank) {
+                    for (const auto& spark : collision_sparks) {
+                        if (active_state.tick < spark.tick) continue;
+                        const auto age = active_state.tick - spark.tick;
+                        const auto frame_index = age < 5U ? 0U : 1U + (age - 5U) / 6U;
+                        if (frame_index >= spark_sprite_bank->frames.size()) continue;
+                        const auto projected = render::project_original_race_world_point(
+                            {spark.position[0], spark.position[1], spark.position[2]},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!projected) continue;
+                        const auto& frame = spark_sprite_bank->frames[frame_index];
+                        const int left = (*projected)[0] - course.camera[0] + frame.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + frame.y_offset;
+                        for (int y = 0; y < frame.height; ++y) {
+                            const int py = top + y;
+                            if (py < 0 || py >= static_cast<int>(course.raster.height)) continue;
+                            for (int x = 0; x < frame.width; ++x) {
+                                const int px = left + x;
+                                if (px < 0 || px >= static_cast<int>(course.raster.width)) continue;
+                                const auto pixel = static_cast<std::size_t>(y) * frame.width + x;
+                                const auto packed = std::to_integer<unsigned>(frame.alpha_nibbles[pixel / 2U]);
+                                const unsigned alpha = (pixel & 1U) ? packed & 15U : packed >> 4U;
+                                if (!alpha) continue;
+                                const auto index = std::to_integer<std::size_t>(frame.color_indices[pixel]);
+                                if (index >= spark_sprite_bank->palette.size()) continue;
+                                const auto src = spark_sprite_bank->palette[index];
+                                auto& dst = composited_raster_pixels[static_cast<std::size_t>(py) * course.raster.width + px];
+                                if (alpha >= 8U) { dst = src; continue; }
+                                const unsigned inv = 8U - alpha;
+                                dst = static_cast<std::uint16_t>(((((src >> 11U) & 31U) * alpha + ((dst >> 11U) & 31U) * inv) >> 3U) << 11U |
+                                    (((((src >> 5U) & 63U) * alpha + ((dst >> 5U) & 63U) * inv) >> 3U) << 5U) |
+                                    (((src & 31U) * alpha + (dst & 31U) * inv) >> 3U));
+                            }
+                        }
+                    }
+                }
                 // Full 640x480 presentation: the original renders the race
                 // scene into the top 640x460 viewport and the HUD (including
                 // the 20-px bottom status strip) into the 640x480 surface.
@@ -3871,14 +4025,28 @@ int run(const Options& options) {
             };
             auto original_context = make_original_context();
             app::NativeOriginalDriveLoopCallbacks original_callbacks;
+            original_callbacks.on_reset = [&] {
+                loop_controls.reset();
+                loop_slots = {-1, -1};
+                if (sound_backend) sound_backend->clear();
+                collision_sparks.clear();
+            };
             original_callbacks.on_step =
                 [&](const simulation::OriginalVehicleState& state,
                     simulation::SkidMarkPool& marks) {
                     last_stepped_state = state;
+                    update_collision_sparks(state);
+                    update_audio_loops(state, orig_params.nominal_speed);
+                    if (state.barrier_sound_this_tick)
+                        play_sound(audio::SoundId::barrier, state.tick ? state.tick - 1U : 0U);
+                    for (std::size_t i = 0; i < state.hazard_sound_count; ++i)
+                        play_sound(state.hazard_sounds_this_tick[i], state.tick ? state.tick - 1U : 0U);
                     ingest_skid_emissions(state, marks, true);
                 };
             original_callbacks.on_session =
                 [&](const simulation::TimeTrialSession& session) {
+                    for (const auto& event : session.sound_events())
+                        play_sound(event.id, event.tick);
                     hud_lamps = session.lamps();
                     hud_active = true;
                     hud_explosion_age = session.driver().explosion_age;
@@ -4109,6 +4277,7 @@ int run(const Options& options) {
                 // at green so total_ticks/running time align with the trace.
                 drive_options.time_trial->start_stage =
                     static_cast<std::int32_t>(options.time_trial_start_stage);
+                drive_options.time_trial->best_record_ticks = options.best_record_ticks;
             }
             drive_result = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),

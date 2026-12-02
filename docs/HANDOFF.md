@@ -11,7 +11,27 @@ tags:
 
 # Project handoff
 
-Last updated **2026-11-23**.
+**MCR-11.2 in progress:** the course-0 barrier spark has a first default
+viewer implementation using the captured ten-frame BM15 animation in DAT
+resource 357. Its contact gate and position are reconstructed, but its private
+cooldown RNG and background-raster draw order are approximations (D-13).
+The bounded impact comparison is documented; broader draw order and the
+race-audio subsystem remain open; see
+[collision spark evidence](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md)
+and root `GOAL.md` for the full scope.
+
+Audio work has established the 22,050 Hz mono 8-bit secondary buffer and the
+event-to-DAT-key dataflow. An isolated course-0 queue trace observes countdown
+and barrier events; it does not prove original audible playback. The viewer
+now uses the PCM decoder, deterministic mixer and SDL3 backend for countdown,
+green, barrier, destruction, oil and glue events and engine/skid loops. The
+course-3 engine and skid queue controls match across 1,134 captured ticks,
+and the course-23 glue and oil events match at ticks 378 and 155 respectively.
+Original audible playback,
+mixing and broader event timing remain under investigation. See
+[race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).
+
+Last updated **2026-11-25**.
 
 **Milestone state:** MCR-10 is **merged** (PR #13). MCR-11 is delivered in
 **Draft PR #16** (`mcr-11-executable-inventory`); its executable inventory,
