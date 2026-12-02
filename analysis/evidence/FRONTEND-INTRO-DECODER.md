@@ -130,6 +130,18 @@ that did not skip are consistent with input not reaching Wine (**inferred**).
 
 Profiles were restored byte for byte after each run.
 
+**Reactivation attempt (2026-12-02):** In isolated Wine run
+`20261202T150400Z-3781996`, X11 focus was moved from the virtual-desktop
+window to the root for three seconds and back. Screenshots before, during and
+after show the intro continuing. This does not establish whether the game
+received `WM_ACTIVATEAPP`: X11 focus belonged to the enclosing Wine desktop.
+Two Win32 focus-probe attempts in run `20261202T150837Z-3787668` reported no
+foreground window; a further probe in `20261202T151245Z-3794381` could not
+see a game window in its own Wine desktop. Those attempts cannot confirm or
+refute the static finding. The input driver and helper were exploratory; their
+outputs remain in ignored local storage. The dedicated prefix profile was
+restored and its SHA-256 matched before and after each run.
+
 ### Native
 
 `include/mcr/app/intro_playback.hpp` holds the portable pacing and skip rules
