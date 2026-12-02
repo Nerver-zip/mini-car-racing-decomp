@@ -10639,6 +10639,33 @@
     ]
    },
    "notes": "full list, no selected driver; action stays on Drivers"
+  },
+  {
+   "id": "keypad_bindings",
+   "screen": "driver_configuration",
+   "original": {
+    "path": "analysis/raw/runtime-traces/mcr03/followup/20261202T170230Z-3945695/keypad-bindings.png",
+    "sha256": "c1c5c2c94422c0092d81d2a089ea2aefa8654c1c8433f4a00558ad4d0efa5173",
+    "crop": [
+     0,
+     0,
+     640,
+     480
+    ]
+   },
+   "native": {
+    "scenario": "frontend-parity-keypad-bindings",
+    "capture": "bindings"
+   },
+   "regions": {
+    "binding_panel": [
+     5,
+     70,
+     170,
+     370
+    ]
+   },
+   "notes": "same synthetic digit and keypad DirectInput bindings in original and native"
   }
  ]
 }

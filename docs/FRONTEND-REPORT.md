@@ -95,7 +95,7 @@ as required.
 
 | Dimension | Covered | Denominator |
 | --- | --- | --- |
-| Reference checkpoints compared | 308 | 310 |
+| Reference checkpoints compared | 309 | 311 |
 | Dialog templates composed and matched | 26 | 33 (3 on opaque controls only, 4 not built) |
 | Behaviour edges observed in the original | 412 | 501 (14 static, 14 inferred, 61 unobserved) |
 | Behaviour edges run by a unit test or scripted replay | 357 | 501 |
@@ -169,8 +169,8 @@ stay in scope. Edge classification is by screen and guard name.
 | Edges with unit test or script | 327/385 | 30/116 | 357/501 |
 | Known missing transitions | 0 | 19 (M19 German by owner decision) | 19 |
 
-Reference checkpoints (308 of 310) were not split; 300 were compared before
-the full-driver correction, and eight after it.
+Reference checkpoints (309 of 311) were not split; 300 were compared before
+the full-driver correction, eight after it, and one keypad-binding frame later.
 
 ## Verdict on goal section 13
 

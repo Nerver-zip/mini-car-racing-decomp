@@ -1,0 +1,100 @@
+{
+  "name": "frontend-parity-keypad-bindings",
+  "reference_language": "english",
+  "initial_profile": "one synthetic driver with digit and keypad bindings",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "driver_configuration",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "profile": "profile.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Alpha",
+        255
+      ]
+    ],
+    "players": [
+      0,
+      -1,
+      -1,
+      -1
+    ],
+    "bindings": [
+      [
+        0,
+        0,
+        2
+      ],
+      [
+        0,
+        1,
+        3
+      ],
+      [
+        0,
+        2,
+        11
+      ],
+      [
+        0,
+        3,
+        71
+      ],
+      [
+        0,
+        4,
+        72
+      ],
+      [
+        0,
+        5,
+        73
+      ],
+      [
+        0,
+        6,
+        74
+      ],
+      [
+        0,
+        7,
+        78
+      ],
+      [
+        0,
+        8,
+        83
+      ]
+    ]
+  },
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 197,
+      "expect": "drivers",
+      "capture": "drivers"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 123,
+      "expect": "drivers",
+      "capture": "selected"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 345,
+      "expect": "driver_configuration",
+      "capture": "bindings"
+    }
+  ]
+}

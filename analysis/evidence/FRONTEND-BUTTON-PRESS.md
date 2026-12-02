@@ -95,6 +95,15 @@ captions (nine defaults and some letters) agree. Digit, keypad and other
 captions are static only; F1..F12 have no entry in that routine and their
 on-screen caption was not observed.
 
+**Runtime follow-up (2026-12-02):** the original was run with one synthetic
+driver and nine DirectInput bindings: digits 1, 2, 0 and keypad 7, 8, 9,
+subtract, add, decimal (codes 2, 3, 11, 71, 72, 73, 74, 78, 83).
+`20261202T170230Z-3945695/keypad-bindings.png` and the certified native
+`frontend-parity-keypad-bindings` frame differ at 169 RGB565 pixels, all
+within the pointer box (81..100, 346..366); the captions match. Wine exited
+with status 1 after the scripted forced quit. Profile and registry were
+restored and hash-checked. Other digit and keypad bindings remain static only.
+
 Native: `frontend-selector-press` reproduces the ten sound requests of the
 same inputs (after the menu's arrival 193) and its arrow-pressed and
 `Yes`-pressed captures differ from the originals over those buttons only in
