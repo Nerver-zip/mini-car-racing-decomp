@@ -593,21 +593,21 @@ future priorities, not blockers. See
 
 ## M2 — Native vertical slice (weeks)
 
-- [ ] Establish an isolated Asphalt Duell runtime reference for graphics,
-      timing and controls. The original MCR-03 bounded Wine replay, with `Y:`
-      registered as a CD-ROM, opened and read `datfile.dat` but did not capture
-      the introduction. The later PR #5 headless replay used isolated Xvfb,
-      initialized DirectDraw at 640×480×16, read `datfile.dat`, and captured
-      the introductory trailer from the virtual display; see
-      [the runtime evidence](../analysis/evidence/MCR-03-HEADLESS-WINE.md).
-      A controlled follow-up sent one Return at 15 seconds and captured the
-      driver setup panel/dialog at 20 seconds. The maintainer identifies this
-      post-trailer destination as the main menu. A later bounded input sequence
-      reached track selection and captured the Kleinwagen at a race start in
-      `analysis/raw/runtime-traces/mcr03/followup/20261102T063859Z-1002774/`.
-      The race-start screenshot does not read live renderer or visibility
-      state; controls, audio, timing, and full graphical compatibility remain
-      unverified, so behavioral fidelity is not yet established.
+- [ ] Reconstruct the canonical intro and complete frontend, then connect it
+      to the native race lifecycle. A hash-pinned isolated run selects English
+      in the `StartUp.exe` combo and launches with `/s:0`. Native startup now
+      decodes and plays English DAT entry 358 with its paired PCM, supports
+      key/mouse skip and natural Main transition, and passes full-entry frame
+      decoding plus private-Xvfb skip/natural-end checks. The native English
+      UI implements the mapped menu routes and same-process Time Trial
+      pause/cancel/re-entry. The [UML route map](FRONTEND-STATE-GRAPH.md)
+      records observed routes and unresolved original controls. Profile
+      persistence, Championship race execution, original pixel/audio parity,
+      complete original route exploration, Time Trial post-finish UI/return,
+      and original audiovisual timing remain open. A native route pass does
+      not establish original/native behavioral or audiovisual parity; see the
+      [investigation evidence](../analysis/evidence/FRONTEND-INVESTIGATION.md)
+      and [intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
 - [x] Add SDL3 window, event, keyboard, and mouse handling for the MCR-05
       vehicle viewer. Game timing and audio services remain open.
 - [x] Select OpenGL 3.3 Core for the MCR-05 viewer in ADR-0002; full native

@@ -1,6 +1,6 @@
 ---
 title: "Evidence Directory Guide"
-summary: "Explains how evidence notes are written from TEMPLATE.md and lists the MCR-01 to MCR-07 evidence records. Global navigation lives in docs/INDEX.md."
+summary: "Explains how evidence notes are written from TEMPLATE.md and indexes MCR-01 to MCR-07 and current frontend evidence. Global navigation lives in docs/INDEX.md."
 category: directory-guide
 status: current
 tags:
@@ -41,7 +41,44 @@ ownership and status, is [docs/INDEX.md](../../docs/INDEX.md).
   [selector candidate inventory](MCR-07-TRACK-INVENTORY.md)
 - [Archive reader baseline](DATFILE-READER.md)
 
+## Current frontend evidence
+
+- [Frontend investigation](FRONTEND-INVESTIGATION.md): English reference
+  observations, native frontend route smoke, profile effects, audio leads, and
+  outstanding criteria.
+- [Frontend Time Trial finish](FRONTEND-TIME-TRIAL-FINISH.md): post-finish
+  run-out, race-again box, records and dialog composition.
+- [Frontend network screens](FRONTEND-NETWORK.md): native DirectPlay sandbox
+  option, session list, lobby and network panels.
+- [Driver emblem and car paint](FRONTEND-EMBLEM.md): click cycle, record byte
+  `0x7d`, selector and race paint.
+- [Car graphics and shadow](FRONTEND-CAR-GRAPHICS.md): the two Options
+  settings, their Time Trial overrides and the 2x2 comparison.
+- [Time Trial ghost car](FRONTEND-GHOST.md): recording, session-only
+  lifetime, playback and half-transparent drawing.
+- [Frontend multiplayer routes](FRONTEND-MULTIPLAYER-ROUTES.md): multiplayer
+  entry, split screen, Versus and Fun-mode options, and unreached network
+  dialogs.
+- [Frontend garage routes](FRONTEND-GARAGE-ROUTES.md): garage for all eight
+  cars, item prices and upgrade rules, selector previews, game-menu routes and
+  exit-box outcomes.
+- [Frontend animation](FRONTEND-ANIMATION.md): garage item counters, pointer
+  cycle, panel slide-in and sequence comparisons.
+- [Frontend post-race screens](FRONTEND-POSTRACE.md): results, rating, not
+  qualified, new league, Load Championship, garage hover text and four-player
+  emblems.
+- [Saved championship](FRONTEND-LOAD-CHAMPIONSHIP.md): save writer and
+  reader, layout, Load Championship and the lost-save box.
+- [Frontend audio](FRONTEND-AUDIO.md): background-music question, pause and
+  finish box sounds, static call sites and private null-sink captures.
+- [Frontend keyboard](FRONTEND-KEYBOARD.md): focus order, Enter and Escape,
+  initial focus, combo lists, name field and key sounds.
+- [Frontend preview timing](FRONTEND-PREVIEW-TIMING.md): vehicle rotation,
+  course sweep and Random button, with implementation formulas.
+- [Frontend intro decoder](FRONTEND-INTRO-DECODER.md): static original MSD0
+  call/dataflow evidence, bounded native video/audio playback, full-entry
+  decode validation, and unresolved original/native pixel parity.
+
 Current project state and the MCR-06 milestone record are in
 [HANDOFF.md](../../docs/HANDOFF.md) and
 [MCR-06-HANDOFF.md](../../docs/MCR-06-HANDOFF.md).
-

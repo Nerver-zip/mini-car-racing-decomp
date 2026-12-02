@@ -1,0 +1,35 @@
+{
+  "name": "frontend-postrace-rating",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "diagnostic route only; table transcribed from the original capture of FRONTEND-POSTRACE.md run 1; Ok leads to not qualified and then the main menu",
+  "expected_final_state": "main_menu",
+  "expected_sound_events": "not asserted",
+  "env": {
+    "MCR_FRONTEND_POST_RACE": "screen=overall_rating;race=10;qualifying=4;outcome=not_qualified;rows=Miles Behind,0,0,0,0,0,7500,3|Apache Indy,0,0,0,0,0,5700,5|Brooklyn Joe,0,0,0,0,0,4000,1|Rico Scholetti,0,0,0,0,0,3400,7|Lisa Ford,0,0,0,0,0,2700,2|Square Bloxx,0,0,0,0,0,1400,4|John McFlame,0,0,0,0,0,1300,6|Player,0,0,0,0,0,0,8"
+  },
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "overall_rating",
+      "capture": "rating"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 388,
+      "expect": "not_qualified",
+      "capture": "not_qualified"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 451,
+      "expect": "main_menu",
+      "capture": "menu"
+    }
+  ]
+}

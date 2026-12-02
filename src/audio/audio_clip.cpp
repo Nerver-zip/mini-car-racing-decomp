@@ -26,6 +26,21 @@ AudioClip decode_original_pcm_u8(std::span<const std::byte> data) {
     return clip;
 }
 
+std::optional<AudioClip> decode_pcm_s16le(std::span<const std::byte> data,
+                                          std::uint32_t sample_rate,
+                                          std::uint16_t channels) {
+    if (sample_rate == 0 || (channels != 1 && channels != 2) ||
+        data.size() % (static_cast<std::size_t>(channels) * 2U) != 0) return std::nullopt;
+    AudioClip clip{sample_rate, channels, {}};
+    clip.samples.reserve(data.size() / 2U);
+    for (std::size_t p = 0; p < data.size(); p += 2U) {
+        const auto raw = u16(data, p);
+        const auto sample = raw < 0x8000U ? static_cast<int>(raw) : static_cast<int>(raw) - 65536;
+        clip.samples.push_back(sample / 32768.0F);
+    }
+    return clip;
+}
+
 std::optional<AudioClip> decode_pcm_wave(std::span<const std::byte> data) {
     if (data.size() < 12U || !tag(data, 0, "RIFF") || !tag(data, 8, "WAVE")) return std::nullopt;
     const auto declared = static_cast<std::size_t>(u32(data, 4));
@@ -56,16 +71,11 @@ std::optional<AudioClip> decode_pcm_wave(std::span<const std::byte> data) {
         alignment != channels * (bits / 8U) ||
         static_cast<std::uint64_t>(rate) * alignment != byte_rate ||
         pcm.size() % alignment != 0U) return std::nullopt;
+    if (bits == 16U) return decode_pcm_s16le(pcm, rate, channels);
     AudioClip clip{rate, channels, {}};
     clip.samples.reserve(pcm.size() / (bits / 8U));
     if (bits == 8U) {
         for (auto v : pcm) clip.samples.push_back((static_cast<int>(std::to_integer<unsigned>(v)) - 128) / 128.0F);
-    } else {
-        for (std::size_t p = 0; p < pcm.size(); p += 2U) {
-            const auto raw = u16(pcm, p);
-            const auto sample = raw < 0x8000U ? static_cast<int>(raw) : static_cast<int>(raw) - 65536;
-            clip.samples.push_back(sample / 32768.0F);
-        }
     }
     return clip;
 }

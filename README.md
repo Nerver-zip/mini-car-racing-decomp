@@ -1,6 +1,6 @@
 # Mini Car Racing — decompilation & native Linux port
 
-> **Research scaffold — not a playable game yet.** This is an independent,
+> **Research reconstruction — not a complete playable game.** This is an independent,
 > evidence-driven reconstruction of **Asphalt Duell**, the project's canonical
 > reference game. Compatibility with the eGames **Mini Car Racing** edition is
 > outside the initial scope; equivalence between editions is unverified.
@@ -27,7 +27,8 @@ its executable, textures, sounds, or other proprietary assets.
 | MCR-05 native vehicle viewer | Complete; SDL3/OpenGL viewer renders the 104-resource catalog |
 | MCR-06 vehicle appearance reconstruction | Complete; indexed body textures, supported wheel assembly, and reproducible 104-resource pipeline; full original-image comparison remains open |
 | MCR-07 course environment reconstruction | In progress; partial course-0 tile background is connected to the native viewer; full race scene, selectable-track inventory, and per-track comparisons remain open |
-| Native game window/input/audio | Vehicle-viewer window and controls exist; game timing/audio/gameplay are not implemented |
+| Frontend route model | English native frontend, intro, mapped menus and same-process Time Trial entry/cancel/re-entry are implemented; profile persistence and Championship race execution remain open |
+| Native game window/input/audio | SDL3 frontend plays the English intro and menu SFX; a native Time Trial race window is integrated in the same process |
 | Gameplay-compatible vertical slice | Not started |
 | Full campaign and mod tooling | Not started |
 
@@ -46,10 +47,13 @@ ctest --preset dev
 ./build/dev/mcr_vehicle_viewer --dat extracted/asphalt-duell/datfile.dat
 ```
 
-The CLI still only identifies the reconstruction project. The viewer is a
-separate native Linux application; it does not run the original executable.
-See the [MCR-05 viewer guide](docs/MCR-05-NATIVE-VEHICLE-VIEWER.md) for
-controls, material caveats, and the complete catalog-validation command.
+`mini-car-racing` starts the English intro and native frontend, then supports
+the mapped menus and an in-process Time Trial route using the ignored local
+DAT and system font. It is not a complete recreation of Asphalt Duell; the
+Championship race backend and original/native pixel and audio parity remain
+open. The vehicle catalog viewer is a separate diagnostic application. See
+the [project handoff](docs/HANDOFF.md), [frontend route map](docs/FRONTEND-STATE-GRAPH.md),
+and [MCR-05 viewer guide](docs/MCR-05-NATIVE-VEHICLE-VIEWER.md).
 
 To test the graphics-free build independently:
 
@@ -100,8 +104,9 @@ the [artifact inventory](analysis/evidence/ASPHALT-DUELL-ARTIFACTS.md),
 [reader evidence](analysis/evidence/DATFILE-READER.md),
 [format specification](formats/DATFILE.md), and
 [platform map](analysis/evidence/STARTUP-AND-PLATFORM.md). The original
-executable has only been run through the isolated Wine workflow; this
-repository does not claim a playable port.
+executable has only been run through the isolated Wine workflow; the native
+frontend and Time Trial slice are not evidence of full original gameplay
+compatibility.
 
 Analysis JSON reports contain derived metadata such as filenames, hashes,
 resource extents, and bounded sample statistics; they do not contain the

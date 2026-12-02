@@ -34,6 +34,15 @@ int main() {
     assert(clip.sample_rate == 22050 && clip.channels == 1);
     assert(clip.samples[0] == -1.0F && clip.samples[1] == 0.0F &&
            clip.samples[2] == 127.0F / 128.0F);
+    const std::array raw_stereo{std::byte{0x00}, std::byte{0x80},
+                                std::byte{0xff}, std::byte{0x7f}};
+    const auto stereo = decode_pcm_s16le(raw_stereo, 22050, 2);
+    assert(stereo && stereo->sample_rate == 22050 && stereo->channels == 2 &&
+           stereo->samples.size() == 2 && stereo->samples[0] == -1.0F &&
+           stereo->samples[1] == 32767.0F / 32768.0F);
+    assert(!decode_pcm_s16le(std::span(raw_stereo).first(3), 22050, 2));
+    assert(!decode_pcm_s16le(raw_stereo, 0, 2));
+    assert(!decode_pcm_s16le(raw_stereo, 22050, 3));
     // PCM stereo 16-bit, including an odd-sized ancillary chunk and pad.
     const unsigned char bytes[] = {
         'R','I','F','F', 48,0,0,0, 'W','A','V','E',

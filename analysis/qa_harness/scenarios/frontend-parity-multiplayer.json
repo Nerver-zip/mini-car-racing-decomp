@@ -1,0 +1,48 @@
+{
+  "name": "frontend-parity-multiplayer",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 154,
+      "expect": "multiplayer_entry",
+      "capture": "multiplayer"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 400,
+      "expect": "split_screen",
+      "capture": "split_screen",
+      "note": "native control position differs from the original input (original Ok 80,398)"
+    },
+    {
+      "action": "click",
+      "x": 100,
+      "y": 411,
+      "expect": "split_screen",
+      "capture": "nav_split_screen_1",
+      "note": "native requires clicking the Championship row the original shows preselected"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "championship_options",
+      "capture": "multiplayer_championship_options",
+      "note": "native control position differs from the original input (original Ok 440,448)"
+    }
+  ],
+  "expected_final_state": "championship_options",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session"
+}

@@ -46,6 +46,12 @@ The disc's `Autorun.inf` names `StartUp.exe`. The launcher imports
 value or builds an `AsphaltDuell.exe` fallback and passes the result to
 `CreateProcessA`. This confirms the separate launcher/game roles statically.
 
+The language choice is the launcher's: its strings offer `English` and
+`Deutsch` and the arguments ` /s:0` and ` /s:1` (**static**). The game reads the
+digit at `0x44ff96..0x44ffce`, stores `0` or `1` in profile byte `+0x9` and
+applies that language bank; without the argument the stored byte is used
+(**static**). Only the English launch was observed.
+
 `FUN_00450040` requests a 640x480 display setup via `FUN_00440fd0`, configures
 an RGB mask converter, then reads archive resource 139 and sends it to
 `FUN_0043f2b0`. It then loops through functions including `FUN_00418c10`,

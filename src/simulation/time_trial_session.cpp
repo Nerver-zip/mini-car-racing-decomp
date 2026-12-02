@@ -82,6 +82,7 @@ void TimeTrialSession::post_step(OriginalVehicleState& car) {
     if (driver_.laps_started < config_.laps) ++driver_.total_ticks;
     if (car.car_active) test_checkpoint_crossings();
     update_countdown(car);        // FUN_00420fb0 (0x420b97)
+    if (finished() && post_finish_ticks_ < kPostFinishTicks) ++post_finish_ticks_;
     if (!finish_sound_started_ && finished()) {
         finish_sound_started_ = true;
         if (record_sound_.finish(config_.best_record_ticks.value_or(-1),

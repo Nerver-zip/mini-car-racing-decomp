@@ -1,0 +1,104 @@
+{
+  "name": "frontend-profile-empty-pilot",
+  "reference_language": "english",
+  "initial_profile": "synthetic: drivers alpha and bravo, pilot bravo (index 1)",
+  "description": "FE-02: delete the driver before the pilot, which leaves the stored pilot index on an empty record in the native-written file; then the picker keeps the empty highlight and Ok does nothing",
+  "profile": "AsphaltDuell.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "alpha",
+        0
+      ],
+      [
+        "bravo",
+        1
+      ]
+    ],
+    "players": [
+      1
+    ]
+  },
+  "startup": "skip intro with Escape",
+  "expected_final_state": "driver_picker",
+  "expected_sound_events": "not asserted",
+  "expected_drivers": [
+    "bravo"
+  ],
+  "expected_players": {
+    "players": [
+      1,
+      -1,
+      -1,
+      -1
+    ],
+    "emblems": [
+      1
+    ]
+  },
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 198,
+      "expect": "drivers",
+      "capture": "drivers"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 123,
+      "expect": "drivers",
+      "capture": "select_alpha"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 376,
+      "expect": "driver_delete_confirmation",
+      "capture": "delete_alpha"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "drivers",
+      "capture": "deleted"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 415,
+      "expect": "main_menu",
+      "capture": "back"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "picker"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "driver_picker",
+      "capture": "picker_ok"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 184,
+      "expect": "driver_picker",
+      "capture": "picker_row3"
+    }
+  ]
+}

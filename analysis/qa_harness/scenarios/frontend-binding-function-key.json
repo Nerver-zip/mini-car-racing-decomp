@@ -1,0 +1,20 @@
+{
+  "name": "frontend-binding-function-key",
+  "reference_language": "english",
+  "initial_profile": "synthetic: one driver bravo",
+  "description": "FE-02: a function key pressed during a binding capture is ignored and the next key binds",
+  "profile": "AsphaltDuell.ini",
+  "seed_profile": {"drivers": [["bravo", 0]], "players": [0]},
+  "startup": "skip intro with Escape",
+  "expected_final_state": "driver_configuration",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "click", "x": 80, "y": 198, "expect": "drivers", "capture": "drivers"},
+    {"action": "click", "x": 80, "y": 345, "expect": "driver_configuration", "capture": "controls"},
+    {"action": "click", "x": 186, "y": 135, "expect": "driver_configuration", "capture": "capture_throttle"},
+    {"action": "key", "key": "F5", "expect": "driver_configuration", "capture": "after_f5"},
+    {"action": "key", "key": "a", "expect": "driver_configuration", "capture": "after_a"}
+  ]
+}

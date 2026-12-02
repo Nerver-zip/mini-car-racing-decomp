@@ -49,11 +49,18 @@ PY
 case "${1:-}" in
   smoke)
     check_x11
-    timeout --signal=TERM --kill-after=2s 15s wine cmd /c 'echo %DISPLAY%' >"$MCR03_RUN_DIR/wine-display.log" 2>&1
+    wine_limit=15
+    if [[ ! -f "${WINEPREFIX:?}/system.reg" ]]; then
+      # Create a new prefix first; its start-up noise would hide the check below.
+      WINEDLLOVERRIDES='mscoree,mshtml=' timeout --signal=TERM --kill-after=2s 90s wine cmd /c exit >"$MCR03_RUN_DIR/prefix-create.log" 2>&1 || true
+      wine_limit=60
+    fi
+    timeout --signal=TERM --kill-after=2s "${wine_limit}s" wine cmd /c 'echo %DISPLAY%' >"$MCR03_RUN_DIR/wine-display.log" 2>&1
     rg -F -q "$DISPLAY" "$MCR03_RUN_DIR/wine-display.log"
     printf 'private Xvfb %s: 1024x768x24, Xauthority enforced, Wine DISPLAY confirmed\n' "$DISPLAY"
     ;;
-  game)
+  game|launcher)
+    entrypoint="$1"
     seconds="${2:?}"
     capture="${3:?}"
     delay="${4:?}"
@@ -76,11 +83,19 @@ case "${1:-}" in
     trace_logger=$!
     exec {wine_fd}> >(bounded_log "$MCR03_RUN_DIR/wine.log")
     wine_logger=$!
+    if [[ "$entrypoint" == launcher ]]; then
+      game_path='Y:\StartUp.exe'
+      language_args=()
+    else
+      game_path='Y:\AsphaltDuell.exe'
+      language_args=()
+      [[ -z "${MCR03_LANGUAGE_ARG:-}" ]] || language_args+=("$MCR03_LANGUAGE_ARG")
+    fi
     timeout --verbose --signal=TERM --kill-after=3s "$seconds" \
       strace -f -tt -yy -s "$trace_string_limit" \
       -e "trace=$trace_filter" "${trace_path_args[@]}" \
       -o "/proc/self/fd/$trace_fd" \
-      env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 'Y:\AsphaltDuell.exe' >&"$wine_fd" 2>&1 &
+      env WINEDEBUG=+file,+process,+ddraw wine explorer /desktop=mcr03,640x480 "$game_path" "${language_args[@]}" >&"$wine_fd" 2>&1 &
     game_pid=$!
     python3 -c 'import time; print(time.monotonic_ns())' \
       >"$MCR03_RUN_DIR/action-clock-start-monotonic-ns"
@@ -144,6 +159,16 @@ case "${1:-}" in
           python3 "$(dirname "$0")/mcr03-x11-key.py" \
             "$key_name" 320 240 --hold-ms "$hold_ms"
         ) >"$MCR03_RUN_DIR/key-input-$click_index.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == win32-hold:* ]]; then
+        IFS=: read -r _ hold_after key_name key_hold_ms <<<"$action"
+        sendinput_helper="$(dirname "$0")/../raw/mcr03-win32-sendinput.exe.so"
+        (
+          sleep "$hold_after"
+          python3 "$(dirname "$0")/mcr03-x11-key.py" \
+            "$key_name" 320 240 --hold-ms "$key_hold_ms" \
+            --sendinput-helper "$sendinput_helper"
+        ) >"$MCR03_RUN_DIR/win32-key-input-$click_index.log" 2>&1 &
         input_pids+=("$!")
       elif [[ "$action" == race-start-hold:* ]]; then
         IFS=: read -r _ gate_after gate_timeout key_name key_hold_ms <<<"$action"
@@ -236,6 +261,18 @@ case "${1:-}" in
           timeout --signal=TERM --kill-after=2s "${timeout_seconds}s" \
             python3 -u "$(dirname "$0")/mcr10-winedbg-seed-trace.py"
         ) >"$MCR03_RUN_DIR/mcr10-seed-boundary-launch.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == drive:* ]]; then
+        (
+          python3 "${action#drive:}"
+        ) >"$MCR03_RUN_DIR/drive.log" 2>&1 &
+        input_pids+=("$!")
+      elif [[ "$action" == move:* ]]; then
+        IFS=: read -r _ move_after move_x move_y <<<"$action"
+        (
+          sleep "$move_after"
+          python3 "$(dirname "$0")/mcr03-x11-click.py" "$move_x" "$move_y" --move-only
+        ) >"$MCR03_RUN_DIR/move-input-$click_index.log" 2>&1 &
         input_pids+=("$!")
       else
         IFS=: read -r click_after click_x click_y <<<"$action"

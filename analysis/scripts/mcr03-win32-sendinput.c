@@ -1,4 +1,4 @@
-/* Send one bounded arrow-key scan-code hold through Wine's Win32 SendInput API. */
+/* Send one bounded scan-code hold through Wine's Win32 SendInput API. */
 #include <windows.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -46,6 +46,71 @@ static int send_arrow(WORD virtual_key, int key_up)
     if (key_up)
         input.ki.dwFlags |= KEYEVENTF_KEYUP;
     return SendInput(1, &input, sizeof(input)) == 1 ? 0 : 1;
+}
+
+static int resolve_key(const char *name, WORD *virtual_key, int *extended)
+{
+    *extended = 0;
+    if (strcmp(name, "Up") == 0) {
+        *virtual_key = VK_UP;
+        *extended = 1;
+        return 1;
+    }
+    if (strcmp(name, "Down") == 0) {
+        *virtual_key = VK_DOWN;
+        *extended = 1;
+        return 1;
+    }
+    if (strcmp(name, "Left") == 0) {
+        *virtual_key = VK_LEFT;
+        *extended = 1;
+        return 1;
+    }
+    if (strcmp(name, "Right") == 0) {
+        *virtual_key = VK_RIGHT;
+        *extended = 1;
+        return 1;
+    }
+    if (strcmp(name, "Escape") == 0) {
+        *virtual_key = VK_ESCAPE;
+        return 1;
+    }
+    if (strcmp(name, "Space") == 0) {
+        *virtual_key = VK_SPACE;
+        return 1;
+    }
+    if (strcmp(name, "Backspace") == 0) {
+        *virtual_key = VK_BACK;
+        return 1;
+    }
+    if (strcmp(name, "Enter") == 0) {
+        *virtual_key = VK_RETURN;
+        return 1;
+    }
+    if (strcmp(name, "Q") == 0 || strcmp(name, "W") == 0) {
+        *virtual_key = (WORD)name[0];
+        return 1;
+    }
+    if (strcmp(name, "Tab") == 0) {
+        *virtual_key = VK_TAB;
+        return 1;
+    }
+    if (name[0] == 'F' && name[1] != '\0') {
+        int number = atoi(name + 1);
+        if (number >= 1 && number <= 12) {
+            *virtual_key = (WORD)(VK_F1 + number - 1);
+            return 1;
+        }
+    }
+    if (name[0] != '\0' && name[1] == '\0') {
+        unsigned char key = (unsigned char)name[0];
+        if ((key >= 'a' && key <= 'z') || (key >= 'A' && key <= 'Z') ||
+            (key >= '0' && key <= '9')) {
+            *virtual_key = (WORD)key;
+            return 1;
+        }
+    }
+    return 0;
 }
 
 static void append_phase_log(char *buffer, size_t capacity, size_t *used,
@@ -112,17 +177,38 @@ static int run_drive_sequence(void)
     return failed;
 }
 
+/* "U00E9": one character delivered as WM_CHAR (name editor input). */
+static int send_character(const char *name)
+{
+    INPUT input[2];
+    memset(input, 0, sizeof(input));
+    input[0].type = input[1].type = INPUT_KEYBOARD;
+    input[0].ki.wScan = input[1].ki.wScan = (WORD)strtoul(name + 1, NULL, 16);
+    input[0].ki.dwFlags = KEYEVENTF_UNICODE;
+    input[1].ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+    UINT sent = SendInput(2, input, sizeof(input[0]));
+    write_result("SendInput %s unicode count=%u\n", name, sent);
+    return sent == 2 ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 3 || strcmp(argv[1], "Up") != 0) {
-        write_result("usage: mcr03-win32-sendinput.exe Up MILLISECONDS\n");
+    if (argc == 3 && argv[1][0] == 'U' && strlen(argv[1]) == 5)
+        return send_character(argv[1]);
+    WORD virtual_key = 0;
+    int extended = 0;
+    /* "ShiftTab" holds Shift around Tab. */
+    int shifted = argc == 3 && strcmp(argv[1], "ShiftTab") == 0;
+    if (argc != 3 ||
+        !resolve_key(shifted ? "Tab" : argv[1], &virtual_key, &extended)) {
+        write_result("usage: mcr03-win32-sendinput.exe KEY MILLISECONDS\n");
         return 2;
     }
 
     char *end = NULL;
     unsigned long hold_ms = strtoul(argv[2], &end, 10);
     if (end == argv[2] || *end != '\0' || hold_ms == 0 || hold_ms > 10000) {
-        write_result("invalid bounded Up hold duration: %s\n", argv[2]);
+        write_result("invalid bounded hold duration: %s\n", argv[2]);
         return 2;
     }
 
@@ -157,8 +243,13 @@ int main(int argc, char **argv)
     memset(&input, 0, sizeof(input));
     input.type = INPUT_KEYBOARD;
     input.ki.wVk = 0;
-    input.ki.wScan = (WORD)MapVirtualKeyA(VK_UP, MAPVK_VK_TO_VSC);
-    input.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY;
+    input.ki.wScan = (WORD)MapVirtualKeyA(virtual_key, MAPVK_VK_TO_VSC);
+    input.ki.dwFlags = KEYEVENTF_SCANCODE | (extended ? KEYEVENTF_EXTENDEDKEY : 0);
+    INPUT shift = input;
+    shift.ki.wScan = (WORD)MapVirtualKeyA(VK_SHIFT, MAPVK_VK_TO_VSC);
+    shift.ki.dwFlags = KEYEVENTF_SCANCODE;
+    if (shifted && SendInput(1, &shift, sizeof(shift)) != 1)
+        return 1;
     SetLastError(0);
     UINT key_down_count = SendInput(1, &input, sizeof(input));
     DWORD key_down_error = GetLastError();
@@ -174,19 +265,22 @@ int main(int argc, char **argv)
     }
 
     Sleep((DWORD)hold_ms);
-    input.ki.dwFlags = KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP;
+    input.ki.dwFlags = KEYEVENTF_SCANCODE | (extended ? KEYEVENTF_EXTENDEDKEY : 0) | KEYEVENTF_KEYUP;
     SetLastError(0);
     UINT key_up_count = SendInput(1, &input, sizeof(input));
     DWORD key_up_error = GetLastError();
+    shift.ki.dwFlags |= KEYEVENTF_KEYUP;
+    if (shifted && SendInput(1, &shift, sizeof(shift)) != 1)
+        return 1;
     write_result(
-        "SendInput Up scan-code=0x%02x extended=1 hold requested=%lu ms key-down=%u key-up=%u "
+        "SendInput %s scan-code=0x%02x extended=%d hold requested=%lu ms key-down=%u key-up=%u "
         "key-up-error=%lu foreground=%p class=%s title=%s\n",
-        input.ki.wScan, hold_ms, key_down_count, key_up_count,
+        argv[1], input.ki.wScan, extended, hold_ms, key_down_count, key_up_count,
         (unsigned long)key_up_error, foreground,
         window_class, window_title);
-    printf("SendInput Up scan-code=0x%02x extended=1 hold requested=%lu ms key-down=%u key-up=%u "
+    printf("SendInput %s scan-code=0x%02x extended=%d hold requested=%lu ms key-down=%u key-up=%u "
            "key-up-error=%lu foreground=%p class=%s title=%s\n",
-           input.ki.wScan, hold_ms, key_down_count, key_up_count,
+           argv[1], input.ki.wScan, extended, hold_ms, key_down_count, key_up_count,
            (unsigned long)key_up_error, foreground,
            window_class, window_title);
     fflush(stdout);

@@ -51,6 +51,10 @@ struct NativePickerProjection {
     std::vector<std::uint8_t> native_face_visibility;
     // Present only when a caller supplies original renderer lighting fields.
     std::vector<std::uint8_t> native_face_light_levels{};
+    // Sample rows per output row: 2 for the race's "Excellent" anti-aliasing
+    // (renderer +0x174 == 2), whose vertex y and anchor y are then in sample
+    // rows; 1 otherwise.
+    std::int32_t vertical_samples{1};
 };
 
 // FUN_00413e40's signed 8.8 normal transform and fixed-point light dot.
@@ -101,7 +105,8 @@ native_projection_matrix_coefficients_8_8(
 // Applies the mode-1 coordinate adjustment performed by FUN_004176d0 before
 // projection. Header words 2 and 3 are the two binary32 values assigned to
 // renderer +0x2b4/+0x2b8. The standard resource-manager path passes a nonzero
-// third argument, enabling the extra signed one-third centering correction.
+// third argument, enabling the extra signed one-third centering correction;
+// the vehicle picker passes zero (0x417690 call from 0x401dc5).
 // z_alignment_reference is the caller-supplied value stored at +0x2e0; the
 // native routine subtracts (minimum source Z - this reference) from each Z.
 // The payload is borrowed and the returned vertex table is an owned copy.
@@ -133,6 +138,21 @@ prepare_native_race_body_source_vertices(
     std::span<const formats::AsphaltDuellMeshVertex> source_vertices,
     const std::array<std::int32_t, 12>& row_major_8_8);
 
+// The vehicle picker's draw (FUN_00413700 from VA 0x402330) uses the race
+// mesh pipeline in projection mode 2: FUN_00413a60 transforms each wheel group
+// through its own FUN_00416470 matrix, FUN_00413e40 gates and lights faces and
+// FUN_00414140 orders them by depth. The loader flag is zero (0x401dba), so
+// FUN_004176d0 omits the one-third Y correction. Inputs are the unposed wheel
+// assembly, the row-major picker transform (renderer +0x204) and orientation
+// (+0x244), and the per-row Z reference (+0x2e0). The result still needs the
+// mode-2 viewport adjustment.
+[[nodiscard]] NativePickerProjectionResult project_native_picker_vehicle(
+    const formats::AsphaltDuellMeshPayloadView& payload,
+    const NativeWheelAssembly& zero_angle_wheels,
+    std::span<const float, 16U> row_major_transform,
+    std::span<const float, 16U> row_major_orientation,
+    std::int32_t z_alignment_reference);
+
 // Projects the complete mode-1 body plus 64 generated wheels for the captured
 // zero-steering/zero-spin race pose. The body comes from the DAT payload;
 // wheel source coordinates come from the shared native wheel assembly and are
@@ -158,7 +178,8 @@ project_native_race_vehicle_zero_angle(
     // false: reference_anchor is the projected axle midpoint (zero-pose
     // metadata); true: the projected prepared-space model origin, which the
     // original pins at a fixed screen point (see the pose path).
-    bool reference_anchor_is_model_origin = false);
+    bool reference_anchor_is_model_origin = false,
+    std::int32_t vertical_samples = 1);
 
 // Diagnostic pose path for the interactive A1 viewer. It composes an inferred
 // local Z-yaw about the prepared-space model origin (verified against original B1 captures), poses the generated wheel
@@ -178,7 +199,9 @@ project_native_race_vehicle_zero_angle(
     std::span<const float> native_face_orientation_matrix = {},
     std::optional<std::array<std::int32_t, 3U>> light = std::nullopt,
     double pitch_radians = 0.0,
-    double roll_radians = 0.0);
+    double roll_radians = 0.0,
+    // 2 doubles the screen y scale for the 2x2 sample grid (0x4134eb).
+    std::int32_t vertical_samples = 1);
 
 // Applies the evidenced mode-2 FUN_004156c0 placement and viewport clipping.
 // Offsets and viewport dimensions are in logical pixels; projected vertices
@@ -201,6 +224,25 @@ project_native_race_vehicle_zero_angle(
     std::int32_t viewport_height,
     std::int32_t offset_x,
     std::int32_t offset_y) noexcept;
+
+// Angle as the original render record holds it: FUN_0040b9c0 truncates to a
+// 16-bit turn (0x40bb19..0x40bc5c) and the scene pass multiplies the word by
+// 2*pi/65536 (0x45cfac).
+[[nodiscard]] float original_render_angle(double radians) noexcept;
+
+struct NativeRaceShadowPose {
+    float pitch{};
+    float roll{};
+    float height_above_ground{};
+};
+
+// Shadow inputs of FUN_0040b9c0: pitch and roll are the mean of the car's and
+// the ground's (+0x7c0/+0x7c4, 0x40bc06..0x40bc5c); the height is taken at the
+// render position, stepped back along the forward vector (0x40bbcf..0x40bbff).
+[[nodiscard]] NativeRaceShadowPose original_race_shadow_pose(
+    double pitch, float ground_pitch, double roll, float ground_roll,
+    double position_z, double forward_z, float center_offset,
+    double ground_z) noexcept;
 
 struct NativeRaceGroundShadow {
     std::array<NativeProjectedVertex, 4U> polygon{};

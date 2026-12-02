@@ -6,16 +6,25 @@ readonly ISO_IMAGE="$REPO_ROOT/original/asphalt-duell/Asphalt Duell.iso"
 readonly EXECUTABLE="$REPO_ROOT/original/asphalt-duell/AsphaltDuell.exe"
 readonly EXTRACTED_DAT="$REPO_ROOT/extracted/asphalt-duell/datfile.dat"
 readonly EXTRACTED_LAUNCHER="$REPO_ROOT/extracted/asphalt-duell/StartUp.exe"
-readonly WINE_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03"
+WINE_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03"
 readonly RUN_ROOT="$REPO_ROOT/analysis/raw/runtime-traces/mcr03/followup"
 readonly QA_SHIM_DLL="$REPO_ROOT/analysis/raw/qa-harness/bin/dinput.dll"
 readonly EXPECTED_ISO_SHA256="13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee"
 readonly EXPECTED_EXE_SHA256="75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
 readonly EXPECTED_DAT_SHA256="0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4"
 readonly EXPECTED_LAUNCHER_SHA256="710d228bef1c5e6b2273d5526754fff62986f35fc8a1386695205f6852b3355e"
+# --native-directplay only: DirectPlay files shipped on the canonical media,
+# installed into a separate ignored prefix. Never committed or downloaded.
+readonly NATIVE_DPLAY_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03-dplay"
+readonly -a NATIVE_DPLAY_FILES=(
+  "dplayx.dll:230a761372d6974d144aac75f77a01ee4aa970647221e8dd4b2c88d9331f692d"
+  "dplay.dll:7f3978149dd401c33ab0cf34bf776d794005dccf8307cce5006710976c6df545"
+  "dpwsockx.dll:bb0c9be765fe037874514a2c18b39ae56ada288c09eceafac8fb9bac6d081977"
+  "dplaysvr.exe:5b1a5758c65a09ffbb1aa594e56b3e9c72cc904398a4d37cf1147961a3f4154c"
+)
 
 usage() {
-  printf 'Usage: %s [--display-mode headless|host] [--smoke-only] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
+  printf 'Usage: %s [--display-mode headless|host] [--launcher] [--smoke-only] [--native-directplay] [--drive] [--skip-trailer-after SECONDS] [--qa-shim-config PATH] [--qa-io-dir DIR] [--click-after SECONDS X Y]... [--move-after SECONDS X Y]... [--key-hold-after SECONDS KEY MILLISECONDS]... [--win32-key-hold-after SECONDS KEY MILLISECONDS]... [--key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--win32-key-hold-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS KEY MILLISECONDS]... [--trace-map-call-after-race-start AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-call-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-selector-state-after SECONDS ROW SLOT]... [--trace-course-environment-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-point-query-before-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-course-environment-after-active-race AFTER_SECONDS MAX_WAIT_SECONDS]... [--trace-map-loader-after SECONDS]... [--trace-mcr10-seed-boundary-after SECONDS] [--capture-at SECONDS]... [--capture-burst-after SECONDS COUNT INTERVAL_MS]... /path/to/read-only/ISO/mount\n' "$0" >&2
 }
 
 fail() {
@@ -37,6 +46,13 @@ verify_sha256() {
 
 TRACE_FILE_IO="${MCR03_TRACE_FILE_IO:-0}"
 [[ "$TRACE_FILE_IO" == 0 || "$TRACE_FILE_IO" == 1 ]] || fail 'MCR03_TRACE_FILE_IO must be 0 or 1'
+GAME_LANGUAGE="${MCR03_GAME_LANGUAGE:-english}"
+case "$GAME_LANGUAGE" in
+  english) LANGUAGE_ARG='/s:0' ;;
+  german) LANGUAGE_ARG='/s:1' ;;
+  profile) LANGUAGE_ARG='' ;;
+  *) fail 'MCR03_GAME_LANGUAGE must be english, german, or profile' ;;
+esac
 TRACE_SCENE_OBJECTS="${MCR07_SCENE_OBJECT_TRACE:-0}"
 [[ "$TRACE_SCENE_OBJECTS" == 0 || "$TRACE_SCENE_OBJECTS" == 1 ]] || fail 'MCR07_SCENE_OBJECT_TRACE must be 0 or 1'
 TRACE_SCENE_ARRAYS="${MCR07_SCENE_ARRAY_TRACE:-0}"
@@ -88,12 +104,17 @@ if [[ -n "$AUDIO_RUNTIME_DIR" ]]; then
 fi
 
 DISPLAY_MODE=headless
+ENTRYPOINT=game
 SMOKE_ONLY=0
+NATIVE_DPLAY=0
 SKIP_TRAILER_AFTER=0
 QA_SHIM_CONFIG=""
 QA_IO_DIR=""
+DRIVE_SCRIPT=""
 declare -a CLICK_ACTIONS=()
+declare -a MOVE_ACTIONS=()
 declare -a KEY_HOLD_ACTIONS=()
+declare -a WIN32_KEY_HOLD_ACTIONS=()
 declare -a RACE_START_KEY_ACTIONS=()
 declare -a RACE_START_SENDINPUT_ACTIONS=()
 declare -a RACE_START_MAP_CALL_ACTIONS=()
@@ -117,6 +138,14 @@ while [[ $# -gt 0 ]]; do
       DISPLAY_MODE="$2"
       shift 2
       ;;
+    --launcher)
+      ENTRYPOINT=launcher
+      shift
+      ;;
+    --native-directplay)
+      NATIVE_DPLAY=1
+      shift
+      ;;
     --smoke-only)
       SMOKE_ONLY=1
       shift
@@ -136,6 +165,10 @@ while [[ $# -gt 0 ]]; do
       QA_IO_DIR="$2"
       shift 2
       ;;
+    --drive)
+      DRIVE_SCRIPT="$REPO_ROOT/analysis/scripts/mcr-frontend-drive.py"
+      shift
+      ;;
     --click-after)
       [[ $# -ge 4 ]] || { usage; exit 2; }
       click_after="$2"
@@ -143,9 +176,21 @@ while [[ $# -gt 0 ]]; do
       click_y="$4"
       [[ "$click_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--click-after delay must be a positive integer'
       [[ "$click_x" =~ ^(0|[1-9][0-9]{0,3})$ && "$click_y" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail '--click-after coordinates must be nonnegative integers'
-      (( click_after <= 180 )) || fail '--click-after delay must be at most 180 seconds'
+      (( click_after <= 240 )) || fail '--click-after delay must be at most 240 seconds'
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
+      shift 4
+      ;;
+    --move-after)
+      [[ $# -ge 4 ]] || { usage; exit 2; }
+      move_after="$2"
+      move_x="$3"
+      move_y="$4"
+      [[ "$move_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--move-after delay must be a positive integer'
+      [[ "$move_x" =~ ^(0|[1-9][0-9]{0,3})$ && "$move_y" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail '--move-after coordinates must be nonnegative integers'
+      (( move_after <= 180 )) || fail '--move-after delay must be at most 180 seconds'
+      (( move_x < 1024 && move_y < 768 )) || fail '--move-after coordinates must fit the 1024x768 private display'
+      MOVE_ACTIONS+=("move:$move_after:$move_x:$move_y")
       shift 4
       ;;
     --key-hold-after)
@@ -159,6 +204,19 @@ while [[ $# -gt 0 ]]; do
       (( key_after <= 120 )) || fail '--key-hold-after delay must be at most 120 seconds'
       (( key_hold_ms <= 10000 )) || fail '--key-hold-after duration must be at most 10000 milliseconds'
       KEY_HOLD_ACTIONS+=("hold:$key_after:$key_name:$key_hold_ms")
+      shift 4
+      ;;
+    --win32-key-hold-after)
+      [[ $# -ge 4 ]] || { usage; exit 2; }
+      key_after="$2"
+      key_name="$3"
+      key_hold_ms="$4"
+      [[ "$key_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--win32-key-hold-after delay must be a positive integer'
+      [[ "$key_name" =~ ^[A-Za-z0-9_]+$ ]] || fail '--win32-key-hold-after key must contain only letters, digits, or underscores'
+      [[ "$key_hold_ms" =~ ^[1-9][0-9]{0,4}$ ]] || fail '--win32-key-hold-after duration must be a positive integer'
+      (( key_after <= 120 )) || fail '--win32-key-hold-after delay must be at most 120 seconds'
+      (( key_hold_ms <= 10000 )) || fail '--win32-key-hold-after duration must be at most 10000 milliseconds'
+      WIN32_KEY_HOLD_ACTIONS+=("win32-hold:$key_after:$key_name:$key_hold_ms")
       shift 4
       ;;
     --key-hold-after-race-start)
@@ -280,7 +338,7 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || { usage; exit 2; }
       capture_after="$2"
       [[ "$capture_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--capture-at delay must be a positive integer'
-      (( capture_after <= 180 )) || fail '--capture-at delay must be at most 180 seconds'
+      (( capture_after <= 240 )) || fail '--capture-at delay must be at most 240 seconds'
       CAPTURE_ACTIONS+=("$capture_after")
       shift 2
       ;;
@@ -303,6 +361,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ $# -eq 1 && ( "$DISPLAY_MODE" == headless || "$DISPLAY_MODE" == host ) ]] || { usage; exit 2; }
+if [[ "$NATIVE_DPLAY" == 1 ]]; then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--native-directplay is available only in headless mode'
+  [[ -z "$QA_SHIM_CONFIG" ]] || fail '--native-directplay cannot be combined with --qa-shim-config'
+  [[ "$ENTRYPOINT" == game ]] || fail '--native-directplay is available only for the game entry point'
+  WINE_PREFIX="$NATIVE_DPLAY_PREFIX"
+fi
+readonly WINE_PREFIX
 if [[ -n "$QA_IO_DIR" && -z "$QA_SHIM_CONFIG" ]]; then
   fail '--qa-io-dir requires --qa-shim-config'
 fi
@@ -324,8 +389,10 @@ TIMEOUT_SECONDS="${MCR03_TIMEOUT_SECONDS:-20}"
 [[ "$TIMEOUT_SECONDS" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_TIMEOUT_SECONDS must be a positive integer'
 CAPTURE_DELAY="${MCR03_CAPTURE_DELAY_SECONDS:-6}"
 [[ "$CAPTURE_DELAY" =~ ^[1-9][0-9]*$ ]] || fail 'MCR03_CAPTURE_DELAY_SECONDS must be a positive integer'
-MAX_TIMEOUT_SECONDS=185
-if [[ -n "$QA_SHIM_CONFIG" ]]; then
+# The unskipped startup media exceeds the earlier 185-second bound in Wine.
+# Retain a finite default cap while allowing its natural ending to be observed.
+MAX_TIMEOUT_SECONDS=245
+if [[ -n "$QA_SHIM_CONFIG" || -n "$DRIVE_SCRIPT" ]]; then
   MAX_TIMEOUT_SECONDS=900
 fi
 [[ ${#TIMEOUT_SECONDS} -le 3 && ${#CAPTURE_DELAY} -le 3 ]] || fail "runtime and capture delay must be at most $MAX_TIMEOUT_SECONDS seconds"
@@ -378,12 +445,20 @@ verify_sha256 'repository launcher' "$EXTRACTED_LAUNCHER" "$EXPECTED_LAUNCHER_SH
 verify_sha256 'mounted executable' "$CD_ROOT/AsphaltDuell.exe" "$EXPECTED_EXE_SHA256"
 verify_sha256 'mounted DAT' "$CD_ROOT/datfile.dat" "$EXPECTED_DAT_SHA256"
 verify_sha256 'mounted launcher' "$CD_ROOT/StartUp.exe" "$EXPECTED_LAUNCHER_SHA256"
+if [[ "$NATIVE_DPLAY" == 1 ]]; then
+  for command_name in unshare ip id install; do
+    command -v "$command_name" >/dev/null 2>&1 || fail "--native-directplay dependency not found: $command_name"
+  done
+  for entry in "${NATIVE_DPLAY_FILES[@]}"; do
+    verify_sha256 "mounted DirectX/${entry%%:*}" "$CD_ROOT/DirectX/${entry%%:*}" "${entry#*:}"
+  done
+fi
 
 CAPTURE_SCREEN="${MCR03_CAPTURE_SCREEN:-0}"
 [[ "$CAPTURE_SCREEN" == 0 || "$CAPTURE_SCREEN" == 1 ]] || fail 'MCR03_CAPTURE_SCREEN must be 0 or 1'
 if ((${#CAPTURE_ACTIONS[@]} > 0 || ${#CAPTURE_BURST_ACTIONS[@]} > 0)); then
   [[ "$DISPLAY_MODE" == headless ]] || fail '--capture-at is available only in headless mode'
-  [[ "$SMOKE_ONLY" == 0 ]] || fail '--capture-at requires a game run'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--capture-at requires an interactive run'
   CAPTURE_SCREEN=1
 fi
 if [[ "$CAPTURE_SCREEN" == 1 ]]; then
@@ -398,15 +473,22 @@ for action in "${CAPTURE_BURST_ACTIONS[@]}"; do
 done
 [[ "$DISPLAY_MODE" == headless || "$CAPTURE_SCREEN" == 0 ]] || fail 'screen capture is available only in headless mode'
 [[ "$DISPLAY_MODE" == headless || "$SMOKE_ONLY" == 0 ]] || fail 'smoke-only requires headless mode'
+if [[ "$ENTRYPOINT" == launcher ]]; then
+  [[ "$DISPLAY_MODE" == headless ]] || fail 'launcher experiments require headless mode'
+  [[ "$QA_SHIM_CONFIG" == "" && "$TRACE_FILE_IO" == 0 ]] || fail 'the launcher cannot use the game QA shim or file-I/O trace'
+fi
+if [[ -n "$DRIVE_SCRIPT" ]]; then
+  [[ "$DISPLAY_MODE" == headless && "$SMOKE_ONLY" == 0 ]] || fail '--drive requires a headless game run'
+fi
 if (( SKIP_TRAILER_AFTER > 0 )); then
   [[ "$DISPLAY_MODE" == headless ]] || fail 'trailer input is available only in headless mode'
-  [[ "$SMOKE_ONLY" == 0 ]] || fail 'trailer input requires a game run'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail 'trailer input requires an interactive run'
   [[ "$CAPTURE_SCREEN" == 1 ]] || fail 'trailer input requires MCR03_CAPTURE_SCREEN=1'
   (( SKIP_TRAILER_AFTER < CAPTURE_DELAY )) || fail 'trailer input must occur before screen capture'
 fi
 if ((${#CLICK_ACTIONS[@]} > 0)); then
   [[ "$DISPLAY_MODE" == headless ]] || fail 'mouse input is available only in headless mode'
-  [[ "$SMOKE_ONLY" == 0 ]] || fail 'mouse input requires a game run'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail 'mouse input requires an interactive run'
   [[ "$CAPTURE_SCREEN" == 1 ]] || fail 'mouse input requires MCR03_CAPTURE_SCREEN=1'
   for action in "${CLICK_ACTIONS[@]}"; do
     IFS=: read -r click_after _ _ <<<"$action"
@@ -414,14 +496,32 @@ if ((${#CLICK_ACTIONS[@]} > 0)); then
     (( click_after < TIMEOUT_SECONDS )) || fail 'mouse input must occur before runtime timeout'
   done
 fi
+if ((${#MOVE_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless && "$SMOKE_ONLY" == 0 && "$CAPTURE_SCREEN" == 1 ]] || fail '--move-after requires a headless game capture'
+  for action in "${MOVE_ACTIONS[@]}"; do
+    IFS=: read -r _ move_after _ _ <<<"$action"
+    (( move_after < CAPTURE_DELAY && move_after < TIMEOUT_SECONDS )) || fail 'pointer motion must occur before capture and timeout'
+  done
+fi
 if ((${#KEY_HOLD_ACTIONS[@]} > 0)); then
   [[ "$DISPLAY_MODE" == headless ]] || fail '--key-hold-after is available only in headless mode'
-  [[ "$SMOKE_ONLY" == 0 ]] || fail '--key-hold-after requires a game run'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--key-hold-after requires an interactive run'
   [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--key-hold-after requires MCR03_CAPTURE_SCREEN=1 or --capture-at'
   for action in "${KEY_HOLD_ACTIONS[@]}"; do
     IFS=: read -r _ key_after _ key_hold_ms <<<"$action"
     (( key_after < CAPTURE_DELAY )) || fail 'key hold must start before the main screenshot'
     (( key_after * 1000 + key_hold_ms < TIMEOUT_SECONDS * 1000 )) || fail 'key hold must end before runtime timeout'
+  done
+fi
+if ((${#WIN32_KEY_HOLD_ACTIONS[@]} > 0)); then
+  [[ "$DISPLAY_MODE" == headless ]] || fail '--win32-key-hold-after is available only in headless mode'
+  [[ "$SMOKE_ONLY" == 0 ]] || fail '--win32-key-hold-after requires an interactive run'
+  [[ "$CAPTURE_SCREEN" == 1 ]] || fail '--win32-key-hold-after requires MCR03_CAPTURE_SCREEN=1 or --capture-at'
+  [[ -x "$REPO_ROOT/analysis/raw/mcr03-win32-sendinput.exe" && -s "$REPO_ROOT/analysis/raw/mcr03-win32-sendinput.exe.so" ]] || fail 'build analysis/raw/mcr03-win32-sendinput.exe before using Win32 SendInput'
+  for action in "${WIN32_KEY_HOLD_ACTIONS[@]}"; do
+    IFS=: read -r _ key_after _ key_hold_ms <<<"$action"
+    (( key_after < CAPTURE_DELAY )) || fail 'Win32 key hold must start before the main screenshot'
+    (( key_after * 1000 + key_hold_ms < TIMEOUT_SECONDS * 1000 )) || fail 'Win32 key hold must end before runtime timeout'
   done
 fi
 if ((${#RACE_START_KEY_ACTIONS[@]} > 0)); then
@@ -591,9 +691,35 @@ fi
 # prefix and this ignored per-run directory. The game files remain on the
 # caller-supplied, verified read-only ISO9660 mount.
 ln -sfn "$CD_VIEW" "$WINE_PREFIX/dosdevices/y:"
+# Wine adds C: only when it creates dosdevices itself, so a new prefix needs it.
+if [[ ! -e "$WINE_PREFIX/dosdevices/c:" ]]; then
+  mkdir -p "$WINE_PREFIX/drive_c"
+  ln -sfn ../drive_c "$WINE_PREFIX/dosdevices/c:"
+fi
 
 QA_BWRAP_ARGS=()
 QA_ENV_ARGS=()
+# Native DirectPlay runs also hide the host name, which the game can display or
+# send over its (loopback-only) session protocol.
+DPLAY_ENV_ARGS=()
+DPLAY_BIND_ARGS=()
+NET_WRAPPER=()
+NET_ARGS=(--unshare-net)
+if [[ "$NATIVE_DPLAY" == 1 ]]; then
+  # DirectPlay finds sessions by IPv4 broadcast, which a bare loopback cannot
+  # route. Create the private network namespace outside bubblewrap, route it to
+  # loopback only, then return to the unprivileged user without capabilities.
+  NET_WRAPPER=(unshare --user --map-root-user --net --
+    bash -c 'ip link set lo up && ip route add default dev lo && exec "$@"' bash)
+  NET_ARGS=(--unshare-user --uid "$(id -u)" --gid "$(id -g)"
+    --unshare-uts --hostname mcr-sandbox)
+  # DirectPlay resolves its own host name before sending. Answer from a private
+  # hosts file only and hide the host's resolver service sockets.
+  printf '127.0.0.1 localhost mcr-sandbox\n' >"$RUN_DIR/hosts"
+  printf 'passwd: files\ngroup: files\nhosts: files\n' >"$RUN_DIR/nsswitch.conf"
+  DPLAY_BIND_ARGS=(--ro-bind "$RUN_DIR/hosts" /etc/hosts
+    --ro-bind "$RUN_DIR/nsswitch.conf" /etc/nsswitch.conf --tmpfs /run/systemd)
+fi
 AUDIO_BWRAP_ARGS=()
 AUDIO_ENV_ARGS=()
 if [[ -n "$AUDIO_RUNTIME_DIR" ]]; then
@@ -604,10 +730,10 @@ if [[ -n "$AUDIO_RUNTIME_DIR" ]]; then
 fi
 
 run_isolated() {
-  bwrap \
+  "${NET_WRAPPER[@]}" bwrap \
     --die-with-parent \
     --new-session \
-    --unshare-net \
+    "${NET_ARGS[@]}" \
     --ro-bind / / \
     "${HOME_ISOLATION_ARGS[@]}" \
     "${ENV_ARGS[@]}" \
@@ -618,6 +744,7 @@ run_isolated() {
     "${QA_BWRAP_ARGS[@]}" \
     "${X11_BIND_ARGS[@]}" \
     "${AUDIO_BWRAP_ARGS[@]}" \
+    "${DPLAY_BIND_ARGS[@]}" \
     --ro-bind "$CD_ROOT" "$CD_VIEW" \
     --chdir "$CD_VIEW" \
     --setenv WINEPREFIX "$WINE_PREFIX" \
@@ -631,6 +758,7 @@ run_isolated() {
     --setenv TEMP /tmp \
     --setenv TMP /tmp \
     --setenv MCR03_TRACE_FILE_IO "$TRACE_FILE_IO" \
+    --setenv MCR03_LANGUAGE_ARG "$LANGUAGE_ARG" \
     --setenv MCR07_SCENE_OBJECT_TRACE "$TRACE_SCENE_OBJECTS" \
     --setenv MCR07_SCENE_ARRAY_TRACE "$TRACE_SCENE_ARRAYS" \
     --setenv MCR08_SCENE_COMPOSITION_TRACE "$TRACE_SCENE_COMPOSITION" \
@@ -639,6 +767,7 @@ run_isolated() {
     --setenv MCR09_INPUT_SEQUENCE "$INPUT_MCR09_SEQUENCE" \
     "${QA_ENV_ARGS[@]}" \
     "${AUDIO_ENV_ARGS[@]}" \
+    "${DPLAY_ENV_ARGS[@]}" \
     "$@"
 }
 
@@ -710,6 +839,23 @@ if ! rg -qi '^Y:' "$RUN_DIR/current-directory.txt"; then
 fi
 cleanup_prefix
 
+if [[ "$NATIVE_DPLAY" == 1 ]]; then
+  # The sandbox network namespace must expose loopback and nothing else.
+  run_isolated bash -c 'awk -F: "NR>2 {gsub(/ /,\"\",\$1); print \$1}" /proc/net/dev' \
+    >"$RUN_DIR/network-interfaces.txt" 2>&1 || fail 'could not list sandbox network interfaces'
+  [[ "$(<"$RUN_DIR/network-interfaces.txt")" == lo ]] || \
+    fail 'sandbox network is not loopback-only; see network-interfaces.txt'
+  syswow="$WINE_PREFIX/drive_c/windows/syswow64"
+  [[ -d "$syswow" ]] || fail "expected a 32-bit system directory at $syswow"
+  for entry in "${NATIVE_DPLAY_FILES[@]}"; do
+    name="${entry%%:*}"
+    rm -f -- "$syswow/$name"
+    install -m 0644 -- "$CD_ROOT/DirectX/$name" "$syswow/$name"
+    verify_sha256 "installed $name" "$syswow/$name" "${entry#*:}" >>"$RUN_DIR/hash-checks.txt"
+  done
+  DPLAY_ENV_ARGS=(--setenv WINEDLLOVERRIDES 'dplayx,dplay,dpwsockx,dplaysvr.exe=n')
+fi
+
 if [[ -n "$QA_SHIM_CONFIG" ]]; then
   restore_prefix_qa_shim
   QA_IO_DIR="${QA_IO_DIR:-$RUN_DIR/qa-io}"
@@ -726,7 +872,7 @@ fi
 
 set +e
 if [[ "$DISPLAY_MODE" == headless ]]; then
-  session_actions=("${CLICK_ACTIONS[@]}" "${KEY_HOLD_ACTIONS[@]}" "${RACE_START_KEY_ACTIONS[@]}" "${RACE_START_SENDINPUT_ACTIONS[@]}")
+  session_actions=("${CLICK_ACTIONS[@]}" "${MOVE_ACTIONS[@]}" "${KEY_HOLD_ACTIONS[@]}" "${WIN32_KEY_HOLD_ACTIONS[@]}" "${RACE_START_KEY_ACTIONS[@]}" "${RACE_START_SENDINPUT_ACTIONS[@]}")
   for trace_after in "${MCR10_SEED_BOUNDARY_ACTIONS[@]}"; do
     session_actions+=("mcr10-seed-boundary:$trace_after")
   done
@@ -757,7 +903,10 @@ if [[ "$DISPLAY_MODE" == headless ]]; then
   for action in "${CAPTURE_BURST_ACTIONS[@]}"; do
     session_actions+=("capture-burst:$action")
   done
-  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" game "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" "${session_actions[@]}" \
+  if [[ -n "$DRIVE_SCRIPT" ]]; then
+    session_actions+=("drive:$DRIVE_SCRIPT")
+  fi
+  run_isolated bash "$REPO_ROOT/analysis/scripts/mcr03-xvfb-session.sh" "$ENTRYPOINT" "$TIMEOUT_SECONDS" "$CAPTURE_SCREEN" "$CAPTURE_DELAY" "$SKIP_TRAILER_AFTER" "${session_actions[@]}" \
     >"$RUN_DIR/session.log" 2>&1
   RUN_STATUS=$?
 else
@@ -778,7 +927,7 @@ verify_sha256 'post-run mounted executable' "$CD_ROOT/AsphaltDuell.exe" "$EXPECT
 verify_sha256 'post-run mounted DAT' "$CD_ROOT/datfile.dat" "$EXPECTED_DAT_SHA256" \
   >>"$RUN_DIR/hash-checks.txt"
 
-printf 'Wine game-process exit status: %s\n' "$RUN_STATUS" | tee "$RUN_DIR/result.txt"
+printf 'Wine entrypoint process exit status: %s\n' "$RUN_STATUS" | tee "$RUN_DIR/result.txt"
 printf 'Evidence directory: %s\n' "$RUN_DIR"
 if [[ "$RUN_STATUS" -eq 124 ]]; then
   printf 'The bounded run reached its timeout; the dedicated Wine prefix was stopped.\n'
@@ -789,6 +938,6 @@ fi
 if [[ ! -s "$RUN_DIR/wine.log" ]] || rg -q 'err:winediag:nodrv_CreateWindow|err:ddraw:' "$RUN_DIR/wine.log"; then
   fail 'Wine display or DirectDraw failed, or diagnostics are missing; inspect wine.log'
 fi
-if [[ "$DISPLAY_MODE" == headless ]] && ! rg -q 'trace:ddraw:ddraw4_CreateSurface' "$RUN_DIR/wine.log"; then
+if [[ "$DISPLAY_MODE" == headless && "$ENTRYPOINT" == game ]] && ! rg -q 'trace:ddraw:ddraw4_CreateSurface' "$RUN_DIR/wine.log"; then
   fail 'DirectDraw surface creation was not observed; inspect wine.log'
 fi

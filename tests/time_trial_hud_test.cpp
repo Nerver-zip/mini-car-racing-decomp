@@ -1,3 +1,4 @@
+#include "mcr/formats/asphalt_duell_minimap.hpp"
 #include "mcr/render/time_trial_hud.hpp"
 
 #include <cstdlib>
@@ -33,10 +34,15 @@ int main() {
 
     // Health-level quantisation measured on the original course-30 damage
     // frames: 80/80 -> 50 px (level 10), 60/80 -> 40 px (8), 40/80 -> 25 px (5),
-    // 20/80 -> 10 px (2); round-half-to-even. The course-0 finish frame is
-    // 58/80 -> 35 px (7).
+    // 20/80 -> 10 px (2). The course-0 finish frame is 58/80 -> 35 px (7).
+    // 0x43e0d4..0x43e129 gives trunc((health - 1) * 11 / max): the phase-matched
+    // course-0 pause shows a full bar at 75/80.
     CHECK(hud_health_level(80, 80) == 10);
     CHECK(hud_health_level(78, 80) == 10);
+    CHECK(hud_health_level(75, 80) == 10);
+    CHECK(hud_health_level(73, 80) == 9);
+    CHECK(hud_health_level(65, 80) == 8);
+    CHECK(hud_health_level(1, 80) == 0);
     CHECK(hud_health_level(60, 80) == 8);
     CHECK(hud_health_level(58, 80) == 7);
     CHECK(hud_health_level(40, 80) == 5);
@@ -44,49 +50,50 @@ int main() {
     CHECK(hud_health_level(0, 80) == 0);
     CHECK(hud_health_level(-999920, 80) == 0);
 
+    // Palette run image: three colours need two index bits; runs are the
+    // upper bits plus one, and zero entries leave the frame untouched.
+    const std::array<unsigned char, 32U> coded{
+        1, 0, 0, 0, 4, 0, 0, 0, 1, 0, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0,
+        3, 0, 0, 0, 0x11, 0x11, 0x22, 0x22, 0x05, 0x00, 0x06, 0x00};
+    const auto image = mcr::formats::decode_hud_image(std::as_bytes(std::span{coded}));
+    CHECK(image && image->width == 4U && image->height == 1U);
+    CHECK(image && image->pixels ==
+                       (std::vector<std::uint16_t>{0x1111, 0x1111, 0x2222, 0x2222}));
+    CHECK(!mcr::formats::decode_hud_image(
+        std::as_bytes(std::span{coded}.first(28U))));
+
     // Full 640x480 frame: strip rows are written at y = 460..479 only.
+    const mcr::formats::HudImage strip{
+        640U, 20U, std::vector<std::uint16_t>(640U * 20U, 0x2104U)};
     std::vector<std::uint16_t> frame(640U * 480U, 0U);
-    hud_draw_status_strip(frame, 640U, 480U);
+    hud_draw_status_strip(frame, 640U, 480U, strip);
     CHECK(frame[459U * 640U + 10U] == 0U);
-    CHECK(frame[460U * 640U + 10U] != 0U);
-    CHECK(frame[479U * 640U + 10U] != 0U);
-    // The strip's top-left is lighter than the bottom-right (fitted 2D gradient).
-    CHECK(frame[460U * 640U + 2U] > frame[478U * 640U + 600U]);
+    CHECK(frame[460U * 640U + 10U] == 0x2104U);
+    CHECK(frame[479U * 640U + 10U] == 0x2104U);
 
-    const auto black = hud_rgb565(0, 0, 0);
-    // Health fill: level 8 -> 40 px of fill starting at x = 161, remainder black.
-    // Health 70/80 -> level 9, 45 px, measured #4aff18 on the course-4
-    // fatal-landing frame (tick 2780).
-    CHECK(hud_health_level(70, 80) == 9);
-    std::fill(frame.begin(), frame.end(), 0U);
-    hud_draw_status_strip(frame, 640U, 480U);
-    hud_draw_status_health(frame, 640U, 480U, 70, 80);
-    const auto h70 = hud_rgb565(74, 255, 24);
-    CHECK(frame[464U * 640U + 161U] == h70);
-    CHECK(frame[464U * 640U + 205U] == h70);
-    CHECK(frame[464U * 640U + 206U] == black);
+    // The health slot takes the frame of its level, opaque.
+    std::vector<mcr::formats::HudImage> bars;
+    for (std::uint16_t level = 0U; level <= 10U; ++level) {
+        bars.push_back({50U, 6U, std::vector<std::uint16_t>(300U, level)});
+    }
+    std::fill(frame.begin(), frame.end(), 0xffffU);
+    hud_draw_status_health(frame, 640U, 480U, bars, 70, 80);
+    CHECK(frame[462U * 640U + 161U] == 9U);
+    CHECK(frame[467U * 640U + 210U] == 9U);
+    CHECK(frame[461U * 640U + 161U] == 0xffffU);
+    CHECK(frame[462U * 640U + 211U] == 0xffffU);
+    hud_draw_status_health(frame, 640U, 480U, bars, 0, 80);
+    CHECK(frame[464U * 640U + 170U] == 0U);
 
-    // Health 58/80 -> level 7, 35 px, measured (214,255,16) on the course-0
-    // finish frame (original tick 3300 = sim tick 3300).
-    std::fill(frame.begin(), frame.end(), 0U);
-    hud_draw_status_strip(frame, 640U, 480U);
-    hud_draw_status_health(frame, 640U, 480U, 58, 80);
-    const auto h58 = hud_rgb565(214, 255, 16);
-    CHECK(frame[464U * 640U + 161U] == h58);
-    CHECK(frame[464U * 640U + 195U] == h58);
-    CHECK(frame[464U * 640U + 196U] == black);
-
-    std::fill(frame.begin(), frame.end(), 0U);
-    hud_draw_status_strip(frame, 640U, 480U);
-    hud_draw_status_health(frame, 640U, 480U, 60, 80);
-    const auto green = hud_rgb565(132, 255, 24);
-    CHECK(frame[464U * 640U + 160U] == hud_rgb565(66, 61, 58));  // left bevel
-    CHECK(frame[464U * 640U + 161U] == green);
-    CHECK(frame[464U * 640U + 200U] == green);
-    CHECK(frame[464U * 640U + 201U] == black);
-    CHECK(frame[464U * 640U + 210U] == black);
-    CHECK(frame[461U * 640U + 170U] == hud_rgb565(66, 61, 58));  // top bevel
-    CHECK(frame[468U * 640U + 170U] == hud_rgb565(156, 158, 156));  // bottom bevel
+    // An image set holds a count, runtime pointers and sized images.
+    const std::array<unsigned char, 38U> set{
+        0x41, 0x52, 2, 3, 1, 0, 0, 0, 0, 0, 0, 0,
+        1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 26, 0, 0, 0, 0, 0, 0, 0,
+        1, 0, 0x34, 0x12, 0x02, 0x00};
+    const auto images =
+        mcr::formats::decode_hud_image_set(std::as_bytes(std::span{set}));
+    CHECK(images && images->size() == 1U &&
+          images->front().pixels == (std::vector<std::uint16_t>{0x1234, 0x1234}));
 
     // Timer layout: 6 digits of 13 px and 2 colons of 8 px, starting at x = 500.
     std::vector<std::uint16_t> timer(640U * 80U, 0U);
@@ -186,20 +193,28 @@ int main() {
         CHECK(painted == 21U);
     }
 
-    // False-start banner timing (false-start-banner 6-tick capture): off at
-    // tick 60 (25 ticks after the crossing), on at 66..114, off at 120, and
-    // on again in 120-tick periods until the respawn at 478.
-    CHECK(!false_start_banner_visible_for(0));
-    CHECK(!false_start_banner_visible_for(25));
-    CHECK(false_start_banner_visible_for(26));
-    CHECK(false_start_banner_visible_for(31));
-    CHECK(false_start_banner_visible_for(84));
-    CHECK(!false_start_banner_visible_for(85));   // tick 120
-    CHECK(false_start_banner_visible_for(151));   // tick 186
-    CHECK(!false_start_banner_visible_for(205));  // tick 240
-    CHECK(false_start_banner_visible_for(324));   // tick 359
-    CHECK(false_start_banner_visible_for(443));   // tick 478
-    CHECK(!false_start_banner_visible_for(445));  // tick 480 (respawn)
+    // Marker placement (RVA 0x3c390): rounding adds 0.5 and truncates toward
+    // zero, so a negative term rounds toward the centre, unlike floor.
+    {
+        const auto centre = mcr::formats::course_minimap_marker_pixel(0.0, 0.0, 5.16667F);
+        CHECK(centre.x == 75 && centre.y == 75);
+        const auto east = mcr::formats::course_minimap_marker_pixel(10.0, 0.0, 5.16667F);
+        CHECK(east.x == 112 && east.y == 112);
+        const auto west = mcr::formats::course_minimap_marker_pixel(-10.0, 0.0, 5.16667F);
+        CHECK(west.x == 39 && west.y == 39);
+        const auto corner = mcr::formats::course_minimap_marker_pixel(-100.0, 0.0, 5.16667F);
+        CHECK(corner.x == 0 && corner.y == 0);
+    }
+
+    // False-start banner blink follows the race clock (0x43d757..0x43d764):
+    // hidden through tick modulo 120 == 60, shown above it.
+    CHECK(!false_start_banner_visible_for(60));
+    CHECK(false_start_banner_visible_for(61));
+    CHECK(false_start_banner_visible_for(119));
+    CHECK(!false_start_banner_visible_for(120));
+    CHECK(!false_start_banner_visible_for(150));
+    CHECK(false_start_banner_visible_for(210));
+    CHECK(!false_start_banner_visible_for(240));
 
     // False-start banner: DAT 240 at (256,40) in pure red only when visible.
     {

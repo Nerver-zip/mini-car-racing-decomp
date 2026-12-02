@@ -1,0 +1,150 @@
+{
+  "name": "frontend-garage-sounds",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "menu sounds and garage keys on the game menu and garage; inputs follow original run L3 (FRONTEND-LOCAL-EDGES.md)",
+  "expected_final_state": "main_menu",
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "picker"
+    },
+    {
+      "action": "click",
+      "x": 90,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "setup"
+    },
+    {
+      "action": "click",
+      "x": 438,
+      "y": 446,
+      "expect": "championship_options",
+      "capture": "difficulty"
+    },
+    {
+      "action": "click",
+      "x": 242,
+      "y": 309,
+      "expect": "vehicle_selector",
+      "capture": "car"
+    },
+    {
+      "action": "click",
+      "x": 426,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "menu"
+    },
+    {
+      "action": "click",
+      "x": 397,
+      "y": 442,
+      "expect": "championship_options_menu",
+      "capture": "options"
+    },
+    {
+      "action": "click",
+      "x": 90,
+      "y": 314,
+      "expect": "championship_options_menu",
+      "capture": "slider"
+    },
+    {
+      "action": "click",
+      "x": 90,
+      "y": 358,
+      "expect": "championship_menu",
+      "capture": "options_closed"
+    },
+    {
+      "action": "click",
+      "x": 171,
+      "y": 442,
+      "expect": "championship_garage",
+      "capture": "garage"
+    },
+    {
+      "action": "key",
+      "key": "Tab",
+      "expect": "championship_garage",
+      "capture": "tab_buy"
+    },
+    {
+      "action": "key",
+      "key": "Tab",
+      "expect": "championship_garage",
+      "capture": "tab_sell"
+    },
+    {
+      "action": "click",
+      "x": 54,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "bought"
+    },
+    {
+      "action": "click",
+      "x": 103,
+      "y": 342,
+      "expect": "championship_garage",
+      "capture": "sell_mode"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 130,
+      "expect": "championship_garage",
+      "capture": "sold"
+    },
+    {
+      "action": "click",
+      "x": 600,
+      "y": 455,
+      "expect": "championship_menu",
+      "capture": "garage_closed"
+    },
+    {
+      "action": "click",
+      "x": 605,
+      "y": 442,
+      "expect": "exit_confirmation",
+      "capture": "quit_box"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 300,
+      "expect": "main_menu",
+      "capture": "quit_yes"
+    }
+  ],
+  "expected_sounds": [
+    193,
+    192,
+    193,
+    192,
+    193,
+    192,
+    194,
+    192,
+    192,
+    194,
+    195,
+    192,
+    193
+  ],
+  "expected_sound_events": "game-menu Options slides, slider 194; garage keys and hovers silent; purchase 194, sale 195; Yes to the main menu slides"
+}

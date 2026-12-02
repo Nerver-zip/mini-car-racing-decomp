@@ -1,0 +1,349 @@
+{
+  "name": "frontend-parity-garage-ladders",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "upgrade price ladders and sales; click sequence of original run g9 (FRONTEND-GARAGE-ROUTES.md)",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 155,
+      "expect": "multiplayer_entry",
+      "capture": "nav_0"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 401,
+      "expect": "split_screen",
+      "capture": "nav_1"
+    },
+    {
+      "action": "click",
+      "x": 319,
+      "y": 412,
+      "expect": "split_screen",
+      "capture": "nav_2"
+    },
+    {
+      "action": "click",
+      "x": 444,
+      "y": 449,
+      "expect": "versus_options",
+      "capture": "nav_3"
+    },
+    {
+      "action": "click",
+      "x": 486,
+      "y": 267,
+      "expect": "versus_options",
+      "capture": "nav_4"
+    },
+    {
+      "action": "click",
+      "x": 231,
+      "y": 300,
+      "expect": "vehicle_selector",
+      "capture": "nav_5"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_6"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_7"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_8"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_9"
+    },
+    {
+      "action": "click",
+      "x": 439,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "nav_10"
+    },
+    {
+      "action": "click",
+      "x": 170,
+      "y": 441,
+      "expect": "championship_garage",
+      "capture": "nav_11"
+    },
+    {
+      "action": "click",
+      "x": 54,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "nav_12"
+    },
+    {
+      "action": "click",
+      "x": 120,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "nav_13"
+    },
+    {
+      "action": "click",
+      "x": 186,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "g9-weapons3"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-front2-up1"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-front2-up2"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-front2-up3"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-front2-up4",
+      "garage_frames": "1:3,12:12,13:6,14:29"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-front2-up5"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 258,
+      "expect": "championship_garage",
+      "capture": "g9-front3-up1"
+    },
+    {
+      "action": "click",
+      "x": 203,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-motor1"
+    },
+    {
+      "action": "click",
+      "x": 203,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-motor2"
+    },
+    {
+      "action": "click",
+      "x": 203,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-motor3"
+    },
+    {
+      "action": "click",
+      "x": 203,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-motor4"
+    },
+    {
+      "action": "click",
+      "x": 203,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-motor5"
+    },
+    {
+      "action": "click",
+      "x": 330,
+      "y": 97,
+      "expect": "championship_garage",
+      "capture": "g9-armor1"
+    },
+    {
+      "action": "click",
+      "x": 330,
+      "y": 97,
+      "expect": "championship_garage",
+      "capture": "g9-armor2"
+    },
+    {
+      "action": "click",
+      "x": 330,
+      "y": 97,
+      "expect": "championship_garage",
+      "capture": "g9-armor3"
+    },
+    {
+      "action": "click",
+      "x": 330,
+      "y": 97,
+      "expect": "championship_garage",
+      "capture": "g9-armor4"
+    },
+    {
+      "action": "click",
+      "x": 330,
+      "y": 97,
+      "expect": "championship_garage",
+      "capture": "g9-armor5"
+    },
+    {
+      "action": "click",
+      "x": 460,
+      "y": 358,
+      "expect": "championship_garage",
+      "capture": "nav_31"
+    },
+    {
+      "action": "click",
+      "x": 54,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "g9-mine"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 194,
+      "expect": "championship_garage",
+      "capture": "g9-back-up1"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 194,
+      "expect": "championship_garage",
+      "capture": "g9-back-up2"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 194,
+      "expect": "championship_garage",
+      "capture": "g9-back-up3"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 194,
+      "expect": "championship_garage",
+      "capture": "g9-back-up4"
+    },
+    {
+      "action": "click",
+      "x": 572,
+      "y": 358,
+      "expect": "championship_garage",
+      "capture": "nav_37"
+    },
+    {
+      "action": "click",
+      "x": 252,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "g9-nitro",
+      "garage_frames": "1:6,6:12,7:12,13:22,15:7"
+    },
+    {
+      "action": "click",
+      "x": 366,
+      "y": 297,
+      "expect": "championship_garage",
+      "capture": "g9-extra-up1"
+    },
+    {
+      "action": "click",
+      "x": 366,
+      "y": 297,
+      "expect": "championship_garage",
+      "capture": "g9-extra-up2"
+    },
+    {
+      "action": "click",
+      "x": 366,
+      "y": 297,
+      "expect": "championship_garage",
+      "capture": "g9-extra-up3"
+    },
+    {
+      "action": "click",
+      "x": 366,
+      "y": 297,
+      "expect": "championship_garage",
+      "capture": "g9-extra-up4"
+    },
+    {
+      "action": "click",
+      "x": 102,
+      "y": 342,
+      "expect": "championship_garage",
+      "capture": "nav_43"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-sell-front2"
+    },
+    {
+      "action": "click",
+      "x": 113,
+      "y": 258,
+      "expect": "championship_garage",
+      "capture": "g9-sell-front3"
+    },
+    {
+      "action": "click",
+      "x": 203,
+      "y": 193,
+      "expect": "championship_garage",
+      "capture": "g9-sell-motor",
+      "garage_frames": "5:16,6:20,7:12,13:22,15:28"
+    }
+  ],
+  "expected_final_state": "championship_garage",
+  "cleanup": "terminate native process and private Xvfb session"
+}

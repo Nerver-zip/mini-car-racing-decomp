@@ -1,0 +1,18 @@
+{
+  "name": "frontend-network-panel-race-surrendered",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "env": {
+    "MCR_FRONTEND_NETWORK_PANEL": "screen=race;surrendered=1;rows=Player,Ready|Lemmy Brisco,|Mack Maverick,|Sandy Rocket,|Gel Mibson,|CJ Octane,|Speedy Buzz,|Busta Drives,"
+  },
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "network_race_panel",
+      "capture": "panel"
+    }
+  ],
+  "expected_final_state": "network_race_panel"
+}

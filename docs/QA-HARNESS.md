@@ -60,6 +60,18 @@ tick and pre-HUD frame against native `mcr_race_viewer`.
   [reconstruct-subsystem](../.agents/skills/reconstruct-subsystem/SKILL.md),
   mirrored under `.claude/skills/`.
 
+For menu exploration without the shim, `run-mcr03-wine.sh --drive` executes
+click, key and capture lines appended to the run's `drive.cmd`
+([mcr-frontend-drive.py](../analysis/scripts/mcr-frontend-drive.py),
+[post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md)).
+
+`--native-directplay` (opt-in, headless, game only, not with the QA shim) uses
+a separate ignored prefix with hash-pinned DirectPlay files from the read-only
+media, a loopback-only namespace with a broadcast route and private name
+resolution. `--drive` adds `spawn NAME` and `raise NAME` for a second instance
+([network evidence](../analysis/evidence/FRONTEND-NETWORK.md)). Native network
+screens are covered by the `frontend-network*` scenarios.
+
 ## Quickstart commands
 
 Build the PE32 shim and verify exports:

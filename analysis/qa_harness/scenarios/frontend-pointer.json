@@ -1,0 +1,14 @@
+{
+  "name": "frontend-pointer",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "main_menu",
+  "expected_sound_events": "not asserted",
+  "env": {"MCR_FRONTEND_POINTER_FRAME": "4"},
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "click", "x": 320, "y": 240, "expect": "main_menu", "capture": "pointer_main", "sleep": 1, "screen_capture": true}
+  ]
+}

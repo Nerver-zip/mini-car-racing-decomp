@@ -149,18 +149,18 @@
    "primary_category": "compiler_runtime"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00002460",
    "entry_va": "0x00402460",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Trade-in value: truncated three quarters of the car price plus half of the summed installed prices.",
    "id": "fn_00402460",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00402460",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -191,18 +191,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00002df0",
    "entry_va": "0x00402df0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Loads the shared frontend skin resources, including DAT 111, 112, 113, 114 and 115.",
    "id": "fn_00402df0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00402df0",
-   "primary_category": "unclassified"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -359,18 +361,22 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00004f70",
    "entry_va": "0x00404f70",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+    "tests/frontend_navigation_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Course selector callback: `<`, `>` stop at the stage ends; league navigation resets stage before clamping; Random draws stage (modulo 5, or 11 in modes 7..9) and then a league unless it is `-1`.",
    "id": "fn_00404f70",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00404f70",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -415,16 +421,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00005c30",
    "entry_va": "0x00405c30",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Decoder constructor; stores the zigzag scan table used for weights and basis tables and the default output format fields.",
    "id": "fn_00405c30",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00405c30",
    "primary_category": "game_logic"
   },
@@ -443,142 +451,162 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00005db0",
    "entry_va": "0x00405db0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Unpacks signed coefficient fields and a four-bit run count into an intermediate buffer.",
    "id": "fn_00405db0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00405db0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00005e80",
    "entry_va": "0x00405e80",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Builds a decoder lookup table using x87 angle, square-root and cosine operations.",
    "id": "fn_00405e80",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00405e80",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00006000",
    "entry_va": "0x00406000",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Combines coefficients with table lookups into eight output lanes and processes tail update commands.",
    "id": "fn_00406000",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00406000",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00006150",
    "entry_va": "0x00406150",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Writes 16 short quantizer-weight entries from decoder state and the frame parameter.",
    "id": "fn_00406150",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00406150",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00006190",
    "entry_va": "0x00406190",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Calls coefficient unpacking and table-based frame reconstruction.",
    "id": "fn_00406190",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00406190",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000061b0",
    "entry_va": "0x004061b0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Sets a destination pointer and relative offset before conversion.",
    "id": "fn_004061b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004061b0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000061e0",
    "entry_va": "0x004061e0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Initializes decoder buffers and lookup state using header values, masks and bit depth.",
    "id": "fn_004061e0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004061e0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000062e0",
    "entry_va": "0x004062e0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Builds a 16-bit output lookup from dimensions and mask-derived values.",
    "id": "fn_004062e0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004062e0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00006550",
    "entry_va": "0x00406550",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Converts block-shaped internal bytes through a lookup table to 16- or 32-bit destination values.",
    "id": "fn_00406550",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00406550",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000068d0",
    "entry_va": "0x004068d0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Accepts 16- or 32-bit output setup and stores fields derived from the three pixel masks.",
    "id": "fn_004068d0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004068d0",
    "primary_category": "game_logic"
   },
@@ -1559,30 +1587,39 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000e6c0",
    "entry_va": "0x0040e6c0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "src/app/native_race_viewer.cpp"
+   ],
+   "fidelity": "known_divergence",
+   "fidelity_scope": "Ghost playback: clamped record, position-only interpolation, queues a translucent render item without physics, sound or effects.",
    "id": "fn_0040e6c0",
-   "implementation": "not_implemented",
-   "known_divergences": [],
-   "mapped_in_function_map": false,
+   "implementation": "partial",
+   "known_divergences": [
+    "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."
+   ],
+   "mapped_in_function_map": true,
    "name": "FUN_0040e6c0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000e960",
    "entry_va": "0x0040e960",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "src/simulation/ghost_track.cpp",
+    "tests/ghost_track_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Records one 16-byte ghost record per tick at index `tick / 4`; marks byte 15 `0xff` while the car is destroyed.",
    "id": "fn_0040e960",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040e960",
    "primary_category": "game_logic"
   },
@@ -2458,16 +2495,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00015020",
    "entry_va": "0x00415020",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "include/mcr/render/native_ghost_blend.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Anti-aliasing resolve of the ghost: half blend of the sample average with the destination.",
    "id": "fn_00415020",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00415020",
    "primary_category": "game_logic"
   },
@@ -2511,16 +2551,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000155b0",
    "entry_va": "0x004155b0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
+    "src/render/native_projection.cpp",
+    "tests/vehicle_render_data_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Face normal bytes: normalized cross product times 128.0 (VA `0x45c610`) plus 0.5, `__ftol` truncation, clamp to [-127, 127] (`0x41567a..0x4156a5`).",
    "id": "fn_004155b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004155b0",
    "primary_category": "game_logic"
   },
@@ -2823,12 +2867,13 @@
     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
     "analysis/evidence/MCR-10-START-GRID-COMPARISON.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
+    "src/app/native_vehicle_preview.cpp",
     "src/render/native_projection.cpp",
     "tests/native_race_projection_asset_test.cpp",
     "tests/vehicle_render_data_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Re-centers body vertices around three-way header Y center and `-(min(body, wheel_rings=0) - ref)` in Z (`+0x2e0`), shifts wheel Y offsets (`+0x2b4/+0x2b8`), and updates wheel/shadow vertical offset `[esi+0x2bc] = header[4] - z_center * (1/256)`.",
+   "fidelity_scope": "Re-centers body vertices around three-way header Y center and `-(min(body, wheel_rings=0) - ref)` in Z (`+0x2e0`), shifts wheel Y offsets (`+0x2b4/+0x2b8`), and updates wheel/shadow vertical offset `[esi+0x2bc] = header[4] - z_center * (1/256)`. The picker calls it with a zero flag (no extra Y correction); the minimum includes ring records either way.",
    "id": "fn_004176d0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3222,16 +3267,18 @@
    "primary_category": "compiler_runtime"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0001c130",
    "entry_va": "0x0041c130",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Writes the saved championship into the human driver's record after a promotion: league, difficulty, name cursor, and money, name index, car block and rank of eight participants.",
    "id": "fn_0041c130",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0041c130",
    "primary_category": "game_logic"
   },
@@ -3240,12 +3287,13 @@
    "entry_rva": "0x0001c220",
    "entry_va": "0x0041c220",
    "evidence": [
+    "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Restores the eight coordinator start-slot indices from the selected profile record when the coordinator's state-2 branch runs. It obtains the record index from `+0x33a4`, copies the indexed record, and transfers its `+0x2c0..+0x2dc` dwords to `+0x337c`.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Loads the saved championship when the state-2 branch runs: league, difficulty, name cursor and, for eight participants, money, name index, car block and the start-slot indices (record `+0x2c4..+0x2e3` to `+0x337c`).",
    "id": "fn_0041c220",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041c220",
@@ -3448,7 +3496,7 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`.",
+   "fidelity_scope": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
    "id": "fn_0041ed10",
    "implementation": "not_implemented",
    "known_divergences": [],
@@ -3762,12 +3810,13 @@
    "entry_rva": "0x00022290",
    "entry_va": "0x00422290",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "src/app/native_race_viewer.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Selector-value-3 one-participant initializer. Sets participant/driver counts to 1, participant-to-driver entry 0 and flags dword 1; passes local descriptor 1 to `FUN_0041fce0` at VA `0x4224bd`. After the race loop (`0x42250e..0x4226eb`) it compares total ticks with the course record, shows dialog `0xD1` with `Best time!`/`Too slow!`, and returns zero on `No` or restarts. Time Trial entry clears the ghost; a non-`No` finish answer copies the recording to the playback buffer when it is the first or strictly faster run.",
    "id": "fn_00422290",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00422290",
@@ -4529,18 +4578,20 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00026870",
    "entry_va": "0x00426870",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "`WM_KEYDOWN` and `WM_LBUTTONUP` set the video stop byte; the pump returns once per intro frame.",
    "id": "fn_00426870",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00426870",
-   "primary_category": "platform_integration"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -4837,18 +4888,22 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00027300",
    "entry_va": "0x00427300",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-KEYBOARD.md",
+    "src/app/native_frontend.cpp",
+    "tests/frontend_navigation_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Dialog key handling: Tab/arrows move along template-order links without wrap, Enter activates on release, Escape clicks control 2; sound 192 through the `+0xb0` filter.",
    "id": "fn_00427300",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00427300",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -5117,18 +5172,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000290c0",
    "entry_va": "0x004290c0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "tests/frontend_navigation_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "`WM_CHAR` of the dialog class: edit-box append and Backspace, limited by buffer size and by control width minus 30; non-edit focus keeps a ten-character history.",
    "id": "fn_004290c0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004290c0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -5187,16 +5244,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00029380",
    "entry_va": "0x00429380",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Draw the animated pointer sprite at the mouse position with 3-bit alpha; register the sprite set from DAT 139; frame is the 50 ms timer counter `0x46f18c` modulo 16.",
    "id": "fn_00429380",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00429380",
    "primary_category": "game_logic"
   },
@@ -5229,18 +5286,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000296c0",
    "entry_va": "0x004296c0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Appearance of a left-hand panel: queues sound 193, then eleven flips that darken a growing strip and draw the panel span list shifted in from the left by `trunc(i*0.1f*W)`; `W` comes from `0x447500`.",
    "id": "fn_004296c0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004296c0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -6148,16 +6205,21 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0002fda0",
    "entry_va": "0x0042fda0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+    "src/app/frontend_navigation.cpp",
+    "tests/frontend_navigation_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Next emblem: wraps after 12 and skips values held by any of the eight player records.",
    "id": "fn_0042fda0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0042fda0",
    "primary_category": "game_logic"
   },
@@ -6442,18 +6504,20 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00031400",
    "entry_va": "0x00431400",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-NETWORK.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Returns the index of the selected DirectPlay provider GUID (table at RVA `0x5e598`: IPX, TCP/IP, serial, modem).",
    "id": "fn_00431400",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00431400",
-   "primary_category": "platform_integration"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -7982,32 +8046,32 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00036cb0",
    "entry_va": "0x00436cb0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Options volume slider release (apply previous value, sound 194), Done (save) and Cancel (restore).",
    "id": "fn_00436cb0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436cb0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00036d80",
    "entry_va": "0x00436d80",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Options volume slider release (apply previous value, sound 194), Done (save) and Cancel (restore).",
    "id": "fn_00436d80",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00436d80",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -8603,6 +8667,7 @@
    "entry_rva": "0x0003a090",
    "entry_va": "0x0043a090",
    "evidence": [
+    "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "src/render/native_visibility_runs.cpp",
@@ -8610,7 +8675,7 @@
     "tests/vehicle_render_data_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "c3/c8 RGB565 blend/occlusion parity.",
+   "fidelity_scope": "c3/c8 RGB565 blend/occlusion and sampled left_turn visibility endpoints; other cases unverified.",
    "id": "fn_0043a090",
    "implementation": "partial",
    "known_divergences": [],
@@ -8767,16 +8832,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003dc50",
    "entry_va": "0x0043dc50",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Race status strip; draws the health sprite frame `trunc((max(health,0)-1)*11/max)` (`0x43e0d4..0x43e129`).",
    "id": "fn_0043dc50",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043dc50",
    "primary_category": "game_logic"
   },
@@ -8965,18 +9030,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003ef30",
    "entry_va": "0x0043ef30",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Sums glyph width and spacing to measure a string.",
    "id": "fn_0043ef30",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043ef30",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -8993,18 +9060,21 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003f080",
    "entry_va": "0x0043f080",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_compose.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Draws glyph coverage into the RGB565 buffer with per-mask interpolation divided by 15.",
    "id": "fn_0043f080",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043f080",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "analyzed",
@@ -9019,7 +9089,7 @@
     "tests/resource139_test.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Parses resource 139: six header words, 16 groups of 32 rows, a byte count per row and 3-byte records. Converts the 16-bit value at record offset `+1` through `FUN_0043eb60` and writes it back.",
+   "fidelity_scope": "Draw the animated pointer sprite at the mouse position with 3-bit alpha; register the sprite set from DAT 139; frame is the 50 ms timer counter `0x46f18c` modulo 16.",
    "id": "fn_0043f2b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -9028,16 +9098,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003f3a0",
    "entry_va": "0x0043f3a0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Draw the animated pointer sprite at the mouse position with 3-bit alpha; register the sprite set from DAT 139; frame is the 50 ms timer counter `0x46f18c` modulo 16.",
    "id": "fn_0043f3a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043f3a0",
    "primary_category": "game_logic"
   },
@@ -9069,7 +9139,7 @@
     "include/mcr/render/time_trial_hud.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Run-coded HUD sprite blitter: per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`.",
+   "fidelity_scope": "Run-coded HUD sprite blitter (the same coding and edge weights reproduce the DAT 155 frontend title, [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); that caller is not traced): per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`. The row count is header word 0 and the last row ends with the resource (2026-11-29, [race boxes](../analysis/evidence/FRONTEND-RACE-BOXES.md#phase-matched-pause-pixels)).",
    "id": "fn_0043f760",
    "implementation": "implemented",
    "known_divergences": [],
@@ -9078,18 +9148,21 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003f9a0",
    "entry_va": "0x0043f9a0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_compose.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Applies mode-selected RGB565 channel shifts to a rectangle.",
    "id": "fn_0043f9a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043f9a0",
-   "primary_category": "game_logic"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "analyzed",
@@ -9113,16 +9186,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003fda0",
    "entry_va": "0x0043fda0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Garage timer slot advances the focused control's frame counter; the garage draw routine shows each item bank at counter modulo frame count.",
    "id": "fn_0043fda0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043fda0",
    "primary_category": "game_logic"
   },
@@ -9141,18 +9214,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003fe50",
    "entry_va": "0x0043fe50",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Centers a course-preview sprite and blends threshold-selected colors in RGB565.",
    "id": "fn_0043fe50",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043fe50",
-   "primary_category": "unclassified"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -9169,18 +9244,22 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00040080",
    "entry_va": "0x00440080",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_compose.cpp",
+    "tests/frontend_compose_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Draws a car-selector gauge: width `value/max*w+0.5`, colour red-yellow-green over `(value-min)/(max-min)`.",
    "id": "fn_00440080",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00440080",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -9197,46 +9276,46 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00040200",
    "entry_va": "0x00440200",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Add a driver to the first empty record with default DirectInput bindings, delete a record and move later ones down, and write the profile when a record is saved.",
    "id": "fn_00440200",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00440200",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00040230",
    "entry_va": "0x00440230",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Add a driver to the first empty record with default DirectInput bindings, delete a record and move later ones down, and write the profile when a record is saved.",
    "id": "fn_00440230",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00440230",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000402b0",
    "entry_va": "0x004402b0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Add a driver to the first empty record with default DirectInput bindings, delete a record and move later ones down, and write the profile when a record is saved.",
    "id": "fn_004402b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004402b0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -9881,16 +9960,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000429e0",
    "entry_va": "0x004429e0",
    "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Volume table `trunc(1000*log2(i/255))` and 0..100 master; applied once to the video stream, twice to queued effects.",
    "id": "fn_004429e0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004429e0",
    "primary_category": "game_logic"
   },
@@ -10025,16 +10104,16 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000435d0",
    "entry_va": "0x004435d0",
    "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Volume table `trunc(1000*log2(i/255))` and 0..100 master; applied once to the video stream, twice to queued effects.",
    "id": "fn_004435d0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004435d0",
    "primary_category": "game_logic"
   },
@@ -10095,16 +10174,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00043840",
    "entry_va": "0x00443840",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Configure a PCM sound buffer; entry 358 is stereo 22,050 Hz, 16-bit PCM.",
    "id": "fn_00443840",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00443840",
    "primary_category": "game_logic"
   },
@@ -10123,30 +10205,36 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000439d0",
    "entry_va": "0x004439d0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Provide and release a sound-buffer segment used for the media's second payload.",
    "id": "fn_004439d0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004439d0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00043ad0",
    "entry_va": "0x00443ad0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Provide and release a sound-buffer segment used for the media's second payload.",
    "id": "fn_00443ad0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00443ad0",
    "primary_category": "game_logic"
   },
@@ -10321,16 +10409,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000440d0",
    "entry_va": "0x004440d0",
    "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Per-record volume: unchanged without coordinates; otherwise linear distance falloff to radius `0x38000` from up to four listeners, then `master/100`.",
    "id": "fn_004440d0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004440d0",
    "primary_category": "game_logic"
   },
@@ -10510,18 +10598,21 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000458a0",
    "entry_va": "0x004458a0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_compose.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Draws ordinary frontend buttons from a 112x23 RGB565 skin with five fixed columns per edge and a sampled middle.",
    "id": "fn_004458a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004458a0",
-   "primary_category": "unclassified"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -10566,18 +10657,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00047390",
    "entry_va": "0x00447390",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Appearance of a left-hand panel: queues sound 193, then eleven flips that darken a growing strip and draw the panel span list shifted in from the left by `trunc(i*0.1f*W)`; `W` comes from `0x447500`.",
    "id": "fn_00447390",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00447390",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -10622,18 +10713,21 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00047870",
    "entry_va": "0x00447870",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "src/app/frontend_compose.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Draws the top, bottom and right strips of the frontend window from DAT 110.",
    "id": "fn_00447870",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00447870",
-   "primary_category": "unclassified"
+   "primary_category": "platform_integration"
   },
   {
    "binary_understanding": "not_applicable",
@@ -10799,18 +10893,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004a580",
    "entry_va": "0x0044a580",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Garage description line under the pointer; read together with the slot upgrade and sale handler at RVA `0x4aae0` (sounds 194/195).",
    "id": "fn_0044a580",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044a580",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -11234,44 +11328,54 @@
    "primary_category": "platform_integration"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004e580",
    "entry_va": "0x0044e580",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Selects its supplied archive resource and reads its header; startup supplies entry 358 during intro playback.",
    "id": "fn_0044e580",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044e580",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004e880",
    "entry_va": "0x0044e880",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Configure a PCM sound buffer; entry 358 is stereo 22,050 Hz, 16-bit PCM.",
    "id": "fn_0044e880",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044e880",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004e900",
    "entry_va": "0x0044e900",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "include/mcr/app/intro_playback.hpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Schedules media frames, advances by unsigned 16-bit lengths, calls the decoder and displays frames while consuming paired audio records.",
    "id": "fn_0044e900",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044e900",
    "primary_category": "game_logic"
   },
@@ -11391,32 +11495,40 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004ed90",
    "entry_va": "0x0044ed90",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+    "include/mcr/render/frontend_course_preview.hpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Maps league and stage (league `-1`: Fun track) to the preview landscape DAT ID.",
    "id": "fn_0044ed90",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044ed90",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004edc0",
    "entry_va": "0x0044edc0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md",
+    "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+    "include/mcr/render/frontend_course_preview.hpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Maps league and stage (league `-1`: Fun track) to the preview overlay DAT ID.",
    "id": "fn_0044edc0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044edc0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "analyzed",
@@ -11528,30 +11640,36 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f080",
    "entry_va": "0x0044f080",
-   "evidence": [],
+   "evidence": [
+    "src/app/frontend_garage.cpp",
+    "tests/frontend_garage_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Weapon and mine price per id and level; one price at all five levels.",
    "id": "fn_0044f080",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f080",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f1b0",
    "entry_va": "0x0044f1b0",
-   "evidence": [],
+   "evidence": [
+    "src/app/frontend_garage.cpp",
+    "tests/frontend_garage_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Weapon and mine price per id and level; one price at all five levels.",
    "id": "fn_0044f1b0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f1b0",
    "primary_category": "game_logic"
   },
@@ -11598,72 +11716,84 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f300",
    "entry_va": "0x0044f300",
-   "evidence": [],
+   "evidence": [
+    "src/app/frontend_garage.cpp",
+    "tests/frontend_garage_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Garage prices of the Extra items (Jumpjets 1000 at each of five levels, Nitro 2000..4000) and of the Special items (3300, 4000).",
    "id": "fn_0044f300",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f300",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f360",
    "entry_va": "0x0044f360",
-   "evidence": [],
+   "evidence": [
+    "src/app/frontend_garage.cpp",
+    "tests/frontend_garage_test.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Garage prices of the Extra items (Jumpjets 1000 at each of five levels, Nitro 2000..4000) and of the Special items (3300, 4000).",
    "id": "fn_0044f360",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f360",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f380",
    "entry_va": "0x0044f380",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Returns whether a model can mount an equipment item from an 8x3x9 byte table built on the stack.",
    "id": "fn_0044f380",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f380",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f730",
    "entry_va": "0x0044f730",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Return front weapon mount count and vehicle price per model.",
    "id": "fn_0044f730",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f730",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f770",
    "entry_va": "0x0044f770",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-INVESTIGATION.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Return front weapon mount count and vehicle price per model.",
    "id": "fn_0044f770",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f770",
    "primary_category": "game_logic"
   },
@@ -11770,16 +11900,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004fce0",
    "entry_va": "0x0044fce0",
    "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Trade-in value: truncated three quarters of the car price plus half of the summed installed prices.",
    "id": "fn_0044fce0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044fce0",
    "primary_category": "game_logic"
   },
@@ -11787,13 +11917,11 @@
    "binary_understanding": "analyzed",
    "entry_rva": "0x0004fdf0",
    "entry_va": "0x0044fdf0",
-   "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
-   ],
+   "evidence": [],
    "fidelity": "not_compared",
-   "fidelity_scope": "Initializes and persists the user profile buffer: reads and writes a `0x1a54`-byte `WindowsDirectory\\AsphaltDuell.ini` file with eight `0x2e4`-byte records beginning at buffer offset `0x330` and a version dword at `0x1a50`.",
+   "fidelity_scope": "Initializes and persists the user profile buffer: a `0x1a54`-byte `WindowsDirectory\\AsphaltDuell.ini` with an options header, forty 16-byte record holders and tick entries from `0x10`, eight `0x2e4`-byte driver records at `0x330` and version `2` at `0x1a50`; rebuilds defaults when unreadable.",
    "id": "fn_0044fdf0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044fdf0",

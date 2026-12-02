@@ -157,6 +157,41 @@ void test_original_time_trial_start_assignment() {
     assert(!make_original_race_start_state(course, model, unsupported_mode));
 }
 
+// FUN_00417950 (0x4179a7..0x4179bd) and FUN_00408110 (0x408193..0x40819b) set
+// the car's +0x7e8; FUN_00408590 (0x4093ec..0x409434) divides by it.
+void test_original_model_wheel_radius() {
+    std::array<std::byte, 64U> encoded{};
+    auto model = make_model_261_view(encoded);
+    auto params = OriginalVehicleParameters::from_model_index(2U);
+    assert(apply_original_model_collision_ellipse(params, model));
+    assert(params.wheel_radius == 0.018755001947283745F);  // words 0.31, 0.31
+
+    // Unequal words are averaged (shipped model row 0: 0.28 and 0.27).
+    model.header_words[6U] = std::bit_cast<std::uint32_t>(0.28F);
+    model.header_words[7U] = std::bit_cast<std::uint32_t>(0.27F);
+    assert(apply_original_model_collision_ellipse(params, model));
+    assert(params.wheel_radius == 0.01663750223815441F);
+
+    auto state = canonical_a1_initial_state();
+    state.forward_x = 1.0;
+    state.forward_y = 0.0;
+    state.yaw = 0.0;
+    state.vel_x = 1.0;
+    state.wheel_spin = 100.0F;  // beyond 2 pi: the angle is not wrapped
+    const auto world = CourseCollisionWorld::flat_plane();
+    assert(step_original_vehicle(state, {}, params, world));
+    const double forward_speed =
+        state.forward_x * state.vel_x + state.forward_y * state.vel_y;
+    assert(state.wheel_spin ==
+           100.0F + static_cast<float>(
+                        forward_speed /
+                        (240.0 * static_cast<double>(params.wheel_radius))));
+
+    model.header_words[6U] = 0U;
+    model.header_words[7U] = 0U;
+    assert(!apply_original_model_collision_ellipse(params, model));
+}
+
 void test_original_model_contact_anchors() {
     std::array<std::byte, 64U> encoded{};
     const auto model = make_model_261_view(encoded);
@@ -316,6 +351,26 @@ void test_model_parameters_differ() {
         assert(step_original_vehicle(s_cruiser, {0.0F, 1.0F, 0U}, cruiser, world));
     }
     assert(s_micro.speed_2d > s_cruiser.speed_2d);
+}
+
+void test_wheel_anchors_keep_the_pre_contact_pose() {
+    // FUN_00408230 writes the anchors once per tick (0x408534), before course
+    // contact moves the car; skid and wheel effects keep that pose.
+    OriginalVehicleContactAnchors anchors;
+    anchors.wheelbase = 0.2F;
+    anchors.local_points = {{{{0.1F, 0.05F, 0.0F}}, {{0.1F, -0.05F, 0.0F}},
+                             {{-0.1F, -0.05F, 0.0F}}, {{-0.1F, 0.05F, 0.0F}}}};
+    auto params = OriginalVehicleParameters::from_model_index(2U);
+    params.model_contact_anchors = anchors;
+    const auto world = make_ground_world(32.0F);
+    auto state = canonical_a1_initial_state();
+    state.pos_x = 0.0;
+    state.pos_y = 0.0;
+    state.pos_z = -0.05;
+    assert(step_original_vehicle(state, {}, params, world));
+    const auto settled =
+        transform_original_vehicle_contact_anchors(state, anchors);
+    assert(state.wheel_positions[0][2] < settled[0][2] - 1e-3);
 }
 
 void test_drift_grip_loss_recovery_and_skid_marks() {
@@ -1047,6 +1102,13 @@ void test_offroad_themes_and_fatal_abyss() {
                wall_car.collision_spark_cooldown < 40);
         assert(std::isfinite(wall_car.collision_spark_position[0]));
         assert(wall_car.current_health < 80 && wall_car.current_health >= 70);
+        // Sound byte and damage share the strength s: damage = ftol(10s + .5),
+        // byte = ftol((0.9s + 0.1) * 255).
+        const int damage = 80 - wall_car.current_health;
+        assert(wall_car.barrier_sound_level >=
+               static_cast<int>(((damage - 0.5) * 0.09 + 0.1) * 255.0) - 1);
+        assert(wall_car.barrier_sound_level <=
+               static_cast<int>(((damage + 0.5) * 0.09 + 0.1) * 255.0) + 1);
         auto cooldown_car = wall_car;
         cooldown_car.pos_x = 0.05;
         cooldown_car.vel_x = -2.0;
@@ -1288,7 +1350,20 @@ void test_drift_lean_and_offroad_dust() {
     const auto theme1_offroad = make_offroad_world(1U, 1U);
     SkidMarkPool offroad_skids;
     OriginalSmokePool offroad_smoke;
-    assert(offroad_smoke.cursor_gate() == 2U);
+    assert(offroad_smoke.cursor_gate() == 0U);
+    {
+        // Gate observed in the original (+0x62d4): (-g) mod 3 after
+        // coordinator tick g; green-start replay tick 0 is g = 360.
+        OriginalSmokePool gate;
+        for (int g = 1; g <= 6; ++g) {
+            gate.step_lifetimes(1);
+            assert(gate.cursor_gate() == static_cast<std::uint32_t>((600 - g) % 3));
+        }
+        OriginalSmokePool replay;
+        replay.step_lifetimes(kOriginalSmokeStepsBeforeGreen);
+        replay.step_lifetimes(1);
+        assert(replay.cursor_gate() == 0U);
+    }
     auto offroad_car = canonical_a1_initial_state();
     // Force high slip while touching an off-road face (flag 1): should arm
     // 72 ticks, emit theme-1 kind-4 dust, and suppress skid marks completely.
@@ -1344,6 +1419,8 @@ int main() {
     test_original_course_start_initializer();
     test_original_time_trial_start_assignment();
     test_original_model_contact_anchors();
+    test_wheel_anchors_keep_the_pre_contact_pose();
+    test_original_model_wheel_radius();
     test_model_parameters_differ();
     test_drift_grip_loss_recovery_and_skid_marks();
     test_skid_pool_capacity_cap();

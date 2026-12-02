@@ -1,7 +1,11 @@
+#include "mcr/app/frontend_navigation.hpp"
 #include "mcr/app/course_viewer_navigation.hpp"
+#include "mcr/app/native_race_viewer.hpp"
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/audio/audio_clip.hpp"
+#include "mcr/audio/original_volume.hpp"
+#include "mcr/render/frontend_pointer.hpp"
 #include "mcr/audio/race_audio_controls.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
@@ -9,6 +13,7 @@
 #include "mcr/formats/asphalt_duell_destruction_mesh.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_profile.hpp"
+#include "mcr/formats/asphalt_duell_system_font.hpp"
 #include "mcr/formats/asphalt_duell_texture_bank.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
@@ -42,6 +47,8 @@
 #include <cstdlib>
 #include "mcr/render/explosion_overlay.hpp"
 #include "mcr/render/time_trial_hud.hpp"
+#include "mcr/render/frontend_canvas.hpp"
+#include "mcr/simulation/ghost_track.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -121,7 +128,10 @@ struct DriveCaptureRequest {
 struct Options {
     std::filesystem::path dat_path{"extracted/asphalt-duell/datfile.dat"};
     std::filesystem::path executable_path{"original/asphalt-duell/AsphaltDuell.exe"};
+    std::filesystem::path system_font8_path{
+        "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"};
     bool executable_explicit{};
+    bool frontend_session{};
     std::size_t initial_course{canonical_course_resource};
     std::size_t initial_model{canonical_vehicle_model};
     std::int32_t initial_variant{canonical_vehicle_variant};
@@ -135,8 +145,12 @@ struct Options {
     std::optional<std::filesystem::path> drive_diagnostic_trace_path;
     std::vector<DriveCaptureRequest> drive_captures;
     std::int32_t projected_culling_mode{1};
+    // Options "Car Graphics": 0 Normal, 1 Good, 2 Excellent. The Time Trial
+    // draws Normal as Good (0x41eed3..0x41eeee).
+    std::size_t car_graphics{1U};
     bool drive_mode{};
     bool no_audio{};
+    unsigned master_volume{100U};  // original 0..100 Sound-Volume
     bool time_trial{};
     std::size_t time_trial_laps{1};  // observed in the original Time Trial: [coord+0x41420] = 1
     std::size_t time_trial_start_stage{0};  // QA: retained green-start replays
@@ -249,7 +263,7 @@ void print_usage(std::ostream& out, const char* executable) {
         << " [--legacy-drive-live-replay PATH.mcrtrace]\n"
         << " [--time-trial] [--time-trial-laps N] [--time-trial-start-stage 0..3]"
         << " [--drive-diagnostics] [--drive-diagnostic-trace PATH.csv]"
-        << " [--drive-capture-at TICK PATH.ppm]... [--no-audio]\n"
+        << " [--drive-capture-at TICK PATH.ppm]... [--no-audio] [--master-volume 0..100]\n"
         << "Displays the decoded original course raster with an original DAT vehicle.\n"
         << "Default reference: A1 resource 0, vehicle row 2 variant 8 (DAT 261).\n"
         << "Mode-1 vehicles default to the captured A1 matrix projection; exact vertex replay is verified only for the A1 reference.\n"
@@ -293,8 +307,17 @@ void print_usage(std::ostream& out, const char* executable) {
         if (arg == "--help" || arg == "-h") {
             print_usage(std::cout, argv[0]);
             std::exit(0);
+        } else if (arg == "--frontend-session") {
+            options.frontend_session = true;
+        } else if (arg == "--font8") {
+            options.system_font8_path = take("--font8");
         } else if (arg == "--drive") {
             options.drive_mode = true;
+        } else if (arg == "--master-volume") {
+            std::size_t master{};
+            if (!parse_size(take("--master-volume"), master) || master > 100U)
+                throw std::runtime_error("--master-volume must be 0..100");
+            options.master_volume = static_cast<unsigned>(master);
         } else if (arg == "--no-audio") {
             options.no_audio = true;
         } else if (arg == "--time-trial") {
@@ -363,6 +386,10 @@ void print_usage(std::ostream& out, const char* executable) {
             if (!parse_size(take("--model"), options.initial_model) ||
                 options.initial_model >= formats::asphalt_duell_vehicle_model_count)
                 throw std::runtime_error("--model must be in the range 0-7");
+        } else if (arg == "--car-graphics") {
+            if (!parse_size(take("--car-graphics"), options.car_graphics) ||
+                options.car_graphics > 2U)
+                throw std::runtime_error("--car-graphics must be 0, 1 or 2");
         } else if (arg == "--variant") {
             std::size_t parsed{};
             if (!parse_size(take("--variant"), parsed) ||
@@ -575,6 +602,214 @@ void print_usage(std::ostream& out, const char* executable) {
     if (file.gcount() != static_cast<std::streamsize>(bytes.size()))
         throw std::runtime_error(std::string("could not read indexed ") + type + " resource");
     return bytes;
+}
+
+constexpr std::size_t frontend_canvas_width = 640U;
+constexpr std::size_t frontend_canvas_height = 480U;
+
+struct FrontendWidgetPixels {
+    render::FrontendPointer pointer;
+    std::vector<std::uint16_t> button;
+    std::vector<std::uint16_t> button_focused;
+    std::vector<std::uint16_t> list_frame;
+    std::vector<std::uint16_t> button_pressed;
+
+    [[nodiscard]] render::FrontendWidgetArt art() const noexcept {
+        return {button, button_focused, list_frame, button_pressed};
+    }
+};
+
+[[nodiscard]] FrontendWidgetPixels load_frontend_widgets(
+    std::ifstream& file, const formats::DatfileIndex& index) {
+    const auto load = [&](std::size_t id, std::size_t pixels) {
+        const auto bytes = read_resource(file, index, id, 64U * 1024U,
+                                         "frontend widget");
+        if (bytes.size() != pixels * 3U) {
+            throw std::runtime_error("frontend widget art has unexpected size");
+        }
+        return render::frontend_rgb24_to_rgb565(bytes);
+    };
+    auto pointer = render::decode_frontend_pointer(
+        read_resource(file, index, render::frontend_pointer_resource_id,
+                      64U * 1024U, "frontend pointer"));
+    if (!pointer) throw std::runtime_error("DAT pointer sprite is invalid");
+    return {std::move(*pointer),
+            load(111U, render::frontend_button_art_pixels),
+            load(113U, render::frontend_button_art_pixels),
+            load(114U, render::frontend_list_frame_pixels),
+            load(112U, render::frontend_button_art_pixels)};
+}
+
+// Copy the current race back buffer into a 640x480 RGB565 canvas, sampling the
+// letterboxed viewport when the window was resized.
+[[nodiscard]] render::FrontendCanvas capture_race_canvas(
+    render::NativeRenderer& renderer) {
+    int width = 0;
+    int height = 0;
+    const auto rgba = renderer.read_rgba(width, height);
+    const float scale = std::min(
+        static_cast<float>(width) / render::frontend_width,
+        static_cast<float>(height) / render::frontend_height);
+    const float left = (static_cast<float>(width) -
+                        scale * render::frontend_width) * 0.5F;
+    const float top = (static_cast<float>(height) -
+                       scale * render::frontend_height) * 0.5F;
+    render::FrontendCanvas canvas;
+    for (int y = 0; y < render::frontend_height; ++y) {
+        const int source_y = std::clamp(static_cast<int>(
+            top + (static_cast<float>(y) + 0.5F) * scale), 0, height - 1);
+        for (int x = 0; x < render::frontend_width; ++x) {
+            const int source_x = std::clamp(static_cast<int>(
+                left + (static_cast<float>(x) + 0.5F) * scale), 0, width - 1);
+            const auto at = (static_cast<std::size_t>(source_y) *
+                             static_cast<std::size_t>(width) +
+                             static_cast<std::size_t>(source_x)) * 4U;
+            canvas.put(x, y, static_cast<std::uint16_t>(
+                ((rgba[at] >> 3U) << 11U) | ((rgba[at + 1U] >> 2U) << 5U) |
+                (rgba[at + 2U] >> 3U)));
+        }
+    }
+    return canvas;
+}
+
+// Opaque upload: the RGB565 overlay path treats black as transparent.
+void present_race_canvas(render::NativeRenderer& renderer,
+                         const render::FrontendCanvas& canvas) {
+    std::vector<std::uint8_t> rgba;
+    rgba.reserve(canvas.pixels().size() * 4U);
+    for (const auto pixel : canvas.pixels()) {
+        const unsigned red = (pixel >> 11U) & 31U;
+        const unsigned green = (pixel >> 5U) & 63U;
+        const unsigned blue = pixel & 31U;
+        rgba.push_back(static_cast<std::uint8_t>((red << 3U) | (red >> 2U)));
+        rgba.push_back(static_cast<std::uint8_t>((green << 2U) | (green >> 4U)));
+        rgba.push_back(static_cast<std::uint8_t>((blue << 3U) | (blue >> 2U)));
+        rgba.push_back(255U);
+    }
+    renderer.begin_letterboxed_frame(frontend_canvas_width,
+                                     frontend_canvas_height);
+    renderer.draw_screen_overlay_rgba(frontend_canvas_width,
+                                      frontend_canvas_height, rgba);
+    renderer.present();
+}
+
+[[nodiscard]] app::FrontendKey race_box_key(SDL_Keycode key) noexcept {
+    switch (key) {
+    case SDLK_UP: return app::FrontendKey::up;
+    case SDLK_DOWN: return app::FrontendKey::down;
+    case SDLK_LEFT: return app::FrontendKey::left;
+    case SDLK_RIGHT: return app::FrontendKey::right;
+    case SDLK_TAB: return app::FrontendKey::tab;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER: return app::FrontendKey::enter;
+    default: return app::FrontendKey::other;
+    }
+}
+
+// Run a modal dialog over the frozen race frame. `focused` starts on the
+// original's initial button; app::FrontendRaceBox holds the input rules.
+// Returns the activated button, or nullopt when the window is closed.
+[[nodiscard]] std::optional<int> run_race_dialog(
+    render::NativeRenderer& renderer, std::span<const render::FrontendRect> buttons,
+    int focused, const render::FrontendCanvas& background,
+    const std::function<void(render::FrontendCanvas&, int, int)>& draw,
+    const render::FrontendPointer& pointer) {
+    (void)SDL_HideCursor();
+    std::optional<std::pair<int, int>> mouse;
+    app::FrontendRaceBox box{static_cast<int>(buttons.size()), focused};
+    // QA only: one line per state change, for the scripted scenario.
+    const bool log = std::getenv("MCR_QA_RACE_BOX_LOG") != nullptr;
+    std::pair<int, int> logged{-2, -2};
+    const auto log_state = [&] {
+        const std::pair state{box.focused, box.pressed_look()};
+        if (log && state != logged) {
+            std::cout << "race_box focused=" << state.first
+                      << " pressed=" << state.second << std::endl;
+        }
+        logged = state;
+    };
+    const auto present = [&] {
+        render::FrontendCanvas canvas = background;
+        log_state();
+        draw(canvas, box.focused, box.pressed_look());
+        if (mouse)
+            render::draw_frontend_pointer(
+                canvas, pointer, mouse->first, mouse->second,
+                static_cast<unsigned>(SDL_GetTicks() /
+                                      render::frontend_pointer_frame_ms));
+        present_race_canvas(renderer, canvas);
+    };
+    const auto hit_test = [&](float x, float y) -> int {
+        int window_width = 0;
+        int window_height = 0;
+        SDL_GetWindowSize(renderer.window(), &window_width, &window_height);
+        if (window_width <= 0 || window_height <= 0) return -1;
+        const float scale = std::min(
+            static_cast<float>(window_width) / render::frontend_width,
+            static_cast<float>(window_height) / render::frontend_height);
+        const float left = (static_cast<float>(window_width) -
+                            scale * render::frontend_width) * 0.5F;
+        const float top = (static_cast<float>(window_height) -
+                           scale * render::frontend_height) * 0.5F;
+        const int logical_x = static_cast<int>((x - left) / scale);
+        const int logical_y = static_cast<int>((y - top) / scale);
+        mouse = std::pair{logical_x, logical_y};
+        for (std::size_t i = 0U; i < buttons.size(); ++i) {
+            if (buttons[i].contains(logical_x, logical_y))
+                return static_cast<int>(i);
+        }
+        return -1;
+    };
+    // Input pressed before the dialog opened must not activate a button.
+    SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_WHEEL);
+    present();
+    // Input sent from here on reaches the box.
+    if (log) std::cout << "race_box_open" << std::endl;
+    while (true) {
+        SDL_Event event;
+        if (!SDL_WaitEventTimeout(&event, static_cast<Sint32>(
+                                  render::frontend_pointer_frame_ms))) {
+            if (mouse) present();
+            continue;
+        }
+        // Drain the queue and redraw once: a present waits for the display,
+        // so one per motion event falls ever further behind the mouse.
+        bool redraw = false;
+        std::optional<int> activated;
+        do {
+            if (event.type == SDL_EVENT_QUIT) return std::nullopt;
+            if (event.type == SDL_EVENT_WINDOW_EXPOSED ||
+                event.type == SDL_EVENT_WINDOW_RESIZED) {
+                redraw = true;
+            } else if (event.type == SDL_EVENT_KEY_DOWN) {
+                box.key_down(race_box_key(event.key.key));
+                redraw = true;
+            } else if (event.type == SDL_EVENT_KEY_UP &&
+                       race_box_key(event.key.key) ==
+                           app::FrontendKey::enter) {
+                activated = box.enter_released();
+            } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                box.pointer_moved(hit_test(event.motion.x, event.motion.y));
+                redraw = true;
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                box.button_down(hit_test(event.button.x, event.button.y));
+                redraw = true;
+            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP &&
+                       event.button.button == SDL_BUTTON_LEFT) {
+                activated =
+                    box.button_up(hit_test(event.button.x, event.button.y));
+                redraw = true;
+            }
+            // Later events of the batch belong to the closed box.
+        } while (!activated && SDL_PollEvent(&event));
+        if (activated) {
+            if (log) std::cout << "race_box activated=" << *activated
+                               << std::endl;
+            return activated;
+        }
+        if (redraw) present();
+    }
 }
 
 [[nodiscard]] render::AsphaltDuellPixelFormatFields pixel_format_fields() {
@@ -857,8 +1092,8 @@ void recenter_destruction_mesh(
 build_canonical_destruction_geometry(
     const DestructionMeshArray& executable_meshes,
     const LoadedVehicle& vehicle) {
+    // Paint variants of a model share vertices, faces and component groups.
     if (vehicle.model != canonical_vehicle_model ||
-        vehicle.variant != canonical_vehicle_variant ||
         !vehicle.prepared_race_body_source) {
         return std::nullopt;
     }
@@ -1036,6 +1271,17 @@ build_canonical_destruction_geometry(
     return geometry;
 }
 
+// FUN_004156c0 for the race's sample grid.
+[[nodiscard]] bool apply_race_viewport(
+    render::NativePickerProjection& projection, std::int32_t width,
+    std::int32_t height, std::int32_t offset_x, std::int32_t offset_y) {
+    return projection.vertical_samples == 2
+        ? render::apply_native_picker_viewport_mode2(projection, width, height,
+                                                     offset_x, offset_y)
+        : render::apply_native_main_viewport_mode1(projection, width, height,
+                                                   offset_x, offset_y);
+}
+
 [[nodiscard]] std::size_t draw_canonical_destruction_debris(
     std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
     const CanonicalDestructionGeometry& geometry,
@@ -1050,7 +1296,8 @@ build_canonical_destruction_geometry(
     std::array<std::int32_t, 3U> light,
     std::span<const float, 16U> projection_matrix,
     std::array<float, 2U> course_offsets,
-    std::array<std::int32_t, 2U> raster_camera) {
+    std::array<std::int32_t, 2U> raster_camera,
+    std::size_t sample_rows) {
     struct ScreenVertex {
         double x{};
         double y{};
@@ -1122,7 +1369,8 @@ build_canonical_destruction_geometry(
             for (std::size_t column = 0U; column < 4U; ++column) {
                 projection_8_8[row * 4U + column] =
                     render::native_projection_coefficient_to_8_8(
-                        static_cast<float>(matrix[row * 4U + column]));
+                        static_cast<float>(matrix[row * 4U + column]) *
+                        (row == 1U ? static_cast<float>(sample_rows) : 1.0F));
             }
         }
         // FUN_00413700 passes the per-vertex-group flag to FUN_00413a60.
@@ -1177,7 +1425,8 @@ build_canonical_destruction_geometry(
             out.x = origin_x +
                     static_cast<double>(transform_row(0U)) / 131072.0;
             out.y = origin_y -
-                    static_cast<double>(transform_row(1U)) / 65536.0;
+                    static_cast<double>(transform_row(1U)) /
+                        (65536.0 * static_cast<double>(sample_rows));
             out.depth = transform_row(2U);
         }
         std::optional<render::NativeVisibilityRuns> particle_visibility;
@@ -1306,7 +1555,8 @@ build_canonical_destruction_geometry(
                 // horizontal 2x sample buffer before FUN_00414d00 resolves
                 // each pair to the DirectDraw target.
                 const double fixed_x = std::trunc(source.x * 2.0 * 65536.0);
-                const double integer_y = std::trunc(source.y);
+                const double integer_y = std::trunc(
+                    source.y * static_cast<double>(sample_rows));
                 if (!std::isfinite(fixed_x) ||
                     fixed_x < std::numeric_limits<std::int32_t>::min() ||
                     fixed_x > std::numeric_limits<std::int32_t>::max() ||
@@ -1360,7 +1610,8 @@ build_canonical_destruction_geometry(
         return 0U;
     }
     const auto render_width = width * 2U;
-    const auto sample_count = render_width * height;
+    const auto render_height = height * sample_rows;
+    const auto sample_count = render_width * render_height;
     std::vector<std::uint16_t> sample_pixels(sample_count, 0U);
     std::vector<std::uint8_t> sample_covered(sample_count, 0U);
     std::vector<std::uint32_t> packed_pairs(width * height, 0U);
@@ -1368,6 +1619,21 @@ build_canonical_destruction_geometry(
     auto active_record = std::numeric_limits<std::size_t>::max();
     const auto resolve_record = [&] {
         if (active_record == std::numeric_limits<std::size_t>::max()) return;
+        if (sample_rows == 2U) {
+            for (std::size_t i = 0U; i < sample_count; ++i) {
+                if (sample_covered[i] == 0U) sample_pixels[i] = 0U;
+                if (sample_pixels[i] != 0U) ++drawn;
+            }
+            if (!render::resolve_native_2x_rgb16(
+                    sample_pixels, render_width, render_height, pixels, width,
+                    0U, 0U, pixel_format)) {
+                throw std::runtime_error(
+                    "canonical destruction 2x2 resolve rejected its buffers");
+            }
+            std::fill(sample_covered.begin(), sample_covered.end(), 0U);
+            active_record = std::numeric_limits<std::size_t>::max();
+            return;
+        }
         for (std::size_t y = 0U; y < height; ++y) {
             for (std::size_t x = 0U; x < width; ++x) {
                 const auto first_index = y * render_width + x * 2U;
@@ -1400,7 +1666,7 @@ build_canonical_destruction_geometry(
             std::span<const render::NativeProjectedVertex>(
                 face.vertices.data(), face.corner_count),
             static_cast<std::int32_t>(render_width),
-            static_cast<std::int32_t>(height));
+            static_cast<std::int32_t>(render_height));
         const auto* spans =
             std::get_if<std::vector<render::NativeScanlineSpan>>(&raster);
         if (spans == nullptr) continue;
@@ -1424,7 +1690,8 @@ build_canonical_destruction_geometry(
             texture = &face_material->textures[texture_index];
         }
         for (const auto& span : *spans) {
-            if (span.y < 0 || span.y >= static_cast<std::int32_t>(height)) {
+            if (span.y < 0 ||
+                span.y >= static_cast<std::int32_t>(render_height)) {
                 continue;
             }
             auto packed_uv = span.packed_uv;
@@ -1437,7 +1704,7 @@ build_canonical_destruction_geometry(
                         const auto code =
                             render::native_visibility_mode1_code(
                                 visibility.runs, visibility.top, x,
-                                span.y);
+                                span.y / static_cast<std::int32_t>(sample_rows));
                         if (!code ||
                             (*code & face.visibility_mask) != 0U) {
                             packed_uv += span.packed_uv_step;
@@ -1532,8 +1799,7 @@ build_canonical_destruction_geometry(
     if (mesh == nullptr) throw std::runtime_error("vehicle geometry preparation rejected the resource");
     std::optional<PreparedRaceBodySource> prepared_race_body_source;
     std::optional<render::NativePickerProjection> race_projection;
-    const bool canonical_a1_vehicle = model == canonical_vehicle_model &&
-                                     variant == canonical_vehicle_variant;
+    const bool canonical_a1_vehicle = model == canonical_vehicle_model;
     if (payload->mode == 1U && mesh->native_wheels) {
         // Renderer +0x2e0 is the sixth stack argument of the mode-1 loader
         // FUN_00417ae0 (stored at VA 0x417af9). Its callers pass 0 (0x424d3b) or a
@@ -1731,7 +1997,7 @@ void report_state(
     }
 }
 
-int run(const Options& options) {
+int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
     std::optional<simulation::VehicleReplay> legacy_drive_playback;
     const auto legacy_replay_path = options.legacy_live_replay_path
         ? options.legacy_live_replay_path : options.legacy_replay_path;
@@ -1746,18 +2012,59 @@ int run(const Options& options) {
     }
     std::ifstream dat_file;
     const auto index = read_dat_index(options.dat_path, dat_file);
+    std::optional<formats::SystemFont> frontend_pause_font;
+    std::optional<FrontendWidgetPixels> frontend_widgets;
+    // Course record; a frontend session owns it across races.
+    // Sample rows of the car anti-aliasing: "Excellent" resolves 2x2.
+    const std::int32_t sample_rows = options.car_graphics == 2U ? 2 : 1;
+    std::optional<std::int32_t> record_ticks = options.best_record_ticks;
+    int record_centis = options.best_time_centis;
+    if (frontend_record != nullptr && frontend_record->best_ticks) {
+        record_ticks = frontend_record->best_ticks;
+        record_centis = static_cast<int>(
+            static_cast<std::int64_t>(*record_ticks) * 100 / 120);
+    }
+    if (options.frontend_session) {
+        if (!options.drive_mode || !options.time_trial ||
+            original_drive_playback || options.legacy_drive_mode) {
+            throw std::invalid_argument(
+                "--frontend-session requires an interactive Time Trial drive");
+        }
+        std::ifstream font_file(options.system_font8_path,
+                                std::ios::binary | std::ios::ate);
+        if (!font_file) {
+            throw std::runtime_error("could not open frontend font: " +
+                                     options.system_font8_path.string());
+        }
+        const auto font_size = font_file.tellg();
+        if (font_size < 0 || font_size > 64 * 1024) {
+            throw std::runtime_error("frontend font exceeds the bounded read size");
+        }
+        std::vector<std::byte> font_bytes(static_cast<std::size_t>(font_size));
+        font_file.seekg(0);
+        font_file.read(reinterpret_cast<char*>(font_bytes.data()),
+                       static_cast<std::streamsize>(font_bytes.size()));
+        if (!font_file) throw std::runtime_error("could not read frontend font");
+        frontend_pause_font = formats::decode_system_font(font_bytes);
+        if (!frontend_pause_font) {
+            throw std::runtime_error("frontend font failed native format validation");
+        }
+        frontend_widgets = load_frontend_widgets(dat_file, index);
+    }
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
     const auto destruction_assets = load_destruction_assets(options);
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> lamp_sprite_bank;
     try {
         fire_sprite_bank_data = read_resource(
             dat_file, index, 357U, 8U * 1024U * 1024U, "BM15 fire sprite");
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
+        lamp_sprite_bank = formats::find_bm15_lamp_bank(fire_sprite_bank_data);
         if (!fire_sprite_bank) {
             std::cerr << "fire_sprite_bank=unavailable bank_not_found\n";
         }
@@ -1768,8 +2075,7 @@ int run(const Options& options) {
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
     std::optional<CanonicalDestructionGeometry> destruction_geometry;
-    if (destruction_assets && vehicle.model == canonical_vehicle_model &&
-        vehicle.variant == canonical_vehicle_variant) {
+    if (destruction_assets && vehicle.model == canonical_vehicle_model) {
         destruction_geometry = build_canonical_destruction_geometry(
             destruction_assets->meshes, vehicle);
         if (!destruction_geometry) {
@@ -1812,9 +2118,6 @@ int run(const Options& options) {
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
     constexpr std::array<std::size_t, 10U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U};
-    // Provisional listening level: the earlier 0.02 trim was too quiet in
-    // interactive use. This is not the recovered DirectSound volume curve.
-    constexpr float provisional_mix_gain = 0.10F;
     std::array<std::optional<audio::AudioClip>, 10U> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
@@ -1840,7 +2143,17 @@ int run(const Options& options) {
         if (!sound_log) std::cerr << "could not open audio event log\n";
         else sound_log << "tick,id,resource\n";
     }
-    const auto play_sound = [&](audio::SoundId id, std::uint64_t tick) {
+    // Positional one-shots keep their source and fade with the car's distance.
+    struct PositionalVoice {
+        float x{}, y{};
+        unsigned level{};
+        bool active{};
+    };
+    std::array<PositionalVoice, audio::AudioMixer::voice_count> placed{};
+    std::array<float, 2U> listener{};
+    // `level` overrides the queued volume byte (the barrier sound only).
+    const auto play_sound = [&](audio::SoundId id, std::uint64_t tick,
+                                std::optional<unsigned> level = std::nullopt) {
         const auto key = static_cast<std::size_t>(id);
         if (sound_log) sound_log << tick << ',' << key << ',' << key << '\n';
         const auto found = std::find(sound_ids.begin(), sound_ids.end(), key);
@@ -1848,8 +2161,20 @@ int run(const Options& options) {
             const auto i = static_cast<std::size_t>(found - sound_ids.begin());
             if (sound_clips[i]) {
                 audio::AudioMixer::Parameters parameters;
-                parameters.gain = provisional_mix_gain;
-                (void)sound_backend->play(*sound_clips[i], parameters);
+                // Countdown, green and finish requests carry no coordinates.
+                const bool positional = id == audio::SoundId::barrier ||
+                    id == audio::SoundId::destruction ||
+                    id == audio::SoundId::oil || id == audio::SoundId::glue;
+                parameters.gain = audio::original_race_voice_gain(
+                    level.value_or(audio::original_queued_level(options.master_volume)),
+                    options.master_volume, positional);
+                const int slot = sound_backend->play(*sound_clips[i], parameters);
+                if (slot >= 0)
+                    placed[static_cast<std::size_t>(slot)] = {
+                        listener[0], listener[1],
+                        level.value_or(audio::original_queued_level(
+                            options.master_volume)),
+                        positional};
             }
         }
     };
@@ -1878,8 +2203,10 @@ int run(const Options& options) {
         if (!sound_backend || !sound_backend->available()) return;
         const std::array<bool, 2U> active{output.engine_active, output.skid_active};
         const std::array<float, 2U> gain{
-            provisional_mix_gain * output.engine_volume / 255.0F,
-            provisional_mix_gain * output.skid_volume / 255.0F};
+            audio::original_race_voice_gain(output.engine_volume,
+                                            options.master_volume, true),
+            audio::original_race_voice_gain(output.skid_volume,
+                                            options.master_volume, true)};
         const std::array<float, 2U> pitch{output.engine_frequency / 22050.0F, 1.0F};
         const std::array<std::size_t, 2U> clip_indices{5U, 4U};
         for (std::size_t i = 0; i < loop_slots.size(); ++i) {
@@ -1891,8 +2218,11 @@ int run(const Options& options) {
             audio::AudioMixer::Parameters p;
             p.gain = gain[i]; p.pitch = pitch[i]; p.priority = 1; p.loop = true;
             if (loop_slots[i] >= 0 && !sound_backend->update(loop_slots[i], p)) loop_slots[i] = -1;
-            if (loop_slots[i] < 0 && sound_clips[clip_indices[i]])
+            if (loop_slots[i] < 0 && sound_clips[clip_indices[i]]) {
                 loop_slots[i] = sound_backend->play(*sound_clips[clip_indices[i]], p);
+                if (loop_slots[i] >= 0)
+                    placed[static_cast<std::size_t>(loop_slots[i])] = {};
+            }
         }
     };
     renderer.set_race_smoke_noise_table(smoke_noise_table);
@@ -1975,6 +2305,18 @@ int run(const Options& options) {
     render::NativeFrameOptions frame;
     frame.width = options.width;
     frame.height = options.height;
+    // A window manager may resize or tile the window; captures keep the
+    // requested size.
+    const auto fit_frame_to_window = [&] {
+        int width = 0;
+        int height = 0;
+        if (!options.capture_path &&
+            SDL_GetWindowSizeInPixels(renderer.window(), &width, &height) &&
+            width > 0 && height > 0) {
+            frame.width = width;
+            frame.height = height;
+        }
+    };
     frame.show_texture_atlas = false;
     frame.native_scanline_preview = false;
     auto projected_culling_mode = options.projected_culling_mode;
@@ -2103,9 +2445,18 @@ int run(const Options& options) {
         render::NativeSkidRasterPool native_skid_raster_pool;
         // FUN_00407ce0 clears the four per-wheel phase bytes before race updates.
         std::array<std::uint8_t, 4U> skid_pattern_states{};
+        std::array<render::NativeSkidWheelTrail, 4U> skid_wheel_trails{};
         const simulation::SkidMarkPool* skid_cache_pool{};
         std::uint64_t skid_cache_generation{};
         bool skid_background_uploaded{};
+        // Time Trial ghost of the best run of this stay on the course; only
+        // the frontend session has the finish box that promotes a run.
+        std::optional<simulation::GhostTrack> ghost_track;
+        std::uint64_t ghost_race_steps{};
+        if (options.frontend_session) {
+            ghost_track.emplace();
+            ghost_track->begin_race();
+        }
         // Time Trial starting lamps (FUN_00421170): mask of simulation::kLamp*.
         std::uint8_t hud_lamps{};
         // Time Trial HUD (layout from an original race screenshot; placeholder font).
@@ -2136,6 +2487,7 @@ int run(const Options& options) {
             double x{};
             double y{};
             double z{};
+            std::int32_t layer{};
             bool active{};
         };
         FireballSpriteState fireball_sprite;
@@ -2152,6 +2504,8 @@ int run(const Options& options) {
         int hud_max_health{80};
         std::optional<formats::HudSprite> hud_lap_label;  // resource 218
         std::optional<formats::HudSprite> hud_colon;      // resource 223
+        std::optional<formats::HudImage> hud_status_strip; // resource 227
+        std::vector<formats::HudImage> hud_health_frames;  // resource 228
         // Hidden-vehicle scene marker state, prepared with the current race
         // projection and completed after the body raster pass.
         bool hud_arrow_position_valid{};
@@ -2226,7 +2580,6 @@ int run(const Options& options) {
                     "vehicle bounds cannot be centered safely");
             }
             if (vehicle.model == canonical_vehicle_model &&
-                vehicle.variant == canonical_vehicle_variant &&
                 *initial_vehicle_offsets !=
                     std::array<std::int32_t, 2>{
                         captured_a1_viewport_offset_x,
@@ -2257,6 +2610,7 @@ int run(const Options& options) {
                 skid_cache_generation != active_skid_marks.render_generation()) {
                 native_skid_raster_pool.clear();
                 skid_pattern_states.fill(0U);
+                skid_wheel_trails.fill({});
                 skid_cache_pool = &active_skid_marks;
                 skid_cache_generation = active_skid_marks.render_generation();
             }
@@ -2306,8 +2660,15 @@ int run(const Options& options) {
                     return render::NativeSkidRasterPoint{
                         static_cast<std::int32_t>(x), static_cast<std::int32_t>(y)};
                 };
-                const auto start = local_point(*projected_start);
+                auto start = local_point(*projected_start);
                 const auto end = local_point(*projected_end);
+                const auto wheel = static_cast<std::size_t>(seg.wheel_index);
+                if (start && end && wheel < skid_wheel_trails.size()) {
+                    const auto stored = skid_wheel_trails[wheel].start(
+                        seg.created_tick,
+                        {(*projected_start)[0], (*projected_start)[1]});
+                    start = local_point({stored.x, stored.y});
+                }
                 if (start && end) {
                     constexpr std::int64_t clip_min = -32'768;
                     constexpr std::int64_t clip_max = 32'767;
@@ -2337,7 +2698,6 @@ int run(const Options& options) {
                             visibility_top = bounds.top;
                         }
                     }
-                    const auto wheel = static_cast<std::size_t>(seg.wheel_index);
                     const auto initial_phase = wheel < skid_pattern_states.size()
                         ? skid_pattern_states[wheel]
                         : std::uint8_t{};
@@ -2350,6 +2710,9 @@ int run(const Options& options) {
                             std::get_if<render::NativeSkidRasterLine>(&rasterized)) {
                         if (wheel < skid_pattern_states.size()) {
                             skid_pattern_states[wheel] = line->pattern_state;
+                            skid_wheel_trails[wheel].store(seg.created_tick, {
+                                line->endpoint.x + (*raster_camera)[0],
+                                line->endpoint.y + (*raster_camera)[1]});
                         }
                         for (const auto& record : line->records) {
                             const auto world_x = static_cast<std::int64_t>(record.x) +
@@ -2394,6 +2757,59 @@ int run(const Options& options) {
             hud_arrow_previous_view_flag = false;
             hud_arrow_alpha = -1;
             hud_arrow_cached_pose = {};
+        };
+        // FUN_0040e6c0: the ghost is only a render item of the player's model.
+        const auto update_ghost_car = [&] {
+            renderer.clear_race_ghost();
+            if (!ghost_track) return;
+            const auto sample = ghost_track->sample(
+                ghost_race_steps == 0U ? 0U : ghost_race_steps - 1U);
+            if (!sample) return;
+            const auto origin = render::project_original_race_camera_anchor(
+                sample->position, original_camera_matrix, course_camera_offsets(),
+                640, 460);
+            if (!origin) return;
+            const std::array<double, 2U> anchor{
+                captured_vehicle_anchor[0] + (*origin)[0] - course.camera[0],
+                captured_vehicle_anchor[1] + (*origin)[1] - course.camera[1]};
+            // Far outside the view; also keeps the offsets representable.
+            if (std::abs(anchor[0]) > 2000.0 || std::abs(anchor[1]) > 2000.0) return;
+            const auto pose_result = render::project_native_race_vehicle_pose(
+                vehicle.payload, *vehicle.mesh.native_wheels,
+                captured_a1_main_matrix(),
+                vehicle.prepared_race_body_source->z_alignment_reference,
+                sample->yaw, sample->steer, sample->spin,
+                captured_a1_face_orientation_matrix(), captured_a1_light,
+                sample->pitch, sample->roll, sample_rows);
+            const auto* pose = std::get_if<render::NativePickerProjection>(&pose_result);
+            if (!pose) return;
+            render::NativeRaceGhost ghost;
+            ghost.projection = *pose;
+            const auto offsets = render::native_drive_projection_centering_offsets(
+                ghost.projection, anchor[0], anchor[1]);
+            if (!offsets || !apply_race_viewport(
+                    ghost.projection, static_cast<std::int32_t>(raster_width),
+                    static_cast<std::int32_t>(raster_height),
+                    (*offsets)[0], (*offsets)[1])) {
+                return;
+            }
+            if (course.visibility) {
+                const auto& b = ghost.projection.bounds;
+                auto runs = render::build_native_visibility_runs(
+                    course.visibility->grid(),
+                    {b.x_origin, b.y_origin, b.x_origin + b.width / 2,
+                     b.y_origin + b.height}, course.camera[0], course.camera[1]);
+                if (auto* decoded = std::get_if<render::NativeVisibilityRuns>(&runs)) {
+                    ghost.visibility = std::move(*decoded);
+                    ghost.visibility_top = b.y_origin;
+                    ghost.visibility_mask = sample->layer == 0U ? 0x6U : 0x4U;
+                } else {
+                    return;
+                }
+            }
+            // Draw order by screen height (inferred from the shared car list).
+            ghost.over_player = anchor[1] > captured_vehicle_anchor[1];
+            renderer.replace_race_ghost(std::move(ghost));
         };
         const auto update_original_scene = [&] (
             const simulation::OriginalVehicleState& stepped_state,
@@ -2456,6 +2872,11 @@ int run(const Options& options) {
                             read_resource(dat_file, index, 218U, 4096U, "HUD label"));
                         hud_colon = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
+                        hud_status_strip = formats::decode_hud_image(
+                            read_resource(dat_file, index, 227U, 8192U, "HUD strip"));
+                        hud_health_frames = formats::decode_hud_image_set(
+                            read_resource(dat_file, index, 228U, 4096U, "HUD health"))
+                            .value_or(std::vector<formats::HudImage>{});
                         hud_bt_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 242U, 4096U, "HUD label"));
                         hud_false_start_banner = formats::decode_hud_sprite(
@@ -2471,6 +2892,8 @@ int run(const Options& options) {
                         hud_bt_label.reset();
                         hud_lap_label.reset();
                         hud_colon.reset();
+                        hud_status_strip.reset();
+                        hud_health_frames.clear();
                         hud_big_digits = {};
                         hud_small_digits = {};
                     }
@@ -2544,8 +2967,7 @@ int run(const Options& options) {
                         canonical_destruction_active && destruction_geometry &&
                         destruction_assets.has_value() &&
                         course.resource_id == canonical_course_resource &&
-                        vehicle.model == canonical_vehicle_model &&
-                        vehicle.variant == canonical_vehicle_variant) {
+                        vehicle.model == canonical_vehicle_model) {
                         const auto destruction_main_matrix =
                             captured_a1_main_matrix();
                         const auto destruction_face_orientation =
@@ -2583,7 +3005,8 @@ int run(const Options& options) {
                                 destruction_face_orientation,
                                 captured_a1_light,
                                 original_camera_matrix,
-                                course_camera_offsets(), course.camera);
+                                course_camera_offsets(), course.camera,
+                                static_cast<std::size_t>(sample_rows));
                         static bool logged_canonical_debris = false;
                         if (!logged_canonical_debris) {
                             logged_canonical_debris = true;
@@ -3314,6 +3737,23 @@ int run(const Options& options) {
                                 static_cast<int>(course.raster.width);
                             const int raster_h =
                                 static_cast<int>(course.raster.height);
+                            // FUN_00423c50 builds the course runs under the
+                            // sprite before FUN_00401120 draws it, so scenery
+                            // hides it (0x423f4c..0x423f66).
+                            std::optional<render::NativeVisibilityRuns> cover;
+                            if (course.visibility) {
+                                const auto built = render::build_native_visibility_runs(
+                                    course.visibility->grid(),
+                                    {left, top, left + width, top + height},
+                                    course.camera[0], course.camera[1]);
+                                if (const auto* runs =
+                                        std::get_if<render::NativeVisibilityRuns>(&built)) {
+                                    cover = *runs;
+                                }
+                            }
+                            const std::uint16_t cover_mask =
+                                render::destruction_visibility_mask(
+                                    static_cast<std::uint8_t>(fireball_sprite.layer));
                             for (int y = 0; y < height; ++y) {
                                 const int py = top + y;
                                 if (py < 0 || py >= raster_h) continue;
@@ -3333,6 +3773,10 @@ int run(const Options& options) {
                                         (x & 1) == 0 ? (alpha_byte >> 4U)
                                                      : (alpha_byte & 0xfU);
                                     if (alpha == 0U) continue;
+                                    if (cover && !render::native_sprite_pixel_visible(
+                                            *cover, top, px, py, cover_mask)) {
+                                        continue;
+                                    }
                                     const auto palette_index =
                                         std::to_integer<std::size_t>(
                                             frame.color_indices[
@@ -3374,92 +3818,61 @@ int run(const Options& options) {
                         }
                     }
                 }
-                if (hud_lamps != 0U) {
-                    // Lamp discs at the gantry light points (metadata words 3..38).
-                    // Sprite look is approximate; positions use the same world->raster
-                    // projection as the skid marks.
-                    const auto offsets = course_camera_offsets();
-                    const auto rgb565 = [](std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-                        return static_cast<std::uint16_t>(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
-                    };
-                    // Original lamps are 11x11 shaded discs with a bright
-                    // core, a saturated mid ring and a dark bezel. The ring
-                    // colours below are the measured radial means of the four
-                    // stage-1 red lamps (frame 120) and four stage-3 green
-                    // lamps (frame 359); the previous radius-4 linear ramp was
-                    // too small and decayed too fast.
+                if (hud_lamps != 0U && lamp_sprite_bank) {
+                    // Starting lamps at the gantry light points (metadata
+                    // words 3..38): the type-1 sprites of DAT 357, projected
+                    // like the other sprites. Stages 1 and 2 light red
+                    // frames, stage 3 the green frame at the lower points.
                     const auto draw_lamp = [&](const formats::AsphaltDuellCoursePoint& p,
-                                               const std::array<std::array<std::uint8_t, 3U>, 6U>& rings) {
+                                               std::size_t colour) {
                         const auto projected = render::project_original_race_world_point(
-                            {p.x, p.y, p.z}, original_camera_matrix, offsets);
+                            {p.x, p.y, p.z}, original_camera_matrix,
+                            course_camera_offsets());
                         if (!projected) return;
-                        const std::int64_t cx = static_cast<std::int64_t>((*projected)[0]) - course.camera[0];
-                        const std::int64_t cy = static_cast<std::int64_t>((*projected)[1]) - course.camera[1];
-                        constexpr std::int64_t radius = 5;
-                        for (std::int64_t y = -radius; y <= radius; ++y) {
-                            for (std::int64_t x = -radius; x <= radius; ++x) {
-                                const double d2 = static_cast<double>(x * x + y * y);
-                                if (d2 > static_cast<double>(radius * radius)) continue;
-                                const auto ring = static_cast<std::size_t>(
-                                    std::min<std::int64_t>(
-                                        radius,
-                                        static_cast<std::int64_t>(
-                                            std::lround(std::sqrt(d2)))));
-                                const auto& colour = rings[ring];
-                                const std::int64_t px = cx + x;
-                                const std::int64_t py = cy + y;
-                                if (px < 0 || py < 0 ||
-                                    px >= static_cast<std::int64_t>(course.raster.width) ||
-                                    py >= static_cast<std::int64_t>(course.raster.height)) {
+                        const auto& frame = lamp_sprite_bank->frames[colour];
+                        const int left = (*projected)[0] - course.camera[0] + frame.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + frame.y_offset;
+                        for (int y = 0; y < frame.height; ++y) {
+                            const int py = top + y;
+                            if (py < 0 || py >= static_cast<int>(course.raster.height)) continue;
+                            for (int x = 0; x < frame.width; ++x) {
+                                const int px = left + x;
+                                if (px < 0 || px >= static_cast<int>(course.raster.width)) continue;
+                                const auto pixel = static_cast<std::size_t>(y) * frame.width +
+                                                   static_cast<std::size_t>(x);
+                                const auto nibbles = std::to_integer<unsigned>(
+                                    frame.alpha_nibbles[pixel / 2U]);
+                                const unsigned alpha =
+                                    (pixel & 1U) == 0U ? nibbles >> 4U : nibbles & 0xfU;
+                                if (alpha == 0U) continue;
+                                const auto index = std::to_integer<std::size_t>(
+                                    frame.color_indices[pixel]);
+                                if (index >= lamp_sprite_bank->palette.size()) continue;
+                                const unsigned src = lamp_sprite_bank->palette[index];
+                                auto& dst = composited_raster_pixels[
+                                    static_cast<std::size_t>(py) * course.raster.width +
+                                    static_cast<std::size_t>(px)];
+                                if (alpha >= 8U) {
+                                    dst = static_cast<std::uint16_t>(src);
                                     continue;
                                 }
-                                composited_raster_pixels[static_cast<std::size_t>(py) *
-                                    course.raster.width + static_cast<std::size_t>(px)] =
-                                    rgb565(colour[0], colour[1], colour[2]);
+                                const unsigned inv = 8U - alpha;
+                                const unsigned base = dst;
+                                dst = static_cast<std::uint16_t>(
+                                    (((((src >> 11U) & 31U) * alpha +
+                                       ((base >> 11U) & 31U) * inv) >> 3U) << 11U) |
+                                    (((((src >> 5U) & 63U) * alpha +
+                                       ((base >> 5U) & 63U) * inv) >> 3U) << 5U) |
+                                    (((src & 31U) * alpha + (base & 31U) * inv) >> 3U));
                             }
                         }
                     };
                     for (std::size_t g = 0; g < course.payload.gantry_light_count(); ++g) {
                         const auto set = course.payload.gantry_light_set(g);
                         if (!set) continue;
-                        // Original countdown lamps (owner screenshots plus
-                        // the valid-start full frames): stages 1 and 2 light
-                        // the four red lamps only; stage 3 switches the red
-                        // lamps off and lights the green lamps at the lower
-                        // points. The frames show no separately visible yellow
-                        // row on this course, so the yellow bit is displayed
-                        // as red. Colours are the HUD constructor palette
-                        // (0xff2020 red, 0x60ff60 green).
-                        const std::array<std::array<std::uint8_t, 3U>, 6U>
-                            red_rings{{
-                                {{255, 170, 181}},
-                                {{255, 165, 170}},
-                                {{255, 149, 152}},
-                                {{255, 107, 115}},
-                                {{216, 46, 47}},
-                                {{81, 16, 14}},
-                            }};
-                        const std::array<std::array<std::uint8_t, 3U>, 6U>
-                            green_rings{{
-                                {{202, 235, 198}},
-                                {{196, 235, 190}},
-                                {{178, 235, 170}},
-                                {{146, 228, 137}},
-                                {{102, 187, 81}},
-                                {{55, 131, 37}},
-                            }};
-                        if (hud_lamps & simulation::kLampRed) {
-                            draw_lamp(set->red, red_rings);
-                        }
-                        if (hud_lamps & simulation::kLampYellow) {
-                            // The stage-2 row is drawn in the same red shade in
-                            // the original frames; the yellow point sits one
-                            // lamp row below the red point.
-                            draw_lamp(set->yellow, red_rings);
-                        }
-                        if (hud_lamps & simulation::kLampGreen) {
-                            draw_lamp(set->green, green_rings);
-                        }
+                        if (hud_lamps & simulation::kLampRed) draw_lamp(set->red, 0U);
+                        if (hud_lamps & simulation::kLampYellow) draw_lamp(set->yellow, 0U);
+                        if (hud_lamps & simulation::kLampGreen) draw_lamp(set->green, 1U);
                     }
                 }
                 // Collision billboard: original resource and frame cadence;
@@ -3525,12 +3938,14 @@ int run(const Options& options) {
                     sprites.best_label = hud_bt_label;
                     sprites.false_start_banner = hud_false_start_banner;
                     sprites.colon = hud_colon;
+                    sprites.status_strip = hud_status_strip;
+                    sprites.health_frames = hud_health_frames;
                     sprites.big_digits = hud_big_digits;
                     sprites.small_digits = hud_small_digits;
                     render::TimeTrialHudState hud_state;
                     hud_state.lap = hud_lap;
                     hud_state.time_centis = hud_time_centis;
-                    hud_state.best_centis = options.best_time_centis;
+                    hud_state.best_centis = record_centis;
                     // The session's shadow car owns destruction/respawn; the
                     // replayed state owns damage already present when the
                     // replay starts. The lower value is the displayed health.
@@ -3541,12 +3956,15 @@ int run(const Options& options) {
                             std::getenv("MCR_DEBUG_FORCE_HEALTH")) {
                         hud_state.health = std::atoi(forced_health);  // QA aid only
                     }
-                    const auto marker = formats::course_minimap_position(
+                    const auto marker = formats::course_minimap_marker_pixel(
                         active_state.pos_x, active_state.pos_y,
                         course.payload.minimap_world_scale());
                     hud_state.marker_x = marker.x;
                     hud_state.marker_y = marker.y;
-                    hud_state.marker_visible = hud_minimap.has_value();
+                    // FUN_0043c390 skips the marker of a destroyed driver
+                    // (+0x795 == 0, 0x43d1bb..0x43d1c3).
+                    hud_state.marker_visible =
+                        hud_minimap.has_value() && !hud_display_destroyed;
                     if (std::getenv("MCR_DEBUG_MINIMAP_MARKER") != nullptr) {
                         std::cout << "marker tick=" << active_state.tick
                                   << " x=" << marker.x << " y=" << marker.y
@@ -3615,10 +4033,20 @@ int run(const Options& options) {
             // of 2.0 / 1.3 (~1.538x) for visual front wheel steering during drift/turn.
             constexpr float kPi = 3.14159265358979323846F;
             constexpr float kSlideYawMultiplier = 1.3F;
-            const auto byte_steer = static_cast<std::int8_t>(std::clamp(
-                std::lround((static_cast<double>(active_state.visual_steer_angle) /
-                             (static_cast<double>(kSlideYawMultiplier) * static_cast<double>(kPi))) * 256.0),
-                -128L, 127L));
+            // Both bytes are truncations (0x40bb86..0x40bbc3, factor
+            // 255.9999) of which only the low byte is kept.
+            const auto angle_byte = [](double value, double half_turn) {
+                return static_cast<std::uint8_t>(static_cast<std::int64_t>(
+                    value / half_turn / static_cast<double>(kPi) *
+                    static_cast<double>(255.99989F)));
+            };
+            const auto byte_steer = angle_byte(
+                static_cast<double>(active_state.visual_steer_angle),
+                static_cast<double>(kSlideYawMultiplier));
+            const double visual_wheel_spin =
+                static_cast<double>(angle_byte(
+                    static_cast<double>(active_state.wheel_spin), 2.0)) *
+                (2.0 * static_cast<double>(kPi) / 256.0);
             const double visual_wheel_steer =
                 static_cast<double>(byte_steer) * (2.0 * static_cast<double>(kPi) / 256.0);
             // FUN_0040b9c0 (0x40b9d2..0x40bad9, 0x40bb5d..0x40bb82): body roll
@@ -3632,10 +4060,11 @@ int run(const Options& options) {
                 vehicle.payload, *vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
                 vehicle.prepared_race_body_source->z_alignment_reference,
-                visual_heading, visual_wheel_steer,
-                static_cast<double>(active_state.wheel_spin),
+                render::original_render_angle(visual_heading),
+                visual_wheel_steer, visual_wheel_spin,
                 captured_a1_face_orientation_matrix(), captured_a1_light,
-                active_state.pitch, visual_roll);
+                render::original_render_angle(active_state.pitch),
+                render::original_render_angle(visual_roll), sample_rows);
             const auto* pose =
                 std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) {
@@ -3650,7 +4079,7 @@ int run(const Options& options) {
                 throw std::runtime_error(
                     "inferred A1 vehicle bounds cannot be centered safely");
             }
-            if (!render::apply_native_main_viewport_mode1(
+            if (!apply_race_viewport(
                     placed, static_cast<std::int32_t>(raster_width),
                     static_cast<std::int32_t>(raster_height),
                     (*viewport_offsets)[0], (*viewport_offsets)[1])) {
@@ -3698,7 +4127,9 @@ int run(const Options& options) {
             if (course.visibility) {
                 const auto& bounds = active_race_projection->bounds;
                 const int centre_x = bounds.x_origin + bounds.width / 4;
-                const int centre_y = bounds.y_origin + bounds.height / 2;
+                // Bounds height is in sample rows.
+                const int rows_height = bounds.height / sample_rows;
+                const int centre_y = bounds.y_origin + rows_height / 2;
                 hud_arrow_x = static_cast<double>(centre_x);
                 hud_arrow_y = static_cast<double>(centre_y);
                 hud_arrow_angle = 0.0;
@@ -3722,7 +4153,7 @@ int run(const Options& options) {
                     course.visibility->grid(),
                     {bounds.x_origin, bounds.y_origin,
                      bounds.x_origin + bounds.width / 2,
-                     bounds.y_origin + bounds.height},
+                     bounds.y_origin + rows_height},
                     course.camera[0], course.camera[1]);
                 const auto* visibility =
                     std::get_if<render::NativeVisibilityRuns>(&visibility_result);
@@ -3747,19 +4178,23 @@ int run(const Options& options) {
                 elapsed_nanoseconds(visibility_start);
 
             const auto shadow_start = std::chrono::steady_clock::now();
-            const auto height_above_ground = std::max(
-                0.0F,
-                static_cast<float>(active_state.pos_z) -
-                    static_cast<float>(active_state.ground_z));
+            const auto shadow_pose = render::original_race_shadow_pose(
+                active_state.pitch, active_state.target_pitch,
+                active_state.roll, active_state.target_roll,
+                active_state.pos_z, active_state.forward_z,
+                orig_params.model_contact_anchors
+                    ? orig_params.model_contact_anchors->center_offset
+                    : 0.0F,
+                active_state.ground_z);
             const auto shadow = render::project_native_race_ground_shadow(
                 vehicle.payload,
                 *vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
                 vehicle.prepared_race_body_source->z_alignment_reference,
-                visual_heading,
-                active_state.pitch,
-                active_state.roll,
-                height_above_ground,
+                render::original_render_angle(visual_heading),
+                shadow_pose.pitch,
+                shadow_pose.roll,
+                shadow_pose.height_above_ground,
                 (*viewport_offsets)[0],
                 (*viewport_offsets)[1],
                 static_cast<std::int32_t>(raster_width),
@@ -3800,8 +4235,10 @@ int run(const Options& options) {
                 course.visibility ? std::optional<render::NativeVisibilityGrid>(
                                         course.visibility->grid())
                                   : std::nullopt;
-            for (std::size_t wheel = 0U;
-                 wheel < simulation::OriginalSmokePool::kWheelCount; ++wheel) {
+            // FUN_00424610 prepends type-2 nodes to the +0x1ac08 list
+            // (0x42473f..0x424748), so the wheel trails draw 3, 2, 1, 0.
+            for (std::size_t wheel = simulation::OriginalSmokePool::kWheelCount;
+                 wheel-- > 0U;) {
                 const auto trail = active_smoke_pool.wheel_trail_puffs(wheel);
                 if (trail.size() < 2U) continue;
                 std::vector<render::NativeSmokeTrailPuffInput> inputs;
@@ -3826,6 +4263,7 @@ int run(const Options& options) {
             } else {
                 renderer.replace_race_smoke_ribbons(std::move(smoke_quads));
             }
+            update_ghost_car();
         };
         legacy_callbacks.update_scene = [&](const simulation::VehicleState& state) {
             current_legacy_drive_state = state;
@@ -3913,7 +4351,9 @@ int run(const Options& options) {
                                       legacy_drive_playback;
             return handle_context_key(key, !trace_active);
         };
-        const auto render_frame = [&](std::uint64_t rendered_tick) {
+        const auto render_frame = [&](std::uint64_t rendered_tick,
+                                      bool present_frame = true) {
+            fit_frame_to_window();
             renderer.draw(camera, frame);
             if (hud_arrow_position_valid && active_race_projection) {
                 const auto vehicle_pixels =
@@ -3999,7 +4439,7 @@ int run(const Options& options) {
                           << " actual_tick=" << rendered_tick
                           << " path=" << capture.path.string() << '\n';
             }
-            renderer.present();
+            if (present_frame) renderer.present();
         };
         legacy_callbacks.render = [&] {
             render_frame(current_legacy_drive_state.tick);
@@ -4029,16 +4469,42 @@ int run(const Options& options) {
                 loop_controls.reset();
                 loop_slots = {-1, -1};
                 if (sound_backend) sound_backend->clear();
+                placed = {};
                 collision_sparks.clear();
+                if (ghost_track) ghost_track->begin_race();
+                ghost_race_steps = 0U;
+                renderer.clear_race_ghost();
             };
             original_callbacks.on_step =
                 [&](const simulation::OriginalVehicleState& state,
                     simulation::SkidMarkPool& marks) {
                     last_stepped_state = state;
+                    listener = {static_cast<float>(state.pos_x),
+                                static_cast<float>(state.pos_y)};
+                    for (std::size_t slot = 0U; slot < placed.size(); ++slot) {
+                        auto& voice = placed[slot];
+                        if (!voice.active || !sound_backend) continue;
+                        audio::AudioMixer::Parameters p;
+                        p.gain = audio::original_race_voice_gain(
+                            audio::original_attenuated_level(
+                                voice.level, listener[0], listener[1],
+                                voice.x, voice.y),
+                            options.master_volume, true);
+                        voice.active =
+                            sound_backend->update(static_cast<int>(slot), p);
+                    }
+                    // The race tick counts every step since the race load,
+                    // countdown included (`[+0x16d4]`).
+                    if (ghost_track) {
+                        ghost_track->record(
+                            ghost_race_steps++,
+                            simulation::encode_ghost_record(state, original_camera_center));
+                    }
                     update_collision_sparks(state);
                     update_audio_loops(state, orig_params.nominal_speed);
                     if (state.barrier_sound_this_tick)
-                        play_sound(audio::SoundId::barrier, state.tick ? state.tick - 1U : 0U);
+                        play_sound(audio::SoundId::barrier, state.tick ? state.tick - 1U : 0U,
+                                   state.barrier_sound_level);
                     for (std::size_t i = 0; i < state.hazard_sound_count; ++i)
                         play_sound(state.hazard_sounds_this_tick[i], state.tick ? state.tick - 1U : 0U);
                     ingest_skid_emissions(state, marks, true);
@@ -4058,7 +4524,10 @@ int run(const Options& options) {
                     hud_false_start_banner_visible =
                         session.driver().false_start &&
                         render::false_start_banner_visible_for(
-                            session.driver().false_start_ticks);
+                            // Race tick as sampled: the drawn frame is two
+                            // behind the coordinator count. The exact edge
+                            // tick was not sampled.
+                            session.countdown_timer() - 2);
                     if (session.driver().explosion_age == 0 &&
                         !hud_display_destroyed) {
                         hud_frozen_state = last_stepped_state;
@@ -4077,6 +4546,7 @@ int run(const Options& options) {
                         fireball_sprite.x = session.driver().destruction_x;
                         fireball_sprite.y = session.driver().destruction_y;
                         fireball_sprite.z = session.driver().destruction_z;
+                        fireball_sprite.layer = hud_frozen_state.surface_material;
                         fireball_sprite.active = true;
                     }
                     if (session.driver().explosion_age < 0) {
@@ -4084,8 +4554,7 @@ int run(const Options& options) {
                     }
                     const bool canonical_a1_destruction =
                         course.resource_id == canonical_course_resource &&
-                        vehicle.model == canonical_vehicle_model &&
-                        vehicle.variant == canonical_vehicle_variant;
+                        vehicle.model == canonical_vehicle_model;
                     if (session.driver().explosion_age == 0 &&
                         canonical_a1_destruction &&
                         !canonical_destruction_active) {
@@ -4224,9 +4693,11 @@ int run(const Options& options) {
                     const simulation::OriginalSmokePool& smoke_pool) {
                     update_original_scene(state, marks, smoke_pool);
                 };
+            std::uint64_t original_rendered_tick = 0U;
             original_callbacks.render =
                 [&](const simulation::OriginalVehicleState& state,
                     const simulation::SkidMarkPool&) {
+                    original_rendered_tick = state.tick;
                     // In an original capture with a large RENDER_STRIDE, only
                     // requested capture ticks call FUN_004215c0; its per-player
                     // view flag therefore stays latched between those draws.
@@ -4246,6 +4717,20 @@ int run(const Options& options) {
                     }
                     render_frame(state.tick);
                 };
+            if (const char* directory = std::getenv("MCR_QA_RACE_CAPTURE_DIR")) {
+                original_callbacks.on_qa_capture =
+                    [&, directory = std::filesystem::path(directory)](
+                        const simulation::OriginalVehicleState& state,
+                        std::uint64_t race, std::uint64_t race_tick) {
+                        render_frame(state.tick, false);
+                        int width{};
+                        int height{};
+                        const auto rgba = renderer.read_rgba(width, height);
+                        write_ppm(directory / ("race" + std::to_string(race) + "_" +
+                                               std::to_string(race_tick) + ".ppm"),
+                                  width, height, rgba);
+                    };
+            }
             original_callbacks.on_key_down =
                 [&](SDL_Keycode key, bool context_change_allowed)
                     -> std::optional<app::OriginalVehicleDriveContext> {
@@ -4254,7 +4739,77 @@ int run(const Options& options) {
                     }
                     return make_original_context();
                 };
+            if (options.frontend_session) {
+                // The system pointer is never shown by the original.
+                (void)SDL_HideCursor();
+                original_callbacks.on_pause = [&]() {
+                    render_frame(original_rendered_tick, false);
+                    // Template 0x8F: initial focus on the default "Ok". Race
+                    // audio is silent while the box is open; the finish box,
+                    // unlike this one, leaves it playing.
+                    if (sound_backend) sound_backend->suspend();
+                    const auto choice = run_race_dialog(
+                        renderer, render::pause_box_buttons, 2,
+                        capture_race_canvas(renderer),
+                        [&](render::FrontendCanvas& canvas, int focused,
+                            int pressed) {
+                            render::draw_pause_box(
+                                canvas, frontend_widgets->art(),
+                                *frontend_pause_font, focused, pressed);
+                        }, frontend_widgets->pointer);
+                    if (sound_backend) sound_backend->resume();
+                    if (!choice) return app::NativeDrivePauseChoice::window_closed;
+                    if (*choice == 0) return app::NativeDrivePauseChoice::restart;
+                    if (*choice == 1) return app::NativeDrivePauseChoice::cancel_race;
+                    return app::NativeDrivePauseChoice::resume;
+                };
+                original_callbacks.on_finish = [&](std::int32_t total_ticks) {
+                    // Compose under the dialog first: the original's HUD still
+                    // shows the previous record there.
+                    render_frame(original_rendered_tick, false);
+                    const auto frozen = capture_race_canvas(renderer);
+                    const auto previous = record_ticks.value_or(0);
+                    const bool beaten = simulation::time_trial_record_beaten(
+                        previous, total_ticks);
+                    if (beaten) {
+                        record_ticks = total_ticks;
+                        record_centis = static_cast<int>(
+                            static_cast<std::int64_t>(total_ticks) * 100 / 120);
+                        if (frontend_record != nullptr) {
+                            frontend_record->best_ticks = total_ticks;
+                            frontend_record->improved = true;
+                        }
+                    }
+                    const std::array buttons{render::yes_no_box_yes,
+                                             render::yes_no_box_no};
+                    // The original opens this box with "No" focused.
+                    const auto choice = run_race_dialog(
+                        renderer, buttons, 1, frozen,
+                        [&](render::FrontendCanvas& canvas, int focused,
+                            int pressed) {
+                            render::draw_yes_no_box(
+                                canvas, frontend_widgets->art(),
+                                *frontend_pause_font,
+                                beaten ? "Best time! Race again?"
+                                       : "Too slow! Race again?",
+                                focused, pressed);
+                        }, frontend_widgets->pointer);
+                    // Independent of the stored record: only the runs of this
+                    // stay compete, and only on "Race again".
+                    if (ghost_track && choice && *choice == 0)
+                        (void)ghost_track->promote_on_race_again(total_ticks);
+                    app::NativeDriveFinishResult result;
+                    result.best_record_ticks = record_ticks;
+                    result.choice = !choice
+                        ? app::NativeDriveFinishChoice::window_closed
+                        : (*choice == 0 ? app::NativeDriveFinishChoice::race_again
+                                        : app::NativeDriveFinishChoice::leave);
+                    return result;
+                };
+            }
             app::NativeOriginalDriveLoopOptions drive_options;
+            if (frontend_record != nullptr)
+                drive_options.drive_scancodes = frontend_record->drive_scancodes;
             drive_options.record_trace_path =
                 options.original_record_trace_path;
             drive_options.collect_diagnostics = options.drive_diagnostics ||
@@ -4277,11 +4832,20 @@ int run(const Options& options) {
                 // at green so total_ticks/running time align with the trace.
                 drive_options.time_trial->start_stage =
                     static_cast<std::int32_t>(options.time_trial_start_stage);
-                drive_options.time_trial->best_record_ticks = options.best_record_ticks;
+                drive_options.time_trial->best_record_ticks = record_ticks;
             }
-            drive_result = app::run_native_original_drive_loop(
+            const auto drive_exit = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),
                 std::move(original_callbacks), std::move(drive_options));
+            if (options.frontend_session) {
+                using Exit = app::NativeOriginalDriveLoopExit;
+                drive_result =
+                    drive_exit == Exit::race_cancelled
+                        ? app::native_race_frontend_cancelled
+                    : drive_exit == Exit::race_finished
+                        ? app::native_race_frontend_finished
+                        : app::native_race_frontend_window_closed;
+            }
         } else {
             app::NativeLegacyDriveLoopOptions drive_options;
             drive_options.record_trace_path =
@@ -4480,8 +5044,7 @@ int run(const Options& options) {
                 }
             }
         }
-        frame.width = options.width;
-        frame.height = options.height;
+        fit_frame_to_window();
         frame.race_projection_preview = use_a1_matrix_projection &&
             active_race_projection.has_value();
         frame.backface_culling = frame.race_projection_preview &&
@@ -4500,9 +5063,10 @@ int run(const Options& options) {
 
 } // namespace
 
-int main(int argc, char** argv) {
+int mcr::app::run_native_race_viewer(int argc, char** argv,
+                                     FrontendRaceRecord* record) {
     try {
-        return run(parse_options(argc, argv));
+        return run(parse_options(argc, argv), record);
     } catch (const std::exception& error) {
         std::cerr << "mcr_race_viewer: " << error.what() << '\n';
         return 1;

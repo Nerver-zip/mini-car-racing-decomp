@@ -151,12 +151,39 @@ using NativeSkidRasterResult =
     const NativeVisibilityRuns& visibility_runs, std::int32_t visibility_top,
     std::uint16_t visibility_mode);
 
+// Per-wheel raster point of a running skid line (driver +0xb10). The original
+// projects it only on the seed tick (FUN_00424f80, 0x40b62d); every later walk
+// starts from it and writes the stepped endpoint back (0x43970b, 0x4397af).
+// Coordinates are course-raster, independent of the camera.
+struct NativeSkidWheelTrail {
+    std::optional<NativeSkidRasterPoint> point;
+    std::uint64_t tick{};
+
+    [[nodiscard]] NativeSkidRasterPoint start(
+        std::uint64_t current_tick,
+        NativeSkidRasterPoint projected) const noexcept {
+        return point && current_tick == tick + 1U ? *point : projected;
+    }
+    void store(std::uint64_t current_tick,
+               NativeSkidRasterPoint endpoint) noexcept {
+        point = endpoint;
+        tick = current_tick;
+    }
+};
+
 // Port of FUN_004392d0's bounded RGB565 raster composition: full marks use
 // 0x2104 and the final 1,200 ticks blend each covered pixel toward that color.
 [[nodiscard]] bool composite_native_skid_records_rgb565(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     std::int32_t camera_x, std::int32_t camera_y,
     std::span<const NativeSkidPersistentRecord> records) noexcept;
+
+// Per-pixel gate of the type-1 sprite blitter FUN_00401120: a run covers
+// [left_x, right_x) and is skipped when its code meets the layer mask
+// (0x6 on the ground, 0x4 above it).
+[[nodiscard]] bool native_sprite_pixel_visible(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y, std::uint16_t mask) noexcept;
 
 // Mode-1 scanlines operate at twice the horizontal target resolution. The
 // original consumer includes the transformed right endpoint when selecting a run.

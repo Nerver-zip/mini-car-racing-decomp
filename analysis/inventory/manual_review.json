@@ -48,6 +48,66 @@
   }
  },
  "classification_overrides": {
+  "fn_00402df0": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "rendering", "resources"],
+   "rationale": "Loads the shared frontend skin DAT entries 111-115; instruction evidence in FRONTEND-INVESTIGATION.md."
+  },
+  "fn_0043fe50": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "rendering"],
+   "rationale": "Draws animated course preview sprite with packed RGB565 interpolation; pinned instructions and phase-matched capture are documented in FRONTEND-INVESTIGATION.md."
+  },
+  "fn_0044ed90": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "resources"],
+   "rationale": "Indexes the selector table's landscape resource ID; instruction evidence is in ASPHALT-DUELL-COURSE-PREVIEW.md."
+  },
+  "fn_0044edc0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "resources"],
+   "rationale": "Indexes the selector table's animated overlay resource ID; instruction evidence is in ASPHALT-DUELL-COURSE-PREVIEW.md."
+  },
+  "fn_00404f70": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": ["menus"],
+   "rationale": "Course selector input callback including stage reset on league navigation; instructions and limitations recorded in FRONTEND-INVESTIGATION.md."
+  },
+  "fn_0043f9a0": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "rendering"],
+   "rationale": "Applies RGB565 channel-shift rectangle modes; modes 0 and 3 used for option checkboxes, with instruction and capture evidence in FRONTEND-INVESTIGATION.md."
+  },
+  "fn_004458a0": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "rendering"],
+   "rationale": "Draws frontend button skins using fixed edges and sampled middle; instruction evidence in FRONTEND-INVESTIGATION.md."
+  },
+  "fn_00447870": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "rendering"],
+   "rationale": "Draws frontend window frame strips from the DAT 110 skin; instruction evidence in FRONTEND-INVESTIGATION.md."
+  },
+  "fn_0043ef30": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "rendering"],
+   "rationale": "Measures a string by summing glyph widths and spacing; instruction evidence in FRONTEND-INVESTIGATION.md."
+  },
+  "fn_0043f080": {
+   "primary_category": "platform_integration",
+   "confidence": "high",
+   "subsystem_tags": ["menus", "rendering"],
+   "rationale": "Draws antialiased font glyphs with RGB565 mask blending; instruction evidence in FRONTEND-INVESTIGATION.md."
+  },
   "fn_00440fd0": {
    "primary_category": "platform_integration",
    "confidence": "high",
@@ -373,6 +433,116 @@
     "menus"
    ],
    "rationale": "Startup state-processing loop; requests resource 139 and display setup."
+  },
+  "fn_0044e900": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Frame scheduler in the pinned intro path calls the frame decoder and DirectDraw display consumer (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00406190": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro frame consumer calls the coefficient unpacker and raster reconstruction helper (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00405db0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro frame path decodes bit-packed coefficient fields into an intermediate buffer (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00406000": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro frame path uses coefficient/table reconstruction and tail commands for the output buffer (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00406150": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro decoder helper writes the frame-dependent short lookup entries consumed by reconstruction (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00405e80": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro decoder helper fills a cosine-based lookup table used by frame reconstruction; exact transform semantics remain open (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_004061e0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro decoder initialization lays out buffers and calls table/mask setup helpers; header semantics and ownership remain open (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_004068d0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro decoder stores fields derived from three output masks for 16- or 32-bit setup (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_004062e0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro decoder builds an output lookup from dimensions and mask-derived fields; pixel semantics remain unverified (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_004061b0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro output helper stores a destination pointer and offset before calling the conversion routine (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00406550": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "rendering",
+    "resources",
+    "startup"
+   ],
+   "rationale": "Pinned intro output routine uses internal byte data and a conversion lookup to write 16- or 32-bit destination values; pixel semantics remain open (FRONTEND-INTRO-DECODER.md)."
   }
  },
  "implementation_overrides": {
@@ -548,9 +718,10 @@
   },
   "fn_0043a090": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 RGB565 blend/occlusion parity.",
+   "scope": "c3/c8 RGB565 blend/occlusion and sampled left_turn visibility endpoints; other cases unverified.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/FRONTEND-CAR-GRAPHICS.md"
    ]
   },
   "fn_0043aa10": {
@@ -825,9 +996,59 @@
   "fn_00441f40": {
    "binary_understanding": "analyzed",
    "rationale": "DirectDraw surface IsLost/Restore recovery documented in the startup/platform evidence."
+  },
+  "fn_0044e900": {
+   "binary_understanding": "analyzed",
+   "rationale": "Frame scheduler in the pinned intro path calls the frame decoder and DirectDraw display consumer (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00406190": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro frame consumer calls the coefficient unpacker and raster reconstruction helper (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00405db0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro frame path decodes bit-packed coefficient fields into an intermediate buffer (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00406000": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro frame path uses coefficient/table reconstruction and tail commands for the output buffer (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00406150": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro decoder helper writes the frame-dependent short lookup entries consumed by reconstruction (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00405e80": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro decoder lookup generation is supported by x87 cosine/table instructions; exact transform identity remains unverified (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_004061e0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro decoder initialization and its call order into table/mask setup are documented; ownership and header semantics remain open (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_004068d0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro decoder output-mask fields and accepted 16/32-bit format branches are documented from instructions (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_004062e0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro decoder output lookup generation is documented from its bounded static body; output pixel semantics remain unresolved (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_004061b0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro output pointer/offset stores and call to the converter are documented from its complete function body (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_00406550": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned intro output conversion branches and lookup accesses are documented from its complete function body; channel and surface semantics remain open (FRONTEND-INTRO-DECODER.md)."
   }
  },
  "known_divergences": {
+    "fn_0040e6c0": {
+      "items": [
+        "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."
+      ],
+      "fidelity": "known_divergence"
+    },
   "fn_00417830": {
    "items": [
     "D-10: airborne shadow quad is up to ~14 px taller in the original at mid-flight negative-pitch ticks (e.g. tick 1090); apex and touchdown match."
@@ -879,6 +1100,7 @@
    "address": "0x426050",
    "role": "Window procedure (WndProc); not a Ghidra-recognized function (inside gap 0x426050..0x42658f)",
    "evidence": [
+    "analysis/evidence/FRONTEND-INTRO-DECODER.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/STARTUP-AND-PLATFORM.md"
    ]

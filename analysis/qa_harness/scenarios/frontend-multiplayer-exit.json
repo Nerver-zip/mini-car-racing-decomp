@@ -1,0 +1,25 @@
+{
+  "name": "frontend-multiplayer-exit",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "Championship options Cancel from split screen and split-screen Cancel Yes",
+  "expected_final_state": "main_menu",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "click", "x": 82, "y": 155, "expect": "multiplayer_entry", "capture": "multi"},
+    {"action": "click", "x": 82, "y": 401, "expect": "split_screen", "capture": "split"},
+    {"action": "click", "x": 444, "y": 449, "expect": "championship_options", "capture": "options"},
+    {"action": "click", "x": 320, "y": 251, "expect": "championship_options", "capture": "hard"},
+    {"action": "click", "x": 391, "y": 295, "expect": "exit_confirmation", "capture": "box"},
+    {"action": "click", "x": 403, "y": 299, "expect": "championship_options", "capture": "no"},
+    {"action": "click", "x": 391, "y": 295, "expect": "exit_confirmation", "capture": "box_again"},
+    {"action": "click", "x": 230, "y": 299, "expect": "main_menu", "capture": "yes"},
+    {"action": "click", "x": 82, "y": 155, "expect": "multiplayer_entry", "capture": "multi"},
+    {"action": "click", "x": 82, "y": 401, "expect": "split_screen", "capture": "split"},
+    {"action": "click", "x": 568, "y": 449, "expect": "exit_confirmation", "capture": "split_box"},
+    {"action": "click", "x": 230, "y": 299, "expect": "main_menu", "capture": "split_yes"}
+  ]
+}

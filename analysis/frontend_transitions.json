@@ -1,0 +1,1322 @@
+{
+ "executable_sha256": "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af",
+ "evidence": {
+    "localedges": "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
+  "graph": "docs/FRONTEND-STATE-GRAPH.md",
+  "inv": "analysis/evidence/FRONTEND-INVESTIGATION.md",
+  "multi": "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+  "local": "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
+  "keyboard": "analysis/evidence/FRONTEND-KEYBOARD.md",
+  "network": "analysis/evidence/FRONTEND-NETWORK.md",
+  "postrace": "analysis/evidence/FRONTEND-POSTRACE.md",
+  "loadchamp": "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
+  "garage": "analysis/evidence/FRONTEND-GARAGE-ROUTES.md",
+  "raceboxes": "analysis/evidence/FRONTEND-RACE-BOXES.md",
+  "finish": "analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md",
+  "emblem": "analysis/evidence/FRONTEND-EMBLEM.md",
+  "preview": "analysis/evidence/FRONTEND-PREVIEW-TIMING.md",
+  "audio": "analysis/evidence/FRONTEND-AUDIO.md",
+  "intro": "analysis/evidence/FRONTEND-INTRO-DECODER.md",
+  "profile": "formats/ASPHALT-DUELL-PROFILE.md"
+ },
+ "rules": [
+  {"status": "observed", "evidence": "profile", "quote": "returned to the first-driver prompt. All 10 checkpoints of",
+   "edges": [
+    "first_run_driver_configuration key_escape[origin=first_run] -> first_run_driver_prompt:transitioned"
+   ]},
+  {"status": "observed", "evidence": "profile", "quote": "| `Ok` there | Drivers list, all empty",
+   "edges": [
+    "first_run_driver_configuration confirm_first_run_driver_configuration[origin=first_run] -> first_run_driver_prompt:transitioned"
+   ]},
+  {"status": "observed", "evidence": "profile", "quote": "`Cancel` returns to the first-driver prompt.",
+   "edges": [
+    "first_run_driver_configuration cancel_driver_configuration[origin=first_run] -> first_run_driver_prompt:transitioned"
+   ]},
+  {"status": "observed", "evidence": "profile", "quote": "the bindings; `Cancel` then opens `Cancel changes?`, whose `Yes` returns",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_yes[origin=first_run] -> first_run_driver_prompt:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "MainMenu --> DriverPicker: Single Player (English route observed)",
+   "edges": [
+    "main_menu open_single_player -> driver_picker:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "MainMenu --> MultiplayerEntry: Multiplayer (English route observed)",
+   "edges": [
+    "main_menu open_multiplayer -> multiplayer_entry:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "MainMenu --> Drivers: Drivers (English route observed)",
+   "edges": [
+    "main_menu open_drivers -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "MainMenu --> GlobalOptions: Options (English route observed)",
+   "edges": [
+    "main_menu open_options -> options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "MainMenu --> About: About (English route observed)",
+   "edges": [
+    "main_menu open_about -> about:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "MainMenu --> [*]: Quit (English route observed; clean process exit)",
+   "edges": [
+    "main_menu quit_main_menu -> main_menu:transitioned+quit_application"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "Escape exits (observed earlier",
+   "edges": [
+    "main_menu key_escape -> main_menu:transitioned+quit_application"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "About --> MainMenu: Ok (English route observed)",
+   "edges": [
+    "about close_panel -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "| About `0xDE` | Aha | Escape ignored, Enter closes |",
+   "edges": [
+    "about key_escape -> about:ignored"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "GlobalOptions --> MainMenu: Done! (English route observed)",
+   "edges": [
+    "options options_done -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "GlobalOptions --> MainMenu: Cancel; discard changes (English route observed)",
+   "edges": [
+    "options options_cancel -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "selected Excellent graphics at 52 seconds, enabled realistic shadow at 56, and moved the volume slider near minimum at 60",
+   "edges": [
+    "options drag_slider_volume -> options:selection_updated",
+    "options options_excellent -> options:selection_updated",
+    "options options_toggle_shadow -> options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "When Normal then Excellent graphics, realistic shadow on, and a low volume value were selected",
+   "edges": [
+    "options options_normal -> options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "Space ignored, Enter on volume moves it to minimum without sound 194, Escape cancels",
+   "edges": [
+    "options key_escape -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "Drivers --> MainMenu: Done! (English route observed)",
+   "edges": [
+    "drivers close_panel -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "Drivers --> NewDriverNameEditor: New Driver (English route observed)",
+   "edges": [
+    "drivers open_new_driver -> driver_name_editor:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "Drivers --> DriverConfiguration: Controls (English route observed)",
+   "edges": [
+    "drivers open_driver_configuration[row=occupied] -> driver_configuration:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "Drivers --> DriverDeleteConfirmation: Delete (English route observed)",
+   "edges": [
+    "drivers open_driver_delete_confirmation[row=occupied] -> driver_delete_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "list is one stop with a brighter mark, Enter on list ignored, Escape ignored",
+   "edges": [
+    "drivers key_escape -> drivers:ignored"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "NewDriverNameEditor --> DriverConfiguration: Done! with current text",
+   "edges": [
+    "driver_name_editor save_driver_name[new_driver] -> driver_configuration:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "NewDriverNameEditor --> Drivers: Cancel (English route observed; Player row unchanged)",
+   "edges": [
+    "driver_name_editor cancel_driver_name[new_driver] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "letters ignored on buttons; Left/Right/Tab move focus; Enter on field is Done; Escape cancels",
+   "edges": [
+    "driver_name_editor key_escape[new_driver] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverConfiguration --> Drivers: Cancel after opening from Controls (English route observed)",
+   "edges": [
+    "driver_configuration cancel_driver_configuration[origin=drivers] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverConfiguration --> Drivers: Cancel after New Driver; create selected Player row (English route observed)",
+   "edges": [
+    "driver_configuration cancel_driver_configuration[origin=new_driver] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverConfiguration --> Drivers: Ok after New Driver; create selected Player row (English route observed)",
+   "edges": [
+    "driver_configuration confirm_driver_configuration[origin=new_driver] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverConfiguration --> ChampionshipMenu: Cancel from game-menu Controls (English route observed)",
+   "edges": [
+    "driver_configuration cancel_driver_configuration[origin=game_menu] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverConfiguration --> ChampionshipMenu: Ok from game-menu Controls (observed, no binding changed)",
+   "edges": [
+    "driver_configuration confirm_driver_configuration[origin=game_menu] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "`Cancel changes?` in the first-run flow and from Drivers > `Controls`",
+   "edges": [
+    "driver_configuration cancel_driver_configuration[origin=drivers] -> binding_cancel_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverBindingCapture --> DriverConfiguration: press a key; displayed binding changes (English route observed)",
+   "edges": [
+    "driver_configuration capture_driver_binding[origin=drivers] -> driver_configuration:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "Sending `E` after clicking `Extra` changed its displayed binding from `SPACE` to `E`",
+   "edges": [
+    "driver_configuration capture_driver_binding[origin=new_driver] -> driver_configuration:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverConfiguration --> DriverConfiguration: Default restores the original nine bindings (English route observed from Controls)",
+   "edges": [
+    "driver_configuration restore_driver_defaults[origin=drivers] -> driver_configuration:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "Clicking `Default` at 110 seconds restored all original bindings",
+   "edges": [
+    "driver_configuration restore_driver_defaults[origin=new_driver] -> driver_configuration:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "Enter starts a binding; keys during capture silent; Escape asks `Cancel changes?`",
+   "edges": [
+    "driver_configuration key_escape[origin=drivers] -> binding_cancel_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
+   "edges": [
+    "driver_configuration key_escape[origin=new_driver] -> binding_cancel_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "First-run `Cancel` without a change opens the main menu",
+   "edges": [
+    "first_run_driver_configuration cancel_driver_configuration[origin=first_run] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "`Cancel changes?` in the first-run flow and from Drivers > `Controls`",
+   "edges": [
+    "first_run_driver_configuration cancel_driver_configuration[origin=first_run] -> binding_cancel_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "FirstDriverConfiguration --> MainMenu: Ok (English route observed in bounded first-driver flow)",
+   "edges": [
+    "first_run_driver_configuration confirm_first_run_driver_configuration[origin=first_run] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "With Throttle changed to `Q`, `Cancel` shows `Cancel changes?`",
+   "edges": [
+    "first_run_driver_configuration capture_driver_binding[origin=first_run] -> first_run_driver_configuration:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
+   "edges": [
+    "first_run_driver_configuration key_escape[origin=first_run] -> binding_cancel_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "FirstRunPrompt --> FirstRunNameEditor: Ok (English route observed)",
+   "edges": [
+    "first_run_driver_prompt confirm_first_run_driver_prompt -> first_run_name_editor:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "FirstRunNameEditor --> FirstDriverConfiguration: Done! with default Player (English route observed)",
+   "edges": [
+    "first_run_name_editor complete_first_run_name -> first_run_driver_configuration:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "the first-driver name editor shows `Player`, a disabled `Cancel`",
+   "edges": [
+    "first_run_name_editor cancel_name_disabled -> first_run_name_editor:disabled"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverDeleteConfirmation --> Drivers: No (English route observed; existing Player retained)",
+   "edges": [
+    "driver_delete_confirmation confirm_driver_delete_no[last_driver] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverDeleteConfirmation --> FirstRunPrompt: Yes, when deleting the only driver (English route observed)",
+   "edges": [
+    "driver_delete_confirmation confirm_driver_delete_yes[last_driver] -> first_run_driver_prompt:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "`No` returns with `Q` kept.",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_no[origin=drivers] -> driver_configuration:transitioned",
+    "binding_cancel_confirmation confirm_prompt_no[origin=first_run] -> first_run_driver_configuration:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "`Yes` leaves (main menu in the first run, Drivers from `Controls`)",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_yes[origin=drivers] -> drivers:transitioned",
+    "binding_cancel_confirmation confirm_prompt_yes[origin=first_run] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
+   "edges": [
+    "binding_cancel_confirmation key_escape[origin=first_run] -> binding_cancel_confirmation:ignored",
+    "binding_cancel_confirmation key_escape[origin=new_driver] -> binding_cancel_confirmation:ignored"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverPicker --> SinglePlayerSetup: Ok, Player selected (English route observed)",
+   "edges": [
+    "driver_picker confirm_selected_driver[row=occupied] -> single_player_setup:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverPicker --> DriverPicker: Ok while an empty row is selected; no transition (English route observed)",
+   "edges": [
+    "driver_picker confirm_selected_driver[row=empty] -> driver_picker:ignored"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverPicker --> DriverPicker: select an empty row; its highlight becomes red (English route observed)",
+   "edges": [
+    "driver_picker select_empty_driver_row -> driver_picker:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "DriverPicker --> MainMenu: Cancel (English route observed)",
+   "edges": [
+    "driver_picker cancel_driver_picker -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "Escape cancels (observed earlier)",
+   "edges": [
+    "driver_picker key_escape -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| Single Player setup | emblem, twice | image changes on each click |",
+   "edges": [
+    "single_player_setup cycle_emblem -> single_player_setup:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| Single Player setup | `Load Championship` (dimmed) | no change |",
+   "edges": [
+    "single_player_setup select_load_championship[save=none] -> single_player_setup:disabled"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "Selecting `Time Trial` and then `Ok` opens `Choose your car`",
+   "edges": [
+    "single_player_setup select_time_trial -> single_player_setup:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "loadchamp", "quote": "`New Championship`, `Ok` opens the confirmation",
+   "edges": [
+    "single_player_setup select_new_championship -> single_player_setup:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SinglePlayerSetup --> VehicleSelector: Ok, Time Trial selected (English route observed)",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=none,choice=time_trial] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SinglePlayerSetup --> ChampionshipOptions: Ok, New Championship selected (English route observed)",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=none,choice=new] -> championship_options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SinglePlayerSetup --> SavegameLostPrompt: Ok, New Championship over a saved game (English route observed)",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=usable,choice=new] -> savegame_lost_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SinglePlayerSetup --> ChampionshipMenu: Ok, Load Championship selected (saved game; English route observed)",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=usable,choice=load] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SinglePlayerSetup --> ReallyExitGame: Cancel (English route observed)",
+   "edges": [
+    "single_player_setup cancel_single_player_setup -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SavegameLostPrompt --> SinglePlayerSetup: No (English route observed)",
+   "edges": [
+    "savegame_lost_confirmation confirm_prompt_no -> single_player_setup:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SavegameLostPrompt --> ChampionshipOptions: Yes, save erased (English route observed)",
+   "edges": [
+    "savegame_lost_confirmation confirm_prompt_yes -> championship_options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ChampionshipOptions --> ChampionshipOptions: select Easy, Medium, or Hard (English route observed)",
+   "edges": [
+    "championship_options select_championship_easy[game=single_championship] -> championship_options:selection_updated",
+    "championship_options select_championship_hard[game=single_championship] -> championship_options:selection_updated",
+    "championship_options select_championship_medium[game=single_championship] -> championship_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "With `Hard` selected, `Cancel` (391,295) shows `Really exit game?`",
+   "edges": [
+    "championship_options cancel_championship_options[game=split_championship] -> exit_confirmation:transitioned",
+    "championship_options select_championship_hard[game=split_championship] -> championship_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ChampionshipOptions --> SinglePlayerChampionshipCarSelector: Ok, Easy selected (English route observed)",
+   "edges": [
+    "championship_options confirm_championship_options[game=single_championship] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ChampionshipOptions --> MultiplayerVehicleSelector: Ok, Medium selected (English route observed in Multiplayer path)",
+   "edges": [
+    "championship_options confirm_championship_options[game=split_championship] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ChampionshipOptions --> ReallyExitGame: Cancel after Single Player / New Championship (English route observed)",
+   "edges": [
+    "championship_options cancel_championship_options[game=single_championship] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| network options | `Ok` | car selector (as local), then game menu with a chat panel |",
+   "edges": [
+    "championship_options confirm_championship_options[game=network] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "inferred", "evidence": "network", "quote": "network Championship options `Cancel` (native shows the exit box, inferred)",
+   "edges": [
+    "championship_options cancel_championship_options[game=network] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "template order; Escape = control 2 (game menu: Quit)",
+   "edges": [
+    "championship_options key_escape[game=network] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| `0x67` | `Cancel` (after TCP/IP `Ok`) | Main menu | observed |",
+   "edges": [
+    "multiplayer_entry close_panel -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| Multiplayer entry | player combos 1, 3, 4 | list with the driver and `<No Player>`",
+   "edges": [
+    "multiplayer_entry toggle_player_combo -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "Network combo (80,313): drops `No network` and `TCP/IP` only.",
+   "edges": [
+    "multiplayer_entry toggle_network_combo -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "Choosing `TCP/IP` (80,347) updates the field.",
+   "edges": [
+    "multiplayer_entry select_tcp_ip -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "the second row (80,194) selected the second driver",
+   "edges": [
+    "multiplayer_entry select_player_row[row=driver] -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "`<No Player>`, Bravo, `<No Player>`, Delta opens the split screen with Bravo and Delta as players 1 and 2.",
+   "edges": [
+    "multiplayer_entry confirm_multiplayer_entry[players=valid,network=none] -> split_screen:transitioned",
+    "multiplayer_entry select_player_row[row=no_player] -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "All four `<No Player>`, `Ok`: `Please select at least one driver!`.",
+   "edges": [
+    "multiplayer_entry confirm_multiplayer_entry[players=none] -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "One driver twice: `You cannot select a driver twice!`.",
+   "edges": [
+    "multiplayer_entry confirm_multiplayer_entry[players=duplicate] -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "`Ok` returns with the combos kept.",
+   "edges": [
+    "multiplayer_entry dismiss_multiplayer_error[box=error] -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x67` | `Ok`, TCP/IP | panel widens to `0x80`",
+   "edges": [
+    "multiplayer_entry confirm_multiplayer_entry[players=valid,network=tcp_ip] -> network_sessions:transitioned"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "Left/Right move as stated; Escape leaves the screen",
+   "edges": [
+    "multiplayer_entry key_escape -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "Emblem of player 1 (286,99): image changes.",
+   "edges": [
+    "split_screen cycle_emblem -> split_screen:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "`Versus-Mode` (319,412) and `Fun-Modes` (531,412): move the selection mark.",
+   "edges": [
+    "split_screen select_fun_mode -> split_screen:selection_updated",
+    "split_screen select_versus_mode -> split_screen:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| Split screen | `Championship` after `Versus-Mode` | mark returns |",
+   "edges": [
+    "split_screen select_championship_mode -> split_screen:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "`Ok` (444,449): Versus options or Fun-mode options.",
+   "edges": [
+    "split_screen confirm_split_screen[type=fun] -> fun_options:transitioned",
+    "split_screen confirm_split_screen[type=versus] -> versus_options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| `0x73` | `Ok`, Championship | `0x89` | observed |",
+   "edges": [
+    "split_screen confirm_split_screen[type=championship] -> championship_options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "`Cancel` (568,449): `Really exit game?` box.",
+   "edges": [
+    "split_screen close_panel -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "`Easy` (320,100), `Hard` (320,161) | mark moves",
+   "edges": [
+    "versus_options select_championship_easy -> versus_options:selection_updated",
+    "versus_options select_championship_hard -> versus_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| Versus options | `Easy`, `Medium` | mark moves |",
+   "edges": [
+    "versus_options select_championship_medium -> versus_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "Laps slider at x=386 / x=486 (y=201)",
+   "edges": [
+    "versus_options drag_slider_versus_laps -> versus_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "Computer slider at x=386 (y=234)",
+   "edges": [
+    "versus_options drag_slider_versus_computer -> versus_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "Money slider at x=486 (y=267)",
+   "edges": [
+    "versus_options drag_slider_versus_money -> versus_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| `Cancel` (394,300) | `Really exit game?`; `No` keeps the edited values; `Yes` goes to Main menu |",
+   "edges": [
+    "versus_options close_panel -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| `Ok` (231,300) | `Choose your car` |",
+   "edges": [
+    "versus_options confirm_mode_options -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| Three game types (320, 97 / 127 / 157) | mark moves |",
+   "edges": [
+    "fun_options select_fun_capture_flag -> fun_options:selection_updated",
+    "fun_options select_fun_deathmatch -> fun_options:selection_updated",
+    "fun_options select_fun_keep_flag -> fun_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "`Minutes` (199,225) / `Score` (199,194) | mark moves",
+   "edges": [
+    "fun_options select_fun_score_limit -> fun_options:selection_updated",
+    "fun_options select_fun_time_limit -> fun_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "Limit slider at x=555 (y=212)",
+   "edges": [
+    "fun_options drag_slider_fun_limit -> fun_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "Money slider at x=555 (y=259)",
+   "edges": [
+    "fun_options drag_slider_fun_money -> fun_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| `Cancel` (393,302) | `Really exit game?`; `No` keeps values; `Yes` goes to Main menu |",
+   "edges": [
+    "fun_options close_panel -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| `Ok` (245,302) | `Choose your car` |",
+   "edges": [
+    "fun_options confirm_mode_options -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "Observed in Versus, Championship and Time Trial.",
+   "edges": [
+    "vehicle_selector vehicle_next[game=single_championship] -> vehicle_selector:selection_updated",
+    "vehicle_selector vehicle_next[game=time_trial] -> vehicle_selector:selection_updated",
+    "vehicle_selector vehicle_next[game=versus] -> vehicle_selector:selection_updated",
+    "vehicle_selector vehicle_previous[game=single_championship] -> vehicle_selector:selection_updated",
+    "vehicle_selector vehicle_previous[game=time_trial] -> vehicle_selector:selection_updated",
+    "vehicle_selector vehicle_previous[game=versus] -> vehicle_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "VehicleSelector --> CourseSelector: Buy car, Micro selected and affordable (English route observed)",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=time_trial] -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SinglePlayerChampionshipCarSelector --> ChampionshipMenu: Buy car at 10000 with 11500 funds",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=single_championship] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| `0x78` | `Buy car` | `0xC3` | observed (Versus and Fun, one player) |",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=fun] -> championship_menu:transitioned",
+    "vehicle_selector buy_selected_vehicle[game=versus] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "MultiplayerVehicleSelector --> ChampionshipMenu: Buy car, initial Micro (English route observed)",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=split_championship] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| network options | `Ok` | car selector (as local), then game menu with a chat panel |",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=network_championship] -> championship_menu:transitioned",
+    "vehicle_selector buy_selected_vehicle[game=network_versus] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "VehicleSelector --> ReallyExitGame: Cancel opens confirmation (English route observed)",
+   "edges": [
+    "vehicle_selector cancel_vehicle_selector[game=time_trial] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "SinglePlayerChampionshipCarSelector --> ReallyExitGame: Cancel (English route observed)",
+   "edges": [
+    "vehicle_selector cancel_vehicle_selector[game=single_championship] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "First selector, `Cancel`: `Really exit game?`.",
+   "edges": [
+    "vehicle_selector cancel_vehicle_selector[game=versus] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "Escape (`0x273e7`) clicks the control with template ID 2 when it is enabled and visible",
+   "edges": [
+    "vehicle_selector key_escape[game=network_championship] -> exit_confirmation:transitioned",
+    "vehicle_selector key_escape[game=network_fun] -> exit_confirmation:transitioned",
+    "vehicle_selector key_escape[game=network_versus] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "CourseSelector --> CourseSelector: single-right arrow; changes preview within League A (English route observed)",
+   "edges": [
+    "course_selector course_next_stage[selector=time_trial] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "CourseSelector --> CourseSelector: double-right arrow; stage resets to first and league increments, clamped at G (instructions; English A to B observed)",
+   "edges": [
+    "course_selector course_next_league[selector=time_trial] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "CourseSelector --> CourseSelector: double-left arrow; stage resets to first and league decrements, clamped at A (instructions; initial English boundary observed)",
+   "edges": [
+    "course_selector course_previous_league[selector=time_trial] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "CourseSelector --> CourseSelector: Random; selection displays League F (English route observed)",
+   "edges": [
+    "course_selector course_random[selector=time_trial] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "CourseSelector --> TimeTrialRace: Ok, initial League A selection (English route observed)",
+   "edges": [
+    "course_selector confirm_selected_course[selector=time_trial] -> time_trial_race:transitioned+launch_time_trial"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "CourseSelector --> ReallyExitGame: Cancel opens prompt (English route observed)",
+   "edges": [
+    "course_selector cancel_course_selector[selector=time_trial] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "keyboard", "quote": "Escape opens the exit box; focus kept after No",
+   "edges": [
+    "course_selector key_escape[selector=time_trial] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "Versus (one and four players) | `Select a course` (League A, records, `Random`), then `Ok` starts the race", "differs": "Original starts the Versus race; native shows the unsupported notice.",
+   "edges": [
+    "course_selector confirm_selected_course[selector=versus] -> unsupported_mode_notice:transitioned+launch_unsupported_championship"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "Versus and Fun course selector `Cancel` shows `Really exit game?`.",
+   "edges": [
+    "course_selector cancel_course_selector[selector=fun] -> exit_confirmation:transitioned",
+    "course_selector cancel_course_selector[selector=versus] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "`<` on the first track and clicks on `<<` and `>>` left the track unchanged",
+   "edges": [
+    "course_selector course_next_league[selector=fun] -> course_selector:disabled",
+    "course_selector course_previous_league[selector=fun] -> course_selector:disabled",
+    "course_selector course_previous_stage[selector=fun] -> course_selector:ignored"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "a further `>` kept the eleventh",
+   "edges": [
+    "course_selector course_next_stage[selector=fun] -> course_selector:ignored",
+    "course_selector course_next_stage[selector=fun] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "`Random` kept the screen and chose Fun tracks, including repeats.",
+   "edges": [
+    "course_selector course_random[selector=fun] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "`Ok` started a race (Deathmatch, Keep the Flag; the race was not examined).", "differs": "Original starts the Fun race; native shows the unsupported notice.",
+   "edges": [
+    "course_selector confirm_selected_course[selector=fun] -> unsupported_mode_notice:transitioned+launch_unsupported_championship"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "`Start` there opens the next player's selector.",
+   "edges": [
+    "championship_menu start_championship[game=versus,turn=not_last] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "Fun mode (Deathmatch, two players) | `Select a course` titled `Fun tracks`",
+   "edges": [
+    "championship_menu start_championship[game=fun,turn=last] -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "Versus (one and four players) | `Select a course` (League A, records, `Random`)",
+   "edges": [
+    "championship_menu start_championship[game=versus,turn=last] -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ChampionshipMenu --> ChampionshipRace: Start (English Multiplayer and Single Player New Championship routes observed)", "differs": "Original starts the Championship race; native shows the unsupported notice.",
+   "edges": [
+    "championship_menu start_championship[game=single_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship",
+    "championship_menu start_championship[game=split_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| network Championship menu | `Start` | race, no course selector |", "differs": "Original starts the network race; native shows the unsupported notice.",
+   "edges": [
+    "championship_menu start_championship[game=network_championship,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| network Versus menu | `Start` | course selector with a chat panel, then race |", "differs": "Original opens the course selector with chat; native shows the unsupported notice.",
+   "edges": [
+    "championship_menu start_championship[game=network_versus,turn=last] -> unsupported_mode_notice:transitioned+launch_unsupported_championship"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| `Upgrade` | garage |",
+   "edges": [
+    "championship_menu open_championship_garage[game=versus] -> championship_garage:transitioned+open_garage"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| `Select car` | selector as above |",
+   "edges": [
+    "championship_menu open_championship_car_selector[game=versus] -> championship_car_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| `Controls` | `Configuration for <driver>` with default bindings |",
+   "edges": [
+    "championship_menu open_driver_configuration[game=versus] -> driver_configuration:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| `Options` | panel `0xDB` |",
+   "edges": [
+    "championship_menu open_championship_options[game=versus] -> championship_options_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "loadchamp", "quote": "the garage shows the saved parts",
+   "edges": [
+    "championship_menu open_championship_garage[game=single_championship] -> championship_garage:transitioned+open_garage"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "Clicking `Select car` at (270, 441) at 132 opened `Choose your car`",
+   "edges": [
+    "championship_menu open_championship_car_selector[game=single_championship] -> championship_car_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "clicking its `Cancel` at (454, 408) at 120 returned to `Gamemen",
+   "edges": [
+    "championship_menu open_driver_configuration[game=single_championship] -> driver_configuration:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "at (390, 441) at 103 seconds opened a panel",
+   "edges": [
+    "championship_menu open_championship_options[game=single_championship] -> championship_options_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| `Quit` then `Yes` | Main menu (Versus, g6; both Championship contexts, g6 and g7) |",
+   "edges": [
+    "championship_menu quit_championship[game=single_championship] -> exit_confirmation:transitioned",
+    "championship_menu quit_championship[game=split_championship] -> exit_confirmation:transitioned",
+    "championship_menu quit_championship[game=versus] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "template order; Escape = control 2 (game menu: Quit)",
+   "edges": [
+    "championship_menu key_escape[game=network_championship] -> exit_confirmation:transitioned",
+    "championship_menu key_escape[game=network_fun] -> exit_confirmation:transitioned",
+    "championship_menu key_escape[game=network_versus] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "(596,456) returns to the game menu",
+   "edges": [
+    "championship_garage close_garage -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ChampionshipGarage --> ChampionshipGarage: Weapons, Defense, or Special tab",
+   "edges": [
+    "championship_garage garage_weapons -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "Defense and Special strips are in `g3-cK-defense` / `-special`",
+   "edges": [
+    "championship_garage garage_defense -> championship_garage:selection_updated",
+    "championship_garage garage_special -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "`Sell`, then a filled slot, removes **one level**",
+   "edges": [
+    "championship_garage garage_begin_sell -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "Clicking an available cell installs the item in a free matching slot.",
+   "edges": [
+    "championship_garage garage_list_cell[transaction=buy] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "With 200 credits, an item with a free slot, motor, armor and tire each show `Not enough money!`",
+   "edges": [
+    "championship_garage garage_list_cell[transaction=buy] -> championship_garage:transitioned",
+    "championship_garage garage_slot_armor[transaction=buy] -> championship_garage:transitioned",
+    "championship_garage garage_slot_motor[transaction=buy] -> championship_garage:transitioned",
+    "championship_garage garage_slot_tire[transaction=buy] -> championship_garage:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "`Ok` over the garage, with the price on the bottom line",
+   "edges": [
+    "championship_garage dismiss_funds_dialog[box=funds] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "Clicking an installed slot in buy mode raises it one level.",
+   "edges": [
+    "championship_garage garage_slot_armor[transaction=buy] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_back[transaction=buy] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_extra[transaction=buy] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_front[transaction=buy] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_motor[transaction=buy] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_tire[transaction=buy] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "With Ram-Booster installed, two clicks leave credits (143700) and the slot unchanged",
+   "edges": [
+    "championship_garage garage_slot_special[transaction=buy] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "A click on the empty slot changes nothing and the line stays blank.",
+   "edges": [
+    "championship_garage garage_slot_special[transaction=buy] -> championship_garage:ignored"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "(examples: machinegun 600, Missile 500, mine 750, Ram-Booster 1650, Nitro level 1 1000, tire level 5 2250, motor level 5 4500)",
+   "edges": [
+    "championship_garage garage_slot_back[transaction=sell] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_extra[transaction=sell] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_front[transaction=sell] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_motor[transaction=sell] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_special[transaction=sell] -> championship_garage:selection_updated",
+    "championship_garage garage_slot_tire[transaction=sell] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "No visible change when selling a stock tire or motor or an empty slot.",
+   "edges": [
+    "championship_garage garage_slot_motor[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_tire[transaction=sell] -> championship_garage:ignored"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "the first swap button exchanges front slots 1 and 2 and the second exchanges 2 and 3",
+   "edges": [
+    "championship_garage garage_swap[transaction=buy] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ChampionshipMenuCarSelector --> ChampionshipMenuCarSelector: arrows, owned car shown first with Buy car dimmed",
+   "edges": [
+    "championship_car_selector vehicle_next -> championship_car_selector:selection_updated",
+    "championship_car_selector vehicle_previous -> championship_car_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "`Buy car` dimmed for that model",
+   "edges": [
+    "championship_car_selector buy_selected_vehicle -> championship_car_selector:disabled"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "Clicking it shows `Not enough money!` with `Ok`",
+   "edges": [
+    "championship_car_selector buy_selected_vehicle -> championship_car_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "Buying another model replaces the car; the new car's garage is empty and unupgraded.",
+   "edges": [
+    "championship_car_selector buy_selected_vehicle -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "`Ok` returns to the selector.",
+   "edges": [
+    "championship_car_selector dismiss_funds_dialog[box=funds] -> championship_car_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "`Cancel` returns to the game menu without an exit box (Versus and Championship).",
+   "edges": [
+    "championship_car_selector close_championship_car_selector -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "inv", "quote": "returned to `Gamemenü` by 122. Reopening Options at 125 and clicking `Done!`",
+   "edges": [
+    "championship_options_menu championship_options_cancel -> championship_menu:transitioned",
+    "championship_options_menu championship_options_done -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| `Normal`, `Good`, `Excellent` | mark moves |",
+   "edges": [
+    "championship_options_menu options_excellent -> championship_options_menu:selection_updated",
+    "championship_options_menu options_good -> championship_options_menu:selection_updated",
+    "championship_options_menu options_normal -> championship_options_menu:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| `Realistic car shadow` | mark toggles on |",
+   "edges": [
+    "championship_options_menu options_toggle_shadow -> championship_options_menu:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ReallyExitGame --> SinglePlayerSetup: No after setup Cancel (English route observed)",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=single_player_setup] -> single_player_setup:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ReallyExitGame --> ChampionshipOptions: No after Championship Options Cancel (English route observed)",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=championship_options,game=single_championship] -> championship_options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ReallyExitGame --> MainMenu: Yes from observed Single Player setup, Championship Options, or Championship car-selector contexts (process remains active)",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=championship_options,game=single_championship] -> main_menu:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=single_player_setup] -> main_menu:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=vehicle_selector,game=single_championship] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "with `Hard` kept; `Cancel` then `Yes` opens the main menu.",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=championship_options,game=split_championship] -> championship_options:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=championship_options,game=split_championship] -> main_menu:transitioned"
+   ]},
+  {"status": "inferred", "evidence": "network", "quote": "network Championship options `Cancel` (native shows the exit box, inferred)",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=championship_options,game=network] -> championship_options:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=championship_options,game=network] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "`No` keeps the shown car (Versus, Championship, Time Trial).",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=vehicle_selector,game=single_championship] -> vehicle_selector:transitioned",
+    "exit_confirmation confirm_prompt_no[return=vehicle_selector,game=time_trial] -> vehicle_selector:transitioned",
+    "exit_confirmation confirm_prompt_no[return=vehicle_selector,game=versus] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "`Yes` goes to Main menu (Versus and Time Trial here",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=vehicle_selector,game=time_trial] -> main_menu:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=vehicle_selector,game=versus] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ReallyExitGame --> CourseSelector: No after CourseSelector Cancel; League A remains selected (English route observed)",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=course_selector,game=time_trial] -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ReallyExitGame --> MainMenu: Yes after CourseSelector Cancel; process remains active (English route observed)",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=course_selector,game=time_trial] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "`No` returns with `Cancel` highlighted",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=course_selector,game=versus] -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "local", "quote": "`No` returned to the same track (Deathmatch, Keep the Flag); `Yes` opened the main menu (Capture the Flag).",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=course_selector,game=fun] -> course_selector:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=course_selector,game=fun] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "ReallyExitGame --> ChampionshipMenu: No from Championship game menu (English route observed)",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=championship_menu,game=single_championship] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "- `Quit` (604,444): `Really exit game?`; `No` returns to the game menu.",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=championship_menu,game=versus] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "garage", "quote": "| `Quit` then `Yes` | Main menu (Versus, g6; both Championship contexts, g6 and g7) |",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=championship_menu,game=single_championship] -> main_menu:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=championship_menu,game=split_championship] -> main_menu:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=championship_menu,game=versus] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| exit box (split) | `No` | `0x73` | observed |",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=split_screen] -> split_screen:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| exit box (split) | `Yes` | Main menu | observed |",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=split_screen] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| exit box (options) | `No` | same options screen | observed (both) |",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=fun_options] -> fun_options:transitioned",
+    "exit_confirmation confirm_prompt_no[return=versus_options] -> versus_options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "multi", "quote": "| exit box (options) | `Yes` | Main menu | observed (both) |",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=fun_options] -> main_menu:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=versus_options] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x82` host | `Cancel`, box `No` / `Yes` | lobby / Main menu (Yes seen from options) |",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=network_lobby] -> network_lobby:transitioned"
+   ]},
+  {"status": "inferred", "evidence": "graph", "quote": "NetworkLobbyExitPrompt --> MainMenu: Yes (inferred from the options box)",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=network_lobby] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| host `0x85` | `Quit Game` | box; `No` returns, `Yes` goes to Main menu |",
+   "edges": [
+    "exit_confirmation confirm_prompt_no[return=network_race_panel] -> network_race_panel:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=network_race_panel] -> main_menu:transitioned"
+   ]},
+  {"status": "inferred", "evidence": "keyboard", "quote": "| Yes/No `0xD1` | No | silent, Up/Down, Enter, Escape ignored |",
+   "edges": [
+    "exit_confirmation key_escape[return=championship_menu,game=network_championship] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=championship_menu,game=network_fun] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=championship_menu,game=network_versus] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=championship_options,game=network] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=network_lobby] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=network_race_panel] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=network_status_panel] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=vehicle_selector,game=network_championship] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=vehicle_selector,game=network_fun] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=vehicle_selector,game=network_versus] -> exit_confirmation:ignored"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "TimeTrialRace --> TimeTrialPause: Esc scan code delivered by Win32 SendInput (English route observed)",
+   "edges": [
+    "time_trial_race escape_from_time_trial -> time_trial_pause:transitioned"
+   ]},
+  {"status": "observed", "evidence": "finish", "quote": "| `20261127T151725Z-1198218` | click `No` at 220 s | Course selector",
+   "edges": [
+    "time_trial_race finish_time_trial -> course_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "TimeTrialPause --> CourseSelector: Cancel race (English route observed; transition interval unsampled)",
+   "edges": [
+    "time_trial_pause pause_cancel_race -> course_selector:transitioned+abandon_time_trial"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "TimeTrialPause --> TimeTrialRace: Start again; same course restarts and clock returns near zero (English route observed)",
+   "edges": [
+    "time_trial_pause pause_start_again -> time_trial_race:transitioned+restart_time_trial"
+   ]},
+  {"status": "observed", "evidence": "graph", "quote": "TimeTrialPause --> TimeTrialRace: Ok; resumes active race and clock advances (English route observed)",
+   "edges": [
+    "time_trial_pause pause_resume -> time_trial_race:transitioned+resume_time_trial"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "Escape in a Championship race opens `Pause` with `Cancel race` and `Ok`.",
+   "edges": [
+    "championship_race championship_race_escape -> championship_pause:transitioned"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "`Cancel race` shows `Race results` without a confirmation",
+   "edges": [
+    "championship_pause championship_pause_cancel_race -> race_results:transitioned"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "`Ok` closes it and the race continues",
+   "edges": [
+    "championship_pause championship_pause_resume -> championship_race:transitioned"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "`Ok` opens `Overall Rating`",
+   "edges": [
+    "race_results championship_results_ok -> overall_rating:transitioned"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "`Ok` returns to the game menu after races 1 to 9.",
+   "edges": [
+    "overall_rating overall_rating_ok[outcome=none] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "After the tenth rating without qualification",
+   "edges": [
+    "overall_rating overall_rating_ok[outcome=not_qualified] -> not_qualified:transitioned"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "After the tenth rating with the first place (state-injected)",
+   "edges": [
+    "overall_rating overall_rating_ok[outcome=new_league] -> new_league:transitioned"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "The button returns to the Main menu.",
+   "edges": [
+    "not_qualified not_qualified_ok -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "postrace", "quote": "`Ok` opens the game menu with `League B`",
+   "edges": [
+    "new_league new_league_ok -> championship_menu:transitioned"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "no control 2: Escape ignored",
+   "edges": [
+    "race_results key_escape -> race_results:ignored"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "no control 2: Escape ignored",
+   "edges": [
+    "overall_rating key_escape[outcome=new_league] -> overall_rating:ignored",
+    "overall_rating key_escape[outcome=none] -> overall_rating:ignored",
+    "overall_rating key_escape[outcome=not_qualified] -> overall_rating:ignored"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "no control 2: Escape ignored",
+   "edges": [
+    "not_qualified key_escape -> not_qualified:ignored"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "no control 2: Escape ignored",
+   "edges": [
+    "new_league key_escape -> new_league:ignored"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x80` | `Create` (several seconds) | `0x82` lobby",
+   "edges": [
+    "network_sessions create_network_session -> network_lobby:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x80` | no session | list empty, `Join` dimmed |",
+   "edges": [
+    "network_sessions join_network_session -> network_sessions:disabled"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x80` | `Cancel` | `0x67`, TCP/IP still selected |",
+   "edges": [
+    "network_sessions close_panel -> multiplayer_entry:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x82` host | own emblem | next emblem",
+   "edges": [
+    "network_lobby cycle_emblem -> network_lobby:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x82` host | three mode buttons | selection moves |",
+   "edges": [
+    "network_lobby select_championship_mode -> network_lobby:selection_updated",
+    "network_lobby select_fun_mode -> network_lobby:selection_updated",
+    "network_lobby select_versus_mode -> network_lobby:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x82` host alone | `Ok` | `0x89`, `0x7E` or `0x79`",
+   "edges": [
+    "network_lobby confirm_split_screen[type=championship] -> championship_options:transitioned",
+    "network_lobby confirm_split_screen[type=fun] -> fun_options:transitioned",
+    "network_lobby confirm_split_screen[type=versus] -> versus_options:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| `0x82` host | `Cancel`, box `No` / `Yes` | lobby / Main menu",
+   "edges": [
+    "network_lobby close_panel -> exit_confirmation:transitioned"
+   ]},
+  {"status": "static", "evidence": "keyboard", "quote": "order emblems, (Ok, Cancel, game types) / (game types, Ok, Cancel)",
+   "edges": [
+    "network_lobby key_escape -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| host `0x85` | `Quit Game` | box; `No` returns, `Yes` goes to Main menu |",
+   "edges": [
+    "network_race_panel quit_network_panel[role=host] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| host `0x85` | `Surrender` | chat line `Player has surrendered!`, button dimmed |", "differs": "Original Surrender, Ok and Kick act (chat line, resume, confirmation); native does nothing.",
+   "edges": [
+    "network_race_panel network_panel_unsupported[role=host] -> network_race_panel:unresolved"
+   ]},
+  {"status": "observed", "evidence": "network", "quote": "| host `0x85` | `Surrender` | chat line `Player has surrendered!`, button dimmed |",
+   "edges": [
+    "network_race_panel network_panel_unsupported[role=host] -> network_race_panel:disabled"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "a click selects an occupied or an empty row.",
+   "edges": [
+    "drivers select_existing_driver -> drivers:selection_updated",
+    "drivers select_empty_driver_row -> drivers:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Controls and Delete on an empty row did nothing.",
+   "edges": [
+    "drivers open_driver_configuration[row=empty] -> drivers:ignored",
+    "drivers open_driver_delete_confirmation[row=empty] -> drivers:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "`No` with several drivers returned to Drivers with the same row.",
+   "edges": [
+    "driver_delete_confirmation confirm_driver_delete_no[other_drivers] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "`Yes` with several drivers removed the row, moved later drivers up and highlighted the last driver.",
+   "edges": [
+    "driver_delete_confirmation confirm_driver_delete_yes[other_drivers] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Controls from Drivers, `Ok` returned to Drivers.",
+   "edges": [
+    "driver_configuration confirm_driver_configuration[origin=drivers] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "The driver picker opens on the stored pilot, not on the Drivers highlight; a click selects another row.",
+   "edges": [
+    "driver_picker select_existing_driver -> driver_picker:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "`Buy car` at 15000 with 11500 shows `Not enough money!`; `Ok` returns to the selector.",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=single_championship] -> vehicle_selector:transitioned",
+    "vehicle_selector dismiss_funds_dialog[box=funds] -> vehicle_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "The same box appears for an unaffordable first car in Versus, Fun and split-screen Championship.",
+   "edges": [
+    "vehicle_selector buy_selected_vehicle[game=versus] -> vehicle_selector:transitioned",
+    "vehicle_selector buy_selected_vehicle[game=fun] -> vehicle_selector:transitioned",
+    "vehicle_selector buy_selected_vehicle[game=split_championship] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Time Trial course selector: `<` returns to the previous course.",
+   "edges": [
+    "course_selector course_previous_stage[selector=time_trial] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Versus course selector: `>`, `<`, `>>`, `<<` and `Random` change the course.",
+   "edges": [
+    "course_selector course_next_stage[selector=versus] -> course_selector:selection_updated",
+    "course_selector course_previous_stage[selector=versus] -> course_selector:selection_updated",
+    "course_selector course_next_league[selector=versus] -> course_selector:selection_updated",
+    "course_selector course_previous_league[selector=versus] -> course_selector:selection_updated",
+    "course_selector course_random[selector=versus] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Versus course selector `Cancel`, `Yes` opens the main menu.",
+   "edges": [
+    "exit_confirmation confirm_prompt_yes[return=course_selector,game=versus] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Fun tracks: `<` returns to the previous track.",
+   "edges": [
+    "course_selector course_previous_stage[selector=fun] -> course_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Garage Sell mode: empty front, back, special and extra slots and stock armor do nothing.",
+   "edges": [
+    "championship_garage garage_slot_front[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_back[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_special[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_extra[transaction=sell] -> championship_garage:ignored",
+    "championship_garage garage_slot_armor[transaction=sell] -> championship_garage:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Garage Sell mode: a click on a list item switches to Buy mode;",
+   "edges": [
+    "championship_garage garage_list_cell[transaction=sell] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "A tab keeps Sell mode; `Buy` returns to Buy mode.",
+   "edges": [
+    "championship_garage garage_begin_buy -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Garage Buy mode: empty front, back and extra slots do nothing.",
+   "edges": [
+    "championship_garage garage_slot_front[transaction=buy] -> championship_garage:ignored",
+    "championship_garage garage_slot_back[transaction=buy] -> championship_garage:ignored",
+    "championship_garage garage_slot_extra[transaction=buy] -> championship_garage:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "An unaffordable front slot upgrade shows `Not enough money!`.",
+   "edges": [
+    "championship_garage garage_slot_front[transaction=buy] -> championship_garage:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "The same box for the back slot and for Jumpjets,",
+   "edges": [
+    "championship_garage garage_slot_back[transaction=buy] -> championship_garage:transitioned",
+    "championship_garage garage_slot_extra[transaction=buy] -> championship_garage:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Escape leaves the garage `Not enough money!` box open.",
+   "edges": [
+    "championship_garage key_escape[box=funds] -> championship_garage:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Sell mode on upgraded armor sells one level (3000 to 4000).",
+   "edges": [
+    "championship_garage garage_slot_armor[transaction=sell] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Sell mode swap button shows `Swap weapons!`.",
+   "edges": [
+    "championship_garage garage_swap[transaction=sell] -> championship_garage:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Game-menu Controls: a binding button enters capture.",
+   "edges": [
+    "driver_configuration capture_driver_binding[origin=game_menu] -> driver_configuration:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "`Default` replaced `W` with `UP`; `Cancel` then showed `Cancel changes?`.",
+   "edges": [
+    "driver_configuration restore_driver_defaults[origin=game_menu] -> driver_configuration:selection_updated",
+    "driver_configuration cancel_driver_configuration[origin=game_menu] -> binding_cancel_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "`Yes` in that box returned to the game menu.",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_yes[origin=game_menu] -> championship_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "With a save, Load is preselected; Time Trial then `Ok` opens the car selector.",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=usable,choice=time_trial] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "and selects it again after Time Trial.",
+   "edges": [
+    "single_player_setup select_load_championship[save=usable] -> single_player_setup:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "With money `-5` the original still offers and preselects Load,", "differs": "A save native cannot decode keeps Load dimmed; the original offers it (native choice).",
+   "edges": [
+    "single_player_setup select_load_championship[save=unusable] -> single_player_setup:disabled"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "With that save, New Championship, `Ok` shows `Savegame will be lost! Continue?`; `No` returns.",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=unusable,choice=new] -> savegame_lost_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "With that save, Time Trial, `Ok` opens the car selector.",
+   "edges": [
+    "single_player_setup confirm_single_player_setup[save=unusable,choice=time_trial] -> vehicle_selector:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Escape leaves the first-driver box open.",
+   "edges": [
+    "first_run_driver_prompt key_escape -> first_run_driver_prompt:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "First-run configuration `Default` stays on the configuration",
+   "edges": [
+    "first_run_driver_configuration restore_driver_defaults[origin=first_run] -> first_run_driver_configuration:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
+   "edges": [
+    "driver_configuration cancel_driver_configuration[origin=new_driver] -> binding_cancel_confirmation:transitioned",
+    "binding_cancel_confirmation confirm_prompt_yes[origin=new_driver] -> drivers:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "every step (27 and 11) has no pixel over 8 levels",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_no[origin=new_driver] -> driver_configuration:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Options: `Excellent` then `Good` selected Good",
+   "edges": [
+    "options options_good -> options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Split-screen Championship Options: `Easy`, `Hard`, `Medium` move the mark",
+   "edges": [
+    "championship_options select_championship_easy[game=split_championship] -> championship_options:selection_updated",
+    "championship_options select_championship_medium[game=split_championship] -> championship_options:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| Game-menu Options | volume slider click | 194 |",
+   "edges": [
+    "championship_options_menu drag_slider_volume -> championship_options_menu:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Multiplayer: network combo `TCP/IP`, then `No network`",
+   "edges": [
+    "multiplayer_entry select_no_network -> multiplayer_entry:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "Escape does nothing and is silent",
+   "edges": [
+    "multiplayer_entry key_escape[box=error] -> multiplayer_entry:ignored"
+   ]},
+  {"status": "observed", "evidence": "raceboxes", "quote": "| `Escape`, `Space` | nothing | nothing |",
+   "edges": [
+    "time_trial_pause key_escape -> time_trial_pause:not_modelled"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-single` | `20261130T065658Z-1170536` | single-player Championship: Escape on setup, options, car selector, game menu, garage and game-menu screens; both `Not enough money!` boxes; a Sell-mode list click that buys |",
+   "edges": [
+    "championship_car_selector key_escape -> championship_menu:transitioned",
+    "championship_car_selector key_escape[box=funds] -> championship_car_selector:ignored",
+    "championship_garage garage_list_cell[transaction=sell] -> championship_garage:transitioned",
+    "championship_garage key_escape -> championship_garage:ignored",
+    "championship_menu key_escape[game=single_championship] -> exit_confirmation:transitioned",
+    "championship_options key_escape[game=single_championship] -> exit_confirmation:transitioned",
+    "championship_options_menu key_escape -> championship_menu:transitioned",
+    "driver_configuration key_escape[origin=game_menu] -> championship_menu:transitioned",
+    "exit_confirmation key_escape[return=championship_menu,game=single_championship] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=championship_options,game=single_championship] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=vehicle_selector,game=single_championship] -> exit_confirmation:ignored",
+    "vehicle_selector key_escape[box=funds] -> vehicle_selector:ignored",
+    "vehicle_selector key_escape[game=single_championship] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-split` | `20261130T065933Z-1173266` | split-screen Championship with two drivers: exit boxes (`Yes` and `No`), game-menu children, the second player turn, and `Escape` twice in the Championship race (the pause box stays open) |",
+   "edges": [
+    "championship_menu key_escape[game=split_championship] -> exit_confirmation:transitioned",
+    "championship_menu open_championship_car_selector[game=split_championship] -> championship_car_selector:transitioned",
+    "championship_menu open_championship_garage[game=split_championship] -> championship_garage:transitioned+open_garage",
+    "championship_menu open_championship_options[game=split_championship] -> championship_options_menu:transitioned",
+    "championship_menu open_driver_configuration[game=split_championship] -> driver_configuration:transitioned",
+    "championship_menu start_championship[game=split_championship,turn=not_last] -> vehicle_selector:transitioned",
+    "championship_options key_escape[game=split_championship] -> exit_confirmation:transitioned",
+    "championship_pause key_escape -> championship_pause:unresolved",
+    "exit_confirmation confirm_prompt_no[return=championship_menu,game=split_championship] -> championship_menu:transitioned",
+    "exit_confirmation confirm_prompt_no[return=vehicle_selector,game=split_championship] -> vehicle_selector:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=vehicle_selector,game=split_championship] -> main_menu:transitioned",
+    "exit_confirmation key_escape[return=championship_menu,game=split_championship] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=championship_options,game=split_championship] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=split_screen] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=vehicle_selector,game=split_championship] -> exit_confirmation:ignored",
+    "split_screen key_escape -> exit_confirmation:transitioned",
+    "vehicle_selector cancel_vehicle_selector[game=split_championship] -> exit_confirmation:transitioned",
+    "vehicle_selector key_escape[game=split_championship] -> exit_confirmation:transitioned",
+    "vehicle_selector vehicle_next[game=split_championship] -> vehicle_selector:selection_updated",
+    "vehicle_selector vehicle_previous[game=split_championship] -> vehicle_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-fun` | `20261130T070238Z-1176702` | Fun mode with two drivers: exit boxes (`Yes` and `No`), game-menu children, `Quit`, the second player turn and the Fun course selector |",
+   "edges": [
+    "championship_menu key_escape[game=fun] -> exit_confirmation:transitioned",
+    "championship_menu open_championship_car_selector[game=fun] -> championship_car_selector:transitioned",
+    "championship_menu open_championship_garage[game=fun] -> championship_garage:transitioned+open_garage",
+    "championship_menu open_championship_options[game=fun] -> championship_options_menu:transitioned",
+    "championship_menu open_driver_configuration[game=fun] -> driver_configuration:transitioned",
+    "championship_menu quit_championship[game=fun] -> exit_confirmation:transitioned",
+    "championship_menu start_championship[game=fun,turn=not_last] -> vehicle_selector:transitioned",
+    "course_selector key_escape[selector=fun] -> exit_confirmation:transitioned",
+    "exit_confirmation confirm_prompt_no[return=championship_menu,game=fun] -> championship_menu:transitioned",
+    "exit_confirmation confirm_prompt_no[return=vehicle_selector,game=fun] -> vehicle_selector:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=championship_menu,game=fun] -> main_menu:transitioned",
+    "exit_confirmation confirm_prompt_yes[return=vehicle_selector,game=fun] -> main_menu:transitioned",
+    "exit_confirmation key_escape[return=championship_menu,game=fun] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=course_selector,game=fun] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=fun_options] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=vehicle_selector,game=fun] -> exit_confirmation:ignored",
+    "fun_options key_escape -> exit_confirmation:transitioned",
+    "vehicle_selector cancel_vehicle_selector[game=fun] -> exit_confirmation:transitioned",
+    "vehicle_selector key_escape[game=fun] -> exit_confirmation:transitioned",
+    "vehicle_selector vehicle_next[game=fun] -> vehicle_selector:selection_updated",
+    "vehicle_selector vehicle_previous[game=fun] -> vehicle_selector:selection_updated"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-versus` | `20261130T070654Z-1180979` | Versus with two drivers: exit boxes from options, car selector, game menu and course selector; course arrows at both ends |",
+   "edges": [
+    "championship_menu key_escape[game=versus] -> exit_confirmation:transitioned",
+    "course_selector course_next_stage[selector=versus] -> course_selector:ignored",
+    "course_selector course_previous_stage[selector=versus] -> course_selector:ignored",
+    "course_selector key_escape[selector=versus] -> exit_confirmation:transitioned",
+    "exit_confirmation key_escape[return=championship_menu,game=versus] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=course_selector,game=versus] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=vehicle_selector,game=versus] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=versus_options] -> exit_confirmation:ignored",
+    "vehicle_selector key_escape[game=versus] -> exit_confirmation:transitioned",
+    "versus_options key_escape -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-tt` | `20261130T070922Z-1183582` | Time Trial: exit boxes from setup, car selector and course selector; course arrows at both ends |",
+   "edges": [
+    "course_selector course_next_stage[selector=time_trial] -> course_selector:ignored",
+    "course_selector course_previous_stage[selector=time_trial] -> course_selector:ignored",
+    "exit_confirmation key_escape[return=course_selector,game=time_trial] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=single_player_setup] -> exit_confirmation:ignored",
+    "exit_confirmation key_escape[return=vehicle_selector,game=time_trial] -> exit_confirmation:ignored",
+    "single_player_setup key_escape -> exit_confirmation:transitioned",
+    "vehicle_selector key_escape[game=time_trial] -> exit_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-savegame` | `20261130T065601Z-1169295` | a saved championship: `Escape` leaves `Savegame will be lost!` open |",
+   "edges": [
+    "savegame_lost_confirmation key_escape -> savegame_lost_confirmation:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-drivers` | `20261130T064943Z-1161430` | Drivers and two drivers with `Throttle` bound to `W`: configuration `Escape`, `Default`, `Cancel changes?` (`Escape`, `No`, `Yes`), delete box `Escape`, and a new driver (captures 0..20 only) |",
+   "edges": [
+    "binding_cancel_confirmation key_escape[origin=drivers] -> binding_cancel_confirmation:ignored",
+    "driver_configuration key_escape[origin=drivers] -> drivers:transitioned",
+    "driver_configuration key_escape[origin=new_driver] -> drivers:transitioned",
+    "driver_delete_confirmation key_escape[other_drivers] -> driver_delete_confirmation:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-gamemenu-bind` | `20261130T065353Z-1166546` | game-menu `Controls` after `Default`: `Cancel changes?` with `Escape`, `No`, `Yes` |",
+   "edges": [
+    "binding_cancel_confirmation confirm_prompt_no[origin=game_menu] -> driver_configuration:transitioned",
+    "binding_cancel_confirmation key_escape[origin=game_menu] -> binding_cancel_confirmation:ignored",
+    "driver_configuration key_escape[origin=game_menu] -> binding_cancel_confirmation:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-first-run` | `20261130T065143Z-1163702` | no profile: `Escape` on the first name box (captures 0..4 only) |",
+   "edges": [
+    "first_run_name_editor key_escape -> first_run_name_editor:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-first-run-plain` | `20261130T065302Z-1165430` | no profile: first driver, `Escape` on the unchanged configuration opens Main |",
+   "edges": [
+    "first_run_driver_configuration key_escape[origin=first_run] -> main_menu:transitioned"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "| `frontend-edges-delete-last` | `20261130T065510Z-1168065` | one driver: `Escape` leaves the delete box open |",
+   "edges": [
+    "driver_delete_confirmation key_escape[last_driver] -> driver_delete_confirmation:ignored"
+   ]},
+  {"status": "observed", "evidence": "localedges", "quote": "A full list without a selected row ignores Controls, Delete and New Driver.",
+   "edges": [
+    "drivers open_driver_configuration[row=none] -> drivers:ignored",
+    "drivers open_driver_delete_confirmation[row=none] -> drivers:ignored",
+    "drivers open_new_driver -> drivers:ignored"
+   ]}
+ ],
+ "missing": [
+  {"id": "M01", "edge": "Championship game menu Start (last player) -> Championship race; native shows the unsupported notice", "original": "observed", "evidence": "graph", "quote": "ChampionshipMenu --> ChampionshipRace: Start (English Multiplayer and Single Player New Championship routes observed)"},
+  {"id": "M02", "edge": "Championship race end -> race results, with no diagnostic variable (observed after a surrender and after Cancel race)", "original": "observed", "evidence": "network", "quote": "race ends: results, rating, game menu"},
+  {"id": "M03", "edge": "Versus course selector Ok -> Versus race", "original": "observed", "evidence": "local", "quote": "then `Ok` starts the race"},
+  {"id": "M04", "edge": "Fun tracks Ok -> Fun race", "original": "observed", "evidence": "local", "quote": "`Ok` started a race (Deathmatch, Keep the Flag; the race was not examined)."},
+  {"id": "M05", "edge": "Network Versus game menu Start -> course selector with chat panel -> race", "original": "observed", "evidence": "network", "quote": "| network Versus menu | `Start` | course selector with a chat panel, then race |"},
+  {"id": "M06", "edge": "Network Championship game menu Start -> race", "original": "observed", "evidence": "network", "quote": "| network Championship menu | `Start` | race, no course selector |"},
+  {"id": "M07", "edge": "Session list shows a host's session and enables Join", "original": "observed", "evidence": "network", "quote": "row `Player's game`, `Join` enabled"},
+  {"id": "M08", "edge": "Join -> client lobby (modes dimmed, Ready! instead of Ok)", "original": "observed", "evidence": "network", "quote": "| client lobby | | modes dimmed, `Ready!` instead of `Ok` |"},
+  {"id": "M09", "edge": "Host lobby on client join: join line, Kick, dimmed Ok; client Ready! enables it", "original": "observed", "evidence": "network", "quote": "| client | `Ready!` | host `Ok` enabled |"},
+  {"id": "M10", "edge": "Client view of the host's options (read-only, Cancel only)", "original": "observed", "evidence": "network", "quote": "read-only options with `Cancel` only"},
+  {"id": "M11", "edge": "Host Kick -> Really kick Player? box", "original": "observed", "evidence": "network", "quote": "`Really kick Player?`; `Yes`"},
+  {"id": "M12", "edge": "Kicked client -> message box -> Main menu", "original": "observed", "evidence": "network", "quote": "`You have been kicked by the host!`, `Ok` to Main menu"},
+  {"id": "M13", "edge": "Host leaves -> client message Host has quit the game!", "original": "observed", "evidence": "network", "quote": "| host | leaves a lobby with a client | client: `Host has quit the game!` |"},
+  {"id": "M14", "edge": "Host Start before the client -> waiting panel 0x8A", "original": "observed", "evidence": "network", "quote": "| host `Start`, client not started | | `0x8A`"},
+  {"id": "M15", "edge": "Network race Escape -> panel 0x85; Ok or Ready! -> race", "original": "observed", "evidence": "network", "quote": "| race | Escape | `0x85`"},
+  {"id": "M16", "edge": "Session connection failure -> Cannot connect to host!", "original": "observed", "evidence": "network", "quote": "`Cannot connect to host!`"},
+  {"id": "M17", "edge": "Lobby chat field click adds a chat line", "original": "observed", "evidence": "network", "quote": "| `0x82` host | chat field click | an empty `Player>` line is added |"},
+  {"id": "M18", "edge": "Race promotion writes a saved championship that Load later offers", "original": "observed", "evidence": "loadchamp", "quote": "The file had changed while the New League dialog was open"},
+  {"id": "M19", "edge": "Launcher language selection and Start -> intro", "original": "observed", "evidence": "graph", "quote": "LauncherEnglish --> EnglishGame: click Start; CreateProcessA passes /s:0 (observed)"}
+ ],
+ "outside_model": [
+  {"id": "O01", "edge": "Intro: key press or left release -> Main or first-driver prompt", "native_source": ["src/app/native_frontend.cpp:1364"], "original": "observed", "evidence": "graph", "quote": "Intro --> MainMenu: key press or left release, existing profile (English observed for click and key)", "check": "mcr_frontend_intro_check.py"},
+  {"id": "O02", "edge": "Intro: natural end -> Main or first-driver prompt", "native_source": ["src/app/native_frontend.cpp:1433", "src/app/native_frontend.cpp:2052"], "original": "observed", "evidence": "graph", "quote": "GermanIntroExistingProfile --> GermanMainMenu: left-click skip or no input; Main visible by 195s", "check": "mcr_frontend_intro_check.py --natural"},
+  {"id": "O03", "edge": "Intro or any screen: window close -> exit", "native_source": ["src/app/native_frontend.cpp:1359", "src/app/native_frontend.cpp:2144"], "original": "unobserved"},
+  {"id": "O04", "edge": "Startup with a profile without drivers -> first-driver prompt; unreadable profile is copied aside", "native_source": ["src/app/native_frontend.cpp:1557"], "original": "observed", "evidence": "network", "quote": "The prefix started empty, so the only driver is the default `Player`."},
+  {"id": "O05", "edge": "Pointer hit areas: click on a control rectangle -> action (mirrored by the dumper for scripts)", "native_source": ["src/app/native_frontend.cpp:2385"], "original": "observed", "evidence": "localedges", "quote": "slot, tab, `Buy`, `Sell`, `Ok` clicks", "check": "scenario scripts"},
+  {"id": "O06", "edge": "Pointer motion moves focus; list rows do not take it", "native_source": ["src/app/native_frontend.cpp:2307"], "original": "observed", "evidence": "audio", "quote": "| Drivers `0x69` | pointer onto list; another row; off and back | 192; none; none | observed |"},
+  {"id": "O07", "edge": "Keyboard focus movement (Up/Down/Left/Right/Tab, no wrap)", "native_source": ["src/app/native_frontend.cpp:2166"], "original": "observed", "evidence": "keyboard", "quote": "Up/Down/Left/Right/Tab/Shift+Tab, no wrap at either end", "check": "test_keyboard_rules (portable helper), frontend-keyboard"},
+  {"id": "O08", "edge": "Enter activates the focused control on release", "native_source": ["src/app/native_frontend.cpp:2275"], "original": "observed", "evidence": "keyboard", "quote": "Enter on release was timed", "check": "frontend-keyboard"},
+  {"id": "O09", "edge": "Focus restored when a child panel closes; initial focus per screen", "native_source": ["src/app/native_frontend.cpp:639"], "original": "observed", "evidence": "keyboard", "quote": "focus kept after About, Options, Drivers, Multiplayer", "check": "test_keyboard_rules"},
+  {"id": "O10", "edge": "Open combo list: keys move, Enter accepts, other keys close", "native_source": ["src/app/native_frontend.cpp:2182"], "original": "observed", "evidence": "keyboard", "quote": "Escape and a letter close unchanged", "check": "test_keyboard_rules (portable helper)"},
+  {"id": "O11", "edge": "Outside click closes an open combo list", "native_source": ["src/app/native_frontend.cpp:2385"], "original": "observed", "evidence": "garage", "quote": "an outside click closes it"},
+  {"id": "O12", "edge": "Name field typing, Backspace, width and length limits", "native_source": ["src/app/native_frontend.cpp:2152"], "original": "observed", "evidence": "inv", "quote": "Backspace turns `Player` into `Playe`", "check": "test_driver_name_editing, frontend-name-box"},
+  {"id": "O13", "edge": "Binding capture: next key press replaces the binding", "native_source": ["src/app/native_frontend.cpp:2166"], "original": "observed", "evidence": "graph", "quote": "DriverBindingCapture --> DriverConfiguration: press a key; displayed binding changes (English route observed)", "check": "frontend-controls-cancel"},
+  {"id": "O14", "edge": "Slider drag and release (volume preview, release sound)", "native_source": ["src/app/native_frontend.cpp:2422"], "original": "observed", "evidence": "audio", "quote": "| Options `0xDB` | slider click | 194 | observed |", "check": "frontend-menu-sounds"},
+  {"id": "O15", "edge": "Garage description line follows the pointer; click on empty space blanks it", "native_source": ["src/app/native_frontend.cpp:2327"], "original": "observed", "evidence": "postrace", "quote": "Garage description line on hover", "check": "test_garage_hover_line, frontend-garage-hover"},
+  {"id": "O16", "edge": "Left panel slide-in on opening", "native_source": ["src/app/native_frontend.cpp:1767"], "original": "observed", "evidence": "audio", "quote": "**193** is the slide-in sound of a left-panel dialog.", "check": "mcr_frontend_sequence.py"},
+  {"id": "O17", "edge": "Time Trial Escape -> pause box inside the race viewer", "native_source": ["src/app/native_race_viewer.cpp:4624"], "original": "observed", "evidence": "graph", "quote": "TimeTrialRace --> TimeTrialPause: Esc scan code delivered by Win32 SendInput (English route observed)", "check": "time-trial scenarios (screen captures only)"},
+  {"id": "O18", "edge": "Pause box Start again / Cancel race / Ok inside the race viewer", "native_source": ["src/app/native_race_viewer.cpp:4630"], "original": "observed", "evidence": "graph", "quote": "TimeTrialPause --> CourseSelector: Cancel race (English route observed; transition interval unsampled)", "check": "time-trial scenarios (screen captures only)"},
+  {"id": "O19", "edge": "Finish -> Race again? box; Yes restarts, No -> course selector", "native_source": ["src/app/native_race_viewer.cpp:4665", "src/app/native_frontend.cpp:2500"], "original": "observed", "evidence": "finish", "quote": "| `20261127T152224Z-1203294` | click `Yes` at 228 s | A new countdown starts", "check": "frontend-time-trial-finish"},
+  {"id": "O20", "edge": "Race return codes: cancel, finish, or window close -> frontend screen or exit", "native_source": ["src/app/native_frontend.cpp:2495"], "original": "observed", "evidence": "audio", "quote": "Clicking `No` queued nothing and played no activation sound"},
+  {"id": "O21", "edge": "Escape or other keys inside race pause and finish boxes", "native_source": ["src/app/native_race_viewer.cpp:705"], "original": "observed", "evidence": "raceboxes", "quote": "| `Escape`, `Space` | nothing | nothing |", "check": "test_race_box_input, frontend-race-box-input"},
+  {"id": "O22", "edge": "Diagnostic variables open post-race screens and network panels", "native_source": ["src/app/native_frontend.cpp:823", "src/app/native_frontend.cpp:882"], "original": "unobserved", "check": "frontend-postrace-*, frontend-network-panel-*"}
+ ],
+ "gaps": [
+  "No race exists behind Championship, Versus, Fun or network Start, so post-race screens are diagnostic-only and no native path reaches them (M01 to M06).",
+  "Network client side, sessions, ready, kick, chat and message boxes are absent (M07 to M17); panel buttons other than Quit do nothing.",
+  "Keyboard Escape is unexamined on network and session screens (later PR).",
+  "Network contexts of the game menu, car selector and exit boxes are mostly unobserved or inferred (later PR).",
+  "In scope, 4 edges cannot be observed: the native unsupported notice; see the edge walks in FRONTEND-LOCAL-EDGES.md.",
+  "A save native cannot decode keeps Load dimmed; the original still offers it.",
+  "No check runs the SDL frontend here: hit areas, focus, name field, race-viewer boxes and return codes are outside the matrix."
+ ]
+}

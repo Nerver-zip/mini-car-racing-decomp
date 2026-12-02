@@ -177,7 +177,8 @@ master trim estimate, not the recovered DirectSound per-channel volume curve.
 Following owner feedback that interactive playback was too quiet, the default
 was raised fivefold to 0.10; that new level has not been measured against the
 original mix and can clip in other combinations of sounds.
-Native and Wine run at different wall-clock speeds, and the audio recorder is
+Both trims are superseded: see
+[race voice level](FRONTEND-AUDIO.md#race-voice-level). Native and Wine run at different wall-clock speeds, and the audio recorder is
 not frame-locked to sim ticks, so no waveform-alignment or spectral-equivalence
 claim is made. The exact event/tick comparisons above remain the timing
 authority. Raw WAVs are local only and must not be attached to a PR.

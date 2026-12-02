@@ -1,0 +1,165 @@
+{
+  "name": "frontend-parity-eight-drivers",
+  "reference_language": "english",
+  "initial_profile": "eight synthetic drivers",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "driver_picker",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "profile": "profile.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Alpha",
+        255
+      ],
+      [
+        "Bravo",
+        255
+      ],
+      [
+        "Charlie",
+        255
+      ],
+      [
+        "Delta",
+        255
+      ],
+      [
+        "Echo",
+        255
+      ],
+      [
+        "Foxtrot",
+        255
+      ],
+      [
+        "Golf",
+        255
+      ],
+      [
+        "Hotel",
+        255
+      ]
+    ],
+    "players": [
+      0,
+      -1,
+      -1,
+      -1
+    ]
+  },
+  "expected_drivers": [
+    "Alpha",
+    "Bravo",
+    "Charlie",
+    "Delta",
+    "Echo",
+    "Foxtrot",
+    "Golf",
+    "Hotel"
+  ],
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 197,
+      "expect": "drivers",
+      "capture": "drivers_initial"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 345,
+      "expect": "drivers",
+      "capture": "no_selection_controls"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 376,
+      "expect": "drivers",
+      "capture": "no_selection_delete"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 314,
+      "expect": "drivers",
+      "capture": "full_new_driver"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 120,
+      "expect": "drivers",
+      "capture": "drivers_first"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 232,
+      "expect": "drivers",
+      "capture": "drivers_eighth"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 415,
+      "expect": "main_menu",
+      "capture": "done"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "picker_initial"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 240,
+      "expect": "driver_picker",
+      "capture": "picker_eighth"
+    }
+  ],
+  "identical_regions": [
+    {
+      "first": "drivers_initial",
+      "second": "no_selection_controls",
+      "rect": [
+        12,
+        115,
+        148,
+        128
+      ]
+    },
+    {
+      "first": "drivers_initial",
+      "second": "no_selection_delete",
+      "rect": [
+        12,
+        115,
+        148,
+        128
+      ]
+    },
+    {
+      "first": "drivers_initial",
+      "second": "full_new_driver",
+      "rect": [
+        12,
+        115,
+        148,
+        128
+      ]
+    }
+  ]
+}

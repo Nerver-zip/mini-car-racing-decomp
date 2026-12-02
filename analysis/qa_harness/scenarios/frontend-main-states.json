@@ -1,0 +1,39 @@
+{
+  "name": "frontend-main-states",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "drivers",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_FRONTEND_POINTER_FRAME": "4"
+  },
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "move", "x": 80, "y": 411, "expect": "main_menu", "capture": "main_idle_quit", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 400, "y": 300, "expect": "main_menu", "capture": "main_idle", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 80, "y": 110, "expect": "main_menu", "capture": "hover_single", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 80, "y": 153, "expect": "main_menu", "capture": "hover_multi", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 80, "y": 197, "expect": "main_menu", "capture": "hover_drivers", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 80, "y": 239, "expect": "main_menu", "capture": "hover_options", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 80, "y": 282, "expect": "main_menu", "capture": "hover_about", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 80, "y": 411, "expect": "main_menu", "capture": "hover_quit", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 400, "y": 300, "expect": "main_menu", "capture": "hover_off", "sleep": 0.8, "screen_capture": true},
+    {"action": "press", "x": 80, "y": 197, "expect": "main_menu", "capture": "press_drivers", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 400, "y": 300, "expect": "main_menu", "capture": "press_drivers_away", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 80, "y": 282, "expect": "main_menu", "capture": "press_drivers_other", "sleep": 0.8, "screen_capture": true},
+    {"action": "release", "x": 400, "y": 300, "expect": "main_menu", "capture": "after_release", "sleep": 0.8, "screen_capture": true},
+    {"action": "press", "x": 80, "y": 411, "expect": "main_menu", "capture": "press_quit", "sleep": 0.8, "screen_capture": true},
+    {"action": "release", "x": 400, "y": 300, "expect": "main_menu", "capture": "after_release_quit", "sleep": 0.8, "screen_capture": true},
+    {"action": "press", "x": 80, "y": 197, "expect": "main_menu", "capture": "press2", "sleep": 0.8, "screen_capture": true},
+    {"action": "release", "x": 80, "y": 282, "expect": "main_menu", "capture": "release_over_other", "sleep": 0.8, "screen_capture": true},
+    {"action": "press", "x": 80, "y": 197, "expect": "main_menu", "capture": "press3", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 400, "y": 300, "expect": "main_menu", "capture": "away3", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 80, "y": 197, "expect": "main_menu", "capture": "press_back", "sleep": 0.8, "screen_capture": true},
+    {"action": "move", "x": 400, "y": 300, "expect": "main_menu", "capture": "away4", "sleep": 0.8, "screen_capture": true},
+    {"action": "release", "x": 400, "y": 300, "expect": "main_menu", "capture": "cross_done", "sleep": 0.8, "screen_capture": true},
+    {"action": "press", "x": 80, "y": 197, "expect": "main_menu", "capture": "press4", "sleep": 0.8, "screen_capture": true},
+    {"action": "release", "x": 80, "y": 197, "expect": "drivers", "capture": "release_activates"}
+  ]
+}

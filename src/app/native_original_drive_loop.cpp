@@ -5,12 +5,14 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <sstream>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
+#include <vector>
 
 namespace mcr::app {
 namespace {
@@ -37,6 +39,22 @@ enum Key : std::size_t { w, up, s, down, a, left, d, right, key_count };
     return changed;
 }
 
+// With configured scancodes (up, down, left, right) only those keys drive.
+[[nodiscard]] bool set_bound_key(
+    std::array<bool, key_count>& keys,
+    const std::array<std::uint16_t, 4U>& bound, SDL_Scancode code,
+    bool value) noexcept {
+    constexpr std::array<Key, 4U> slots{up, down, left, right};
+    for (std::size_t i = 0U; i < bound.size(); ++i) {
+        if (bound[i] != static_cast<std::uint16_t>(code)) continue;
+        const auto index = static_cast<std::size_t>(slots[i]);
+        const bool changed = keys[index] != value;
+        keys[index] = value;
+        return changed;
+    }
+    return false;
+}
+
 [[nodiscard]] simulation::OriginalVehicleInput make_input(
     const std::array<bool, key_count>& keys) noexcept {
     return map_drive_keys_to_original_input(
@@ -48,6 +66,57 @@ enum Key : std::size_t { w, up, s, down, a, left, d, right, key_count };
                               simulation::OriginalVehicleInput b) noexcept {
     return a.steering == b.steering && a.throttle == b.throttle &&
            a.buttons == b.buttons;
+}
+
+// QA-only tick-indexed input for live Time Trial sessions. Each line of the
+// file named by MCR_QA_INPUT_SCRIPT is "start_tick end_tick mask", with the
+// QA shim's key bits (1 up, 2 down, 4 left, 8 right).
+struct ScriptedInputSpan {
+    std::uint64_t start{};
+    std::uint64_t end{};
+    unsigned mask{};
+};
+
+[[nodiscard]] std::vector<ScriptedInputSpan> load_qa_input_script() {
+    std::vector<ScriptedInputSpan> spans;
+    const char* path = std::getenv("MCR_QA_INPUT_SCRIPT");
+    if (path == nullptr || *path == '\0') return spans;
+    std::ifstream file(path);
+    if (!file) throw std::runtime_error("could not open QA input script");
+    ScriptedInputSpan span;
+    while (file >> span.start >> span.end >> span.mask) spans.push_back(span);
+    if (!file.eof() || spans.empty()) {
+        throw std::runtime_error("QA input script is malformed");
+    }
+    return spans;
+}
+
+// QA only: "race:tick,race:tick"; races count from 1, ticks from the race load.
+[[nodiscard]] std::vector<std::array<std::uint64_t, 2U>> load_qa_race_ticks(
+    const char* variable) {
+    std::vector<std::array<std::uint64_t, 2U>> ticks;
+    const char* text = std::getenv(variable);
+    if (text == nullptr || *text == '\0') return ticks;
+    std::istringstream stream(text);
+    std::array<std::uint64_t, 2U> entry{};
+    char separator{};
+    while (stream >> entry[0] >> separator >> entry[1] && separator == ':') {
+        ticks.push_back(entry);
+        if (!(stream >> separator)) return ticks;
+        if (separator != ',') break;
+    }
+    throw std::runtime_error("QA race capture ticks are malformed");
+}
+
+[[nodiscard]] simulation::OriginalVehicleInput scripted_input(
+    const std::vector<ScriptedInputSpan>& spans, std::uint64_t tick) noexcept {
+    unsigned mask = 0U;
+    for (const auto& span : spans) {
+        if (tick >= span.start && tick < span.end) mask |= span.mask;
+    }
+    return map_drive_keys_to_original_input(
+        (mask & 4U) != 0U, (mask & 8U) != 0U, (mask & 1U) != 0U,
+        (mask & 2U) != 0U);
 }
 
 void write_replay(const std::filesystem::path& path,
@@ -117,7 +186,7 @@ simulation::OriginalVehicleInput map_drive_keys_to_original_input(
     };
 }
 
-int run_native_original_drive_loop(
+NativeOriginalDriveLoopExit run_native_original_drive_loop(
     SDL_Window* window,
     OriginalVehicleDriveContext context,
     NativeOriginalDriveLoopCallbacks callbacks,
@@ -143,6 +212,10 @@ int run_native_original_drive_loop(
     bool hud_shadow_authoritative = false;
     simulation::SkidMarkPool skidmarks;
     simulation::OriginalSmokePool smoke_pool;
+    // Replays start at green; only the shared gate's phase depends on this.
+    if (options.playback_replay) {
+        smoke_pool.step_lifetimes(simulation::kOriginalSmokeStepsBeforeGreen);
+    }
     std::optional<simulation::TimeTrialSession> session;
     if (options.time_trial) session.emplace(*options.time_trial);
     std::optional<simulation::OriginalVehicleReplayResult> expected_playback;
@@ -200,12 +273,31 @@ int run_native_original_drive_loop(
     std::size_t reset_index{};
     std::size_t checkpoint_index{};
     std::uint64_t processed_steps{};
+    const auto qa_script = options.time_trial && !options.playback_replay
+        ? load_qa_input_script() : std::vector<ScriptedInputSpan>{};
+    std::uint64_t qa_script_tick{};
+    std::uint64_t qa_race{1U};
+    const auto qa_captures = qa_script.empty()
+        ? std::vector<std::array<std::uint64_t, 2U>>{}
+        : load_qa_race_ticks("MCR_QA_RACE_CAPTURE_TICKS");
+    // QA only: presses Escape after drawing the given race tick, so that a
+    // pause can be phase matched.
+    const auto qa_pauses = qa_script.empty()
+        ? std::vector<std::array<std::uint64_t, 2U>>{}
+        : load_qa_race_ticks("MCR_QA_RACE_PAUSE_TICKS");
+    bool qa_pause_due = false;
+    // QA only: later race attempts than this get no scripted input.
+    const char* qa_input_races_text = std::getenv("MCR_QA_INPUT_RACES");
+    const std::uint64_t qa_input_races = qa_input_races_text != nullptr
+        ? std::strtoull(qa_input_races_text, nullptr, 10) : 0U;
+    bool qa_capture_due = false;
     std::uint64_t scene_updates{};
     std::uint64_t rendered_frames{};
     auto previous_frame = std::chrono::steady_clock::now();
     const auto start_time = previous_frame;
     bool running = true;
     bool scene_changed = true;
+    auto drive_exit = NativeOriginalDriveLoopExit::window_closed;
     const bool context_changes_allowed =
         !options.record_trace_path && !options.playback_replay &&
         !options.diagnostic_trace_path;
@@ -241,6 +333,36 @@ int run_native_original_drive_loop(
             ++checkpoint_index;
         }
     };
+    const auto reset_active_session = [&] {
+        const auto session_tick = state.tick;
+        state = context.initial_state;
+        state.tick = session_tick;
+        hud_shadow_state = context.initial_state;
+        hud_shadow_state.tick = session_tick;
+        hud_shadow_initialized = false;
+        hud_shadow_authoritative = false;
+        skidmarks.clear();
+        smoke_pool.clear();
+        replay_input = {};
+        keys.fill(false);
+        applied_input = {};
+        if (callbacks.on_reset) callbacks.on_reset();
+        if (session) session.emplace(*options.time_trial);
+        qa_script_tick = 0U;
+        ++qa_race;
+        if (options.record_trace_path &&
+            (recording.reset_events.empty() ||
+             recording.reset_events.back().tick != session_tick)) {
+            recording.reset_events.push_back({session_tick});
+        }
+        if (!recording.checkpoints.empty() &&
+            recording.checkpoints.back().tick == session_tick) {
+            recording.checkpoints.back() = make_checkpoint(state, skidmarks);
+        }
+        clock.reset();
+        previous_frame = std::chrono::steady_clock::now();
+        scene_changed = true;
+    };
 
     reset_at_current_tick();
     check_playback_checkpoint();
@@ -257,6 +379,13 @@ int run_native_original_drive_loop(
                      "A/Left steer left; D/Right steer right; R reset; Esc exit\n";
     }
 
+    const bool bound_keys =
+        options.drive_scancodes != std::array<std::uint16_t, 4U>{};
+    const auto drive_key = [&](const SDL_KeyboardEvent& key, bool pressed) {
+        return bound_keys ? set_bound_key(keys, options.drive_scancodes,
+                                          key.scancode, pressed)
+                          : set_key(keys, key.key, pressed);
+    };
     while (running) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
@@ -269,32 +398,35 @@ int run_native_original_drive_loop(
                 break;
             case SDL_EVENT_KEY_DOWN:
                 if (event.key.key == SDLK_ESCAPE) {
-                    running = false;
+                    if (!callbacks.on_pause) {
+                        running = false;
+                    } else {
+                        const auto choice = callbacks.on_pause();
+                        switch (choice) {
+                        case NativeDrivePauseChoice::resume:
+                            keys.fill(false);
+                            applied_input = {};
+                            clock.reset();
+                            previous_frame = std::chrono::steady_clock::now();
+                            scene_changed = true;
+                            break;
+                        case NativeDrivePauseChoice::restart:
+                            reset_active_session();
+                            break;
+                        case NativeDrivePauseChoice::cancel_race:
+                            drive_exit = NativeOriginalDriveLoopExit::race_cancelled;
+                            running = false;
+                            break;
+                        case NativeDrivePauseChoice::window_closed:
+                            running = false;
+                            break;
+                        }
+                    }
                 } else if (!options.playback_replay && event.key.key == SDLK_R &&
                            !event.key.repeat) {
-                    const auto session_tick = state.tick;
-                    state = context.initial_state;
-                    state.tick = session_tick;
-                    skidmarks.clear();
-                    smoke_pool.clear();
-                    keys.fill(false);
-                    applied_input = {};
-                    if (callbacks.on_reset) callbacks.on_reset();
-                    if (session) session.emplace(*options.time_trial);
-                    if (options.record_trace_path &&
-                        (recording.reset_events.empty() ||
-                         recording.reset_events.back().tick != session_tick)) {
-                        recording.reset_events.push_back({session_tick});
-                    }
-                    if (!recording.checkpoints.empty() &&
-                        recording.checkpoints.back().tick == session_tick) {
-                        recording.checkpoints.back() = make_checkpoint(state, skidmarks);
-                    }
-                    clock.reset();
-                    previous_frame = std::chrono::steady_clock::now();
-                    scene_changed = true;
+                    reset_active_session();
                 } else if (!options.playback_replay && !event.key.repeat &&
-                           !set_key(keys, event.key.key, true) &&
+                           !drive_key(event.key, true) &&
                            callbacks.on_key_down) {
                     auto next_context = callbacks.on_key_down(
                         event.key.key, context_changes_allowed);
@@ -322,7 +454,7 @@ int run_native_original_drive_loop(
                 }
                 break;
             case SDL_EVENT_KEY_UP:
-                (void)set_key(keys, event.key.key, false);
+                (void)drive_key(event.key, false);
                 break;
             case SDL_EVENT_WINDOW_RESTORED:
             case SDL_EVENT_WINDOW_SHOWN:
@@ -362,8 +494,25 @@ int run_native_original_drive_loop(
             }
         }
 
+        if (!qa_script.empty() &&
+            std::getenv("MCR_QA_INPUT_PACED") == nullptr) {
+            // Run ahead of real time; results depend only on the tick index.
+            // MCR_QA_INPUT_PACED keeps real time for audio recordings.
+            step_count = simulation::FixedStepClock::maximum_steps_per_frame;
+        }
+
         for (std::uint32_t step = 0; step < step_count; ++step) {
             simulation::OriginalVehicleInput input = input_now;
+            if (!qa_script.empty()) {
+                input = scripted_input(qa_script, qa_script_tick++);
+                if (qa_input_races != 0U && qa_race > qa_input_races) input = {};
+                qa_capture_due = std::find(qa_captures.begin(), qa_captures.end(),
+                    std::array<std::uint64_t, 2U>{qa_race, qa_script_tick - 1U}) !=
+                    qa_captures.end();
+                qa_pause_due = std::find(qa_pauses.begin(), qa_pauses.end(),
+                    std::array<std::uint64_t, 2U>{qa_race, qa_script_tick - 1U}) !=
+                    qa_pauses.end();
+            }
             if (options.playback_replay) {
                 const auto& transitions = options.playback_replay->input_transitions;
                 while (transition_index < transitions.size() &&
@@ -503,6 +652,11 @@ int run_native_original_drive_loop(
                 (void)skidmarks.take_emitted_segments();
             }
             scene_changed = true;
+            if (session && callbacks.on_finish && !options.playback_replay &&
+                session->post_finish_elapsed()) {
+                break;
+            }
+            if (qa_capture_due || qa_pause_due) break;
         }
 
         if (scene_changed) {
@@ -537,6 +691,30 @@ int run_native_original_drive_loop(
         }
         callbacks.render(hud_shadow_authoritative ? hud_shadow_state : state,
                          skidmarks);
+        if (qa_capture_due && callbacks.on_qa_capture) {
+            callbacks.on_qa_capture(hud_shadow_authoritative ? hud_shadow_state : state,
+                                    qa_race, qa_script_tick - 1U);
+        }
+        qa_capture_due = false;
+        if (qa_pause_due) {
+            SDL_Event escape{};
+            escape.type = SDL_EVENT_KEY_DOWN;
+            escape.key.key = SDLK_ESCAPE;
+            (void)SDL_PushEvent(&escape);
+            qa_pause_due = false;
+        }
+        if (session && callbacks.on_finish && !options.playback_replay &&
+            session->post_finish_elapsed()) {
+            const auto result = callbacks.on_finish(session->driver().total_ticks);
+            if (result.choice != NativeDriveFinishChoice::race_again) {
+                if (result.choice == NativeDriveFinishChoice::leave) {
+                    drive_exit = NativeOriginalDriveLoopExit::race_finished;
+                }
+                break;
+            }
+            options.time_trial->best_record_ticks = result.best_record_ticks;
+            reset_active_session();
+        }
         ++rendered_frames;
         int swap_interval{};
         if (!SDL_GL_GetSwapInterval(&swap_interval) || swap_interval == 0) {
@@ -584,7 +762,8 @@ int run_native_original_drive_loop(
                   << " final_tick=" << state.tick
                   << " skid_segments=" << skidmarks.segments().size() << '\n';
     }
-    return 0;
+    if (callbacks.on_reset) callbacks.on_reset();
+    return drive_exit;
 }
 
 } // namespace mcr::app

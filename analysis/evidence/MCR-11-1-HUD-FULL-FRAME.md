@@ -72,6 +72,10 @@ x 41..63; 218 is 31 px wide and appears at x 10..38. The earlier layout
 
 ## 3. HUD sprite format correction
 
+**Corrected 2026-11-29** (frontend closing pass): the height is `word0` and the
+last row ends with the resource; the reading below dropped that row
+([race boxes](FRONTEND-RACE-BOXES.md#phase-matched-pause-pixels)).
+
 The race-HUD run-coded sprites use the header `{rows + 1, width, X, rows + 1
 row offsets}`; the pixel height is `word0 - 1`. Evidence:
 
@@ -157,6 +161,10 @@ including the scene behind the transparent HUD.
 
 ## 6. Status strip and health bar
 
+**Superseded 2026-11-30:** the strip is DAT 227 and the fill frames are DAT
+228, both decoded ([car graphics](FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30)).
+The fitted gradient, colour table and bevel described below were removed.
+
 The strip is a deterministic two-dimensional gradient (light top-left to dark
 bottom-right) with a fixed dither phase; it is pixel-identical across runs.
 `hud_draw_status_strip` reproduces it from a 20 x 160 block-mean table (4-px
@@ -183,16 +191,29 @@ The health slot and fill were measured on the course-30 damage sequence
 | 20/80 | 10 px | `#ff4518` |
 | < 0 | 0 (black slot) | black |
 
-The widths equal `round-half-to-even(health * 10 / max_health) * 5`; the
-colour table is pinned at the sampled levels (10, 9, 8, 7, 5, 2) and
-interpolated between them. Full-frame capture ticks are the telemetry
-`sim_tick_index`, not `game_tick`; aligning the lava-damage frames this way
-reproduces 80 -> 50, 60 -> 40, 40 -> 25, 20 -> 10 exactly. The bevel is dark on the
+The widths equal `5 * frame`, with
+`frame = trunc((max(health, 0) - 1) * 11 / max_health)`. **Observed** in the
+instructions of `FUN_0043dc50` (executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`): health
+`+0x908` is clamped at 0 and cached (`0x43de6d..0x43de8e`), then
+`0x43e0d4..0x43e129` subtracts 1.0 (`0x45c394`), divides by `+0x904`,
+multiplies by 11.0 (`0x45d7f8`), truncates and passes the result as the sprite
+frame. All seven rows above agree, and the course-0 pause at 75/80 shows a full
+bar. An earlier fit, `round-half-to-even(health * 10 / max_health)`, differed at
+values such as 75/80. The colour table is pinned at the sampled levels (10, 9,
+8, 7, 5, 2) and interpolated between them. Full-frame capture ticks are the
+telemetry `sim_tick_index`, not `game_tick`; aligning the lava-damage frames
+this way reproduces 80 -> 50, 60 -> 40, 40 -> 25, 20 -> 10 exactly. The bevel is dark on the
 top/left (row 461, column 160) and light on the bottom/right (row 468, column
 211). The earlier fixed `health / max_health * 50` green formula was wrong in
 both width quantisation and colour.
 
 ## 7. Countdown lamps
+
+**Superseded 2026-11-30:** the lamps are the two-frame `BM15` bank of DAT 357
+([car graphics](FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30));
+the fitted ring discs were removed. The blink in section 9 follows the race
+tick, not the crossing (same note).
 
 `FUN_00420fb0` advances stage 0..5 at coordinator ticks > {120, 240, 360, 480,
 1200}; `FUN_00421170` returns the lamp set for a stage: stage 1 red, stage 2

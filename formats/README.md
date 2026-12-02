@@ -53,3 +53,21 @@ tile-map pattern stream. One course-0 background state is composed and
 compared; its full raster and remaining resource structures are not yet
 reconstructed.
 
+The [frontend image payload](ASPHALT-DUELL-FRONTEND-IMAGE.md) documents an
+inferred palette/run interpretation for DAT resources 140-144 and 153. Its
+resource bounds and candidate scene content are checked locally; exact image
+decoding remains unverified.
+
+The [MSD0 intro format](ASPHALT-DUELL-MSD.md) documents the paired video/audio
+records and the bounded native English intro decoder/player. All 3,650 frames
+in pinned entry 358 decode to the native RGB565 surface; original mask, pixel
+and audiovisual parity remain open.
+
+
+- [Course preview sprites](ASPHALT-DUELL-COURSE-PREVIEW.md): selector overlays and RGB565 blending.
+
+The [course preview sprites](ASPHALT-DUELL-COURSE-PREVIEW.md) document the
+selector overlay records and RGB565 blend.
+
+The [frontend dialog templates](ASPHALT-DUELL-DIALOGS.md) document the
+RT_DIALOG layout, caption table and control drawing rules of the frontend.

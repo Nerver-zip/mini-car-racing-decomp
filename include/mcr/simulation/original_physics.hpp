@@ -40,6 +40,9 @@ struct OriginalVehicleContactAnchors {
     std::array<std::array<float, 3U>, 4U> local_points{};
     // Derived wheelbase: field_7d0 - field_7cc from FUN_00408110 / FUN_00408590 (0x408b39).
     float wheelbase{0.0F};
+    // field_7dc: longitudinal centre the render position steps back along the
+    // forward vector (FUN_0040b9c0, 0x40bada..0x40bb15).
+    float center_offset{0.0F};
 };
 
 struct CourseTriangleFace {
@@ -240,6 +243,10 @@ struct OriginalSmokePuff {
 // cursor gate (owner +0x62d4 initialized to 2; cycles 1,0,2 and the per-wheel
 // cursors advance only when it is zero), so all four wheels emit one new slot
 // every 3rd qualifying tick. Aging decrements each lifetime once per tick.
+// A green-start replay omits the countdown: sim tick 0 is coordinator tick 360,
+// so 359 gate steps precede it.
+inline constexpr std::int16_t kOriginalSmokeStepsBeforeGreen = 359;
+
 class OriginalSmokePool {
 public:
     static constexpr std::size_t kWheelCount = 4U;
@@ -263,11 +270,14 @@ private:
     std::array<std::array<OriginalSmokePuff, kSlotsPerWheel>, kWheelCount> slots_{};
     // FUN_00413060 per-wheel ring cursors (+0x120), active flags (+0x134),
     // monotonic sequence counters (+0x138), and the shared owner +0x62d4 gate
-    // (FUN_00412f50 0x412fb4 initializes +0x62d4 to 2).
+    // The
+    // observed gate after coordinator tick g (+0x41074) is (-g) mod 3, so a
+    // pool stepped once per tick from race load starts at 0. FUN_00412f50
+    // (0x412fb4) writes 2; the steps between that and tick 0 are not traced.
     std::array<std::size_t, kWheelCount> cursors_{};
     std::array<std::uint16_t, kWheelCount> sequences_{};
     std::array<bool, kWheelCount> active_{};
-    std::uint32_t cursor_gate_{2U};
+    std::uint32_t cursor_gate_{0U};
     std::uint64_t generation_{};
 };
 
@@ -433,6 +443,7 @@ struct OriginalVehicleState {
     // Telemetry / diagnostics
     bool barrier_collided_this_tick{};
     bool barrier_sound_this_tick{};
+    std::uint8_t barrier_sound_level{}; // volume byte, 0x409db2..0x409dd5
     std::int32_t barrier_sound_cooldown{}; // +0xab8, decremented before collision
     std::array<audio::SoundId, 8U> hazard_sounds_this_tick{};
     std::size_t hazard_sound_count{};
@@ -465,6 +476,8 @@ struct OriginalVehicleState {
 // Verified against an original wall hit (course 0, model row 2): hit tick,
 // post-bounce velocity and damage match. The fixed 0.135/1.5 defaults are
 // fallbacks for model-less unit tests only.
+// The same routine sets the wheel-spin radius `+0x7e8` from the model header,
+// so this also sets `wheel_radius` (default 0.03 is the pre-load value).
 bool apply_original_model_collision_ellipse(
     OriginalVehicleParameters& params,
     const formats::AsphaltDuellMeshPayloadView& model) noexcept;

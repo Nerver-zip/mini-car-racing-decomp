@@ -1,0 +1,342 @@
+{
+  "name": "frontend-parity-garage-selector",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "description": "Championship and Time Trial selectors; click sequence of original run g7 (FRONTEND-GARAGE-ROUTES.md)",
+  "env": {
+    "MCR_FRONTEND_VEHICLE_ANGLES": "2:144,3:316,6:64,7:224"
+  },
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 111,
+      "expect": "driver_picker",
+      "capture": "nav_0"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "g7-picker-ok"
+    },
+    {
+      "action": "click",
+      "x": 100,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "nav_2"
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 448,
+      "expect": "championship_options",
+      "capture": "g7-co"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 190,
+      "expect": "championship_options",
+      "capture": "nav_4"
+    },
+    {
+      "action": "click",
+      "x": 245,
+      "y": 296,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-car0"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-car1"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-car2"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-car3"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-car4"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-car5"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-car6"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-car7"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-wrap"
+    },
+    {
+      "action": "click",
+      "x": 464,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-left"
+    },
+    {
+      "action": "click",
+      "x": 561,
+      "y": 432,
+      "expect": "exit_confirmation",
+      "capture": "g7-ch-cancel"
+    },
+    {
+      "action": "click",
+      "x": 404,
+      "y": 300,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-cancel-no"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "nav_17"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-ch-pick1"
+    },
+    {
+      "action": "click",
+      "x": 439,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "g7-ch-menu"
+    },
+    {
+      "action": "click",
+      "x": 170,
+      "y": 441,
+      "expect": "championship_garage",
+      "capture": "g7-ch-garage"
+    },
+    {
+      "action": "click",
+      "x": 54,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "g7-ch-laser"
+    },
+    {
+      "action": "click",
+      "x": 120,
+      "y": 402,
+      "expect": "championship_garage",
+      "capture": "g7-ch-poor-mg"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 294,
+      "expect": "championship_garage",
+      "capture": "g7-ch-poor-ok"
+    },
+    {
+      "action": "click",
+      "x": 596,
+      "y": 456,
+      "expect": "championship_menu",
+      "capture": "g7-ch-garage-ok"
+    },
+    {
+      "action": "click",
+      "x": 270,
+      "y": 441,
+      "expect": "championship_car_selector",
+      "capture": "g7-ch-selectcar"
+    },
+    {
+      "action": "click",
+      "x": 561,
+      "y": 432,
+      "expect": "championship_menu",
+      "capture": "g7-ch-selectcar-cancel"
+    },
+    {
+      "action": "click",
+      "x": 605,
+      "y": 441,
+      "expect": "exit_confirmation",
+      "capture": "nav_27"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "g7-ch-quit-yes"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 111,
+      "expect": "driver_picker",
+      "capture": "nav_29"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "nav_30"
+    },
+    {
+      "action": "click",
+      "x": 534,
+      "y": 410,
+      "expect": "single_player_setup",
+      "capture": "g7-tt-radio"
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 448,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-car0"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-car1"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-car2"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-car3"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-car4"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-car5"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-car6"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-car7"
+    },
+    {
+      "action": "click",
+      "x": 528,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-wrap"
+    },
+    {
+      "action": "click",
+      "x": 464,
+      "y": 368,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-left"
+    },
+    {
+      "action": "click",
+      "x": 561,
+      "y": 432,
+      "expect": "exit_confirmation",
+      "capture": "g7-tt-cancel"
+    },
+    {
+      "action": "click",
+      "x": 404,
+      "y": 300,
+      "expect": "vehicle_selector",
+      "capture": "g7-tt-cancel-no"
+    },
+    {
+      "action": "click",
+      "x": 561,
+      "y": 432,
+      "expect": "exit_confirmation",
+      "capture": "nav_44"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "main_menu",
+      "capture": "g7-tt-cancel-yes"
+    }
+  ],
+  "expected_final_state": "main_menu",
+  "cleanup": "terminate native process and private Xvfb session"
+}

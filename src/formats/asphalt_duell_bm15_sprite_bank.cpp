@@ -125,6 +125,30 @@ std::optional<Bm15SpriteBank> find_bm15_fire_bank(
     return std::nullopt;
 }
 
+std::optional<Bm15SpriteBank> find_bm15_lamp_bank(
+    std::span<const std::byte> resource) noexcept {
+    for (std::size_t offset = 0; offset + 4U <= resource.size(); ++offset) {
+        if (std::to_integer<std::uint8_t>(resource[offset]) != 'B' ||
+            std::to_integer<std::uint8_t>(resource[offset + 1U]) != 'M' ||
+            std::to_integer<std::uint8_t>(resource[offset + 2U]) != '1' ||
+            std::to_integer<std::uint8_t>(resource[offset + 3U]) != '5') {
+            continue;
+        }
+        auto parsed = parse_bm15_sprite_bank(resource.subspan(offset));
+        if (auto* bank = std::get_if<Bm15SpriteBank>(&parsed)) {
+            const auto lamp = [](const Bm15SpriteFrame& frame) {
+                return frame.width == 14U && frame.height == 13U &&
+                       frame.x_offset == -7 && frame.y_offset == -6;
+            };
+            if (bank->frames.size() == 2U && lamp(bank->frames[0]) &&
+                lamp(bank->frames[1])) {
+                return std::move(*bank);
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 std::optional<Bm15SpriteBank> find_bm15_spark_bank(
     std::span<const std::byte> resource) noexcept {
     for (std::size_t offset = 0; offset + 4U <= resource.size(); ++offset) {

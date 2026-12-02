@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -25,6 +26,10 @@ struct NativeRendererConfig {
 };
 
 struct NativeFrameOptions {
+    // Complete picker projection (project_native_picker_vehicle). The scanline
+    // preview then applies the original face gate, light and depth order
+    // instead of its diagnostic whole-mesh projection and depth buffer.
+    std::optional<NativePickerProjection> picker_vehicle_projection{};
     int width{1280};
     int height{800};
     bool wireframe{};
@@ -47,6 +52,16 @@ struct NativeFrameOptions {
 // gpu_draw_call_nanoseconds sums asynchronous GL_TIME_ELAPSED query results
 // for completed draw calls only. The completed count lets callers distinguish
 // missing asynchronous samples from measured zero-time work.
+// A second, translucent copy of the loaded car (the Time Trial ghost): same
+// mesh and material, no shadow, no effect on the span counters.
+struct NativeRaceGhost {
+    NativePickerProjection projection;
+    std::optional<NativeVisibilityRuns> visibility;
+    std::int32_t visibility_top{};
+    std::uint16_t visibility_mask{};
+    bool over_player{};
+};
+
 struct NativeRenderProfile {
     std::uint64_t draw_frames{};
     std::uint64_t scanline_frames{};
@@ -92,6 +107,13 @@ public:
     void draw_screen_overlay_rgb565_alpha(
         std::size_t width, std::size_t height,
         std::span<const std::uint16_t> pixels, std::uint16_t alpha_0_to_256);
+    // Draw a premultiplied-independent RGBA overlay at the fitted background
+    // viewport. A zero alpha pixel leaves the race frame unchanged.
+    // Clear the whole window and centre a width x height image in it for the
+    // overlays that follow, whatever size the window has now.
+    void begin_letterboxed_frame(std::size_t width, std::size_t height);
+    void draw_screen_overlay_rgba(std::size_t width, std::size_t height,
+                                  std::span<const std::uint8_t> rgba);
     // Install a mode-1 projection produced from the current mesh's source
     // vertices. Apply viewport offsets/clipping before installing it.
     void replace_race_projection(const NativePickerProjection& projection,
@@ -109,6 +131,8 @@ public:
                   kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> noise_table);
     void replace_race_smoke_ribbons(std::vector<NativeSmokeRibbonQuad> quads);
     void clear_race_smoke_ribbons();
+    void replace_race_ghost(NativeRaceGhost ghost);
+    void clear_race_ghost();
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,

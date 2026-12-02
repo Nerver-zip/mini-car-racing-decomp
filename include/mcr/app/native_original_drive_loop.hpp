@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
@@ -10,6 +11,31 @@
 #include <optional>
 
 namespace mcr::app {
+
+enum class NativeDrivePauseChoice {
+    resume,
+    restart,
+    cancel_race,
+    window_closed,
+};
+
+enum class NativeOriginalDriveLoopExit {
+    window_closed,
+    race_cancelled,
+    race_finished,
+};
+
+enum class NativeDriveFinishChoice {
+    race_again,
+    leave,
+    window_closed,
+};
+
+struct NativeDriveFinishResult {
+    NativeDriveFinishChoice choice{NativeDriveFinishChoice::leave};
+    // Course record that applies to the next attempt.
+    std::optional<std::int32_t> best_record_ticks;
+};
 
 struct OriginalVehicleDriveContext {
     simulation::OriginalVehicleReplayIdentity identity{};
@@ -35,6 +61,17 @@ struct NativeOriginalDriveLoopCallbacks {
     // every completed step so renderers can mirror lamp/HUD state.
     std::function<void(const simulation::TimeTrialSession&)> on_session;
     std::function<void()> on_reset;
+    // QA only (MCR_QA_RACE_CAPTURE_TICKS, with a scripted input): called with
+    // the scene of the requested race attempt and race tick up to date.
+    std::function<void(const simulation::OriginalVehicleState&, std::uint64_t race,
+                       std::uint64_t race_tick)> on_qa_capture;
+    // Interactive Time Trial runs pause in place. The callback owns the
+    // frontend pause controls and returns only after Resume, Restart or
+    // Cancel race has been selected.
+    std::function<NativeDrivePauseChoice()> on_pause;
+    // Interactive Time Trial runs: called once the post-finish run-out has
+    // elapsed, after the final frame was rendered. Owns the finish dialog.
+    std::function<NativeDriveFinishResult(std::int32_t total_ticks)> on_finish;
     std::function<std::optional<OriginalVehicleDriveContext>(
         SDL_Keycode, bool context_changes_allowed)> on_key_down;
 };
@@ -52,6 +89,9 @@ struct NativeOriginalDriveLoopOptions {
     // checkpoint respawn). Cannot be combined with replay recording/playback:
     // the v1 replay validator does not model the session.
     std::optional<simulation::TimeTrialConfig> time_trial;
+    // SDL scancodes for up, down, left and right. All zero keeps the
+    // standalone arrows/WASD mapping.
+    std::array<std::uint16_t, 4U> drive_scancodes{};
 };
 
 // Maps held drive controls to OriginalVehicleInput using Asphalt Duell's
@@ -64,7 +104,7 @@ struct NativeOriginalDriveLoopOptions {
 
 // Owns the single active OriginalVehicleState used for simulation, replay,
 // checkpoints, telemetry and rendered tick capture.
-[[nodiscard]] int run_native_original_drive_loop(
+[[nodiscard]] NativeOriginalDriveLoopExit run_native_original_drive_loop(
     SDL_Window* window,
     OriginalVehicleDriveContext context,
     NativeOriginalDriveLoopCallbacks callbacks,

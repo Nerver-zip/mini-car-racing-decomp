@@ -1,0 +1,87 @@
+{
+  "name": "frontend-time-trial-cycles",
+  "reference_language": "english",
+  "initial_profile": "missing profile; one seeded driver",
+  "description": "FE-06/FE-13: consecutive Time Trial enter, Esc-quit, finish and re-enter cycles on courses 0, 5 and 10 in one process; same-course race frames must repeat exactly",
+  "profile": "AsphaltDuell.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Alpha",
+        255
+      ]
+    ],
+    "players": [
+      0
+    ]
+  },
+  "startup": "skip intro with Escape",
+  "expected_final_state": "course_selector",
+  "expected_sound_events": "not asserted",
+  "expected_record_courses": [
+    0
+  ],
+  "identical_race_frames": [
+    [
+      "c0_first",
+      "c0_second"
+    ],
+    [
+      "c5_first",
+      "c5_second"
+    ],
+    [
+      "c0_after_record",
+      "c0_after_other"
+    ]
+  ],
+  "cleanup": "terminate native process and private Xvfb session",
+  "env": {
+    "MCR_QA_RACE_BOX_LOG": "1",
+    "MCR_FRONTEND_PREVIEW_PHASE": "52",
+    "MCR_QA_RACE_CAPTURE_TICKS": "1:30,1:480"
+  },
+  "input_spans_from": "analysis/qa_harness/scenarios/lap_c0_finish_full.json",
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "click", "x": 80, "y": 110, "expect": "driver_picker", "capture": "nav_driver_picker_1"},
+    {"action": "click", "x": 95, "y": 398, "expect": "single_player_setup", "capture": "nav_single_player_setup_2"},
+    {"action": "click", "x": 530, "y": 410, "expect": "single_player_setup", "capture": "nav_single_player_setup_3", "expect_single_player_choice": 2},
+    {"action": "click", "x": 440, "y": 449, "expect": "vehicle_selector", "capture": "vehicle_micro", "expect_vehicle": 0},
+    {"action": "click", "x": 530, "y": 373, "expect": "vehicle_selector", "capture": "nav_vehicle_selector_4", "expect_vehicle": 1},
+    {"action": "click", "x": 530, "y": 373, "expect": "vehicle_selector", "capture": "vehicle_streetcruiser", "expect_vehicle": 2},
+    {"action": "click", "x": 440, "y": 431, "expect": "course_selector", "capture": "selector_start", "expect_course": 0},
+    {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c0_first_race", "screen_capture": true, "await_race_frame": "race1_480.ppm"},
+    {"action": "key", "key": "Escape", "expect": "time_trial_pause", "capture": "c0_first_pause", "await_race_box": 1, "screen_capture": true},
+    {"action": "click", "x": 319, "y": 261, "expect": "course_selector", "capture": "c0_first_back", "expect_course": 0, "expect_vehicle": 2, "collect_race_frames": "c0_first"},
+    {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c0_second_race", "screen_capture": true, "await_race_frame": "race1_480.ppm"},
+    {"action": "key", "key": "Escape", "expect": "time_trial_pause", "capture": "c0_second_pause", "await_race_box": 2, "screen_capture": true},
+    {"action": "click", "x": 319, "y": 261, "expect": "course_selector", "capture": "c0_second_back", "expect_course": 0, "expect_vehicle": 2, "collect_race_frames": "c0_second"},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "to5", "expect_course": 5},
+    {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c5_first_race", "screen_capture": true, "await_race_frame": "race1_480.ppm"},
+    {"action": "key", "key": "Escape", "expect": "time_trial_pause", "capture": "c5_first_pause", "await_race_box": 3, "screen_capture": true},
+    {"action": "click", "x": 319, "y": 261, "expect": "course_selector", "capture": "c5_first_back", "expect_course": 5, "expect_vehicle": 2, "collect_race_frames": "c5_first"},
+    {"action": "click", "x": 410, "y": 239, "expect": "course_selector", "capture": "to0", "expect_course": 0},
+    {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c0_finish_race", "screen_capture": true, "await_race_frame": "race1_480.ppm"},
+    {"action": "wait", "expect": "time_trial_race", "capture": "finish_dialog", "screen_capture": true, "await_race_box": 4, "sleep": 1},
+    {"action": "click", "x": 406, "y": 298, "expect": "course_selector", "capture": "c0_finish_back", "expect_course": 0, "collect_race_frames": "c0_finish"},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "to5b", "expect_course": 5},
+    {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c5_second_race", "screen_capture": true, "await_race_frame": "race1_480.ppm"},
+    {"action": "key", "key": "Escape", "expect": "time_trial_pause", "capture": "c5_second_pause", "await_race_box": 5, "screen_capture": true},
+    {"action": "click", "x": 319, "y": 261, "expect": "course_selector", "capture": "c5_second_back", "expect_course": 5, "expect_vehicle": 2, "collect_race_frames": "c5_second"},
+    {"action": "click", "x": 410, "y": 239, "expect": "course_selector", "capture": "to0b", "expect_course": 0},
+    {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c0_after_record_race", "screen_capture": true, "await_race_frame": "race1_480.ppm"},
+    {"action": "key", "key": "Escape", "expect": "time_trial_pause", "capture": "c0_after_record_pause", "await_race_box": 6, "screen_capture": true},
+    {"action": "click", "x": 319, "y": 261, "expect": "course_selector", "capture": "c0_after_record_back", "expect_course": 0, "expect_vehicle": 2, "collect_race_frames": "c0_after_record"},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "to5c", "expect_course": 5},
+    {"action": "click", "x": 582, "y": 239, "expect": "course_selector", "capture": "to10", "expect_course": 10},
+    {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c10_race", "screen_capture": true, "await_race_frame": "race1_480.ppm"},
+    {"action": "key", "key": "Escape", "expect": "time_trial_pause", "capture": "c10_pause", "await_race_box": 7, "screen_capture": true},
+    {"action": "click", "x": 319, "y": 261, "expect": "course_selector", "capture": "c10_back", "expect_course": 10, "expect_vehicle": 2, "collect_race_frames": "c10"},
+    {"action": "click", "x": 410, "y": 239, "expect": "course_selector", "capture": "to5d", "expect_course": 5},
+    {"action": "click", "x": 410, "y": 239, "expect": "course_selector", "capture": "to0c", "expect_course": 0},
+    {"action": "click", "x": 443, "y": 449, "expect": "time_trial_race", "capture": "c0_after_other_race", "screen_capture": true, "await_race_frame": "race1_480.ppm"},
+    {"action": "key", "key": "Escape", "expect": "time_trial_pause", "capture": "c0_after_other_pause", "await_race_box": 8, "screen_capture": true},
+    {"action": "click", "x": 319, "y": 261, "expect": "course_selector", "capture": "c0_after_other_back", "expect_course": 0, "expect_vehicle": 2, "collect_race_frames": "c0_after_other"}
+  ]
+}

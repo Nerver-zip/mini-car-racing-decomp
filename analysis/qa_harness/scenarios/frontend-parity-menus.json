@@ -1,0 +1,154 @@
+{
+  "name": "frontend-parity-menus",
+  "reference_language": "english",
+  "initial_profile": "native default Player",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 283,
+      "expect": "about",
+      "capture": "about"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 445,
+      "expect": "main_menu",
+      "capture": "nav_main_menu_1",
+      "note": "native control position differs from the original input (original Ok 320,441)"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 240,
+      "expect": "options",
+      "capture": "options"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 183,
+      "expect": "options",
+      "capture": "nav_state_matching_1"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 228,
+      "expect": "options",
+      "capture": "nav_state_matching_2"
+    },
+    {
+      "action": "click",
+      "x": 20,
+      "y": 315,
+      "expect": "options",
+      "capture": "options_low_volume"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 358,
+      "expect": "main_menu",
+      "capture": "nav_main_menu_2"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 198,
+      "expect": "drivers",
+      "capture": "drivers"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 315,
+      "expect": "driver_name_editor",
+      "capture": "name_editor"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 380,
+      "expect": "drivers",
+      "capture": "nav_drivers_3",
+      "note": "native control position differs from the original input (original Cancel 80,378)"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 345,
+      "expect": "driver_configuration",
+      "capture": "driver_configuration"
+    },
+    {
+      "action": "click",
+      "x": 445,
+      "y": 409,
+      "expect": "drivers",
+      "capture": "nav_drivers_4",
+      "note": "native control position differs from the original input (original Cancel 445,408)"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 378,
+      "expect": "driver_delete_confirmation",
+      "capture": "delete_confirmation"
+    },
+    {
+      "action": "click",
+      "x": 400,
+      "y": 299,
+      "expect": "drivers",
+      "capture": "nav_drivers_5"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 378,
+      "expect": "driver_delete_confirmation",
+      "capture": "nav_driver_delete_confirmation_6"
+    },
+    {
+      "action": "click",
+      "x": 230,
+      "y": 299,
+      "expect": "first_run_driver_prompt",
+      "capture": "first_run_prompt"
+    },
+    {
+      "action": "click",
+      "x": 320,
+      "y": 292,
+      "expect": "first_run_name_editor",
+      "capture": "first_run_name"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 420,
+      "expect": "first_run_driver_configuration",
+      "capture": "first_run_configuration"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 409,
+      "expect": "main_menu",
+      "capture": "nav_main_menu_7",
+      "note": "native control position differs from the original input (original Ok 95,408)"
+    }
+  ],
+  "expected_final_state": "main_menu",
+  "expected_sound_events": "not yet asserted",
+  "cleanup": "terminate native process and private Xvfb session"
+}

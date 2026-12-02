@@ -5,19 +5,28 @@ import ctypes.util
 import os
 import re
 import sys
+import time
 from mcr03_x11_window import wait_for_stable_pointer_window
 
 
 def main() -> int:
-    if len(sys.argv) != 3 or any(not re.fullmatch(r"\d{1,4}", value) for value in sys.argv[1:]):
-        raise SystemExit("usage: mcr03-x11-click.py X Y")
+    option = sys.argv[3] if len(sys.argv) == 4 else None
+    move_only = option == "--move-only"
+    # Button held or released alone, for pressed-state captures.
+    press = option != "--release-only"
+    release = option != "--press-only"
+    if len(sys.argv) not in (3, 4) or option not in (
+            None, "--move-only", "--press-only", "--release-only") or any(
+        not re.fullmatch(r"\d{1,4}", value) for value in sys.argv[1:3]
+    ):
+        raise SystemExit("usage: mcr03-x11-click.py X Y [--move-only|--press-only|--release-only]")
     if not re.fullmatch(r":[0-9]+", os.environ.get("DISPLAY", "")):
         raise SystemExit("expected a private numbered X11 display")
     authority = os.environ.get("XAUTHORITY", "")
     if not authority or not os.path.isfile(authority):
         raise SystemExit("expected the isolated Xauthority file")
 
-    x, y = map(int, sys.argv[1:])
+    x, y = map(int, sys.argv[1:3])
     x11_path = ctypes.util.find_library("X11")
     xtst_path = ctypes.util.find_library("Xtst")
     if not x11_path or not xtst_path:
@@ -85,9 +94,15 @@ def main() -> int:
         height = x11.XDisplayHeight(display, screen)
         if x >= width or y >= height:
             raise SystemExit(f"click coordinate is outside the {width}x{height} display")
+        motion_started_wall_ns = time.time_ns()
         if not xtst.XTestFakeMotionEvent(display, screen, x, y, 0):
             raise SystemExit("XTEST rejected the pointer motion")
         x11.XSync(display, 0)
+        motion_finished_wall_ns = time.time_ns()
+        if move_only:
+            print(f"moved pointer to ({x},{y}) on private display {os.environ['DISPLAY']}; "
+                  f"started_wall_ns={motion_started_wall_ns} finished_wall_ns={motion_finished_wall_ns}")
+            return 0
         root = x11.XDefaultRootWindow(display)
         try:
             target, stable_seconds = wait_for_stable_pointer_window(
@@ -105,15 +120,19 @@ def main() -> int:
             raise SystemExit("cannot verify focus on the selected X11 window")
         if focus.value in (0, 1):
             raise SystemExit("selected X11 window did not receive input focus")
-        if not xtst.XTestFakeButtonEvent(display, 1, 1, 0):
+        click_started_wall_ns = time.time_ns()
+        if press and not xtst.XTestFakeButtonEvent(display, 1, 1, 0):
             raise SystemExit("XTEST rejected the left-button press")
-        if not xtst.XTestFakeButtonEvent(display, 1, 0, 0):
+        if release and not xtst.XTestFakeButtonEvent(display, 1, 0, 0):
             raise SystemExit("XTEST rejected the left-button release")
         x11.XSync(display, 0)
+        click_finished_wall_ns = time.time_ns()
         print(
             f"window 0x{target:x} stable for {stable_seconds:.2f}s; "
-            f"focused X11 window 0x{focus.value:x}; sent XTEST left click at "
-            f"({x},{y}) on private display {os.environ['DISPLAY']}"
+            f"focused X11 window 0x{focus.value:x}; sent XTEST left "
+            f"{option or 'click'} at "
+            f"({x},{y}) on private display {os.environ['DISPLAY']}; "
+            f"started_wall_ns={click_started_wall_ns} finished_wall_ns={click_finished_wall_ns}"
         )
     finally:
         x11.XCloseDisplay(display)

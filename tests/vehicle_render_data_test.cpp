@@ -128,6 +128,29 @@ std::vector<std::byte> make_wheel_material_region(bool invalid_sample = false) {
     return bytes;
 }
 
+// One body quad and one triangle with face normal (1,0,1)/sqrt(2).
+std::vector<std::byte> make_slanted_payload() {
+    std::vector<std::byte> bytes;
+    append_u32(bytes, 1);
+    append_u32(bytes, 1);
+    for (const float word : {0.05F, -0.05F, 0.0F, 0.1F, 0.02F, 0.02F, 0.1F}) {
+        append_u32(bytes, std::bit_cast<std::uint32_t>(word));
+    }
+    append_u32(bytes, 4);
+    append_vertex(bytes, 0, 0, 0);
+    append_vertex(bytes, 0, 10, 0);
+    append_vertex(bytes, -10, 0, 10);
+    append_vertex(bytes, -10, 10, 10);
+    append_u32(bytes, 2);
+    append_face(bytes, {0, 1, 2, 0}, 3);
+    append_face(bytes, {0, 1, 3, 2}, 4);
+    append_u32(bytes, 0);
+    append_u32(bytes, 0);
+    bytes.push_back(std::byte{0});
+    bytes.push_back(std::byte{0});
+    return bytes;
+}
+
 bool check(bool condition, const char* message) {
     if (!condition) std::cerr << "FAIL: " << message << '\n';
     return condition;
@@ -369,6 +392,33 @@ int main() {
                     std::abs(picker_transform[9] - 1.6914463F) < 2.0e-4F &&
                     std::abs(picker_transform[10] - 0.3420206F) < 2.0e-4F,
                 "native picker body matrix keeps mode-2 body ratios when the picker transform flag bypasses half-scale");
+    // The lighting matrix is the same rotation without the (50,45,25) scale
+    // and shares the transform's normalization by 25.
+    const auto picker_orientation =
+        mcr::render::native_picker_orientation_matrix(90.0);
+    bool picker_orientation_matches = true;
+    constexpr std::array<float, 3U> picker_scale{50.0F, 45.0F, 25.0F};
+    for (std::size_t row = 0; row < 3U; ++row) {
+        for (std::size_t column = 0; column < 3U; ++column) {
+            // The transform is OpenGL column-major, the orientation row-major.
+            picker_orientation_matches &= std::abs(
+                picker_orientation[row * 4U + column] * picker_scale[row] /
+                    25.0F - picker_transform[column * 4U + row]) < 2.0e-3F;
+        }
+    }
+    ok &= check(picker_orientation_matches,
+                "picker lighting orientation is the unscaled picker rotation");
+    // Picker light: (58,0,0) rotated by 0.7 radians in 8.8.
+    const std::array<std::int32_t, 12U> unit_8_8{
+        256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0};
+    constexpr std::array<std::int32_t, 3U> picker_light{58 * 196, 58 * 165, 0};
+    ok &= check(mcr::render::native_face_light_level(
+                    {40, 0, 0}, unit_8_8, picker_light) == 18U &&
+                    mcr::render::native_face_light_level(
+                        {127, 0, 0}, unit_8_8, picker_light) == 31U &&
+                    mcr::render::native_face_light_level(
+                        {-127, 0, 0}, unit_8_8, picker_light) == 5U,
+                "picker light produces clamped original face levels");
     bool picker_coefficients_quantized = true;
     for (const auto index : {0U, 1U, 2U, 4U, 5U, 6U, 8U, 9U, 10U}) {
         const auto coefficient =
@@ -481,6 +531,45 @@ int main() {
                         b->translation.z == 83 && a->vertices[0].z == 0,
                     "race preparation applies -(min(body,0) - reference) to body Z");
     }
+    {
+        // FUN_00416470: steering and spin go into each wheel's 8.8 matrix and
+        // the ring vertices stay unposed, so a one-byte spin (which would not
+        // move a rounded vertex of a small ring) still changes the projection.
+        std::array<float, 16U> main_matrix{};
+        main_matrix[0] = main_matrix[5] = main_matrix[10] = 16.0F;
+        mcr::render::NativeWheelAssembly ring;
+        for (std::size_t group = 0U; group < 4U; ++group)
+            ring.wheels[group] = {{0.0, 0.0, 0.0}, 0.02, 0.01};
+        for (std::size_t i = 0U; i < 64U; ++i)
+            ring.vertices[i] =
+                {{static_cast<double>(i % 2U), static_cast<double>(i % 5U),
+                  static_cast<double>(i % 7U)},
+                 static_cast<std::uint8_t>(i / 16U + 1U)};
+        for (auto& face : ring.faces) {
+            face.wheel_id = 1U;
+            face.corner_count = 3U;
+            face.vertex_indices = {0U, 1U, 2U, 2U};
+        }
+        auto header = race_header;
+        header[6] = header[7] = std::bit_cast<std::uint32_t>(0.02F);
+        auto payload = race_payload;
+        payload.header_words = header;
+        const auto project = [&](double spin) {
+            return mcr::render::project_native_race_vehicle_zero_angle(
+                payload, ring, main_matrix, 0, {}, 0.0, spin);
+        };
+        const auto still = project(0.0);
+        const auto turned = project(0.024543691);
+        const auto* a = std::get_if<mcr::render::NativePickerProjection>(&still);
+        const auto* b = std::get_if<mcr::render::NativePickerProjection>(&turned);
+        bool moved = false;
+        if (a && b)
+            for (std::size_t i = 3U; i < a->vertices.size(); ++i)
+                moved = moved || a->vertices[i].y != b->vertices[i].y ||
+                        a->vertices[i].z_16_16 != b->vertices[i].z_16_16;
+        ok &= check(a && b && moved,
+                    "wheel spin is composed into the 8.8 group matrix");
+    }
     const auto race_vertices_without_third_correction =
         mcr::render::prepare_native_race_body_source_vertices(
             race_payload, 30, false);
@@ -488,7 +577,9 @@ int main() {
             mcr::render::NativeRaceBodyPreparedVertices>(
                 &race_vertices_without_third_correction)) {
         ok &= check(prepared->translation.y == -91 &&
-                        prepared->translation.z == -1,
+                        // The flag is read after the minimum loop
+                        // (0x4176e2..0x41778b), so the ring floor still applies.
+                        prepared->translation.z == 30,
                     "mode-1 race preparation exposes the alternate two-value center and supplied Z alignment");
     } else {
         ok &= check(false,
@@ -876,6 +967,34 @@ int main() {
                         vertical_line->endpoint.y == 4,
                     "original skid raster handles vertical major-axis lines");
 
+        const auto still = mcr::render::rasterize_native_skid_line(
+            {3, 3}, {3, 3}, 1U, clear_rows, 0, 0x6U);
+        const auto* still_line =
+            std::get_if<mcr::render::NativeSkidRasterLine>(&still);
+        ok &= check(still_line && still_line->records.size() == 1U &&
+                        still_line->records[0].x == 3 &&
+                        still_line->records[0].y == 3 &&
+                        still_line->endpoint.x == 3 &&
+                        still_line->endpoint.y == 4 &&
+                        still_line->pattern_state == 0U,
+                    "equal skid endpoints sample once and store the next row");
+
+        mcr::render::NativeSkidWheelTrail trail;
+        ok &= check(trail.start(10U, {1, 2}).y == 2,
+                    "a seed tick takes the projected skid point");
+        trail.store(10U, {1, 3});
+        ok &= check(trail.start(11U, {1, 2}).y == 3 &&
+                        trail.start(12U, {1, 2}).y == 2,
+                    "only the next tick continues from the stored skid point");
+
+        mcr::render::NativeVisibilityRuns sprite_rows;
+        sprite_rows.rows = {{{0, 4, 0U}, {4, 8, 2U}}};
+        ok &= check(
+            mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 3, 5, 0x6U) &&
+                !mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 4, 5, 0x6U) &&
+                mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 4, 5, 0x4U),
+            "sprite pixels follow the half-open course runs and the layer mask");
+
         mcr::render::NativeVisibilityRuns masked_rows;
         masked_rows.rows = {
             {{0, 0, 1U}, {2, 2, 0U}},
@@ -1098,6 +1217,26 @@ int main() {
                                            [](std::uint16_t p) { return p != 0x2104U; });
         ok &= check(changed > 0, "smoke ribbon visibly blends covered RGB565 pixels");
 
+        {
+            // 0x43a3f5..0x43a432: across/along share one register. With the
+            // along step negative, each pixel carries 1/256 into across, so a
+            // 512-pixel span starting at across 4 reads columns 4, 5 and 6.
+            auto quad = quads[1];
+            quad.vertices = {{{0, 0, 4, 200}, {0, 1, 4, 200},
+                              {512 << 16, 1, 4, 0}, {512 << 16, 0, 4, 0}}};
+            quad.alpha0 = quad.alpha1 = 255;
+            quad.u0 = quad.u1 = 0;
+            std::array<std::uint8_t, mcr::render::kNativeSmokeNoiseRows *
+                                         mcr::render::kNativeSmokeNoiseWidth> noise{};
+            noise[5] = 255U; // only column 5 of noise row 0 is opaque
+            std::vector<std::uint16_t> row(512U, 0U);
+            const std::array<mcr::render::NativeSmokeRibbonQuad, 1U> one{quad};
+            ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                            row, 512, 1, one, noise) &&
+                            row[0] == 0U && row[300] != 0U,
+                        "FUN_0043a090 packed texel step carries along into across");
+        }
+
         // Visibility occlusion gate: layer 0 tests code & 0x6.
         std::vector<std::uint16_t> occluded_pixels(64U * 64U, 0x2104U);
         auto occluded_quads = quads;
@@ -1114,6 +1253,26 @@ int main() {
                         std::all_of(occluded_pixels.begin(), occluded_pixels.end(),
                                     [](std::uint16_t p) { return p == 0x2104U; }),
                     "visibility code bit 2 occludes layer-0 smoke ribbons");
+
+        {
+            // The original consumes each visibility endpoint inclusively in
+            // FUN_0043a090: the boundary belongs to the preceding run.
+            auto quad = quads[1];
+            quad.vertices = {{{0, 0, 16, 0}, {0, 1, 16, 0},
+                              {16 << 16, 1, 16, 0}, {16 << 16, 0, 16, 0}}};
+            quad.alpha0 = quad.alpha1 = 255;
+            quad.u0 = quad.u1 = 0;
+            mcr::render::NativeVisibilityRuns vis;
+            vis.rows = {{{0, 8, 4U}, {8, 16, 0U}}};
+            quad.visibility_runs = std::move(vis);
+            quad.visibility_top = 0;
+            std::vector<std::uint16_t> row(16U, 0U);
+            const std::array<mcr::render::NativeSmokeRibbonQuad, 1U> one{quad};
+            ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(
+                            row, 16, 1, one, fallback_noise) &&
+                            row[7] == 0U && row[8] == 0U && row[9] != 0U,
+                        "smoke visibility boundary pixel uses preceding run");
+        }
 
         // Zero-alpha quad leaves surface unchanged; invalid buffer dimensions reject safely.
         std::vector<std::uint16_t> untouched(64U * 64U, 0x2104U);
@@ -1350,6 +1509,51 @@ int main() {
     textured_face.texture_selector = 0;
     ok &= check(mcr::render::native_face_uses_texture(textured_face),
                 "positive source selector binding is independent of the three color bytes");
+
+    {
+        const auto encoded_slant = make_slanted_payload();
+        const auto decoded_slant =
+            mcr::formats::decode_asphalt_duell_mesh_payload(encoded_slant);
+        const auto* view =
+            std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&decoded_slant);
+        ok &= check(view != nullptr, "slanted payload decodes");
+        if (view == nullptr) return 1;
+        const auto slant_mesh = mcr::render::prepare_vehicle_mesh(*view);
+        const auto* vehicle = std::get_if<mcr::render::VehicleMesh>(&slant_mesh);
+        ok &= check(vehicle != nullptr && vehicle->native_wheels,
+                    "slanted payload has wheels");
+        if (vehicle == nullptr || !vehicle->native_wheels) return 1;
+        // FUN_004155b0 (RVA 0x155b0) scales the unit normal by 128.0 (VA
+        // 0x45c610), adds 0.5 and truncates: 91, not 90. With this orientation
+        // FUN_00413e40 turns that into level 27 under the picker light.
+        constexpr std::array<float, 16U> orientation{
+            32.0F, 0.0F, -8013.0F / 256.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F};
+        constexpr std::array<float, 16U> transform{
+            1.0F, 0.0F, 0.0F, 0.0F,
+            0.0F, 1.0F, 0.0F, 0.0F,
+            0.0F, 0.0F, 1.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F};
+        // The picker draw (VA 0x402330) uses the per-group mesh pipeline.
+        const auto picked = mcr::render::project_native_picker_vehicle(
+            *view, *vehicle->native_wheels, transform, orientation, 0);
+        const auto* projection =
+            std::get_if<mcr::render::NativePickerProjection>(&picked);
+        const auto faces = 2U + vehicle->native_wheels->faces.size();
+        ok &= check(projection != nullptr &&
+                        projection->vertices.size() ==
+                            4U + vehicle->native_wheels->vertices.size() &&
+                        projection->native_face_visibility.size() == faces &&
+                        projection->native_face_light_levels.size() == faces &&
+                        !projection->reference_anchor.valid &&
+                        (projection->bounds.y_origin & 1) == 0,
+                    "picker vehicle projection is mode 2 with gated, lit faces");
+        ok &= check(projection != nullptr &&
+                        projection->native_face_light_levels[0] == 27U,
+                    "face normals use the original 128 scale and truncation");
+    }
 
     auto material_encoded = make_material_payload();
     const auto material_decoded =

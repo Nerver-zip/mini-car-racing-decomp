@@ -1,6 +1,7 @@
 """Asset-free safety checks for the Wine runner entry point."""
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -37,6 +38,12 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("headless dependency not found: Xvfb", result.stderr)
         self.assertFalse(self.marker.exists())
 
+    def test_invalid_language_fails_before_setup(self):
+        result = self.run_runner("/not-a-disc", MCR03_GAME_LANGUAGE="invalid")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("MCR03_GAME_LANGUAGE must be english, german, or profile", result.stderr)
+        self.assertFalse(self.marker.exists())
+
     def test_explicit_host_mode_requires_a_display(self):
         result = self.run_runner("--display-mode", "host", "/not-a-disc")
         self.assertNotEqual(result.returncode, 0)
@@ -61,6 +68,16 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("--click-after coordinates must fit the 1024x768 private display", result.stderr)
         self.assertFalse(self.marker.exists())
 
+    def test_pointer_motion_coordinates_and_delay_are_bounded_before_setup(self):
+        for args, message in (
+            (("--move-after", "10", "1024", "100"), "coordinates must fit"),
+            (("--move-after", "181", "10", "100"), "delay must be at most 180 seconds"),
+        ):
+            result = self.run_runner(*args, "/not-a-disc")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr)
+            self.assertFalse(self.marker.exists())
+
     def test_key_hold_duration_is_bounded_before_setup(self):
         result = self.run_runner("--key-hold-after", "10", "Up", "10001", "/not-a-disc")
         self.assertNotEqual(result.returncode, 0)
@@ -71,6 +88,45 @@ class RunnerSafetyTest(unittest.TestCase):
         result = self.run_runner("--key-hold-after", "10", "Up;id", "1000", "/not-a-disc")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--key-hold-after key must contain only letters, digits, or underscores", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_win32_key_hold_delay_is_bounded_before_setup(self):
+        result = self.run_runner(
+            "--win32-key-hold-after", "121", "Escape", "500", "/not-a-disc"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "--win32-key-hold-after delay must be at most 120 seconds",
+            result.stderr,
+        )
+        self.assertFalse(self.marker.exists())
+
+    def test_win32_key_hold_name_is_bounded_before_setup(self):
+        result = self.run_runner(
+            "--win32-key-hold-after", "120", "Escape;id", "500", "/not-a-disc"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "--win32-key-hold-after key must contain only letters, digits, or underscores",
+            result.stderr,
+        )
+        self.assertFalse(self.marker.exists())
+
+    def test_win32_key_hold_is_accepted_with_bounded_headless_capture(self):
+        result = self.run_runner(
+            "--win32-key-hold-after",
+            "120",
+            "Escape",
+            "500",
+            "/not-a-disc",
+            DISPLAY=":0",
+            MCR03_CAPTURE_SCREEN="1",
+            MCR03_CAPTURE_DELAY_SECONDS="140",
+            MCR03_TIMEOUT_SECONDS="150",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("headless dependency not found: Xvfb", result.stderr)
+        self.assertNotIn("--win32-key-hold-after", result.stderr)
         self.assertFalse(self.marker.exists())
 
     def test_race_start_gate_wait_is_bounded_before_setup(self):
@@ -101,10 +157,40 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--wait-for-green-start must be from 1 through 60 seconds", result.stderr)
 
-    def test_scheduled_capture_is_bounded_before_setup(self):
-        result = self.run_runner("--capture-at", "181", "/not-a-disc")
+    def test_key_helper_accepts_ungated_bounded_sendinput(self):
+        helper = ROOT / "analysis/raw/mcr03-win32-sendinput.exe.so"
+        if not helper.is_file() or not os.access(helper, os.X_OK):
+            self.skipTest("Wine SendInput helper has not been built")
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(KEY_HELPER),
+                "Escape",
+                "320",
+                "240",
+                "--hold-ms",
+                "500",
+                "--sendinput-helper",
+                str(helper),
+            ],
+            env={**os.environ, "DISPLAY": "", "XAUTHORITY": ""},
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("--capture-at delay must be at most 180 seconds", result.stderr)
+        self.assertIn("expected a private numbered X11 display", result.stderr)
+
+    def test_scheduled_capture_is_bounded_before_setup(self):
+        result = self.run_runner("--capture-at", "241", "/not-a-disc")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--capture-at delay must be at most 240 seconds", result.stderr)
+        self.assertFalse(self.marker.exists())
+
+    def test_intro_capture_bound_is_accepted_before_display_check(self):
+        result = self.run_runner("--capture-at", "240", "/not-a-disc", MCR03_TIMEOUT_SECONDS="245")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("headless dependency not found: Xvfb", result.stderr)
         self.assertFalse(self.marker.exists())
 
     def test_capture_burst_count_is_bounded_before_setup(self):
@@ -219,10 +305,38 @@ class RunnerSafetyTest(unittest.TestCase):
         self.assertIn("--qa-shim-config requires a game run", result.stderr)
         self.assertFalse(self.marker.exists())
 
-    def test_default_timeout_cap_remains_185_without_qa_shim(self):
-        result = self.run_runner("/not-a-disc", MCR03_TIMEOUT_SECONDS="186")
+    def test_native_directplay_rejects_host_launcher_and_qa_shim_before_setup(self):
+        cfg = self.bin / "qa.txt"
+        cfg.write_text("MODE=batch\n", encoding="utf-8")
+        for args, message in (
+            (("--display-mode", "host"), "available only in headless mode"),
+            (("--launcher",), "only for the game entry point"),
+            (("--qa-shim-config", str(cfg)), "cannot be combined with --qa-shim-config"),
+        ):
+            result = self.run_runner("--native-directplay", *args, "/not-a-disc", DISPLAY=":0")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("--native-directplay", result.stderr)
+            self.assertIn(message, result.stderr)
+            self.assertFalse(self.marker.exists())
+
+    def test_native_directplay_is_opt_in_isolated_and_hash_pinned(self):
+        source = RUNNER.read_text(encoding="utf-8")
+        self.assertIn("\nNATIVE_DPLAY=0\n", source)
+        self.assertIn('\nWINE_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03"\n', source)
+        self.assertIn('NATIVE_DPLAY_PREFIX="$REPO_ROOT/analysis/raw/wine-mcr03-dplay"', source)
+        self.assertEqual(len(re.findall(r'"dp\w+\.(?:dll|exe):[0-9a-f]{64}"', source)), 4)
+        self.assertIn("NET_ARGS=(--unshare-net)", source)
+        self.assertIn("unshare --user --map-root-user --net --", source)
+        self.assertIn("ip route add default dev lo &&", source)
+        self.assertIn("sandbox network is not loopback-only", source)
+        self.assertIn("--unshare-uts --hostname mcr-sandbox", source)
+        self.assertNotIn("--cap-add", source)
+        self.assertIn("--tmpfs /run/systemd", source)
+
+    def test_default_timeout_cap_is_245_without_qa_shim(self):
+        result = self.run_runner("/not-a-disc", MCR03_TIMEOUT_SECONDS="246")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("runtime and capture delay must be at most 185 seconds", result.stderr)
+        self.assertIn("runtime and capture delay must be at most 245 seconds", result.stderr)
         self.assertFalse(self.marker.exists())
 
 

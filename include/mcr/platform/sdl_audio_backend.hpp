@@ -14,6 +14,10 @@ public:
     bool update(int slot, audio::AudioMixer::Parameters params) noexcept;
     void stop(int slot) noexcept;
     void clear() noexcept;
+    // Freeze or continue every voice in place (the original stops all playing
+    // channels while its pause box is open, FUN_004436b0/00443720).
+    void suspend() noexcept;
+    void resume() noexcept;
 private:
     static void SDLCALL callback(void* userdata, SDL_AudioStream* stream,
                                  int additional, int total);

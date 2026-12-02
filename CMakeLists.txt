@@ -10,6 +10,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(mcr_core STATIC
+  src/app/frontend_navigation.cpp
+  src/app/frontend_garage.cpp
+  src/app/frontend_profile.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp
   src/audio/race_audio_controls.cpp
@@ -18,9 +21,12 @@ add_library(mcr_core STATIC
   src/formats/asphalt_duell_resource139.cpp
   src/formats/asphalt_duell_mesh_payload.cpp
   src/formats/asphalt_duell_course.cpp
+  src/formats/asphalt_duell_frontend_image.cpp
   src/formats/asphalt_duell_bm15_sprite_bank.cpp
   src/formats/asphalt_duell_destruction_mesh.cpp
   src/formats/asphalt_duell_minimap.cpp
+  src/formats/asphalt_duell_msd.cpp
+  src/formats/asphalt_duell_msd_decoder.cpp
   src/formats/asphalt_duell_profile.cpp
   src/formats/asphalt_duell_tile_pattern.cpp
   src/formats/asphalt_duell_vehicle_resource_map.cpp
@@ -33,6 +39,7 @@ target_compile_features(mcr_core PUBLIC cxx_std_20)
 add_library(mcr_vehicle_simulation STATIC
   src/simulation/original_physics.cpp
   src/simulation/time_trial_session.cpp
+  src/simulation/ghost_track.cpp
   src/simulation/original_vehicle_replay.cpp
   src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
@@ -43,6 +50,10 @@ target_include_directories(mcr_vehicle_simulation
   PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 target_link_libraries(mcr_vehicle_simulation PUBLIC mcr_core)
 target_compile_features(mcr_vehicle_simulation PUBLIC cxx_std_20)
+
+# Portable software composition of the frontend screens (no SDL or files).
+add_library(mcr_frontend_compose STATIC src/app/frontend_compose.cpp)
+target_link_libraries(mcr_frontend_compose PUBLIC mcr_vehicle_simulation)
 
 add_library(mcr_vehicle_render_data STATIC
   src/render/catalog_selection.cpp
@@ -81,13 +92,17 @@ if(MCR_BUILD_VIEWER)
   add_executable(mcr_vehicle_viewer src/app/native_vehicle_viewer.cpp)
   target_link_libraries(mcr_vehicle_viewer PRIVATE mcr_native_renderer)
 
-  add_executable(mcr_race_viewer
+  add_library(mcr_native_race_app STATIC
     src/app/native_race_viewer.cpp
     src/platform/sdl_audio_backend.cpp
     src/app/native_drive_loop.cpp
     src/app/native_original_drive_loop.cpp)
-  target_link_libraries(mcr_race_viewer
-    PRIVATE mcr_native_renderer mcr_vehicle_simulation)
+  target_link_libraries(mcr_native_race_app
+    PUBLIC mcr_native_renderer mcr_vehicle_simulation)
+  target_compile_features(mcr_native_race_app PUBLIC cxx_std_20)
+
+  add_executable(mcr_race_viewer src/app/native_race_viewer_entry.cpp)
+  target_link_libraries(mcr_race_viewer PRIVATE mcr_native_race_app)
 
   if(MCR_BUILD_TESTS)
     add_executable(mcr_sdl_audio_backend_tests tests/sdl_audio_backend_test.cpp
@@ -128,12 +143,14 @@ if(MCR_BUILD_VIEWER)
     target_compile_options(mcr_vehicle_viewer PRIVATE /W4)
     target_compile_options(mcr_race_viewer PRIVATE /W4)
     target_compile_options(mcr_track_viewer PRIVATE /W4)
+    target_compile_options(mcr_native_race_app PRIVATE /W4)
   else()
     target_compile_options(mcr_native_renderer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_native_track_renderer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_vehicle_viewer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_race_viewer PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(mcr_track_viewer PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(mcr_native_race_app PRIVATE -Wall -Wextra -Wpedantic)
   endif()
 endif()
 
@@ -147,6 +164,18 @@ endif()
 
 add_executable(mini-car-racing src/app/main.cpp)
 target_link_libraries(mini-car-racing PRIVATE mcr_core)
+if(MCR_BUILD_VIEWER)
+  target_sources(mini-car-racing PRIVATE src/app/native_frontend.cpp src/app/native_vehicle_preview.cpp)
+  target_link_libraries(mini-car-racing
+    PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
+  target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=1)
+  add_executable(mcr_frontend_preview_states
+    tools/frontend_preview_states.cpp src/app/native_vehicle_preview.cpp)
+  target_link_libraries(mcr_frontend_preview_states
+    PRIVATE mcr_frontend_compose mcr_native_race_app SDL3::SDL3)
+else()
+  target_compile_definitions(mini-car-racing PRIVATE MCR_HAS_NATIVE_FRONTEND=0)
+endif()
 
 add_executable(mcr_hazard_planner tools/hazard_planner.cpp)
 target_link_libraries(mcr_hazard_planner PRIVATE mcr_vehicle_simulation)
@@ -296,6 +325,10 @@ if(MCR_BUILD_TESTS)
     add_test(NAME time-trial-session
       COMMAND mcr_time_trial_session_tests)
 
+    add_executable(mcr_ghost_track_tests tests/ghost_track_test.cpp)
+    target_link_libraries(mcr_ghost_track_tests PRIVATE mcr_vehicle_simulation)
+    add_test(NAME ghost-track COMMAND mcr_ghost_track_tests)
+
     add_executable(mcr_original_vehicle_replay_tests
       tests/original_vehicle_replay_test.cpp)
     target_link_libraries(mcr_original_vehicle_replay_tests
@@ -326,10 +359,64 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_core_tests PRIVATE mcr_core)
     add_test(NAME core-version COMMAND mcr_core_tests)
 
+    add_executable(mcr_frontend_navigation_tests
+      tests/frontend_navigation_test.cpp)
+    target_link_libraries(mcr_frontend_navigation_tests PRIVATE mcr_core)
+    add_test(NAME frontend-navigation COMMAND mcr_frontend_navigation_tests)
+
+    # Behaviour-edge enumeration; compiles the navigation test into the tool.
+    add_executable(mcr_frontend_edge_dump tools/frontend_edge_dump.cpp)
+    target_link_libraries(mcr_frontend_edge_dump PRIVATE mcr_core)
+    if(NOT MSVC)
+      target_compile_options(mcr_frontend_edge_dump PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    if(Python3_Interpreter_FOUND)
+      add_test(NAME frontend-transition-coverage
+        COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_frontend_transition_coverage.py"
+          --check --dumper "$<TARGET_FILE:mcr_frontend_edge_dump>")
+    endif()
+
+    add_executable(mcr_frontend_garage_tests tests/frontend_garage_test.cpp)
+    target_link_libraries(mcr_frontend_garage_tests PRIVATE mcr_core)
+    add_test(NAME frontend-garage COMMAND mcr_frontend_garage_tests)
+
+    add_executable(mcr_frontend_skin_tests tests/frontend_skin_test.cpp)
+    target_link_libraries(mcr_frontend_skin_tests PRIVATE mcr_core)
+    add_test(NAME frontend-skin COMMAND mcr_frontend_skin_tests)
+
+    add_executable(mcr_frontend_compose_tests tests/frontend_compose_test.cpp)
+    target_link_libraries(mcr_frontend_compose_tests PRIVATE mcr_frontend_compose)
+    add_test(NAME frontend-compose COMMAND mcr_frontend_compose_tests)
+
     add_executable(mcr_datfile_index_tests tests/datfile_index_test.cpp)
     target_link_libraries(mcr_datfile_index_tests PRIVATE mcr_core)
     add_test(NAME datfile-index COMMAND mcr_datfile_index_tests)
 
+    add_executable(mcr_intro_playback_tests tests/intro_playback_test.cpp)
+    target_link_libraries(mcr_intro_playback_tests PRIVATE mcr_core)
+    add_test(NAME intro-playback COMMAND mcr_intro_playback_tests)
+
+    add_executable(mcr_msd_tests tests/asphalt_duell_msd_test.cpp)
+    target_link_libraries(mcr_msd_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-msd COMMAND mcr_msd_tests)
+
+    add_executable(mcr_msd_decoder_tests tests/asphalt_duell_msd_decoder_test.cpp)
+    target_link_libraries(mcr_msd_decoder_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-msd-decoder COMMAND mcr_msd_decoder_tests)
+
+    add_executable(mcr_frontend_image_tests
+      tests/asphalt_duell_frontend_image_test.cpp)
+    target_link_libraries(mcr_frontend_image_tests PRIVATE mcr_core)
+    add_test(NAME asphalt-duell-frontend-image COMMAND mcr_frontend_image_tests)
+
+    add_executable(mcr_frontend_image_asset_tests
+      tests/asphalt_duell_frontend_image_asset_test.cpp)
+    target_link_libraries(mcr_frontend_image_asset_tests PRIVATE mcr_core)
+
+    add_executable(mcr_frontend_profile_tests tests/frontend_profile_test.cpp)
+    target_link_libraries(mcr_frontend_profile_tests PRIVATE mcr_core)
+    add_test(NAME frontend-profile COMMAND mcr_frontend_profile_tests)
     add_executable(mcr_profile_tests tests/asphalt_duell_profile_test.cpp)
     target_link_libraries(mcr_profile_tests PRIVATE mcr_core)
     add_test(NAME asphalt-duell-profile COMMAND mcr_profile_tests)
@@ -503,6 +590,7 @@ if(MCR_BUILD_TESTS)
       if(MCR_XVFB_RUN)
         add_test(NAME native-renderer-smoke
           COMMAND "${CMAKE_COMMAND}" -E env
+                  --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
                   LIBGL_ALWAYS_SOFTWARE=1
                   SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
                   "${MCR_XVFB_RUN}" -a
@@ -510,6 +598,7 @@ if(MCR_BUILD_TESTS)
                   "$<TARGET_FILE:mcr_native_renderer_smoke_tests>")
         add_test(NAME native-renderer-ghosting
           COMMAND "${CMAKE_COMMAND}" -E env
+                  --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
                   LIBGL_ALWAYS_SOFTWARE=1
                   SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
                   "${MCR_XVFB_RUN}" -a
@@ -517,6 +606,7 @@ if(MCR_BUILD_TESTS)
                   "$<TARGET_FILE:mcr_native_renderer_ghosting_tests>")
         add_test(NAME native-track-renderer-texture-smoke
           COMMAND "${CMAKE_COMMAND}" -E env
+                  --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
                   LIBGL_ALWAYS_SOFTWARE=1
                   SDL_OPENGL_FORCE_SRGB_FRAMEBUFFER=skip
                   "${MCR_XVFB_RUN}" -a
@@ -533,6 +623,9 @@ if(MCR_BUILD_TESTS)
 
     add_executable(mcr_datfile_asset_tests tests/datfile_asset_test.cpp)
     target_link_libraries(mcr_datfile_asset_tests PRIVATE mcr_core)
+
+    add_executable(mcr_msd_asset_tests tests/asphalt_duell_msd_asset_test.cpp)
+    target_link_libraries(mcr_msd_asset_tests PRIVATE mcr_core)
 
     add_executable(mcr_record_chain_asset_tests tests/record_chain_asset_test.cpp)
     target_link_libraries(mcr_record_chain_asset_tests PRIVATE mcr_core)
@@ -559,6 +652,12 @@ if(MCR_BUILD_TESTS)
       add_test(NAME datfile-index-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_datfile_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME msd-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_msd_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME frontend-image-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_frontend_image_asset_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME record-chain-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_record_chain_asset_tests>" "${MCR_DAT_ASSET}")
@@ -584,15 +683,23 @@ if(MCR_BUILD_TESTS)
         COMMAND "$<TARGET_FILE:mcr_destruction_mesh_tests>" "${MCR_EXE_ASSET}")
       add_test(NAME bm15-fire-local-dat
         COMMAND "$<TARGET_FILE:mcr_bm15_tests>" "${MCR_DAT_ASSET}")
-      set_tests_properties(datfile-index-local-asset record-chain-local-asset
+      set_tests_properties(datfile-index-local-asset msd-local-asset frontend-image-local-asset
+        record-chain-local-asset
         mesh-payload-local-asset native-race-projection-local-capture
         course-candidate-local-asset original-differential-local-asset
         destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)
+      # Decoding all 3,650 intro frames takes about a minute and exercises the
+      # same mcr_core code in every preset; the core preset leaves it to dev.
+      if(MCR_SKIP_FULL_INTRO_DECODE)
+        set_tests_properties(msd-local-asset PROPERTIES DISABLED TRUE)
+      endif()
 
       if(MCR_BUILD_VIEWER AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MCR_XVFB_RUN)
         add_test(NAME mcr06-canonical-appearance-validation
-          COMMAND "${Python3_EXECUTABLE}"
+          COMMAND "${CMAKE_COMMAND}" -E env
+                  --unset=WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 SDL_VIDEO_DRIVER=x11
+                  "${Python3_EXECUTABLE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_mcr06_asset_validation.py"
                   --viewer "$<TARGET_FILE:mcr_vehicle_viewer>"
                   --dat "${MCR_DAT_ASSET}"

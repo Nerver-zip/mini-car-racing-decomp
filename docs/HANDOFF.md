@@ -31,16 +31,121 @@ Original audible playback,
 mixing and broader event timing remain under investigation. See
 [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).
 
-Last updated **2026-11-25**.
+**M2 frontend reconstruction is in progress.** English is the selected
+reference. The pinned `StartUp.exe` language combo was set to English in
+isolated Wine; its `Start` action launched `AsphaltDuell.exe` with `/s:0`. The
+native `mini-car-racing` entrypoint now plays pinned English intro entry 358,
+then opens the English 640×480 frontend using the local DAT and system font.
+Its decoder covers all 3,650 frames and its player decodes the paired PCM. The
+route model and renderer cover
+the observed Main, profile/driver, Options, About, Multiplayer entry, Single
+Player, Time Trial setup, course selector, pause, Championship menu, garage,
+car selection, options, Results and Overall Rating states. Unknown controls
+remain unresolved in the
+[UML route map](FRONTEND-STATE-GRAPH.md). The active
+[frontend gap register](FRONTEND-GAPS.md) tracks behavior, visual, audio and
+verification work. Reachable screens are composed from the executable's dialog
+templates ([specification](../formats/ASPHALT-DUELL-DIALOGS.md)) and differ from
+cached captures only in pointer, animation and listed unmodelled state. Drivers,
+bindings, options and Time Trial records persist in the original
+[profile layout](../formats/ASPHALT-DUELL-PROFILE.md); the Time Trial pause and
+finish boxes return to the course selector. The car picker draws the captured
+geometry and livery through the original mesh pipeline (no differing car pixel in 16
+captures at fitted angles,
+[picker evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md)); the paint
+is the driver emblem ([evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). The
+animated pointer (DAT 139) is drawn. One to four local players take turns at the
+car selector and game menu
+([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)). Versus asks
+for a course after the last Start; no mode but Time Trial runs a race. The car
+selector (eight cars, trade-in) and the garage follow the
+[garage routes](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the rules live
+in the SDL-free `frontend_garage` module. Item animation, pointer cycle and the
+Options slide-in follow the
+[animation evidence](../analysis/evidence/FRONTEND-ANIMATION.md); the slide's
+step rate and loadout persistence are open (FE-16, FE-17).
+The garage line follows the pointer. The original post-race screens, two-button
+pause and hover texts are recorded in
+[post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); native composes
+them only through the `MCR_FRONTEND_POST_RACE` diagnostic. Load Championship
+restores a saved championship and New Championship warns before erasing it;
+native never creates one
+([saved championship](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md)).
+Network screens
+were captured with the owner-approved native DirectPlay option
+(`run-mcr03-wine.sh --native-directplay`, loopback only); native reproduces the
+session list, host-only lobby and chat panels without networking, and composes
+the in-race panels only through `MCR_FRONTEND_NETWORK_PANEL`
+([network evidence](../analysis/evidence/FRONTEND-NETWORK.md)). Next: the gap register's open rows (intro parity, car preview
+lighting and colour).
+
+An isolated native UI smoke skips the intro with Escape, then drives Main →
+Player → Time Trial → Micro → course → race, sends Escape, cancels to the
+course selector, advances one course and starts a second race. Both sessions
+and the return to the frontend stay in one process; the integrated race window
+uses the same 640×480 canvas.
+Reproduce with:
+
+```sh
+xvfb-run -a python3 analysis/scripts/mcr-native-frontend-smoke.py
+xvfb-run -a python3 analysis/scripts/mcr-native-frontend-smoke.py --natural-intro-only
+```
+
+The run writes screenshots only under ignored
+`analysis/raw/qa-harness/frontend-native/`. Focused route tests also cover
+state transitions. This verifies the mapped native entry, pause, cancel and
+re-entry path, not Time Trial physics or presentation fidelity.
+
+The native frontend plays DAT resources 192 (focus and key press), 193 (slide-in
+of a left-hand panel; not a button click) and 194 (volume slider) following the
+[per-interaction trace](../analysis/evidence/FRONTEND-AUDIO.md). The original
+has no menu music. The native intro output is identical to the original decoder routines for all
+3,650 frames. Intro pacing, audio start, skip inputs (key press or left-button
+release) and the destination follow the original instructions
+([intro evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md#pacing-audio-and-skip-rule),
+`mcr_frontend_intro_check.py`); device audio/video offset is unmeasured. Private-Xvfb smoke
+covers intro key-skip and the two-session Time Trial return path. A separate
+no-input run reaches Main after the complete intro. SDL's dummy device does
+not establish audible output or gain/timing parity.
+
+Latest required local validation passed: `dev` 70 tests and `core` 64, each
+skipping only `native-race-projection-local-capture` because that private
+fixture is absent; 179 Python tests (2 skipped), the documentation check and the
+preservation audit check also pass.
+
+The English original intro was captured, and static analysis traces its
+length-prefixed frames through `FUN_00405db0` and `FUN_00406000` to the
+DirectDraw display path. The native decoder, soundtrack, pacing, skip and
+natural transition are implemented and documented with synthetic, full-entry and
+Xvfb checks. Original pixel masks and the audiovisual offset on a device remain
+open; see the
+[intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
+
+Separate English captures cover Main/About, single-player setup, Multiplayer
+Championship entry, Championship cancellation/results/overall-rating return,
+and all three garage tabs. Follow-up captures map Options Cancel/Done and the
+Single Player New Championship purchase flow: buying the 10000-credit car
+opens `Gamemenü` with 1500 credits; car-selector Cancel opens `Really exit
+game?` (No returns to the selector; Yes returns to Main). From the game menu,
+Start reaches a League A race, and the original Championship Pause, Results
+and Overall Rating return to `Gamemenü` in the same process. The native
+Championship Start control still leads to an explicit unsupported-mode notice.
+The sampled Time Trial Pause has `Cancel race`, not a separate `Quit` control;
+the objective-required Pause `Quit` wording remains unresolved. Game-menu
+`Options` Done/Cancel both return to `Gamemenü`; `Quit` opens a confirmation;
+Controls opens `Configuration for Player`; Select car opens `Choose your car`.
+An English original capture records the first completed Time Trial lap at
+simulation tick 3228 but ends before the post-race panel or return route.
+
+Last updated **2026-11-27**.
 
 **Milestone state:** MCR-10 is **merged** (PR #13). MCR-11 is delivered in
 **Draft PR #16** (`mcr-11-executable-inventory`); its executable inventory,
 reconciliation and preservation audit are the foundation for choosing and
 scoping reconstruction work. **MCR-11.1** (faithful Time Trial presentation) is
 in progress on `mcr-11.1-time-trial-reconstruction` as **Draft PR #17**: the
-post-HUD 640x480 capture, HUD layout/sprites/minimap/timers, a 20x80 status
-strip (MAE 0.953), a five-level health bar (including 70/80 = 45 px
-`#4aff18`), lamp stages with shaded discs, false-start `False Start!` banner,
+post-HUD 640x480 capture, HUD layout/sprites/minimap/timers, the DAT 227 status
+strip and DAT 228 health frames, lamp stages with the DAT 357 sprites, false-start `False Start!` banner,
 and destruction particle capture/integration are implemented and compared on
 full frames. The default destruction renderer draws recovered A1 debris
 geometry with the `BM15` fireball. The component-fragment flat color and
@@ -108,7 +213,7 @@ snapshot as current without checking the commit.
 
 | Section 14 outcome | State |
 | --- | --- |
-| Countdown and lights; valid/false start | V logic and timing (course 0, row 2; all 35 courses reproduce the false start); lamp sprite approximate |
+| Countdown and lights; valid/false start | V logic and timing (course 0, row 2; all 35 courses reproduce the false start); lamp sprites from DAT 357 |
 | Destruction and damage | Damage, respawn timer and pose V; explosion visual is a frame-fitted 2D overlay, original renderer code **not located** |
 | Speed/accel/traction/armor dataflow | V at Time Trial upgrade levels (engine +2, tires +2, armor +0); other levels formula-only, unreachable in this mode |
 | Off-road slowdown | V on class 1 (courses 8, 23); face flag 2 shows no effect on course 0; theme-9 volcanic off-road effect (health -2, lava hop, velocity-derived steering kick) **Verified** on course 27 (`MCR-10-VOLCANIC-SURFACE.md`); snow/water themes unmeasured |
@@ -161,21 +266,19 @@ approved-capture task.
   198..207 at (40,1), `BZ:` 252 at (480,20), small timer digits 208..217 with
   the DAT 223 colon at x 500/y 20 and 40, minimap 1:1 at (0,0) with the fitted
   marker transform, 640x20 status strip at y 460..479 and the health slot
-  x 161..210/y 462..467. The sprite header was corrected to `{rows+1, width}`
-  (198 is 25x37, 218 is 31x17); the minimap slice uses the same run-coded
+  x 161..210/y 462..467. The sprite header was corrected to `{rows, width}`
+  (198 is 25x38, 218 is 31x18); the minimap slice uses the same run-coded
   alpha; the running time is `car+0xae8 * 100 / 120`, the lap display is
   `laps_started + 1`, and the best time comes from the profile table through
   `--profile` (course `N` uses tick index `160+N`; A1 entry 160 = 4770 ticks
-  -> 00:39:75). The health fill
-  is `round-half-to-even(health*10/max)*5` px with the measured
-  green/yellow/red ramp; the destroyed bar is black. Countdown lamps light red
-  at stage 1 and red+yellow at stage 2, and are off at green; the lower green
-  discs are static scenery. `compare_mcr111_hud_frames.py` renders the native
+  -> 00:39:75). The health fill,
+  status strip and lamps are decoded resources since 2026-11-30
+  ([note](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30)).
+  `compare_mcr111_hud_frames.py` renders the native
   640x480 frame and compares it with the retained original replay: on a
   valid-start course-0 run the full-frame MAE is 0.96-1.13, the status strip
   2.82 and the alignment-control background 0.12-0.45; the health interior is
-  pixel-exact at 40/80 and at destruction. Remaining gaps: status-strip dither
-  phase (D-11), intermediate health colours (D-12), minimap/marker edges, the
+  pixel-exact at 40/80 and at destruction. Remaining gaps recorded then: minimap/marker edges, the
   hidden-vehicle arrow fill (the 57-frame sample confirms its direction; exact
   visibility branch and full-window geometry comparison remain open), the
   destruction debris renderer,
@@ -585,7 +688,7 @@ Next work, in priority order:
    (dead-car physics), plus the off-map background repetition in that window.
 2. Extend collision coverage beyond barriers: obstacles, high speed and
    height-aware cases.
-3. Reduce the visual approximations: explosion renderer, lamp sprite,
+3. Reduce the visual approximations: explosion renderer,
    `LAP`/colon sprites, status bar, banner mapping, minimap marker pixel
    compare, and the D-10 mid-flight shadow-edge residual.
 4. Extend cross-course/model captures: Time Trial lap total beyond course 0,
@@ -724,7 +827,7 @@ traces and artifact hashes remain in the
 - Full 640x480 original capture: 17th fail-closed shim hook at `0x43d45e`
   (`frames_full`), pre-HUD capture retained. Harness export and exact-tick
   native replay are unchanged.
-- HUD: run-coded sprites 198..225/233..252, corrected `{rows+1,width}` header,
+- HUD: run-coded sprites 198..225/233..252, corrected `{rows,width}` header (2026-11-29: height is `word0`),
   minimap slice decode and marker, timers/lap/best time, status strip and
   quantised health bar, countdown lamp stages, false-start banner (DAT 240,
   (256,40), red) with measured 120-tick blink phase, hidden-vehicle yellow

@@ -100,6 +100,23 @@ def discover_native_viewer(explicit_path: Path | None = None) -> Path:
     )
 
 
+def headless_environment() -> dict[str, str]:
+    """Environment in which the viewer cannot reach the caller's desktop.
+
+    The caller's display and SDL driver choices are dropped, not defaulted:
+    an inherited SDL_VIDEODRIVER=x11 with a desktop DISPLAY opened windows on
+    the user's screen.
+    """
+    env = dict(os.environ)
+    for name in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET", "XAUTHORITY",
+                 "SDL_VIDEO_DRIVER"):
+        env.pop(name, None)
+    env["SDL_VIDEODRIVER"] = env["SDL_VIDEO_DRIVER"] = "offscreen"
+    env.setdefault("MCR_AUDIO", "0")
+    env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
+    return env
+
+
 def _has_cli_flag(help_text: str, flag: str) -> bool:
     return bool(re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", help_text))
 
@@ -107,6 +124,7 @@ def _has_cli_flag(help_text: str, flag: str) -> bool:
 def probe_native_capabilities(viewer_path: Path) -> NativeCapabilities:
     res = subprocess.run(
         [str(viewer_path), "--help"],
+        env=headless_environment(),
         text=True,
         capture_output=True,
         check=False,
@@ -313,13 +331,15 @@ def _prepare_effective_replay(
             expected_params = compute_original_vehicle_parameters(
                 model,
                 collision=(state_info_cache["collision_radius"],
-                           state_info_cache["collision_aspect"]),
+                           state_info_cache["collision_aspect"],
+                           state_info_cache["wheel_radius"]),
             )
             params_line = next(
                 (ln.split() for ln in text.splitlines() if ln.startswith("params ")), []
             )
             params_current = (
                 len(params_line) == 17
+                and abs(float(params_line[12]) - expected_params["wheel_radius"]) < 1e-7
                 and abs(float(params_line[13]) - expected_params["bounding_radius"]) < 1e-7
                 and abs(float(params_line[14]) - expected_params["aspect_scale"]) < 1e-7
             )
@@ -437,10 +457,7 @@ def _run_viewer_cmd(
         for tick, cap_path in capture_pairs:
             cmd.extend(["--drive-capture-at", str(tick), str(cap_path)])
 
-    env = dict(os.environ)
-    env.setdefault("MCR_AUDIO", "0")
-    env.setdefault("SDL_VIDEODRIVER", "offscreen")
-    env.setdefault("LIBGL_ALWAYS_SOFTWARE", "1")
+    env = headless_environment()
     res = subprocess.run(
         cmd,
         cwd=str(REPO_ROOT),
@@ -451,7 +468,8 @@ def _run_viewer_cmd(
         check=False,
     )
     if res.returncode != 0 and "OpenGL support" in res.stderr and shutil.which("xvfb-run"):
-        env.pop("SDL_VIDEODRIVER", None)
+        # Only xvfb-run's private display is left to connect to.
+        env["SDL_VIDEODRIVER"] = env["SDL_VIDEO_DRIVER"] = "x11"
         res = subprocess.run(
             ["xvfb-run", "-a", *cmd],
             cwd=str(REPO_ROOT),

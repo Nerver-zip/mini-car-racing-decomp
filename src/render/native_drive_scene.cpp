@@ -75,8 +75,10 @@ native_drive_projection_centering_offsets(
         ? static_cast<double>(projection.reference_anchor.x_16_16) / 131'072.0
         : static_cast<double>(projection.bounds.width) / 4.0;
     const auto anchor_y = projection.reference_anchor.valid
-        ? static_cast<double>(projection.reference_anchor.y)
-        : static_cast<double>(projection.bounds.height) / 2.0;
+        ? static_cast<double>(projection.reference_anchor.y) /
+              projection.vertical_samples
+        : static_cast<double>(projection.bounds.height) / 2.0 /
+              projection.vertical_samples;
     const auto desired_left = std::round(target_anchor_x - anchor_x);
     const auto desired_top = std::round(target_anchor_y - anchor_y);
     if (desired_left < std::numeric_limits<std::int32_t>::min() ||
@@ -88,7 +90,8 @@ native_drive_projection_centering_offsets(
     const auto offset_x = static_cast<std::int64_t>(desired_left) -
                           projection.bounds.x_origin / 2;
     const auto offset_y = static_cast<std::int64_t>(desired_top) -
-                          projection.bounds.y_origin;
+                          projection.bounds.y_origin /
+                              projection.vertical_samples;
     if (offset_x < std::numeric_limits<std::int32_t>::min() ||
         offset_x > std::numeric_limits<std::int32_t>::max() ||
         offset_y < std::numeric_limits<std::int32_t>::min() ||

@@ -40,6 +40,10 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | Document | Purpose |
 | --- | --- |
 | [HANDOFF.md](HANDOFF.md) | The single current-state statement: last milestone, verified capabilities, open questions, next step (current). |
+| [FRONTEND-GAPS.md](FRONTEND-GAPS.md) | Active frontend behavior, audiovisual parity, and differential QA remediation queue. |
+| [FRONTEND-REPORT.md](FRONTEND-REPORT.md) | Frontend completion report: what was corrected, measured coverage, remaining differences and blocked items. |
+| [FRONTEND-CONTROL-COVERAGE.md](FRONTEND-CONTROL-COVERAGE.md) | Generated per-control original/native coverage over the 33 dialog templates. |
+| [FRONTEND-TRANSITION-COVERAGE.md](FRONTEND-TRANSITION-COVERAGE.md) | Generated matrix of frontend behaviour edges: original evidence, native unit and scenario checks, missing and unmodelled edges. |
 | [EXECUTABLE-INVENTORY.md](EXECUTABLE-INVENTORY.md) | Complete inventory of Ghidra-recognized functions, classification, call-graph metadata, recognition gaps and FUNCTION_MAP reconciliation. |
 | [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) | Independent binary-understanding, implementation and fidelity metrics with denominators, divergences and the prioritized MCR-11 shortlist. |
 | [RACE-PATH-MAP.md](RACE-PATH-MAP.md) | End-to-end single-player race path: original routines, native entry points, call order, evidence, open branches and deviations. |
@@ -93,6 +97,9 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [formats/ASPHALT-DUELL-VISIBILITY-MAP.md](../formats/ASPHALT-DUELL-VISIBILITY-MAP.md) | Selector-backed visibility payload. |
 | [formats/ASPHALT-DUELL-COURSE-WORLD.md](../formats/ASPHALT-DUELL-COURSE-WORLD.md) | Course map row/cell index, height/triangle prefix and partial visible tile-pattern bitstream. |
 | [formats/ASPHALT-DUELL-TEXTURE-BANK.md](../formats/ASPHALT-DUELL-TEXTURE-BANK.md) | Sequential `AR` texture banks (DAT 138/230) and type-0 RGB565 frames. |
+| [formats/ASPHALT-DUELL-FRONTEND-IMAGE.md](../formats/ASPHALT-DUELL-FRONTEND-IMAGE.md) | Inferred palette/run decoder for DAT frontend image resources 140-144 and 153. |
+| [formats/ASPHALT-DUELL-DIALOGS.md](../formats/ASPHALT-DUELL-DIALOGS.md) | Frontend RT_DIALOG templates, caption table, drawing rules and native screen status. |
+| [formats/ASPHALT-DUELL-COURSE-PREVIEW.md](../formats/ASPHALT-DUELL-COURSE-PREVIEW.md) | Course selector overlay sprite records, landscape mapping and RGB565 blend. |
 | [formats/ASPHALT-DUELL-PROFILE.md](../formats/ASPHALT-DUELL-PROFILE.md) | `AsphaltDuell.ini` profile buffer, 200-entry best-time tick table, course-to-index mapping and centisecond conversion. |
 
 ## Function and subsystem maps
@@ -105,6 +112,27 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [DEVIATIONS.md](DEVIATIONS.md) | Intentional differences from the original. |
 | [analysis/evidence/RESOURCE-CONSUMERS.md](../analysis/evidence/RESOURCE-CONSUMERS.md) | Prioritized archive consumers. |
 | [analysis/evidence/STARTUP-AND-PLATFORM.md](../analysis/evidence/STARTUP-AND-PLATFORM.md) | Startup, platform and graphics boundaries. |
+| [analysis/evidence/FRONTEND-INVESTIGATION.md](../analysis/evidence/FRONTEND-INVESTIGATION.md) | English frontend reference, native route smoke, audio leads and outstanding coverage. |
+| [analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md) | Post-finish run-out, race-again box, record update and pixel-verified widget composition. |
+| [analysis/evidence/FRONTEND-AUDIO.md](../analysis/evidence/FRONTEND-AUDIO.md) | No menu or race music found; pause and finish box silence; looping-sound call sites and null-sink captures. |
+| [analysis/evidence/FRONTEND-RACE-BOXES.md](../analysis/evidence/FRONTEND-RACE-BOXES.md) | In-race Pause and "Race again?" keyboard and mouse rules, phase-matched pause pixels and the native implementation. |
+| [analysis/evidence/FRONTEND-KEYBOARD.md](../analysis/evidence/FRONTEND-KEYBOARD.md) | Menu keyboard rules: focus order, Enter, Escape, initial focus, combo lists, name field and key sounds, with a per-screen table. |
+| [analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Multiplayer entry, split screen, Versus and Fun-mode routes, edge table and unreached network dialogs. |
+| [analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) | When the original writes, offers, loads and erases a saved championship, its layout and the native boundary. |
+| [analysis/evidence/FRONTEND-LOCAL-EDGES.md](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Observed local-play edges: drivers, first-car money box, garage Sell mode, course selectors, setup preselection and remaining native differences. |
+| [analysis/evidence/FRONTEND-LOCAL-PLAYERS.md](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Local players 1 to 4: combos, refusals, stored slots, emblem collision, turns and the course selector after the last Start. |
+| [analysis/evidence/FRONTEND-GARAGE-ROUTES.md](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Garage items, prices, slots and sale rules for all eight cars, selector previews, game-menu routes and exit-box outcomes. |
+| [analysis/evidence/FRONTEND-ANIMATION.md](../analysis/evidence/FRONTEND-ANIMATION.md) | Garage item and pointer animation rules, Options panel slide-in frames and sequence comparisons. |
+| [analysis/evidence/FRONTEND-NETWORK.md](../analysis/evidence/FRONTEND-NETWORK.md) | Network sessions, lobby, options and in-race panels with native DirectPlay on loopback, and the sandbox option. |
+| [analysis/evidence/FRONTEND-BUTTON-PRESS.md](../analysis/evidence/FRONTEND-BUTTON-PRESS.md) | Button hover, held and release behaviour on the main menu, activation on release and pressed art. |
+| [analysis/evidence/FRONTEND-CAR-GRAPHICS.md](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md) | What the Car Graphics and realistic car shadow settings change in the original, the Time Trial overrides, the native 2x2 path and the comparison. | `evidence` | `current` |
+| [analysis/evidence/FRONTEND-EMBLEM.md](../analysis/evidence/FRONTEND-EMBLEM.md) | Driver emblem click handler, cycle, collision rule, persistence and car paint. |
+| [analysis/evidence/FRONTEND-GHOST.md](../analysis/evidence/FRONTEND-GHOST.md) | Time Trial ghost car recording, lifetime, playback, destruction handling and drawing, with the native comparison. |
+| [analysis/evidence/FRONTEND-POSTRACE.md](../analysis/evidence/FRONTEND-POSTRACE.md) | Post-race screens, two-button pause, Load Championship, garage hover text and player 3/4 emblems. |
+| [analysis/evidence/FRONTEND-PREVIEW-TIMING.md](../analysis/evidence/FRONTEND-PREVIEW-TIMING.md) | Vehicle rotation, course preview sweep and Random button behaviour. |
+| [analysis/evidence/FRONTEND-INTRO-DECODER.md](../analysis/evidence/FRONTEND-INTRO-DECODER.md) | Original MSD0 decoder evidence, bounded native video/audio implementation, full-entry validation, and unresolved parity. |
+| [FRONTEND-STATE-GRAPH.md](FRONTEND-STATE-GRAPH.md) | Working UML state and transition map, including unexplored frontend branches. |
+| [formats/ASPHALT-DUELL-MSD.md](../formats/ASPHALT-DUELL-MSD.md) | MSD0 framing, native English intro decoder/player, and original/native fidelity limits. |
 
 ## Verification and fidelity
 

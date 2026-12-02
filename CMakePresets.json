@@ -27,7 +27,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "MCR_BUILD_TESTS": "ON",
-        "MCR_BUILD_VIEWER": "OFF"
+        "MCR_BUILD_VIEWER": "OFF",
+        "MCR_SKIP_FULL_INTRO_DECODE": "ON"
       }
     }
   ],

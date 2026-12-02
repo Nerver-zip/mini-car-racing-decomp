@@ -341,9 +341,35 @@ void test_finish_locks_controls() {
         CHECK(slower.sound_events()[0].id == mcr::audio::SoundId::finish);
 }
 
+void test_record_comparison_and_post_finish_run_out() {
+    // 0x422556..0x4225a4: strictly faster, or no positive record.
+    CHECK(time_trial_record_beaten(0, 3230));
+    CHECK(time_trial_record_beaten(-1, 3230));
+    CHECK(time_trial_record_beaten(3231, 3230));
+    CHECK(!time_trial_record_beaten(3230, 3230));
+    CHECK(!time_trial_record_beaten(3000, 3230));
+
+    auto config = make_config();
+    config.laps = 1;
+    config.required_checkpoints = 1;
+    config.segments.push_back({2.0F, 1.0F, 2.0F, -1.0F, 1, 1U, 0U});
+    TimeTrialSession s(config);
+    auto car = make_car(-0.5);
+    for (int i = 0; i < 360; ++i) tick(s, car);
+    car.pos_x = 0.5;  tick(s, car);
+    car.pos_x = 2.5;  tick(s, car);
+    car.pos_x = -0.5; tick(s, car);  // first finished tick
+    CHECK(s.finished() && !s.post_finish_elapsed());
+    for (int i = 1; i < kPostFinishTicks - 1; ++i) tick(s, car);
+    CHECK(!s.post_finish_elapsed());
+    tick(s, car);                    // 240th finished tick
+    CHECK(s.post_finish_elapsed());
+}
+
 } // namespace
 
 int main() {
+    test_record_comparison_and_post_finish_run_out();
     test_finish_locks_controls();
     test_lamps_and_time_format();
     test_countdown_stage_schedule();

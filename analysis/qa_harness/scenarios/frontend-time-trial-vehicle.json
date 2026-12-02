@@ -1,0 +1,102 @@
+{
+  "name": "frontend-time-trial-vehicle",
+  "reference_language": "english",
+  "initial_profile": "native default Player; original course-selector-yes-pre-20261127.ini fixture",
+  "startup": "skip intro with Escape",
+  "steps": [
+    {
+      "action": "key",
+      "key": "Escape",
+      "expect": "main_menu",
+      "capture": "main"
+    },
+    {
+      "action": "click",
+      "x": 80,
+      "y": 110,
+      "expect": "driver_picker",
+      "capture": "driver_picker"
+    },
+    {
+      "action": "click",
+      "x": 95,
+      "y": 398,
+      "expect": "single_player_setup",
+      "capture": "single_player"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 410,
+      "expect": "single_player_setup",
+      "expect_single_player_choice": 2,
+      "capture": "time_trial_selected"
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 449,
+      "expect": "vehicle_selector",
+      "expect_vehicle": 0,
+      "capture": "micro"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "expect_vehicle": 1,
+      "capture": "second_car"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "expect_vehicle": 2,
+      "capture": "streetcruiser"
+    },
+    {
+      "action": "click",
+      "x": 466,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "expect_vehicle": 1,
+      "capture": "previous_car"
+    },
+    {
+      "action": "click",
+      "x": 550,
+      "y": 430,
+      "expect": "exit_confirmation",
+      "capture": "cancel_confirmation"
+    },
+    {
+      "action": "click",
+      "x": 397,
+      "y": 299,
+      "expect": "vehicle_selector",
+      "expect_vehicle": 1,
+      "capture": "cancel_no"
+    },
+    {
+      "action": "click",
+      "x": 530,
+      "y": 373,
+      "expect": "vehicle_selector",
+      "expect_vehicle": 2,
+      "capture": "streetcruiser_reselected"
+    },
+    {
+      "action": "click",
+      "x": 440,
+      "y": 430,
+      "expect": "course_selector",
+      "expect_vehicle": 2,
+      "capture": "streetcruiser_course"
+    }
+  ],
+  "expected_sound_events": "not yet asserted",
+  "expected_final_state": "course_selector",
+  "cleanup": "terminate native process and private Xvfb session"
+}

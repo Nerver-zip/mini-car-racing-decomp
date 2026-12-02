@@ -31,7 +31,10 @@ done
 [[ -S /tmp/.X11-unix/X99 ]] || { echo 'Xvfb socket did not appear' >&2; exit 1; }
 export DISPLAY=:99 XAUTHORITY="$auth_file"
 if [[ "${1:-}" == smoke ]]; then
-  timeout --signal=TERM --kill-after=2s 30s bash "$(dirname "$0")/mcr03-headless-session.sh" "$@"
+  # A new Wine prefix is created inside the first smoke run.
+  smoke_limit=30
+  [[ -f "${WINEPREFIX:-}/system.reg" ]] || smoke_limit=150
+  timeout --signal=TERM --kill-after=2s "${smoke_limit}s" bash "$(dirname "$0")/mcr03-headless-session.sh" "$@"
 else
   timeout --signal=TERM --kill-after=2s "$(( ${2:?} + 40 ))s" \
     bash "$(dirname "$0")/mcr03-headless-session.sh" "$@"

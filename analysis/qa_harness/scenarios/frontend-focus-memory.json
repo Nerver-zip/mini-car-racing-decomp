@@ -1,0 +1,54 @@
+{
+ "name": "frontend-focus-memory",
+ "reference_language": "english",
+ "description": "FE-02/FE-21: the list takes the focus from pointer motion; reopened Controls keeps Cancel focused",
+ "initial_profile": "native default Player",
+ "startup": "skip intro with Escape",
+ "env": {
+  "MCR_FRONTEND_PREVIEW_PHASE": "52"
+ },
+ "steps": [
+  {
+   "action": "key",
+   "expect": "main_menu",
+   "capture": "main",
+   "key": "Escape"
+  },
+  {
+   "action": "click",
+   "expect": "drivers",
+   "capture": "drivers",
+   "x": 78,
+   "y": 208
+  },
+  {
+   "action": "move",
+   "expect": "drivers",
+   "capture": "list_hover",
+   "x": 80,
+   "y": 183
+  },
+  {
+   "action": "click",
+   "expect": "driver_configuration",
+   "capture": "controls",
+   "x": 80,
+   "y": 345
+  },
+  {
+   "action": "click",
+   "expect": "drivers",
+   "capture": "cancelled",
+   "x": 442,
+   "y": 407
+  },
+  {
+   "action": "click",
+   "expect": "driver_configuration",
+   "capture": "controls_again",
+   "x": 80,
+   "y": 345
+  }
+ ],
+ "expected_final_state": "driver_configuration"
+}

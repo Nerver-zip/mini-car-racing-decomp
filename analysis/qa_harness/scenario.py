@@ -257,7 +257,8 @@ def scenario_to_original_replay(
     )
     params = compute_original_vehicle_parameters(
         scenario.model,
-        collision=(state_info["collision_radius"], state_info["collision_aspect"]))
+        collision=(state_info["collision_radius"], state_info["collision_aspect"],
+                   state_info["wheel_radius"]))
     resets: list[int] = []
     transitions: list[tuple[int, float, float, int]] = []
     prev_input: tuple[float, float, int] | None = None

@@ -3,6 +3,8 @@
 set -euo pipefail
 : "${MCR03_RUN_DIR:?}" "${1:?}"
 seconds="$1"
+language_args=()
+[[ -z "${MCR03_LANGUAGE_ARG:-}" ]] || language_args+=("$MCR03_LANGUAGE_ARG")
 bounded_log() { python3 "$(dirname "$0")/mcr03-bounded-log.py" "$1"; }
 exec {trace_fd}> >(bounded_log "$MCR03_RUN_DIR/file-access.log")
 trace_logger=$!
@@ -10,7 +12,7 @@ exec {wine_fd}> >(bounded_log "$MCR03_RUN_DIR/wine.log")
 wine_logger=$!
 timeout --signal=TERM --kill-after=3s "$seconds" \
   strace -f -tt -s 200 -e trace=open,openat -o "/proc/self/fd/$trace_fd" \
-  env WINEDEBUG=+file,+process wine ./AsphaltDuell.exe >&"$wine_fd" 2>&1 &
+  env WINEDEBUG=+file,+process wine ./AsphaltDuell.exe "${language_args[@]}" >&"$wine_fd" 2>&1 &
 game_pid=$!
 ( sleep "$seconds"; printf 'deadline reached\n' >"$MCR03_RUN_DIR/timeout-triggered" ) &
 watchdog_pid=$!

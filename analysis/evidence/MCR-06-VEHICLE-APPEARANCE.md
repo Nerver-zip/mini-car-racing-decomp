@@ -5088,3 +5088,140 @@ pixels differ from the Flip capture. This gives a successful transfer result
 and direct Wine backbuffer metadata, but the exact root-pixel source remains
 unproven. The [stage matrix](MCR-06-STAGE-MATRIX.md#2026-11-03-sample-successful-bltfast-return-and-the-wine-backbuffer-trace)
 records hashes, runtime and static boundaries, and reproduction commands.
+
+## Picker depth sense correction (frontend milestone)
+
+**Observed:** the mode-1 projected Z grows toward the viewer in the picker path
+as in the race path. The native software scanline preview inverted its depth
+only for the race, so the frontend picker showed each car's underside. Applying
+the same sense to both paths gives previews of Micro (model 0, angle 288) and
+Straßenkreuzer (model 2, angle 108) whose silhouettes differ from the English
+captures by at most two pixels in size, without mirroring. Placement and face
+lighting still differ (**unverified** cause).
+
+## Picker placement and vehicle re-centring (frontend milestone)
+
+**Observed (static, canonical EXE `75df2508…8af`):**
+
+- The picker draws into template control `0x51F` (412,238,171,93), 10 pixels
+  lower (`0x4022b2..0x4022df`), and passes half the control size to
+  `FUN_00413700` as the model origin (`0x402303..0x402330`).
+- The picker setup loads each car with a per-row Z reference, zero except -89
+  for row 7 (`0x401cf8..0x401d1e`, `0x401da1..0x401db5`), then calls
+  `0x417690` with a zero flag (`0x401dba..0x401dc5`). `FUN_004176d0` therefore
+  re-centres the car as in a race, without the extra one-third Y correction.
+  The minimum-Z loop runs before that flag is read.
+- The paint variant passed to the resource lookup comes from the player record
+  (`+0x10`, record stride `0x6c`, `0x401d44..0x401d5f`).
+
+**Observed (comparison):** with both applied, an exhaustive angle and offset
+sweep places Micro and Streetcruiser at offset (0,0) against the original
+captures. Before, Micro was 3 pixels off vertically and Streetcruiser
+(2,-3). This closes the earlier picker vertex prefix discrepancy's likely
+cause (inferred; the live buffers were not compared again).
+
+**Unverified:** the six other rows, lighting, and which player field selects the
+variant for a second local player. Native keeps variant 8.
+
+## Picker face lighting (frontend milestone)
+
+**Observed (static):** `FUN_00413450` builds the renderer light as `(58,0,0)`
+rotated about Z by the camera's `+0x2c` angle, in 8.8
+(`0x4135b0..0x413630`). The picker passes 0.7 radians (`0x401c6b`), giving
+`(58*196, 58*165, 0)`. The same rule with pi/4 gives the previously captured
+race light `(10498,10498,0)`. Face normals are lit with the unscaled picker
+rotation (renderer `+0x244`, `FUN_00416e60`) by the `FUN_00413e40` level rule
+already verified in races.
+
+**Observed (comparison, fitted angle, rows above the price plate):** RGB565
+pixel differences are 55 of 2190 car pixels (Streetcruiser), 169 of 2341
+(Micro) and 188 of 3496 (second Streetcruiser capture); mean absolute error
+0.07..0.16. The earlier viewer-invented light gave a mean absolute error of
+12..15 including the plate rows.
+
+**Unverified:** the cause of the remaining wheel and edge pixels (the wheel
+pivot is still a race-sample approximation), the other six rows, and an
+exact-phase comparison, since the original angle is fitted.
+
+The parity scenarios now pin these fitted angles
+(`MCR_FRONTEND_VEHICLE_ANGLES`). Five car-selector checkpoints then differ in
+0.06..0.14% of full-frame pixels (previously 0.9..1.6% with the angle
+uncontrolled), including a fit of row 1 at 34 degrees. The exit box over the
+selector remains uncontrolled.
+
+All eight rows were then compared against the `g7-tt-car*` and `g7-ch-car*`
+captures of the [garage routes note](FRONTEND-GARAGE-ROUTES.md), at angles
+fitted per capture (rows above the price plate, RGB565): 4.1..13.0% of car
+pixels differ in 15 captures; the Time Trial row 0 capture differs in 24.8%
+(cause unverified; its fitted angle may fall between two native steps). Geometry
+and livery agree visually in all 16.
+
+## Picker wheel and edge residual closed (frontend milestone)
+
+Canonical EXE `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+**Observed (static):**
+
+- The picker draw (`0x402303..0x40235e`) calls `FUN_00416e60`, `FUN_00413700`
+  and `FUN_004137a0` on a preview object in projection mode 2 (`0x401c3f`).
+- `FUN_00413700` (RVA `0x13700`) calls `FUN_00413a60` with its group flag set
+  (`0x413733`), so each vertex group gets a `FUN_00416470` matrix
+  (`0x413b4c..0x413b64`), composed before 8.8 quantization, as in a race.
+- `FUN_004137a0` reaches `FUN_00413df0`, which runs `FUN_00413e40` (face gate
+  and light) and then `FUN_00414140` (depth sort) for either mode
+  (`0x413dfc`, `0x413e06`). There is no per-pixel depth test.
+- `FUN_004155b0` (RVA `0x155b0`) scales each unit-normal component by the
+  binary32 at VA `0x45c610`, which is **128.0**, adds 0.5, calls `__ftol`
+  (`0x451f30`: control word `or ah,0x0c`, truncation) and clamps to
+  [-127, 127] (`0x41567a..0x4156a5`).
+
+**Corrections:** native projected the picker's wheels with the whole-body
+matrix, used a depth buffer and screen winding there, and built face normals
+(race and picker) with 127 and round-to-nearest-even. The earlier statement
+that the captured control word makes `__ftol` round to nearest is wrong for
+this helper. A zero-length normal now gives 0 (low dword of the x87 integer
+indefinite; **inferred**, no capture of such a face), not -127.
+`project_native_picker_vehicle` now shares the race pipeline.
+
+**Observed (comparison):** the 16 `g7-tt-car*`/`g7-ch-car*` captures against
+all 360 integer angles (`+0x1824` is an integer), paint 8, comparing pixels
+the native car covers in the 171x93 control rectangle. Each best angle is
+unique: its neighbours differ in at least 42% of car pixels.
+
+| Model | Angle TT/CH | Before TT/CH (% car pixels) | Pipeline only | Pipeline and normals |
+| - | - | - | - | - |
+| 0 | 196/184 | 22.20/5.53 | 17.24/0.00 | 0/0 |
+| 1 | 356/344 | 11.61/9.16 | 5.60/3.51 | 0/0 |
+| 2 | 156/144 | 4.30/3.61 | 0.00/0.00 | 0/0 |
+| 3 | 316/304 | 5.34/4.12 | 0.00/0.00 | 0/0 |
+| 4 | 116/104 | 4.47/5.27 | 0.26/0.72 | 0/0 |
+| 5 | 276/264 | 8.31/5.40 | 2.37/0.13 | 0/0 |
+| 6 | 76/64 | 7.76/6.52 | 1.60/0.86 | 0/0 |
+| 7 | 236/224 | 4.90/3.79 | 0.00/0.00 | 0/0 |
+
+The remainder after the pipeline change was one-step shade differences on
+whole faces, which the normal rule removed.
+
+**Race effect of the normal rule:** `mcr_race_viewer` before and after this
+rule was compared with cached original frames of `audio-c4-booster`,
+`audio-c3-drift`, `audio-c0-crash` and `spark-effects-trace` (64 frames).
+Mean MAE fell in all four runs (for example 0.15222 to 0.15206 on course 4).
+Of 821 pixels that changed, 525 became exact and 14 stopped being exact; seven
+frames have one more differing pixel and none more than one. The cached runs
+cover models 2 and 7 only.
+
+**Parity rows:** after the change, selector rows with a controlled angle have
+no differing pixel in the preview region. `local_run1_p2_no` and
+`garage_g7_ch_cancel_no` still differ there only because the scenario angle is
+not their capture phase: a sweep matches them with zero differing car pixels
+(model 0, paint 11, 182 degrees; model 7, paint 8, 344 degrees). Other full
+frame differences lie outside the preview.
+
+**Limits:** the angle is still fitted per capture, not read from the running
+original. The local prepared-face capture behind the MCR-09 132-face level
+comparison was not available, so that count was not re-run; the A1 sample
+levels in `mcr_native_race_projection_asset_tests` still hold. Apart
+from the paint 11 capture above, other paints were not swept.
+
+Reproduce: run `frontend-parity-single-player`, `-time-trial` and
+`-garage-selector`, then `python3 analysis/scripts/mcr_frontend_parity.py`.

@@ -1,0 +1,59 @@
+{
+  "name": "frontend-parity-multi-drivers",
+  "reference_language": "english",
+  "initial_profile": "four synthetic drivers",
+  "startup": "skip intro with Escape",
+  "expected_final_state": "drivers",
+  "expected_sound_events": "not asserted",
+  "cleanup": "terminate native process and private Xvfb session",
+  "profile": "profile.ini",
+  "seed_profile": {
+    "drivers": [
+      [
+        "Alpha",
+        255
+      ],
+      [
+        "Bravo",
+        255
+      ],
+      [
+        "Charlie",
+        2
+      ],
+      [
+        "Delta",
+        255
+      ]
+    ],
+    "players": [
+      0,
+      -1,
+      -1,
+      -1
+    ]
+  },
+  "expected_drivers": [
+    "Alpha",
+    "Charlie",
+    "Delta"
+  ],
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "main_menu", "capture": "main"},
+    {"action": "click", "x": 80, "y": 197, "expect": "drivers", "capture": "b0"},
+    {"action": "click", "x": 80, "y": 139, "expect": "drivers", "capture": "b1"},
+    {"action": "click", "x": 80, "y": 219, "expect": "drivers", "capture": "b2"},
+    {"action": "click", "x": 80, "y": 345, "expect": "drivers", "capture": "b3"},
+    {"action": "click", "x": 80, "y": 376, "expect": "drivers", "capture": "b5"},
+    {"action": "click", "x": 80, "y": 415, "expect": "main_menu", "capture": "nav_done"},
+    {"action": "click", "x": 80, "y": 197, "expect": "drivers", "capture": "b6"},
+    {"action": "click", "x": 80, "y": 139, "expect": "drivers", "capture": "nav1"},
+    {"action": "click", "x": 80, "y": 376, "expect": "driver_delete_confirmation", "capture": "c0"},
+    {"action": "click", "x": 400, "y": 299, "expect": "drivers", "capture": "c1"},
+    {"action": "click", "x": 80, "y": 376, "expect": "driver_delete_confirmation", "capture": "nav2"},
+    {"action": "click", "x": 230, "y": 299, "expect": "drivers", "capture": "c2"},
+    {"action": "click", "x": 80, "y": 139, "expect": "drivers", "capture": "nav3"},
+    {"action": "click", "x": 80, "y": 345, "expect": "driver_configuration", "capture": "d0"},
+    {"action": "click", "x": 95, "y": 406, "expect": "drivers", "capture": "d1"}
+  ]
+}

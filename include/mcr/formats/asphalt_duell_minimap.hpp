@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -43,6 +44,30 @@ struct MinimapPoint {
     const double a = world_x;
     const double b = -world_y;
     return {75.5 + (a * c - b * c) * world_scale, 75.5 + (a * c + b * c) * world_scale};
+}
+
+// Top-left frame pixel of the HUD vehicle marker, recovered from the race HUD
+// routine (RVA 0x3c390, 0x3d18c..0x3d243; executable SHA-256 75df2508...): the
+// world position is rotated by the stored angle, scaled, rounded by adding 0.5
+// and truncating toward zero, then moved by half the 155-pixel mask width less
+// 2 on both axes. Negative results clamp to 0 and a row over 480 becomes 474.
+struct MinimapPixel {
+    long x{};
+    long y{};
+};
+
+[[nodiscard]] inline MinimapPixel course_minimap_marker_pixel(
+    double world_x, double world_y, float world_scale) noexcept {
+    constexpr double angle = -0.78539815;  // double at VA 0x45d7f0
+    const double c = std::cos(angle);
+    const double s = std::sin(angle);
+    constexpr long offset = 155 / 2 - 2;
+    long x = static_cast<long>((world_x * c - world_y * s) * world_scale + 0.5) + offset;
+    long y = static_cast<long>(-(world_x * s + world_y * c) * world_scale + 0.5) + offset;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    else if (y > 480) y = 474;
+    return {x, y};
 }
 
 } // namespace mcr::formats

@@ -1,0 +1,33 @@
+{
+  "name": "frontend-controls-cancel",
+  "reference_language": "english",
+  "initial_profile": "missing profile file; written inside the run directory",
+  "startup": "skip intro with Escape",
+  "description": "Cancel changes? box, replaying original run B (FRONTEND-INVESTIGATION.md)",
+  "expected_final_state": "drivers",
+  "expected_sound_events": "not asserted",
+  "profile": "AsphaltDuell.ini",
+  "expected_drivers": [
+    "Player"
+  ],
+  "cleanup": "terminate native process and private Xvfb session",
+  "steps": [
+    {"action": "key", "key": "Escape", "expect": "first_run_driver_prompt", "capture": "prompt"},
+    {"action": "click", "x": 320, "y": 292, "expect": "first_run_name_editor", "capture": "name"},
+    {"action": "click", "x": 80, "y": 412, "expect": "first_run_driver_configuration", "capture": "configuration"},
+    {"action": "click", "x": 186, "y": 135, "expect": "first_run_driver_configuration", "capture": "capture_throttle"},
+    {"action": "key", "key": "q", "expect": "first_run_driver_configuration", "capture": "bound"},
+    {"action": "click", "x": 445, "y": 408, "expect": "binding_cancel_confirmation", "capture": "first_run_box"},
+    {"action": "click", "x": 403, "y": 299, "expect": "first_run_driver_configuration", "capture": "first_run_no"},
+    {"action": "click", "x": 445, "y": 408, "expect": "binding_cancel_confirmation", "capture": "first_run_box_again"},
+    {"action": "click", "x": 230, "y": 299, "expect": "main_menu", "capture": "first_run_yes"},
+    {"action": "click", "x": 80, "y": 198, "expect": "drivers", "capture": "drivers"},
+    {"action": "click", "x": 80, "y": 345, "expect": "driver_configuration", "capture": "restored"},
+    {"action": "click", "x": 186, "y": 135, "expect": "driver_configuration", "capture": "capture_again"},
+    {"action": "key", "key": "q", "expect": "driver_configuration", "capture": "bound_again"},
+    {"action": "click", "x": 445, "y": 408, "expect": "binding_cancel_confirmation", "capture": "existing_box"},
+    {"action": "click", "x": 230, "y": 299, "expect": "drivers", "capture": "existing_yes"},
+    {"action": "click", "x": 80, "y": 345, "expect": "driver_configuration", "capture": "existing_restored"},
+    {"action": "click", "x": 445, "y": 408, "expect": "drivers", "capture": "unchanged_cancel"}
+  ]
+}
