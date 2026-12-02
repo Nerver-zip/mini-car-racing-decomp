@@ -257,9 +257,14 @@ Cached native comparisons require a `success.json` marker written after all
 scenario checks and process cleanup finish. The marker binds the scenario
 metadata and captures to SHA-256 hashes; incomplete, older unmarked, or
 modified runs are skipped. Rerun the named scenario to refresh such a cache.
-The first comparison with this rule, after two new scenario runs, produced
-18 compared and 284 skipped entries; the older 300-comparison result above
-predates the marker requirement.
+After regenerating the 41 referenced scenarios with the marker-enabled runner
+(39 passed in 10.3 minutes with four parallel jobs and two races serial), the
+comparison produced 300 entries and skipped two Championship race entries.
+The four diagnostic network race/status panels have 66.65–70.02% full-frame
+mismatch; their sampled controls differ by at most 0.3%. The exit-over-course
+frame differs by 8.30% (dialog region 6.1%): the native course within League F
+is a fallback for the original random selection, so this is not a matched
+background. These figures do not establish parity for the affected frames.
 
 ```sh
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
