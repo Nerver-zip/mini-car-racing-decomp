@@ -1388,6 +1388,8 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
         std::ofstream& trace;
         std::chrono::steady_clock::time_point start{};
         bool captured_only{};
+        bool activation_armed{};
+        IntroActivation activation{};
 
         std::int64_t elapsed_us() const {
             return std::chrono::duration_cast<std::chrono::microseconds>(
@@ -1398,20 +1400,27 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
             return static_cast<std::uint32_t>(elapsed_us() / 1000);
         }
         void idle() const { SDL_Delay(1); }
-        IntroPoll poll() const {
+        IntroPoll poll() {
             if (captured_only) return IntroPoll::skip;
-            IntroPoll result = IntroPoll::none;
             SDL_Event event;
-            while (result == IntroPoll::none && SDL_PollEvent(&event)) {
+            // The original pump blocks while deactivated. Do not treat the
+            // initial focus-gained event as a reactivation.
+            while (activation.inactive() ? SDL_WaitEvent(&event)
+                                         : SDL_PollEvent(&event)) {
                 if (event.type == SDL_EVENT_QUIT ||
-                    event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-                    result = IntroPoll::quit;
-                } else if (const auto input = intro_input(event);
-                           input && intro_input_skips(*input)) {
-                    result = IntroPoll::skip;
+                    event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
+                    return IntroPoll::quit;
+                if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                    if (activation_armed) activation.lost();
+                } else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+                    if (activation_armed && activation.gained()) return IntroPoll::skip;
+                } else if (!activation.inactive()) {
+                    if (const auto input = intro_input(event);
+                        input && intro_input_skips(*input))
+                        return IntroPoll::skip;
                 }
             }
-            return result;
+            return IntroPoll::none;
         }
         void drop(std::uint32_t frame) const {
             if (trace) trace << "drop " << frame << ' ' << elapsed_us() << '\n';
@@ -1455,6 +1464,7 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
                                          std::string(SDL_GetError()));
             }
             if (trace) trace << "present " << frame << ' ' << elapsed_us() << '\n';
+            activation_armed = true;
         }
     } host{renderer,       texture.get(),
            frames,         single_capture,

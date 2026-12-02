@@ -59,10 +59,12 @@ class Intro:
         shutil.rmtree(self.directory, ignore_errors=True)
         self.directory.mkdir(parents=True)
         self.trace = self.directory / "trace.txt"
+        self.states = self.directory / "states.txt"
         self.env = smoke.private_display_environment()
         self.env.update({"SDL_AUDIODRIVER": audio, "SDL_AUDIO_DRIVER": audio,
                          "SDL_AUDIO_DISK_OUTPUT_FILE": str(self.directory / "capture.raw"),
-                         "MCR_FRONTEND_INTRO_LOG": str(self.trace)})
+                         "MCR_FRONTEND_INTRO_LOG": str(self.trace),
+                         "MCR_FRONTEND_STATE_LOG": str(self.states)})
         self.log = (self.directory / "process.log").open("wb")
         self.process = subprocess.Popen(
             [str(executable), "--frontend", "--no-profile", "--dat", str(DAT),
@@ -116,8 +118,57 @@ def check_inputs(executable):
           "left release and a key skip")
 
 
+def check_reactivation(executable):
+    """Move focus away and back on the private X server, without key input."""
+    intro = Intro(executable, f"reactivation-{time.time_ns()}")
+    display = None
+    try:
+        smoke.key("Alt_L", 320, 240, intro.env)
+        assert not intro.ended(0.3), "initial focus skipped the intro"
+        x11 = ctypes.CDLL(ctypes.util.find_library("X11"))
+        x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+        x11.XOpenDisplay.restype = ctypes.c_void_p
+        x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+        x11.XDefaultRootWindow.restype = ctypes.c_ulong
+        x11.XGetInputFocus.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong),
+                                      ctypes.POINTER(ctypes.c_int)]
+        x11.XSetInputFocus.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int,
+                                      ctypes.c_ulong]
+        x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+        display = x11.XOpenDisplay(intro.env["DISPLAY"].encode())
+        if not display:
+            raise RuntimeError("could not open private X display")
+        window = ctypes.c_ulong()
+        revert = ctypes.c_int()
+        x11.XGetInputFocus(display, ctypes.byref(window), ctypes.byref(revert))
+        assert window.value > 1, "native window has no input focus"
+        root = x11.XDefaultRootWindow(display)
+        x11.XSetInputFocus(display, root, 1, 0)
+        x11.XSync(display, 0)
+        time.sleep(0.3)
+        before = sum(kind == "present" for kind, _, _ in read_trace(intro.trace))
+        assert not intro.ended(0.3), "focus loss ended the intro"
+        after = sum(kind == "present" for kind, _, _ in read_trace(intro.trace))
+        assert after == before, "intro kept presenting while deactivated"
+        x11.XSetInputFocus(display, window.value, 1, 0)
+        x11.XSync(display, 0)
+        assert intro.ended(3), "reactivation did not end the intro"
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and not intro.states.is_file():
+            time.sleep(0.05)
+        assert intro.states.is_file(), "frontend did not appear after reactivation"
+        states = intro.states.read_text().splitlines()
+        assert states and states[-1].split()[0] in ("main_menu", "first_run_driver_prompt"), states
+        print("PASS: focus loss waits; reactivation ends the intro")
+    finally:
+        if display:
+            x11.XCloseDisplay(display)
+        intro.close()
+
+
 def check_natural(executable):
-    intro = Intro(executable, "natural", "disk")
+    intro = Intro(executable, f"natural-{time.time_ns()}", "disk")
     try:
         if not intro.ended(200):
             raise RuntimeError("the intro did not end")
@@ -162,7 +213,11 @@ def main():
     if not DAT.is_file() or not FONT.is_file():
         print("SKIP: local game data is missing")
         return 0
-    (check_natural if args.natural else check_inputs)(args.exe.resolve())
+    if args.natural:
+        check_natural(args.exe.resolve())
+    else:
+        check_inputs(args.exe.resolve())
+        check_reactivation(args.exe.resolve())
     return 0
 
 

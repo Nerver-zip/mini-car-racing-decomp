@@ -56,6 +56,22 @@ enum class IntroInput {
     return input == IntroInput::key_down || input == IntroInput::left_button_up;
 }
 
+// The original message pump waits after deactivation and returns 2 on
+// reactivation. A focus-gained event on startup alone must not skip the intro.
+class IntroActivation {
+public:
+    constexpr void lost() noexcept { inactive_ = true; }
+    [[nodiscard]] constexpr bool gained() noexcept {
+        const bool was_inactive = inactive_;
+        inactive_ = false;
+        return was_inactive;
+    }
+    [[nodiscard]] constexpr bool inactive() const noexcept { return inactive_; }
+
+private:
+    bool inactive_{};
+};
+
 enum class IntroPoll { none, skip, quit };
 enum class IntroEnd { completed, skipped, quit };
 

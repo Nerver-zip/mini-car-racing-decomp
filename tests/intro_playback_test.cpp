@@ -87,6 +87,15 @@ int main() {
         closed.end = IntroPoll::quit;
         check(run_intro(timing, 30U, closed) == IntroEnd::quit, "quit");
     }
+    {
+        IntroActivation activation;
+        check(!activation.gained(), "initial focus does not skip");
+        activation.lost();
+        check(activation.inactive(), "focus loss waits");
+        check(activation.gained(), "reactivation skips");
+        check(!activation.inactive() && !activation.gained(),
+              "reactivation clears inactive state");
+    }
     check(intro_input_skips(IntroInput::key_down), "key down skips");
     check(intro_input_skips(IntroInput::left_button_up), "left release skips");
     check(!intro_input_skips(IntroInput::system_key_down), "system key");

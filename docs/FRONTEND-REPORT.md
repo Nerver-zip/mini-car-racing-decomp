@@ -37,6 +37,11 @@ as required.
 
 - Intro: decoder output now identical to the original for all 3,650 frames;
   pacing, audio start, skip inputs and destination follow the original.
+  After the first frame, losing and regaining focus ends the intro; a private
+  X11 test verifies the native path. The original activation path is static
+  evidence only, and initial SDL focus events are ignored.
+  A subsequent natural headless run presented all 3,650 frames without drops
+  and ended at 182.457 seconds.
 - Menus: keyboard navigation, release activation and pressed art, pointer
   responsiveness, menu sounds and volume law, slide-in panels.
 - Empty first-run bindings: observed unchanged `Cancel`, `Default`,

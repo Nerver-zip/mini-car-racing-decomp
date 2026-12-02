@@ -99,7 +99,7 @@ Skip input (window procedure `0x426050`; the stop byte is its
   this program).
 - Deactivating the application sets pump state 1 (`0x4265e0`); the pump then
   blocks and returns 2 on reactivation, which also ends the intro
-  (`0x4268da..0x426920`). Not exercised and not reproduced natively.
+  (`0x4268da..0x426920`). This path has not been exercised on the original.
 
 Destination: the caller (`0x4502bc..0x45030d`) plays the intro once per
 process and then tests for a first driver (`0x4401b0(0)`); without one it
@@ -136,11 +136,20 @@ Profiles were restored byte for byte after each run.
 (`intro-playback` test); `play_native_intro` supplies SDL. Audio is one
 continuous stream started right after the clock sample. Differences: the
 native wait sleeps 1 ms instead of `Sleep(10)`; system keys are derived from
-SDL modifiers; the application-activation exit is not reproduced; output
-latency of a physical audio device and display is not measured.
+SDL modifiers; output latency of a physical audio device and display is not
+measured. After the first frame, focus loss waits for reactivation, which ends
+the intro and opens the frontend. Initial SDL focus events are ignored until
+that frame to avoid treating window startup as reactivation.
 
 **Observed** (private Xvfb, `mcr_frontend_intro_check.py`): Alt, F10, right and
 middle clicks and a held left button do not skip; the left release and a key do.
+A private X11 focus loss stops new frames, and reactivation ends the intro and
+reaches the frontend. This verifies the SDL path; the original activation path
+remains a static finding.
+
+A natural Xvfb run after the reactivation change presented all 3,650 frames
+without drops and ended at 182.457 s; the disk-audio comparison reported
+score 1.0 and no measured drift. This does not measure physical-device sync.
 
 Natural run (`--natural`, disk audio driver; frame times are taken after
 `SDL_RenderPresent` returns): 3,650 frames presented, none dropped, last frame
