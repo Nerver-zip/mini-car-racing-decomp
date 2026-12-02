@@ -262,9 +262,12 @@ After regenerating the 41 referenced scenarios with the marker-enabled runner
 comparison produced 300 entries and skipped two Championship race entries.
 The four diagnostic network race/status panels have 66.65–70.02% full-frame
 mismatch; their sampled controls differ by at most 0.3%. The exit-over-course
-frame differs by 8.30% (dialog region 6.1%): the native course within League F
-is a fallback for the original random selection, so this is not a matched
-background. These figures do not establish parity for the affected frames.
+frame initially differed by 8.30% because the native scenario selected course
+25 while the original selected course 28. The new `frontend-parity-exit-course`
+scenario selects course 28. It differs by 0.79% with preview phase 52 and 0.10%
+with phase 200, fitted to the visible original preview. Phase differences are
+accepted by the owner; these comparisons do not establish timing parity. The
+network figures do not establish parity for those diagnostic frames.
 
 ```sh
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure

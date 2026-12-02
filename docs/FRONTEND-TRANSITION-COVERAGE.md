@@ -53,7 +53,7 @@ Native: `unit` means `tests/frontend_navigation_test.cpp` executes the edge
 (not that it asserts every field). `scenario` means a script in
 `analysis/qa_harness/scenarios/` reaches it when its inputs are replayed through the portable
 model and its expected screens match. The SDL frontend is not run by this
-tool. 73 of 85 scripts replay completely; the rest stop at
+tool. 74 of 86 scripts replay completely; the rest stop at
 their first input the model cannot reproduce. A mismatched step is not
 credited; name text and keyboard focus are not simulated.
 24 unit-test calls match no enumerated edge (states the test
@@ -674,18 +674,18 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | cancel_course_selector | selector=fun | exit_confirmation | transitioned | observed | 124 | unit, 2 scen. |
-| cancel_course_selector | selector=time_trial | exit_confirmation | transitioned | observed | 121 | unit, 2 scen. |
+| cancel_course_selector | selector=time_trial | exit_confirmation | transitioned | observed | 121 | unit, 3 scen. |
 | cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 124 | unit, 2 scen. |
 | confirm_selected_course | selector=fun | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 128 | unit, 2 scen. |
 | confirm_selected_course | selector=time_trial | time_trial_race | transitioned, launch_time_trial | observed | 120 | unit, 9 scen. |
 | confirm_selected_course | selector=versus | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 123 | unit, 2 scen. |
 | course_next_league | selector=fun | (same) | disabled | observed | 125 | unit |
-| course_next_league | selector=time_trial | (same) | selection_updated | observed | 117 | unit, 5 scen. |
+| course_next_league | selector=time_trial | (same) | selection_updated | observed | 117 | unit, 6 scen. |
 | course_next_league | selector=versus | (same) | selection_updated | observed | 227 | 1 scen. |
 | course_next_stage | selector=fun | (same) | ignored | observed | 126 | unit, 2 scen. |
 | course_next_stage | selector=fun | (same) | selection_updated | observed | 126 | unit, 2 scen. |
 | course_next_stage | selector=time_trial | (same) | ignored | observed | 261 | unit, 1 scen. |
-| course_next_stage | selector=time_trial | (same) | selection_updated | observed | 116 | unit, 2 scen. |
+| course_next_stage | selector=time_trial | (same) | selection_updated | observed | 116 | unit, 3 scen. |
 | course_next_stage | selector=versus | (same) | ignored | observed | 260 | 1 scen. |
 | course_next_stage | selector=versus | (same) | selection_updated | observed | 227 | 1 scen. |
 | course_previous_league | selector=fun | (same) | disabled | observed | 125 | unit |
@@ -755,7 +755,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | cancel_driver_picker | - | main_menu | transitioned | observed | 55 | 1 scen. |
 | confirm_selected_driver | row=empty | (same) | ignored | observed | 53 | unit, 2 scen. |
-| confirm_selected_driver | row=occupied | single_player_setup | transitioned | observed | 52 | unit, 27 scen. |
+| confirm_selected_driver | row=occupied | single_player_setup | transitioned | observed | 52 | unit, 28 scen. |
 | key_escape | - | main_menu | transitioned | observed | 56 | neither |
 | select_empty_driver_row | - | (same) | selection_updated | observed | 54 | unit, 4 scen. |
 | select_existing_driver | - | (same) | selection_updated | observed | 223 | unit, 2 scen. |
@@ -917,7 +917,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | open_drivers | - | drivers | transitioned | observed | 7 | unit, 12 scen. |
 | open_multiplayer | - | multiplayer_entry | transitioned | observed | 6 | unit, 28 scen. |
 | open_options | - | options | transitioned | observed | 8 | unit, 3 scen. |
-| open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 29 scen. |
+| open_single_player | - | driver_picker | transitioned | observed | 5 | unit, 30 scen. |
 | quit_main_menu | - | (same) | transitioned, quit_application | observed | 10 | unit |
 
 ### multiplayer_entry
@@ -1044,7 +1044,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | --- | --- | --- | --- | --- | --- | --- |
 | cancel_single_player_setup | - | exit_confirmation | transitioned | observed | 65 | unit, 3 scen. |
 | confirm_single_player_setup | save=none,choice=new | championship_options | transitioned | observed | 62 | unit, 8 scen. |
-| confirm_single_player_setup | save=none,choice=time_trial | vehicle_selector | transitioned | observed | 61 | unit, 16 scen. |
+| confirm_single_player_setup | save=none,choice=time_trial | vehicle_selector | transitioned | observed | 61 | unit, 17 scen. |
 | confirm_single_player_setup | save=unusable,choice=new | savegame_lost_confirmation | transitioned | observed | 245 | unit |
 | confirm_single_player_setup | save=unusable,choice=time_trial | vehicle_selector | transitioned | observed | 246 | neither |
 | confirm_single_player_setup | save=usable,choice=load | championship_menu | transitioned | observed | 64 | unit, 2 scen. |
@@ -1056,7 +1056,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | select_load_championship | save=unusable | (same) | disabled | observed | 244 | unit |
 | select_load_championship | save=usable | (same) | selection_updated | observed | 243 | unit, 1 scen. |
 | select_new_championship | - | (same) | selection_updated | observed | 60 | unit, 6 scen. |
-| select_time_trial | - | (same) | selection_updated | observed | 59 | unit, 17 scen. |
+| select_time_trial | - | (same) | selection_updated | observed | 59 | unit, 18 scen. |
 
 ### split_screen
 
@@ -1113,7 +1113,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | buy_selected_vehicle | game=single_championship | (same) | transitioned | observed | 224 | unit, 2 scen. |
 | buy_selected_vehicle | game=split_championship | championship_menu | transitioned | observed | 110 | unit, 6 scen. |
 | buy_selected_vehicle | game=split_championship | (same) | transitioned | observed | 225 | neither |
-| buy_selected_vehicle | game=time_trial | course_selector | transitioned | observed | 107 | unit, 13 scen. |
+| buy_selected_vehicle | game=time_trial | course_selector | transitioned | observed | 107 | unit, 14 scen. |
 | buy_selected_vehicle | game=versus | championship_menu | transitioned | observed | 109 | unit, 14 scen. |
 | buy_selected_vehicle | game=versus | (same) | transitioned | observed | 225 | neither |
 | cancel_vehicle_selector | game=fun | exit_confirmation | transitioned | observed | 259 | unit, 2 scen. |
@@ -1140,7 +1140,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | vehicle_next | game=network_versus | (same) | selection_updated | unobserved | - | neither |
 | vehicle_next | game=single_championship | (same) | selection_updated | observed | 106 | unit, 5 scen. |
 | vehicle_next | game=split_championship | (same) | selection_updated | observed | 258 | 2 scen. |
-| vehicle_next | game=time_trial | (same) | selection_updated | observed | 106 | unit, 11 scen. |
+| vehicle_next | game=time_trial | (same) | selection_updated | observed | 106 | unit, 12 scen. |
 | vehicle_next | game=versus | (same) | selection_updated | observed | 106 | 8 scen. |
 | vehicle_previous | game=fun | (same) | selection_updated | observed | 259 | 1 scen. |
 | vehicle_previous | game=network_championship | (same) | selection_updated | unobserved | - | neither |

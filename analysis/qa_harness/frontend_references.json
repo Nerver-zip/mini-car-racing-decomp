@@ -1616,7 +1616,7 @@
     ]
    },
    "native": {
-    "scenario": "frontend-parity-time-trial",
+    "scenario": "frontend-parity-exit-course",
     "capture": "exit_over_course"
    },
    "regions": {
@@ -1627,8 +1627,8 @@
      206
     ]
    },
-   "phase": "native course phase fixed at 52 (fitted to this original frame)",
-   "notes": "both over League F via Random; native stage within the league is a fallback"
+   "phase": "native course phase 200 fitted to the visible reference preview",
+   "notes": "original random selection matched by directly selecting course 28 in the native scenario"
   },
   {
    "id": "time_trial_race",
