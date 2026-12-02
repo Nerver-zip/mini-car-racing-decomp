@@ -12,9 +12,10 @@ tags:
 
 ## Summary
 
-**The definition of done in the frontend goal (section 13) remains under
-audit** ([verdict](#verdict-on-goal-section-13)). The nine sampled drift-smoke
-pixels have been corrected; broader validation remains. The
+**Ready for review under the owner acceptance of 2026-12-02**
+([acceptance](#owner-acceptance-for-review-2026-12-02)). Exhaustive fidelity
+remains unproven as detailed in the report. The nine sampled drift-smoke
+pixels have been corrected. The
 native frontend covers the intro, main menu, drivers, options, local Single
 Player and Multiplayer setup, car and course selection, garage, game menu and
 Time Trial with pause, finish and ghost. Compared screens mostly differ from
@@ -174,13 +175,23 @@ stay in scope. Edge classification is by screen and guard name.
 Reference checkpoints (311 of 313) were not split; 300 were compared before
 the full-driver correction, eight after it, and three numeric-binding frames later.
 
+## Owner acceptance for review (2026-12-02)
+
+The owner asked to close obvious critical issues and consider the delivery
+ready without exact measurements in every area; serious instrumented audio
+measurement is not required. Under that acceptance, the in-scope frontend
+and Time Trial are ready for review based on the passing scenarios, original
+comparisons and owner feedback. The residuals and deferred modes below remain
+documented; no claim is made that every pixel, timing or device has been
+proved identical. This PR is stacked on the still-open PR #18.
+
 ## Verdict on goal section 13
 
 The nine sampled smoke pixels are corrected in Good and Excellent, with the
 new boundary regression and cached visual comparisons. The overall section 13
-claim remains unproven pending final validation and a requirement-by-requirement
-audit. Device audio and vsynced timing remain blocked as recorded above; some
-other behaviour was explicitly deferred by the owner to later pull requests.
+claim of exhaustive fidelity remains unproven. Under the owner acceptance above,
+instrumented device audio and exact vsynced timing are not required for review;
+some other behaviour was explicitly deferred to later pull requests.
 
 Limits the owner should know:
 
