@@ -209,6 +209,15 @@ Limits the owner should know:
 
 ## Test results
 
+On 2026-12-02, the 43 scenarios referenced by the visual manifest were
+run against `6627f27`: all passed (two race scenarios serial, two other jobs,
+19.5 minutes). The resulting comparison has 308 entries and two skipped
+Championship race entries; every compared capture records executable SHA-256
+`51520201d9dc6c8b413571817b1f04e84e25aac8cf24b95c1858c41e93f6137f`.
+A first attempt with four jobs had startup timeouts under load and was stopped;
+it does not contribute captures to this result.
+
+
 On 2026-12-02 after the visibility-boundary correction: `dev` built and
 ran 72 tests successfully with one local-capture test skipped; `core` built
 and ran 65 successfully with that capture test skipped and the intro decode
