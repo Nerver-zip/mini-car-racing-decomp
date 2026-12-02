@@ -56,8 +56,20 @@ def sha256(path: Path) -> str:
 def find_native(scenarios: Path, scenario: str, capture: str) -> Path | None:
     """Newest successful capture of a named scenario checkpoint."""
     runs = sorted((scenarios / scenario).glob(f"*/{capture}.bmp"),
-                  key=lambda path: path.parent.name)
-    return runs[-1] if runs else None
+                  key=lambda path: path.parent.name, reverse=True)
+    for path in runs:
+        # A capture can be written well before a later checkpoint fails.
+        # Only a completed run with an intact capture is usable evidence.
+        try:
+            marker = json.loads((path.parent / "success.json").read_text())
+            if (marker.get("schema") == 1 and marker.get("status") == "passed"
+                    and marker.get("scenario") == scenario
+                    and marker.get("metadata_sha256") == sha256(path.parent / "metadata.json")
+                    and marker.get("captures", {}).get(path.name) == sha256(path)):
+                return path
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    return None
 
 
 def load_original(path: Path, crop: list) -> "Image.Image":
@@ -94,7 +106,8 @@ def evaluate(manifest: dict, root: Path, scenarios: Path, output: Path) -> dict:
         native_path = find_native(scenarios, entry["native"]["scenario"],
                                   entry["native"]["capture"])
         if native_path is None:
-            skip("native capture missing; run scenario " + entry["native"]["scenario"])
+            skip("no intact capture from a completed run; rerun scenario " +
+                 entry["native"]["scenario"])
             continue
         original = load_original(original_path, entry["original"]["crop"])
         native = Image.open(native_path).convert("RGB")

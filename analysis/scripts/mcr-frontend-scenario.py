@@ -20,6 +20,8 @@ spec = importlib.util.spec_from_file_location(
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
 
+from frontend_run_integrity import record_success
+
 
 def wait_state(path, step, previous_lines, process, timeout=10):
     expected = step["expect"]
@@ -345,7 +347,6 @@ def main():
                     if (out / f"{first}-{name}").read_bytes() != \
                             (out / f"{second}-{name}").read_bytes():
                         raise RuntimeError(f"race frames differ: {first} {second} {entry}")
-            print("PASS:", scenario["name"], "captures:", out)
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -354,6 +355,10 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait(timeout=2)
+    # Only after all assertions and process cleanup succeed can a cached
+    # comparison consume the captures. Interrupted or failed runs have no marker.
+    record_success(out, scenario)
+    print("PASS:", scenario["name"], "captures:", out)
 
 
 if __name__ == "__main__":

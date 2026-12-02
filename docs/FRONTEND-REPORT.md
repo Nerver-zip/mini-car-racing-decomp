@@ -248,6 +248,19 @@ ignored captures cited in the
 [frontend investigation](../analysis/evidence/FRONTEND-INVESTIGATION.md)
 (`frontend-main-panels`, 2026-11-27) are no longer on disk.
 
+On 2026-12-02, the complete native frontend battery at `c4b20db` passed
+85 scenarios, with 11 race scenarios serialized and two other jobs in
+parallel (34.1 minutes). This run predates the success-marker change below;
+it establishes scenario results, not newly certified comparison captures.
+
+Cached native comparisons require a `success.json` marker written after all
+scenario checks and process cleanup finish. The marker binds the scenario
+metadata and captures to SHA-256 hashes; incomplete, older unmarked, or
+modified runs are skipped. Rerun the named scenario to refresh such a cache.
+The first comparison with this rule, after two new scenario runs, produced
+18 compared and 284 skipped entries; the older 300-comparison result above
+predates the marker requirement.
+
 ```sh
 cmake --preset dev && cmake --build --preset dev && ctest --preset dev --output-on-failure
 cmake --preset core && cmake --build --preset core && ctest --preset core --output-on-failure

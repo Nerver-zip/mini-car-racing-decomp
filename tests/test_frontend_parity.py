@@ -61,6 +61,26 @@ class ManifestTest(unittest.TestCase):
 
 @unittest.skipIf(Image is None, "Pillow is required for frontend image comparison")
 class EvaluateTest(unittest.TestCase):
+    def test_incomplete_and_modified_captures_are_not_selected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            runs = Path(temporary) / "runs"
+            old = runs / "menus" / "1"
+            new = runs / "menus" / "2"
+            old.mkdir(parents=True)
+            new.mkdir(parents=True)
+            (old / "shot.bmp").write_bytes(b"verified")
+            (new / "shot.bmp").write_bytes(b"partial")
+            (old / "metadata.json").write_text("{}")
+            marker = {"schema": 1, "status": "passed", "scenario": "menus",
+                      "metadata_sha256": hashlib.sha256(b"{}").hexdigest(),
+                      "captures": {"shot.bmp": hashlib.sha256(b"verified").hexdigest()}}
+            (old / "success.json").write_text(json.dumps(marker))
+            self.assertEqual(parity.find_native(runs, "menus", "shot"), old / "shot.bmp")
+            (old / "shot.bmp").write_bytes(b"modified")
+            self.assertIsNone(parity.find_native(runs, "menus", "shot"))
+            (new / "success.json").write_text("{broken")
+            self.assertIsNone(parity.find_native(runs, "menus", "shot"))
+
     def test_metrics_ordering_newest_run_and_skips(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -76,6 +96,17 @@ class EvaluateTest(unittest.TestCase):
                 for x in range(red_pixels):
                     image.putpixel((x, 0), (level, 0, 0))
                 image.save(directory / f"{name}.bmp")
+                marker_path = directory / "success.json"
+                metadata_path = directory / "metadata.json"
+                metadata_path.write_text("{}")
+                marker = (json.loads(marker_path.read_text()) if marker_path.exists()
+                          else {"schema": 1, "status": "passed",
+                                "scenario": "menus",
+                                "metadata_sha256": hashlib.sha256(b"{}").hexdigest(),
+                                "captures": {}})
+                marker["captures"][f"{name}.bmp"] = hashlib.sha256(
+                    (directory / f"{name}.bmp").read_bytes()).hexdigest()
+                marker_path.write_text(json.dumps(marker))
 
             native("1", "close", 640)
             native("2", "close", 1)
