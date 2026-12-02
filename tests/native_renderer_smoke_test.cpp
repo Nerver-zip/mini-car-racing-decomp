@@ -12,6 +12,37 @@
 
 namespace {
 
+// The frontend and race must exchange renderers without replacing the window.
+bool frontend_race_reuses_window() {
+    if (!SDL_Init(SDL_INIT_VIDEO)) return false;
+    SDL_Window* window = SDL_CreateWindow("MCR transition", 640, 480,
+                                          SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        return false;
+    }
+    const SDL_WindowID id = SDL_GetWindowID(window);
+    SDL_Renderer* frontend = SDL_CreateRenderer(window, nullptr);
+    bool ok = frontend != nullptr;
+    if (frontend) SDL_DestroyRenderer(frontend);
+    if (ok) {
+        mcr::render::NativeRendererConfig config;
+        config.window = window;
+        {
+            mcr::render::NativeRenderer race(config);
+            ok = race.window() == window && SDL_GetWindowID(race.window()) == id;
+            race.present();
+        }
+        ok = ok && SDL_GetWindowFromID(id) == window;
+        frontend = SDL_CreateRenderer(window, nullptr);
+        ok = ok && frontend != nullptr;
+        if (frontend) SDL_DestroyRenderer(frontend);
+    }
+    SDL_DestroyWindow(window);
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);
+    return ok;
+}
+
 // A window manager can make the race window larger than the 640x480 picture:
 // the overlay must stay centred, with the rest cleared.
 bool letterbox_follows_window_size() {
@@ -41,6 +72,10 @@ bool letterbox_follows_window_size() {
 
 int main() {
     try {
+        if (!frontend_race_reuses_window()) {
+            std::cerr << "frontend/race window transition failed\n";
+            return 1;
+        }
         if (!letterbox_follows_window_size()) {
             std::cerr << "overlay did not follow a resized window\n";
             return 1;

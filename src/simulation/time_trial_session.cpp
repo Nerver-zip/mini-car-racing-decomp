@@ -81,6 +81,28 @@ void TimeTrialSession::post_step(OriginalVehicleState& car) {
     ++driver_.lap_ticks;
     if (driver_.laps_started < config_.laps) ++driver_.total_ticks;
     if (car.car_active) test_checkpoint_crossings();
+    // The checkpoint line's left normal is the respawn heading (see
+    // respawn below). Use the nearest line to approximate the local road
+    // direction; exact original wrong-way detection remains unverified.
+    driver_.wrong_way = false;
+    double nearest_distance = INFINITY;
+    for (const auto& segment : config_.segments) {
+        if (segment.kind != 1U && segment.kind != 2U) continue;
+        const double dx = segment.x1 - segment.x0;
+        const double dy = segment.y1 - segment.y0;
+        const double length_sq = dx * dx + dy * dy;
+        if (length_sq <= 0.0) continue;
+        const double t = std::clamp(((car.pos_x - segment.x0) * dx +
+                                     (car.pos_y - segment.y0) * dy) / length_sq,
+                                    0.0, 1.0);
+        const double ex = car.pos_x - (segment.x0 + t * dx);
+        const double ey = car.pos_y - (segment.y0 + t * dy);
+        const double distance = ex * ex + ey * ey;
+        if (distance >= nearest_distance) continue;
+        nearest_distance = distance;
+        const double along = (-dy * car.vel_x + dx * car.vel_y) / std::sqrt(length_sq);
+        driver_.wrong_way = car.car_active && !finished() && along < -0.0001;
+    }
     update_countdown(car);        // FUN_00420fb0 (0x420b97)
     if (finished() && post_finish_ticks_ < kPostFinishTicks) ++post_finish_ticks_;
     if (!finish_sound_started_ && finished()) {

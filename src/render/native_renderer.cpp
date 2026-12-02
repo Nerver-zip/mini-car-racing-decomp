@@ -314,6 +314,7 @@ struct NativeRenderer::Impl {
     };
 
     SDL_Window* window{};
+    bool owns_window{};
     SDL_GLContext context{};
     GLuint mesh_program{};
     GLuint texture_program{};
@@ -387,8 +388,12 @@ struct NativeRenderer::Impl {
             }
             auto flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
             if (config.hidden) flags |= SDL_WINDOW_HIDDEN;
-            window = SDL_CreateWindow(config.title.c_str(), config.width,
-                                      config.height, flags);
+            window = config.window;
+            if (window == nullptr) {
+                window = SDL_CreateWindow(config.title.c_str(), config.width,
+                                          config.height, flags);
+                owns_window = true;
+            }
             if (window == nullptr) sdl_error("SDL window creation failed");
             context = SDL_GL_CreateContext(window);
             if (context == nullptr) sdl_error("OpenGL context creation failed");
@@ -478,7 +483,7 @@ struct NativeRenderer::Impl {
         if (mesh_program != 0U) glDeleteProgram(mesh_program);
         if (context != nullptr) SDL_GL_DestroyContext(context);
         context = nullptr;
-        if (window != nullptr) SDL_DestroyWindow(window);
+        if (owns_window && window != nullptr) SDL_DestroyWindow(window);
         window = nullptr;
         // Balance this renderer's video initialization without shutting down
         // other SDL windows and audio owned by an embedding application.

@@ -23,6 +23,8 @@ struct NativeRendererConfig {
     int width{1280};
     int height{800};
     bool hidden{};
+    // Optional OpenGL-capable window owned by the caller.
+    SDL_Window* window{};
 };
 
 struct NativeFrameOptions {

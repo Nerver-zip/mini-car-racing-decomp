@@ -272,6 +272,7 @@ struct TimeTrialHudSprites {
     std::optional<formats::HudSprite> best_label;     // DAT 242 (BT:)
     std::optional<formats::HudSprite> colon;          // DAT 223
     std::optional<formats::HudSprite> false_start_banner;  // DAT 240 (English)
+    std::optional<formats::HudSprite> wrong_way_banner;    // DAT 235 (English)
     std::array<std::optional<formats::HudSprite>, 10U> big_digits{};   // 198..207
     std::array<std::optional<formats::HudSprite>, 10U> small_digits{}; // 208..217
     std::optional<formats::HudImage> status_strip;    // DAT 227
@@ -288,6 +289,7 @@ struct TimeTrialHudState {
     long marker_y{};
     bool marker_visible{};
     bool false_start_banner_visible{};
+    bool wrong_way_banner_visible{};
 };
 
 inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
@@ -329,6 +331,14 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
         // pure red, visible from tick 64 to the end of the 180-tick HUD event.
         hud_draw_sprite(pixels, width, height, 256, 40,
                         *sprites.false_start_banner, 255, 0, 0);
+    }
+    if (!state.false_start_banner_visible && state.wrong_way_banner_visible &&
+        sprites.wrong_way_banner) {
+        // Position and colour follow the existing race-message presentation.
+        const long x = (static_cast<long>(width) -
+                        static_cast<long>(sprites.wrong_way_banner->width)) / 2;
+        hud_draw_sprite(pixels, width, height, x, 40,
+                        *sprites.wrong_way_banner, 255, 0, 0);
     }
     if (sprites.status_strip) {
         hud_draw_status_strip(pixels, width, height, *sprites.status_strip);

@@ -234,6 +234,22 @@ int main() {
         CHECK(banner_frame[40U * 640U + 256U] != red);
     }
 
+    // Wrong-way message uses the original banner, centred, and yields to
+    // false start when both messages are active.
+    {
+        std::vector<std::uint16_t> frame(640U * 480U, 0U);
+        TimeTrialHudSprites sprites;
+        sprites.wrong_way_banner = solid(4U, 3U);
+        TimeTrialHudState state;
+        state.wrong_way_banner_visible = true;
+        draw_time_trial_hud(frame, 640U, 480U, sprites, state, nullptr);
+        CHECK(frame[40U * 640U + 318U] == hud_rgb565(255, 0, 0));
+        std::fill(frame.begin(), frame.end(), 0U);
+        state.wrong_way_banner_visible = false;
+        draw_time_trial_hud(frame, 640U, 480U, sprites, state, nullptr);
+        CHECK(frame[40U * 640U + 318U] == 0U);
+    }
+
     // FUN_004142e0 sets object+0x2d0 for any positive body span that survives
     // the visibility mask; a single visible span suppresses the arrow.
     CHECK(hidden_vehicle_arrow_should_draw(0U, true));

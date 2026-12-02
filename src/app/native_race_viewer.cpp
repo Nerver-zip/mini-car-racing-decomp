@@ -1997,7 +1997,8 @@ void report_state(
     }
 }
 
-int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
+int run(const Options& options, app::FrontendRaceRecord* frontend_record,
+        SDL_Window* frontend_window) {
     std::optional<simulation::VehicleReplay> legacy_drive_playback;
     const auto legacy_replay_path = options.legacy_live_replay_path
         ? options.legacy_live_replay_path : options.legacy_replay_path;
@@ -2114,6 +2115,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
     renderer_config.width = options.width;
     renderer_config.height = options.height;
     renderer_config.hidden = options.capture_path.has_value();
+    renderer_config.window = frontend_window;
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
@@ -2463,6 +2465,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
         bool hud_active{};
         int hud_explosion_age{-1};
         bool hud_false_start_banner_visible{};
+        bool hud_wrong_way_banner_visible{};
         bool hud_display_destroyed{};
         simulation::OriginalVehicleState hud_frozen_state;
         simulation::OriginalVehicleState last_stepped_state;
@@ -2498,6 +2501,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
         bool texture_effect_active{};
         std::uint32_t texture_rng{0x9e3779b9U};
         std::optional<formats::HudSprite> hud_false_start_banner;  // resource 240
+        std::optional<formats::HudSprite> hud_wrong_way_banner;    // resource 235
         int hud_lap{1};
         int hud_time_centis{};
         int hud_health{};
@@ -2879,6 +2883,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                             .value_or(std::vector<formats::HudImage>{});
                         hud_bt_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 242U, 4096U, "HUD label"));
+                        hud_wrong_way_banner = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 235U, 4096U, "HUD banner"));
                         hud_false_start_banner = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 240U, 4096U, "HUD banner"));
                         try {
@@ -3937,6 +3943,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     sprites.lap_label = hud_lap_label;
                     sprites.best_label = hud_bt_label;
                     sprites.false_start_banner = hud_false_start_banner;
+                    sprites.wrong_way_banner = hud_wrong_way_banner;
                     sprites.colon = hud_colon;
                     sprites.status_strip = hud_status_strip;
                     sprites.health_frames = hud_health_frames;
@@ -3971,6 +3978,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                                   << " pos=" << active_state.pos_x << ','
                                   << active_state.pos_y << '\n';
                     }
+                    hud_state.wrong_way_banner_visible = hud_wrong_way_banner_visible;
                     hud_state.false_start_banner_visible =
                         hud_false_start_banner_visible;
                     render::draw_time_trial_hud(full_frame_pixels, full_width,
@@ -4521,6 +4529,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
                     // the destroyed pass, while the banner keeps blinking
                     // until the post-green respawn (measured windows in
                     // time_trial_hud.hpp).
+                    hud_wrong_way_banner_visible = session.driver().wrong_way &&
+                        render::false_start_banner_visible_for(session.countdown_timer() - 2);
                     hud_false_start_banner_visible =
                         session.driver().false_start &&
                         render::false_start_banner_visible_for(
@@ -5064,9 +5074,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record) {
 } // namespace
 
 int mcr::app::run_native_race_viewer(int argc, char** argv,
-                                     FrontendRaceRecord* record) {
+                                     FrontendRaceRecord* record, SDL_Window* window) {
     try {
-        return run(parse_options(argc, argv), record);
+        return run(parse_options(argc, argv), record, window);
     } catch (const std::exception& error) {
         std::cerr << "mcr_race_viewer: " << error.what() << '\n';
         return 1;

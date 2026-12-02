@@ -1501,7 +1501,7 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
                            std::size_t course, std::size_t vehicle,
                            std::size_t paint, unsigned master_volume,
                            std::size_t car_graphics,
-                           FrontendRaceRecord& record) {
+                           FrontendRaceRecord& record, SDL_Window* window) {
     std::vector<std::string> arguments{
         "mini-car-racing", "--dat", dat_path.string(), "--font8",
         system_font8_path.string(), "--drive", "--time-trial",
@@ -1513,7 +1513,7 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
     argv.reserve(arguments.size());
     for (auto& argument : arguments) argv.push_back(argument.data());
     return run_native_race_viewer(static_cast<int>(argv.size()), argv.data(),
-                                  &record);
+                                  &record, window);
 }
 
 }  // namespace
@@ -1633,29 +1633,31 @@ int run_native_frontend(const std::filesystem::path& dat_path,
     bool running = true;
     bool intro_pending = true;
     std::size_t capture_sequence_index = 0U;
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        throw std::runtime_error("SDL video initialization failed: " +
+                                 std::string(SDL_GetError()));
+    }
+    struct VideoGuard {
+        ~VideoGuard() { SDL_QuitSubSystem(SDL_INIT_VIDEO); }
+    } video_guard;
+    // Keep the same window for the frontend and race. The renderer is released
+    // before handing the window to the race OpenGL context and recreated on return.
+    auto owned_window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>(
+        SDL_CreateWindow("Asphalt Duell", logical_width, logical_height,
+                         SDL_WINDOW_OPENGL), &SDL_DestroyWindow);
+    if (!owned_window) {
+        throw std::runtime_error("could not create frontend window: " +
+                                 std::string(SDL_GetError()));
+    }
+    SDL_Window* window = owned_window.get();
     while (running) {
-        if (!SDL_Init(SDL_INIT_VIDEO)) {
-            throw std::runtime_error("SDL video initialization failed: " +
-                                     std::string(SDL_GetError()));
-        }
-        SDL_Window* window = SDL_CreateWindow(
-            "Asphalt Duell", logical_width, logical_height, 0U);
-        if (window == nullptr) {
-            SDL_Quit();
-            throw std::runtime_error("could not create frontend window: " +
-                                     std::string(SDL_GetError()));
-        }
         SDL_Renderer* renderer = SDL_CreateRenderer(window, nullptr);
         if (renderer == nullptr) {
-            SDL_DestroyWindow(window);
-            SDL_Quit();
             throw std::runtime_error("could not create frontend renderer: " +
                                      std::string(SDL_GetError()));
         }
         if (!SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)) {
             SDL_DestroyRenderer(renderer);
-            SDL_DestroyWindow(window);
-            SDL_Quit();
             throw std::runtime_error("could not enable frontend alpha drawing: " +
                                      std::string(SDL_GetError()));
         }
@@ -1663,8 +1665,6 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 renderer, logical_width, logical_height,
                 SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
             SDL_DestroyRenderer(renderer);
-            SDL_DestroyWindow(window);
-            SDL_Quit();
             throw std::runtime_error("could not set 640x480 frontend canvas: " +
                                      std::string(SDL_GetError()));
         }
@@ -2662,9 +2662,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
         canvas_texture.reset();
         if (text_input_active) (void)SDL_StopTextInput(window);
         SDL_DestroyRenderer(renderer);
-        SDL_DestroyWindow(window);
         audio_backend.reset();
-        SDL_Quit();
         persist();
 
         if (quit_process || !running) break;
@@ -2682,7 +2680,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 dat_path, system_font8_path, course, state.selected_vehicle,
                 state.player_emblems[0],
                 frontend_volume_master(state.sound_volume),
-                static_cast<std::size_t>(state.car_graphics_quality), record);
+                static_cast<std::size_t>(state.car_graphics_quality), record, window);
             if (record.improved && record.best_ticks) {
                 state.course_record_ticks.at(course) = *record.best_ticks;
                 state.course_record_drivers.at(course) =

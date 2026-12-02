@@ -366,9 +366,39 @@ void test_record_comparison_and_post_finish_run_out() {
     CHECK(s.post_finish_elapsed());
 }
 
+void test_wrong_way_tracks_nearby_checkpoint_direction() {
+    auto config = make_config();
+    config.start_stage = kCountdownGreenStage;
+    // A second checkpoint points north: nearest segment should define direction.
+    config.segments.push_back({9.0F, 0.0F, 11.0F, 0.0F, 1, 1U, 0U});
+    TimeTrialSession session(config);
+    auto car = make_car(-2.0);
+    car.vel_x = 0.02;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way);
+    car.vel_x = -0.02;
+    tick(session, car);
+    CHECK(session.driver().wrong_way);
+    car.vel_x = 0;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way);
+    car.pos_x = 10.0;
+    car.pos_y = -2.0;
+    car.vel_y = 0.02;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way);
+    car.vel_y = -0.02;
+    tick(session, car);
+    CHECK(session.driver().wrong_way);
+    car.car_active = false;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way);
+}
+
 } // namespace
 
 int main() {
+    test_wrong_way_tracks_nearby_checkpoint_direction();
     test_record_comparison_and_post_finish_run_out();
     test_finish_locks_controls();
     test_lamps_and_time_format();
