@@ -446,6 +446,7 @@ static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_limit_pickup = 0U;
 static uint32_t g_fun_prepare_self_destruction = 0U;
+static uint32_t g_fun_rng_trace = 0U;
 static uint32_t g_fun_shield_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
 static uint32_t g_fun_finish_trace = 0U;
@@ -729,6 +730,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_scene_dump = parse_u32(val, 0);
     } else if (c_streq(key, "SMOKE_DUMP")) {
         g_smoke_dump = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_RNG_TRACE")) {
+        g_fun_rng_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SELF_DESTRUCTION")) {
         g_fun_prepare_self_destruction = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_LIMIT_PICKUP")) {
@@ -854,6 +857,8 @@ typedef uint32_t (__cdecl *fn_get_clock_ms_t)(void);
 typedef void (__thiscall *fn_input_poll_t)(void* driver_mgr);
 typedef void (__thiscall *fn_scene_unlock_t)(void* ddraw_mgr, uint16_t** pp_pixels);
 
+static void __cdecl hook_fun_rng_seed(uint32_t seed);
+static uint32_t __cdecl hook_fun_rng_draw(void);
 static char __fastcall hook_init_step(void* coord);
 static char __fastcall hook_loop_step(void* coord);
 static char __fastcall hook_loop_render(void* coord);
@@ -1374,6 +1379,16 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "fun_rng_seed", 0x004191A7U, 0x0044EBF0U, (void*)hook_fun_rng_seed },
+    { "fun_rng_flag", 0x0042308DU, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_initial0", 0x00421B78U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_initial1", 0x00421B99U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_initial2", 0x00421BB6U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_initial3", 0x00421BD3U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_item0", 0x00422E56U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_item1", 0x00422E77U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_item2", 0x00422E94U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_item3", 0x00422EB1U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_edges", 0x004118A2U, 0x00412AD0U, (void*)hook_projectile_edges },
     { "audio_409da7", 0x00409DA7U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_40b12e", 0x0040B12EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
@@ -1454,6 +1469,8 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
+        if ((s->hook_fn == (void*)hook_fun_rng_seed ||
+             s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
         if (insn[0] != 0xE8U) {
             char msg[128];
@@ -1486,6 +1503,8 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
+        if ((s->hook_fn == (void*)hook_fun_rng_seed ||
+             s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
         DWORD old_prot = 0;
         if (!VirtualProtect((LPVOID)insn, 5U, PAGE_EXECUTE_READWRITE, &old_prot)) {
@@ -1815,6 +1834,39 @@ static void poll_interactive_commands(void) {
 
 /* ---------------- Hook Implementations ---------------- */
 
+/* Bounded call-site traces: keep the original generator and seed routine. */
+static void write_fun_rng_row(uint32_t site, uint32_t before, uint32_t count,
+                              uint32_t after, uint32_t value) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U;
+    if (rows >= 512U) return;
+    if (file == INVALID_HANDLE_VALUE)
+        file = CreateFileA(QA_IO_DIR "\\fun_rng_calls.bin", GENERIC_WRITE,
+                           FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (file != INVALID_HANDLE_VALUE) {
+        const uint32_t row[] = {site, before, count, after, value};
+        DWORD written = 0;
+        WriteFile(file, row, sizeof(row), &written, 0);
+        ++rows;
+    }
+}
+
+static void __cdecl hook_fun_rng_seed(uint32_t seed) {
+    const uint32_t site = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
+    const uint32_t before = *(const uint32_t*)(uintptr_t)0x0046F1ECU;
+    ((void (__cdecl *)(uint32_t))(uintptr_t)0x0044EBF0U)(seed);
+    write_fun_rng_row(site, before, 0U, *(const uint32_t*)(uintptr_t)0x0046F1ECU, seed);
+}
+
+static uint32_t __cdecl hook_fun_rng_draw(void) {
+    const uint32_t site = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
+    const uint32_t before = *(const uint32_t*)(uintptr_t)0x0046F1ECU;
+    const uint32_t count = *(const uint32_t*)(uintptr_t)0x0046F1F0U;
+    const uint32_t value = ((uint32_t (__cdecl *)(void))(uintptr_t)0x0044EC20U)();
+    write_fun_rng_row(site, before, count, *(const uint32_t*)(uintptr_t)0x0046F1ECU, value);
+    return value;
+}
+
 static char __fastcall hook_init_step(void* coord) {
     g_in_race = 1;
     g_race_coord = (const uint8_t*)coord;
@@ -1977,13 +2029,18 @@ static char __fastcall hook_loop_step(void* coord) {
         uint8_t* manager = (uint8_t*)coord + 0x3b70cU;
         for (uint32_t i = 0; i < 600U; ++i) {
             const uint8_t* obj = manager + 0x348U + i * 0x20U;
-            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == 10) {
+            const int16_t wanted = g_fun_prepare_refill == 4U ? 9 : 10;
+            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == wanted) {
                 uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+                if (g_fun_prepare_refill == 4U)
+                    *(int32_t*)(car + OFF_CAR_HEALTH) = 20;
                 *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(obj, 0U);
                 *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(obj, 4U);
                 *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(obj, 8U);
+                write_log_line(g_fun_prepare_refill == 4U
+                    ? "INFO FUN_PREPARE_REFILL prepared damage and repair pickup contact"
+                    : "INFO FUN_PREPARE_REFILL injected car XYZ before race step");
                 g_fun_prepare_refill = 0U;
-                write_log_line("INFO FUN_PREPARE_REFILL injected car XYZ before race step");
                 break;
             }
         }

@@ -36,7 +36,7 @@ scenario = load_script("mcr-frontend-scenario.py", "mcr_scenario")
 
 
 def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
-             objective_fixture=False, capture_output=None, track_count=11, laser_fixture=False, laser_physical=False, armor_fixture=False, machinegun_fixture=False, finish_fixture=False):
+             objective_fixture=False, capture_output=None, track_count=11, laser_fixture=False, laser_physical=False, armor_fixture=False, machinegun_fixture=False, finish_fixture=False, repair_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -49,7 +49,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     env.update({"MCR_FRONTEND_STATE_LOG": str(state_log), "MCR_QA_RACE_BOX_LOG": "1",
                 "MCR_QA_INPUT_SCRIPT": str(script), "MCR_QA_FUN_TELEMETRY": "1",
                 "MCR_QA_RACE_CAPTURE_DIR": str(directory),
-                "MCR_QA_RACE_CAPTURE_TICKS": "1:380,1:480,1:720"})
+                "MCR_QA_RACE_CAPTURE_TICKS": ("1:380,1:480,1:540,1:720" if repair_fixture
+                                               else "1:380,1:480,1:720")})
     if laser_physical:
         env["MCR_QA_INPUT_PACED"] = "1"
         env["MCR_QA_WEAPON_PHYSICAL"] = "1"
@@ -57,6 +58,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_QA_FUN_OBJECTIVE_FIXTURE"] = "1"
     else:
         env.pop("MCR_QA_FUN_OBJECTIVE_FIXTURE", None)
+    if repair_fixture:
+        env["MCR_QA_FUN_REPAIR_FIXTURE"] = "1"
+    else:
+        env.pop("MCR_QA_FUN_REPAIR_FIXTURE", None)
     if finish_fixture:
         env["MCR_QA_FUN_FINISH_FIXTURE"] = "1"
     else:
@@ -104,7 +109,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
             for track in range(track_count):
                 frames = [directory / "race1_380.ppm", directory / "race1_480.ppm"]
                 keep_frame = directory / "race1_720.ppm"
-                for frame in [*frames, keep_frame]:
+                repair_frame = directory / "race1_540.ppm"
+                for frame in [*frames, keep_frame, repair_frame]:
                     frame.unlink(missing_ok=True)
                 smoke.send_input(smoke.CLICK_HELPER, "443", "449", environment=env)
                 scenario.wait_race_frame(frames[0], process, timeout=timeout)
@@ -113,6 +119,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 scenario.wait_race_frame(frames[1], process, timeout=timeout)
                 if fixture_active and name == "keep":
                     scenario.wait_race_frame(keep_frame, process, timeout=timeout)
+                if repair_fixture:
+                    scenario.wait_race_frame(repair_frame, process, timeout=timeout)
                 if not objective_fixture and not laser_fixture and frames[0].read_bytes() == frames[1].read_bytes():
                     raise RuntimeError(f"{name} track {track}: race frames did not change")
                 if finish_fixture:
@@ -174,6 +182,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             raise RuntimeError(
                                 f"{name} track {track}: pickup/periodic scoring failed: "
                                 f"events={events} poses={carried_scores}")
+                if repair_fixture:
+                    repaired = re.search(r"fun_qa_repair after=(\d+) max=(\d+)", session_output)
+                    if "fun_qa_repair_prepared before=20" not in session_output or not repaired or repaired.group(1) != repaired.group(2):
+                        raise RuntimeError(f"{name}: repair pickup failed: {session_output[-3000:]}")
                 poses = re.findall(r"fun_qa_pose tick=(\d+) x=([-+0-9.eE]+) y=([-+0-9.eE]+)",
                                    session_output)
                 by_tick = {int(tick): (float(x), float(y)) for tick, x, y in poses}
@@ -195,7 +207,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         for tick, ammo in ((424, 8), (448, 7))
                     ):
                         raise RuntimeError(f"{name} track {track}: machine-gun repeat cadence failed")
-                selected_frame = keep_frame if fixture_active and name == "keep" else frames[1]
+                selected_frame = (repair_frame if repair_fixture else
+                                  keep_frame if fixture_active and name == "keep" else frames[1])
                 keep_capture = name == "keep" and track == 0
                 if capture_output is not None and (track == track_count - 1 or keep_capture):
                     capture_output.mkdir(parents=True, exist_ok=True)
@@ -231,6 +244,8 @@ def main():
     parser.add_argument("--font8", type=Path, default=ROOT / "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin")
     parser.add_argument("--timeout", type=int, default=90)
     parser.add_argument("--mode", choices=("deathmatch", "capture", "keep", "all"), default="all")
+    parser.add_argument("--repair-fixture", action="store_true",
+                        help="prepare damage and contact with an original-style repair pickup")
     parser.add_argument("--machinegun-fixture", action="store_true",
                         help="buy and exercise the standard machine gun")
     parser.add_argument("--armor-fixture", action="store_true",
@@ -252,6 +267,7 @@ def main():
         args.capture_output = args.capture_output.resolve()
     env = smoke.private_display_environment()
     env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+    env["MCR_QA_FUN_RNG_SEED"] = "1"  # reproducible bounded smoke sessions
     for path in (args.exe, args.dat, args.font8):
         if not path.is_file():
             raise RuntimeError(f"missing required local file: {path}")
@@ -262,6 +278,8 @@ def main():
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     if digest != "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4":
         raise RuntimeError("DAT SHA-256 is not the canonical reference")
+    if args.repair_fixture and (args.mode not in ("deathmatch", "capture") or args.track_count != 1):
+        raise RuntimeError("--repair-fixture requires deathmatch or capture and --track-count 1")
     if args.finish_fixture:
         if args.track_count != 1 or args.mode == "all" or (
                 args.mode != "deathmatch" and not args.objective_fixture):
@@ -279,7 +297,7 @@ def main():
             run_mode(name, y, args.exe.resolve(), args.dat.resolve(), args.font8.resolve(),
                      env, directory, args.timeout, args.objective_fixture, args.capture_output,
                      args.track_count, args.laser_fixture or args.laser_physical or args.armor_fixture or args.machinegun_fixture,
-                     args.laser_physical, args.armor_fixture, args.machinegun_fixture, args.finish_fixture)
+                     args.laser_physical, args.armor_fixture, args.machinegun_fixture, args.finish_fixture, args.repair_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

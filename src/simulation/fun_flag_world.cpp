@@ -13,7 +13,7 @@ FunFlagWorld::FunFlagWorld(std::vector<FunObjectiveCandidate> candidates,
       initial_seed_(random_seed), rng_state_(random_seed) {}
 
 void FunFlagWorld::reset() noexcept {
-    rng_state_ = initial_seed_;
+    if (!shared_rng_) rng_state_ = initial_seed_;
     ground_flag_.reset();
     probes_.clear();
     placement_failed_ = false;
@@ -28,7 +28,7 @@ bool FunFlagWorld::place(std::span<const FunFlagVehicle> vehicles) {
     std::optional<FunObjectiveCandidate> selected;
     for (int attempt = 0; attempt < 20; ++attempt) {
         const auto index = fun_objective_candidate_index(
-            next_fun_objective_random(rng_state_), candidates_.size());
+            next_fun_objective_random(shared_rng_ ? *shared_rng_ : rng_state_), candidates_.size());
         // The original may index one past the list when rand() == 32767.
         // Skip that unsafe draw; do not read outside native storage.
         if (!index) continue;

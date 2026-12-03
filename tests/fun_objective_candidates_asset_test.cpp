@@ -1,12 +1,16 @@
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/fun_objective_candidates.hpp"
 #include "mcr/simulation/fun_refill_placement.hpp"
+#include "mcr/simulation/fun_initial_pickups.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -94,6 +98,80 @@ int main(int argc, char** argv) {
                 std::abs(c.position.y - 2.34375F) > 0.00001F ||
                 std::abs(c.position.z) > 0.00001F) {
                 std::cerr << "FAIL: original world 41 objective candidate\n";
+                return 1;
+            }
+        }
+        if (resource == 41) {
+            // Original run 20261203T175847Z-1858658: state immediately
+            // after GetTickCount seeding; both pickup kinds precede the flag.
+            std::uint32_t rng = 0x13a420e1U;
+            const std::array cars{mcr::formats::AsphaltDuellCoursePoint{5.48264647F, -2.43921354F, 0.0F}};
+            const auto items = mcr::simulation::initial_fun_pickups(world, cars, rng, false);
+            constexpr std::array<std::array<float, 2>, 22> expected{{
+                {-0.189075F,-2.648826F}, {-3.142380F,-0.547517F}, {2.267330F,-7.541651F},
+                {-4.905548F,5.333737F}, {4.478693F,-3.781698F}, {-3.233996F,1.140961F},
+                {-0.832122F,6.402475F}, {-3.898113F,2.574214F}, {-0.141361F,1.806046F},
+                {2.560321F,0.384709F}, {5.039901F,-6.977005F}, {-5.412728F,2.802219F},
+                {5.979260F,-5.001987F}, {-5.415234F,0.637779F}, {-0.167332F,7.940744F},
+                {5.789282F,-5.993683F}, {0.193158F,2.943084F}, {3.347273F,-4.002418F},
+                {-2.907593F,4.298751F}, {1.430476F,-4.540340F}, {2.033569F,4.457831F},
+                {0.492787F,6.418032F}}};
+            if (items.size() != expected.size() || rng != 0x6e259f61U) {
+                std::cerr << "FAIL: original initial pickup count or RNG state: " << items.size()
+                          << " state=" << std::hex << rng << std::dec << std::endl;
+                return 1;
+            }
+            for (std::size_t i = 0; i < items.size(); ++i) {
+                if (items[i].definition != (i < 11 ? 9 : 10) ||
+                    std::abs(items[i].placement.position.x - expected[i][0]) > 0.001F ||
+                    std::abs(items[i].placement.position.y - expected[i][1]) > 0.001F) {
+                    std::cerr << "FAIL: original initial pickup sequence at " << i << std::endl;
+                    return 1;
+                }
+            }
+            mcr::simulation::OriginalVehicleState car;
+            car.pos_x = cars[0].x; car.pos_y = cars[0].y; car.pos_z = cars[0].z;
+            mcr::simulation::OriginalVehicleParameters parameters;
+            mcr::simulation::FunModeSession session({mcr::simulation::FunMode::capture_flag,
+                mcr::simulation::FunLimitKind::score, 10, 1});
+            mcr::simulation::FunFlagWorld flag(candidates, std::nullopt, 1U);
+            flag.use_shared_rng(rng);
+            const std::array vehicles{mcr::simulation::FunFlagVehicle{&car, &parameters, 0.1F}};
+            flag.update(session, vehicles);
+            const auto placed = flag.ground_flag();
+            if (!placed || rng != 0x922e84a0U || placed->face_index != 233U ||
+                std::abs(placed->position.x + 0.9375F) > 0.00001F ||
+                std::abs(placed->position.y + 5.15625F) > 0.00001F) {
+                std::cerr << "FAIL: shared original pickup and flag sequence" << std::endl;
+                return 1;
+            }
+            std::uint32_t other_rng = 0x13a420e2U;
+            const auto other_items = mcr::simulation::initial_fun_pickups(world, cars, other_rng, false);
+            if (other_items.empty() ||
+                (other_items.front().placement.position.x == items.front().placement.position.x &&
+                 other_items.front().placement.position.y == items.front().placement.position.y)) {
+                std::cerr << "FAIL: changing the initial seed did not change pickup selection" << std::endl;
+                return 1;
+            }
+            std::uint32_t keep_rng = 0x13a420e1U;
+            const auto keep_items = mcr::simulation::initial_fun_pickups(world, cars, keep_rng, true);
+            if (keep_items.size() != mcr::simulation::initial_fun_refill_count(world, true) ||
+                std::any_of(keep_items.begin(), keep_items.end(),
+                            [](const auto& item) { return item.definition != 10U; })) {
+                std::cerr << "FAIL: Keep initializes only ammunition pickups" << std::endl;
+                return 1;
+            }
+            mcr::simulation::FunRefillWorld pickups(world);
+            std::uint32_t pickup_rng = 0x13a420e1U;
+            pickups.initialize_original(cars, pickup_rng, false);
+            const auto repair = pickups.objects().front().placement.position;
+            car.pos_x = repair.x; car.pos_y = repair.y; car.pos_z = repair.z;
+            car.current_health = 20; car.max_health = 60;
+            mcr::simulation::FunRefillState equipment;
+            if (pickups.update(car, parameters, equipment, pickup_rng) != 1U ||
+                car.current_health != 60 || pickups.armor_collected() != 1U ||
+                pickups.objects().size() != 22U) {
+                std::cerr << "FAIL: prepared repair contact and replacement" << std::endl;
                 return 1;
             }
         }

@@ -403,3 +403,22 @@ the reference result and self-destruction runs use prepared original state.
 When `--capture-output` is combined with `--finish-fixture`, the smoke test
 uses ImageMagick `import` on its private Xvfb display to save the results
 and rating screens. The ordinary finish checks do not require `import`.
+
+`FUN_RNG_TRACE=1` enables fail-closed call-site hooks for the conditional
+seed call and the initial-item, flag and replacement-item placement draws. It records at most 512
+five-word rows in `fun_rng_calls.bin`: call site, RNG state before, call
+counter before, state after and returned value; for the seed call the last
+word is the seed and the counter column is zero. The original routines still
+run. Calls at other sites are not logged, so gaps in counters indicate
+intervening draws rather than a complete global RNG trace.
+
+`FUN_PREPARE_REFILL=4` prepares the first active definition-9 contact and
+sets the car health to 20 immediately before the original update. It is a
+damage- and position-prepared repair experiment; it does not establish a
+naturally driven pickup. `fun_state.bin` records post-update health.
+
+Native `--mode capture --repair-fixture --track-count 1` prepares health 20
+and contact with a definition-9 object, then checks that health reaches the
+vehicle maximum. The smoke uses `MCR_QA_FUN_RNG_SEED=1` for repeatable
+placement; the app normally seeds from a monotonic millisecond clock. The
+fixture does not represent a naturally driven pickup.

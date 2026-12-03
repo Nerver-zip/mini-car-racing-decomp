@@ -2077,7 +2077,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
     std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
     std::optional<formats::HudSprite> fun_ammo_banner;
+    std::optional<formats::HudSprite> fun_armor_banner;
     std::optional<formats::Bm15SpriteBank> lamp_sprite_bank;
     try {
         fire_sprite_bank_data = read_resource(
@@ -2093,6 +2095,16 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed_flag);
                 bank && bank->frame_count == 23U)
                 flag_sprite_bank = *bank;
+        }
+        // DAT 357 effect entry 121 is the definition-9 repair pickup.
+        constexpr std::size_t armor_bank_offset = 703254U;
+        if (fire_sprite_bank_data.size() > armor_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(armor_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 1U && bank->frames[0].width == 28U &&
+                bank->frames[0].height == 15U && bank->frames[0].x_offset == -14 &&
+                bank->frames[0].y_offset == -10) armor_sprite_bank = *bank;
         }
         constexpr std::size_t refill_bank_offset = 704428U;
         if (fire_sprite_bank_data.size() > refill_bank_offset) {
@@ -2113,6 +2125,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     try {
         fun_ammo_banner = formats::decode_hud_sprite(
             read_resource(dat_file, index, 234U, 4096U, "Ammo up banner"));
+        fun_armor_banner = formats::decode_hud_sprite(
+            read_resource(dat_file, index, 239U, 4096U, "Armor up banner"));
     } catch (const std::exception& error) {
         std::cerr << "fun_ammo_banner=unavailable " << error.what() << '\n';
     }
@@ -2491,9 +2505,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::optional<int> fun_hud_remaining_centis;
         std::optional<formats::HudSprite> fun_pts_label;
         std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
-        std::vector<simulation::FunRefillPlacement> fun_refill_items;
+        std::vector<simulation::FunInitialPickup> fun_refill_items;
         std::vector<simulation::FunProjectileMotion> fun_projectile_shots;
         int fun_ammo_banner_ticks = 0;
+        bool fun_armor_banner_active = false;
         bool fun_flag_placement_failed{};
         bool fun_flag_carried{};
         bool fun_capture_mode{};
@@ -4031,14 +4046,19 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                     }
                 }
-                if (refill_sprite_bank && !refill_sprite_bank->frames.empty()) {
+                {
                     for (const auto& item : fun_refill_items) {
-                        const std::array<double, 3U> position{item.position.x, item.position.y,
-                                                             item.position.z + 0.01F};
+                        const auto* bank = item.definition == 9U
+                            ? (armor_sprite_bank ? &*armor_sprite_bank : nullptr)
+                            : (refill_sprite_bank ? &*refill_sprite_bank : nullptr);
+                        if (!bank || bank->frames.empty()) continue;
+                        const auto& p = item.placement.position;
+                        const std::array<double, 3U> position{p.x, p.y,
+                            p.z + (item.definition == 10U ? 0.01F : 0.0F)};
                     const auto projected = render::project_original_race_world_point(
                         position, original_camera_matrix, course_camera_offsets());
                     if (projected) {
-                        const auto& sprite = refill_sprite_bank->frames.front();
+                        const auto& sprite = bank->frames.front();
                         const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
                         const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
                         for (int y = 0; y < sprite.height; ++y) {
@@ -4052,8 +4072,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 const unsigned alpha = (pixel & 1U) ? packed & 15U : packed >> 4U;
                                 if (!alpha) continue;
                                 const auto index = std::to_integer<std::size_t>(sprite.color_indices[pixel]);
-                                if (index >= refill_sprite_bank->palette.size()) continue;
-                                const auto src = refill_sprite_bank->palette[index];
+                                if (index >= bank->palette.size()) continue;
+                                const auto src = bank->palette[index];
                                 auto& dst = composited_raster_pixels[static_cast<std::size_t>(py) * course.raster.width + px];
                                 if (alpha >= 8U) { dst = src; continue; }
                                 const unsigned inv = 8U - alpha;
@@ -4233,10 +4253,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     if (fun_hud_remaining_centis)
                         render::hud_draw_timer(full_frame_pixels, 640U, 480U, 500, 40,
                             *fun_hud_remaining_centis, hud_small_digits, hud_colon);
-                    if (fun_ammo_banner_ticks > 0 && fun_ammo_banner) {
-                        const long x = (640L - static_cast<long>(fun_ammo_banner->width)) / 2;
+                    const auto& pickup_banner = fun_armor_banner_active
+                        ? fun_armor_banner : fun_ammo_banner;
+                    if (fun_ammo_banner_ticks > 0 && pickup_banner) {
+                        const long x = (640L - static_cast<long>(pickup_banner->width)) / 2;
                         render::hud_draw_sprite(full_frame_pixels, 640U, 480U, x, 40,
-                                                *fun_ammo_banner, 255, 168, 0);
+                                                *pickup_banner, 255, 168, 0);
                     }
                     upload_height = 480U;
                     upload_pixels = &full_frame_pixels;
@@ -4747,7 +4769,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                                    const simulation::FunRefillState&,
                                                    std::size_t collected) {
                 fun_refill_items = world.objects();
-                if (collected) fun_ammo_banner_ticks = 180;
+                if (collected) {
+                    fun_armor_banner_active = world.armor_collected() != 0U;
+                    fun_ammo_banner_ticks = 180;
+                }
                 else if (fun_ammo_banner_ticks > 0) --fun_ammo_banner_ticks;
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
@@ -4758,6 +4783,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_projectile_shots.clear();
                 loop_controls.reset();
                 fun_ammo_banner_ticks = 0;
+                fun_armor_banner_active = false;
                 loop_slots = {-1, -1};
                 if (sound_backend) sound_backend->clear();
                 placed = {};

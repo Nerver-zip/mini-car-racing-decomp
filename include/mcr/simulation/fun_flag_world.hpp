@@ -21,13 +21,15 @@ struct FunFlagVehicle {
 
 // World objectives only: no SDL, no fabricated pickups or combat events.
 // Candidate face ordering depends on the native spatial collector and the
-// original shared RNG state is not captured; caller supplies a reproducible seed.
+// caller can supply a reproducible seed or share the game-world RNG.
 class FunFlagWorld {
 public:
     FunFlagWorld(std::vector<FunObjectiveCandidate> candidates,
                  std::optional<FunCaptureLine> capture_line,
                  std::uint32_t random_seed);
     void reset() noexcept;
+    // The caller owns the shared state and outlives this world.
+    void use_shared_rng(std::uint32_t& state) noexcept { shared_rng_ = &state; }
     // Call after an explicit reposition/teleport so the next sample starts
     // from the new pose instead of treating the jump as a swept crossing.
     void reset_probe_history() noexcept;
@@ -49,6 +51,7 @@ private:
     std::optional<FunCaptureLine> capture_line_;
     std::uint32_t initial_seed_{};
     std::uint32_t rng_state_{};
+    std::uint32_t* shared_rng_{};
     std::optional<FunObjectiveCandidate> ground_flag_;
     std::vector<Probes> probes_;
     bool placement_failed_{};

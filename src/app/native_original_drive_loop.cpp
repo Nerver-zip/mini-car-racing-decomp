@@ -243,6 +243,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::optional<simulation::FunRefillWorld> fun_refill;
     std::optional<simulation::FunRefillState> fun_equipment;
     std::uint32_t fun_refill_rng = 1U;
+    if (options.fun_world) options.fun_world->use_shared_rng(fun_refill_rng);
     std::optional<simulation::FunFrontProjectileWorld> fun_projectiles;
     if (fun_session && options.fun_equipment) {
         fun_projectiles.emplace(context.collision_world);
@@ -253,7 +254,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::array<bool, 3U> qa_previous_fire{};
     const auto reset_fun_refill = [&] {
         if (!fun_refill || !options.fun_equipment) return;
-        fun_refill_rng = 1U;
+        // The original seeds from GetTickCount and advances once. A QA-only
+        // override allows a recorded seed to be replayed deterministically.
+        const auto now = std::chrono::steady_clock::now().time_since_epoch();
+        fun_refill_rng = static_cast<std::uint32_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+        if (const char* seed = std::getenv("MCR_QA_FUN_RNG_SEED"))
+            fun_refill_rng = static_cast<std::uint32_t>(std::strtoul(seed, nullptr, 0));
+        (void)simulation::next_fun_objective_random(fun_refill_rng);
         fun_equipment = *options.fun_equipment;
         if (std::getenv("MCR_QA_FUN_TELEMETRY") != nullptr)
             std::cout << "fun_qa_equipment weapon0=" << options.fun_front_weapon_ids[0]
@@ -263,9 +271,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         const auto& car = context.initial_state;
         const formats::AsphaltDuellCoursePoint pos{static_cast<float>(car.pos_x),
             static_cast<float>(car.pos_y), static_cast<float>(car.pos_z)};
-        fun_refill->initialize(simulation::initial_fun_refill_count(
-            context.collision_world, options.fun_session->mode == simulation::FunMode::keep_flag),
-            std::span<const formats::AsphaltDuellCoursePoint>(&pos, 1U), fun_refill_rng);
+        fun_refill->initialize_original(
+            std::span<const formats::AsphaltDuellCoursePoint>(&pos, 1U), fun_refill_rng,
+            options.fun_session->mode == simulation::FunMode::keep_flag);
         if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, 0U);
     };
     if (fun_session && options.fun_equipment) {
@@ -796,7 +804,23 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_projectiles->shots());
                 }
                 if (fun_refill && fun_equipment) {
+                    const bool qa_repair = std::getenv("MCR_QA_FUN_REPAIR_FIXTURE") &&
+                        fun_session->ticks() == 499U;
+                    if (qa_repair) {
+                        const auto& objects = fun_refill->objects();
+                        const auto item = std::find_if(objects.begin(), objects.end(),
+                            [](const auto& obj) { return obj.definition == 9U; });
+                        if (item != objects.end()) {
+                            const auto& p = item->placement.position;
+                            state.pos_x = p.x; state.pos_y = p.y; state.pos_z = p.z;
+                            state.current_health = 20;
+                            std::cout << "fun_qa_repair_prepared before=20" << std::endl;
+                        }
+                    }
                     const auto collected = fun_refill->update(state, context.parameters, *fun_equipment, fun_refill_rng);
+                    if (qa_repair && fun_refill->armor_collected())
+                        std::cout << "fun_qa_repair after=" << state.current_health
+                                  << " max=" << state.max_health << std::endl;
                     if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected);
                 }
                 const bool was_active = state.car_active;

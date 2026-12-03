@@ -706,6 +706,13 @@ The static dispatch and resource mapping are documented in
   driving remain unverified. World 41 had 509 candidates in one original run;
   one observed candidate, face and position match the native list. See the
   static evidence note for run IDs and exact boundaries.
+- **MATCH, bounded world-41 seed:** the original seed, 22 initial repair and
+  ammunition positions, 128 placement draws and subsequent flag position were
+  traced. An asset test reproduces that sequence from the recorded post-seed
+  state. Other tracks, modes and unrelated random consumers remain unverified.
+- **PREPARED repair:** original and native tests place a damaged car on a
+  repair object and observe health restored to maximum. These are prepared
+  contacts, not naturally driven pickups.
 - **PREPARED comparisons, combat and finish:** original and native tests cover
   selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
   prepared original duel exercised credited destruction; a bounded native

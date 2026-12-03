@@ -473,13 +473,13 @@ findings; exact floating-point rounding, initialization count and original
 spawn sequences still need runtime comparison. In particular, reusing the
 flag's 64x64 candidate list would be an unsupported substitution.
 
-The standalone `place_fun_refill` reconstruction now samples a face and three
+At this stage, the standalone `place_fun_refill` reconstruction sampled a face and three
 interpolation weights with four draws per attempt, tests participant proximity,
 and retains the last acceptable in-bounds sample after up to ten attempts.
 It safely skips an out-of-range RNG endpoint or invalid native face. Synthetic
 geometry checks cover triangle membership, layer, and deterministic replay.
 Native float arithmetic and original x87 rounding have not been compared, and
-this helper is not yet wired to item lifecycle or shared gameplay RNG.
+this initial helper had not yet been wired to item lifecycle or shared gameplay RNG; later sections describe the subsequent integration.
 
 Instrumented run `20261203T134817Z-1476270` captured eleven active
 definition-10 objects on world 41 and the initial post-update RNG state
@@ -508,8 +508,8 @@ definition-10 placements, test original-shaped contact at radius 0.05, apply
 the recovered refill assignments, remove the contacted object and request a
 replacement. A synthetic test covers contact, refill, replacement, inactive
 vehicle and reset. The 0.01 object-height offset is based on the captured
-world-41 objects and may depend on theme; this module is not yet integrated
-into the race, renderer or shared RNG. Exact original multi-object ordering,
+world-41 objects and may depend on theme; at that point this module was not integrated
+into the race, renderer or shared RNG; later sections supersede this status. Exact original multi-object ordering,
 spawn failures, sounds and visual feedback remain unverified.
 
 The original definition initialization at `0x40f44f..0x40f50e` has a separate
@@ -529,10 +529,9 @@ and draws active refill objects; its current compositor is not depth-sorted.
 The native Fun drive loop initializes and updates `FunRefillWorld`, refills the
 front-equipment state upon contact, and regenerates collected objects. A
 three-mode, one-track frontend smoke passed, as did the focused Fun session,
-flag, candidate and canonical-asset tests. This integration currently uses a
-separate seed of 1, an observed-world-41 height offset, and approximate spawn
-and depth ordering. Weapon firing, consumption, sound and Ammo Up feedback
-are still absent, so a playable consume-and-refill cycle is not complete.
+flag, candidate and canonical-asset tests. That integration initially used a separate seed of 1 and lacked weapon
+firing and feedback; later sections document the shared generator, firing,
+and pickup changes. Height and depth ordering remain approximate.
 
 In instrumented run `20261203T135714Z-1487922`, the purchased Laser's count
 fell from 1 to 0 at tick 504. The shim prepared car XYZ at a definition-10
@@ -909,3 +908,55 @@ The alternate branch routes through `0x433c50`. Both flag selection
 is static evidence for one conditional seed path and shared state, not a
 trace that the current offline route takes it or a complete ordering of
 intervening random draws. The native separate fixed seeds remain a deviation.
+
+Original isolated CTF run `20261203T175421Z-1851258`, with opt-in
+`FUN_RNG_TRACE=1`, observed the conditional seed call `0x4191a7` with
+`GetTickCount` value 663369842 and resulting RNG state `0xe9dc3d6d`. The
+flag draw at `0x42308d` started from `0xab2edec1` at counter 132, returned
+3592 and left state `0x0e084680` at counter 133. The first post-update
+snapshot had world 41, variant 1, 509 candidates, face 374 and objective
+`(4.6875, -6.09375, 0)`. The draw scales to candidate index 55. This
+confirms that this offline run took the tick-count seed path and that 132
+other generator calls intervened before this flag draw; it does not identify
+all their purposes. No replacement-item call was reached in this run.
+
+In isolated CTF run `20261203T175847Z-1858658`, the expanded RNG call-site
+trace captured the conditional `GetTickCount` seed 663613942, producing
+state `0x13a420e1`. The original then made 32 groups of four draws at the
+initial-placement sites `0x421b78/99/b6/d3`, counters 0 through 127, with
+no unrecorded draw between them. Its first post-update object pool held 11
+active definition-9 objects, 11 definition-10 objects, three definition-12
+world objects and one flag. The flag call was the next draw, counter 128,
+state `0x6e259f61` to `0x922e84a0`, value 4654; the snapshot had 509
+candidates, face 233 and flag `(-0.9375, -5.15625, 0)`. Thus 32 sampled
+candidates produced 22 initial pickups in this run; the difference is
+consistent with retries, not a direct per-attempt rejection trace. The native
+initial placement currently uses only definition 10 and a separate RNG, so
+it does not reproduce this shared sequence.
+
+Definition 9 maps to interaction kind 21. Its branch at `0x410034..
+0x410081` emits event 4, clears car byte `+0xa14`, restores health from
+`+0x904` to `+0x908`, deactivates the object and increments replacement
+counter `+0x58d8`. In prepared run `20261203T181114Z-1879322`, the shim set
+health to 20 and placed the car on a definition-9 object before tick 500.
+The post-update snapshot had health 60 (the configured maximum); the RNG
+trace then captured one four-draw replacement. The source preparation is
+not a naturally driven pickup. The definition-9 visual lookup is effect 121
+in DAT 357, a one-frame 28x15 BM15 bank at relative offset 703254.
+
+Native world-41 asset regression now replays the observed post-seed state
+`0x13a420e1`, reproduces all 22 initial pickup XY positions and their
+definition order within 0.001, reaches RNG state `0x6e259f61`, then shares
+the next draw with flag placement and matches face 233 and `(-0.9375,
+-5.15625, 0)`. Native initial pickup placement and the flag now share a
+single generator; the app seeds it from a monotonic millisecond clock and
+advances once, while QA may supply a deterministic seed. The original uses
+`GetTickCount`; platform clock epochs, other modes, tracks, random consumers,
+retry exhaustion, floating-point and spawn ordering still need comparison.
+The native repair object restores health and uses effect 121 and the `Armor
+up!` banner; original byte `+0xa14` and event/sound details remain open.
+
+The 115-second capture of prepared repair run
+`20261203T181114Z-1879322` visibly shows `Armor up!` after the health
+restoration. The native prepared contact capture also shows that banner.
+Timing, color, priority against other messages and sound remain unverified.
