@@ -1658,16 +1658,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000ed20",
    "entry_va": "0x0040ed20",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/simulation/fun_refill.hpp",
+    "tests/fun_mode_session_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`.",
    "id": "fn_0040ed20",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040ed20",
    "primary_category": "game_logic"
   },
@@ -1794,16 +1798,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000fcd0",
    "entry_va": "0x0040fcd0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/simulation/fun_refill_world.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Object interaction dispatch; kind 22 invokes event 5, reloads equipment via `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
    "id": "fn_0040fcd0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040fcd0",
    "primary_category": "game_logic"
   },

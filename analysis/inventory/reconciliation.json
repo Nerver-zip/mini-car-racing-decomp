@@ -1263,6 +1263,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
@@ -1276,6 +1277,16 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+    ]
+   },
+   {
+    "address": "0x0040ed20",
+    "function_id": "fn_0040ed20",
+    "function_name": "FUN_0040ed20",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
     ]
    },
    {
@@ -1353,6 +1364,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
     ]
@@ -5028,10 +5040,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 7,
-   "one_to_one": 389,
+   "one_to_one": 390,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 401
+  "unique_addresses": 402
  },
  "evidence_only_addresses": [
   {
@@ -5101,8 +5113,8 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 212,
- "function_map_unique_addresses": 232,
+ "function_map_rows": 214,
+ "function_map_unique_addresses": 234,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
   {
@@ -6560,7 +6572,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the `FUN_00408230` matrix; keeps previous and current XY.",
-     "row_index": 211,
+     "row_index": 213,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6590,7 +6602,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Swept probe-vs-checkpoint segment test; kind 2 sets `+0xad1`, advances laps `+0xac4`; kind 1 advances `+0xad4` in order; stores last segment `+0xaf8/+0xafc`.",
-     "row_index": 210,
+     "row_index": 212,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6652,7 +6664,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
-     "row_index": 206,
+     "row_index": 208,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6783,6 +6795,37 @@
    ]
   },
   {
+   "entry_rva": "0x0000ed20",
+   "entry_va": "0x0040ed20",
+   "function_id": "fn_0040ed20",
+   "name": "FUN_0040ed20",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0040ed20",
+     "evidence_codes": [
+      "FM"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact restoring front slot 0 from 0 to 1",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Static assignments are reproduced; semantic labels for the additional fields and runtime equality for those fields remain unverified. The delivery requires reload, not weapon modeling.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/simulation/fun_refill.hpp",
+      "tests/fun_mode_session_test.cpp"
+     ],
+     "responsibility": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`.",
+     "row_index": 205,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
    "entry_rva": "0x0000ef00",
    "entry_va": "0x0040ef00",
    "function_id": "fn_0040ef00",
@@ -6809,7 +6852,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Hit-sound branch for 15 < amount < 1000 is skipped.",
-     "row_index": 205,
+     "row_index": 207,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6873,6 +6916,36 @@
    ]
   },
   {
+   "entry_rva": "0x0000fcd0",
+   "entry_va": "0x0040fcd0",
+   "function_id": "fn_0040fcd0",
+   "name": "FUN_0040fcd0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0040fcd0",
+     "evidence_codes": [
+      "FM"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared definition-10 pickup and reload on world 41",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Other interaction kinds in this dispatcher are not reconstructed. Ammo Up contact and state restoration are tested independently of weapon modeling.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/simulation/fun_refill_world.hpp"
+     ],
+     "responsibility": "Object interaction dispatch; kind 22 invokes event 5, reloads equipment via `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
+     "row_index": 206,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
    "entry_rva": "0x000103a0",
    "entry_va": "0x004103a0",
    "function_id": "fn_004103a0",
@@ -6898,7 +6971,7 @@
       "tests/destruction_effect_test.cpp"
      ],
      "responsibility": "Integrates the destruction-particle ring: `pos += vel/[mgr+0x1a94]`, `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular velocity.",
-     "row_index": 208,
+     "row_index": 210,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6929,7 +7002,7 @@
       "tests/destruction_effect_test.cpp"
      ],
      "responsibility": "Destruction burst spawn: sets the per-driver emit flag, emits `[mgr+0x1a60+driver*4]` (14) particles into the 26-slot ring at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
-     "row_index": 207,
+     "row_index": 209,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6959,7 +7032,7 @@
       "include/mcr/render/destruction_effect.hpp"
      ],
      "responsibility": "Particle ground kill: queries the terrain height at the particle XY (`FUN_0044cf80`), subtracts `0.1f` (`0x45c3a8`, the same constant as `kRespawnSegmentMin`) and clears the particle when its z is below that height.",
-     "row_index": 209,
+     "row_index": 211,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -12840,6 +12913,12 @@
    "fn_0043c390",
    "fn_0043f760"
   ],
+  "include/mcr/simulation/fun_refill.hpp": [
+   "fn_0040ed20"
+  ],
+  "include/mcr/simulation/fun_refill_world.hpp": [
+   "fn_0040fcd0"
+  ],
   "include/mcr/simulation/original_physics.hpp": [
    "fn_004117c0"
   ],
@@ -13098,6 +13177,9 @@
    "fn_004290c0",
    "fn_0042fda0"
   ],
+  "tests/fun_mode_session_test.cpp": [
+   "fn_0040ed20"
+  ],
   "tests/ghost_track_test.cpp": [
    "fn_0040e960"
   ],
@@ -13177,6 +13259,8 @@
   "include/mcr/render/orbit_camera.hpp": 1,
   "include/mcr/render/scene_state.hpp": 1,
   "include/mcr/render/time_trial_hud.hpp": 4,
+  "include/mcr/simulation/fun_refill.hpp": 1,
+  "include/mcr/simulation/fun_refill_world.hpp": 1,
   "include/mcr/simulation/original_physics.hpp": 1,
   "src/app/frontend_compose.cpp": 5,
   "src/app/frontend_garage.cpp": 2,
@@ -13223,6 +13307,7 @@
   "tests/frontend_compose_test.cpp": 1,
   "tests/frontend_garage_test.cpp": 2,
   "tests/frontend_navigation_test.cpp": 4,
+  "tests/fun_mode_session_test.cpp": 1,
   "tests/ghost_track_test.cpp": 1,
   "tests/native_race_projection_asset_test.cpp": 3,
   "tests/original_differential_test.cpp": 1,
@@ -13260,6 +13345,8 @@
   "include/mcr/render/orbit_camera.hpp": true,
   "include/mcr/render/scene_state.hpp": true,
   "include/mcr/render/time_trial_hud.hpp": true,
+  "include/mcr/simulation/fun_refill.hpp": true,
+  "include/mcr/simulation/fun_refill_world.hpp": true,
   "include/mcr/simulation/original_physics.hpp": true,
   "src/app/frontend_compose.cpp": true,
   "src/app/frontend_garage.cpp": true,
@@ -13306,6 +13393,7 @@
   "tests/frontend_compose_test.cpp": true,
   "tests/frontend_garage_test.cpp": true,
   "tests/frontend_navigation_test.cpp": true,
+  "tests/fun_mode_session_test.cpp": true,
   "tests/ghost_track_test.cpp": true,
   "tests/native_race_projection_asset_test.cpp": true,
   "tests/original_differential_test.cpp": true,
@@ -13319,8 +13407,8 @@
   "tests/vehicle_render_data_test.cpp": true,
   "tests/vehicle_resource_map_test.cpp": true
  },
- "recognized_addresses": 228,
- "recognized_function_links": 228,
+ "recognized_addresses": 230,
+ "recognized_function_links": 230,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",

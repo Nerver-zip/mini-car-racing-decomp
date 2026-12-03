@@ -819,8 +819,16 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                 state.current_health = 20;
                                 std::cout << "fun_qa_repair_prepared before=20" << std::endl;
                             } else {
+                                // Prepare a configured but empty slot so the
+                                // Ammo Up fixture does not depend on weapon
+                                // modeling or firing behavior.
+                                auto& slot = fun_equipment->front[0];
+                                slot.factor = 1U;
+                                slot.multiplier = 1U;
+                                slot.remaining = 0U;
                                 std::cout << "fun_qa_ammo_prepared before="
-                                          << fun_equipment->front[0].remaining << std::endl;
+                                          << slot.remaining << " capacity="
+                                          << slot.factor * slot.multiplier << std::endl;
                             }
                         }
                     }

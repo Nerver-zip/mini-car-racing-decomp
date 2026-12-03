@@ -11,56 +11,65 @@ tags:
 
 # Project handoff
 
-**Current milestone: MCR-12 — offline Fun modes (2026-12-03).** The working
-branch is feat/offline-fun-modes, based on current main at
-5346a6af5516d5380384b66034c0ec205ebac7f6. It is published as
-[Draft PR #22](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/22);
-keep it in Draft and do not merge.
+**Current milestone: MCR-12 - offline Fun modes (2026-12-03).** Branch
+`feat/offline-fun-modes` continues Draft PR #22,
+[MCR-12: Add offline solo play for all Fun modes](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/22).
+Keep the PR in Draft and do not merge.
 
-## Delivered in this branch
+## Current implementation
 
-- All 11 Fun selector entries map to DAT world resources 41–51. Each world can
-  launch in Deathmatch, Capture the Flag, and Keep the Flag from the English
-  frontend, for 33 one-human, offline combinations.
-- Fun sessions reuse the native course, scenery, terrain, vehicle, collision,
-  spawn, and original-object loading paths. The same app process handles menu
-  entry, session return, and another selection.
-- Shared session logic covers countdown, score/time limits, scoring, HUD state,
-  objective pickup/capture, and reset/restart behavior.
-- Deathmatch uses explicit credited-elimination and conditional-penalty score
-  rules. With only one human and no opponents, weapons, or network, normal
-  play cannot create eliminations; the game labels combat unavailable and does
-  not award invented points.
-- Capture the Flag uses the actual world objective, contact test, and capture
-  segment crossing. The QA fixture moves the car onto the candidate and across
-  the real segment; it does not write scores directly.
-- Keep the Flag uses shared-carrier state and awards its periodic score after
-  the reconstructed 241-update interval. The QA fixture exercises real pickup
-  and update logic.
-- No saved shop equipment, weapons, projectiles, AI opponents, network state,
-  or fictional score events enter these sessions.
+- All 11 Fun selector entries map to DAT worlds 41-51. Deathmatch, Capture
+  the Flag and Keep the Flag launch from the English frontend on all 11 worlds:
+  33 one-human, offline combinations.
+- Fun sessions reuse the native course, vehicle, collision and object systems.
+  The same app process returns to the selector for another session.
+- Capture and Keep use objective contact, carrier/capture state, scoring and
+  replacement logic. Original state-prepared runs established one CTF capture
+  and relocation, one Keep scoring cadence, and one shared-RNG spawn sequence.
+  They do not establish natural-play or all-track parity.
+- Deathmatch keeps an attacker/victim results matrix and score events. Offline
+  solo play has no opponent and does not invent eliminations. A bounded,
+  prepared two-participant comparison exercises one original credited hit.
+- Score-limited solo results flow through the results table and overall rating
+  before returning to the Fun selector. Original runs used prepared state;
+  minute-limit timing, ties and Fun pause/quit return remain open.
+- The Fun HUD uses original points, minimap and health resources and displays
+  the Ammo Up/Armor Up banners. Rank and other indicators remain incomplete.
 
-The compact smoke runner validates mode/world identity, movement, changing
-frames, and returning to the frontend in one process. Objective fixtures are
-opt-in and run against every world. See the [static rules and limits](../analysis/evidence/FUN-MODE-RULE-STATIC.md),
-[world mapping](../analysis/evidence/FUN-TRACK-WORLD-MAPPING.md), and the
-[MCR-12 comparison boundary](COMPARISON.md#MCR-12-offline-fun-modes).
+## Delivery scope
 
-## Validation and reproduction
+Ammo Up/reload is the required weapon-related behavior. **Weapon modeling,
+projectile parity and weapon artwork are not acceptance requirements.** The
+branch contains partial Laser/machine-gun experiments from earlier work; they
+do not claim weapon parity and are not needed by the reload fixture.
 
-Final validation on the laptop: dev configure/build passed; CTest had 0 failures, 80 passes, and the local
-graphics-capture test skipped. Core configure/build passed; CTest had 0
-failures, 73 passes, one local-asset test disabled in this preset, and the
-graphics-capture test skipped.
-Python passed 208 tests with 2 skipped. Documentation validation,
-preservation audit, and `git diff --check` passed after the current doc edits.
-The final 33-combination matrix uses `build/dev/mini-car-racing`, SHA-256
-`ec4a64f2b5b5279bcf3097b19ce628f3cc9f4592466dec4ee654650e92031c16`. The
-all-world Capture and Keep objective fixture matrices passed on the same
-binary. Captures and compact logs are ignored under
-`analysis/raw/qa-harness/fun-modes-final/`.
+A prepared original world-41 pickup restores a consumed equipment count from
+0 to 1 and displays Ammo Up. Ghidra 12.2 headless analysis of the hash-pinned
+executable confirms that interaction kind 22 calls the reload routine
+`FUN_0040ed20`. The native test prepares an empty configured front slot and
+then uses the real definition-10 contact path to verify 0-to-1 restoration,
+sound event 419 and the banner, without firing a weapon. Repair contact is
+tested separately with sound event 420. Sound event requests are verified;
+acoustic equivalence is not measured.
 
-Run the standard checks:
+## Validation
+
+- The updated dev build and focused Ammo Up smoke pass. The smoke restored a
+  prepared empty front slot and captured the Ammo Up banner.
+- The dev CTest run reported 80 passes, one optional graphics capture skip,
+  and one inventory-audit failure because generated audit files were stale
+  after adding the two Fun function-map rows. The official audit generator
+  refreshed them. The complete core CTest then passed all 74 runnable tests;
+  one MSD test is disabled and one optional graphics capture was skipped.
+- Python unit tests passed 208 tests with two skips. Documentation validation
+  and the regenerated preservation audit pass.
+- The full 33-session frontend matrix passed on the current dev binary:
+  Deathmatch, Capture and Keep on DAT worlds 41-51. This is native regression
+  coverage, not original-runtime parity.
+- The repository skips remote CI for Draft PRs. Local builds, tests and
+  isolated comparisons are the validation source.
+
+Reproduce with canonical local assets:
 
 ```sh
 cmake --preset dev
@@ -75,41 +84,34 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 python3 analysis/scripts/check_docs.py
 python3 analysis/scripts/mcr_preservation_audit.py --check
 git diff --check
-```
 
-Run the 33 native sessions with Xvfb using
-analysis/scripts/mcr-fun-frontend-smoke.py --mode all. The objective checks are
-separate invocations with --objective-fixture for Capture and Keep. Consult
-the script help for capture paths and local binary selection.
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode all
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --ammo-pickup-fixture --track-count 1
+```
 
 ## Original comparison boundary
 
-Static x86 evidence identifies the three mode dispatch values, timer/score
-fields, objective candidate handling, contact/crossing code, and Keep's
-periodic update. Portable tests verify the implemented rules. Native fixtures
-verify integration with real contact and crossing code. Neither is an
-original-runtime comparison.
+The highest-confidence Fun observations are prepared, hash-pinned world-41
+runs in `analysis/evidence/FUN-MODE-RULE-STATIC.md`. The Ammo Up run restores
+one consumed slot; CTF and Keep runs establish selected objective transitions;
+a prepared two-pilot hit establishes one credited Deathmatch event. These
+observations are distinguished from natural play.
 
-No original Fun rule transition has been measured. A dated original CTF run
-entered track 8 and showed the initial `PTS: 0`; later captures after controlled
-input were black, so score, timer, pickup, crossing direction, candidate
-position, and respawn remain NOT_COMPARED. Timer outcome classification, ties,
-and original flag placement need comparison before these rules can be called
-behavior-verified. The next bounded experiment is to sample the original
-coordinator, score, and timer fields around one controlled pickup and capture
-crossing; details are in [COMPARISON.md](COMPARISON.md#MCR-12-offline-fun-modes).
-A solo player cannot produce Deathmatch elimination events without the excluded
-combat or another participant; that limitation is intentional and must remain
-visible.
+Open comparisons include flag generation and complete pickup/scoring cycles
+across tracks, broader Deathmatch attribution guards, original minute-limit
+completion, Fun pause/quit and frontend cleanup, and full HUD status. The
+one-world RNG match does not establish random behavior on the other tracks.
+Weapon modeling remains outside this delivery's acceptance scope; Ammo
+Up/reload remains required.
 
 ## Storage and preservation
 
-The ignored final QA outputs total about 2.4 MB. I removed three obsolete,
-failed original-runtime traces totaling about 80 MB; the laptop filesystem now
-shows about 18 GB free (93% used). Keep original/extracted assets under their
-ignored directories; stage only source, tests, documentation, curated evidence,
-and generated metadata explicitly. Do not commit proprietary game files or raw
-capture collections.
+The canonical executable, DAT, extracted resources and original captures stay
+local under ignored paths. No proprietary executable, raw asset or private
+profile is committed. The temporary Ghidra project and pseudocode logs were
+removed after preserving the compact reload findings in the evidence note.
+At the latest check (2026-12-03) the laptop had 8.6 GB free (97% used); avoid duplicate raw
+captures and retain only evidence needed for follow-up.
 
 ## Canonical reference
 

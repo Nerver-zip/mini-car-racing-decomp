@@ -1,14 +1,14 @@
 ---
 title: "MCR-12 current-state audit"
-summary: "Separates original observations, static evidence and native-only coverage for the Fun modes."
+summary: "Initial MCR-12 baseline audit at b7eedecc; dated observations are superseded by the current handoff."
 category: evidence
-status: current
+status: historical
 tags:
   - evidence
   - fun-modes
 ---
 
-# MCR-12 current-state audit
+# MCR-12 initial current-state audit
 
 Audited 2026-12-03 at head `b7eedecca21fd789ab5c4c6cc3faa4d8b4b12174`, PR #22 (Draft). The pinned executable SHA-256 is `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`; DAT SHA-256 is `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
 

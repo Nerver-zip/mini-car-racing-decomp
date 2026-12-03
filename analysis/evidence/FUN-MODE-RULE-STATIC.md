@@ -969,3 +969,31 @@ native repair and ammunition-contact smoke scenarios verify the respective
 420/419 event requests, health/ammunition restoration and on-screen banners.
 Audio timing, attenuation and audible similarity were not instrumentally
 compared; the original replacement-spawn sound 423 is not yet reproduced.
+
+### Ammo Up reload scope and Ghidra confirmation
+
+For this delivery, Ammo Up/reload is required; modeling weapons, projectile
+behavior or weapon artwork is not an acceptance requirement. Existing partial
+Laser and machine-gun code is not a claim of weapon parity.
+
+A fresh Ghidra 12.2 headless analysis of the canonical executable
+(SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`)
+confirms the reload handler at `FUN_0040ed20`: it visits three 24-byte
+front records beginning at vehicle offset `+0x914` and stores the
+32-bit product of each record's first two words in its third word. It also
+stores the product of `+0x95c` and `+0x960` at `+0x964`,
+copies `+0x974` to `+0x978`, and copies byte `+0xb09` to
+`+0xb8c`.
+
+In `FUN_0040fcd0`, interaction kind 22 invokes `FUN_0040eb50` with
+event 5, calls `FUN_0040ed20`, deactivates the contacted object and
+increments manager counter `+0x58dc`. Definition 10 maps to interaction
+kind 22 in the existing definition-table analysis. This static path confirms
+the Ammo Up reload assignments without requiring weapon projectile modeling.
+
+The native smoke fixture now prepares front slot 0 as factor 1, multiplier 1,
+remaining 0, then uses the actual definition-10 pickup contact path to check
+that remaining returns to 1. This is an explicit test-only state preparation,
+not natural firing or collection. The original prepared pickup evidence above
+independently records a consumed Laser round restored by Ammo Up.

@@ -266,7 +266,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=90)
     parser.add_argument("--mode", choices=("deathmatch", "capture", "keep", "all"), default="all")
     parser.add_argument("--ammo-pickup-fixture", action="store_true",
-                        help="buy a Laser, fire it and prepare contact with an ammunition pickup")
+                        help="prepare an empty configured slot and contact an ammunition pickup")
     parser.add_argument("--repair-fixture", action="store_true",
                         help="prepare damage and contact with an original-style repair pickup")
     parser.add_argument("--machinegun-fixture", action="store_true",
@@ -304,7 +304,6 @@ def main():
     if args.ammo_pickup_fixture:
         if args.mode == "all" or args.track_count != 1 or args.repair_fixture:
             raise RuntimeError("--ammo-pickup-fixture requires one mode and track and cannot be combined with --repair-fixture")
-        args.laser_fixture = True
     if args.repair_fixture and (args.mode not in ("deathmatch", "capture") or args.track_count != 1):
         raise RuntimeError("--repair-fixture requires deathmatch or capture and --track-count 1")
     if args.finish_fixture:
