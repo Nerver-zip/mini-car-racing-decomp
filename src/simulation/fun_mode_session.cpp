@@ -11,11 +11,16 @@ void FunModeSession::reset() {
     score_.reset();
     limit_.reset();
     ticks_ = 0;
+    finish_runout_remaining_ = 0U;
     countdown_stage_ = 0;
 }
 
 void FunModeSession::tick() {
-    if (finished()) return;
+    if (finished()) {
+        ++ticks_;
+        if (finish_runout_remaining_ > 0U) --finish_runout_remaining_;
+        return;
+    }
     ++ticks_;
     // The shared native race countdown shows stages 1, 2 and green at
     // 120, 240 and 360 updates. Only the green transition is needed here.
@@ -27,6 +32,7 @@ void FunModeSession::tick() {
         score_scratch_[i] = score_.score(i);
     }
     limit_.update(!green(), score_scratch_);
+    if (finished()) finish_runout_remaining_ = 600U;
 }
 
 void FunModeSession::credited_elimination(std::size_t attacker, std::size_t victim) {

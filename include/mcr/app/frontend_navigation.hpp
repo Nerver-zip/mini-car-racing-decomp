@@ -93,6 +93,7 @@ struct PostRaceRow {
 };
 
 struct PostRaceReport {
+    bool fun_capture_result{};
     std::vector<PostRaceRow> rows;
     std::uint8_t race{1U};
     std::uint8_t qualifying_places{};  // Rating rows drawn in green.

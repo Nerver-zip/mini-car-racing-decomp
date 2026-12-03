@@ -685,7 +685,7 @@ The static dispatch and resource mapping are documented in
 [FUN-TRACK-WORLD-MAPPING.md](../analysis/evidence/FUN-TRACK-WORLD-MAPPING.md).
 
 - **PASS, native integration:** the bounded frontend matrix enters and exits
-  all 33 mode/world combinations in one process. It confirms the selected mode,
+  all 33 mode/world combinations in three mode-specific processes. It confirms the selected mode,
   participant count 1, resource IDs 41–51, changing frames, and scripted
   movement. This is native smoke coverage, not original/native parity.
 - **PASS, native objective paths:** the opt-in fixture relocates the human car
@@ -698,19 +698,34 @@ The static dispatch and resource mapping are documented in
   8 and showed `PTS: 0` before input. A controlled five-second Up input was
   sent, but the later captures were black. This confirms the menu route and
   initial HUD only; it does not show a gameplay transition.
-- **NOT_COMPARED, original rules:** no original score, timer, pickup, capture
-  direction, candidate position or respawn transition has been measured. The
-  initial score display and static instruction evidence do not establish rule
-  behavior or parity.
+- **OBSERVED, prepared original state:** a CTF run with car position injected
+  onto the objective changed score from 0 to 1 and relocated the flag in the
+  same coordinator update. A Keep run with the same preparation assigned the
+  carrier and scored immediately, then scored at 241-update intervals. The
+  injection may create a swept crossing; intermediate contact and natural
+  driving remain unverified. World 41 had 509 candidates in one original run;
+  one observed candidate, face and position match the native list. See the
+  static evidence note for run IDs and exact boundaries.
+- **PREPARED comparisons, combat and finish:** original and native tests cover
+  selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
+  prepared original duel exercised credited destruction; a bounded native
+  participant fixture compares that observed event, but ordinary native play
+  has no opponent. Prepared score-limit runs recorded the 600-update finish
+  interval. Solo Capture the Flag original results and overall rating were
+  observed, followed by return to the Fun course selector; a native fixture
+  exercises the same route. See the evidence
+  note for injected state, comparisons and remaining unknowns.
+- **NOT_COMPARED, remaining original rules:** minute-limit outcomes, natural
+  pickup and crossing guards, carrier loss, most weapons, and the full result
+  and return flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
   payloads and movement, but no matched original run compares every course's
   geometry, collision, flag position or spawn correction.
-- **Scoped solo difference:** no virtual opponents, weapons, networking or
-  attributed combat are included. Deathmatch rule events are covered by the
+- **Scoped solo difference:** no virtual opponents, networking or attributed combat are included. Laser
+  and machine-gun firing, local self-hit damage and ammunition refill have partial
+  implementations; other weapons and ordinary attributed combat remain unavailable. Both use an approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.
 
-Do not mark Fun rule functions BEHAVIOR_VERIFIED from these smoke tests. The
-specific next original-runtime experiment is to capture one-person Capture and
-Keep sessions on a fixed track, recording the chosen type-11 object position,
-carrier field, score field and capture-line event across controlled contacts.
+Do not mark Fun rule functions BEHAVIOR_VERIFIED from these smoke tests. Further work must observe intermediate contact and crossing events and compare
+normal gameplay, combat, results and exit behavior.

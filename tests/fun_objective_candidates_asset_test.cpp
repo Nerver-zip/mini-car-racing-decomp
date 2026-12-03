@@ -1,5 +1,11 @@
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/fun_objective_candidates.hpp"
+#include "mcr/simulation/fun_refill_placement.hpp"
+#include "mcr/simulation/fun_projectile.hpp"
+#include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_combat_attribution.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 
 #include <array>
 #include <cmath>
@@ -73,6 +79,269 @@ int main(int argc, char** argv) {
         }
         const auto world = mcr::simulation::CourseCollisionWorld::from_course_payload(*course);
         const auto candidates = mcr::simulation::build_fun_objective_candidates(world);
+        // Isolated original CTF run 20261203T130811Z-1411420: the
+        // first observed RNG word scales to index 349 for 509 candidates.
+        if (resource == 41) {
+            const auto index = mcr::simulation::fun_objective_candidate_index(
+                (0xd7ebc3ecU >> 16U) & 0x7fffU, 509U);
+            if (candidates.size() != 509U || !index || *index != 349U) {
+                std::cerr << "FAIL: original world 41 candidate count/index\n";
+                return 1;
+            }
+            const auto& c = candidates[*index];
+            if (c.face_index != 340U || c.layer != 0 ||
+                std::abs(c.position.x - 0.46875F) > 0.00001F ||
+                std::abs(c.position.y - 2.34375F) > 0.00001F ||
+                std::abs(c.position.z) > 0.00001F) {
+                std::cerr << "FAIL: original world 41 objective candidate\n";
+                return 1;
+            }
+        }
+        // Original Laser edge hook: 20261203T141642Z-1513263, ticks 545/547.
+        if (resource == 41) {
+            for (const auto& shot : std::array<std::array<float, 4>, 2>{{
+                    {{5.5126467F, -0.3000008F, -0.2500008F, -0.2752561F}},
+                    {{5.4526463F, -0.2000008F, -0.1500008F, -0.1753459F}}}}) {
+                const auto contact = mcr::simulation::find_fun_projectile_edge_contact(
+                    world, {shot[0], shot[1], 0.04F}, {shot[0], shot[2], 0.04F}, 0);
+                if (!contact || std::abs(contact->position.y - shot[3]) > 0.00002F) {
+                    std::cerr << "FAIL: original world 41 Laser edge intersection" << std::endl;
+                    return 1;
+                }
+            }
+        }
+        // Combined original trajectory: tick 504 snapshots through edge hits
+        // at ticks 545 and 547, isolated run 20261203T141642Z-1513263.
+        if (resource == 41) {
+            mcr::simulation::OriginalVehicleState car{};
+            car.pos_x = 5.482646469201176;
+            car.pos_y = -2.4392135366797447;
+            car.yaw = 1.5707963705062866;
+            const auto muzzle = mcr::simulation::fun_weapon_muzzle(car, 0.0892138705F);
+            auto shots = mcr::simulation::spawn_fun_straight_projectiles(
+                muzzle.origin, muzzle.lateral_reference, muzzle.direction, 0.06F, 6.0F, 2U);
+            if (shots.size() != 2U) return 1;
+            for (std::size_t index = 0; index < shots.size(); ++index) {
+                bool hit = false;
+                for (int tick = 504; tick <= 547; ++tick) {
+                    const auto prior = shots[index].position;
+                    mcr::simulation::advance_fun_projectile(shots[index]);
+                    const auto edge = mcr::simulation::find_fun_projectile_edge_contact(
+                        world, prior, shots[index].position, 0);
+                    if (edge) {
+                        const int expected_tick = index == 0 ? 547 : 545;
+                        if (tick != expected_tick) {
+                            std::cerr << "FAIL: Laser edge impact tick" << std::endl;
+                            return 1;
+                        }
+                        hit = true;
+                        break;
+                    }
+                }
+                if (!hit) {
+                    std::cerr << "FAIL: Laser edge impact missing" << std::endl;
+                    return 1;
+                }
+            }
+        }
+        if (resource == 41) {
+            mcr::simulation::OriginalVehicleState car{};
+            car.pos_x = 5.482646469201176;
+            car.pos_y = -2.4392135366797447;
+            car.yaw = 1.5707963705062866;
+            mcr::simulation::FunRefillState equipment{};
+            equipment.front[0] = {1U, 1U, 1U};
+            mcr::simulation::FunFrontProjectileWorld lasers(world);
+            lasers.reset({4, -1, -1});
+            for (int tick = 504; tick <= 547; ++tick) {
+                lasers.update(car, mcr::simulation::OriginalVehicleParameters{}, 0.0892138705F, equipment,
+                              {true, false, false}, {tick == 504, false, false});
+                const std::size_t expected = tick < 545 ? 2U : tick < 547 ? 1U : 0U;
+                if (lasers.shots().size() != expected || equipment.front[0].remaining != 0U) {
+                    std::cerr << "FAIL: original Laser firing, ammunition or edge lifetime" << std::endl;
+                    return 1;
+                }
+                if (tick <= 544) {
+                    for (const auto& shot : lasers.shots()) {
+                        if (shot.layer != 0 || std::abs(shot.ground_height) > 0.00001F ||
+                            shot.lifetime != 32767 - (tick - 503)) {
+                            std::cerr << "FAIL: original Laser ground, layer or timer" << std::endl;
+                            return 1;
+                        }
+                    }
+                }
+            }
+        }
+        // Prepared original self-hit run 20261203T143452Z-1537480:
+        // both Laser shots hit the relocated owner at tick 520, 60 -> 20 HP.
+        if (resource == 41) for (bool shield : {false, true}) {
+            mcr::simulation::OriginalVehicleState car{};
+            car.pos_x = 5.482646469201176;
+            car.pos_y = -2.4392135366797447;
+            car.yaw = 1.570796327;
+            car.forward_x = -2.0510342851735343e-10;
+            car.forward_y = 1.0;
+            car.current_health = 60;
+            mcr::simulation::OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            mcr::simulation::FunRefillState equipment{};
+            equipment.front[0] = {1U, 1U, 1U};
+            equipment.special_remaining = shield ? 1U : 0U;
+            mcr::simulation::FunFrontProjectileWorld lasers(world);
+            lasers.reset({4, -1, -1});
+            for (int tick = 504; tick <= 520; ++tick) {
+                if (tick == 520) {
+                    car.pos_x = 5.482646255493164;
+                    car.pos_y = -1.4900004291534423;
+                }
+                lasers.update(car, params, 0.0892138705F, equipment,
+                              {true, false, false}, {tick == 504, false, false});
+                if (tick < 520 && (car.current_health != 60 || lasers.shots().size() != 2U)) {
+                    std::cerr << "FAIL: original Laser owner immunity" << std::endl;
+                    return 1;
+                }
+            }
+            if (car.current_health != (shield ? 40 : 20) ||
+                equipment.special_remaining != 0U || !lasers.shots().empty()) {
+                std::cerr << "FAIL: original prepared Laser self-hit" << std::endl;
+                return 1;
+            }
+        }
+        // Prepared two-participant original run 20261203T144930Z-1557341.
+        // Only the victim pose/health is injected; the native target is an
+        // explicit test fixture, not an ordinary opponent or network player.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState owner{};
+            owner.pos_x = 5.482646469201176; owner.pos_y = -2.4392135366797447;
+            owner.yaw = 1.570796327; owner.forward_x = -2.0510342851735343e-10;
+            owner.forward_y = 1.0; owner.current_health = owner.max_health = 60;
+            auto victim = owner;
+            victim.current_health = 30;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            FunRefillState equipment{}, victim_equipment{};
+            equipment.front[0] = {1U, 1U, 1U};
+            FunFrontProjectileWorld lasers(world);
+            lasers.reset({4, -1, -1});
+            FunVehicleLifecycle lifecycle(victim, world);
+            FunCombatAttribution combat(2U);
+            FunModeSession match({FunMode::deathmatch, FunLimitKind::score, 10, 2});
+            for (int tick = 1; tick <= 503; ++tick) match.tick();
+            for (int tick = 504; tick <= 640; ++tick) {
+                const bool active_before_step = victim.car_active;
+                (void)lifecycle.pre_step(victim);
+                if (!active_before_step && victim.car_active) combat.clear(1U);
+                if (tick == 520) {
+                    victim.pos_x = 5.482646255493164;
+                    victim.pos_y = -1.4900004291534423;
+                }
+                const std::array targets{FunFrontProjectileWorld::Target{
+                    &victim, &params, &victim_equipment, 1U}};
+                lasers.update(owner, params, 0.0892138705F, equipment,
+                              {true, false, false}, {tick == 504, false, false}, targets);
+                combat.observe(lasers.hits());
+                const bool was_active = victim.car_active;
+                lifecycle.post_step(victim);
+                if (was_active && !victim.car_active)
+                    combat.destroyed(1U, match, true); // fixture meets observed guards
+                match.tick();
+                if (tick == 520 && (owner.current_health != 60 || victim.current_health != -10 ||
+                    victim.car_active || match.score(0) != 1 || match.score(1) != 0 ||
+                    combat.source(1U) != 0U || lasers.hits().size() != 2U ||
+                    !lasers.hits()[1].crossed_death_threshold)) {
+                    std::cerr << "FAIL: prepared original duel damage and score" << std::endl;
+                    return 1;
+                }
+            }
+            if (!victim.car_active || victim.current_health != 60 || match.score(0) != 1 ||
+                combat.source(1U).has_value()) {
+                std::cerr << "FAIL: prepared original duel respawn" << std::endl;
+                return 1;
+            }
+        }
+        // Machine-gun original fire trace, bought in the isolated frontend.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState car{};
+            car.pos_x = 5.482646469201176; car.pos_y = -2.4392135366797447;
+            car.yaw = 1.570796327; car.forward_x = -2.0510342851735343e-10;
+            car.forward_y = 1.0; car.current_health = 60;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            FunRefillState equipment{};
+            equipment.front[0] = {1U, 10U, 10U};
+            FunFrontProjectileWorld gun(world);
+            gun.reset({0, -1, -1});
+            for (int tick = 1; tick <= 528; ++tick) {
+                const bool held = tick >= 504;
+                gun.update(car, params, 0.0892138705F, equipment,
+                           {held, false, false}, {tick == 504, false, false});
+                if (tick == 504 || tick == 505 || tick == 510 || tick == 528) {
+                    const auto shots = gun.shots();
+                    const std::size_t expected_count = tick == 528 ? 2U : 1U;
+                    const float expected_y = tick == 504 ? -2.27499962F :
+                        tick == 505 ? -2.19999957F : tick == 510 ? -1.82499933F : -0.47499895F;
+                    if (shots.size() != expected_count ||
+                        std::abs(shots[0].motion.position.y - expected_y) > 0.00002F ||
+                        shots[0].owner_immunity != (tick == 504 ? 1U : 0U) ||
+                        equipment.front[0].remaining != (tick == 528 ? 8U : 9U)) {
+                        std::cerr << "FAIL: original machine-gun trace at tick " << tick << std::endl;
+                        return 1;
+                    }
+                }
+            }
+        }
+        // Prepared original machine-gun self-hit: the projectile owner is
+        // moved into the shot path at tick 520, without changing health.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState car{};
+            car.pos_x = 5.482646469201176; car.pos_y = -2.4392135366797447;
+            car.yaw = 1.570796327; car.forward_x = -2.0510342851735343e-10;
+            car.forward_y = 1.0; car.current_health = 60;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            FunRefillState equipment{};
+            equipment.front[0] = {1U, 10U, 10U};
+            FunFrontProjectileWorld gun(world);
+            gun.reset({0, -1, -1});
+            for (int tick = 1; tick <= 520; ++tick) {
+                if (tick == 520) {
+                    car.pos_x = 5.482646465301514;
+                    car.pos_y = -1.089998903274536;
+                }
+                const bool held = tick >= 504;
+                gun.update(car, params, 0.0892138705F, equipment,
+                           {held, false, false}, {tick == 504, false, false});
+            }
+            if (car.current_health != 54 || !gun.shots().empty() || gun.hits().size() != 1U ||
+                gun.hits()[0].attacker != 0U || gun.hits()[0].victim != 0U) {
+                std::cerr << "FAIL: original prepared machine-gun hit" << std::endl;
+                return 1;
+            }
+        }
+        // World 41 object 21 in original snapshot 20261203T134817Z-1476270.
+        // Seed is reconstructed by reversing the sampled RNG state five calls.
+        if (resource == 41) {
+            if (mcr::simulation::initial_fun_refill_count(world, false) != 11U) {
+                std::cerr << "FAIL: original world 41 refill count\n";
+                return 1;
+            }
+            std::uint32_t rng = 1974521056U;
+            const auto pickup = mcr::simulation::place_fun_refill(world, {}, rng);
+            if (!pickup || pickup->face_index != 391U ||
+                std::abs(pickup->position.x - 5.9310417F) > 0.0001F ||
+                std::abs(pickup->position.y + 5.1698823F) > 0.0001F ||
+                std::abs(pickup->position.z) > 0.0001F) {
+                std::cerr << "FAIL: original world 41 refill placement\n";
+                return 1;
+            }
+        }
         if (candidates.empty()) {
             std::cerr << "FAIL: no objective candidates on course " << resource << '\n';
             return 1;

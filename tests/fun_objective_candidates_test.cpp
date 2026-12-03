@@ -1,4 +1,5 @@
 #include "mcr/simulation/fun_objective_candidates.hpp"
+#include "mcr/simulation/fun_refill_placement.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -29,6 +30,15 @@ int main() {
         assert(candidates[i - 1].grid_y < candidates[i].grid_y ||
                (candidates[i - 1].grid_y == candidates[i].grid_y &&
                 candidates[i - 1].grid_x <= candidates[i].grid_x));
+    std::uint32_t placement_seed = 1;
+    const auto placement = place_fun_refill(world, {}, placement_seed);
+    assert(placement && placement->face_index == 0 && placement->layer == 3);
+    assert(placement->position.x > 0 && placement->position.y > 0);
+    assert(std::abs(placement->position.z - placement->position.x - placement->position.y) < 1e-5F);
+    std::uint32_t replay_seed = 1;
+    const auto replay = place_fun_refill(world, {}, replay_seed);
+    assert(replay && replay->position.x == placement->position.x &&
+           replay->position.y == placement->position.y && replay_seed == placement_seed);
     std::uint32_t seed = 1;
     assert(next_fun_objective_random(seed) == 41);
     assert(next_fun_objective_random(seed) == 18467);

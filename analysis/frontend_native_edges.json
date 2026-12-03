@@ -405,7 +405,7 @@
   {"action": "overall_rating_ok", "contexts": [], "effect": "none", "guard": "outcome=new_league", "reach": "diagnostic", "scenarios": [], "screen": "overall_rating", "status": "transitioned", "to": "new_league", "unit": true},
   {"action": "overall_rating_ok", "contexts": [], "effect": "none", "guard": "outcome=none", "reach": "diagnostic", "scenarios": [], "screen": "overall_rating", "status": "transitioned", "to": "championship_menu", "unit": true},
   {"action": "overall_rating_ok", "contexts": [], "effect": "none", "guard": "outcome=not_qualified", "reach": "diagnostic", "scenarios": ["frontend-postrace-rating"], "screen": "overall_rating", "status": "transitioned", "to": "not_qualified", "unit": true},
-  {"action": "championship_results_ok", "contexts": [], "effect": "none", "guard": "", "reach": "diagnostic", "scenarios": ["frontend-postrace-results"], "screen": "race_results", "status": "transitioned", "to": "overall_rating", "unit": false},
+  {"action": "championship_results_ok", "contexts": [], "effect": "none", "guard": "", "reach": "diagnostic", "scenarios": ["frontend-postrace-results"], "screen": "race_results", "status": "transitioned", "to": "overall_rating", "unit": true},
   {"action": "key_escape", "contexts": [], "effect": "none", "guard": "", "reach": "diagnostic", "scenarios": [], "screen": "race_results", "status": "ignored", "to": "race_results", "unit": false},
   {"action": "confirm_prompt_no", "contexts": [], "effect": "none", "guard": "", "reach": "normal", "scenarios": ["frontend-edges-savegame", "frontend-parity-load-championship"], "screen": "savegame_lost_confirmation", "status": "transitioned", "to": "single_player_setup", "unit": true},
   {"action": "confirm_prompt_yes", "contexts": [], "effect": "none", "guard": "", "reach": "normal", "scenarios": ["frontend-parity-load-championship"], "screen": "savegame_lost_confirmation", "status": "transitioned", "to": "championship_options", "unit": true},
@@ -595,5 +595,5 @@
   {"name": "frontend-time-trial-repeat", "replayed": 20, "steps": 20, "stopped": ""},
   {"name": "frontend-time-trial-vehicle", "replayed": 12, "steps": 12, "stopped": ""}
  ],
- "unit_calls_without_edge": 24
+ "unit_calls_without_edge": 25
 }

@@ -2076,6 +2076,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
     std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
+    std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::Bm15SpriteBank> lamp_sprite_bank;
     try {
         fire_sprite_bank_data = read_resource(
@@ -2092,12 +2094,27 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 bank && bank->frame_count == 23U)
                 flag_sprite_bank = *bank;
         }
+        constexpr std::size_t refill_bank_offset = 704428U;
+        if (fire_sprite_bank_data.size() > refill_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(refill_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 1U && bank->frames[0].width == 28U &&
+                bank->frames[0].height == 15U && bank->frames[0].x_offset == -14 &&
+                bank->frames[0].y_offset == -10) refill_sprite_bank = *bank;
+        }
         lamp_sprite_bank = formats::find_bm15_lamp_bank(fire_sprite_bank_data);
         if (!fire_sprite_bank) {
             std::cerr << "fire_sprite_bank=unavailable bank_not_found\n";
         }
     } catch (const std::exception& error) {
         std::cerr << "fire_sprite_bank=unavailable " << error.what() << '\n';
+    }
+    try {
+        fun_ammo_banner = formats::decode_hud_sprite(
+            read_resource(dat_file, index, 234U, 4096U, "Ammo up banner"));
+    } catch (const std::exception& error) {
+        std::cerr << "fun_ammo_banner=unavailable " << error.what() << '\n';
     }
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
@@ -2470,7 +2487,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::vector<std::uint16_t> full_frame_pixels;
         // Presentation snapshot; gameplay is owned by the portable session.
         std::string fun_hud_text = "FUN PRACTICE";
+        int fun_hud_score = 0;
+        std::optional<int> fun_hud_remaining_centis;
+        std::optional<formats::HudSprite> fun_pts_label;
         std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
+        std::vector<simulation::FunRefillPlacement> fun_refill_items;
+        std::vector<simulation::FunProjectileMotion> fun_projectile_shots;
+        int fun_ammo_banner_ticks = 0;
         bool fun_flag_placement_failed{};
         bool fun_flag_carried{};
         bool fun_capture_mode{};
@@ -2909,7 +2932,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         "skid raster records could not be composited into the course image");
                 }
                 // HUD sprites and minimap decode once per race.
-                if (hud_active && !hud_sprites_tried) {
+                if ((hud_active || (options.sandbox_course && options.frontend_session)) &&
+                    !hud_sprites_tried) {
                     hud_sprites_tried = true;
                     try {
                         for (std::size_t d = 0; d < 10U; ++d) {
@@ -2929,6 +2953,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             .value_or(std::vector<formats::HudImage>{});
                         hud_bt_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 242U, 4096U, "HUD label"));
+                        fun_pts_label = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 241U, 4096U, "Fun points label"));
                         hud_wrong_way_banner = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 235U, 4096U, "HUD banner"));
                         hud_false_start_banner = formats::decode_hud_sprite(
@@ -2993,7 +3019,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                     }
                 }
-                if (hud_active && !hud_minimap) {
+                if ((hud_active || (options.sandbox_course && options.frontend_session)) && !hud_minimap) {
                     hud_minimap = formats::decode_course_minimap_mask(
                         course.payload.minimap_rle_bytes());
                     if (hud_minimap != std::nullopt) {
@@ -4005,6 +4031,58 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                     }
                 }
+                if (refill_sprite_bank && !refill_sprite_bank->frames.empty()) {
+                    for (const auto& item : fun_refill_items) {
+                        const std::array<double, 3U> position{item.position.x, item.position.y,
+                                                             item.position.z + 0.01F};
+                    const auto projected = render::project_original_race_world_point(
+                        position, original_camera_matrix, course_camera_offsets());
+                    if (projected) {
+                        const auto& sprite = refill_sprite_bank->frames.front();
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        for (int y = 0; y < sprite.height; ++y) {
+                            const int py = top + y;
+                            if (py < 0 || py >= static_cast<int>(course.raster.height)) continue;
+                            for (int x = 0; x < sprite.width; ++x) {
+                                const int px = left + x;
+                                if (px < 0 || px >= static_cast<int>(course.raster.width)) continue;
+                                const auto pixel = static_cast<std::size_t>(y) * sprite.width + x;
+                                const auto packed = std::to_integer<unsigned>(sprite.alpha_nibbles[pixel / 2U]);
+                                const unsigned alpha = (pixel & 1U) ? packed & 15U : packed >> 4U;
+                                if (!alpha) continue;
+                                const auto index = std::to_integer<std::size_t>(sprite.color_indices[pixel]);
+                                if (index >= refill_sprite_bank->palette.size()) continue;
+                                const auto src = refill_sprite_bank->palette[index];
+                                auto& dst = composited_raster_pixels[static_cast<std::size_t>(py) * course.raster.width + px];
+                                if (alpha >= 8U) { dst = src; continue; }
+                                const unsigned inv = 8U - alpha;
+                                dst = static_cast<std::uint16_t>(((((src >> 11U) & 31U) * alpha + ((dst >> 11U) & 31U) * inv) >> 3U) << 11U |
+                                    (((((src >> 5U) & 63U) * alpha + ((dst >> 5U) & 63U) * inv) >> 3U) << 5U) |
+                                    (((src & 31U) * alpha + (dst & 31U) * inv) >> 3U));
+                            }
+                        }
+                    }
+                    }
+                }
+                // Temporary projected marker: original shot models and
+                // their colors remain unresolved in this compositor.
+                for (const auto& shot : fun_projectile_shots) {
+                    const auto projected = render::project_original_race_world_point(
+                        {shot.position.x, shot.position.y, shot.position.z},
+                        original_camera_matrix, course_camera_offsets());
+                    if (!projected) continue;
+                    const int px = (*projected)[0] - course.camera[0];
+                    const int py = (*projected)[1] - course.camera[1];
+                    for (int dy = -1; dy <= 1; ++dy) {
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            const int x = px + dx, y = py + dy;
+                            if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
+                                y < static_cast<int>(course.raster.height))
+                                composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] = 0xffffU;
+                        }
+                    }
+                }
                 // Full 640x480 presentation: the original renders the race
                 // scene into the top 640x460 viewport and the HUD (including
                 // the 20-px bottom status strip) into the 640x480 surface.
@@ -4097,7 +4175,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     full_frame_pixels.assign(640U * 480U, 0U);
                     std::copy(composited_raster_pixels.begin(),
                               composited_raster_pixels.end(), full_frame_pixels.begin());
-                    if (frontend_pause_font) {
+                    if (frontend_pause_font && std::getenv("MCR_DEBUG_FUN_HUD")) {
                         render::FrontendCanvas hud_canvas;
                         std::copy(full_frame_pixels.begin(), full_frame_pixels.end(),
                                   hud_canvas.pixels().begin());
@@ -4120,6 +4198,45 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         hud_canvas.text(*frontend_pause_font, status, 6, 462, 0xffffU);
                         std::copy(hud_canvas.pixels().begin(), hud_canvas.pixels().end(),
                                   full_frame_pixels.begin());
+                    }
+                    if (hud_minimap) {
+                        render::hud_draw_minimap(full_frame_pixels, 640U, 480U, 0, -1, *hud_minimap);
+                        if (active_state.car_active) {
+                            const auto marker = formats::course_minimap_marker_pixel(
+                                active_state.pos_x, active_state.pos_y,
+                                course.payload.minimap_world_scale());
+                            render::hud_draw_minimap_marker(full_frame_pixels, 640U, 480U, marker.x, marker.y);
+                        }
+                    }
+                    if (hud_status_strip)
+                        render::hud_draw_status_strip(full_frame_pixels, 640U, 480U, *hud_status_strip);
+                    render::hud_draw_status_health(full_frame_pixels, 640U, 480U, hud_health_frames,
+                        static_cast<int>(active_state.current_health), static_cast<int>(orig_params.max_health));
+                    if (fun_pts_label)
+                        render::hud_draw_sprite(full_frame_pixels, 640U, 480U, 500, 19,
+                                                *fun_pts_label, 255, 255, 255);
+                    const auto score_text = std::to_string(fun_hud_score);
+                    long score_x = 529;
+                    for (const char digit : score_text) {
+                        if (digit == '-') {
+                            for (long x = 0; x < 7; ++x)
+                                render::hud_put(full_frame_pixels, 640U, 480U, score_x + x, 29, 0xffffU);
+                            score_x += render::kHudDigitAdvance;
+                            continue;
+                        }
+                        const auto& sprite = hud_small_digits[static_cast<std::size_t>(digit - '0')];
+                        if (sprite) render::hud_draw_sprite(full_frame_pixels, 640U, 480U,
+                                                            score_x, 20, *sprite, 255, 255, 255);
+                        score_x += render::kHudDigitAdvance;
+                    }
+                    // Minutes-limit placement is provisional until captured.
+                    if (fun_hud_remaining_centis)
+                        render::hud_draw_timer(full_frame_pixels, 640U, 480U, 500, 40,
+                            *fun_hud_remaining_centis, hud_small_digits, hud_colon);
+                    if (fun_ammo_banner_ticks > 0 && fun_ammo_banner) {
+                        const long x = (640L - static_cast<long>(fun_ammo_banner->width)) / 2;
+                        render::hud_draw_sprite(full_frame_pixels, 640U, 480U, x, 40,
+                                                *fun_ammo_banner, 255, 168, 0);
                     }
                     upload_height = 480U;
                     upload_pixels = &full_frame_pixels;
@@ -4594,6 +4711,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             auto original_context = make_original_context();
             app::NativeOriginalDriveLoopCallbacks original_callbacks;
             original_callbacks.on_fun_session = [&](const simulation::FunModeSession& fun) {
+                fun_hud_score = fun.score(0);
+                fun_hud_remaining_centis = fun.limit_kind() == simulation::FunLimitKind::minutes
+                    ? std::optional<int>{std::max(0, fun.remaining_ticks()) * 100 / 120}
+                    : std::nullopt;
+                if (frontend_record != nullptr && fun.ready_for_results())
+                    frontend_record->fun_final_score = fun.score(0);
                 const char* name = fun.mode() == simulation::FunMode::deathmatch
                     ? "DEATHMATCH" : fun.mode() == simulation::FunMode::capture_flag
                     ? "CAPTURE THE FLAG" : "KEEP THE FLAG";
@@ -4618,8 +4741,21 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_ground_flag = world.ground_flag();
                 fun_flag_placement_failed = world.placement_failed();
             };
+            original_callbacks.on_fun_refill = [&](const simulation::FunRefillWorld& world,
+                                                   const simulation::FunRefillState&,
+                                                   std::size_t collected) {
+                fun_refill_items = world.objects();
+                if (collected) fun_ammo_banner_ticks = 180;
+                else if (fun_ammo_banner_ticks > 0) --fun_ammo_banner_ticks;
+            };
+            original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
+                fun_projectile_shots.clear();
+                for (const auto& shot : shots) fun_projectile_shots.push_back(shot.motion);
+            };
             original_callbacks.on_reset = [&] {
+                fun_projectile_shots.clear();
                 loop_controls.reset();
+                fun_ammo_banner_ticks = 0;
                 loop_slots = {-1, -1};
                 if (sound_backend) sound_backend->clear();
                 placed = {};
@@ -4919,6 +5055,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     return app::NativeDrivePauseChoice::resume;
                 };
                 original_callbacks.on_fun_finish = [&]() {
+                    // The captured solo Capture the Flag route opens results
+                    // in the frontend instead of a race-again dialog.
+                    if (frontend_record && frontend_record->fun_session &&
+                        frontend_record->fun_session->mode == simulation::FunMode::capture_flag)
+                        return app::NativeDriveFinishChoice::leave;
                     render_frame(original_rendered_tick, false);
                     const auto frozen = capture_race_canvas(renderer);
                     const std::array buttons{render::yes_no_box_yes,
@@ -4979,6 +5120,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 };
             }
             app::NativeOriginalDriveLoopOptions drive_options;
+            if (frontend_record) drive_options.fun_equipment = frontend_record->fun_equipment;
             if (options.sandbox_course && frontend_record != nullptr) {
                 drive_options.fun_session = frontend_record->fun_session;
                 if (drive_options.fun_session &&
@@ -5005,8 +5147,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         simulation::original_model_start_half_extent(vehicle.payload);
                 }
             }
-            if (frontend_record != nullptr)
+            if (frontend_record != nullptr) {
                 drive_options.drive_scancodes = frontend_record->drive_scancodes;
+                drive_options.fun_front_scancodes = frontend_record->fun_front_scancodes;
+                if (frontend_record->fun_loadout)
+                    drive_options.fun_front_weapon_ids = fun_front_weapon_ids(*frontend_record->fun_loadout);
+                drive_options.fun_model_half_extent =
+                    simulation::original_model_start_half_extent(vehicle.payload);
+            }
             drive_options.record_trace_path =
                 options.original_record_trace_path;
             drive_options.collect_diagnostics = options.drive_diagnostics ||

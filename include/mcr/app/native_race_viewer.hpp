@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mcr/app/fun_loadout.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 
 #include <array>
@@ -22,9 +23,14 @@ struct FrontendRaceRecord {
     bool improved{};
     // Present only for an offline Fun practice session.
     std::optional<simulation::FunModeSessionConfig> fun_session;
+    std::optional<int> fun_final_score;
+    // Equipment selected for this attempt, retained for Fun runtime setup.
+    std::optional<VehicleLoadout> fun_loadout;
+    std::optional<simulation::FunRefillState> fun_equipment;
     // The pilot's up, down, left and right SDL scancodes; zeros keep the
     // standalone arrows/WASD mapping.
     std::array<std::uint16_t, 4U> drive_scancodes{};
+    std::array<std::uint16_t, 3U> fun_front_scancodes{};
 };
 
 // Run the reconstructed race viewer in-process. Options use the same spelling

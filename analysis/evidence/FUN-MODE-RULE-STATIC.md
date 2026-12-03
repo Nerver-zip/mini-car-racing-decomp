@@ -273,3 +273,581 @@ The next useful experiment is to sample coordinator carrier/position fields
 `+0x41440/+0x41444`, participant score `+0xaf4`, and remaining timer `+0x414bc`
 while capturing immediately around one controlled pickup and capture crossing.
 See COMPARISON.md for the current evidence boundary.
+
+## Original CTF state snapshot, world 41 (2026-12-03)
+
+Bounded isolated Wine run `20261203T130340Z-1402390` used the canonical
+hash-pinned executable and the QA shim with `FUN_TRACE=1`. The shim hooks the
+race update and records coordinator state after each original update; it also
+controls the virtual clock, so this is an instrumented run. No game state was
+injected. The selected mode field was 1, course resource was 41 and participant
+count was 1. The first 1,467 recorded updates had ticks 0 through 1466, score 0
+and carrier -1. The objective words at coordinator `+0x41444`, `+0x41448`,
+`+0x4144c`, interpreted as IEEE 754 float32, were (-3.75, 2.8125, 0.0)
+throughout. The instruction sequence at `0x42311a..0x42314e` copies those three
+words from the position passed to type-11 object creation. Layer, candidate
+index, RNG state and actual pickup remain unobserved in this run.
+
+The root captures at 103 and 118 seconds are byte-identical and show the race,
+`PTS: 0`, and a minimap. This does not determine why the earlier uninstrumented
+run produced black captures; it also does not establish a frame-by-frame
+presentation timeline. The session ended at the runner timeout. Raw state and
+images are retained under ignored `analysis/raw/qa-harness/fun-observe` and
+the run directory above; they are not included in the repository.
+
+In the first run, the native candidate generator includes the observed XYZ as
+candidate 356, face 117, layer 0, among 509 candidates. This only establishes
+that the point exists in the native list; the original face and ordering were
+not recorded by that version of the probe.
+
+A second isolated, clock-controlled run `20261203T130811Z-1411420` on the same
+world recorded 1,672 post-update rows. Initial objective XYZ was
+`(0.46875, 2.34375, 0.0)`, selected face 340, candidate count 509, RNG state
+`0xd7ebc3ec` and RNG call counter 121. These stayed constant through the sampled
+updates; carrier remained -1 and score 0. The two observed positions differ,
+but the initial seed and calls before placement were not sampled, so this does
+not by itself determine why they differ or establish reproducibility. The
+original candidate count in the second run equals the native count for world
+41; this is not proof of candidate ordering or selected-index equivalence.
+
+The first sampled RNG word in the second run gives 22507 after the original
+shift/mask, and scaling by 509/32767 gives index 349. Native candidate 349
+has the same XYZ and face 340, with layer 0. This is consistent with that
+word being the placement draw; the probe starts after placement and does not
+observe the call directly. The asset regression checks this single observed
+candidate, not the entire ordering or the original seed sequence.
+
+Run `20261203T131225Z-1418432` used the same isolated QA shim with a scripted
+Up input for simulation ticks 400 through 999. The original CTF world was 41;
+the initial objective was `(0, 0.46875, 0)`. The car started at approximately
+`(5.483, -2.439, 0)` and was still there at tick 399. By tick 600 it was at
+`(5.159, 0.079)` with health 50 instead of 60; by tick 999 it was at
+`(4.268, 0.848)` with speed approximately 0.018. This input did not reach the
+objective: every recorded carrier was -1 and every score was 0. The loss of
+health and low speed show the route needs further investigation; they do not
+identify the collision or its cause. The run was instrumented and controlled,
+not a natural unmodified play session.
+
+In isolated instrumented CTF run `20261203T131543Z-1424530`, the opt-in
+`FUN_PREPARE_PICKUP=1` experiment changed only car XYZ immediately before
+tick 500, from approximately `(5.483, -2.439, 0)` to the initial flag location
+`(-2.8125, 4.21875, 0)`. The original post-step snapshot at tick 499 had score
+0, carrier -1 and the initial flag position. At tick 500 it had score 1,
+carrier -1 and replacement position `(0, -5.15625, 0)`; telemetry confirmed
+the prepared car position and unchanged health 60. The snapshot is taken
+after the whole coordinator update, so intermediate contact, carrier and
+crossing events are not individually observed. The instantaneous relocation
+can create a swept crossing and is not a naturally driven capture. This
+shows a score and replacement transition under that prepared state, not the
+conditions for ordinary pickup or crossing direction.
+
+Isolated state-prepared Keep the Flag run `20261203T131859Z-1430464` selected
+variant 2 on world 41. The shim placed car XYZ at the objective before tick
+500; it did not set carrier or score. Post-update records showed carrier 0,
+score 1 and counter 239 at tick 500. Score advanced to 2 at tick 740 and then
+to 3, 4 and 5 at ticks 981, 1222 and 1463. The recurring increments are 241
+updates apart; the first follows the pickup snapshot by 240 ticks because that
+snapshot already contains the first counter decrement. This confirms the
+observed cadence after a prepared contact, not a naturally driven pickup or
+the behavior of carrier loss, pausing, and completion.
+
+## Replenishment lead from original object dispatch
+
+Static instructions of the pinned executable identify a concrete candidate
+for ammunition replenishment. In the kind dispatch at `0x40fcd0`, table
+`0x410134` maps interaction kind 22 to branch `0x40ffd5`. The branch sends
+event 5 to `0x40eb50`, calls `0x40ed20` on the contacting vehicle, marks the
+object inactive (`object+0x10 = -1`), increments manager `+0x58dc`, and takes
+the common positional sound path. `0x40ed20` loops over three records at
+vehicle `+0x914` with stride `0x18`, writing each record's `+8` as the
+32-bit product of its `+0` and `+4`. It also writes `+0x964 = +0x95c *
++0x960`, copies `+0x974` to `+0x978`, and copies byte `+0xb09` to `+0xb8c`.
+These assignments are original instructions, but the meanings of every field,
+the object definition(s) that map to kind 22, spawn and re-arm behavior, and
+the connection to the Ammo Up banner still require tracing and runtime proof.
+Do not equate event 5 with a banner from resource order alone.
+
+The existing definition-table analysis identifies definition 10 as interaction
+kind 22. The coordinator update at `0x42078e..0x4207a9` examines manager
+`+0x58dc` (coordinator `+0x40fe8`) and calls the placement routine
+`0x422e00` with definition 10 once for each counted event. The contact branch
+increments that same counter. The placement routine calls the RNG at
+`0x422e56` and creates the requested definition through `0x40f630` at
+`0x422fcf`; its full candidate and retry rules still need to be recovered.
+
+The vehicle field `+0x964`, restored by the kind-22 handler, is decremented in
+the input-controlled branch at `0x40b163..0x40b1e5` after an object is
+created, with a nonnegative equipment ID at `+0x958` and a positive count
+required. This supports a consumable count and replenishment interpretation.
+The exact equipment identity, all three front-slot field semantics, and the
+visible banner still require independent confirmation. The same replenishment
+helper is called during Fun initialization at `0x422d19`, so initial equipment
+state and collection share that reset path.
+
+Fun initialization `0x422bf9..0x422c37` calls `0x40cea0` for three equipment
+slots using descriptor values and a per-item table; `0x422c39..0x422c57` calls
+`0x40cf30` for a fourth slot, and `0x422d19` invokes the shared refill helper.
+The frontend now copies its selected `VehicleLoadout` into the Fun race record
+at launch. This preserves configuration at the handoff only; item-ID mapping,
+runtime slot initialization, firing, and replenishment are not yet implemented.
+
+In isolated run `20261203T132526Z-1441067`, the research shim found a live
+definition-10 record and moved car XYZ to it before tick 500. The car had no
+equipped weapons in this run: all sampled front-slot quantities and capacities
+were zero, and rear equipment ID was -1. The sampled replenishment fields
+remained unchanged throughout 1,416 records. The post-update manager counter
+also remained zero; since the coordinator may consume the counter in the same
+update, this does not prove whether contact occurred. The relocated car's
+post-step layer was 61, unlike its original layer 0. Therefore this run cannot
+establish successful pickup, refill, or banner behavior. Repeat with verified
+equipment, an observable before/after quantity, and a contact-level event hook.
+
+In isolated state-prepared run `20261203T132854Z-1448042`, the shim set the
+first slot's `+0x914=3`, `+0x918=4`, `+0x91c=0` before tick 499 and placed
+the car at a live definition-10 object before tick 500. Post-update snapshots
+showed `(3, 4, 0)` at tick 499 and `(3, 4, 12)` at tick 500. This is consistent
+with the original kind-22 refill handler's multiply-and-store behavior. The
+slot values and car position were injected, so the run does not demonstrate a
+legitimate loadout, ammunition consumption, a natural pickup, or the banner.
+The post-update probe does not isolate the contact handler call; event order and
+audio/visual feedback still need dedicated observation.
+
+The portable `fun_refill.hpp` models the instruction-level assignments in
+`0x40ed20`, including 32-bit multiplication wrap. A focused test covers the
+prepared original `(3,4,0) -> (3,4,12)` observation, the other copied fields,
+and multiplication wrap. This helper is not yet connected to a world pickup or
+equipped weapon state; it does not constitute functional in-game ammunition
+replenishment.
+
+Instrumented original run `20261203T133251Z-1455454` captured the initialized
+nine 56-byte records at coordinator `+0x2dd4c`. For IDs 0 through 8, the
+32-bit word at record `+0x20` was `10, 1, 1, 1, 1, 1, 1, 1, 1`; the float at
+`+0x24` was approximately `0.2, 0, 0, 0, 0, 0, 0, 0, 0`. In the Fun initializer
+`0x422bf9..0x422c2b`, these are passed to `0x40cea0` for each front slot;
+the integer is stored in slot `+0x918`, and the descriptor value at `[ebp]`
+is stored in `+0x914`. The latter needs confirmation against a legitimately
+configured weapon and its level before using the table as a loadout mapping.
+The capture alone does not identify the operational behavior of each weapon.
+
+Instrumented run `20261203T133558Z-1460066` increased the Fun money slider,
+purchased the first Weapons cell (Laser, ID 4) in the original garage and
+entered CTF. The garage capture shows the installed item and one level bar;
+the first race snapshot reports front fields `+0x914/+0x918/+0x91c = 1/1/1`.
+This supports the level-one initialization mapping, while higher levels and
+other weapons still require runtime confirmation. The native Fun race handoff
+now converts selected front cells through the original display-to-ID mapping
+and initializes these three refill records with the captured table. The race
+simulation does not yet consume that state or support firing or pickups.
+
+Instrumented run `20261203T134025Z-1465920` bought a level-one Laser in the
+original garage and entered world 41 CTF. A scripted Left Control hold was
+active at simulation ticks 500 through 619. The driver's observed button bit
+became 1 at tick 504, and the first front-slot remaining field changed from 1
+to 0 at that same post-update snapshot. No further decrement occurred during
+the hold. This supports consumption of one unit by that input and loadout; it
+does not yet characterize the projectile, hit detection, rate at higher levels,
+or refill feedback. The QA input is scripted and the shim controls timing.
+
+In isolated run `20261203T134343Z-1470414`, a Laser was purchased in the
+original garage and entered CTF with first-slot fields `(1,1,1)`. Scripted
+Left Control made the remaining field fall to zero at tick 504. The shim then
+changed only car XYZ to a live definition-10 object before tick 650; the
+post-update remaining field returned to one at tick 650. This connects a
+normally configured and consumed weapon to replenishment after a prepared
+contact. The position change was injected, so it is not evidence of naturally
+driven collection. The visible banner, sound and intermediate contact call
+were not independently captured in this run.
+
+The definition-10 replacement routine `0x422e00` uses a different placement
+path from the flag grid. It allows ten candidate attempts. Each attempt calls
+the same RNG four times: one draw selects a 28-byte face record from the face
+count, and three draws produce float weights using constants at `0x45cf98`
+and `0x45c4ec` (approximately 0.00001831 and 0.2). Instructions at
+`0x422ef1..0x422f59` interpolate the three indexed vertices in two stages.
+The resulting face layer is read as a signed byte at record `+0x0c`. Each
+participant is checked through `0x40d7c0` with XY threshold 0.4; an occupied
+candidate retries, and after ten attempts the last candidate is used. The
+selected definition, position and layer are passed to `0x40f630`. Successful
+creation also calls an effect routine and sound resource 423. These are static
+findings; exact floating-point rounding, initialization count and original
+spawn sequences still need runtime comparison. In particular, reusing the
+flag's 64x64 candidate list would be an unsupported substitution.
+
+The standalone `place_fun_refill` reconstruction now samples a face and three
+interpolation weights with four draws per attempt, tests participant proximity,
+and retains the last acceptable in-bounds sample after up to ten attempts.
+It safely skips an out-of-range RNG endpoint or invalid native face. Synthetic
+geometry checks cover triangle membership, layer, and deterministic replay.
+Native float arithmetic and original x87 rounding have not been compared, and
+this helper is not yet wired to item lifecycle or shared gameplay RNG.
+
+Instrumented run `20261203T134817Z-1476270` captured eleven active
+definition-10 objects on world 41 and the initial post-update RNG state
+`0x5af653d7` (call counter 125). Reversing the LCG from that state and trying
+the native four-draw placement against the captured positions produced an XY
+match within 0.001 for each of the eleven objects. One match (object 21,
+seed 1974521056, face 391, XY approximately `5.9310417, -5.1698823`) is now
+an asset regression. This is an inferred reconstruction of earlier states,
+not a direct trace of each placement call or proof of retry behavior. The
+native interpolation gives Z=0 for that face while the stored object has
+Z=0.01. The original object constructor `0x40f889..0x40f899` adds an offset
+from its definition data after copying the placement position; exact offset
+selection needs confirmation before presenting the native object.
+
+Static `0x421920..0x421b65` accumulates the 3D triangle areas and multiplies
+the total by the selected type density before converting to an integer. The
+Fun table selects definition 10 at density 0.1 for variants 0 and 1 and 0.13
+for variant 2. Native `initial_fun_refill_count` reconstructs that calculation
+and caps it at the original pool capacity of 600. For world 41, the native
+calculation returns 11 at density 0.1, matching the eleven active objects in
+the original CTF snapshot. This is one runtime count comparison; the Keep
+density, other worlds and floating-point boundary cases remain unverified.
+
+`FunRefillWorld` provides a portable one-vehicle lifecycle: initialize bounded
+definition-10 placements, test original-shaped contact at radius 0.05, apply
+the recovered refill assignments, remove the contacted object and request a
+replacement. A synthetic test covers contact, refill, replacement, inactive
+vehicle and reset. The 0.01 object-height offset is based on the captured
+world-41 objects and may depend on theme; this module is not yet integrated
+into the race, renderer or shared RNG. Exact original multi-object ordering,
+spawn failures, sounds and visual feedback remain unverified.
+
+The original definition initialization at `0x40f44f..0x40f50e` has a separate
+13-entry visual lookup table starting at stack `+0x50`. Definition index 10
+there selects effect ID 122 (`0x7a`), resolved through the DAT 357 effect
+manager at `0x40f50e..0x40f52e`. This is a static visual lead, not yet a
+decoded or runtime-verified sprite. At `0x40f889..0x40f899` the object
+constructor adds the selected visual metadata offset to placement Z, explaining
+why logical placement and stored object coordinates can differ. The exact
+effect-122 payload, frame selection, theme behavior, and offset must be decoded
+before the native race renders the item.
+
+Effect ID 122 in DAT 357 begins at resource-relative offset 704428; it is a
+one-frame BM15 bank (28x15, origin -14,-10). The original definition table
+selects this effect for definition 10. The native viewer now reads that bank
+and draws active refill objects; its current compositor is not depth-sorted.
+The native Fun drive loop initializes and updates `FunRefillWorld`, refills the
+front-equipment state upon contact, and regenerates collected objects. A
+three-mode, one-track frontend smoke passed, as did the focused Fun session,
+flag, candidate and canonical-asset tests. This integration currently uses a
+separate seed of 1, an observed-world-41 height offset, and approximate spawn
+and depth ordering. Weapon firing, consumption, sound and Ammo Up feedback
+are still absent, so a playable consume-and-refill cycle is not complete.
+
+In instrumented run `20261203T135714Z-1487922`, the purchased Laser's count
+fell from 1 to 0 at tick 504. The shim prepared car XYZ at a definition-10
+object before tick 650, and the count returned to 1. Post-HUD full-frame
+captures show no banner at tick 649 and the orange `Ammo up!` banner at ticks
+650, 656, 662 and 674. This confirms feedback for the prepared contact, not
+natural driving or the complete visibility interval. The native viewer now
+draws DAT 234 on collection and uses the statically identified 180-update
+event duration; exact blink, priority, color and sound remain unverified.
+The native capture-mode frontend smoke passes after the integration, but it
+does not exercise or compare this banner.
+
+The original front-slot firing gate at `0x40af6d..0x40afbf` increments the
+slot counter every update. A nonnegative interval uses the held button; a
+negative interval uses the edge-triggered input mask. It checks the counter
+against the interval, rejects a negative weapon ID, resets the counter for an
+installed weapon and only creates a shot when its remaining count is positive;
+the successful path decrements that count at `0x40b0e3..0x40b0f6`. The portable
+`FunWeaponTrigger` models this gate and its 32-bit counter. Focused tests cover
+edge, held, empty and interval behavior. The component is not wired into the
+race because weapon entities, motion and damage are still under investigation;
+consuming ammunition without the corresponding original attack would not
+reconstruct the observed interaction.
+
+Instrumented run `20261203T140427Z-1497136` bought the Laser and fired it in
+world 41. Post-update manager snapshots contained two projectile records at
+tick 504, with positions approximately `(5.45265,-2.3,0.04)` and
+`(5.51265,-2.3,0.04)`, direction `(0,1,0)`, speed field 6 and weapon ID 4.
+At tick 510 their Y values were -2.0 and other listed values stayed the same.
+This supports two parallel projectiles separated by 0.06 and 0.05 units of
+movement per update in this stationary, straight-ahead case. The captured
+weapon definition has count 2, spread 0.06 and speed 6. `FunProjectileMotion`
+models only that simple positional step; a focused six-step test matches the
+captured displacement. Collision, lifetime, moving-car launch, rendering and
+damage remain unverified and the helper is not connected to gameplay.
+
+For the captured Laser definition (ID 4), `0x41165e..0x4116a7` initializes
+the projectile lifetime word to 32767 when definition float `+0x1c` is zero;
+the two captured records had lifetime 32766 at tick 504 and 32760 at tick 510.
+This is an upper lifetime, not a measured survival duration: geometry and
+vehicle contacts can end the projectile earlier. The update at
+`0x4117c0..0x4119d8` queries course candidates, calls the existing original
+edge-motion routine `0x412ad0`, checks participant intersections through
+`0x40a680` and invokes damage through `0x40ef00`. The weapon definition's
+damage parameter is 20. Owner exclusion and per-participant hit masks are
+present in that path, but their complete semantics and the actual hit/damage
+ordering need further runtime validation. A straight-line extrapolation alone
+is therefore insufficient to reconstruct gameplay collisions.
+
+In instrumented run `20261203T140907Z-1503153`, the two Laser projectiles
+were present at ticks 504 and 510 with lifetime words 32766 and 32760. The
+manager count was zero at ticks 600, 700 and 1000. The snapshots bound their
+removal to that interval but do not identify the exact tick or cause. A compact
+per-update trace is needed to connect their last position to a barrier or
+another original removal path.
+
+Instrumented run `20261203T141222Z-1507539` recorded the Laser manager on each
+update from tick 500 to 650. The count rose from zero to two at tick 504,
+fell to one at tick 545, and to zero at tick 547. At tick 544 the two XY
+positions were approximately `(5.45265,-0.30)` and `(5.51265,-0.30)`; the
+remaining record was `(5.45265,-0.25)` at tick 545 and `(5.45265,-0.20)`
+at tick 546. A read-only scan of decoded world-41 layer-zero face edges near
+those paths did not identify a matching edge under the inspected filter. This
+does not rule out other collision geometry or establish the removal cause;
+dedicated collision-handler instrumentation is still needed.
+
+### Instrumented Laser edge collision
+
+In isolated hash-pinned run `20261203T141642Z-1513263`, the QA shim
+intercepts the original call at `0x4118a2` to `0x412ad0` and records
+projectile state immediately before and after that call for ticks 540–550.
+The purchased level-one Laser produces two shots. Both pass through the call
+unchanged at ticks 540–544. At tick 545 slot 1 changes its final word from
+`0x7fd600fe` to `0xffff00fe` and its Y from approximately -0.2500008 to
+-0.2752561; at tick 547 slot 0 changes from `0x7fd400fe` to `0xffff00fe`
+and Y from approximately -0.2000008 to -0.1753459. The upper signed halfword
+is the lifetime field, so the edge routine marks each shot for removal while
+adjusting its position. This establishes the cause for this specific pair of
+shots; it does not establish the collision geometry or behavior for every
+weapon. The hook and scripted firing make this an instrumented observation.
+
+The native swept-edge query now uses the existing collision-world face grid,
+face layer and negative-neighbor boundaries. A canonical-asset regression
+replays the two observed world-41 segments and matches both original impact Y
+coordinates within 0.00002. A synthetic test covers layer filtering and an
+edge with a neighbor. This checks the geometric intersection only: weapon
+behavior, face-height guards, effects, projectile lifetime and damage are not
+integrated or verified by that test.
+
+The non-homing branch at `0x411390` spreads projectile origins symmetrically
+along the transformed muzzle vector using definition float `+0x2c`, then
+interpolates them by `i/(count-1)` (or zero for a single shot) and normalizes
+the common direction. The new native helper models this branch, including its
+500-slot bound. Its focused Laser test uses muzzle inputs inferred from the
+observed post-update snapshot and recovers both positions; it does not yet
+verify the vehicle-to-muzzle transform, firing integration or homing weapons.
+
+In instrumented run `20261203T142159Z-1520339`, a tick-504 car snapshot
+paired the two projectile records with the actual launch transform. Car XYZ
+was `(5.4826464692, -2.4392135367, 0)`, the local muzzle point at car
+`+0x7f0` was `(0.0892138705, 0, 0.04)`, and the unscaled orientation was a
+quarter turn. The post-update projectile positions were `(5.45264626,
+-2.29999971, 0.04)` and `(5.51264668, -2.29999971, 0.04)`, direction
+`(-4.37e-8, 1, 0)`. Static instructions `0x4081d0..0x408208` set muzzle X
+from the model half-extent; `0x407e7c` initializes its Z to 0.04. The new
+`fun_weapon_muzzle` helper followed by the straight-shot helper and one
+movement step reproduces both captured positions in a focused test. This is
+one stationary, level pose; slopes, all models and moving-car launch timing
+remain unverified.
+
+A canonical world-41 asset regression composes that muzzle transform, Laser
+spread, motion and swept-edge query: from the captured stationary pose, the
+two hits occur at ticks 547 and 545 respectively, matching the original
+instrumented edge trace. It does not cover height/weapon collision guards,
+damage, animation, other terrain or moving-car firing order.
+
+`FunFrontProjectileWorld` connects the ID-4 trigger, ammunition count, two-shot
+spawn, movement and boundary check to native Fun sessions. The front-slot
+bindings come from the selected driver; holding the edge-triggered Laser does
+not repeat. Reset clears the projectile pool and trigger state. The world-41
+asset regression exercises the combined pool and matches the observed shot
+counts on ticks 504–547. Only this stationary, level Laser path has been
+compared: vehicle collision and damage, other weapons, ground transitions,
+impact sound/effects and original projectile rendering remain open. Native
+presentation currently uses a small white projected marker; it is an explicit
+approximation, not original art. The initial collision altitude baseline uses the car ground height; it is not validated for airborne launch or slot reuse.
+
+Native frontend smoke on world 41 bought the Laser through the garage and
+fired it in Capture mode. The tick-scripted variant consumed the one round
+and reported two shots at tick 400. A second paced run sent left Control via
+an isolated Xvfb display, exercising the selected driver binding and the SDL
+key-event path; it also consumed the round and reported two shots. These are
+native integration checks, not new original-game observations or proof of
+vehicle damage.
+
+
+Static analysis of `0x4118a2..0x4118c5` and `0x412190..0x41241e` shows
+that edge collision uses the projectile layer and previously recorded ground
+height, then the surviving projectile queries faces at its new XY position.
+The query uses the swept candidate list, selects the first containing face and
+replaces it for each subsequent containing face below the projectile, updates
+its layer and ground height, and destroys it when below that surface. When no
+face contains it, the heightfield is queried instead. The new native query
+reuses the existing collision-grid, triangle and height-interpolation code;
+Laser now starts on original layer zero and updates layer and height after edge
+processing. Synthetic tests cover overlapping layers and fallback. The world-41
+asset regression also checks the original projectile ground height 0, layer 0
+and lifetime at each observed tick through 544. Other original terrain layers,
+airborne launch, slot reuse and comparisons beyond this flat run remain open.
+
+The original vehicle-intersection call at `0x4118f8` precedes its owner and
+per-target mask checks. `0x40a680` first rejects inactive vehicles and tests the
+current projectile endpoint against the vehicle up-plane in `[0, 0.05]`.
+It then scales the segment along the vehicle heading by field `+0x7e4`, scales
+the perpendicular component by `1/1.3`, and tests the closest point against
+radius `+0x7e0`. The native standalone contact predicate follows this geometry;
+its impact-vector output, rounding and runtime behavior are not yet compared.
+`0x40ef00` subtracts the damage argument and records the source unless byte
+`+0xb8c` blocks damage strictly between 15 and 1000; a block clears that byte.
+Destruction is checked against health strictly below zero. These are static
+findings, not yet evidence that an actual native hit or scoring event matches.
+
+
+Prepared original run `20261203T143452Z-1537480` bought and fired the Laser,
+then moved the first car in XY into the two projectiles immediately before tick
+520. The shim changed neither shot nor health. Both hits were processed in
+that update: health went from 60 to 20, source attribution changed from -1 to
+0, both shots became inactive, and score remained 0. This confirms a prepared
+self-hit, not a natural encounter or opponent scoring. The native contact
+predicate accepts both recorded swept segments with the recorded car pose and
+model ellipse. A canonical-asset regression runs the native projectile pool
+through the same prepared pose, reproducing health 60 to 20 and removal of
+both shots. Native solo gameplay now applies this unshielded self-hit path.
+Shield handling, hit effects, source bookkeeping, other participants and
+Deathmatch scoring from actual opponent combat remain unimplemented.
+
+Prepared original run `20261203T143950Z-1544380` repeated that self-hit while
+setting protection byte `+0xb8c` to 1 immediately before tick 520. The two
+shots disappeared; health changed from 60 to 40, the protection byte became 0,
+and attribution became 0. A native asset regression reproduces the same
+prepared state and result. Separate native tests cover the statically recovered
+strict damage bounds (15 and 1000 do not consume protection). The original
+run used an injected protection byte; it does not establish which purchased
+item enables it or cover natural pickup/refill behavior.
+
+The native Laser world additionally accepts explicit extra test targets and
+emits bounded per-update hit records with attacker, victim, blocked status and
+whether health crossed below zero. A test-only second target placed into the
+captured trajectory takes two hits (30 to -10) and produces two attacker-0,
+victim-1 events. This fixture is a native adaptation for offline verification:
+no second participant is added to ordinary gameplay and the test does not
+establish the original multiplayer attribution, score, destruction or result
+sequence. Events are not yet connected to Fun scoring.
+
+Run `20261203T144311Z-1548826` selected a compatible car, bought Laser and
+Active armor in the original garage, and then prepared the same self-hit
+without injecting the protection byte. The isolated garage capture at 106 s
+shows the Active armor installed. At tick 520 both shots disappeared and health
+fell from 100 to 80. Together with the separately prepared protection-byte run,
+this supports interpreting the purchased item as one protection charge; this
+run did not record the byte itself or individual damage calls. The native
+loadout now initializes one charge for installed Active armor, which Ammo Up
+can refill using the previously recovered special-capacity copy. Whether an
+original natural Ammo Up contact restores this specific purchased item remains
+unobserved.
+
+A native isolated frontend smoke selected the compatible car, bought Laser and
+Active armor, entered world 41 and confirmed one ammunition unit and one
+protection charge before firing. The test checks wiring, not visual fidelity
+or the original purchased-item byte directly.
+
+The coordinator path `0x4118a7..0x4118ca` skips the ground query if an edge
+marks a projectile for removal, but still enters participant collision tests.
+The native Laser loop now preserves that ordering; a simultaneous edge and
+vehicle contact has not been observed in the original runtime.
+
+Isolated original Deathmatch run `20261203T144930Z-1557341` used a separate
+Wine prefix and two synthetic pilots. Participant 0 purchased and fired the
+Laser; at tick 520 the shim placed participant 1 in its path and prepared its
+health to 30. The original processed both hits: participant 1 health became
+-10, attribution became 0 and its active byte became 0, while participant 0
+score became 1 and its health remained 60. At tick 640 the target became active
+with health 60 and attribution -1; the attacker score stayed 1. No projectile
+ownership or score was injected. This is a prepared combat event, not naturally
+driven multiplayer. The native canonical-asset test composes the projectile
+world, explicit second test target, validated elimination call and vehicle
+lifecycle: it matches the same health, score and 120-tick respawn sequence.
+The fixture supplies an eligible elimination and the target orientation; broader
+attribution guards, naturally driven hits, other weapons and live multiplayer
+remain unverified. Ordinary native gameplay still has one participant and does
+not automatically add this test target.
+
+The native loop now records the last unblocked projectile source, processes
+projectiles and pickups before the destruction pass, and clears the source on
+respawn. The bounded two-participant test uses the same attribution component
+and supplies `eligible=true` for the observed prepared elimination. Normal solo
+play supplies `eligible=false`: the remaining coordinator eligibility guards
+are not fully modeled, and no additional participant is silently created. Thus
+this change does not claim automatic multiplayer scoring in ordinary play.
+
+
+Original run `20261203T145635Z-1567983` bought the standard machine gun
+(weapon ID 0) and held front slot 1. Its initial ammunition was 10 and fell
+at ticks 504, 528, 552, 576 and 600, confirming 24-update spacing; the
+captured slot interval at `+0x920` was 24. The first
+projectile at tick 504 was `(5.48264647, -2.27499962, 0.04)` with direction
+approximately `(0, 1, 0)` and speed 9; at tick 510 its Y was -1.82499933.
+Original owner-immunity byte was 1 at tick 504 and 0 at tick 505. A native
+world-41 asset regression matches the sampled shot positions, immunity, count
+and ammunition through tick 528. ID-0 damage 6 is supported by the original
+definition and static call path; the prepared hit below adds runtime evidence. The
+shared native front-projectile world now supports IDs 0 and 4; its projectile
+art, sound, moving-target behavior and other weapon IDs remain incomplete.
+
+Prepared original run `20261203T150145Z-1575284` moved the firing car into a
+single machine-gun projectile at tick 520 without modifying health or the
+projectile. Health fell from 60 to 54, attribution became 0 and the projectile
+was removed. The native world-41 regression reproduces the prepared pose,
+health change and removal. This establishes an unshielded self-hit only; it
+is not a natural encounter or a complete damage and attribution comparison.
+
+Prepared two-pilot score-limit run `20261203T150230Z-1576807` set the
+attacker score to 9 of the configured limit 10 and prepared a victim at 30
+health in the Laser path. The real hit raised score to 10 at tick 520. At that
+post-update snapshot the finished count remained 0 and the finish timer was
+600; at tick 521 they became 2 and 599, and at tick 1119 the timer was 1.
+The following update left the race loop. A capture at 150 seconds shows the
+original `Race results` screen with rank, player, opponent columns, total and
+an `Ok` button. Its displayed kill total reflects the actual prepared duel,
+not the injected prior score of 9. The native session now models a 600-update
+runout, allows existing projectile/object updates during it and sets its
+vehicle finish lock. Its current result dialog and downstream return are still
+not equivalent to the observed screen. This comparison covers one prepared
+score-limited Deathmatch; minute limits and solo result transitions remain open.
+
+Prepared solo Capture the Flag run `20261203T150808Z-1584350` set the
+score to 9 of 10 and placed the car on the objective before the original
+contact logic. Score became 10 at tick 500; at tick 501 the finished count
+was 1 and timer 599, with timer 1 at tick 1099. The following update left
+the race loop. Captures at 110 and 123 seconds show gameplay before and after
+the prepared score; the later capture was black. A timed confirmation click
+was sent while the race was still running, so this run does not establish
+the results screen or its return route.
+
+Sequential prepared solo CTF run `20261203T151515Z-1597566` repeated the
+score-limit event and the 600-update runout. At 155 and 180 seconds the
+results table showed `Rank`, `Player`, `Points` and `Alpha` with 10 points.
+The click at 190 seconds on the private X server led to `Overall Rating` at
+205 seconds, with `Ranking after 1 races`, Alpha and 10 points. This observed
+flag-mode table differs from the observed Deathmatch elimination matrix. The
+second `Ok` and the eventual frontend destination have not been captured.
+Native solo CTF now hands its actual score to these two frontend screens; the
+post-rating destination was subsequently verified in the direct-score run below. Keep and solo Deathmatch results
+remain unverified. The setup injected a near-limit score and contact, rather
+than producing ten natural captures.
+
+Repeat run `20261203T152153Z-1607827` prepared score 9 and flag contact,
+but the position did not produce a crossing: the score remained 9 and the
+finish timer never started through the last recorded tick. Its scheduled
+clicks at 190 and 215 seconds were therefore still in the race and give no
+evidence about either results-screen return.
+
+The solo original frame in run `20261203T152153Z-1607827` shows the PTS
+label and score in the upper right, a minimap in the upper left and the health
+strip at the bottom while the prepared score is 9. The native Fun HUD now
+uses the canonical PTS and digit sprites, course minimap and health-strip
+resources. The score placement is fitted to this frame; negative-score sign,
+minutes-limit timer placement, rank and other Fun indicators have not been
+compared. The former text diagnostic is no longer part of the normal HUD; its opt-in
+`MCR_DEBUG_FUN_HUD` overlay may be obscured by the status strip.
+
+In directly score-prepared solo CTF run `20261203T152740Z-1618857`, the
+shim set score to the limit before the original update; the prepared contact
+raised it to 11. Capture at 175 seconds showed results and the 190-second
+click led to `Overall Rating`, captured at 205 seconds. The 215-second click
+on that screen led to the Fun course selector at 230 seconds. These are UI
+flow observations from a deliberately prepared score, not ten natural
+captures. Native solo CTF now follows this observed three-screen return.

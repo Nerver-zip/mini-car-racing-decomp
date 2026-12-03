@@ -1,0 +1,48 @@
+#pragma once
+
+#include "mcr/app/frontend_garage.hpp"
+#include "mcr/app/frontend_vehicle_tables.hpp"
+#include "mcr/simulation/fun_refill.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+namespace mcr::app {
+
+// Original FUN_00410860 definitions, record +0x20, indexed by weapon ID.
+inline constexpr std::array<std::uint32_t, 9U> fun_front_capacity_per_level{
+    10U, 1U, 1U, 1U, 1U, 1U, 1U, 1U, 1U};
+
+[[nodiscard]] inline std::array<std::int32_t, 3U>
+fun_front_weapon_ids(const VehicleLoadout& loadout) noexcept {
+    std::array<std::int32_t, 3U> ids{-1, -1, -1};
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        const auto item = loadout.front[i];
+        if (item.level == 0U || item.level > garage_maximum_level ||
+            item.cell >= frontend_weapon_order.size()) continue;
+        ids[i] = frontend_weapon_order[item.cell];
+    }
+    return ids;
+}
+
+// The selected front item stores a display cell; the original uses a weapon
+// ID. Special cell 1 is Active armor, which provides one protection charge.
+[[nodiscard]] inline simulation::FunRefillState
+fun_front_refill_state(const VehicleLoadout& loadout) noexcept {
+    simulation::FunRefillState state{};
+    for (std::size_t i = 0; i < state.front.size(); ++i) {
+        const auto item = loadout.front[i];
+        if (item.level == 0U || item.level > garage_maximum_level ||
+            item.cell >= frontend_weapon_order.size()) continue;
+        const auto id = frontend_weapon_order[item.cell];
+        state.front[i].factor = item.level;
+        state.front[i].multiplier = fun_front_capacity_per_level[id];
+    }
+    if (loadout.special.cell == 1U && loadout.special.level > 0U)
+        state.special_capacity = 1U;
+    simulation::refill_fun_equipment(state);
+    return state;
+}
+
+} // namespace mcr::app

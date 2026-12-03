@@ -829,6 +829,22 @@ void compose_race_results(Canvas& canvas, const FrontendComposeAssets& assets,
     if (state.post_race.rows.empty()) return;
     canvas.label(font, std::to_string(state.post_race.race) + ". race",
                  {272, 94, 96, 23});
+    if (state.post_race.fun_capture_result) {
+        for (const Rect plate : {Rect{213, 148, 50, 12},
+                                 Rect{263, 148, 140, 12},
+                                 Rect{403, 148, 60, 12}}) canvas.plate(plate);
+        canvas.label(small(assets), "Rank", {213, 148, 50, 12});
+        canvas.label(small(assets), "Player", {263, 148, 140, 12});
+        canvas.label(small(assets), "Points", {403, 148, 60, 12});
+        for (std::size_t i = 0; i < state.post_race.rows.size() && i < 9U; ++i) {
+            const auto& row = state.post_race.rows[i];
+            const int y = 178 + 20 * static_cast<int>(i);
+            canvas.label(small(assets), std::to_string(i + 1U) + ".", {213, y, 50, 12});
+            canvas.label(small(assets), row.name, {263, y, 140, 12});
+            canvas.label(small(assets), std::to_string(row.points), {403, y, 60, 12});
+        }
+        return;
+    }
     // Header plates as captured: the sixth and ninth template columns have
     // none and the "Points" plate starts 15 pixels left of its control.
     for (const Rect plate : {Rect{27, 148, 35, 12}, Rect{83, 148, 73, 12},
@@ -873,9 +889,10 @@ void compose_overall_rating(Canvas& canvas,
     if (state.post_race.rows.empty()) return;
     canvas.label(font,
                  "Ranking after " + std::to_string(state.post_race.race) +
-                     " of 10 races",
+                     (state.post_race.fun_capture_result ? " races" : " of 10 races"),
                  {174, 80, 291, 23});
-    canvas.label(font, "League: " + league_name(state), {174, 108, 291, 23});
+    if (!state.post_race.fun_capture_result)
+        canvas.label(font, "League: " + league_name(state), {174, 108, 291, 23});
     for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 8U; ++i) {
         const auto& row = state.post_race.rows[i];
         const int y = 144 + 25 * static_cast<int>(i);

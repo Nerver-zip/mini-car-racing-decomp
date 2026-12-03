@@ -850,7 +850,8 @@ load_main_menu_image(const std::filesystem::path& path) {
 
 // Diagnostic only: MCR_FRONTEND_POST_RACE opens a post-race screen with a
 // table transcribed from an original capture, so its composition can be
-// compared. Normal play cannot reach these screens (no Championship race).
+// compared. Championship races remain unavailable; solo Capture the Flag
+// can reach the results and rating screens through its own finish path.
 // "screen=...;race=N;qualifying=N;outcome=...;rows=name,kills,accidents,
 // extras,rank,total,points,emblem|..."
 void apply_post_race_diagnostic(const char* spec,
@@ -2691,11 +2692,18 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     state.fun_time_limit ? simulation::FunLimitKind::minutes
                                          : simulation::FunLimitKind::score,
                     state.fun_limit, 1U};
+                // Isolated QA fixture: one real capture reaches the limit.
+                if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") &&
+                    record.fun_session->mode == simulation::FunMode::capture_flag)
+                    record.fun_session->limit = 1;
+                record.fun_loadout = state.loadout;
+                record.fun_equipment = fun_front_refill_state(state.loadout);
             }
             // Frontend binding order is up, left, right, down.
             const auto& keys =
                 state.driver_binding_sets.at(state.selected_driver_slot);
             record.drive_scancodes = {keys[0], keys[3], keys[1], keys[2]};
+            record.fun_front_scancodes = {keys[6], keys[7], keys[8]};
             if (!fun_sandbox && state.course_record_ticks.at(course) > 0) {
                 record.best_ticks = state.course_record_ticks.at(course);
             }
@@ -2722,8 +2730,20 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 (void)apply_frontend_action(
                     state, FrontendAction::pause_cancel_race);
             } else if (race_exit == native_race_frontend_finished) {
-                (void)apply_frontend_action(
-                    state, FrontendAction::finish_time_trial);
+                if (fun_sandbox && record.fun_session && record.fun_final_score &&
+                    record.fun_session->mode == simulation::FunMode::capture_flag) {
+                    state.post_race = {};
+                    state.post_race.fun_capture_result = true;
+                    PostRaceRow row;
+                    row.name = state.driver_names.at(state.selected_driver_slot);
+                    row.points = *record.fun_final_score;
+                    row.emblem = state.player_emblems[0];
+                    state.post_race.rows.push_back(std::move(row));
+                    state.screen = FrontendScreen::race_results;
+                } else {
+                    (void)apply_frontend_action(
+                        state, FrontendAction::finish_time_trial);
+                }
             } else {
                 running = false;
             }

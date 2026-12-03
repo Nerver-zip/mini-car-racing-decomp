@@ -158,6 +158,19 @@ private:
     };
 };
 
+// Result of the non-ground-following projectile surface query at 0x412190.
+// A missing layer means the heightfield fallback did not select a mesh face.
+struct OriginalProjectileGround {
+    float height{};
+    std::optional<std::int8_t> layer;
+    bool below_ground{};
+};
+
+[[nodiscard]] OriginalProjectileGround original_projectile_ground(
+    const CourseCollisionWorld& world,
+    const formats::AsphaltDuellCoursePoint& previous,
+    const formats::AsphaltDuellCoursePoint& current);
+
 struct OriginalVehicleParameters {
     double top_speed{1.70};
     double k_drag{0.10};

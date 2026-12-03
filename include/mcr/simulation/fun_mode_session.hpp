@@ -44,6 +44,12 @@ public:
     [[nodiscard]] int duration_ticks() const noexcept { return limit_.duration_ticks(); }
     [[nodiscard]] int remaining_ticks() const noexcept { return limit_.remaining_ticks(); }
     [[nodiscard]] bool finished() const noexcept { return limit_.finished(); }
+    [[nodiscard]] bool ready_for_results() const noexcept {
+        return finished() && finish_runout_remaining_ == 0U;
+    }
+    [[nodiscard]] std::uint32_t finish_runout_remaining() const noexcept {
+        return finish_runout_remaining_;
+    }
     [[nodiscard]] int countdown_stage() const noexcept { return countdown_stage_; }
     [[nodiscard]] bool green() const noexcept { return countdown_stage_ >= 3; }
     [[nodiscard]] std::uint64_t ticks() const noexcept { return ticks_; }
@@ -54,6 +60,7 @@ private:
     FunModeLimit limit_;
     std::vector<int> score_scratch_;
     std::uint64_t ticks_{};
+    std::uint32_t finish_runout_remaining_{};
     int countdown_stage_{};
 };
 

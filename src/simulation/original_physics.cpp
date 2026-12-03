@@ -535,6 +535,42 @@ void CourseCollisionWorld::collect_faces(
     }
 }
 
+OriginalProjectileGround original_projectile_ground(
+    const CourseCollisionWorld& world,
+    const formats::AsphaltDuellCoursePoint& previous,
+    const formats::AsphaltDuellCoursePoint& current) {
+    std::vector<std::uint32_t> candidates;
+    world.collect_faces(std::min(previous.x, current.x), std::min(previous.y, current.y),
+                        std::max(previous.x, current.x), std::max(previous.y, current.y),
+                        candidates);
+    std::optional<std::uint32_t> chosen;
+    float height = 0.0F;
+    for (const auto index : candidates) {
+        if (index >= world.faces().size()) continue;
+        const auto& face = world.faces()[index];
+        const auto& verts = world.vertices();
+        if (std::any_of(face.vertices.begin(), face.vertices.end(), [&](auto i) {
+                return i < 0 || static_cast<std::size_t>(i) >= verts.size();
+            })) continue;
+        const auto& a = verts[face.vertices[0]];
+        const auto& b = verts[face.vertices[1]];
+        const auto& c = verts[face.vertices[2]];
+        if (!point_in_triangle_2d(current.x, current.y, a, b, c)) continue;
+        const float next = evaluate_triangle_height_00409ee0(current.x, current.y, a, b, c);
+        // 0x412264..0x41229b keeps the first face, then replaces it for
+        // each subsequent containing face strictly below the projectile.
+        if (!chosen || next < current.z) {
+            chosen = index;
+            height = next;
+        }
+    }
+    if (chosen) {
+        return {height, world.faces()[*chosen].layer, current.z < height};
+    }
+    height = static_cast<float>(world.sample_heightfield(current.x, current.y));
+    return {height, std::nullopt, current.z < height};
+}
+
 double CourseCollisionWorld::sample_heightfield(double x,
                                                 double y) const noexcept {
     if (height_grid_dim_ < 2U || height_samples_.empty() ||

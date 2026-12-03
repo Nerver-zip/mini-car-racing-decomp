@@ -274,3 +274,113 @@ aids only.
   triptych math, interactive handshake, and runner isolation without requiring
   canonical game assets. `telemetry_semantics` 3 in a capture manifest marks
   v2 records; v1 captures parse unchanged.
+
+## Fun mode state snapshots
+
+For a hash-pinned isolated original run, add `FUN_TRACE=1` to the QA shim
+configuration. The shim writes at most 7,200 post-update snapshots to
+`qa-io/fun_state.bin`. Each current record contains 23 little-endian 32-bit
+words: coordinator tick, race type, countdown, course resource, participant
+count, mode variant, score limit, configured time, remaining time, carrier
+index, three raw float32 objective coordinates, carrier counter, finished
+count, first car score, attribution, health, pending pickup index, selected
+face, candidate count, RNG state and RNG call count. Signed fields use two's
+complement. Earlier run `20261203T130340Z-1402390` used a 19-word record;
+do not decode it as the current layout. Snapshots begin after race entry and
+cannot show initial placement calls. The shim changes timing and input, so
+label such runs instrumented. A snapshot reports state, not event causation.
+
+`FUN_PREPARE_PICKUP=1` is an explicit research-only state preparation. Once the
+coordinator tick reaches 500 in a flag variant with no carrier, the shim writes
+the three car position doubles from the current objective position immediately
+before the original update, then disables the option and records the action in
+`shim.log`. It does not set score or carrier. Label the resulting run
+state-prepared: the discontinuous movement can itself trigger swept collision
+or crossing logic, and a post-update snapshot cannot isolate intermediate
+events. Do not treat it as naturally driven gameplay.
+
+`FUN_PREPARE_REFILL` is research-only. Value `1` moves the first car to
+an active definition-10 object at tick 500; value `2` additionally injects a
+front-slot factor, multiplier and empty count `(3, 4, 0)` at tick 499. Value
+`3` moves the car at tick 650, allowing a previously purchased weapon to be
+fired first. These are state-prepared runs, not naturally driven pickups. The
+shim logs the injection; discontinuous movement may affect collision order.
+
+With `FUN_TRACE=1`, `fun_refill.bin` contains bounded post-update snapshots,
+`fun_object_pool.bin` captures the initialized object pool, and
+`fun_weapon_defs.bin` captures initialized front-weapon definitions. The
+projectile trace records tick, active count, and two 48-byte projectile slots
+for ticks 500–650. The projectile-edge call hook records tick, slot, face count,
+the final slot word before and after that call, and position words at ticks
+540–550. These values refer to the pinned executable; neither post-update
+samples nor an individual call hook alone establish the whole collision
+sequence. `front1` in telemetry scripts supplies the original left Control input.
+
+`FUN_TRACE=1` also writes one `fun_launch_car.bin` snapshot of the first
+vehicle fields `+0x560..+0xa7f` at post-update tick 504, if reached. This is
+a bounded raw research snapshot of vehicle state and needs offset-aware
+interpretation alongside the projectile trace; it is not a complete event log.
+
+The native Fun smoke script accepts `--laser-fixture` to buy the Laser in its
+isolated synthetic profile and fire front slot 1 with a tick-indexed input. Its
+`--laser-physical` variant buys the same item and sends the selected default
+left-Control key through the private display; it runs the simulation at real
+time. Both check ammunition consumption and two initial projectiles in the
+native log. These tests do not verify the other weapons or vehicle damage.
+
+`FUN_PREPARE_PROJECTILE_HIT=1` is an optional research-only preparation for a
+scripted Laser run. At coordinator tick 520, if two projectiles exist, it moves
+the first car in XY onto their path before the original update and logs the
+injection. It does not change projectile fields, hit masks, health or ownership.
+The discontinuous car movement makes this a prepared self-hit experiment, not
+natural driving or evidence of a multiplayer combat score.
+
+Value `FUN_PREPARE_PROJECTILE_HIT=2` performs that same repositioning and
+sets the protection byte `+0xb8c` to 1 before the update. The optional
+`fun_shield.bin` records tick, post-update protection byte and health for
+ticks 520–525. This is a synthetic protection state and must not be described
+as an item bought in the original garage.
+`--armor-fixture` selects a compatible car and buys both Laser and Active armor
+in the native garage; it asserts that the race starts with one round and one
+protection charge, then fires with scripted input. This is an integration
+smoke check, not a natural original pickup or shield-refill comparison.
+
+Value `FUN_PREPARE_PROJECTILE_HIT=3` requires two actual participants in the
+original session. At tick 520 it places participant 1 in participant 0 Laser
+path and sets participant 1 health to 30. It records post-update tick, both
+scores and health values, victim attribution and active byte, and participant
+count in eight-word little-endian `fun_duel.bin` rows through tick 800. This
+preparation changes victim health and position, not projectile ownership or
+score; label the result as a prepared two-participant experiment.
+`--machinegun-fixture` buys the standard machine gun and uses the tick-indexed
+front-slot input to check the first three ammunition decrements and their
+24-update spacing. This checks native integration only; the original trace and
+its comparison boundaries are documented separately.
+
+Value `FUN_PREPARE_PROJECTILE_HIT=4` moves the first car into one active
+projectile at tick 520 without changing its health or the projectile. Value
+`5` requires two participants, prepares the victim as in value `3`, and sets
+the source score to one below the configured score limit. The latter records
+seven-word post-update rows in `fun_finish_trace.bin`: tick, finished count,
+finish timer, score limit, remaining time, source score and victim active
+byte. Both are explicitly prepared scenarios; value `5` is not evidence that
+the preceding points were earned naturally.
+
+`FUN_PREPARE_LIMIT_PICKUP=1`, used together with `FUN_PREPARE_PICKUP=1`,
+sets the first car score to one below the configured score limit immediately
+before the prepared flag contact. It does not directly set finished state; the
+original contact, scoring and finish logic still run. It enables the same
+bounded finish trace and must be identified as a score- and position-prepared
+scenario.
+
+The native frontend smoke accepts `--mode capture --objective-fixture
+--finish-fixture --track-count 1`. This sets the native test session score
+limit to one, uses the existing prepared flag contact and crossing, and checks
+that normal score-limit termination reaches `Race results` followed by
+`Overall Rating`, and the Fun course selector. It does not change normal session settings or prove the
+original behavior without the separately documented original captures.
+
+For UI-route experiments `FUN_PREPARE_LIMIT_PICKUP=2` instead directly sets
+the score to the configured limit at tick 499. It leaves the finish and UI
+logic to the original game, but is not evidence of a capture or of naturally
+achieving that score.

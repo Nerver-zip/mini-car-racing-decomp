@@ -60,6 +60,7 @@ KEY_BITS: dict[str, int] = {
     "right": 1 << 3,
     "space": 1 << 4,
     "r": 1 << 5,
+    "front1": 1 << 6,
 }
 
 # Exact packed layout of QaTelemetryRecord in analysis/qa_harness/shim/qa_telemetry.h.

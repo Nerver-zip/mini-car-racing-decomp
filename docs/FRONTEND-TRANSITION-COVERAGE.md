@@ -56,7 +56,7 @@ model and its expected screens match. The SDL frontend is not run by this
 tool. 78 of 90 scripts replay completely; the rest stop at
 their first input the model cannot reproduce. A mismatched step is not
 credited; name text and keyboard focus are not simulated.
-24 unit-test calls match no enumerated edge (states the test
+25 unit-test calls match no enumerated edge (states the test
 builds by hand, or inputs with no native control) and are not counted.
 
 ## Totals
@@ -65,11 +65,11 @@ Native edges: **502**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
-| observed | 173 | 141 | 35 | 63 | 412 |
+| observed | 174 | 140 | 35 | 63 | 412 |
 | static | 0 | 0 | 0 | 14 | 14 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
 | unobserved | 3 | 3 | 3 | 53 | 62 |
-| Total | 176 | 144 | 38 | 144 | 502 |
+| Total | 177 | 143 | 38 | 144 | 502 |
 
 Outside the 502: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
@@ -1032,7 +1032,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_results_ok `d` | - | overall_rating | transitioned | observed | 197 | 1 scen. |
+| championship_results_ok `d` | - | overall_rating | transitioned | observed | 197 | unit, 1 scen. |
 | key_escape `d` | - | (same) | ignored | static | 203 | neither |
 
 ### savegame_lost_confirmation

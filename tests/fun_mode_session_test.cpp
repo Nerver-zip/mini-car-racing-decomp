@@ -1,4 +1,11 @@
 #include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_weapon_trigger.hpp"
+#include "mcr/simulation/fun_projectile.hpp"
+#include "mcr/simulation/fun_damage.hpp"
+#include "mcr/simulation/fun_combat_attribution.hpp"
+#include <cmath>
+#include "mcr/app/fun_loadout.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 
 #include <iostream>
@@ -10,6 +17,197 @@ int main() {
     const auto check = [&](bool ok, const char* label) {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
+    // Original prepared-state observation: 3 * 4 restores 12 at contact.
+    FunRefillState refill{};
+    refill.front[0] = {3U, 4U, 0U};
+    refill.front[1] = {0xffffffffU, 2U, 7U};
+    refill.rear_factor = 3U; refill.rear_multiplier = 5U;
+    refill.extra_capacity = 9U; refill.special_capacity = 6U;
+    refill_fun_equipment(refill);
+    check(refill.front[0].remaining == 12U && refill.front[1].remaining == 0xfffffffeU &&
+          refill.front[2].remaining == 0U && refill.rear_remaining == 15U &&
+          refill.extra_remaining == 9U && refill.special_remaining == 6U,
+          "refill uses original 32-bit arithmetic and copies capacities");
+    FunRefillSlot laser_ammo{1U, 1U, 1U};
+    FunWeaponTrigger laser{4, -1, 0U};
+    check(laser.update(true, true, laser_ammo) == FunWeaponTriggerResult::fired &&
+          laser_ammo.remaining == 0U, "laser press consumes original unit");
+    check(laser.update(true, false, laser_ammo) == FunWeaponTriggerResult::idle,
+          "edge-triggered laser does not repeat while held");
+    check(laser.update(true, true, laser_ammo) == FunWeaponTriggerResult::empty,
+          "empty laser does not fire");
+    FunRefillSlot automatic_ammo{1U, 10U, 2U};
+    FunWeaponTrigger automatic{0, 2, 0U};
+    check(automatic.update(true, true, automatic_ammo) == FunWeaponTriggerResult::idle &&
+          automatic.update(true, false, automatic_ammo) == FunWeaponTriggerResult::fired &&
+          automatic.update(true, false, automatic_ammo) == FunWeaponTriggerResult::idle &&
+          automatic.update(true, false, automatic_ammo) == FunWeaponTriggerResult::fired,
+          "held weapon waits its interval between shots");
+    FunProjectileMotion laser_shot{{5.45265F, -2.3F, 0.04F}, {0.0F, 1.0F, 0.0F}, 6.0F};
+    for (int i = 0; i < 6; ++i) advance_fun_projectile(laser_shot);
+    check(std::abs(laser_shot.position.y - (-2.0F)) < 0.00001F,
+          "observed laser movement over six updates");
+    // World 41 original Laser: car snapshot and post-update tick 504.
+    OriginalVehicleState launch_car{};
+    launch_car.pos_x = 5.482646469201176;
+    launch_car.pos_y = -2.4392135366797447;
+    launch_car.yaw = 1.5707963705062866;
+    const auto muzzle = fun_weapon_muzzle(launch_car, 0.0892138705F);
+    auto launched = spawn_fun_straight_projectiles(
+        muzzle.origin, muzzle.lateral_reference, muzzle.direction, 0.06F, 6.0F, 2U);
+    check(launched.size() == 2U, "Laser emits two projectiles");
+    if (launched.size() == 2U) {
+        advance_fun_projectile(launched[0]);
+        advance_fun_projectile(launched[1]);
+        check(std::abs(launched[0].position.x - 5.4526463F) < 0.00001F &&
+              std::abs(launched[1].position.x - 5.5126467F) < 0.00001F &&
+              std::abs(launched[0].position.y + 2.3F) < 0.00001F &&
+              std::abs(launched[1].position.y + 2.3F) < 0.00001F,
+              "observed Laser launch and first movement");
+    }
+    check(spawn_fun_straight_projectiles({}, {}, {}, 0.06F, 6.0F, 2U).empty(),
+          "projectile launch rejects zero direction");
+    OriginalVehicleState protected_car{};
+    protected_car.current_health = 60;
+    FunRefillState armor{};
+    armor.special_remaining = 1U;
+    check(!apply_fun_projectile_damage(protected_car, armor, 20) &&
+          protected_car.current_health == 60 && armor.special_remaining == 0U,
+          "active protection blocks qualifying damage once");
+    check(apply_fun_projectile_damage(protected_car, armor, 20) &&
+          protected_car.current_health == 40,
+          "subsequent projectile damage reduces health");
+    armor.special_remaining = 1U;
+    check(apply_fun_projectile_damage(protected_car, armor, 15) &&
+          protected_car.current_health == 25 && armor.special_remaining == 1U,
+          "damage at lower threshold does not consume protection");
+    check(apply_fun_projectile_damage(protected_car, armor, 1000) &&
+          protected_car.current_health == -975 && armor.special_remaining == 1U,
+          "damage at upper threshold does not consume protection");
+    OriginalVehicleState target{};
+    OriginalVehicleParameters target_params{};
+    check(original_projectile_vehicle_contact(target, target_params,
+        {-0.2F, 0.0F, 0.04F}, {0.2F, 0.0F, 0.04F}),
+          "projectile swept segment crosses active vehicle ellipse");
+    check(!original_projectile_vehicle_contact(target, target_params,
+        {-0.2F, 0.3F, 0.04F}, {0.2F, 0.3F, 0.04F}),
+          "projectile swept segment misses vehicle ellipse");
+    check(!original_projectile_vehicle_contact(target, target_params,
+        {-0.2F, 0.0F, 0.06F}, {0.2F, 0.0F, 0.06F}),
+          "projectile above vehicle plane misses");
+    target.car_active = false;
+    check(!original_projectile_vehicle_contact(target, target_params,
+        {-0.2F, 0.0F, 0.04F}, {0.2F, 0.0F, 0.04F}),
+          "projectile ignores inactive vehicle");
+    // Prepared original self-hit run, post-update tick 520: car XY was
+    // injected into its own projectiles, whose previous tick was 519.
+    OriginalVehicleState prepared_target{};
+    prepared_target.pos_x = 5.482646255493164;
+    prepared_target.pos_y = -1.4900004291534423;
+    prepared_target.yaw = 1.570796327;
+    prepared_target.forward_x = -2.0510342851735343e-10;
+    prepared_target.forward_y = 1.0;
+    OriginalVehicleParameters prepared_params{};
+    prepared_params.bounding_radius = 0.0452568382F;
+    prepared_params.aspect_scale = 0.5072847605F;
+    for (const float x : {5.4526462555F, 5.5126466751F}) {
+        check(original_projectile_vehicle_contact(prepared_target, prepared_params,
+            {x, -1.5500004292F, 0.04F}, {x, -1.5000004768F, 0.04F}),
+              "prepared original Laser self-hit contact");
+    }
+    // Machine-gun cadence and damage are statically recovered from the ID-0
+    // definition; the original-runtime trajectory comparison is separate.
+    const auto gun_world = CourseCollisionWorld::flat_plane(20.0F);
+    FunFrontProjectileWorld gun(gun_world);
+    gun.reset({0, -1, -1});
+    OriginalVehicleState gun_car{};
+    OriginalVehicleParameters gun_params{};
+    gun_params.bounding_radius = 0.0452568382F;
+    gun_params.aspect_scale = 0.5072847605F;
+    FunRefillState gun_ammo{};
+    gun_ammo.front[0] = {1U, 10U, 10U};
+    for (int tick = 1; tick <= 48; ++tick) {
+        gun.update(gun_car, gun_params, 0.0892138705F, gun_ammo,
+                   {true, false, false}, {tick == 1, false, false});
+        if ((tick == 23 && gun_ammo.front[0].remaining != 10U) ||
+            (tick == 24 && gun_ammo.front[0].remaining != 9U) ||
+            (tick == 47 && gun_ammo.front[0].remaining != 9U) ||
+            (tick == 48 && gun_ammo.front[0].remaining != 8U))
+            check(false, "machine gun cadence and ammunition");
+    }
+    check(!gun.shots().empty() && gun.shots().front().damage == 6,
+          "machine gun projectile uses definition damage");
+    CourseTriangleFace boundary{};
+    boundary.vertices = {0, 1, 2};
+    boundary.neighbors = {-1, 0, 0};
+    boundary.layer = 2;
+    const auto edge_world = CourseCollisionWorld::from_triangles(
+        {{0.0F, 0.0F, 0.0F}, {1.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F}},
+        {boundary});
+    const auto edge_hit = find_fun_projectile_edge_contact(
+        edge_world, {0.5F, -0.1F, 0.04F}, {0.5F, 0.1F, 0.04F}, 2);
+    check(edge_hit && std::abs(edge_hit->position.y) < 0.000001F &&
+          std::abs(edge_hit->reverse_fraction - 0.5F) < 0.000001F,
+          "projectile swept boundary intersection");
+    check(!find_fun_projectile_edge_contact(
+        edge_world, {0.5F, -0.1F, 0.04F}, {0.5F, 0.1F, 0.04F}, 1),
+          "projectile ignores different terrain layer");
+    check(!find_fun_projectile_edge_contact(
+        edge_world, {0.5F, 0.3F, 0.04F}, {0.5F, 0.6F, 0.04F}, 2),
+          "projectile ignores neighboring face edge");
+    CourseTriangleFace lower{};
+    lower.vertices = {0, 1, 2}; lower.layer = 0;
+    CourseTriangleFace upper{};
+    upper.vertices = {3, 4, 5}; upper.layer = 2;
+    const auto layered = CourseCollisionWorld::from_triangles(
+        {{0, 0, 0}, {0, 2, 0}, {2, 0, 0},
+         {0, 0, 1}, {0, 2, 1}, {2, 0, 1}}, {lower, upper}, 4.0F);
+    const auto upper_ground = original_projectile_ground(
+        layered, {0.4F, 0.4F, 1.5F}, {0.5F, 0.4F, 1.5F});
+    check(upper_ground.layer == 2 && std::abs(upper_ground.height - 1.0F) < 0.00001F &&
+          !upper_ground.below_ground, "projectile selects containing upper layer");
+    const auto lower_ground = original_projectile_ground(
+        layered, {0.4F, 0.4F, 0.5F}, {0.5F, 0.4F, 0.5F});
+    check(lower_ground.layer == 0 && std::abs(lower_ground.height) < 0.00001F &&
+          !lower_ground.below_ground, "projectile stays below upper layer");
+    const auto buried = original_projectile_ground(
+        layered, {0.4F, 0.4F, -0.1F}, {0.5F, 0.4F, -0.1F});
+    check(buried.layer == 0 && buried.below_ground, "projectile below mesh ground expires");
+    const auto fallback = original_projectile_ground(
+        layered, {-1.0F, -1.0F, -0.1F}, {-0.9F, -1.0F, -0.1F});
+    check(!fallback.layer && fallback.below_ground, "projectile heightfield fallback below ground");
+    CourseTriangleFace ramp{};
+    ramp.vertices = {0, 1, 2}; ramp.layer = 3;
+    const auto ramp_world = CourseCollisionWorld::from_triangles(
+        {{0, 0, 0}, {0, 2, 2}, {2, 0, 2}}, {ramp}, 4.0F);
+    const auto ramp_ground = original_projectile_ground(
+        ramp_world, {0.4F, 0.4F, 1.5F}, {0.5F, 0.4F, 1.5F});
+    check(ramp_ground.layer == 3 && std::abs(ramp_ground.height - 0.9F) < 0.00001F &&
+          !ramp_ground.below_ground, "projectile interpolates ramp height");
+    mcr::app::VehicleLoadout equipped{};
+    equipped.front[0] = {0U, 1U}; // Laser, original ID 4.
+    equipped.front[1] = {1U, 3U}; // Original ID 0.
+    equipped.special = {1U, 1U}; // Active armor.
+    const auto equipment = mcr::app::fun_front_refill_state(equipped);
+    check(equipment.front[0].factor == 1U && equipment.front[0].multiplier == 1U &&
+          equipment.front[0].remaining == 1U && equipment.front[1].remaining == 30U &&
+          equipment.front[2].remaining == 0U && equipment.special_capacity == 1U &&
+          equipment.special_remaining == 1U, "loadout maps front ammunition and Active armor");
+    FunCombatAttribution attribution(2U);
+    FunModeSession combat_match({FunMode::deathmatch, FunLimitKind::score, 10, 2});
+    const std::array accepted_hits{FunFrontProjectileWorld::Hit{0U, 1U, false, false}};
+    attribution.observe(accepted_hits);
+    const std::array blocked_hits{FunFrontProjectileWorld::Hit{1U, 1U, true, false}};
+    attribution.observe(blocked_hits);
+    check(attribution.source(1U) == 0U, "blocked hit keeps prior damage attribution");
+    attribution.destroyed(1U, combat_match, false);
+    check(combat_match.score(0) == 0, "unverified destruction guards cannot award a point");
+    attribution.destroyed(1U, combat_match, true);
+    check(combat_match.score(0) == 1, "eligible attributed destruction awards a point");
+    attribution.clear(1U);
+    attribution.destroyed(1U, combat_match, true);
+    check(!attribution.source(1U) && combat_match.score(0) == 1,
+          "respawn clears damage attribution");
     FunModeSession timed({FunMode::deathmatch, FunLimitKind::minutes, 1, 2});
     for (int i = 0; i < 359; ++i) timed.tick();
     check(!timed.green() && timed.remaining_ticks() == 7200, "countdown excludes time");
@@ -34,9 +232,15 @@ int main() {
     check(death.score(0) == 0 && !death.finished(), "self attribution does not score");
     death.credited_elimination(0, 1);
     death.tick();
-    check(death.score(0) == 1 && death.finished(), "validated elimination reaches limit");
+    check(death.score(0) == 1 && death.finished() && !death.ready_for_results() &&
+          death.finish_runout_remaining() == 600U, "validated elimination starts original runout");
     death.credited_elimination(0, 1);
     check(death.score(0) == 1, "no score after finish");
+    for (int i = 0; i < 599; ++i) death.tick();
+    check(!death.ready_for_results() && death.finish_runout_remaining() == 1U,
+          "original finish runout remains active before final update");
+    death.tick();
+    check(death.ready_for_results(), "original finish runout ends after 600 updates");
     death.reset();
     check(!death.finished() && death.score(0) == 0, "score reset");
 
@@ -58,6 +262,20 @@ int main() {
     check(keep.score(0) == 1, "keep waits through 240 updates");
     keep.tick();
     check(keep.score(0) == 2, "keep awards after counter negative");
+    // In the drive loop acquisition occurs before tick() in the same update.
+    // Prepared original run 20261203T131859Z-1430464 scored at ticks
+    // 500, 740, 981: the pickup update already decremented the counter.
+    FunModeSession observed_keep({FunMode::keep_flag, FunLimitKind::score, 10, 1});
+    observed_keep.flag_acquired(0);
+    observed_keep.tick();
+    for (int i = 0; i < 239; ++i) observed_keep.tick();
+    check(observed_keep.score(0) == 1, "prepared keep waits 239 later updates");
+    observed_keep.tick();
+    check(observed_keep.score(0) == 2, "prepared keep scores 240 ticks after pickup");
+    for (int i = 0; i < 240; ++i) observed_keep.tick();
+    check(observed_keep.score(0) == 2, "keep recurring counter waits 240 updates");
+    observed_keep.tick();
+    check(observed_keep.score(0) == 3, "keep recurring point after 241 updates");
     keep.flag_lost();
     for (int i = 0; i < 300; ++i) keep.tick();
     check(keep.score(0) == 2 && !keep.carrier(), "loss stops possession scoring");

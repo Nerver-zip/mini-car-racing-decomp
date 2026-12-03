@@ -20,6 +20,7 @@
 #define QA_KEY_RIGHT (1U << 3)
 #define QA_KEY_SPACE (1U << 4)
 #define QA_KEY_R     (1U << 5)
+#define QA_KEY_FRONT1 (1U << 6)
 
 #pragma pack(push, 1)
 typedef struct QaTelemetryRecord {
