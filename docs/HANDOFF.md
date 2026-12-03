@@ -13,8 +13,9 @@ tags:
 
 **Current milestone: MCR-12 — offline Fun modes (2026-12-03).** The working
 branch is feat/offline-fun-modes, based on current main at
-5346a6af5516d5380384b66034c0ec205ebac7f6. A new Draft PR is being prepared
-after final validation; keep it in Draft and do not merge.
+5346a6af5516d5380384b66034c0ec205ebac7f6. It is published as
+[Draft PR #22](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/22);
+keep it in Draft and do not merge.
 
 ## Delivered in this branch
 
