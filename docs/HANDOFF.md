@@ -110,7 +110,7 @@ The canonical executable, DAT, extracted resources and original captures stay
 local under ignored paths. No proprietary executable, raw asset or private
 profile is committed. The temporary Ghidra project and pseudocode logs were
 removed after preserving the compact reload findings in the evidence note.
-At the latest check (2026-12-03) the laptop had 8.6 GB free (97% used); avoid duplicate raw
+At the latest check (2026-12-03) the laptop had 11 GB free (96% used); avoid duplicate raw
 captures and retain only evidence needed for follow-up.
 
 ## Canonical reference
