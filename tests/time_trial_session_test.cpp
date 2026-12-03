@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <utility>
+#include <vector>
 
 using namespace mcr::simulation;
 
@@ -366,9 +368,73 @@ void test_record_comparison_and_post_finish_run_out() {
     CHECK(s.post_finish_elapsed());
 }
 
+void test_reverse_input_triggers_wrong_way() {
+    auto config = make_config();
+    config.start_stage = kCountdownGreenStage;
+    TimeTrialSession session(config);
+    // A faced ground plane exercises the same contact/acceleration path used
+    // in the race, instead of manually setting a negative velocity.
+    using mcr::formats::AsphaltDuellCoursePoint;
+    std::vector<AsphaltDuellCoursePoint> vertices{
+        {-32.0F, -32.0F, 0.0F}, {32.0F, -32.0F, 0.0F},
+        {32.0F, 32.0F, 0.0F}, {-32.0F, 32.0F, 0.0F}};
+    CourseTriangleFace a{};
+    a.vertices = {0, 3, 2};
+    a.neighbors = {0, 0, 1};
+    a.face_id = 0;
+    CourseTriangleFace b{};
+    b.vertices = {0, 2, 1};
+    b.neighbors = {0, 0, 0};
+    b.face_id = 1;
+    const auto world = CourseCollisionWorld::from_triangles(
+        std::move(vertices), {a, b}, 32.0F);
+    const auto params = OriginalVehicleParameters::from_model_index(0U);
+    auto car = make_car(-2.0);
+    for (int i = 0; i < 60; ++i) {
+        (void)session.begin_tick();
+        if (session.pre_step(car)) {
+            CHECK(step_original_vehicle(car, {0.0F, -1.0F, 0U}, params, world));
+        }
+        session.post_step(car);
+    }
+    CHECK(car.vel_x < -0.0001);
+    CHECK(session.driver().wrong_way);
+}
+
+void test_wrong_way_tracks_nearby_checkpoint_direction() {
+    auto config = make_config();
+    config.start_stage = kCountdownGreenStage;
+    // A second checkpoint points north: nearest segment should define direction.
+    config.segments.push_back({9.0F, 0.0F, 11.0F, 0.0F, 1, 1U, 0U});
+    TimeTrialSession session(config);
+    auto car = make_car(-2.0);
+    car.vel_x = 0.02;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way);
+    car.vel_x = -0.02;
+    tick(session, car);
+    CHECK(session.driver().wrong_way);
+    car.vel_x = 0;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way);
+    car.pos_x = 10.0;
+    car.pos_y = -2.0;
+    car.vel_y = 0.02;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way);
+    car.vel_y = -0.02;
+    tick(session, car);
+    CHECK(session.driver().wrong_way);
+    car.car_active = false;
+    tick(session, car);
+    CHECK(!session.driver().wrong_way);
+}
+
 } // namespace
 
 int main() {
+    test_reverse_input_triggers_wrong_way();
+    test_wrong_way_tracks_nearby_checkpoint_direction();
     test_record_comparison_and_post_finish_run_out();
     test_finish_locks_controls();
     test_lamps_and_time_format();

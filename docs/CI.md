@@ -1,6 +1,6 @@
 ---
 title: "CI infrastructure"
-summary: "Automatic M910q self-hosted CI: runner contract, digest-pinned Ubuntu 26.04 job container, build/graphics/Python dependency pins, ccache, security gates, resource limits, and migration validation."
+summary: "Automatic M910q self-hosted CI: runner contract, digest-pinned Ubuntu 26.04 job container, build/graphics/Python dependencies, ccache, security gates, resource limits, and migration validation."
 category: guide
 status: current
 tags:
@@ -66,35 +66,33 @@ This matches the previous hosted `ubuntu-26.04` operating system and avoids
 depending on the M910q host image, which is not assumed to be Ubuntu. A
 prebuilt CI image would remove install time, but would need a separate registry,
 publication and bootstrap path before the first pull request. The pinned base
-plus one pinned apt transaction keeps this migration self-contained and
+plus one apt transaction keeps this migration self-contained and
 reversible. The dependency install runs once before checkout because the base
 image has no `git`; the same package set then serves both the `dev` and `core`
 configurations.
 
-The build, graphics and Python dependencies are pinned:
+The job installs current Ubuntu archive versions of the following packages:
 
-| Package | Pin | Purpose |
-| --- | --- | --- |
-| `build-essential` | `12.12ubuntu2.26.04.2` | C++20 compiler and libc headers |
-| `cmake` | `4.2.3-2ubuntu2` | Presets and build system (minimum 3.21) |
-| `ninja-build` | `1.13.2-1` | Preset generator |
-| `ccache` | `4.12.3-1` | Compiler launcher cache |
-| `libsdl3-dev` | `3.4.2+ds-1ubuntu1` | SDL3 development files (same pin as the hosted workflow) |
-| `libgl-dev` | `1.7.0-3` | OpenGL development files |
-| `libgl1-mesa-dri` | `26.0.8-1ubuntu0.3` | Mesa software rasterizer (llvmpipe/swrast) |
-| `libglx-mesa0` | `26.0.8-1ubuntu0.3` | Mesa GLX vendor library |
-| `mesa-utils` | `9.0.0-2build1` | `glxinfo` diagnostic |
-| `xvfb` | `2:21.1.22-1ubuntu1.3` | Virtual X server and `xvfb-run` |
-| `xserver-xorg-core` | `2:21.1.22-1ubuntu1.3` | Xorg server/GLX modules |
-| `xauth` | `1:1.1.2-1.1build1` | `xvfb-run` authorization |
-| `python3` | `3.14.3-0ubuntu2` | CTest Python tests and documentation checks |
-| `python3-pil` | `12.1.1-2ubuntu1.6` | Pillow for the headless input/asset helpers |
+| Package | Purpose |
+| --- | --- |
+| `build-essential` | C++20 compiler and libc headers |
+| `cmake` | Presets and build system (minimum 3.21) |
+| `ninja-build` | Preset generator |
+| `ccache` | Compiler launcher cache |
+| `libsdl3-dev` | SDL3 development files |
+| `libgl-dev` | OpenGL development files |
+| `libgl1-mesa-dri` | Mesa software rasterizer (llvmpipe/swrast) |
+| `libglx-mesa0` | Mesa GLX vendor library |
+| `mesa-utils` | `glxinfo` diagnostic |
+| `xvfb` | Virtual X server and `xvfb-run` |
+| `xserver-xorg-core` | Xorg server/GLX modules |
+| `xauth` | `xvfb-run` authorization |
+| `python3` | CTest Python tests and documentation checks |
+| `python3-pil` | Pillow for the headless input/asset helpers |
 
-`git` and `ca-certificates` are intentionally unpinned: they are transport and
-security prerequisites for checkout and should receive current updates. Their
-installed versions are recorded in the job log. All direct build, graphics and
-Python packages are pinned; if Ubuntu supersedes a pin, the job fails loudly
-and the pins must be updated deliberately.
+Package versions can change with Ubuntu archive updates; the exact installed
+versions are recorded in every job log. This avoids failures when an old
+package version is removed, at the cost of a changing dependency set.
 
 The install precedes the checkout. Without `git` in the base image the
 workspace cannot be populated. The version-recording step also asserts that
@@ -125,7 +123,7 @@ The migration keeps the existing gate order, presets and test selection:
 | Gate | Hosted workflow | Migrated workflow |
 | --- | --- | --- |
 | Checkout | `actions/checkout@v4` | Shell `git fetch` of the exact `GITHUB_REF`, `HEAD == GITHUB_SHA` verified |
-| Dependency install and version log | One apt step; versions logged | One pinned apt step before checkout; versions and tool paths logged |
+| Dependency install and version log | One apt step; versions logged | One apt step before checkout; versions and tool paths logged |
 | `dev` configure | `cmake --preset dev` | Same preset plus `CMAKE_CXX_COMPILER_LAUNCHER=ccache` |
 | `dev` build | `cmake --build --preset dev --parallel 2` | Unchanged |
 | Headless OpenGL | `xvfb-run ... glxinfo -B` | Same command wrapped in a 300-second timeout |
@@ -266,8 +264,8 @@ migration works; the successful run and its logs are the evidence here.
   pull, Ubuntu archive access, the ccache volume, checkout, configure, build,
   CTest and headless GL successfully. Repeat-run stability and warm-cache hits
   remain to be observed.
-- Package pins are date-specific; an Ubuntu supersession requires a deliberate
-  pin update.
+- Ubuntu package versions can change between runs; investigate regressions
+  using the versions recorded in the job log.
 - The shell checkout's `git` HTTP authentication and refspec work against this
   repository. The fetch/checkout sequence was exercised locally against
   `refs/heads/main` and a pull-request merge ref, and remotely on the run above.
@@ -288,13 +286,12 @@ migration works; the successful run and its logs are the evidence here.
 
 ## Maintenance
 
-Update the image digest and the pinned package set together, deliberately:
+When updating the Ubuntu image or investigating dependency regressions:
 
-1. Pull the new Ubuntu 26.04 image and record its index digest.
-2. In a disposable container, run `apt-get update` and inspect candidates for
-   every package in the table.
-3. Update the pins and this table, then rerun `actionlint` and the focused
-   container check.
+1. Inspect the package versions recorded by the job.
+2. In a disposable container, verify installation and the headless graphics checks.
+3. Update the image digest or package list as needed, then run `actionlint` and
+   the focused container check.
 4. Do not add `continue-on-error`, test filters or a persisted build directory
    to make a failing gate pass.
 

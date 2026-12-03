@@ -1,3 +1,4 @@
+#include "mcr/render/native_gl_config.hpp"
 #define GL_GLEXT_PROTOTYPES 1
 #include <GL/glcorearb.h>
 
@@ -314,6 +315,7 @@ struct NativeRenderer::Impl {
     };
 
     SDL_Window* window{};
+    bool owns_window{};
     SDL_GLContext context{};
     GLuint mesh_program{};
     GLuint texture_program{};
@@ -373,22 +375,19 @@ struct NativeRenderer::Impl {
     std::size_t next_gpu_draw_query{};
 
     explicit Impl(const NativeRendererConfig& config) {
-        // The diagnostic renderer does not require a particular transfer function.
-        // Let GLX choose any compatible visual, including llvmpipe's headless ones.
-        (void)SDL_SetHint(SDL_HINT_OPENGL_FORCE_SRGB_FRAMEBUFFER, "skip");
         if (!SDL_Init(SDL_INIT_VIDEO)) sdl_error("SDL video initialization failed");
         try {
-            if (!SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3) ||
-                !SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3) ||
-                !SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE) ||
-                !SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1) ||
-                !SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24)) {
+            if (!configure_native_gl()) {
                 sdl_error("SDL OpenGL attribute setup failed");
             }
             auto flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
             if (config.hidden) flags |= SDL_WINDOW_HIDDEN;
-            window = SDL_CreateWindow(config.title.c_str(), config.width,
-                                      config.height, flags);
+            window = config.window;
+            if (window == nullptr) {
+                window = SDL_CreateWindow(config.title.c_str(), config.width,
+                                          config.height, flags);
+                owns_window = true;
+            }
             if (window == nullptr) sdl_error("SDL window creation failed");
             context = SDL_GL_CreateContext(window);
             if (context == nullptr) sdl_error("OpenGL context creation failed");
@@ -478,7 +477,7 @@ struct NativeRenderer::Impl {
         if (mesh_program != 0U) glDeleteProgram(mesh_program);
         if (context != nullptr) SDL_GL_DestroyContext(context);
         context = nullptr;
-        if (window != nullptr) SDL_DestroyWindow(window);
+        if (owns_window && window != nullptr) SDL_DestroyWindow(window);
         window = nullptr;
         // Balance this renderer's video initialization without shutting down
         // other SDL windows and audio owned by an embedding application.

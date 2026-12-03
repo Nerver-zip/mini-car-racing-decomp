@@ -151,6 +151,8 @@ struct TimeTrialDriverState {
     // overwritten last_hud_event with 7 (observed 0x41e.. message renderer and
     // false_start_full frames).
     bool false_start{};
+    // Approximation: motion opposes the nearest checkpoint direction.
+    bool wrong_way{};
     std::int32_t false_start_ticks{};
     // Health/max health of the session's own car after the last post_step.
     // In deterministic replay the session advances a shadow copy of the car,
