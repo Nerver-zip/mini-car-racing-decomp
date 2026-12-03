@@ -1,0 +1,39 @@
+#include "mcr/simulation/fun_objective_candidates.hpp"
+
+#include <cassert>
+#include <cmath>
+
+using namespace mcr::simulation;
+
+int main() {
+    CourseTriangleFace f{};
+    f.vertices = {0, 1, 2};
+    f.neighbors = {-1, -1, -1};
+    f.layer = 3;
+    // z=x+y. Clockwise winding makes the right-normal edge tests interior.
+    const auto world = CourseCollisionWorld::from_triangles(
+        {{0, 0, 0}, {0, 2, 2}, {2, 0, 2}}, {f}, 4.0F);
+    const auto candidates = build_fun_objective_candidates(world);
+    assert(!candidates.empty());
+    bool found = false;
+    for (const auto& c : candidates) {
+        assert(c.face_index == 0 && c.layer == 3);
+        assert(c.position.x > 0 && c.position.y > 0);
+        assert(c.position.x + c.position.y < 2);
+        assert(std::abs(c.position.z - c.position.x - c.position.y) < 1e-5F);
+        if (c.grid_x == 34 && c.grid_y == 34) found = true;
+    }
+    assert(found);
+    // Every retained grid point is ordered by row, then column.
+    for (std::size_t i = 1; i < candidates.size(); ++i)
+        assert(candidates[i - 1].grid_y < candidates[i].grid_y ||
+               (candidates[i - 1].grid_y == candidates[i].grid_y &&
+                candidates[i - 1].grid_x <= candidates[i].grid_x));
+    std::uint32_t seed = 1;
+    assert(next_fun_objective_random(seed) == 41);
+    assert(next_fun_objective_random(seed) == 18467);
+    assert(fun_objective_candidate_index(0, 11) == 0);
+    assert(fun_objective_candidate_index(32766, 11) == 10);
+    assert(!fun_objective_candidate_index(32767, 11));
+    assert(!fun_objective_candidate_index(0, 0));
+}

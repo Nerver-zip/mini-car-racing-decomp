@@ -73,3 +73,6 @@ not implementation deviations. Record them in [COMPARISON.md](COMPARISON.md).
   ellipse boundary (scaled distance within 3e-5 of the radius). The drive
   term responsible was not located after two analysis passes; the residual is
   documented in MCR-10-COURSE-CONTACT.md.
+
+
+| D-17 | Offline Fun practice | The original uses participant rows, and Deathmatch scoring depends on credited destruction events; Capture and Keep operate on shared objectives. | Native sessions start one human participant and add no opponents, weapons or network state. Capture and Keep remain interactable. Deathmatch displays “combat unavailable”; scoring is covered only through deterministic rule tests. | The milestone explicitly excludes AI, weapons and networking, and must not invent score events. | Native 33-session matrix and objective fixtures pass; original live Fun score and flag transitions are NOT_COMPARED. | Intentional |

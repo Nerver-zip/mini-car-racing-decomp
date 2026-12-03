@@ -1,0 +1,60 @@
+#pragma once
+
+#include "mcr/simulation/fun_mode_limit.hpp"
+#include "mcr/simulation/fun_mode_score.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace mcr::simulation {
+
+struct FunModeSessionConfig {
+    FunMode mode{FunMode::deathmatch};
+    FunLimitKind limit_kind{FunLimitKind::score};
+    int limit{10};
+    std::size_t participants{1};
+};
+
+// Deterministic mode state. The caller owns world simulation, contact checks,
+// pause and rendering. Event methods accept events already validated by those
+// systems; they do not create participants, combat or fabricated pickups.
+class FunModeSession {
+public:
+    explicit FunModeSession(FunModeSessionConfig config);
+    void reset();
+    // One unpaused simulation update. The first green update follows the
+    // existing Time Trial countdown phase; its exact Fun-mode timer alignment
+    // is inferred from the original call order, not verified by a runtime trace.
+    void tick();
+
+    void credited_elimination(std::size_t attacker, std::size_t victim);
+    void flagged_destruction_penalty(std::size_t participant);
+    void flag_acquired(std::size_t participant);
+    void flag_captured(std::size_t participant);
+    void flag_lost();
+
+    [[nodiscard]] FunMode mode() const noexcept { return config_.mode; }
+    [[nodiscard]] FunLimitKind limit_kind() const noexcept { return config_.limit_kind; }
+    [[nodiscard]] std::size_t participant_count() const noexcept { return config_.participants; }
+    [[nodiscard]] int score(std::size_t participant) const { return score_.score(participant); }
+    [[nodiscard]] std::optional<std::size_t> carrier() const { return score_.carrier(); }
+    [[nodiscard]] int score_limit() const noexcept { return limit_.score_limit(); }
+    [[nodiscard]] int duration_ticks() const noexcept { return limit_.duration_ticks(); }
+    [[nodiscard]] int remaining_ticks() const noexcept { return limit_.remaining_ticks(); }
+    [[nodiscard]] bool finished() const noexcept { return limit_.finished(); }
+    [[nodiscard]] int countdown_stage() const noexcept { return countdown_stage_; }
+    [[nodiscard]] bool green() const noexcept { return countdown_stage_ >= 3; }
+    [[nodiscard]] std::uint64_t ticks() const noexcept { return ticks_; }
+
+private:
+    FunModeSessionConfig config_;
+    FunModeScore score_;
+    FunModeLimit limit_;
+    std::vector<int> score_scratch_;
+    std::uint64_t ticks_{};
+    int countdown_stage_{};
+};
+
+}  // namespace mcr::simulation

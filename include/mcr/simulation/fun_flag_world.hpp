@@ -1,0 +1,57 @@
+#pragma once
+
+#include "mcr/simulation/course_segment_crossing.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_objective_candidates.hpp"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace mcr::simulation {
+
+struct FunCaptureLine { CoursePoint2D start; CoursePoint2D end; };
+struct FunFlagVehicle {
+    const OriginalVehicleState* state{};
+    const OriginalVehicleParameters* params{};
+    float probe_half_extent{};
+};
+
+// World objectives only: no SDL, no fabricated pickups or combat events.
+// Candidate face ordering depends on the native spatial collector and the
+// original shared RNG state is not captured; caller supplies a reproducible seed.
+class FunFlagWorld {
+public:
+    FunFlagWorld(std::vector<FunObjectiveCandidate> candidates,
+                 std::optional<FunCaptureLine> capture_line,
+                 std::uint32_t random_seed);
+    void reset() noexcept;
+    // Call after an explicit reposition/teleport so the next sample starts
+    // from the new pose instead of treating the jump as a swept crossing.
+    void reset_probe_history() noexcept;
+    // Samples probes, handles validated physical pickup/capture and replaces
+    // a flag whose carrier is inactive. Session::tick is called separately.
+    void update(FunModeSession& session, std::span<const FunFlagVehicle> vehicles);
+    [[nodiscard]] std::optional<FunObjectiveCandidate> ground_flag() const { return ground_flag_; }
+    [[nodiscard]] bool has_capture_line() const noexcept { return capture_line_.has_value(); }
+    [[nodiscard]] bool placement_failed() const noexcept { return placement_failed_; }
+
+private:
+    struct Probes {
+        std::array<CoursePoint2D, 2> previous{};
+        std::array<CoursePoint2D, 2> current{};
+        bool valid{};
+    };
+    bool place(std::span<const FunFlagVehicle> vehicles);
+    std::vector<FunObjectiveCandidate> candidates_;
+    std::optional<FunCaptureLine> capture_line_;
+    std::uint32_t initial_seed_{};
+    std::uint32_t rng_state_{};
+    std::optional<FunObjectiveCandidate> ground_flag_;
+    std::vector<Probes> probes_;
+    bool placement_failed_{};
+};
+
+} // namespace mcr::simulation

@@ -173,6 +173,7 @@ def main():
                         "MCR_FRONTEND_GARAGE_FRAMES", "MCR_FRONTEND_POST_RACE",
                         "MCR_FRONTEND_NETWORK_PANEL", "MCR_QA_RACE_CAPTURE_TICKS",
                         "MCR_QA_INPUT_RACES", "MCR_QA_RACE_PAUSE_TICKS",
+                        "MCR_QA_FUN_TELEMETRY", "MCR_QA_FUN_OBJECTIVE_FIXTURE",
                         "MCR_QA_RACE_BOX_LOG", "MCR_FRONTEND_SLIDE_DIR"):
             raise RuntimeError("unsupported scenario environment: " + name)
         env[name] = value

@@ -1,0 +1,48 @@
+#include "mcr/simulation/fun_mode_session.hpp"
+
+namespace mcr::simulation {
+
+FunModeSession::FunModeSession(FunModeSessionConfig config)
+    : config_(config), score_(config.mode, config.participants),
+      limit_({config.mode, config.limit_kind, config.limit}),
+      score_scratch_(config.participants) {}
+
+void FunModeSession::reset() {
+    score_.reset();
+    limit_.reset();
+    ticks_ = 0;
+    countdown_stage_ = 0;
+}
+
+void FunModeSession::tick() {
+    if (finished()) return;
+    ++ticks_;
+    // The shared native race countdown shows stages 1, 2 and green at
+    // 120, 240 and 360 updates. Only the green transition is needed here.
+    if (ticks_ == 120) countdown_stage_ = 1;
+    else if (ticks_ == 240) countdown_stage_ = 2;
+    else if (ticks_ == 360) countdown_stage_ = 3;
+    score_.carrier_update();
+    for (std::size_t i = 0; i < config_.participants; ++i) {
+        score_scratch_[i] = score_.score(i);
+    }
+    limit_.update(!green(), score_scratch_);
+}
+
+void FunModeSession::credited_elimination(std::size_t attacker, std::size_t victim) {
+    if (!finished()) score_.credited_elimination(attacker, victim);
+}
+void FunModeSession::flagged_destruction_penalty(std::size_t participant) {
+    if (!finished()) score_.flagged_destruction_penalty(participant);
+}
+void FunModeSession::flag_acquired(std::size_t participant) {
+    if (!finished()) score_.flag_acquired(participant);
+}
+void FunModeSession::flag_captured(std::size_t participant) {
+    if (!finished()) score_.flag_captured(participant);
+}
+void FunModeSession::flag_lost() {
+    if (!finished()) score_.flag_lost();
+}
+
+}  // namespace mcr::simulation

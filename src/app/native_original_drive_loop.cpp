@@ -1,4 +1,5 @@
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 
 #include "mcr/simulation/vehicle_simulation.hpp"
 
@@ -216,6 +217,20 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     if (options.playback_replay) {
         smoke_pool.step_lifetimes(simulation::kOriginalSmokeStepsBeforeGreen);
     }
+    if (options.fun_session && (options.time_trial || options.playback_replay ||
+                                options.record_trace_path)) {
+        throw std::invalid_argument("Fun session cannot use Time Trial or replay");
+    }
+    std::optional<simulation::FunModeSession> fun_session;
+    if (options.fun_session) {
+        fun_session.emplace(*options.fun_session);
+        std::cout << "fun_session=mode=" << static_cast<unsigned>(options.fun_session->mode)
+                  << " limit_kind=" << (options.fun_session->limit_kind == simulation::FunLimitKind::minutes ? "minutes" : "score")
+                  << " limit=" << options.fun_session->limit
+                  << " participants=" << options.fun_session->participants << std::endl;
+    }
+    std::optional<simulation::FunVehicleLifecycle> fun_lifecycle;
+    if (fun_session) fun_lifecycle.emplace(context.initial_state, context.collision_world);
     std::optional<simulation::TimeTrialSession> session;
     if (options.time_trial) session.emplace(*options.time_trial);
     std::optional<simulation::OriginalVehicleReplayResult> expected_playback;
@@ -273,7 +288,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::size_t reset_index{};
     std::size_t checkpoint_index{};
     std::uint64_t processed_steps{};
-    const auto qa_script = options.time_trial && !options.playback_replay
+    const auto qa_script = (options.time_trial || options.fun_session) && !options.playback_replay
         ? load_qa_input_script() : std::vector<ScriptedInputSpan>{};
     std::uint64_t qa_script_tick{};
     std::uint64_t qa_race{1U};
@@ -348,6 +363,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         applied_input = {};
         if (callbacks.on_reset) callbacks.on_reset();
         if (session) session.emplace(*options.time_trial);
+        if (fun_session) {
+            fun_session->reset();
+            fun_lifecycle->reset();
+            if (options.fun_world) {
+                options.fun_world->reset();
+                if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
+            }
+            if (callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
+        }
         qa_script_tick = 0U;
         ++qa_race;
         if (options.record_trace_path &&
@@ -367,6 +391,21 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     reset_at_current_tick();
     check_playback_checkpoint();
     if (session && callbacks.on_session) callbacks.on_session(*session);
+    if (fun_session && callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
+    const bool qa_fun_telemetry = fun_session && std::getenv("MCR_QA_FUN_TELEMETRY") != nullptr;
+    // Isolated QA only: reposition the car; world contact/crossing still
+    // decides pickup and scoring. Never used by normal interactive play.
+    const bool qa_fun_objective = fun_session && options.fun_world &&
+        std::getenv("MCR_QA_FUN_OBJECTIVE_FIXTURE") != nullptr;
+    const auto log_fun_pose = [&] {
+        if (qa_fun_telemetry)
+            std::cout << "fun_qa_pose tick=" << fun_session->ticks()
+                      << " x=" << state.pos_x << " y=" << state.pos_y
+                      << " z=" << state.pos_z << " active=" << state.car_active
+                      << " flag_carried=" << (fun_session->carrier().has_value() ? 1 : 0)
+                      << " score=" << fun_session->score(0) << std::endl;
+    };
+    log_fun_pose();
     callbacks.update_scene(state, skidmarks, smoke_pool);
     ++scene_updates;
     if (options.playback_replay) {
@@ -530,6 +569,32 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 recording.input_transitions.push_back({state.tick, input});
                 applied_input = input;
             }
+            if (qa_fun_objective && fun_session->ticks() == 369U) {
+                if (const auto flag = options.fun_world->ground_flag()) {
+                    state.pos_x = flag->position.x; state.pos_y = flag->position.y;
+                    state.pos_z = flag->position.z;
+                    state.vel_x = state.vel_y = state.vel_z = state.speed = 0.0;
+                    options.fun_world->reset_probe_history();
+                    std::cout << "fun_qa_fixture=flag_contact" << std::endl;
+                }
+            }
+            if (qa_fun_objective && options.fun_capture_line && fun_session->carrier() &&
+                fun_session->mode() == simulation::FunMode::capture_flag &&
+                (fun_session->ticks() == 389U || fun_session->ticks() == 390U)) {
+                const auto& line = *options.fun_capture_line;
+                const double dx = line.end.x - line.start.x;
+                const double dy = line.end.y - line.start.y;
+                const double length = std::hypot(dx, dy);
+                if (length > 0.0) {
+                    const double sign = fun_session->ticks() == 389U ? -1.0 : 1.0;
+                    state.pos_x = (line.start.x + line.end.x) * 0.5 - sign * dy / length;
+                    state.pos_y = (line.start.y + line.end.y) * 0.5 + sign * dx / length;
+                    state.vel_x = state.vel_y = state.vel_z = state.speed = 0.0;
+                    if (fun_session->ticks() == 389U)
+                        options.fun_world->reset_probe_history();
+                    std::cout << "fun_qa_fixture=capture_crossing side=" << sign << std::endl;
+                }
+            }
             bool run_physics = true;
             if (session && options.playback_replay) {
                 // HUD-only session during deterministic playback: mirror the
@@ -542,6 +607,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 run_physics = session->pre_step(state);
                 if (session->controls_locked()) input = {};
             }
+            if (fun_lifecycle) run_physics = fun_lifecycle->pre_step(state);
             // NOTE: the sessionless replay path (record/playback) intentionally
             // does NOT mirror the coordinator destroyed pass (0x420512..0x420537
             // -> FUN_0040d380 clears +0x795): the destruction function and
@@ -635,6 +701,26 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
+            if (fun_session) {
+                fun_lifecycle->post_step(state);
+                if (options.fun_world) {
+                    const std::array vehicles{simulation::FunFlagVehicle{
+                        &state, &context.parameters, options.fun_probe_half_extent}};
+                    const auto prior_carrier = fun_session->carrier();
+                    const int prior_score = fun_session->score(0);
+                    options.fun_world->update(*fun_session, vehicles);
+                    if (qa_fun_objective && (prior_carrier != fun_session->carrier() ||
+                                              prior_score != fun_session->score(0)))
+                        std::cout << "fun_qa_objective tick=" << fun_session->ticks()
+                                  << " carrier=" << (fun_session->carrier() ? 1 : 0)
+                                  << " score=" << fun_session->score(0) << std::endl;
+                    if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
+                }
+                fun_session->tick();
+                if (qa_fun_telemetry && fun_session->ticks() % 120U == 0U)
+                    log_fun_pose();
+                if (callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
+            }
             skidmarks.step_lifetimes(1);
             ++processed_steps;
             if (telemetry.is_open()) write_telemetry(telemetry, state, skidmarks, input,
@@ -656,7 +742,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 session->post_finish_elapsed()) {
                 break;
             }
-            if (qa_capture_due || qa_pause_due) break;
+            if ((fun_session && fun_session->finished()) ||
+                qa_capture_due || qa_pause_due) break;
         }
 
         if (scene_changed) {
@@ -670,7 +757,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             frame_time - start_time).count();
         if (elapsed_ms >= 0 && elapsed_ms % 250 < 17) {
             std::ostringstream title;
-            title << "Asphalt Duell Original Drive | speed "
+            title << (fun_session ? "Asphalt Duell Fun practice (partial rules) | speed "
+                                  : "Asphalt Duell Original Drive | speed ")
                   << std::fixed << std::setprecision(2) << state.speed_2d
                   << " | tick " << state.tick;
             if (session) {
@@ -714,6 +802,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             }
             options.time_trial->best_record_ticks = result.best_record_ticks;
             reset_active_session();
+        }
+        if (fun_session && fun_session->finished()) {
+            const auto choice = callbacks.on_fun_finish
+                ? callbacks.on_fun_finish() : NativeDriveFinishChoice::leave;
+            if (choice == NativeDriveFinishChoice::race_again) {
+                reset_active_session();
+            } else {
+                if (choice == NativeDriveFinishChoice::leave)
+                    drive_exit = NativeOriginalDriveLoopExit::race_finished;
+                break;
+            }
         }
         ++rendered_frames;
         int swap_interval{};

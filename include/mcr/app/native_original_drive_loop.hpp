@@ -3,6 +3,8 @@
 #include <array>
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_flag_world.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -60,6 +62,9 @@ struct NativeOriginalDriveLoopCallbacks {
     // Time Trial only: called with the session before the first frame and after
     // every completed step so renderers can mirror lamp/HUD state.
     std::function<void(const simulation::TimeTrialSession&)> on_session;
+    std::function<void(const simulation::FunModeSession&)> on_fun_session;
+    std::function<void(const simulation::FunFlagWorld&)> on_fun_world;
+    std::function<NativeDriveFinishChoice()> on_fun_finish;
     std::function<void()> on_reset;
     // QA only (MCR_QA_RACE_CAPTURE_TICKS, with a scripted input): called with
     // the scene of the requested race attempt and race tick up to date.
@@ -89,6 +94,10 @@ struct NativeOriginalDriveLoopOptions {
     // checkpoint respawn). Cannot be combined with replay recording/playback:
     // the v1 replay validator does not model the session.
     std::optional<simulation::TimeTrialConfig> time_trial;
+    std::optional<simulation::FunModeSessionConfig> fun_session;
+    std::optional<simulation::FunFlagWorld> fun_world;
+    std::optional<simulation::FunCaptureLine> fun_capture_line;
+    float fun_probe_half_extent{};
     // SDL scancodes for up, down, left and right. All zero keeps the
     // standalone arrows/WASD mapping.
     std::array<std::uint16_t, 4U> drive_scancodes{};

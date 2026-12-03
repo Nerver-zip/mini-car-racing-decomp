@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and current MCR-06, MCR-07, MCR-09, and MCR-10 fidelity boundaries, including the MCR-10 differential reconstruction and its remaining gaps. Consult it before claiming that anything matches the original."
+summary: "Defines evidence levels for original comparison and current MCR-06, MCR-07, MCR-09, MCR-10, and MCR-12 fidelity boundaries. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -676,3 +676,41 @@ voice lifecycle or mixed output. See [race audio evidence](../analysis/evidence/
 for commands and the remaining sound matrix. The native mixer is provisional
 (D-14), and the spark frame comparison is separately bounded in
 [collision evidence](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md).
+
+
+## MCR-12 offline Fun modes
+
+The static dispatch and resource mapping are documented in
+[FUN-MODE-RULE-STATIC.md](../analysis/evidence/FUN-MODE-RULE-STATIC.md) and
+[FUN-TRACK-WORLD-MAPPING.md](../analysis/evidence/FUN-TRACK-WORLD-MAPPING.md).
+
+- **PASS, native integration:** the bounded frontend matrix enters and exits
+  all 33 mode/world combinations in one process. It confirms the selected mode,
+  participant count 1, resource IDs 41–51, changing frames, and scripted
+  movement. This is native smoke coverage, not original/native parity.
+- **PASS, native objective paths:** the opt-in fixture relocates the human car
+  onto the selected world candidate and, for Capture, across the actual
+  checkpoint segment. Original collision/contact and swept-crossing code
+  decides pickup and score. Keep scoring is checked after its periodic update.
+  The fixture never calls score events directly.
+- **OBSERVED, original CTF entry only:** bounded run
+  `20261203T060048Z-900639` entered an original one-player CTF session on track
+  8 and showed `PTS: 0` before input. A controlled five-second Up input was
+  sent, but the later captures were black. This confirms the menu route and
+  initial HUD only; it does not show a gameplay transition.
+- **NOT_COMPARED, original rules:** no original score, timer, pickup, capture
+  direction, candidate position or respawn transition has been measured. The
+  initial score display and static instruction evidence do not establish rule
+  behavior or parity.
+- **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
+  side-by-side against the original. The native asset test covers all eleven
+  payloads and movement, but no matched original run compares every course's
+  geometry, collision, flag position or spawn correction.
+- **Scoped solo difference:** no virtual opponents, weapons, networking or
+  attributed combat are included. Deathmatch rule events are covered by the
+  deterministic rule tests; normal solo play cannot earn a combat score.
+
+Do not mark Fun rule functions BEHAVIOR_VERIFIED from these smoke tests. The
+specific next original-runtime experiment is to capture one-person Capture and
+Keep sessions on a fixed track, recording the chosen type-11 object position,
+carrier field, score field and capture-line event across controlled contacts.

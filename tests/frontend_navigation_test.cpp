@@ -890,6 +890,10 @@ void test_fun_course_selector() {
     using A = FrontendAction;
     using S = FrontendScreen;
     using mcr::app::FrontendTransitionStatus;
+    for (std::size_t track = 0U; track < 11U; ++track) {
+        CHECK(mcr::app::frontend_fun_world_resource(track) == track + 41U);
+    }
+    CHECK(!mcr::app::frontend_fun_world_resource(11U));
     for (const auto game : {A::select_fun_deathmatch,
                             A::select_fun_capture_flag,
                             A::select_fun_keep_flag}) {
@@ -939,9 +943,10 @@ void test_fun_course_selector() {
         CHECK(act(A::cancel_course_selector).to == S::exit_confirmation);
         CHECK(act(A::confirm_prompt_no).to == S::course_selector);
         const auto ok = act(A::confirm_selected_course);
-        CHECK(ok.to == S::unsupported_mode_notice);
-        CHECK(ok.effect == FrontendEffect::launch_unsupported_championship);
-        CHECK(act(A::confirm_unsupported_boundary).to == S::course_selector);
+        CHECK(ok.to == S::time_trial_race);
+        CHECK(ok.effect == FrontendEffect::launch_fun_sandbox);
+        CHECK(act(A::escape_from_time_trial).to == S::time_trial_pause);
+        CHECK(act(A::pause_cancel_race).to == S::course_selector);
         (void)act(A::cancel_course_selector);
         CHECK(act(A::confirm_prompt_yes).to == S::main_menu);
     }
@@ -994,8 +999,9 @@ void test_versus_and_fun_routes() {
         CHECK(start.to == S::course_selector);
         CHECK(mcr::app::frontend_fun_course_selector(state) != versus);
         start = act(A::confirm_selected_course);
-        CHECK(start.to == S::unsupported_mode_notice);
-        CHECK(start.effect == FrontendEffect::launch_unsupported_championship);
+        CHECK(start.to == (versus ? S::unsupported_mode_notice : S::time_trial_race));
+        CHECK(start.effect == (versus ? FrontendEffect::launch_unsupported_championship
+                                      : FrontendEffect::launch_fun_sandbox));
     }
 
     // Original click points relative to the 148-pixel sliders.

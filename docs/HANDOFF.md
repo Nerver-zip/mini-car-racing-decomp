@@ -1,6 +1,6 @@
 ---
 title: "Project Handoff"
-summary: "Current verified capabilities, the next implementation milestone, reproducible validation, and environment limits."
+summary: "Current MCR-12 offline Fun capabilities, validation, limits, and next evidence needed."
 category: handoff
 status: current
 tags:
@@ -11,182 +11,111 @@ tags:
 
 # Project handoff
 
-**MCR-11.2 in progress:** the course-0 barrier spark has a first default
-viewer implementation using the captured ten-frame BM15 animation in DAT
-resource 357. Its contact gate and position are reconstructed, but its private
-cooldown RNG and background-raster draw order are approximations (D-13).
-The bounded impact comparison is documented; broader draw order and the
-race-audio subsystem remain open; see
-[collision spark evidence](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md)
-and root `GOAL.md` for the full scope.
+**Current milestone: MCR-12 — offline Fun modes (2026-12-03).** The working
+branch is feat/offline-fun-modes, based on current main at
+5346a6af5516d5380384b66034c0ec205ebac7f6. A new Draft PR is being prepared
+after final validation; keep it in Draft and do not merge.
 
-Audio work has established the 22,050 Hz mono 8-bit secondary buffer and the
-event-to-DAT-key dataflow. An isolated course-0 queue trace observes countdown
-and barrier events; it does not prove original audible playback. The viewer
-now uses the PCM decoder, deterministic mixer and SDL3 backend for countdown,
-green, barrier, destruction, oil and glue events and engine/skid loops. The
-course-3 engine and skid queue controls match across 1,134 captured ticks,
-and the course-23 glue and oil events match at ticks 378 and 155 respectively.
-Original audible playback,
-mixing and broader event timing remain under investigation. See
-[race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).
+## Delivered in this branch
 
-**M2 frontend reconstruction is in progress.** English is the selected
-reference. The pinned `StartUp.exe` language combo was set to English in
-isolated Wine; its `Start` action launched `AsphaltDuell.exe` with `/s:0`. The
-native `mini-car-racing` entrypoint now plays pinned English intro entry 358,
-then opens the English 640×480 frontend using the local DAT and system font.
-Its decoder covers all 3,650 frames and its player decodes the paired PCM. The
-route model and renderer cover
-the observed Main, profile/driver, Options, About, Multiplayer entry, Single
-Player, Time Trial setup, course selector, pause, Championship menu, garage,
-car selection, options, Results and Overall Rating states. Unknown controls
-remain unresolved in the
-[UML route map](FRONTEND-STATE-GRAPH.md). The active
-[frontend gap register](FRONTEND-GAPS.md) tracks behavior, visual, audio and
-verification work. Reachable screens are composed from the executable's dialog
-templates ([specification](../formats/ASPHALT-DUELL-DIALOGS.md)) and differ from
-cached captures only in pointer, animation and listed unmodelled state. Drivers,
-bindings, options and Time Trial records persist in the original
-[profile layout](../formats/ASPHALT-DUELL-PROFILE.md); the Time Trial pause and
-finish boxes return to the course selector. The car picker draws the captured
-geometry and livery through the original mesh pipeline (no differing car pixel in 16
-captures at fitted angles,
-[picker evidence](../analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md)); the paint
-is the driver emblem ([evidence](../analysis/evidence/FRONTEND-EMBLEM.md)). The
-animated pointer (DAT 139) is drawn. One to four local players take turns at the
-car selector and game menu
-([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)). Versus asks
-for a course after the last Start; no mode but Time Trial runs a race. The car
-selector (eight cars, trade-in) and the garage follow the
-[garage routes](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the rules live
-in the SDL-free `frontend_garage` module. Item animation, pointer cycle and the
-Options slide-in follow the
-[animation evidence](../analysis/evidence/FRONTEND-ANIMATION.md); the slide's
-step rate and loadout persistence are open (FE-16, FE-17).
-The garage line follows the pointer. The original post-race screens, two-button
-pause and hover texts are recorded in
-[post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); native composes
-them only through the `MCR_FRONTEND_POST_RACE` diagnostic. Load Championship
-restores a saved championship and New Championship warns before erasing it;
-native never creates one
-([saved championship](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md)).
-Network screens
-were captured with the owner-approved native DirectPlay option
-(`run-mcr03-wine.sh --native-directplay`, loopback only); native reproduces the
-session list, host-only lobby and chat panels without networking, and composes
-the in-race panels only through `MCR_FRONTEND_NETWORK_PANEL`
-([network evidence](../analysis/evidence/FRONTEND-NETWORK.md)). Next: the gap register's open rows (intro parity, car preview
-lighting and colour).
+- All 11 Fun selector entries map to DAT world resources 41–51. Each world can
+  launch in Deathmatch, Capture the Flag, and Keep the Flag from the English
+  frontend, for 33 one-human, offline combinations.
+- Fun sessions reuse the native course, scenery, terrain, vehicle, collision,
+  spawn, and original-object loading paths. The same app process handles menu
+  entry, session return, and another selection.
+- Shared session logic covers countdown, score/time limits, scoring, HUD state,
+  objective pickup/capture, and reset/restart behavior.
+- Deathmatch uses explicit credited-elimination and conditional-penalty score
+  rules. With only one human and no opponents, weapons, or network, normal
+  play cannot create eliminations; the game labels combat unavailable and does
+  not award invented points.
+- Capture the Flag uses the actual world objective, contact test, and capture
+  segment crossing. The QA fixture moves the car onto the candidate and across
+  the real segment; it does not write scores directly.
+- Keep the Flag uses shared-carrier state and awards its periodic score after
+  the reconstructed 241-update interval. The QA fixture exercises real pickup
+  and update logic.
+- No saved shop equipment, weapons, projectiles, AI opponents, network state,
+  or fictional score events enter these sessions.
 
-An isolated native UI smoke skips the intro with Escape, then drives Main →
-Player → Time Trial → Micro → course → race, sends Escape, cancels to the
-course selector, advances one course and starts a second race. Both sessions
-and the return to the frontend stay in one process; the integrated race window
-uses the same 640×480 canvas.
-Reproduce with:
+The compact smoke runner validates mode/world identity, movement, changing
+frames, and returning to the frontend in one process. Objective fixtures are
+opt-in and run against every world. See the [static rules and limits](../analysis/evidence/FUN-MODE-RULE-STATIC.md),
+[world mapping](../analysis/evidence/FUN-TRACK-WORLD-MAPPING.md), and the
+[MCR-12 comparison boundary](COMPARISON.md#MCR-12-offline-fun-modes).
+
+## Validation and reproduction
+
+Final validation on the laptop: dev configure/build passed; CTest passed
+80/81 tests with the local graphics-capture test skipped. Core
+configure/build passed; CTest passed 74/75 tests, with the MSD local-asset
+test disabled in this preset and the same graphics-capture test skipped.
+Python passed 208 tests with 2 skipped. Documentation validation,
+preservation audit, and `git diff --check` passed after the current doc edits.
+The final 33-combination matrix uses `build/dev/mini-car-racing`, SHA-256
+`ec4a64f2b5b5279bcf3097b19ce628f3cc9f4592466dec4ee654650e92031c16`. The
+all-world Capture and Keep objective fixture matrices passed on the same
+binary. Captures and compact logs are ignored under
+`analysis/raw/qa-harness/fun-modes-final/`.
+
+Run the standard checks:
 
 ```sh
-xvfb-run -a python3 analysis/scripts/mcr-native-frontend-smoke.py
-xvfb-run -a python3 analysis/scripts/mcr-native-frontend-smoke.py --natural-intro-only
+cmake --preset dev
+cmake --build --preset dev
+ctest --preset dev --output-on-failure
+
+cmake --preset core
+cmake --build --preset core
+ctest --preset core --output-on-failure
+
+python3 -m unittest discover -s tests -p 'test_*.py'
+python3 analysis/scripts/check_docs.py
+python3 analysis/scripts/mcr_preservation_audit.py --check
+git diff --check
 ```
 
-The run writes screenshots only under ignored
-`analysis/raw/qa-harness/frontend-native/`. Focused route tests also cover
-state transitions. This verifies the mapped native entry, pause, cancel and
-re-entry path, not Time Trial physics or presentation fidelity.
+Run the 33 native sessions with Xvfb using
+analysis/scripts/mcr-fun-frontend-smoke.py --mode all. The objective checks are
+separate invocations with --objective-fixture for Capture and Keep. Consult
+the script help for capture paths and local binary selection.
 
-The native frontend plays DAT resources 192 (focus and key press), 193 (slide-in
-of a left-hand panel; not a button click) and 194 (volume slider) following the
-[per-interaction trace](../analysis/evidence/FRONTEND-AUDIO.md). The original
-has no menu music. The native intro output is identical to the original decoder routines for all
-3,650 frames. Intro pacing, audio start, skip inputs (key press or left-button
-release) and the destination follow the original instructions
-([intro evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md#pacing-audio-and-skip-rule),
-`mcr_frontend_intro_check.py`); device audio/video offset is unmeasured. Private-Xvfb smoke
-covers intro key-skip and the two-session Time Trial return path. A separate
-no-input run reaches Main after the complete intro. SDL's dummy device does
-not establish audible output or gain/timing parity.
+## Original comparison boundary
 
-Latest required local validation passed: `dev` 70 tests and `core` 64, each
-skipping only `native-race-projection-local-capture` because that private
-fixture is absent; 179 Python tests (2 skipped), the documentation check and the
-preservation audit check also pass.
+Static x86 evidence identifies the three mode dispatch values, timer/score
+fields, objective candidate handling, contact/crossing code, and Keep's
+periodic update. Portable tests verify the implemented rules. Native fixtures
+verify integration with real contact and crossing code. Neither is an
+original-runtime comparison.
 
-The English original intro was captured, and static analysis traces its
-length-prefixed frames through `FUN_00405db0` and `FUN_00406000` to the
-DirectDraw display path. The native decoder, soundtrack, pacing, skip and
-natural transition are implemented and documented with synthetic, full-entry and
-Xvfb checks. Original pixel masks and the audiovisual offset on a device remain
-open; see the
-[intro decoder evidence](../analysis/evidence/FRONTEND-INTRO-DECODER.md).
+No original Fun rule transition has been measured. A dated original CTF run
+entered track 8 and showed the initial `PTS: 0`; later captures after controlled
+input were black, so score, timer, pickup, crossing direction, candidate
+position, and respawn remain NOT_COMPARED. Timer outcome classification, ties,
+and original flag placement need comparison before these rules can be called
+behavior-verified. The next bounded experiment is to sample the original
+coordinator, score, and timer fields around one controlled pickup and capture
+crossing; details are in [COMPARISON.md](COMPARISON.md#MCR-12-offline-fun-modes).
+A solo player cannot produce Deathmatch elimination events without the excluded
+combat or another participant; that limitation is intentional and must remain
+visible.
 
-Separate English captures cover Main/About, single-player setup, Multiplayer
-Championship entry, Championship cancellation/results/overall-rating return,
-and all three garage tabs. Follow-up captures map Options Cancel/Done and the
-Single Player New Championship purchase flow: buying the 10000-credit car
-opens `Gamemenü` with 1500 credits; car-selector Cancel opens `Really exit
-game?` (No returns to the selector; Yes returns to Main). From the game menu,
-Start reaches a League A race, and the original Championship Pause, Results
-and Overall Rating return to `Gamemenü` in the same process. The native
-Championship Start control still leads to an explicit unsupported-mode notice.
-The sampled Time Trial Pause has `Cancel race`, not a separate `Quit` control;
-the objective-required Pause `Quit` wording remains unresolved. Game-menu
-`Options` Done/Cancel both return to `Gamemenü`; `Quit` opens a confirmation;
-Controls opens `Configuration for Player`; Select car opens `Choose your car`.
-An English original capture records the first completed Time Trial lap at
-simulation tick 3228 but ends before the post-race panel or return route.
+## Storage and preservation
 
-Last updated **2026-11-27**.
-
-**Milestone state:** MCR-10 is **merged** (PR #13). MCR-11 is delivered in
-**Draft PR #16** (`mcr-11-executable-inventory`); its executable inventory,
-reconciliation and preservation audit are the foundation for choosing and
-scoping reconstruction work. **MCR-11.1** (faithful Time Trial presentation) is
-in progress on `mcr-11.1-time-trial-reconstruction` as **Draft PR #17**: the
-post-HUD 640x480 capture, HUD layout/sprites/minimap/timers, the DAT 227 status
-strip and DAT 228 health frames, lamp stages with the DAT 357 sprites, false-start `False Start!` banner,
-and destruction particle capture/integration are implemented and compared on
-full frames. The default destruction renderer draws recovered A1 debris
-geometry with the `BM15` fireball. The component-fragment flat color and
-indexed palette channel order now match captured runtime colors. On a matched
-125-frame sample, palette preservation lowered mean MAE from
-`0.3332/0.1935/0.1245/0.3150/0.1704` to
-`0.3307/0.1680/0.1135/0.2814/0.0792` for full/effect/fireball/debris-above/
-debris-right regions. Object 13's one-unit local Y correction matches all 125
-captured vertex arrays. Textured-face shading and edge differences remain; the
-full-frame metric also includes the native-only false-start banner.
-
-The hidden-vehicle arrow direction is correct. The original visibility gate
-and fade branches are now traced in x86 and compared with a dense 98-frame
-course-0 capture, 44 one-tick course-0 transition states, nine wide course-10
-frames, eight middle-negative frames and a 23-state course-10 sample. The
-captured flags and alpha values agree. In course 0, the gate clears at tick
-1721, the arrow fades through tick 1750, and drawing stops at tick 1751. Native
-uses an in-viewport anchor in place of the original projected-extent test, so
-general viewport-edge behavior and the internal 3D pivot remain unresolved.
-The course-0 finish, bridge, and course-4 jump comparisons are in the evidence
-note, and a session test pins the 119-tick green-to-respawn delay. Full `dev`
-and `core` validation has passed before refreshing Draft PR #17.
-See [MCR-11.1 evidence](../analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md).
-
-The dated sections below remain historical records. The MCR-10 work is closed;
-the 2026-11-18 "Interrupted goal status" and the MCR-11 inventory summary are
-snapshots of what was known then, not a list of blockers.
-
-The previous state is the 2026-11-19 drift inclination and wheel-region
-effects session ([drift lean and wheel effects evidence](../analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md))
-and the course-4 airborne render session ([course-4 airborne render evidence](../analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md)).
-Current-state claims refer to the MCR-11 branch head at the time of writing;
-command results are dated in the validation notes. Historical results in this
-handoff are explicitly dated.
+The ignored final QA outputs total about 2.4 MB. I removed three obsolete,
+failed original-runtime traces totaling about 80 MB; the laptop filesystem now
+shows about 18 GB free (93% used). Keep original/extracted assets under their
+ignored directories; stage only source, tests, documentation, curated evidence,
+and generated metadata explicitly. Do not commit proprietary game files or raw
+capture collections.
 
 ## Canonical reference
 
 Asphalt Duell only, hash-pinned:
 
-- `AsphaltDuell.exe` SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
-- `datfile.dat` SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`
+- AsphaltDuell.exe SHA-256: 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af
+- datfile.dat SHA-256: 0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4
 
 eGames Mini Car Racing remains out of scope
 ([ADR-0001](decisions/0001-ASPHALT-DUELL-REFERENCE.md)).

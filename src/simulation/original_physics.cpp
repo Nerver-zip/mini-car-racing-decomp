@@ -1,4 +1,5 @@
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/original_object_contact.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -1930,33 +1931,14 @@ bool step_original_vehicle(
             state.hazard_sounds_this_tick[state.hazard_sound_count++] = id;
     };
     if (!world.hazards().empty()) {
-        const double fx = state.forward_x;
-        const double fy = state.forward_y;
-        const double cr = std::cos(state.roll);
-        const double sr = std::sin(state.roll);
-        const double cp = std::cos(state.pitch);
-        const double sp = std::sin(state.pitch);
-        const double up_z = cr * cp;
-        const double up_x = (-cr * sp) * std::cos(state.yaw) + sr * std::sin(state.yaw);
-        const double up_y = (-cr * sp) * std::sin(state.yaw) - sr * std::cos(state.yaw);
-        const double aspect = static_cast<double>(params.aspect_scale);
-        const double car_r = static_cast<double>(params.bounding_radius);
         for (const auto& hazard : world.hazards()) {
             if (hazard.record_type != 0U && hazard.record_type != 1U &&
                 hazard.record_type != 2U && hazard.record_type != 5U) continue;
-            const double dx = static_cast<double>(hazard.x) - state.pos_x;
-            const double dy = static_cast<double>(hazard.y) - state.pos_y;
-            const double dz = static_cast<double>(hazard.z) - state.pos_z;
-            const double vertical = dx * up_x + dy * up_y + dz * up_z;
-            if (vertical < -0.02 || vertical > 0.02) continue;
-            const double along = (fy * dy + fx * dx) * aspect;
-            const double side = -fx * dy + fy * dx;
-            const double rx = side * fy + along * fx;
-            const double ry = -side * fx + along * fy;
-            // Object radius: 0 for definitions 6, 7, 8; 0.14 for definition 12
-            // (record type 5), added to the car ellipse radius.
-            const double reach = car_r + (hazard.record_type == 5U ? 0.14 : 0.0);
-            if (!(rx * rx + ry * ry < reach * reach)) continue;
+            // Preserve the existing hazard caller eligibility; the original
+            // contact helper also supports an explicit car_active gate.
+            const double object_radius = hazard.record_type == 5U ? 0.14 : 0.0;
+            if (!original_object_contact(state, params, hazard.x, hazard.y, hazard.z,
+                                         object_radius, false)) continue;
             if (hazard.record_type == 1U) {
                 if (!state.glue_prev) emit_hazard_sound(audio::SoundId::glue);
                 state.glue_active = true;  // kind 11 handler 0x40fda1: +0x7a6 = 1

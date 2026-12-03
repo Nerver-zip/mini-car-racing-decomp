@@ -890,16 +890,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00007850",
    "entry_va": "0x00407850",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Submits the objective's DAT 357 effect sprite at its selected world position.",
    "id": "fn_00407850",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00407850",
    "primary_category": "game_logic"
   },
@@ -1158,12 +1161,13 @@
    "entry_rva": "0x0000ab00",
    "entry_va": "0x0040ab00",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`.",
    "id": "fn_0040ab00",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0040ab00",
@@ -1341,9 +1345,9 @@
    "entry_rva": "0x0000c9f0",
    "entry_va": "0x0040c9f0",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-    "docs/COMPARISON.md",
-    "src/simulation/time_trial_session.cpp"
+    "docs/COMPARISON.md"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other courses and segment-order edge cases remain open.",
@@ -1452,11 +1456,10 @@
    "entry_rva": "0x0000d380",
    "entry_va": "0x0040d380",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-    "src/app/native_original_drive_loop.cpp",
-    "src/simulation/time_trial_session.cpp"
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Post-green respawn matches a 420-tick course-0 window; destruction sound request matches tick 36 in the false-start capture. Explosion rendering and audio playback fidelity remain open.",
@@ -1628,12 +1631,13 @@
    "entry_rva": "0x0000eb50",
    "entry_va": "0x0040eb50",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Updates per-driver counters and timers; switch state -1 with parameter 2 queues sound key `0x1a6` at `0x40ebed`.",
    "id": "fn_0040eb50",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0040eb50",
@@ -1743,16 +1747,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000f630",
    "entry_va": "0x0040f630",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Creates the logical type-11 flag object at the selected world position.",
    "id": "fn_0040f630",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040f630",
    "primary_category": "game_logic"
   },
@@ -3146,6 +3153,8 @@
    "entry_rva": "0x0001ac40",
    "entry_va": "0x0041ac40",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
     "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
@@ -3155,7 +3164,7 @@
    "fidelity": "not_compared",
    "fidelity_scope": "Dispatches coordinator selector `+0x3034` through a jump table at VA `0x41b0cc`. Value 3 reaches `FUN_00422290`; modes 1, 5 and 6 reach `FUN_00421f10`; values 7, 8 and 9 reach `FUN_004229f0`.",
    "id": "fn_0041ac40",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041ac40",
@@ -3572,14 +3581,14 @@
    "entry_rva": "0x0001fce0",
    "entry_va": "0x0041fce0",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
     "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md",
-    "src/app/native_race_viewer.cpp",
-    "src/simulation/original_physics.cpp"
+    "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Per-entry transform of loaded records and per-driver setup. Uses descriptor `param_2[i]` as start-slot index, reads XYZ and yaw from course pointers at coordinator `+0x7cdc/+0x7ce0`, seeds row `i` through `FUN_0040c100`, then calls `FUN_0040d440` for model correction.",
@@ -3647,8 +3656,8 @@
    "entry_rva": "0x00020fb0",
    "entry_va": "0x00420fb0",
    "evidence": [
-    "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-    "src/simulation/time_trial_session.cpp"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "False-start trigger/damage on course 0 row 2; all 35 courses reproduce the false start; later stages observed but lamp rendering is approximate.",
@@ -3827,12 +3836,14 @@
    "entry_rva": "0x000229f0",
    "entry_va": "0x004229f0",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`.",
    "id": "fn_004229f0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_004229f0",
@@ -3853,16 +3864,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00023060",
    "entry_va": "0x00423060",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Places the shared flag objective by trying up to 20 world candidates, rejecting candidates near participants, then creates type-11 logical and display objects.",
    "id": "fn_00423060",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00423060",
    "primary_category": "game_logic"
   },
@@ -11158,30 +11172,36 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004d500",
    "entry_va": "0x0044d500",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Expands a packed world-candidate record into position and face layer.",
    "id": "fn_0044d500",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044d500",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004d5b0",
    "entry_va": "0x0044d5b0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Tests a point against a course face and interpolates its plane height for world-object candidates.",
    "id": "fn_0044d5b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044d5b0",
    "primary_category": "game_logic"
   },
@@ -11422,16 +11442,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004ec20",
    "entry_va": "0x0044ec20",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Advances the original 32-bit linear-congruential random state used for flag selection.",
    "id": "fn_0044ec20",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044ec20",
    "primary_category": "game_logic"
   },
@@ -11482,13 +11505,14 @@
    "entry_rva": "0x0004ed60",
    "entry_va": "0x0044ed60",
    "evidence": [
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-07-TRACK-INVENTORY.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Selector-table getter. Reads 12-byte triples from the ordinary table at VA `0x46cbb8` for rows 0\u20137, or from VA `0x46cf78` for row `-1`; the first dword yields the candidate resource ID.",
    "id": "fn_0044ed60",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044ed60",

@@ -132,6 +132,8 @@ struct Options {
         "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"};
     bool executable_explicit{};
     bool frontend_session{};
+    bool sandbox_course{};
+    bool course_explicit{};
     std::size_t initial_course{canonical_course_resource};
     std::size_t initial_model{canonical_vehicle_model};
     std::int32_t initial_variant{canonical_vehicle_variant};
@@ -252,7 +254,7 @@ struct NativeDriveSceneProfile {
 
 void print_usage(std::ostream& out, const char* executable) {
     out << "Usage: " << executable
-        << " [--dat PATH] [--exe PATH] [--course 0-34] [--model 0-7]"
+        << " [--dat PATH] [--exe PATH] [--course 0-34 | --sandbox-course 41-51] [--model 0-7]"
         << " [--variant 0-12] [--capture PATH.ppm] [--size WIDTH HEIGHT]\n"
         << " [--projected-culling off|normal|reversed] [--drive]"
         << " [--record-original-trace PATH.mcrtrace]"
@@ -279,6 +281,8 @@ void print_usage(std::ostream& out, const char* executable) {
         << " states are A2 (5751,2261) and A3 (5914,1463); remaining course starts"
         << " are tile-coverage navigation positions.\n"
         << "--capture renders one hidden diagnostic frame and writes a PPM.\n"
+        << "--sandbox-course loads a candidate DAT course for exploration; "
+        << "its start slot and Fun-mode behavior are unverified. Requires --drive.\n"
         << "--drive starts keyboard driving on the selected course and vehicle"
         << " (W/Up, S/Down, A/Left, D/Right, R reset, Escape exit; 0-7 model,"
         << " [/] or PageUp/PageDown variant, comma/period course).\n"
@@ -378,7 +382,13 @@ void print_usage(std::ostream& out, const char* executable) {
         } else if (arg == "--exe") {
             options.executable_path = take("--exe");
             options.executable_explicit = true;
+        } else if (arg == "--sandbox-course") {
+            options.sandbox_course = true;
+            if (!parse_size(take("--sandbox-course"), options.initial_course) ||
+                options.initial_course < 41U || options.initial_course > 51U)
+                throw std::runtime_error("--sandbox-course must be a candidate resource in 41..51");
         } else if (arg == "--course") {
+            options.course_explicit = true;
             if (!parse_size(take("--course"), options.initial_course) ||
                 options.initial_course >= app::confirmed_liga_stage_count)
                 throw std::runtime_error("--course must select a confirmed Liga A-G resource (0-34)");
@@ -422,6 +432,13 @@ void print_usage(std::ostream& out, const char* executable) {
     const bool legacy_trace = options.legacy_record_trace_path ||
                               options.legacy_replay_path ||
                               options.legacy_live_replay_path;
+    if (options.sandbox_course &&
+        (!options.drive_mode || options.course_explicit || options.time_trial ||
+         options.profile_path)) {
+        throw std::runtime_error(
+            "--sandbox-course requires --drive and cannot be combined with "
+            "--course, --time-trial or --profile");
+    }
     if (options.drive_mode && options.legacy_drive_mode) {
         throw std::runtime_error("--drive and --legacy-drive are mutually exclusive");
     }
@@ -2026,10 +2043,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             static_cast<std::int64_t>(*record_ticks) * 100 / 120);
     }
     if (options.frontend_session) {
-        if (!options.drive_mode || !options.time_trial ||
+        if (!options.drive_mode || (!options.time_trial && !options.sandbox_course) ||
             original_drive_playback || options.legacy_drive_mode) {
             throw std::invalid_argument(
-                "--frontend-session requires an interactive Time Trial drive");
+                "--frontend-session requires an interactive Time Trial or Fun sandbox drive");
         }
         std::ifstream font_file(options.system_font8_path,
                                 std::ios::binary | std::ios::ate);
@@ -2058,6 +2075,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> lamp_sprite_bank;
     try {
         fire_sprite_bank_data = read_resource(
@@ -2065,6 +2083,15 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
+        // DAT 357 effect entry 111 points to this 23-frame BM15 bank.
+        constexpr std::size_t flag_bank_offset = 142829U;
+        if (fire_sprite_bank_data.size() > flag_bank_offset) {
+            const auto parsed_flag = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(flag_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed_flag);
+                bank && bank->frame_count == 23U)
+                flag_sprite_bank = *bank;
+        }
         lamp_sprite_bank = formats::find_bm15_lamp_bank(fire_sprite_bank_data);
         if (!fire_sprite_bank) {
             std::cerr << "fire_sprite_bank=unavailable bank_not_found\n";
@@ -2100,7 +2127,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::cout << '\n';
     }
     auto scene = render::SceneState::canonical_a1();
-    if (!scene.select_course(options.initial_course) ||
+    // Candidate tracks are intentionally confined to the explicit diagnostic
+    // path; do not relax the Liga stage selector or assign them Liga labels.
+    const bool course_selected = options.sandbox_course
+        ? (scene.course_resource_id = options.initial_course, true)
+        : scene.select_course(options.initial_course);
+    if (!course_selected ||
         !scene.select_vehicle_model(options.initial_model) ||
         !scene.vehicle.select_variant(options.initial_variant))
         throw std::runtime_error("initial scene selection is outside verified support");
@@ -2356,15 +2388,19 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // FUN_00413060/FUN_00413220 drift-smoke pool (kind 1, slip > 30).
         simulation::OriginalSmokePool drift_smoke;
         const auto make_course_initial_state = [&] {
-            constexpr auto race_mode =
-                simulation::OriginalRaceMode::time_trial;
-            const auto start_slot_index =
-                simulation::original_player_start_slot(race_mode);
-            auto state = simulation::make_original_race_start_state(
-                course.payload, vehicle.payload, race_mode);
+            // The first Fun player appears to use descriptor 0; intermediate
+            // callbacks and the runtime pose still require verification.
+            constexpr auto race_mode = simulation::OriginalRaceMode::time_trial;
+            const auto start_slot_index = options.sandbox_course
+                ? std::optional<std::size_t>{0U}
+                : simulation::original_player_start_slot(race_mode);
+            const auto slot = start_slot_index
+                ? course.payload.start_slot(*start_slot_index) : std::nullopt;
+            auto state = slot
+                ? std::optional{simulation::make_original_vehicle_start_state(
+                      *slot, vehicle.payload)} : std::nullopt;
             if (!start_slot_index || !state) {
-                throw std::runtime_error(
-                    "selected course has no original Time Trial player start slot");
+                throw std::runtime_error("selected course has no player start slot");
             }
             state->max_health = orig_params.max_health;
             state->current_health = orig_params.max_health;
@@ -2377,7 +2413,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                       << "drive_start=course_resource=" << course.resource_id
                       << " model_resource=" << vehicle.dat_resource
                       << " slot=" << *start_slot_index
-                      << " slot_selection=selector3-literal-descriptor"
+                      << (options.sandbox_course
+                          ? " slot_selection=fun-slot-0-inferred"
+                          : " slot_selection=selector3-literal-descriptor")
                       << " position=" << state->pos_x << ','
                       << state->pos_y << ',' << state->pos_z
                       << " yaw=" << state->yaw
@@ -2430,6 +2468,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                   << " framing_parity=unverified\n";
         std::vector<std::uint16_t> composited_raster_pixels;
         std::vector<std::uint16_t> full_frame_pixels;
+        // Presentation snapshot; gameplay is owned by the portable session.
+        std::string fun_hud_text = "FUN PRACTICE";
+        std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
+        bool fun_flag_placement_failed{};
+        bool fun_flag_carried{};
+        bool fun_capture_mode{};
+        std::optional<simulation::FunCaptureLine> fun_capture_line;
         struct CollisionSpark {
             std::array<float, 3U> position;
             std::uint64_t tick;
@@ -2455,7 +2500,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // the frontend session has the finish box that promotes a run.
         std::optional<simulation::GhostTrack> ghost_track;
         std::uint64_t ghost_race_steps{};
-        if (options.frontend_session) {
+        if (options.frontend_session && options.time_trial) {
             ghost_track.emplace();
             ghost_track->begin_race();
         }
@@ -2850,7 +2895,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             }
             if (!collision_sparks.empty() || !native_skid_raster_pool.records().empty() ||
                 hud_lamps != 0U ||
-                hud_active || hud_explosion_age >= 0) {
+                hud_active || hud_explosion_age >= 0 ||
+                (options.sandbox_course && options.frontend_session)) {
                 composited_raster_pixels = course.raster.pixels;
                 if (!native_skid_raster_pool.records().empty() &&
                     !render::composite_native_skid_records_rgb565(
@@ -3919,6 +3965,46 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                     }
                 }
+                // Flag effect bank and anchor are recovered. Its frames appear
+                // to be distance levels; use a stable frame pending LOD evidence.
+                // Depth ordering remains a presentation approximation.
+                if (flag_sprite_bank && !flag_sprite_bank->frames.empty() &&
+                    (fun_ground_flag || fun_flag_carried)) {
+                    const auto position = fun_ground_flag
+                        ? std::array<double, 3U>{fun_ground_flag->position.x,
+                            fun_ground_flag->position.y, fun_ground_flag->position.z}
+                        : std::array<double, 3U>{static_cast<float>(active_state.pos_x),
+                            static_cast<float>(active_state.pos_y),
+                            static_cast<float>(active_state.pos_z + 0.2)};
+                    const auto projected = render::project_original_race_world_point(
+                        position, original_camera_matrix, course_camera_offsets());
+                    if (projected) {
+                        const auto& sprite = flag_sprite_bank->frames.front();
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        for (int y = 0; y < sprite.height; ++y) {
+                            const int py = top + y;
+                            if (py < 0 || py >= static_cast<int>(course.raster.height)) continue;
+                            for (int x = 0; x < sprite.width; ++x) {
+                                const int px = left + x;
+                                if (px < 0 || px >= static_cast<int>(course.raster.width)) continue;
+                                const auto pixel = static_cast<std::size_t>(y) * sprite.width + x;
+                                const auto packed = std::to_integer<unsigned>(sprite.alpha_nibbles[pixel / 2U]);
+                                const unsigned alpha = (pixel & 1U) ? packed & 15U : packed >> 4U;
+                                if (!alpha) continue;
+                                const auto index = std::to_integer<std::size_t>(sprite.color_indices[pixel]);
+                                if (index >= flag_sprite_bank->palette.size()) continue;
+                                const auto src = flag_sprite_bank->palette[index];
+                                auto& dst = composited_raster_pixels[static_cast<std::size_t>(py) * course.raster.width + px];
+                                if (alpha >= 8U) { dst = src; continue; }
+                                const unsigned inv = 8U - alpha;
+                                dst = static_cast<std::uint16_t>(((((src >> 11U) & 31U) * alpha + ((dst >> 11U) & 31U) * inv) >> 3U) << 11U |
+                                    (((((src >> 5U) & 63U) * alpha + ((dst >> 5U) & 63U) * inv) >> 3U) << 5U) |
+                                    (((src & 31U) * alpha + (dst & 31U) * inv) >> 3U));
+                            }
+                        }
+                    }
+                }
                 // Full 640x480 presentation: the original renders the race
                 // scene into the top 640x460 viewport and the HUD (including
                 // the 20-px bottom status strip) into the 640x480 surface.
@@ -4002,6 +4088,40 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     }
                     upload_width = full_width;
                     upload_height = full_height;
+                    upload_pixels = &full_frame_pixels;
+                }
+                // Frontend dialogs use a 640x480 canvas. Unlike Time Trial,
+                // the sandbox has no HUD yet, so pad its 460-line race view.
+                if (options.sandbox_course && options.frontend_session &&
+                    upload_width == 640U && upload_height == 460U) {
+                    full_frame_pixels.assign(640U * 480U, 0U);
+                    std::copy(composited_raster_pixels.begin(),
+                              composited_raster_pixels.end(), full_frame_pixels.begin());
+                    if (frontend_pause_font) {
+                        render::FrontendCanvas hud_canvas;
+                        std::copy(full_frame_pixels.begin(), full_frame_pixels.end(),
+                                  hud_canvas.pixels().begin());
+                        auto status = fun_hud_text;
+                        if (fun_ground_flag || (fun_flag_carried && fun_capture_mode && fun_capture_line)) {
+                            const double target_x = fun_ground_flag ? fun_ground_flag->position.x
+                                : (fun_capture_line->start.x + fun_capture_line->end.x) * 0.5;
+                            const double target_y = fun_ground_flag ? fun_ground_flag->position.y
+                                : (fun_capture_line->start.y + fun_capture_line->end.y) * 0.5;
+                            const double dx = target_x - active_state.pos_x;
+                            const double dy = target_y - active_state.pos_y;
+                            const double forward = dx * std::cos(active_state.yaw) + dy * std::sin(active_state.yaw);
+                            const double side = -dx * std::sin(active_state.yaw) + dy * std::cos(active_state.yaw);
+                            const char* direction = std::abs(forward) >= std::abs(side)
+                                ? (forward >= 0 ? "AHEAD" : "BEHIND")
+                                : (side >= 0 ? "LEFT" : "RIGHT");
+                            status += " " + std::to_string(static_cast<int>(std::hypot(dx, dy))) +
+                                      " " + direction;
+                        }
+                        hud_canvas.text(*frontend_pause_font, status, 6, 462, 0xffffU);
+                        std::copy(hud_canvas.pixels().begin(), hud_canvas.pixels().end(),
+                                  full_frame_pixels.begin());
+                    }
+                    upload_height = 480U;
                     upload_pixels = &full_frame_pixels;
                 }
                 const auto background_upload_start = std::chrono::steady_clock::now();
@@ -4473,6 +4593,31 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             auto original_context = make_original_context();
             app::NativeOriginalDriveLoopCallbacks original_callbacks;
+            original_callbacks.on_fun_session = [&](const simulation::FunModeSession& fun) {
+                const char* name = fun.mode() == simulation::FunMode::deathmatch
+                    ? "DEATHMATCH" : fun.mode() == simulation::FunMode::capture_flag
+                    ? "CAPTURE THE FLAG" : "KEEP THE FLAG";
+                fun_hud_text = std::string(name) + "  SCORE " + std::to_string(fun.score(0));
+                if (fun.limit_kind() == simulation::FunLimitKind::minutes) {
+                    const int seconds = std::max(0, fun.remaining_ticks()) / 120;
+                    fun_hud_text += "  TIME " + std::to_string(seconds / 60) + ":" +
+                        (seconds % 60 < 10 ? "0" : "") + std::to_string(seconds % 60);
+                } else {
+                    fun_hud_text += " / " + std::to_string(fun.score_limit());
+                }
+                fun_flag_carried = fun.carrier().has_value();
+                fun_capture_mode = fun.mode() == simulation::FunMode::capture_flag;
+                if (fun.mode() != simulation::FunMode::deathmatch)
+                    fun_hud_text += fun_flag_placement_failed ? "  FLAG UNAVAILABLE"
+                        : fun_flag_carried && fun_capture_mode ? "  RETURN TO START"
+                        : fun_flag_carried ? "  FLAG CARRIED" : "  FIND THE FLAG";
+                else
+                    fun_hud_text += "  COMBAT UNAVAILABLE";
+            };
+            original_callbacks.on_fun_world = [&](const simulation::FunFlagWorld& world) {
+                fun_ground_flag = world.ground_flag();
+                fun_flag_placement_failed = world.placement_failed();
+            };
             original_callbacks.on_reset = [&] {
                 loop_controls.reset();
                 loop_slots = {-1, -1};
@@ -4773,6 +4918,22 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     if (*choice == 1) return app::NativeDrivePauseChoice::cancel_race;
                     return app::NativeDrivePauseChoice::resume;
                 };
+                original_callbacks.on_fun_finish = [&]() {
+                    render_frame(original_rendered_tick, false);
+                    const auto frozen = capture_race_canvas(renderer);
+                    const std::array buttons{render::yes_no_box_yes,
+                                             render::yes_no_box_no};
+                    const auto choice = run_race_dialog(
+                        renderer, buttons, 1, frozen,
+                        [&](render::FrontendCanvas& canvas, int focused, int pressed) {
+                            render::draw_yes_no_box(canvas, frontend_widgets->art(),
+                                *frontend_pause_font, "Session ended! Play again?",
+                                focused, pressed);
+                        }, frontend_widgets->pointer);
+                    return !choice ? app::NativeDriveFinishChoice::window_closed
+                        : *choice == 0 ? app::NativeDriveFinishChoice::race_again
+                                       : app::NativeDriveFinishChoice::leave;
+                };
                 original_callbacks.on_finish = [&](std::int32_t total_ticks) {
                     // Compose under the dialog first: the original's HUD still
                     // shows the previous record there.
@@ -4818,6 +4979,32 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 };
             }
             app::NativeOriginalDriveLoopOptions drive_options;
+            if (options.sandbox_course && frontend_record != nullptr) {
+                drive_options.fun_session = frontend_record->fun_session;
+                if (drive_options.fun_session &&
+                    drive_options.fun_session->mode != simulation::FunMode::deathmatch) {
+                    std::optional<simulation::FunCaptureLine> line;
+                    for (std::size_t i = 0; i < course.payload.checkpoint_segment_count; ++i) {
+                        const auto segment = course.payload.checkpoint_segment(i);
+                        if (segment && segment->kind == 2U) {
+                            line = simulation::FunCaptureLine{
+                                {segment->p0.x, segment->p0.y},
+                                {segment->p1.x, segment->p1.y}};
+                            break;
+                        }
+                    }
+                    fun_capture_line = line;
+                    drive_options.fun_capture_line = line;
+                    auto candidates = simulation::build_fun_objective_candidates(collision_world);
+                    std::cout << "fun_flag_world=candidates=" << candidates.size()
+                              << " capture_line=" << (line ? 1 : 0)
+                              << " sprite=" << (flag_sprite_bank ? 1 : 0)
+                              << " seed=1 approximation=collector_order_and_rng" << std::endl;
+                    drive_options.fun_world.emplace(std::move(candidates), line, 1U);
+                    drive_options.fun_probe_half_extent =
+                        simulation::original_model_start_half_extent(vehicle.payload);
+                }
+            }
             if (frontend_record != nullptr)
                 drive_options.drive_scancodes = frontend_record->drive_scancodes;
             drive_options.record_trace_path =

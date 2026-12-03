@@ -49,7 +49,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [RACE-PATH-MAP.md](RACE-PATH-MAP.md) | End-to-end single-player race path: original routines, native entry points, call order, evidence, open branches and deviations. |
 | [MCR-10-HISTORY.md](MCR-10-HISTORY.md) | Reconstructed MCR-10 history from the merged MCR-09 baseline to code head `18486d2`: phase chronology, corrections, preserved visual evidence and current limits. |
 | [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
-| [COMPARISON.md](COMPARISON.md#mcr-09-drivable-a1-simulation) | Current A1 driving and scene comparison boundary; includes earlier vehicle and course baselines. |
+| [COMPARISON.md](COMPARISON.md#mcr-12-offline-fun-modes) | Current Fun-mode verification boundary plus earlier vehicle and course comparisons. |
 
 ## Architecture and development
 
@@ -120,6 +120,8 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Multiplayer entry, split screen, Versus and Fun-mode routes, edge table and unreached network dialogs. |
 | [analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) | When the original writes, offers, loads and erases a saved championship, its layout and the native boundary. |
 | [analysis/evidence/FRONTEND-LOCAL-EDGES.md](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Observed local-play edges: drivers, first-car money box, garage Sell mode, course selectors, setup preselection and remaining native differences. |
+| [analysis/evidence/FUN-TRACK-WORLD-MAPPING.md](../analysis/evidence/FUN-TRACK-WORLD-MAPPING.md) | Fun track world-resource mapping and spawn evidence. |
+| [analysis/evidence/FUN-MODE-RULE-STATIC.md](../analysis/evidence/FUN-MODE-RULE-STATIC.md) | Fun mode scoring, flag interactions and rule evidence. |
 | [analysis/evidence/FRONTEND-LOCAL-PLAYERS.md](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Local players 1 to 4: combos, refusals, stored slots, emblem collision, turns and the course selector after the last Start. |
 | [analysis/evidence/FRONTEND-GARAGE-ROUTES.md](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Garage items, prices, slots and sale rules for all eight cars, selector previews, game-menu routes and exit-box outcomes. |
 | [analysis/evidence/FRONTEND-ANIMATION.md](../analysis/evidence/FRONTEND-ANIMATION.md) | Garage item and pointer animation rules, Options panel slide-in frames and sequence comparisons. |

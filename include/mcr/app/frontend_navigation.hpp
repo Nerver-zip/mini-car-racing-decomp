@@ -324,6 +324,7 @@ enum class FrontendEffect : std::uint8_t {
     none,
     quit_application,
     launch_time_trial,
+    launch_fun_sandbox,
     resume_time_trial,
     restart_time_trial,
     abandon_time_trial,
@@ -605,6 +606,15 @@ void begin_first_run(FrontendNavigationState& state);
 // Tracks of the Fun-mode selector, the same for all three Fun games (table VA
 // 0x46cf78 is indexed by the track only).
 inline constexpr std::uint8_t frontend_fun_track_count = 11U;
+// Pinned executable special-table records, first dword: the world ID,
+// distinct from the preview resource. See FUN-TRACK-WORLD-MAPPING.md.
+[[nodiscard]] constexpr std::optional<std::size_t>
+frontend_fun_world_resource(std::size_t track) noexcept {
+    constexpr std::array<std::size_t, 11U> worlds{
+        41U, 42U, 43U, 44U, 45U, 46U, 47U, 48U, 49U, 50U, 51U};
+    if (track >= worlds.size()) return std::nullopt;
+    return worlds[track];
+}
 
 // The course selector shows "Fun tracks" (modes 7..9, RVA 0x4d4e..0x4e24).
 [[nodiscard]] constexpr bool frontend_fun_course_selector(

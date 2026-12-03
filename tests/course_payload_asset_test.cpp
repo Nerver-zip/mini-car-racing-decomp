@@ -28,12 +28,12 @@ namespace {
 
 constexpr int skip_code = 77;
 constexpr std::uint64_t expected_archive_size = 475'009'693U;
-constexpr std::array<std::size_t, 50> candidate_ids{
+constexpr std::array<std::size_t, 51> candidate_ids{
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
     10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
     20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
     30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
-    41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
+    41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51,
 };
 
 int fail(const char* message) {
@@ -606,6 +606,40 @@ int main(int argc, char** argv) {
             }
         }
 
+        if (resource_id >= 41U && resource_id <= 51U) {
+            // Diagnostic driving probe only. Slot 0 for the first Fun player
+            // is inferred from initialization, not confirmed at runtime.
+            const auto slot = course->start_slot(0U);
+            if (!slot || !std::isfinite(slot->position.x) ||
+                !std::isfinite(slot->position.y) ||
+                !std::isfinite(slot->position.z) || !std::isfinite(slot->yaw)) {
+                return fail("candidate sandbox slot 0 is missing or non-finite");
+            }
+            const auto& model = model_views[
+                2U * mcr::formats::asphalt_duell_vehicle_variant_count + 8U];
+            const auto world =
+                mcr::simulation::CourseCollisionWorld::from_course_payload(*course);
+            auto state = mcr::simulation::make_original_vehicle_start_state(*slot, model);
+            const auto initial = state;
+            const auto params =
+                mcr::simulation::OriginalVehicleParameters::from_model_index(2U);
+            state.max_health = state.current_health = params.max_health;
+            for (int tick = 0; tick < 120; ++tick) {
+                if (!mcr::simulation::step_original_vehicle(
+                        state, {0.0F, 1.0F, 0U}, params, world, nullptr, nullptr, true)) {
+                    return fail("candidate sandbox simulation rejected a step");
+                }
+            }
+            const auto distance = std::hypot(state.pos_x - initial.pos_x,
+                                             state.pos_y - initial.pos_y);
+            if (!std::isfinite(distance) || !std::isfinite(state.pos_z) ||
+                distance < 0.01) {
+                std::cerr << "sandbox resource=" << resource_id
+                          << " distance=" << distance << '\n';
+                return fail("candidate sandbox vehicle did not move with finite pose");
+            }
+        }
+
         std::size_t resource_rows{};
         std::size_t resource_patterns{};
         for (std::size_t row_index = 0;
@@ -677,7 +711,7 @@ int main(int argc, char** argv) {
         return fail("not every original seed capture reference was checked");
     }
     std::cout << "TOTAL pass=" << candidate_ids.size()
-              << " expected=50 candidate_table_entries=50 excluded_resource=40"
+              << " expected=51 legacy_candidate_table_entries=50 extra_resource=51 excluded_resource=40"
               << " tile_map_rows=" << populated_rows
               << " tile_map_cells=" << mapped_cells
               << " nonnull_tile_patterns=" << pattern_references

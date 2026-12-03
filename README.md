@@ -26,10 +26,10 @@ its executable, textures, sounds, or other proprietary assets.
 | `datfile.dat` content | 425-entry reader; bounded decoders include all 104 known vehicle resources |
 | MCR-05 native vehicle viewer | Complete; SDL3/OpenGL viewer renders the 104-resource catalog |
 | MCR-06 vehicle appearance reconstruction | Complete; indexed body textures, supported wheel assembly, and reproducible 104-resource pipeline; full original-image comparison remains open |
-| MCR-07 course environment reconstruction | In progress; partial course-0 tile background is connected to the native viewer; full race scene, selectable-track inventory, and per-track comparisons remain open |
-| Frontend route model | English native frontend, intro, mapped menus and same-process Time Trial entry/cancel/re-entry are implemented; profile persistence and Championship race execution remain open |
-| Native game window/input/audio | SDL3 frontend plays the English intro and menu SFX; a native Time Trial race window is integrated in the same process |
-| Gameplay-compatible vertical slice | Not started |
+| MCR-07 course environment reconstruction | Native runtime loads all 11 Fun worlds (DAT 41–51); broad original/native scene parity remains open |
+| Frontend route model | English intro/frontend includes same-process Time Trial and local offline Deathmatch, Capture the Flag, and Keep the Flag; profile persistence and Championship gameplay remain open |
+| Native game window/input/audio | SDL3 frontend and race window stay in one process; race and menu audio are integrated, with output parity still open |
+| Gameplay-compatible vertical slice | Partial: all 33 Fun mode/world choices launch natively; solo limitations and original rule comparisons are documented |
 | Full campaign and mod tooling | Not started |
 
 ## Quick start (Linux)
@@ -47,12 +47,18 @@ ctest --preset dev
 ./build/dev/mcr_vehicle_viewer --dat extracted/asphalt-duell/datfile.dat
 ```
 
-`mini-car-racing` starts the English intro and native frontend, then supports
-the mapped menus and an in-process Time Trial route using the ignored local
-DAT and system font. It is not a complete recreation of Asphalt Duell; the
-Championship race backend and original/native pixel and audio parity remain
-open. The vehicle catalog viewer is a separate diagnostic application. See
-the [project handoff](docs/HANDOFF.md), [frontend route map](docs/FRONTEND-STATE-GRAPH.md),
+mini-car-racing starts the English intro and native frontend, then supports
+the mapped menus, an in-process Time Trial route, and offline single-human
+Deathmatch, Capture the Flag, and Keep the Flag sessions using the ignored
+local DAT and system font. All 11 Fun worlds are available through the local
+Fun menu. Deathmatch has no opponents or combat, so normal combat score is not
+awarded; flag objectives can be exercised locally. This remains a partial
+reconstruction: Championship gameplay, original Fun rule comparison, and broad
+audiovisual parity remain open. The vehicle catalog viewer is a separate
+diagnostic application. See the [project handoff](docs/HANDOFF.md),
+[Fun rule evidence](analysis/evidence/FUN-MODE-RULE-STATIC.md),
+[track mapping](analysis/evidence/FUN-TRACK-WORLD-MAPPING.md),
+[frontend route map](docs/FRONTEND-STATE-GRAPH.md),
 and [MCR-05 viewer guide](docs/MCR-05-NATIVE-VEHICLE-VIEWER.md).
 
 To test the graphics-free build independently:
@@ -99,14 +105,15 @@ displayed vehicle rows and match each sampled row's indexed material buffers
 to variant 8. Started-race samples also bind all eight rows to their DAT
 geometry and compare covered mode-1 pixels with near-time original captures.
 These results do not establish full viewer-to-original image parity or a
-playable port. Start with
+complete playable port. The offline Fun sessions are a scoped single-player
+milestone, not full original gameplay parity. Start with
 the [artifact inventory](analysis/evidence/ASPHALT-DUELL-ARTIFACTS.md),
 [reader evidence](analysis/evidence/DATFILE-READER.md),
 [format specification](formats/DATFILE.md), and
 [platform map](analysis/evidence/STARTUP-AND-PLATFORM.md). The original
 executable has only been run through the isolated Wine workflow; the native
-frontend and Time Trial slice are not evidence of full original gameplay
-compatibility.
+frontend, Time Trial route, and offline Fun sessions do not establish full
+original gameplay compatibility.
 
 Analysis JSON reports contain derived metadata such as filenames, hashes,
 resource extents, and bounded sample statistics; they do not contain the

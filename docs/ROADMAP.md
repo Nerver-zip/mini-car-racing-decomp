@@ -591,6 +591,27 @@ future priorities, not blockers. See
 [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) and
 [RACE-PATH-MAP.md](RACE-PATH-MAP.md).
 
+## MCR-12 — Offline Fun modes (implementation in Draft PR)
+
+- [x] Map all eleven Fun selector entries to canonical DAT worlds 41–51.
+- [x] Launch Deathmatch, Capture the Flag, and Keep the Flag from the local
+      frontend without a network service; enter and return in the same process.
+- [x] Add portable score, timer, countdown, candidate, contact, crossing, and
+      respawn state with focused tests.
+- [x] Verify all 33 mode/world launches with one human, resource/mode checks,
+      movement, and same-process return; exercise flag capture and Keep scoring
+      through opt-in real-contact QA fixtures.
+- [ ] Compare one original Fun runtime's live objective and score transitions
+      against the native session. Static rule evidence is recorded; no dynamic
+      original Fun trace is available yet.
+- [ ] Verify timer outcome classification, tie handling, and original flag
+      placement across representative worlds.
+
+**Exit boundary:** all native launch and interaction paths are testable, but
+the original-runtime rule comparison and outcome classification remain open.
+The code and evidence must remain explicitly partial until those checks have
+captured original outputs.
+
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Reconstruct the canonical intro and complete frontend, then connect it

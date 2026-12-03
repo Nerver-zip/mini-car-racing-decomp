@@ -1501,15 +1501,17 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
                            const std::filesystem::path& system_font8_path,
                            std::size_t course, std::size_t vehicle,
                            std::size_t paint, unsigned master_volume,
-                           std::size_t car_graphics,
+                           std::size_t car_graphics, bool fun_sandbox,
                            FrontendRaceRecord& record, SDL_Window* window) {
     std::vector<std::string> arguments{
         "mini-car-racing", "--dat", dat_path.string(), "--font8",
-        system_font8_path.string(), "--drive", "--time-trial",
-        "--frontend-session", "--size", "640", "480", "--course",
+        system_font8_path.string(), "--drive",
+        "--frontend-session", "--size", "640", "480",
+        fun_sandbox ? "--sandbox-course" : "--course",
         std::to_string(course), "--model", std::to_string(vehicle),
         "--variant", std::to_string(paint), "--master-volume", std::to_string(master_volume),
         "--car-graphics", std::to_string(car_graphics)};
+    if (!fun_sandbox) arguments.push_back("--time-trial");
     std::vector<char*> argv;
     argv.reserve(arguments.size());
     for (auto& argument : arguments) argv.push_back(argument.data());
@@ -1805,7 +1807,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                                    *control.selection_action);
             } else {
                 transition = apply_frontend_action(state, control.action);
-                launch_race = transition.effect == FrontendEffect::launch_time_trial;
+                launch_race = transition.effect == FrontendEffect::launch_time_trial ||
+                              transition.effect == FrontendEffect::launch_fun_sandbox;
                 quit_process = transition.effect == FrontendEffect::quit_application;
             }
             // After a purchase the menu opens with its default focus.
@@ -2677,21 +2680,36 @@ int run_native_frontend(const std::filesystem::path& dat_path,
 
         if (quit_process || !running) break;
         if (launch_race) {
-            const std::size_t course = state.selected_course;
+            const bool fun_sandbox = frontend_fun_course_selector(state);
+            const std::size_t course = fun_sandbox
+                ? *frontend_fun_world_resource(state.selected_fun_track)
+                : state.selected_course;
             FrontendRaceRecord record;
+            if (fun_sandbox) {
+                record.fun_session = simulation::FunModeSessionConfig{
+                    static_cast<simulation::FunMode>(state.fun_game),
+                    state.fun_time_limit ? simulation::FunLimitKind::minutes
+                                         : simulation::FunLimitKind::score,
+                    state.fun_limit, 1U};
+            }
             // Frontend binding order is up, left, right, down.
             const auto& keys =
                 state.driver_binding_sets.at(state.selected_driver_slot);
             record.drive_scancodes = {keys[0], keys[3], keys[1], keys[2]};
-            if (state.course_record_ticks.at(course) > 0) {
+            if (!fun_sandbox && state.course_record_ticks.at(course) > 0) {
                 record.best_ticks = state.course_record_ticks.at(course);
+            }
+            if (fun_sandbox) {
+                (void)SDL_SetWindowTitle(window,
+                    "Asphalt Duell - Fun practice (partial rules)");
             }
             const int race_exit = run_race(
                 dat_path, system_font8_path, course, state.selected_vehicle,
                 state.player_emblems[0],
                 frontend_volume_master(state.sound_volume),
-                static_cast<std::size_t>(state.car_graphics_quality), record, window);
-            if (record.improved && record.best_ticks) {
+                static_cast<std::size_t>(state.car_graphics_quality), fun_sandbox, record, window);
+            if (fun_sandbox) (void)SDL_SetWindowTitle(window, "Asphalt Duell");
+            if (!fun_sandbox && record.improved && record.best_ticks) {
                 state.course_record_ticks.at(course) = *record.best_ticks;
                 state.course_record_drivers.at(course) =
                     state.driver_names.at(state.selected_driver_slot);
