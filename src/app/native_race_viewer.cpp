@@ -4715,8 +4715,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_hud_remaining_centis = fun.limit_kind() == simulation::FunLimitKind::minutes
                     ? std::optional<int>{std::max(0, fun.remaining_ticks()) * 100 / 120}
                     : std::nullopt;
-                if (frontend_record != nullptr && fun.ready_for_results())
+                if (frontend_record != nullptr && fun.ready_for_results()) {
                     frontend_record->fun_final_score = fun.score(0);
+                    frontend_record->fun_final_self_destructions = fun.combat_result(0, 0);
+                }
                 const char* name = fun.mode() == simulation::FunMode::deathmatch
                     ? "DEATHMATCH" : fun.mode() == simulation::FunMode::capture_flag
                     ? "CAPTURE THE FLAG" : "KEEP THE FLAG";
@@ -5055,25 +5057,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     return app::NativeDrivePauseChoice::resume;
                 };
                 original_callbacks.on_fun_finish = [&]() {
-                    // The captured solo Capture the Flag route opens results
-                    // in the frontend instead of a race-again dialog.
-                    if (frontend_record && frontend_record->fun_session &&
-                        frontend_record->fun_session->mode == simulation::FunMode::capture_flag)
-                        return app::NativeDriveFinishChoice::leave;
-                    render_frame(original_rendered_tick, false);
-                    const auto frozen = capture_race_canvas(renderer);
-                    const std::array buttons{render::yes_no_box_yes,
-                                             render::yes_no_box_no};
-                    const auto choice = run_race_dialog(
-                        renderer, buttons, 1, frozen,
-                        [&](render::FrontendCanvas& canvas, int focused, int pressed) {
-                            render::draw_yes_no_box(canvas, frontend_widgets->art(),
-                                *frontend_pause_font, "Session ended! Play again?",
-                                focused, pressed);
-                        }, frontend_widgets->pointer);
-                    return !choice ? app::NativeDriveFinishChoice::window_closed
-                        : *choice == 0 ? app::NativeDriveFinishChoice::race_again
-                                       : app::NativeDriveFinishChoice::leave;
+                    // Original Fun modes continue through frontend results.
+                    return app::NativeDriveFinishChoice::leave;
                 };
                 original_callbacks.on_finish = [&](std::int32_t total_ticks) {
                     // Compose under the dialog first: the original's HUD still

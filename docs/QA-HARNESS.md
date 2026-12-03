@@ -384,3 +384,22 @@ For UI-route experiments `FUN_PREPARE_LIMIT_PICKUP=2` instead directly sets
 the score to the configured limit at tick 499. It leaves the finish and UI
 logic to the original game, but is not evidence of a capture or of naturally
 achieving that score.
+
+The same `--finish-fixture --objective-fixture --track-count 1` scenario
+accepts `--mode keep` and checks the prepared Keep scoring and result route.
+
+`FUN_PREPARE_SELF_DESTRUCTION=1` is a research-only Deathmatch probe. At
+tick 400 it sets the solo car health to -1 and source to itself, leaving the
+original coordinator to process destruction. The post-update
+`fun_self_matrix.bin` rows contain tick, health, source, self matrix entry,
+lap fields, finish-lock byte, active byte and score. This directly prepares a
+destruction and attribution; it is not evidence of a naturally delivered hit.
+
+`--mode deathmatch --finish-fixture --track-count 1` runs a bounded native
+one-minute solo match and verifies the results, rating and course-selector
+sequence without creating an opponent. This is a native integration test;
+the reference result and self-destruction runs use prepared original state.
+
+When `--capture-output` is combined with `--finish-fixture`, the smoke test
+uses ImageMagick `import` on its private Xvfb display to save the results
+and rating screens. The ordinary finish checks do not require `import`.

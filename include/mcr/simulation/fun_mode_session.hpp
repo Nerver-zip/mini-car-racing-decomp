@@ -30,6 +30,9 @@ public:
     void tick();
 
     void credited_elimination(std::size_t attacker, std::size_t victim);
+    // An already-validated original destruction updates the matrix, including self.
+    void record_combat_result(std::size_t attacker, std::size_t victim);
+    [[nodiscard]] int combat_result(std::size_t attacker, std::size_t victim) const;
     void flagged_destruction_penalty(std::size_t participant);
     void flag_acquired(std::size_t participant);
     void flag_captured(std::size_t participant);
@@ -59,6 +62,7 @@ private:
     FunModeScore score_;
     FunModeLimit limit_;
     std::vector<int> score_scratch_;
+    std::vector<int> combat_matrix_;
     std::uint64_t ticks_{};
     std::uint32_t finish_runout_remaining_{};
     int countdown_stage_{};

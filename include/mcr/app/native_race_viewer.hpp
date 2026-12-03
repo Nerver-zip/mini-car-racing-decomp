@@ -24,6 +24,7 @@ struct FrontendRaceRecord {
     // Present only for an offline Fun practice session.
     std::optional<simulation::FunModeSessionConfig> fun_session;
     std::optional<int> fun_final_score;
+    std::optional<int> fun_final_self_destructions;
     // Equipment selected for this attempt, retained for Fun runtime setup.
     std::optional<VehicleLoadout> fun_loadout;
     std::optional<simulation::FunRefillState> fun_equipment;

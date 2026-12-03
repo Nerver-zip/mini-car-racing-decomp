@@ -851,3 +851,61 @@ click led to `Overall Rating`, captured at 205 seconds. The 215-second click
 on that screen led to the Fun course selector at 230 seconds. These are UI
 flow observations from a deliberately prepared score, not ten natural
 captures. Native solo CTF now follows this observed three-screen return.
+
+In isolated solo Keep the Flag run `20261203T154140Z-1647850`, a synthetic
+profile and the research shim set the score directly to the configured limit
+100 before an original update. The original finish timer ran; captures at
+175, 205 and 230 seconds showed `Race results` with Alpha/100, then `Overall
+Rating` with Alpha/100, then the Fun course selector after the two scheduled
+`Ok` clicks. The score was prepared; this does not demonstrate natural Keep
+scoring. The same native flag-mode result path now serves solo Keep and CTF.
+
+Static follow-up on the original destruction path: after the event-1 score
+call for a non-self source, `0x4205dc..0x4205ef` increments a dword at the
+attributed car base plus `0xb38 + 4 * victim_index`; this increment is also
+reached when source equals victim. It is guarded by the preceding nonnegative
+source check, `car+0xac4 < car+0xac8`, and zero byte at `car+0xad3`
+(`0x4205a2..0x4205ba`). The calculation and guards are directly visible in
+the canonical instructions, but the connection to each results-table cell
+and the behavior of self-destruction have not yet been traced at runtime.
+Do not derive the table from Fun score or assume every death increments it.
+
+Isolated solo Deathmatch run `20261203T172954Z-1811809` set the source score
+directly to its limit 10 before the original coordinator update, without a
+prepared flag position or a combat event. The 175-second `Race results`
+capture showed Alpha, a self matrix cell of 0 and Total 0. The first `Ok`
+led to `Overall Rating`, showing Alpha with 10, and the second returned to
+the Fun course selector. Thus this run distinguishes the results matrix
+from the overall rating score; it does not establish natural scoring or how
+self-destruction changes the matrix.
+
+In isolated solo Deathmatch run `20261203T173535Z-1820515`,
+`FUN_PREPARE_SELF_DESTRUCTION=1` set the car health to -1 and attribution to
+itself before tick 400. The original coordinator changed the raw self matrix
+entry from 0 to 1 while score remained 0; the post-update row had lap fields
+-1 and 0, finish-lock 0 and active 0. A separate score preparation set score
+to 10 at tick 499 so the UI could be observed. The result capture at 155
+seconds displayed the diagonal cell as -1 and Total as -1. These observations
+confirm presentation and the original destruction handler for that prepared
+state, not a naturally delivered self-hit or all destruction guards.
+
+Native sessions now retain a separate attacker/victim destruction matrix;
+validated non-self events also update Deathmatch score, while self events
+record only the diagonal. The ordinary single-player loop accepts a self-hit
+source after green and before finish lock, corresponding to the observed
+prepared case. Its original lap-field eligibility is not yet modeled, so
+behavior after other lap or destruction states remains an open comparison.
+Solo Deathmatch results display the negated self cell and its total; overall
+rating shows the actual Fun score. Two-participant verification remains a
+bounded simulation fixture, not ordinary local multiplayer gameplay.
+
+Static RNG seed follow-up: in the pinned executable, `0x41917c` calls IAT
+`0x45c088`, identified by the PE import table as `KERNEL32.GetTickCount`, and
+pushes its return value. When frontend byte `+0x3024` is zero the branch at
+`0x41918b` reaches `0x44ebf0` at `0x4191a7`; that routine resets the RNG
+call counter and advances the supplied seed once into global `0x46f1ec`.
+The alternate branch routes through `0x433c50`. Both flag selection
+(`0x42308d`) and refill placement call the shared generator `0x44ec20`. This
+is static evidence for one conditional seed path and shared state, not a
+trace that the current offline route takes it or a complete ordering of
+intervening random draws. The native separate fixed seeds remain a deviation.

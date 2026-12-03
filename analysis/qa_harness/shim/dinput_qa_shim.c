@@ -445,6 +445,7 @@ static uint32_t g_fun_prepare_pickup = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_limit_pickup = 0U;
+static uint32_t g_fun_prepare_self_destruction = 0U;
 static uint32_t g_fun_shield_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
 static uint32_t g_fun_finish_trace = 0U;
@@ -728,6 +729,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_scene_dump = parse_u32(val, 0);
     } else if (c_streq(key, "SMOKE_DUMP")) {
         g_smoke_dump = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_SELF_DESTRUCTION")) {
+        g_fun_prepare_self_destruction = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_LIMIT_PICKUP")) {
         g_fun_prepare_limit_pickup = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PROJECTILE_HIT")) {
@@ -1885,6 +1888,17 @@ static char __fastcall hook_loop_step(void* coord) {
     int frozen = is_countdown_frozen(cptr);
     uint8_t active_mask = frozen ? 0U : current_active_mask();
 
+    /* Prepare a self-attributed destroyed car; the original coordinator
+     * decides whether to update score and the results matrix. */
+    if (g_fun_prepare_self_destruction == 1U && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 400U && rd_u32(cptr, 0x4143cU) == 0U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + OFF_CAR_HEALTH) = -1;
+        *(int32_t*)(car + 0xa0cU) = 0;
+        g_fun_prepare_self_destruction = 2U;
+        write_log_line("INFO FUN_PREPARE_SELF_DESTRUCTION prepared health and source");
+    }
+
     /* Research-only: prepare a near-limit score (mode 1), or the limit
      * itself for frontend-route observation (mode 2). Finish state is not set. */
     if (g_fun_prepare_limit_pickup && g_fun_prepare_pickup && g_fun_trace && g_in_race && coord &&
@@ -1989,6 +2003,22 @@ static char __fastcall hook_loop_step(void* coord) {
     }
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
     char ok = real_fn(coord);
+
+    if (g_fun_prepare_self_destruction == 2U && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) <= 800U) {
+        static HANDLE self_file = INVALID_HANDLE_VALUE;
+        if (self_file == INVALID_HANDLE_VALUE)
+            self_file = CreateFileA(QA_IO_DIR "\\fun_self_matrix.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (self_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, OFF_CAR_HEALTH),
+                rd_u32(car, 0xa0cU), rd_u32(car, 0xb38U), rd_u32(car, 0xac4U),
+                rd_u32(car, 0xac8U), car[0xad3U], car[0x795U], rd_u32(car, 0xaf4U)};
+            DWORD written = 0;
+            WriteFile(self_file, row, sizeof(row), &written, 0);
+        }
+    }
 
     if (g_fun_finish_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) >= 499U && rd_u32(cptr, OFF_COORD_TICK) <= 1500U) {

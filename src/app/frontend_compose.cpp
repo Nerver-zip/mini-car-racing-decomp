@@ -829,7 +829,22 @@ void compose_race_results(Canvas& canvas, const FrontendComposeAssets& assets,
     if (state.post_race.rows.empty()) return;
     canvas.label(font, std::to_string(state.post_race.race) + ". race",
                  {272, 94, 96, 23});
-    if (state.post_race.fun_capture_result) {
+    if (state.post_race.fun_result && state.post_race.fun_deathmatch_result) {
+        for (const Rect plate : {Rect{27, 148, 35, 12}, Rect{83, 148, 73, 12},
+                                 Rect{163, 148, 50, 12}, Rect{548, 148, 65, 12}})
+            canvas.plate(plate);
+        canvas.label(small(assets), "Rank", {27, 148, 35, 12});
+        canvas.label(small(assets), "Player", {83, 148, 73, 12});
+        canvas.label(small(assets), "1.", {163, 148, 50, 12});
+        canvas.label(small(assets), "Total", {548, 148, 65, 12});
+        const auto& row = state.post_race.rows.front();
+        canvas.label(small(assets), "1.", {27, 178, 35, 12});
+        canvas.label(small(assets), row.name, {83, 178, 73, 12});
+        canvas.label(small(assets), std::to_string(row.kills), {163, 178, 50, 12});
+        canvas.label(small(assets), std::to_string(row.total), {548, 178, 65, 12});
+        return;
+    }
+    if (state.post_race.fun_result) {
         for (const Rect plate : {Rect{213, 148, 50, 12},
                                  Rect{263, 148, 140, 12},
                                  Rect{403, 148, 60, 12}}) canvas.plate(plate);
@@ -889,9 +904,9 @@ void compose_overall_rating(Canvas& canvas,
     if (state.post_race.rows.empty()) return;
     canvas.label(font,
                  "Ranking after " + std::to_string(state.post_race.race) +
-                     (state.post_race.fun_capture_result ? " races" : " of 10 races"),
+                     (state.post_race.fun_result ? " races" : " of 10 races"),
                  {174, 80, 291, 23});
-    if (!state.post_race.fun_capture_result)
+    if (!state.post_race.fun_result)
         canvas.label(font, "League: " + league_name(state), {174, 108, 291, 23});
     for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 8U; ++i) {
         const auto& row = state.post_race.rows[i];

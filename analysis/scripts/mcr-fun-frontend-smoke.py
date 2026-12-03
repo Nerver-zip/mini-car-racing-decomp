@@ -117,12 +117,25 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     raise RuntimeError(f"{name} track {track}: race frames did not change")
                 if finish_fixture:
                     scenario.wait_state(state_log, {"expect": "race_results"}, count, process, timeout=timeout)
+                    if capture_output is not None:
+                        capture_output.mkdir(parents=True, exist_ok=True)
+                        time.sleep(0.25)  # let the private display present the new screen
+                        subprocess.run(["import", "-window", "root",
+                                        str(capture_output / f"{name}-results.png")], env=env, check=True)
                     checkpoint("click", "overall_rating", x=319, y=386)
+                    if capture_output is not None:
+                        time.sleep(0.25)
+                        subprocess.run(["import", "-window", "root",
+                                        str(capture_output / f"{name}-rating.png")], env=env, check=True)
                     checkpoint("click", "course_selector", x=319, y=386, course=track)
                     output = process_log.read_text(errors="replace")
-                    if not re.search(r"fun_qa_objective tick=\d+ carrier=0 score=1", output):
-                        raise RuntimeError("capture did not produce the finish score")
-                    print("PASS: capture limit -> race results -> overall rating -> course selector", flush=True)
+                    if name != "deathmatch":
+                        carrier = 0 if name == "capture" else 1
+                        if not re.search(rf"fun_qa_objective tick=\d+ carrier={carrier} score=1", output):
+                            raise RuntimeError(f"{name} did not produce the finish score")
+                    elif "fun_qa_result score=0 self_destructions=0" not in output:
+                        raise RuntimeError("solo Deathmatch result did not preserve its actual values")
+                    print("PASS: limit -> race results -> overall rating -> course selector", flush=True)
                     return 0
                 smoke.key("Escape", 320, 240, env)
                 box_count += 1
@@ -227,7 +240,7 @@ def main():
     parser.add_argument("--laser-fixture", action="store_true",
                         help="buy a Laser and exercise scripted front-slot firing")
     parser.add_argument("--finish-fixture", action="store_true",
-                        help="exercise the prepared solo Capture the Flag finish and result screens")
+                        help="exercise a bounded solo finish and result screens")
     parser.add_argument("--objective-fixture", action="store_true",
                         help="exercise real flag contact, capture crossing, and Keep scoring")
     parser.add_argument("--capture-output", type=Path,
@@ -250,8 +263,9 @@ def main():
     if digest != "0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4":
         raise RuntimeError("DAT SHA-256 is not the canonical reference")
     if args.finish_fixture:
-        if args.mode != "capture" or not args.objective_fixture or args.track_count != 1:
-            raise RuntimeError("--finish-fixture requires --mode capture --objective-fixture --track-count 1")
+        if args.track_count != 1 or args.mode == "all" or (
+                args.mode != "deathmatch" and not args.objective_fixture):
+            raise RuntimeError("--finish-fixture needs one mode and track; flag modes need --objective-fixture")
     modes = (("deathmatch", 96), ("capture", 126), ("keep", 156))
     with tempfile.TemporaryDirectory(prefix="mcr-fun-smoke-") as temp:
         for name, y in modes:

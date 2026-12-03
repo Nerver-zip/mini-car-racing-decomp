@@ -1603,7 +1603,7 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::overall_rating:
         if (action == FrontendAction::overall_rating_ok) {
-            if (state.post_race.fun_capture_result) {
+            if (state.post_race.fun_result) {
                 state.post_race = {};
                 state.screen = FrontendScreen::course_selector;
                 return result_for(from, state,

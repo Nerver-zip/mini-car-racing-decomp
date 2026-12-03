@@ -801,8 +801,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 const bool was_active = state.car_active;
                 fun_lifecycle->post_step(state);
-                if (was_active && !state.car_active)
-                    fun_combat->destroyed(0U, *fun_session, false); // extra original guards unresolved
+                if (was_active && !state.car_active) {
+                    // The prepared original solo self-destruction had lap fields
+                    // -1/0 and no finish lock; broader lap guards remain open.
+                    const bool self = fun_combat->source(0U) == 0U;
+                    const bool eligible = self && fun_session->green() && !state.finish_lock;
+                    fun_combat->destroyed(0U, *fun_session, eligible);
+                }
                 if (options.fun_world) {
                     const std::array vehicles{simulation::FunFlagVehicle{
                         &state, &context.parameters, options.fun_probe_half_extent}};

@@ -203,11 +203,20 @@ int main() {
     attribution.destroyed(1U, combat_match, false);
     check(combat_match.score(0) == 0, "unverified destruction guards cannot award a point");
     attribution.destroyed(1U, combat_match, true);
-    check(combat_match.score(0) == 1, "eligible attributed destruction awards a point");
+    check(combat_match.score(0) == 1 && combat_match.combat_result(0, 1) == 1,
+          "eligible attributed destruction records the matrix and awards a point");
+    const std::array self_hit{FunFrontProjectileWorld::Hit{0U, 0U, false, true}};
+    attribution.observe(self_hit);
+    attribution.destroyed(0U, combat_match, true);
+    check(combat_match.score(0) == 1 && combat_match.combat_result(0, 0) == 1,
+          "self destruction records the diagonal without scoring");
     attribution.clear(1U);
     attribution.destroyed(1U, combat_match, true);
     check(!attribution.source(1U) && combat_match.score(0) == 1,
           "respawn clears damage attribution");
+    combat_match.reset();
+    check(combat_match.combat_result(0, 0) == 0 && combat_match.combat_result(0, 1) == 0,
+          "reset clears the combat results matrix");
     FunModeSession timed({FunMode::deathmatch, FunLimitKind::minutes, 1, 2});
     for (int i = 0; i < 359; ++i) timed.tick();
     check(!timed.green() && timed.remaining_ticks() == 7200, "countdown excludes time");

@@ -250,6 +250,7 @@ int main(int argc, char** argv) {
                 match.tick();
                 if (tick == 520 && (owner.current_health != 60 || victim.current_health != -10 ||
                     victim.car_active || match.score(0) != 1 || match.score(1) != 0 ||
+                    match.combat_result(0, 1) != 1 ||
                     combat.source(1U) != 0U || lasers.hits().size() != 2U ||
                     !lasers.hits()[1].crossed_death_threshold)) {
                     std::cerr << "FAIL: prepared original duel damage and score" << std::endl;

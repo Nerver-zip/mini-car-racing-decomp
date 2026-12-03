@@ -711,13 +711,13 @@ The static dispatch and resource mapping are documented in
   prepared original duel exercised credited destruction; a bounded native
   participant fixture compares that observed event, but ordinary native play
   has no opponent. Prepared score-limit runs recorded the 600-update finish
-  interval. Solo Capture the Flag original results and overall rating were
-  observed, followed by return to the Fun course selector; a native fixture
-  exercises the same route. See the evidence
+  interval. Solo Capture and Keep original results and overall ratings were
+  observed, followed by return to the Fun course selector; native fixtures
+  exercise both routes. See the evidence
   note for injected state, comparisons and remaining unknowns.
 - **NOT_COMPARED, remaining original rules:** minute-limit outcomes, natural
   pickup and crossing guards, carrier loss, most weapons, and the full result
-  and return flows still need original/native runtime comparisons.
+  and broader result and abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
   payloads and movement, but no matched original run compares every course's

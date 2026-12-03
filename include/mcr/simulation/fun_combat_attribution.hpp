@@ -29,8 +29,8 @@ public:
 
     void destroyed(std::size_t victim, FunModeSession& session, bool eligible) {
         const auto attacker = source_.at(victim);
-        if (eligible && attacker && *attacker != victim)
-            session.credited_elimination(*attacker, victim);
+        if (eligible && attacker)
+            session.record_combat_result(*attacker, victim);
     }
     [[nodiscard]] std::optional<std::size_t> source(std::size_t victim) const {
         return source_.at(victim);

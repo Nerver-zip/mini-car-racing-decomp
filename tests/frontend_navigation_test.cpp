@@ -1049,12 +1049,12 @@ void test_post_race_routes() {
     static_cast<void>(apply_frontend_action(state, A::new_league_ok));
     CHECK(state.screen == S::championship_menu);
     state.screen = S::race_results;
-    state.post_race.fun_capture_result = true;
+    state.post_race.fun_result = true;
     static_cast<void>(apply_frontend_action(state, A::championship_results_ok));
     CHECK(state.screen == S::overall_rating);
     static_cast<void>(apply_frontend_action(state, A::overall_rating_ok));
     CHECK(state.screen == S::course_selector);
-    CHECK(!state.post_race.fun_capture_result);
+    CHECK(!state.post_race.fun_result);
     // A fresh frontend has no report until a race supplies one.
     CHECK(FrontendNavigationState{}.post_race.rows.empty());
 }

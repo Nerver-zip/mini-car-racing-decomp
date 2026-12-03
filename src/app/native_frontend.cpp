@@ -850,8 +850,8 @@ load_main_menu_image(const std::filesystem::path& path) {
 
 // Diagnostic only: MCR_FRONTEND_POST_RACE opens a post-race screen with a
 // table transcribed from an original capture, so its composition can be
-// compared. Championship races remain unavailable; solo Capture the Flag
-// can reach the results and rating screens through its own finish path.
+// compared. Championship races remain unavailable; solo Fun modes reach
+// the results and rating screens through their finish path.
 // "screen=...;race=N;qualifying=N;outcome=...;rows=name,kills,accidents,
 // extras,rank,total,points,emblem|..."
 void apply_post_race_diagnostic(const char* spec,
@@ -2692,10 +2692,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     state.fun_time_limit ? simulation::FunLimitKind::minutes
                                          : simulation::FunLimitKind::score,
                     state.fun_limit, 1U};
-                // Isolated QA fixture: one real capture reaches the limit.
-                if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") &&
-                    record.fun_session->mode == simulation::FunMode::capture_flag)
+                // Isolated QA: shorten flag limits or use a one-minute solo
+                // Deathmatch, where no opponent is silently introduced.
+                if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE")) {
                     record.fun_session->limit = 1;
+                    if (record.fun_session->mode == simulation::FunMode::deathmatch)
+                        record.fun_session->limit_kind = simulation::FunLimitKind::minutes;
+                }
                 record.fun_loadout = state.loadout;
                 record.fun_equipment = fun_front_refill_state(state.loadout);
             }
@@ -2731,10 +2734,18 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     state, FrontendAction::pause_cancel_race);
             } else if (race_exit == native_race_frontend_finished) {
                 if (fun_sandbox && record.fun_session && record.fun_final_score &&
-                    record.fun_session->mode == simulation::FunMode::capture_flag) {
+                    record.fun_final_self_destructions) {
                     state.post_race = {};
-                    state.post_race.fun_capture_result = true;
+                    state.post_race.fun_result = true;
+                    state.post_race.fun_deathmatch_result =
+                        record.fun_session->mode == simulation::FunMode::deathmatch;
                     PostRaceRow row;
+                    row.kills = -*record.fun_final_self_destructions;
+                    row.total = row.kills;
+                    if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE"))
+                        std::cout << "fun_qa_result score=" << *record.fun_final_score
+                                  << " self_destructions=" << *record.fun_final_self_destructions
+                                  << std::endl;
                     row.name = state.driver_names.at(state.selected_driver_slot);
                     row.points = *record.fun_final_score;
                     row.emblem = state.player_emblems[0];

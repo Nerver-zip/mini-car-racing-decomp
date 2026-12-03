@@ -1,14 +1,19 @@
 #include "mcr/simulation/fun_mode_session.hpp"
 
+#include <algorithm>
+#include <stdexcept>
+
 namespace mcr::simulation {
 
 FunModeSession::FunModeSession(FunModeSessionConfig config)
     : config_(config), score_(config.mode, config.participants),
       limit_({config.mode, config.limit_kind, config.limit}),
-      score_scratch_(config.participants) {}
+      score_scratch_(config.participants),
+      combat_matrix_(config.participants * config.participants) {}
 
 void FunModeSession::reset() {
     score_.reset();
+    std::fill(combat_matrix_.begin(), combat_matrix_.end(), 0);
     limit_.reset();
     ticks_ = 0;
     finish_runout_remaining_ = 0U;
@@ -37,6 +42,18 @@ void FunModeSession::tick() {
 
 void FunModeSession::credited_elimination(std::size_t attacker, std::size_t victim) {
     if (!finished()) score_.credited_elimination(attacker, victim);
+}
+void FunModeSession::record_combat_result(std::size_t attacker, std::size_t victim) {
+    if (finished()) return;
+    if (attacker >= config_.participants || victim >= config_.participants)
+        throw std::out_of_range("Fun combat participant");
+    ++combat_matrix_.at(attacker * config_.participants + victim);
+    if (attacker != victim) score_.credited_elimination(attacker, victim);
+}
+int FunModeSession::combat_result(std::size_t attacker, std::size_t victim) const {
+    if (attacker >= config_.participants || victim >= config_.participants)
+        throw std::out_of_range("Fun combat participant");
+    return combat_matrix_.at(attacker * config_.participants + victim);
 }
 void FunModeSession::flagged_destruction_penalty(std::size_t participant) {
     if (!finished()) score_.flagged_destruction_penalty(participant);
