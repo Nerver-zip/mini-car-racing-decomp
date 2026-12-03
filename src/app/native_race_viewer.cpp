@@ -2182,8 +2182,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 10U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U};
-    std::array<std::optional<audio::AudioClip>, 10U> sound_clips;
+    constexpr std::array<std::size_t, 12U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U};
+    std::array<std::optional<audio::AudioClip>, 12U> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -2220,7 +2220,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     const auto play_sound = [&](audio::SoundId id, std::uint64_t tick,
                                 std::optional<unsigned> level = std::nullopt) {
         const auto key = static_cast<std::size_t>(id);
-        if (sound_log) sound_log << tick << ',' << key << ',' << key << '\n';
+        if (sound_log) sound_log << tick << ',' << key << ',' << key << std::endl;
         const auto found = std::find(sound_ids.begin(), sound_ids.end(), key);
         if (sound_backend && found != sound_ids.end()) {
             const auto i = static_cast<std::size_t>(found - sound_ids.begin());
@@ -2229,7 +2229,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 // Countdown, green and finish requests carry no coordinates.
                 const bool positional = id == audio::SoundId::barrier ||
                     id == audio::SoundId::destruction ||
-                    id == audio::SoundId::oil || id == audio::SoundId::glue;
+                    id == audio::SoundId::oil || id == audio::SoundId::glue ||
+                    id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup;
                 parameters.gain = audio::original_race_voice_gain(
                     level.value_or(audio::original_queued_level(options.master_volume)),
                     options.master_volume, positional);
@@ -2502,6 +2503,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // Presentation snapshot; gameplay is owned by the portable session.
         std::string fun_hud_text = "FUN PRACTICE";
         int fun_hud_score = 0;
+        std::uint64_t fun_audio_tick = 0U;
         std::optional<int> fun_hud_remaining_centis;
         std::optional<formats::HudSprite> fun_pts_label;
         std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
@@ -4734,6 +4736,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             app::NativeOriginalDriveLoopCallbacks original_callbacks;
             original_callbacks.on_fun_session = [&](const simulation::FunModeSession& fun) {
                 fun_hud_score = fun.score(0);
+                fun_audio_tick = fun.ticks();
                 fun_hud_remaining_centis = fun.limit_kind() == simulation::FunLimitKind::minutes
                     ? std::optional<int>{std::max(0, fun.remaining_ticks()) * 100 / 120}
                     : std::nullopt;
@@ -4770,7 +4773,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                                    std::size_t collected) {
                 fun_refill_items = world.objects();
                 if (collected) {
-                    fun_armor_banner_active = world.armor_collected() != 0U;
+                    const auto armor = world.armor_collected();
+                    for (std::size_t i = 0; i < armor; ++i)
+                        play_sound(audio::SoundId::armor_pickup, fun_audio_tick);
+                    for (std::size_t i = armor; i < collected; ++i)
+                        play_sound(audio::SoundId::ammo_pickup, fun_audio_tick);
+                    fun_armor_banner_active = armor != 0U;
                     fun_ammo_banner_ticks = 180;
                 }
                 else if (fun_ammo_banner_ticks > 0) --fun_ammo_banner_ticks;

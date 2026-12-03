@@ -422,3 +422,8 @@ and contact with a definition-9 object, then checks that health reaches the
 vehicle maximum. The smoke uses `MCR_QA_FUN_RNG_SEED=1` for repeatable
 placement; the app normally seeds from a monotonic millisecond clock. The
 fixture does not represent a naturally driven pickup.
+
+`--mode capture --ammo-pickup-fixture --track-count 1` buys and fires the
+Laser, prepares contact with an ammunition object, and checks ammunition
+restoration and native sound event 419. The repair fixture checks sound event
+420. These validate event requests, not acoustic equivalence.

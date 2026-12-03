@@ -11,6 +11,8 @@ enum class SoundId : std::uint16_t {
     barrier = 368,
     oil = 411,
     glue = 413,
+    ammo_pickup = 419,
+    armor_pickup = 420,
     record_celebration = 422,
 };
 struct SoundEvent {

@@ -806,21 +806,30 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (fun_refill && fun_equipment) {
                     const bool qa_repair = std::getenv("MCR_QA_FUN_REPAIR_FIXTURE") &&
                         fun_session->ticks() == 499U;
-                    if (qa_repair) {
+                    const bool qa_ammo = std::getenv("MCR_QA_FUN_AMMO_PICKUP_FIXTURE") &&
+                        fun_session->ticks() == 499U;
+                    if (qa_repair || qa_ammo) {
                         const auto& objects = fun_refill->objects();
                         const auto item = std::find_if(objects.begin(), objects.end(),
-                            [](const auto& obj) { return obj.definition == 9U; });
+                            [qa_repair](const auto& obj) { return obj.definition == (qa_repair ? 9U : 10U); });
                         if (item != objects.end()) {
                             const auto& p = item->placement.position;
                             state.pos_x = p.x; state.pos_y = p.y; state.pos_z = p.z;
-                            state.current_health = 20;
-                            std::cout << "fun_qa_repair_prepared before=20" << std::endl;
+                            if (qa_repair) {
+                                state.current_health = 20;
+                                std::cout << "fun_qa_repair_prepared before=20" << std::endl;
+                            } else {
+                                std::cout << "fun_qa_ammo_prepared before="
+                                          << fun_equipment->front[0].remaining << std::endl;
+                            }
                         }
                     }
                     const auto collected = fun_refill->update(state, context.parameters, *fun_equipment, fun_refill_rng);
                     if (qa_repair && fun_refill->armor_collected())
                         std::cout << "fun_qa_repair after=" << state.current_health
                                   << " max=" << state.max_health << std::endl;
+                    if (qa_ammo && collected > fun_refill->armor_collected())
+                        std::cout << "fun_qa_ammo after=" << fun_equipment->front[0].remaining << std::endl;
                     if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected);
                 }
                 const bool was_active = state.car_active;

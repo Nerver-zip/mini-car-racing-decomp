@@ -960,3 +960,12 @@ The 115-second capture of prepared repair run
 `20261203T181114Z-1879322` visibly shows `Armor up!` after the health
 restoration. The native prepared contact capture also shows that banner.
 Timing, color, priority against other messages and sound remain unverified.
+
+Static original definition rows map repair pickup 9 to sound resource 420
+and ammunition pickup 10 to 419; their contact branches reach the common
+positional enqueue at `0x4100dc..0x4100f5`. The native contact callback
+now requests those resources using the existing race audio backend. Prepared
+native repair and ammunition-contact smoke scenarios verify the respective
+420/419 event requests, health/ammunition restoration and on-screen banners.
+Audio timing, attenuation and audible similarity were not instrumentally
+compared; the original replacement-spawn sound 423 is not yet reproduced.
