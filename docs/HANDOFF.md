@@ -48,10 +48,10 @@ opt-in and run against every world. See the [static rules and limits](../analysi
 
 ## Validation and reproduction
 
-Final validation on the laptop: dev configure/build passed; CTest passed
-80/81 tests with the local graphics-capture test skipped. Core
-configure/build passed; CTest passed 74/75 tests, with the MSD local-asset
-test disabled in this preset and the same graphics-capture test skipped.
+Final validation on the laptop: dev configure/build passed; CTest had 0 failures, 80 passes, and the local
+graphics-capture test skipped. Core configure/build passed; CTest had 0
+failures, 73 passes, one local-asset test disabled in this preset, and the
+graphics-capture test skipped.
 Python passed 208 tests with 2 skipped. Documentation validation,
 preservation audit, and `git diff --check` passed after the current doc edits.
 The final 33-combination matrix uses `build/dev/mini-car-racing`, SHA-256
