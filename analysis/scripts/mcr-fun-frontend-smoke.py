@@ -248,6 +248,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 suffix = " objective=passed" if fixture_active else ""
                 if missile_fixture:
                     suffix += " missile_fire=passed@400"
+                if ammo_pickup_fixture:
+                    suffix += " ammo_pickup=passed"
                 print(f"PASS mode={name} track={track} resource={41 + track}{suffix}", flush=True)
                 if track < 10:
                     checkpoint("click", "course_selector", x=510, y=239, course=track + 1)
@@ -283,7 +285,7 @@ def main():
     parser.add_argument("--plasma-fixture", action="store_true",
                         help="buy Plasma and exercise its native projectile path")
     parser.add_argument("--missile-fixture", action="store_true",
-                        help="buy the ID-3 Missile and exercise its native projectile path")
+                        help="buy and fire ID-3; combine with --ammo-pickup-fixture to test reload")
     parser.add_argument("--armor-fixture", action="store_true",
                         help="buy Active armor and Laser on a compatible model")
     parser.add_argument("--laser-physical", action="store_true",
@@ -326,9 +328,9 @@ def main():
     if args.missile_fixture and (
             args.mode != "capture" or args.track_count != 1 or
             args.laser_fixture or args.laser_physical or args.machinegun_fixture or
-            args.armor_fixture or args.ammo_pickup_fixture or args.repair_fixture or
+            args.armor_fixture or args.repair_fixture or
             args.plasma_fixture or args.objective_fixture or args.finish_fixture):
-        raise RuntimeError("--missile-fixture requires --mode capture --track-count 1 and no other fixture")
+        raise RuntimeError("--missile-fixture requires --mode capture --track-count 1; only Ammo Up may be combined")
     if args.repair_fixture and (args.mode not in ("deathmatch", "capture") or args.track_count != 1):
         raise RuntimeError("--repair-fixture requires deathmatch or capture and --track-count 1")
     if args.finish_fixture:

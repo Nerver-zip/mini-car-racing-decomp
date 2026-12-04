@@ -121,6 +121,11 @@ only the pickup contact; it verifies 0-to-1 restoration, sound event 419 and
 the banner. Repair contact is tested separately with sound event 420. Sound
 event requests are verified; acoustic equivalence is not measured.
 
+The combined Missile and Ammo Up fixture also fires the purchased ID 3 before
+the prepared pickup contact, then checks its one-round slot returns from empty
+to capacity and requests event 419. That covers native integration only; the
+original Missile pickup path remains unobserved.
+
 ## Validation
 
 - The dev configure/build passed. CTest passed all 81 registered tests; the
@@ -139,6 +144,11 @@ event requests are verified; acoustic equivalence is not measured.
   projectile. Combined with the `fun-mode-session` speed, lifetime and cap
   checks, this verifies native integration only; original Missile firing,
   trajectory and impact remain unverified.
+- The Missile fixture now composes with the Ammo Up fixture: after firing at
+  tick 400, a prepared tick-499 contact restores the one-round slot from zero
+  to capacity and records sound event 419. This extends native purchase/fire/
+  refill integration; it does not establish natural collection or original
+  Missile pickup parity.
 - The repository skips remote CI for Draft PRs. Local builds, tests and
   isolated comparisons are the validation source.
 
@@ -162,6 +172,7 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --ammo-pickup-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --plasma-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --track-count 1
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --ammo-pickup-fixture --track-count 1
 ```
 
 ## Original comparison boundary

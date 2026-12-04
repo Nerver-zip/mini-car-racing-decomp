@@ -138,6 +138,10 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 
 This confirms native purchase-to-fire integration only. The original shot,
 accelerated trajectory, impact and damage still require an isolated reference
-capture.
+capture. Combining `--missile-fixture --ammo-pickup-fixture` also verifies a
+prepared definition-10 Ammo Up contact after the shot: the empty one-round
+slot is restored to capacity and requests sound event 419. This is native-only
+integration; neither the pickup's natural geometry nor Missile Ammo Up behavior
+has been compared with the original.
 
 ---

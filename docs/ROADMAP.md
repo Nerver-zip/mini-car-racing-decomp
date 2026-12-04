@@ -634,8 +634,9 @@ future priorities, not blockers. See
 - [x] Implement the captured ID-3 Missile row's zero-spread launch, horizontal
       forward-vector speed input and capped acceleration in the native projectile
       world, then verify purchase-to-fire integration in the native world-41
-      frontend fixture. Both checks are native-only; original launch and trajectory
-      behavior remain unobserved. See
+      frontend fixture, including prepared Ammo Up contact after firing. These
+      checks are native-only; original launch, trajectory and pickup behavior
+      remain unobserved. See
       [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
 - [ ] Capture an original ID-3 Missile shot, accelerated trajectory and hit or
       impact in an isolated Fun session; compare the native path and damage.

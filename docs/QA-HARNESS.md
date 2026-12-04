@@ -421,6 +421,12 @@ direction, six-update speed/lifetime and speed cap. This verifies the native
 path only; original Missile firing, acceleration, impact and damage remain
 uncompared.
 
+Combine `--missile-fixture --ammo-pickup-fixture` to buy and fire ID 3, then
+exercise the definition-10 Ammo Up contact. The smoke checks one consumed
+round, prepared contact with an empty one-round slot, restoration to capacity,
+and sound event 419. The pickup position is prepared in the native test; this
+is not a natural collection run or an original-versus-native comparison.
+
 Value `FUN_PREPARE_PROJECTILE_HIT=4` moves the first car into one active
 projectile at tick 520 without changing its health or the projectile. Value
 `5` requires two participants, prepares the victim as in value `3`, and sets
