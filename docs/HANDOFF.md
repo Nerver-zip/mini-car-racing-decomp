@@ -83,6 +83,13 @@ Keep the PR in Draft and do not merge.
   no Missile runtime evidence. The standard differential presets cover vehicle
   driving, not Fun weapon input; an original Missile shot, trajectory and
   impact remain open.
+- A follow-up probe (`20261204T145552Z-3256611`) configured `FUN_TRACE=1` and
+  the front-slot firing input for Deathmatch, but stopped before launching the
+  game: the isolated Xvfb smoke and hash checks passed, then `wineboot -u`
+  timed out at 120 seconds during the dedicated prefix update. No QA traces
+  were written, and the pre-run profile hash was restored. This runner setup
+  failure provides no original Missile evidence; see
+  `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 - Score-limited solo results flow through the results table and overall rating
   before returning to the Fun selector. A natural one-minute CTF run also
   reaches the original one-player Results panel with rank 1 and 0 points.

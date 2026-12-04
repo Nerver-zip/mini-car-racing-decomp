@@ -108,6 +108,17 @@ sound, impacts, collision path on other surfaces, and damage attribution still
 need original comparisons. No original ID-3 shot, hit or accelerated trajectory
 was captured.
 
+## Original runtime probe attempt
+
+Bounded attempt `20261204T145552Z-3256611` configured the isolated headless
+runner with `FUN_TRACE=1`, a route to a Deathmatch Missile purchase and a
+tick-indexed front-slot input. The isolation smoke passed and the canonical
+executable, DAT and launcher hashes matched. The dedicated Wine prefix update
+then timed out in `wineboot -u` after 120 seconds, before the game process or
+input route started; `prefix-init.log` remained empty, no QA trace files were
+written, and the pre-run profile hash was restored. This is a runner setup
+failure, not original-runtime evidence about the missile or its controls.
+
 ## Implementation / tests
 
 The native path now implements ID 3's one-shot trigger, captured definition,
