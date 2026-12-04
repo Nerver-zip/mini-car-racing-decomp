@@ -165,7 +165,7 @@ original Missile pickup path remains unobserved.
 - The core configure/build passed and CTest passed all 74 runnable cases; the
   `msd-local-asset` test is disabled in this preset, and the optional
   projection capture was skipped.
-- Python unit tests passed 208 tests with two skips. Documentation validation,
+- Python unit tests passed 208 tests with four skips. Documentation validation,
   the regenerated preservation audit (`--check`) and `git diff --check` pass.
 - The targeted native Plasma smoke bought and fired ID 2 on world 41. The full
   33-session frontend matrix also passed on the current dev binary:
@@ -177,8 +177,10 @@ original Missile pickup path remains unobserved.
   direction and position samples with the original world-41 trace at ticks
   504–510, in addition to the speed-cap regression and a synthetic
   non-reflecting edge-expiry case. The original tick-570 edge-handler expiry is
-  observed, but contact position, impact, damage and Ammo Up pickup remain
-  unverified.
+  observed with post-call XYZ `(5.482646465, -0.225300953, 0.0299999993)`.
+  The canonical world-41 asset replay matches edge tick and XY, but native Z is
+  `0.04` against original `0.03`; face identity, vehicle impact/damage and
+  Ammo Up pickup remain unverified.
 - The Missile fixture now composes with the Ammo Up fixture: after firing at
   tick 400, a prepared tick-499 contact restores the one-round slot from zero
   to capacity and records sound event 419. This extends native purchase/fire/
@@ -191,14 +193,14 @@ Reproduce with canonical local assets:
 
 ```sh
 cmake --preset dev
-TMPDIR=/var/tmp cmake --build --preset dev -j1
-ctest --preset dev --output-on-failure
+cmake --build --preset dev
+TMPDIR=/var/tmp ctest --preset dev --output-on-failure
 
 cmake --preset core
-TMPDIR=/var/tmp cmake --build --preset core -j1
-ctest --preset core --output-on-failure
+cmake --build --preset core
+TMPDIR=/var/tmp ctest --preset core --output-on-failure
 
-python3 -m unittest discover -s tests -p 'test_*.py'
+TMPDIR=/var/tmp python3 -m unittest discover -s tests -p 'test_*.py'
 python3 analysis/scripts/check_docs.py
 python3 analysis/scripts/mcr_preservation_audit.py --check
 git diff --check
