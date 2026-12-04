@@ -632,14 +632,19 @@ future priorities, not blockers. See
       trajectory parity remain open. See
       [carrier-loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - [x] Implement the captured ID-3 Missile row's zero-spread launch, horizontal
-      forward-vector speed input and capped acceleration in the native projectile
+      velocity-magnitude input and capped acceleration in the native projectile
       world, then verify purchase-to-fire integration in the native world-41
-      frontend fixture, including prepared Ammo Up contact after firing. These
-      checks are native-only; original launch, trajectory and pickup behavior
-      remain unobserved. See
+      frontend fixture, including prepared Ammo Up contact after firing. The
+      first seven native projectile samples now match an original world-41 shot
+      at ticks 504–510. A native synthetic-edge regression also checks expiry
+      for the non-reflecting ID-3 row. See
       [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
-- [ ] Capture an original ID-3 Missile shot, accelerated trajectory and hit or
-      impact in an isolated Fun session; compare the native path and damage.
+- [x] Capture the tick-570 ID-3 expiry cause: a post-call hook shows signed
+      lifetime changing from 32701 to -1 inside `FUN_00412ad0` as the active
+      count falls to zero. The route wrapper rejected one redundant intro click;
+      later route inputs completed and the race trace was captured.
+- [ ] Capture/compare the exact ID-3 contact position, impact, damage and Ammo
+      Up pickup behavior against the original.
 - [ ] Observe an uninterrupted natural Keep award beyond the thirteenth
       periodic point; compare other carrier-loss causes and worlds, and
       score-limit finish guards against original traces.

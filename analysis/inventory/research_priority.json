@@ -1798,7 +1798,7 @@
    "body_size": 1384,
    "entry_rva": "0x0000aef0",
    "entry_va": "0x0040aef0",
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "function_id": "fn_0040aef0",
    "implementation": "not_implemented",
    "incoming_code_refs": 1,

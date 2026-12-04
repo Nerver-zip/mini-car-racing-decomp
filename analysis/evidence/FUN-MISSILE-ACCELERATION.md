@@ -1,6 +1,6 @@
 ---
-title: "ID-3 Missile Static Path"
-summary: "Pinned-binary evidence for the ID-3 missile's launch input, zero-spread direction and acceleration; no original missile runtime capture exists."
+title: "ID-3 Missile Launch and Runtime Trajectory Sample"
+summary: "Pinned-binary evidence and two original world-41 firing traces establish the ID-3 launch input, seven accelerated trajectory samples, and one edge-handler expiry; impact and damage remain open."
 category: evidence
 status: current
 tags:
@@ -15,12 +15,15 @@ tags:
 - Investigation date: 2026-12-04
 - Exact game edition: Asphalt Duell, canonical reference only
 - Executable SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
-- Tool: REA 6.9.0 with Ghidra 12.2; static analysis only
+- DAT SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`
+- Tool: REA 6.9.0 with Ghidra 12.2; isolated Wine/Xvfb runtime trace
 - Relevant VAs / RVAs: `0x40aef0` / `0xaef0`, `0x411390` / `0x11390`,
   `0x411b40` / `0x11b40`, `0x4201b0` / `0x201b0`, `0x4528b0` / `0x528b0`,
   `0x4528cd` / `0x528cd`
 - Classification: instruction behavior observed in the shipped artifact;
-  original runtime behavior unverified for ID 3
+  one original world-41 ID-3 firing sequence compared for ticks 504–510 and
+  one post-call edge-handler expiry observed at tick 570; contact position,
+  impact, damage and attribution remain unverified
 
 ## Question
 
@@ -47,28 +50,32 @@ record begins at the input buffer plus `0x30`; the caller passes its first
 float as `FUN_00411390`'s `param_4`. These relationships are present in the
 complete `0x4201b0` instruction Evidence below.
 
+At the first participant, the call setup gives `FUN_0040aef0` the vehicle row
+at coordinator `+0x234b8` in `ECX`; its prologue copies `ECX` to `ESI`. The
+source fields are therefore the selected car's row offsets, not offsets into
+the projectile manager or the output record.
+
 In `FUN_0040aef0`, the first output float is the square root of the sum of
 squares of the actor's double fields at `+0x738` and `+0x740`. Instructions
 `0x40b0b9..0x40b0cb` load and square those two doubles, add them, and call
 `FUN_004528b0`. That wrapper calls `FUN_004528cd`; its body contains `FSQRT`
 at `0x4528ec`. This resolves and corrects an interim hypothesis: this value
 is not a random draw. In the native actor layout these inputs correspond to
-the horizontal forward-vector components; that field-name mapping is an
-evidence-backed layout inference, not an ID-3 runtime measurement.
+the horizontal velocity components, as corroborated by the runtime sample
+below. The orientation vector is stored separately at `+0x750/+0x758`.
 
 `FUN_00411390` checks definition acceleration at `+0x10`. If it is zero, the
 projectile starts at the definition speed. Otherwise it stores `param_4 +
 1.0` as initial projectile speed at `+0x310`. For ID 3, this gives
-`float(sqrt(forward_x² + forward_y²)) + 1.0`. On a level vehicle whose
-horizontal forward vector has unit length, the resulting starting speed is
-`2.0`.
+`float(sqrt(vel_x² + vel_y²)) + 1.0`. A stationary vehicle therefore starts
+at speed `1.0`; a moving vehicle adds one to its horizontal velocity
+magnitude.
 
 `FUN_00411b40` updates nonzero acceleration before moving the projectile:
 `speed += acceleration / manager_rate`, caps speed at definition `+0x00`,
 then advances XYZ by `(speed / manager_rate) * direction`. The manager rate
-`120` is independently derived from the captured Laser trajectory documented
-in [Plasma edge evidence](FUN-PLASMA-EDGE.md); this ID-3 speed path has no
-original trajectory capture.
+`120` was first derived from the Laser trace and is also supported by this
+missile trace's speed increments and position deltas.
 
 `FUN_00411390` reads spread at `+0x2c` and tests byte `+0x30` for the alternate
 direction-adjusted branch. ID 3 has both fields zero, so it takes the ordinary
@@ -100,15 +107,15 @@ Evidence IDs:
 
 ## Hypothesis / uncertainties
 
-The `+0x738/+0x740` fields are treated as the native actor's `forward_x` and
-`forward_y` values using the existing vehicle-state layout and orientation
-updates. This mapping and the resulting initial-speed formula are statically
-supported but lack a captured ID-3 runtime value. The weapon's visual asset,
-sound, impacts, collision path on other surfaces, and damage attribution still
-need original comparisons. No original ID-3 shot, hit or accelerated trajectory
-was captured.
+The native implementation originally used `forward_x/forward_y` for the
+launch scalar. The original capture below disproved that mapping: the car's
+orientation was approximately `(0,1)`, while the planar-velocity input was
+`(0,0)`, and the observed projectile speed was consistent with base speed
+`1.0` followed by one `10/120` acceleration update. The native formula and
+regression now use `vel_x/vel_y`. The weapon's visual asset, sound, impact,
+later collision and damage attribution still need original comparisons.
 
-## Original runtime probe attempt
+## Original runtime runs
 
 Bounded attempt `20261204T145552Z-3256611` configured the isolated headless
 runner with `FUN_TRACE=1`, a route to a Deathmatch Missile purchase and a
@@ -117,30 +124,90 @@ executable, DAT and launcher hashes matched. The dedicated Wine prefix update
 then timed out in `wineboot -u` after 120 seconds, before the game process or
 input route started; `prefix-init.log` remained empty, no QA trace files were
 written, and the pre-run profile hash was restored. This is a runner setup
-failure, not original-runtime evidence about the missile or its controls.
+failure, not evidence about missile behavior.
+
+The later bounded run `20261204T155237Z-3334038` completed the isolated
+frontend route on world 41, bought the Missile garage entry (weapon ID 3), and fired it
+with the QA shim's `KEY=500:620:0x40` input. The isolation smoke passed; the
+canonical ISO was mounted read-only at `/mnt/asphalt`, and the executable, DAT
+and launcher hash checks passed before and after the run. Only `FUN_TRACE=1`
+was enabled; no state-preparation hook was used for the shot. The raw trace
+`analysis/raw/runtime-traces/mcr03/followup/20261204T155237Z-3334038/qa-io/fun_projectile_trace.bin`
+is 15,704 bytes (SHA-256
+`4c173cf182d98aa19546f1d06c327759a442dfeacfe0a25f48ee5124162bd9f1`). Its
+151 rows cover ticks 500–650; each row is an 8-byte `(tick, active_count)`
+header followed by the first two 48-byte projectile slots. The matching car snapshot is 1,312 bytes
+(SHA-256 `1b4160201acbfcd4f8b0f5c172bd58b49f7b9306cf09002bdfb40ac743bf7cb6`).
+
+The projectile manager's active count first becomes 1 at tick 504. The record
+contains weapon ID 3, direction approximately `(-4.37114e-8, 1, 0)`, speed
+`1.083333373`, lifetime `32766`, and position
+`(5.482646465, -2.340971947, 0.04)`. At that same tick the car has
+`+0x738/+0x740 = (0,0)`, orientation `+0x750/+0x758 ≈ (0,1)`, and yaw
+`1.570796327`. This distinguishes the velocity-magnitude input from the
+unit-length orientation hypothesis: the launch constructor's base speed is
+consistent with `1.0`, then the manager adds `10/120` before the sampled
+movement. Native now matches the original's direction, position, speed and
+lifetime for ticks 504–510 within the test tolerances (position/speed
+`1e-5`, direction `1e-6`). The sampled Y positions are `-2.340971947`,
+`-2.331249714`, `-2.320832968`, `-2.309721947`, `-2.297916412`,
+`-2.285416365`, and `-2.272221804`; speed rises from `1.083333373` to
+`1.583333611` in `1/12` increments.
+
+The first run's active count remains 1 through tick 569 and is 0 at tick 570.
+It did not identify why the projectile left the pool because its edge hook was
+sampled only at ticks 540–550.
+
+A second bounded run `20261204T184019Z-3383916` repeated the world-41 menu
+route with the same tick-indexed fire input and added post-call edge logging
+for ticks 540–550 and 565–575. Its isolation smoke passed and the canonical
+executable and DAT hashes matched after the run. The route wrapper rejected the
+first, redundant intro click at t=10 because no X11 window was under the
+pointer; all subsequent scripted clicks completed on the private display, the
+route reached the race, and the projectile traces were written. Treat this as
+a captured original shot with an explicit startup-input caveat, not a
+completely clean route-validation result. The app ended through its scripted
+`quit` cleanup.
+
+The 544-byte `qa-io/fun_edges.bin` contains 17 post-call records: ticks
+540–550 and 565–570 (SHA-256
+`19fc3a8745b56082f9560bb5d5b10adf8ee17b1978996bdf6a9f6a6725781d7e`). The
+shim hook at call site `0x4118a2` records the dword at slot `+0x2c` before and
+after `FUN_00412ad0`. At ticks 565–569 slot 0's signed high halfword counts
+from 32706 down to 32702 and is unchanged across each edge call. At tick 570,
+with nine candidate faces supplied to the routine, the word changes from
+`0x7fbd0004` to `0xffff0004`: the signed high halfword changes from 32701 to
+-1. The same run's projectile trace has active count 1 through tick 569 and 0
+at tick 570. This directly ties the removal to the edge-handler call for this
+shot. The trace does not log the intersected face/edge or a confirmed impact
+position, and captures no vehicle hit, damage, attribution or score event.
+The later `missile-after-fire.png` screenshot shows the race, not the contact.
 
 ## Implementation / tests
 
 The native path now implements ID 3's one-shot trigger, captured definition,
-zero-spread straight launch, horizontal-forward initial-speed input and capped
-acceleration. `fun-mode-session` checks the captured row values, launch
-direction, ammunition consumption, six-update speed and lifetime, then confirms
-the cap at update 70. These are native-only checks and do not establish original
-runtime parity. The native frontend smoke now also buys the ID-3 cell through
-the Capture garage on world 41, scripts the front-slot input at tick 400, and
-checks that one round is consumed and one projectile is created in the
-integrated race path:
+zero-spread straight launch, horizontal-velocity initial-speed input, capped
+acceleration and non-reflecting edge expiry. `fun-mode-session` retains the
+launch, ammunition, six-update speed/lifetime and speed-cap checks, compares
+seven native world-41 samples with original ticks 504–510, and checks that a
+non-reflecting ID-3 shot expires on first contact with a synthetic boundary
+(tick 13 in that fixture). This edge test is native-only; it does not claim
+the original contact position. The native frontend smoke also buys the ID-3 cell
+through the Capture garage on world 41, scripts the front-slot input at tick
+400, and checks that one round is consumed and one projectile is created in
+the integrated race path:
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
   --mode capture --missile-fixture --track-count 1
 ```
 
-This confirms native purchase-to-fire integration only. The original shot,
-accelerated trajectory, impact and damage still require an isolated reference
-capture. Combining `--missile-fixture --ammo-pickup-fixture` also verifies a
-prepared definition-10 Ammo Up contact after the shot: the empty one-round
-slot is restored to capacity and requests sound event 419. This is native-only
+The smoke confirms native purchase-to-fire integration. The original
+comparison is limited to the first seven projectile samples; impact and damage
+still need isolated references. Combining
+`--missile-fixture --ammo-pickup-fixture` also verifies a prepared
+definition-10 Ammo Up contact after the shot: the empty one-round slot is
+restored to capacity and requests sound event 419. This is native-only
 integration; neither the pickup's natural geometry nor Missile Ammo Up behavior
 has been compared with the original.
 

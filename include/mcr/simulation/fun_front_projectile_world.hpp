@@ -30,8 +30,8 @@ struct FunFrontWeaponDefinition {
 // records. Other IDs remain disabled until their targeting and hit behavior is
 // reconstructed. Zero-cadence weapons use the edge-triggered path; ID 0's 0.2s
 // cadence is 24 updates at the captured 120 Hz manager rate. ID 3 is a
-// non-homing accelerating missile; its initial speed input is the horizontal
-// forward-vector length plus one, as written by FUN_00411390.
+// non-homing accelerating missile; FUN_0040aef0 supplies the horizontal
+// velocity magnitude to FUN_00411390, which adds one for its initial speed.
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
     static constexpr std::array<FunFrontWeaponDefinition, 4U> definitions{{
@@ -94,7 +94,7 @@ public:
                 const float initial_speed = definition->acceleration == 0.0F
                     ? definition->maximum_speed
                     : static_cast<float>(std::sqrt(
-                          car.forward_x * car.forward_x + car.forward_y * car.forward_y)) + 1.0F;
+                          car.vel_x * car.vel_x + car.vel_y * car.vel_y)) + 1.0F;
                 const auto spawned = spawn_fun_straight_projectiles(
                     muzzle.origin, muzzle.lateral_reference, muzzle.direction,
                     definition->spread, initial_speed, definition->projectile_count);

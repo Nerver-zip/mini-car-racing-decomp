@@ -9,6 +9,7 @@
 #include "mcr/app/fun_loadout.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 
+#include <array>
 #include <iostream>
 
 using namespace mcr::simulation;
@@ -78,6 +79,8 @@ int main() {
     missile_car.yaw = std::atan2(0.8, 0.6);
     missile_car.forward_x = 0.6;
     missile_car.forward_y = 0.8;
+    missile_car.vel_x = 0.6;
+    missile_car.vel_y = 0.8;
     const auto missile_muzzle = fun_weapon_muzzle(missile_car, 0.0892138705F);
     const auto missile_direction_shot = spawn_fun_straight_projectiles(
         missile_muzzle.origin, missile_muzzle.lateral_reference, missile_muzzle.direction,
@@ -213,7 +216,7 @@ int main() {
           missile.shots()[0].maximum_speed == 7.5F &&
           missile.shots()[0].acceleration == 10.0F &&
           missile.shots()[0].damage == 40 && missile.shots()[0].lifetime == 32761,
-          "Missile inherits the forward-vector length, accelerates at 10 per second, and stays bounded");
+          "Missile inherits horizontal velocity magnitude, accelerates at 10 per second, and stays bounded");
     for (int tick = 7; tick <= 70; ++tick) {
         missile.update(missile_car, missile_params, 0.0892138705F, missile_ammo,
                        {false, false, false}, {false, false, false});
@@ -221,6 +224,65 @@ int main() {
     check(missile.shots().size() == 1U && missile.shots()[0].motion.speed == 7.5F &&
           missile.shots()[0].lifetime == 32697,
           "Missile acceleration clamps at its captured maximum speed");
+    FunFrontProjectileWorld original_missile_trace(missile_world);
+    original_missile_trace.reset({3, -1, -1});
+    OriginalVehicleState original_missile_car{};
+    original_missile_car.pos_x = 5.482646469201176;
+    original_missile_car.pos_y = -2.4392135366797447;
+    original_missile_car.yaw = 1.5707963705062866;
+    original_missile_car.forward_x = std::cos(original_missile_car.yaw);
+    original_missile_car.forward_y = std::sin(original_missile_car.yaw);
+    // Original +0x738/+0x740 are planar velocity; this captured launch had
+    // both zero while its +0x750/+0x758 orientation vector pointed +Y.
+    original_missile_car.vel_x = 0.0;
+    original_missile_car.vel_y = 0.0;
+    FunRefillState original_missile_ammo{};
+    original_missile_ammo.front[0] = {1U, 1U, 1U};
+    constexpr std::array<float, 7U> original_missile_y{
+        -2.340971947F, -2.331249714F, -2.320832968F, -2.309721947F,
+        -2.297916412F, -2.285416365F, -2.272221804F};
+    constexpr std::array<float, 7U> original_missile_speed{
+        1.083333373F, 1.166666746F, 1.250000119F, 1.333333492F,
+        1.416666865F, 1.500000238F, 1.583333611F};
+    for (std::size_t sample = 0; sample < original_missile_y.size(); ++sample) {
+        const bool fire = sample == 0U;
+        original_missile_trace.update(
+            original_missile_car, missile_params, 0.0892138705F,
+            original_missile_ammo, {true, false, false}, {fire, false, false});
+        if (original_missile_trace.shots().size() != 1U) break;
+        const auto& shot = original_missile_trace.shots()[0];
+        check(std::abs(shot.motion.position.x - 5.482646465F) < 0.00001F &&
+              std::abs(shot.motion.position.y - original_missile_y[sample]) < 0.00001F &&
+              std::abs(shot.motion.position.z - 0.039999999F) < 0.00001F &&
+              std::abs(shot.motion.direction.x - (-4.371138829e-8F)) < 0.000001F &&
+              std::abs(shot.motion.direction.y - 1.0F) < 0.000001F &&
+              std::abs(shot.motion.speed - original_missile_speed[sample]) < 0.00001F &&
+              shot.lifetime == static_cast<std::int16_t>(32766 - sample),
+              "ID-3 native samples match original world-41 trace ticks 504-510");
+    }
+    check(original_missile_ammo.front[0].remaining == 0U,
+          "captured ID-3 trace consumes one round on its first sample");
+    const auto missile_boundary_world = CourseCollisionWorld::from_triangles(
+        {{0.25F, -1.0F, 0.0F}, {0.25F, 1.0F, 0.0F}, {1.0F, 0.0F, 0.0F}},
+        {CourseTriangleFace{{0, 1, 2}, {-1, 0, 0}, 0, 0U}}, 4.0F);
+    FunFrontProjectileWorld boundary_missile(missile_boundary_world);
+    boundary_missile.reset({3, -1, -1});
+    OriginalVehicleState boundary_missile_car{};
+    OriginalVehicleParameters boundary_missile_params{};
+    FunRefillState boundary_missile_ammo{};
+    boundary_missile_ammo.front[0] = {1U, 1U, 1U};
+    int boundary_missile_ticks = 0;
+    for (int tick = 1; tick <= 120; ++tick) {
+        boundary_missile_ticks = tick;
+        boundary_missile.update(
+            boundary_missile_car, boundary_missile_params, 0.0892138705F,
+            boundary_missile_ammo, {true, false, false},
+            {tick == 1, false, false});
+        if (boundary_missile.shots().empty()) break;
+    }
+    check(boundary_missile_ammo.front[0].remaining == 0U &&
+          boundary_missile.shots().empty() && boundary_missile_ticks == 13,
+          "non-reflecting ID-3 missile expires on first synthetic boundary contact");
     CourseTriangleFace lower{};
     lower.vertices = {0, 1, 2}; lower.layer = 0;
     CourseTriangleFace upper{};

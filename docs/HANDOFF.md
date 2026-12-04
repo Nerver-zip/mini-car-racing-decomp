@@ -65,13 +65,20 @@ Keep the PR in Draft and do not merge.
   firing/trajectory captures. ID-2's captured definition selects one shot,
   30 damage, 4.5 speed, a 480-tick initial lifetime and boundary reflection;
   a synthetic-edge unit test and native garage smoke exercise that path. ID 3
-  uses the captured zero-spread, non-homing row: launch speed is the caller's
-  horizontal forward-vector magnitude plus one, then acceleration adds 10 per
-  second up to 7.5. Native tests cover launch direction, six-update speed and
-  lifetime, and the speed cap at update 70. A frontend fixture now also buys
-  ID 3 on world 41 and verifies one consumed round and one integrated native
-  projectile. No original Missile shot or trajectory was captured. Plasma
-  also has no original firing or bounce capture. See
+  uses the captured zero-spread, non-homing row. Its launch scalar is the
+  horizontal-velocity magnitude plus one, then acceleration adds 10 per
+  second up to 7.5. The first implementation incorrectly used orientation;
+  an original world-41 shot showed planar velocity `(0,0)` with orientation
+  approximately `(0,1)`. The native regression now matches direction,
+  position, speed and lifetime for the first seven original projectile samples
+  at ticks 504–510. A second run's post-call edge hook sees slot 0's signed
+  lifetime change from 32701 to -1 inside `FUN_00412ad0` at tick 570, when the
+  active count falls from one to zero. The route wrapper rejected the first
+  redundant intro click, but all subsequent clicks completed and the race
+  traces were captured. The exact contact position, impact and damage remain
+  unknown. A frontend fixture also buys ID 3 on world 41 and verifies one
+  consumed round and one integrated native projectile. Plasma still has no
+  original firing or bounce capture. See
   `analysis/evidence/FUN-PLASMA-EDGE.md` and
   `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 - A bounded headless menu run (`20261204T094852Z-3104719`) yielded black
@@ -83,14 +90,28 @@ Keep the PR in Draft and do not merge.
   `20261204T140335Z-3216541`, verifying the canonical executable, DAT and
   launcher hashes on the read-only mount. This was not a game launch and adds
   no Missile runtime evidence. The standard differential presets cover vehicle
-  driving, not Fun weapon input; an original Missile shot, trajectory and
-  impact remain open.
+  driving, not Fun weapon input. The later original Missile trace is recorded
+  below; its impact and complete trajectory remain open.
 - A follow-up probe (`20261204T145552Z-3256611`) configured `FUN_TRACE=1` and
   the front-slot firing input for Deathmatch, but stopped before launching the
   game: the isolated Xvfb smoke and hash checks passed, then `wineboot -u`
   timed out at 120 seconds during the dedicated prefix update. No QA traces
   were written, and the pre-run profile hash was restored. This runner setup
   failure provides no original Missile evidence; see
+  `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
+- The subsequent isolated run (`20261204T155237Z-3334038`) completed the
+  world-41 menu route, purchased ID 3 and captured its original projectile
+  trace with no state preparation. The first seven samples match the corrected
+  native trajectory test. The trace shows active count 1 through tick 569 and
+  0 at 570, but this run did not identify why. The canonical media hashes
+  passed before and after; the retained raw trace remains under ignored
+  `analysis/raw/runtime-traces/`.
+- The edge-hook follow-up (`20261204T184019Z-3383916`) records slot 0's signed
+  lifetime changing from 32701 to -1 after `FUN_00412ad0` at tick 570; active
+  count becomes zero on that tick. Its route wrapper rejected the redundant
+  first intro click because no window was under the pointer, while subsequent
+  clicks and the race trace succeeded. Exact contact position, impact, damage
+  and attribution remain unobserved. See
   `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 - Score-limited solo results flow through the results table and overall rating
   before returning to the Fun selector. A natural one-minute CTF run also
@@ -105,12 +126,13 @@ Keep the PR in Draft and do not merge.
 This MCR-12 continuation includes weapon, ammunition and pickup behavior needed
 for faithful Fun Mode gameplay. The earlier blanket exclusion of weapon
 mechanics no longer applies. Native ID 2 Plasma uses its captured straight-shot
-definition and static edge-reflection path. Native ID 3 Missile uses its
-captured straight launch, speed input and acceleration path. Both are static
-plus native-only coverage, not original runtime parity. Existing Laser and
-machine-gun experiments are bounded; real hit, damage and attribution
-comparisons, original Plasma and Missile shots, and remaining weapon IDs are
-open. Ammo Up/reload is also required.
+definition and static edge-reflection path, but has no original shot/bounce
+comparison. Native ID 3 Missile uses its captured straight launch and
+acceleration path; its first seven world-41 original trajectory samples now
+match, and one tick-570 expiry inside the original edge handler is observed.
+Exact contact position, impact, damage attribution and other tracks remain open.
+Existing Laser and machine-gun experiments are bounded;
+remaining weapon IDs are open. Ammo Up/reload is also required.
 
 An isolated original world-41 run bought and fired a level-one Laser, then
 used a prepared definition-10 contact to restore its consumed count from 0 to
@@ -128,22 +150,26 @@ original Missile pickup path remains unobserved.
 
 ## Validation
 
-- The dev configure/build passed. CTest passed all 81 registered tests; the
-  optional `native-race-projection-local-capture` was skipped.
+- The dev configure/build passed. CTest passed 80 of 81 tests; the optional
+  `native-race-projection-local-capture` was skipped. The canonical local MSD
+  and other enabled asset checks passed.
 - The core configure/build passed and CTest passed all 74 runnable cases; the
-  MSD asset test is disabled in this preset, and the optional projection
-  capture was skipped.
+  `msd-local-asset` test is disabled in this preset, and the optional
+  projection capture was skipped.
 - Python unit tests passed 208 tests with two skips. Documentation validation,
   the regenerated preservation audit (`--check`) and `git diff --check` pass.
 - The targeted native Plasma smoke bought and fired ID 2 on world 41. The full
   33-session frontend matrix also passed on the current dev binary:
   Deathmatch, Capture and Keep on DAT worlds 41-51. This is native regression
   coverage, not original-runtime parity.
-- The new targeted native Missile fixture buys ID 3 through the Capture garage
-  on world 41 and checks that tick 400 consumes its round and creates one
-  projectile. Combined with the `fun-mode-session` speed, lifetime and cap
-  checks, this verifies native integration only; original Missile firing,
-  trajectory and impact remain unverified.
+- The targeted native Missile fixture buys ID 3 through the Capture garage on
+  world 41 and checks that tick 400 consumes its round and creates one
+  projectile. `fun-mode-session` now compares seven native speed, lifetime,
+  direction and position samples with the original world-41 trace at ticks
+  504–510, in addition to the speed-cap regression and a synthetic
+  non-reflecting edge-expiry case. The original tick-570 edge-handler expiry is
+  observed, but contact position, impact, damage and Ammo Up pickup remain
+  unverified.
 - The Missile fixture now composes with the Ammo Up fixture: after firing at
   tick 400, a prepared tick-499 contact restores the one-round slot from zero
   to capacity and records sound event 419. This extends native purchase/fire/
@@ -199,8 +225,12 @@ route, the exact runout-to-zero update, Fun pause/quit and frontend cleanup,
 and full HUD status. The one-world RNG match does not establish random
 behavior on the other tracks. Weapon behavior remains incomplete and is part of
 MCR-12 acceptance: Laser and machine-gun damage/attribution need broader original
-comparison. Plasma reflection and Missile launch/acceleration have only static
-plus native evidence; the remaining weapon IDs have no native combat path.
+comparison. Plasma firing/reflection has only static plus native evidence.
+Missile launch and the first seven world-41 trajectory samples now have a
+bounded original/native comparison, and the original tick-570 expiry is traced
+to `FUN_00412ad0`; exact contact position, impact, damage and Ammo Up behavior
+remain open. The remaining weapon IDs have no native
+combat path.
 
 ## Storage and preservation
 
@@ -211,7 +241,7 @@ profile is committed. The REA projectile evidence bundles
 `analysis/raw/rea/mcr12-missile-evidence.json`, 3.3 MiB) and captured weapon
 definition table remain ignored; the REA binary session was closed after
 export. At the latest check (2026-12-04), after local builds and tests, the
-root volume had about 11 GB free (96% used). The 15 run directories from the
+root volume had about 12 GB free (95% used). The 15 run directories from the
 11-world capture campaign, including retries and incomplete attempts, use
 about 260.5 MiB allocated. The world-42
 RNG run adds about 16 MiB of runtime logs and 2.1 MiB of QA files; the compact

@@ -658,9 +658,18 @@
   }
  },
  "fidelity_overrides": {
+  "fn_0040aef0": {
+   "fidelity": "verified_bounded",
+   "scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified.",
+   "evidence": [
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+    "analysis/evidence/MCR-10-START-GRID-DATA.md"
+   ]
+  },
   "fn_00411390": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser (ID 4) and machine-gun (ID 0) firing have bounded captures. ID-3's zero-spread launch input and ID-2's reflection branch are statically supported and native-tested only; neither missile nor Plasma firing has an original runtime comparison.",
+   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry is observed; ID-3 contact position, impact and damage remain open. ID-2 reflection is statically supported and native-tested only.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
@@ -669,7 +678,7 @@
   },
   "fn_00411b40": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun straight trajectories are boundedly captured. ID-3's no-homing acceleration and speed cap are statically supported and native-tested only; ID-2's constant-speed path is native-tested without an original Plasma trajectory comparison.",
+   "scope": "Original Laser and machine-gun straight trajectories and one ID-3 world-41 speed/position sequence at ticks 504-510 are boundedly captured; native matches the seven ID-3 samples. Its tick-570 expiry is observed in the following FUN_00412ad0 edge call. Homing and broad bounds behavior remain unverified; ID-2 is native-tested without an original Plasma trajectory comparison.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
@@ -678,7 +687,7 @@
   },
   "fn_004117c0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit and one prepared two-participant hit have bounded runtime evidence. ID-3 acceleration and Plasma reflection have static and native-only evidence; neither launch path has an original runtime comparison.",
+   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. Contact position, impact, damage attribution, and Plasma reflection remain unverified.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
@@ -694,10 +703,11 @@
   },
   "fn_00412ad0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser edge removal is observed at world-41 ticks 545/547. Plasma reflection is supported by the captured ID-2 row and static x86 path, with native-only regression coverage.",
+   "scope": "Original Laser edge removal is observed at world-41 ticks 545/547. In a second ID-3 run, a post-call hook observes slot 0 signed lifetime change from 32701 to -1 inside this routine at tick 570 while manager active count falls to zero. Exact contact position is not logged. Plasma reflection is supported by the captured ID-2 row and static x86 path, with native-only regression coverage.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/FUN-PLASMA-EDGE.md"
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
    ]
   },
   "fn_0040c280": {

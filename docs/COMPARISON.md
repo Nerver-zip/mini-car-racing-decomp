@@ -813,15 +813,23 @@ The static dispatch and resource mapping are documented in
 - **PREPARED repair:** original and native tests place a damaged car on a
   repair object and observe health restored to maximum. These are prepared
   contacts, not naturally driven pickups.
+- **MATCH, bounded ID-3 missile trajectory:** an isolated original world-41
+  firing trace at ticks 504–510 is compared with a native replay of the same
+  launch pose and zero planar velocity. Direction, XYZ, speed and lifetime
+  match within the evidence-test tolerances. A second post-call hook run shows
+  its signed lifetime changing from 32701 to -1 inside `FUN_00412ad0` at tick
+  570, while active count falls to zero. The exact contact position, impact,
+  damage and attribution remain open; this is not full missile parity.
 - **PREPARED comparisons, combat and finish:** original and native tests cover
   selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
   prepared original duel exercised credited destruction; a bounded native
   participant fixture compares that observed event, but ordinary native play
   has no opponent. The native Plasma path also has a garage-fire smoke and a
   synthetic-edge reflection regression, but no original Plasma runtime
-  comparison. ID 3 has a native-only Missile speed/acceleration fixture
-  from its captured definition and static x86 path; no original Missile shot
-  or trajectory was captured. Prepared score-limit runs recorded the
+  comparison. ID 3's first seven world-41 trajectory samples match the
+  original; exact contact position, impact, damage and Ammo Up behavior remain
+  open.
+  Prepared score-limit runs recorded the
   600-update finish interval. Solo Capture and Keep original results and overall ratings were
   observed, followed by return to the Fun course selector; native fixtures
   exercise both routes. See the evidence notes for injected state, comparisons
@@ -831,8 +839,8 @@ The static dispatch and resource mapping are documented in
   `Ok`/overall-rating/selector route, an uninterrupted natural Keep periodic
   award beyond the thirteenth, other causes and worlds for carrier destruction/respawn, CTF
   pickup/capture guards on other worlds, every weapon's original damage and
-  attribution path (including Missile launch/acceleration and Plasma
-  reflection), and broader
+  attribution path (including missile impact/damage and Plasma
+  firing/reflection), the ID-3 contact position/impact/damage and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
@@ -840,8 +848,9 @@ The static dispatch and resource mapping are documented in
   geometry, collision, flag position or spawn correction.
 - **Scoped solo difference:** no virtual opponents, networking or attributed
   combat are included. Laser and machine-gun firing, local self-hit damage and
-  ammunition refill have partial implementations; ID 3 has a statically
-  derived native Missile path with no original runtime comparison. Other
+  ammunition refill have partial implementations; ID 3 has a bounded
+  original/native comparison through its first seven world-41 projectile
+  samples, with exact edge contact, impact and damage still open. Other
   weapons and ordinary attributed combat remain unavailable. Both use an
   approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.

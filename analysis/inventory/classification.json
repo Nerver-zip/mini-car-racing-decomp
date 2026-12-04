@@ -1593,6 +1593,7 @@
    "qualified_name": "FUN_0040aef0",
    "region": "game_code",
    "subsystem_tags": [
+    "physics",
     "rendering",
     "vehicle_data"
    ],
@@ -27999,7 +28000,7 @@
   "networking": 9,
   "particles": 16,
   "persistence": 40,
-  "physics": 32,
+  "physics": 33,
   "race_lifecycle": 17,
   "rendering": 101,
   "resources": 50,

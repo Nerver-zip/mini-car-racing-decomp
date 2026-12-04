@@ -361,8 +361,9 @@ With `FUN_TRACE=1`, `fun_refill.bin` contains bounded post-update snapshots,
 `fun_weapon_defs.bin` captures initialized front-weapon definitions. The
 projectile trace records tick, active count, and two 48-byte projectile slots
 for ticks 500–650. The projectile-edge call hook records tick, slot, face count,
-the final slot word before and after that call, and position words at ticks
-540–550. These values refer to the pinned executable; neither post-update
+the dword at slot `+0x2c` before and after that call, and position words at ticks
+540–550 and 565–575. The second window brackets the captured ID-3 count drop
+at tick 570. These values refer to the pinned executable; neither post-update
 samples nor an individual call hook alone establish the whole collision
 sequence. `front1` in telemetry scripts supplies the original left Control input.
 
@@ -417,9 +418,15 @@ Plasma flight or bounce with the original runtime.
 ID 3) and verifies the tick-400 firing event consumes its single round and
 creates one projectile in the integrated native race path. The companion
 `fun_mode_session` regression checks the captured row, horizontal launch
-direction, six-update speed/lifetime and speed cap. This verifies the native
-path only; original Missile firing, acceleration, impact and damage remain
-uncompared.
+direction, six-update speed/lifetime and speed cap, and matches the first
+seven world-41 projectile samples at original ticks 504–510. The original
+projectile count falls from one at tick 569 to zero at tick 570. A second
+run's post-call hook at `FUN_00412ad0` records slot 0's signed lifetime changing
+from 32701 to -1 on that tick, directly observing edge-handler expiry for the
+shot. The hook did not record the intersected edge, impact position or damage;
+the route wrapper also rejected one redundant intro click before later route
+inputs completed. This is bounded evidence, not full missile parity. See
+`analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 
 Combine `--missile-fixture --ammo-pickup-fixture` to buy and fire ID 3, then
 exercise the definition-10 Ammo Up contact. The smoke checks one consumed

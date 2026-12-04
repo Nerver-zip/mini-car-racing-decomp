@@ -1379,7 +1379,9 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
         before = rd_u32(rec, 44U);
     }
     ((fn_projectile_edges_t)(uintptr_t)0x00412ad0U)(manager, faces, count, vertices, index);
-    if (g_fun_trace && tick >= 540U && tick <= 550U && index >= 0 && index < 500) {
+    if (g_fun_trace && ((tick >= 540U && tick <= 550U) ||
+                        (tick >= 565U && tick <= 575U)) &&
+        index >= 0 && index < 500) {
         const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
         after = rd_u32(rec, 44U);
         const uint32_t row[] = {tick, (uint32_t)index, (uint32_t)count, before, after,
