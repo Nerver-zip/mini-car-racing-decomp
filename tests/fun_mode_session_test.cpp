@@ -2,6 +2,7 @@
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_weapon_trigger.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
+#include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include <cmath>
@@ -147,6 +148,7 @@ int main() {
     const auto edge_hit = find_fun_projectile_edge_contact(
         edge_world, {0.5F, -0.1F, 0.04F}, {0.5F, 0.1F, 0.04F}, 2);
     check(edge_hit && std::abs(edge_hit->position.y) < 0.000001F &&
+          edge_hit->edge_index == 0U &&
           std::abs(edge_hit->reverse_fraction - 0.5F) < 0.000001F,
           "projectile swept boundary intersection");
     check(!find_fun_projectile_edge_contact(
@@ -155,6 +157,25 @@ int main() {
     check(!find_fun_projectile_edge_contact(
         edge_world, {0.5F, 0.3F, 0.04F}, {0.5F, 0.6F, 0.04F}, 2),
           "projectile ignores neighboring face edge");
+    const auto plasma_world = CourseCollisionWorld::from_triangles(
+        {{0.25F, -1.0F, 0.0F}, {0.25F, 1.0F, 0.0F}, {1.0F, 0.0F, 0.0F}},
+        {CourseTriangleFace{{0, 1, 2}, {-1, 0, 0}, 0, 0U}}, 4.0F);
+    FunFrontProjectileWorld plasma(plasma_world);
+    plasma.reset({2, -1, -1});
+    OriginalVehicleState plasma_car{};
+    OriginalVehicleParameters plasma_params{};
+    FunRefillState plasma_ammo{};
+    plasma_ammo.front[0] = {1U, 1U, 1U};
+    for (int tick = 1; tick <= 6; ++tick) {
+        plasma.update(plasma_car, plasma_params, 0.0892138705F, plasma_ammo,
+                      {true, false, false}, {tick == 1, false, false});
+    }
+    check(plasma_ammo.front[0].remaining == 0U && plasma.shots().size() == 1U &&
+          plasma.shots()[0].damage == 30 && plasma.shots()[0].reflects_from_edges &&
+          plasma.shots()[0].lifetime == 474 &&
+          plasma.shots()[0].motion.direction.x < -0.99F &&
+          plasma.shots()[0].motion.position.x < 0.25F,
+          "Plasma consumes one round and reflects from a boundary edge");
     CourseTriangleFace lower{};
     lower.vertices = {0, 1, 2}; lower.layer = 0;
     CourseTriangleFace upper{};

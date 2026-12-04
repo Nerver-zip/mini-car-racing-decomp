@@ -32,25 +32,27 @@ static CRT helpers and exception-unwind handlers).
 
 **How many can we confidently attribute to the game?**
 
-**619 application routines**: **562 primary game-logic functions** and **57
+**638 application routines**: **576 primary game-logic functions** and **62
 platform-integration routines**. Attribution confidence is not uniform:
 
-- 149 game-logic functions are high confidence, most of them because they are
+- 232 game-logic functions are high confidence, most of them because they are
   in the manually curated [FUNCTION_MAP.md](FUNCTION_MAP.md) or have direct
   evidence-backed call-graph placement;
-- 413 game-logic functions are medium confidence: they sit in the game code
+- 344 game-logic functions are medium confidence: they sit in the game code
   region and are reachable from the process `WinMain`, but their individual
   behavior has not been investigated;
-- 38 platform functions are high confidence and 19 are medium confidence;
-- **169 game-region functions remain unclassified** because they are not
+- 44 platform functions are high confidence and 18 are medium confidence;
+- **150 game-region functions remain unclassified** because they are not
   reachable from `WinMain` through direct call edges and have no curated
   evidence. They are candidate callbacks, virtual methods, or entries that
   Ghidra did not discover. They remain in every whole-executable denominator.
 
-Attribution confidence within the 619 is **187 high** (149 game-logic + 38
-platform), **432 medium** (413 + 19), with the remaining **169 unclassified**
-and **571 import/compiler-runtime records not applicable** to application
-reconstruction.
+The 638 application routines comprise **276 high-confidence** functions
+(232 game-logic + 44 platform) and **362 medium-confidence** functions
+(344 + 18). A further **150 game-region functions remain unclassified**. The
+executable-wide understanding and implementation
+dimensions mark **570 records not applicable** (imports, thunks and most
+compiler-runtime records); one compiler-runtime routine has bounded evidence.
 
 **What portion have we investigated, implemented, and genuinely verified?**
 
@@ -58,12 +60,12 @@ No global 1:1 preservation is claimed. The defensible statements are:
 
 | Scope | Denominator | Investigated | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
-| Whole executable | 1,359 | 156 (11.5%) | 106 (7.8%) | 74 (5.4%) |
-| Internal functions | 1,259 | 156 (12.4%) | 106 (8.4%) | 74 (5.9%) |
-| Application functions | 619 | 155 (25.0%) | 105 (17.0%) | 73 (11.8%) |
-| Game-logic functions | 562 | 140 (24.9%) | 95 (16.9%) | 73 (13.0%) |
-| FUNCTION_MAP-linked functions | 143 | 143 (100%) | 95 (66.4%) | 69 (48.3%) |
-| Curated race-path functions | 61 | 61 (100%) | 42 (68.9%) | 35 (57.4%) |
+| Whole executable | 1,359 | 247 (18.2%) | 207 (15.2%) | 126 (9.3%) |
+| Internal functions | 1,259 | 247 (19.6%) | 207 (16.4%) | 126 (10.0%) |
+| Application functions | 638 | 246 (38.6%) | 206 (32.3%) | 125 (19.6%) |
+| Game-logic functions | 576 | 224 (38.9%) | 189 (32.8%) | 122 (21.2%) |
+| FUNCTION_MAP-linked functions | 236 | 236 (100%) | 198 (83.9%) | 123 (52.1%) |
+| Curated race-path functions | 61 | 61 (100%) | 47 (77.0%) | 38 (62.3%) |
 
 Here **implemented (any)** means partial, implemented, or intentionally
 replaced by portable platform functionality. **Verified (any)** is an aggregate
@@ -74,14 +76,14 @@ whole-game behavioral equivalence.
 
 | Scope | Denominator | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Whole executable | 1,359 | 67 (4.9%) | 7 (0.5%) | 0 (0.0%) | 2 (0.1%) | 74 (5.4%) |
-| Internal functions | 1,259 | 67 (5.3%) | 7 (0.6%) | 0 (0.0%) | 2 (0.2%) | 74 (5.9%) |
-| Application functions | 619 | 66 (10.7%) | 7 (1.1%) | 0 (0.0%) | 2 (0.3%) | 73 (11.8%) |
-| Game-logic functions | 562 | 66 (11.7%) | 7 (1.2%) | 0 (0.0%) | 2 (0.4%) | 73 (13.0%) |
-| FUNCTION_MAP-linked functions | 143 | 64 (44.8%) | 5 (3.5%) | 0 (0.0%) | 2 (1.4%) | 69 (48.3%) |
-| Curated race-path functions | 61 | 32 (52.5%) | 3 (4.9%) | 0 (0.0%) | 2 (3.3%) | 35 (57.4%) |
+| Whole executable | 1,359 | 122 (9.0%) | 4 (0.3%) | 0 (0.0%) | 3 (0.2%) | 126 (9.3%) |
+| Internal functions | 1,259 | 122 (9.7%) | 4 (0.3%) | 0 (0.0%) | 3 (0.2%) | 126 (10.0%) |
+| Application functions | 638 | 121 (19.0%) | 4 (0.6%) | 0 (0.0%) | 3 (0.5%) | 125 (19.6%) |
+| Game-logic functions | 576 | 118 (20.5%) | 4 (0.7%) | 0 (0.0%) | 3 (0.5%) | 122 (21.2%) |
+| FUNCTION_MAP-linked functions | 236 | 120 (50.8%) | 3 (1.3%) | 0 (0.0%) | 3 (1.3%) | 123 (52.1%) |
+| Curated race-path functions | 61 | 37 (60.7%) | 1 (1.6%) | 0 (0.0%) | 2 (3.3%) | 38 (62.3%) |
 
-The two `known_divergence` functions are excluded from every verification band.
+The three `known_divergence` functions are excluded from every verification band.
 See [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) for the independent dimensions
 and exact vocabulary.
 
@@ -125,11 +127,11 @@ python3 -m unittest analysis/scripts/test_mcr_preservation_audit.py -v
 | — import thunks | 7 |
 | — linker/compiler thunks | 8 |
 | Compiler-runtime routines | 464 |
-| Application routines (`game_logic` + `platform_integration`) | 619 |
-| Unclassified game-region candidates | 169 |
-| FUNCTION_MAP rows | 139 |
-| Unique FUNCTION_MAP addresses | 143 |
-| Recognized functions linked to FUNCTION_MAP | 143 |
+| Application routines (`game_logic` + `platform_integration`) | 638 |
+| Unclassified game-region candidates | 150 |
+| FUNCTION_MAP rows | 220 |
+| Unique FUNCTION_MAP addresses | 240 |
+| Recognized functions linked to FUNCTION_MAP | 236 |
 
 Sections: all 1,259 internal functions have entries in `.text`; all 100
 external functions are in Ghidra's EXTERNAL space. There are no recognized
@@ -152,11 +154,11 @@ Primary categories are mutually exclusive and sum to 1,359:
 | `external_import` | 100 | 100 | 0 | 0 | Imported API functions |
 | `import_thunk` | 7 | 7 | 0 | 0 | Internal jumps to imported APIs |
 | `compiler_runtime` | 464 | 271 | 193 | 0 | Static CRT, x87/math helpers, unwind handlers, linker thunks |
-| `platform_integration` | 57 | 38 | 19 | 0 | Win32/DirectDraw/DirectInput/DirectSound/DirectPlay and dialog/window glue |
+| `platform_integration` | 62 | 44 | 18 | 0 | Win32/DirectDraw/DirectInput/DirectSound/DirectPlay and dialog/window glue |
 | `third_party_library` | 0 | 0 | 0 | 0 | No embedded third-party library was identified |
-| `game_logic` | 562 | 149 | 413 | 0 | Application/game behavior |
-| `unclassified` | 169 | 0 | 0 | 169 | Game-region candidates with no defensible attribution |
-| **Total** | **1,359** | **565** | **625** | **169** | |
+| `game_logic` | 576 | 232 | 344 | 0 | Application/game behavior |
+| `unclassified` | 150 | 0 | 0 | 150 | Game-region candidates with no defensible attribution |
+| **Total** | **1,359** | **654** | **555** | **150** | |
 
 The classification rules and their counts:
 
@@ -166,12 +168,12 @@ The classification rules and their counts:
 | `R-ITHUNK` | 7 | Body forwards to an external import ordinal |
 | `R-LINKTHUNK` | 8 | Linker thunk to an internal target; no application logic |
 | `R-CRT-REGION` | 456 | In the statically linked runtime block after the import-thunk table; named CRT/unwind symbols or connected to them |
-| `R-GAME-MAP` | 130 | Curated FUNCTION_MAP evidence |
-| `R-MANUAL` | 39 | Manually adjudicated classification with a recorded rationale |
-| `R-PLATFORM-API` | 25 | Direct Win32/DirectX-family API calls |
+| `R-GAME-MAP` | 199 | Curated FUNCTION_MAP evidence |
+| `R-MANUAL` | 60 | Manually adjudicated classification with a recorded rationale |
+| `R-PLATFORM-API` | 23 | Direct Win32/DirectX-family API calls |
 | `R-PLATFORM-THIN` | 12 | Thin Kernel32 wrapper |
-| `R-GAME-REACH` | 413 | Game code region and reachable from WinMain through direct call edges |
-| `R-GAME-UNREACHED` | 169 | Game code region but no direct WinMain path and no curated evidence |
+| `R-GAME-REACH` | 344 | Game code region and reachable from WinMain through direct call edges |
+| `R-GAME-UNREACHED` | 150 | Game code region but no direct WinMain path and no curated evidence |
 
 The runtime boundary is structural evidence, not a convenient address range:
 the import-thunk table starts at RVA `0x50bc0`, the statically linked runtime
@@ -298,27 +300,26 @@ rows to the inventory.
 
 | Reconciliation result | Count | Detail |
 | --- | ---: | --- |
-| FUNCTION_MAP rows | 139 | Seven-column table rows |
-| Unique row addresses | 143 | Some rows cover multiple functions |
-| Row addresses resolved exactly to a recognized function | 143 | 100% of row addresses |
-| Linked recognized functions | 143 | One function per address; duplicates below |
+| FUNCTION_MAP rows | 220 | Seven-column table rows |
+| Unique row addresses | 240 | Some rows cover multiple functions |
+| Row addresses resolved exactly to a recognized function | 236 | 98.3% of unique row addresses |
+| Linked recognized functions | 236 | One function per address; duplicates below |
 | Addresses contained in a larger Ghidra function | 0 row addresses | 2 additional prose-only addresses are contained |
-| Row addresses outside recognized functions | 0 | — |
-| Duplicate addresses | 5 | Two identical-status, three status conflicts |
-| Addresses mentioned only in map prose | 27 | 24 exact, 2 contained, 1 outside |
+| Row addresses outside recognized functions | 4 | All four lie in recognized code gaps |
+| Duplicate addresses | 7 | Three identical-status, four status conflicts |
+| Addresses mentioned only in map prose | 28 | 25 exact, 2 contained, 1 outside |
 | Evidence-note addresses without a map row | 6 | WndProc, menu handler, 3 UI-metric addresses, 1 gap candidate |
-| Unique `FUN_` addresses in evidence notes | 342 | 332 exact, 5 contained in a larger function, 5 in code gaps, 0 stale/missing |
-| Native source/test path references | 59 | All 59 paths exist; 24 are shared by multiple original functions (many-to-one, recorded separately) |
+| Unique `FUN_` addresses in evidence notes | 402 | 390 exact, 7 contained in a larger function, 5 in code gaps, 0 stale/missing |
+| Native source/test path references | 94 | All 94 paths exist; 39 are shared by multiple original functions (many-to-one, recorded separately) |
 
 ### Evidence-note references
 
 Every `FUN_<address>` mention in `analysis/evidence/*.md` and `formats/*.md`
-is resolved against the snapshot: **342 unique addresses, 332 exact entries,
-5 contained in a larger recognized function, 5 inside code gaps, and 0
-unresolved**. The five gap references are `0x41b490`, `0x4272e0`, `0x427d40`,
-`0x42e000` and `0x42eb50`; they are investigated routines that the function
-manager does not recognize. The audit fails if a future note introduces a
-`FUN_` address that resolves to none of those classes.
+is resolved against the snapshot: **402 unique addresses, 390 exact entries,
+7 contained in a larger recognized function, 5 inside code gaps, and 0 stale
+or missing references**. The five gap references are explicitly accounted for
+as code outside recognized function bodies. The audit fails if a future note
+introduces a `FUN_` address that resolves to none of those classes.
 
 ### Addresses mentioned only in prose
 
@@ -331,7 +332,7 @@ resolve as follows:
   `0x41fbf0..0x41fcde`).
 - **`0x4029ae` is outside every recognized function**, inside the gap
   `0x402760..0x402bd5`.
-- The other 24 prose addresses match an existing function entry exactly. No
+- The other 25 prose addresses match an existing function entry exactly. No
 obsolete row address was found: every row address resolves to a recognized
 function, a containing body, or a code gap. The audit fails if a new row or
 evidence reference resolves to none of those classes.
@@ -342,16 +343,18 @@ marks where future re-analysis should refine the snapshot.
 
 ### Duplicate rows
 
-Five addresses appear in more than one curated row because a routine
-participates in two subsystems. Three rows disagree on status:
+Seven addresses appear in more than one curated row because a routine
+participates in two subsystems. Four addresses disagree on status:
 
 | Address | Statuses | Review note |
 | --- | --- | --- |
-| `0x407ce0` | `ANALYZED`, `PARTIALLY_IMPLEMENTED` | Two roles (vehicle resource lookup and physics initialization). The strongest status was applied; the later physics row is the more complete account. |
-| `0x413320` | `ANALYZED`, `IMPLEMENTED` | Two interpretations (runtime descriptor collection vs. particle-pool slot collection). Requires manual review; the strongest status was applied. |
-| `0x4142e0` | `PARTIALLY_IMPLEMENTED`, `ANALYZED` | Same textured scanline routine in two contexts; the partial implementation is the stronger account. |
+| `0x407ce0` | `ANALYZED`, `PARTIALLY_IMPLEMENTED` | Different MCR-04 resource-lookup and MCR-09 vehicle-initialization scopes; the native static vehicle table does not cover the DAT resource-ID lookup, so `PARTIALLY_IMPLEMENTED` is retained. |
+| `0x413320` | `ANALYZED`, `IMPLEMENTED` | The later MCR-09/MCR-10 evidence identifies the 0x13c-byte slots as the per-wheel smoke/dust pool and verifies its newest-to-oldest walk; the separate MCR-07 consumer remains unreconstructed. |
+| `0x4142e0` | `PARTIALLY_IMPLEMENTED`, `ANALYZED` | Both rows describe the textured scanline rasterizer. The MCR-07 row is outdated; the MCR-05/06 scope is retained, with per-face lighting, quad coverage and final pixels open. |
+| `0x43ab10` | `ANALYZED`, `PARTIALLY_IMPLEMENTED` | Later MCR-11.1 evidence identifies the HUD asset constructor and its consumed digit/label tables; staging-buffer layout, unused banner tables and multiplayer fields remain open. |
 
-The other two duplicates (`0x41ac40`, `0x41dd00`) have identical statuses.
+The other three duplicates (`0x41ac40`, `0x41dd00`, `0x43f2b0`) have identical
+statuses. All four conflicts have recorded, evidence-backed adjudications.
 
 ### Evidence-contradiction boundary
 
@@ -372,15 +375,16 @@ The machine-readable numbers are in
 
 Key points:
 
-- **Binary understanding** is not implementation and not fidelity. 155
-  functions are analyzed and 1 is identified in existing evidence; 633 are uninvestigated;
-  570 are not applicable (imports, thunks, and compiler runtime).
-- **Implementation** is independent: 19 implemented, 77 partial, 10 replaced,
-  683 not implemented, and 570 not applicable over the whole executable.
-- **Fidelity** is independent: 54 bounded, 7 indirect, 13 runtime
-  observational, 2 known divergence, 713 not compared, and 570 not applicable.
+- **Binary understanding** is not implementation and not fidelity. 246
+  functions are analyzed and 1 is identified in existing evidence; 542 are
+  uninvestigated; 570 are not applicable (imports, thunks, and most compiler
+  runtime).
+- **Implementation** is independent: 34 implemented, 163 partial, 10 replaced,
+  582 not implemented, and 570 not applicable over the whole executable.
+- **Fidelity** is independent: 108 bounded, 4 indirect, 14 runtime
+  observational, 3 known divergence, 660 not compared, and 570 not applicable.
 - The **race-path denominator is separate**: 61 functions across 9 stages, of
-  which 35 are verified for the stated scopes. It is not a whole-executable
+  which 38 are verified for the stated scopes. It is not a whole-executable
   percentage and does not promote every function in a passing scenario.
 
 ## Race-path map
@@ -400,7 +404,7 @@ stage.
 - All call-graph endpoints exist in the inventory.
 - Reconciliation address accounting is exact and the four resolution classes
   are disjoint.
-- The three conflicting FUNCTION_MAP implementation statuses have explicit
+- The four conflicting FUNCTION_MAP implementation statuses have explicit
   adjudications; a conflict without one fails validation, and an adjudication
   cannot exceed the strongest curated row.
 - Every committed generated artifact is byte-identical to a fresh
@@ -423,9 +427,9 @@ stage.
 
 - The inventory is subset-complete relative to one Ghidra analysis snapshot,
   not a proof of complete function discovery.
-- Classification of the 413 medium-confidence game functions rests on region
+- Classification of the 344 medium-confidence game functions rests on region
   and direct-call reachability, not on per-function behavior.
-- The 169 unclassified functions remain visible in whole-executable
+- The 150 unclassified functions remain visible in whole-executable
   percentages; they are not silently assigned to game logic.
 - Subsystem tags overlap and can include incidental text mentions.
 - Strong fidelity claims are limited to the scopes in
@@ -443,10 +447,11 @@ The highest-value inventory-specific follow-ups are:
 1. Resolve the `0x426050` (WndProc) and `0x42eb50` (menu event) discovery gaps,
    and decide whether to create functions for the 45 prologue candidates in a
    future analysis snapshot.
-2. Review the three status-conflicting duplicate rows, especially `0x413320`.
-3. Investigate the 184 game-region functions not reachable through direct
-   `WinMain` edges: 169 are unclassified, 11 are platform wrappers, 3 are
-   linker thunks and 1 is a mapped game routine. The largest unclassified
-   bodies are `FUN_0044aae0` (3,608 bytes) and `FUN_00427300` (2,099 bytes).
+2. Review the four status-conflicting duplicate rows, especially `0x413320`.
+3. Investigate the remaining game-region functions not reachable through
+   direct `WinMain` edges. The current audit retains 150 unclassified
+   functions; the 11 platform wrappers, 3 linker thunks and 1 mapped game
+   routine are separately accounted for. The largest unclassified bodies are
+   `FUN_0044aae0` (3,608 bytes) and `FUN_00427300` (2,099 bytes).
 4. Trace the 438 indirect call sites to identify vtable/function-pointer
    targets that static direct-call analysis cannot see.

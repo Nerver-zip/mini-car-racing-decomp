@@ -407,6 +407,12 @@ front-slot input to check the first three ammunition decrements and their
 24-update spacing. This checks native integration only; the original trace and
 its comparison boundaries are documented separately.
 
+`--plasma-fixture --mode capture --track-count 1` buys display cell 3 (weapon
+ID 2) through the native garage and verifies one consumed round and one
+projectile at tick 400. The companion `fun_mode_session` regression checks the
+native reflection against a synthetic vertical edge. Neither check compares
+Plasma flight or bounce with the original runtime.
+
 Value `FUN_PREPARE_PROJECTILE_HIT=4` moves the first car into one active
 projectile at tick 520 without changing its health or the projectile. Value
 `5` requires two participants, prepares the victim as in value `3`, and sets

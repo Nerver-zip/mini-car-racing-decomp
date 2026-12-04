@@ -126,6 +126,7 @@ struct FunWeaponMuzzle {
 struct FunProjectileEdgeContact {
     formats::AsphaltDuellCoursePoint position{};
     std::uint32_t face_index{};
+    std::uint8_t edge_index{};
     std::uint8_t face_flags{};
     float reverse_fraction{};
 };
@@ -164,7 +165,7 @@ find_fun_projectile_edge_contact(const CourseCollisionWorld& world,
             return FunProjectileEdgeContact{{current.x + reverse_fraction * dx,
                 current.y + reverse_fraction * dy,
                 current.z + reverse_fraction * (previous.z - current.z)}, index,
-                face.flags, reverse_fraction};
+                static_cast<std::uint8_t>(edge), face.flags, reverse_fraction};
         }
     }
     return std::nullopt;

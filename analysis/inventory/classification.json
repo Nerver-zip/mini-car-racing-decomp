@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 652,
+  "high": 654,
   "low": 150,
-  "medium": 557
+  "medium": 555
  },
  "functions": [
   {
@@ -2659,21 +2659,26 @@
   {
    "body_size": 1068,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00011390",
    "entry_va": "0x00411390",
    "id": "fn_00411390",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00411390",
    "outgoing_code_refs": 27,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00411390",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "persistence",
+    "physics",
+    "rendering",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -2695,7 +2700,9 @@
    "region": "game_code",
    "subsystem_tags": [
     "collision",
+    "persistence",
     "rendering",
+    "startup",
     "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
@@ -2703,21 +2710,26 @@
   {
    "body_size": 716,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00011b40",
    "entry_va": "0x00411b40",
    "id": "fn_00411b40",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00411b40",
    "outgoing_code_refs": 21,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00411b40",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "persistence",
+    "physics",
+    "rendering",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -2761,6 +2773,7 @@
    "region": "game_code",
    "subsystem_tags": [
     "collision",
+    "persistence",
     "rendering"
    ],
    "unresolved_indirect_sites": 0
@@ -2864,8 +2877,9 @@
    "region": "game_code",
    "subsystem_tags": [
     "collision",
-    "physics",
-    "rendering"
+    "persistence",
+    "rendering",
+    "startup"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -27970,7 +27984,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 234,
+ "mapped_function_count": 236,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 38,
@@ -27981,12 +27995,12 @@
   "menus": 30,
   "networking": 9,
   "particles": 16,
-  "persistence": 35,
-  "physics": 31,
+  "persistence": 40,
+  "physics": 32,
   "race_lifecycle": 17,
-  "rendering": 98,
+  "rendering": 100,
   "resources": 50,
-  "startup": 46,
+  "startup": 50,
   "timing": 6,
   "vehicle_data": 25,
   "windowing": 23

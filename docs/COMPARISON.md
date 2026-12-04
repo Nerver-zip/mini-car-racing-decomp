@@ -817,16 +817,19 @@ The static dispatch and resource mapping are documented in
   selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
   prepared original duel exercised credited destruction; a bounded native
   participant fixture compares that observed event, but ordinary native play
-  has no opponent. Prepared score-limit runs recorded the 600-update finish
+  has no opponent. The native Plasma path also has a garage-fire smoke and a
+  synthetic-edge reflection regression, but no original Plasma runtime
+  comparison. Prepared score-limit runs recorded the 600-update finish
   interval. Solo Capture and Keep original results and overall ratings were
   observed, followed by return to the Fun course selector; native fixtures
-  exercise both routes. See the evidence
-  note for injected state, comparisons and remaining unknowns.
+  exercise both routes. See the evidence notes for injected state, comparisons
+  and remaining unknowns.
 - **NOT_COMPARED, remaining original rules:** multi-participant timer ties and
   ranking, the exact update that takes the finish timer from 1 to 0, the timed
   `Ok`/overall-rating/selector route, an uninterrupted natural Keep periodic
   award beyond the thirteenth, other causes and worlds for carrier destruction/respawn, CTF
-  pickup/capture guards on other worlds, most weapons, and broader
+  pickup/capture guards on other worlds, every weapon's original damage and
+  attribution path (including Plasma reflection), and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven

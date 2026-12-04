@@ -1786,8 +1786,8 @@
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
-    "src/simulation/fun_flag_world.cpp",
-    "src/simulation/fun_refill_world.cpp"
+    "include/mcr/simulation/fun_refill_world.hpp",
+    "src/simulation/fun_flag_world.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared world-41 Keep car position produces carrier 0 and score 1 through the original contact/coordinator path.",
@@ -1823,7 +1823,9 @@
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
-    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "include/mcr/simulation/fun_refill_world.hpp",
+    "src/simulation/fun_flag_world.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; a separate prepared Keep contact uses the original flag interaction and awards the first point. Definition-10 Ammo Up reload was separately prepared and compared.",
@@ -1991,16 +1993,22 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00011390",
    "entry_va": "0x00411390",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp",
+    "include/mcr/simulation/fun_projectile.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original Laser (ID 4) and machine-gun (ID 0) firing have bounded captures. ID-2's definition is captured and its edge branch is static-supported, but original Plasma launch/reflection remains unobserved.",
    "id": "fn_00411390",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00411390",
    "primary_category": "game_logic"
   },
@@ -2009,14 +2017,14 @@
    "entry_rva": "0x000117c0",
    "entry_va": "0x004117c0",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "include/mcr/simulation/original_physics.hpp",
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp",
     "src/simulation/original_physics.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Collects course-face candidates with `FUN_0044c4c0` and passes them with the vertex table to vehicle collision and ground-contact helpers.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit and one prepared two-participant hit have bounded runtime evidence. Plasma reflection has static and native-only evidence.",
    "id": "fn_004117c0",
    "implementation": "partial",
    "known_divergences": [],
@@ -2025,16 +2033,22 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00011b40",
    "entry_va": "0x00411b40",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp",
+    "include/mcr/simulation/fun_projectile.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original Laser and machine-gun straight trajectories are boundedly captured. ID-2's no-homing, zero-acceleration path is static-supported and native-tested; no original Plasma trajectory comparison exists.",
    "id": "fn_00411b40",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00411b40",
    "primary_category": "game_logic"
   },
@@ -2059,13 +2073,12 @@
    "entry_rva": "0x00012190",
    "entry_va": "0x00412190",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "src/simulation/original_physics.cpp"
    ],
-   "fidelity": "verified_indirect",
-   "fidelity_scope": "Tests candidate triangle edges for ground contact, selects height, and updates per-contact state. Falls back to `FUN_0044cf80` height sampling when no face qualifies.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified.",
    "id": "fn_00412190",
    "implementation": "partial",
    "known_divergences": [],
@@ -2134,13 +2147,13 @@
    "entry_rva": "0x00012ad0",
    "entry_va": "0x00412ad0",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/simulation/original_physics.cpp"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp"
    ],
-   "fidelity": "verified_indirect",
-   "fidelity_scope": "Tests movement against indexed face edges and updates contact position/velocity.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original Laser edge removal is observed at world-41 ticks 545/547. Plasma reflection is supported by the captured ID-2 row and static x86 path, with native-only regression coverage.",
    "id": "fn_00412ad0",
    "implementation": "partial",
    "known_divergences": [],

@@ -60,6 +60,19 @@ Keep the PR in Draft and do not merge.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
+- The native projectile world now enables weapon IDs 0 (machine gun), 2
+  (Plasma) and 4 (Laser). Original Laser and machine-gun shots have bounded
+  firing/trajectory captures. ID-2's captured definition selects one shot,
+  30 damage, 4.5 speed, a 480-tick initial lifetime and boundary reflection;
+  a synthetic-edge unit test and
+  native garage smoke exercise that path. There is no original Plasma firing
+  or bounce capture, and the other weapon IDs remain unsupported. See
+  `analysis/evidence/FUN-PLASMA-EDGE.md`.
+- A bounded headless menu run (`20261204T094852Z-3104719`) yielded black
+  captures before reaching a Fun session. Wine logged Direct3D initialization,
+  then the 25-second timeout and X11 cleanup reported `BadPixmap`. This does
+  not isolate the earlier in-race black-capture cause; original Plasma runtime
+  behavior remains unobserved.
 - Score-limited solo results flow through the results table and overall rating
   before returning to the Fun selector. A natural one-minute CTF run also
   reaches the original one-player Results panel with rank 1 and 0 points.
@@ -72,9 +85,11 @@ Keep the PR in Draft and do not merge.
 
 This MCR-12 continuation includes weapon, ammunition and pickup behavior needed
 for faithful Fun Mode gameplay. The earlier blanket exclusion of weapon
-mechanics no longer applies. Existing Laser and machine-gun experiments are
-partial and do not establish weapon parity; real hit, damage and attribution
-comparisons remain open. Ammo Up/reload is also required.
+mechanics no longer applies. Native ID 2 Plasma now uses its captured straight
+shot definition and static edge-reflection path. This is native-only coverage,
+not original runtime parity. Existing Laser and machine-gun experiments are
+also bounded; real hit, damage and attribution comparisons, the original Plasma
+bounce, and the remaining weapons are open. Ammo Up/reload is also required.
 
 An isolated original world-41 run bought and fired a level-one Laser, then
 used a prepared definition-10 contact to restore its consumed count from 0 to
@@ -87,13 +102,17 @@ event requests are verified; acoustic equivalence is not measured.
 
 ## Validation
 
-- The dev build and complete CTest report zero failures across 81 cases; one
-  optional graphics capture is skipped. Local canonical-asset tests passed.
-- The core build and CTest pass all 74 runnable tests; the optional MSD asset
-  test is disabled and one graphics capture is skipped.
+- The dev configure/build passed. CTest tests 1–56 passed in the first run;
+  after it was interrupted, `ctest --preset dev --output-on-failure -I 57,81`
+  passed the remaining 25 tests. All 81 registered tests therefore have a
+  passing result, with `native-race-projection-local-capture` skipped.
+- The core configure/build passed and CTest passed all 74 runnable cases; the
+  MSD asset test is disabled in this preset, and the optional projection
+  capture was skipped.
 - Python unit tests passed 208 tests with two skips. Documentation validation,
-  the regenerated preservation audit and `git diff --check` pass.
-- The full 33-session frontend matrix passed on the current dev binary:
+  the regenerated preservation audit (`--check`) and `git diff --check` pass.
+- The targeted native Plasma smoke bought and fired ID 2 on world 41. The full
+  33-session frontend matrix also passed on the current dev binary:
   Deathmatch, Capture and Keep on DAT worlds 41-51. This is native regression
   coverage, not original-runtime parity.
 - The repository skips remote CI for Draft PRs. Local builds, tests and
@@ -103,11 +122,11 @@ Reproduce with canonical local assets:
 
 ```sh
 cmake --preset dev
-cmake --build --preset dev
+TMPDIR=/var/tmp cmake --build --preset dev -j1
 ctest --preset dev --output-on-failure
 
 cmake --preset core
-cmake --build --preset core
+TMPDIR=/var/tmp cmake --build --preset core -j1
 ctest --preset core --output-on-failure
 
 python3 -m unittest discover -s tests -p 'test_*.py'
@@ -117,6 +136,7 @@ git diff --check
 
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode all
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --ammo-pickup-fixture --track-count 1
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --plasma-fixture --track-count 1
 ```
 
 ## Original comparison boundary
@@ -141,19 +161,22 @@ world-42 startup stream is matched through its first flag draw), broader Deathma
 attribution guards, multi-participant timer ties and ranking, the timed `Ok`
 route, the exact runout-to-zero update, Fun pause/quit and frontend cleanup,
 and full HUD status. The one-world RNG match does not establish random
-behavior on the other tracks. Weapon behavior remains incomplete and is part of MCR-12 acceptance;
-the existing Laser and machine-gun paths still need original-runtime damage
-and attribution comparisons.
+behavior on the other tracks. Weapon behavior remains incomplete and is part of
+MCR-12 acceptance: Laser and machine-gun damage/attribution need broader original
+comparison, Plasma's reflection has only static plus native evidence, and the
+other weapons have no native combat implementation.
 
 ## Storage and preservation
 
 The canonical executable, DAT, extracted resources and original captures stay
 local under ignored paths. No proprietary executable, raw asset or private
-profile is committed. The temporary Ghidra project and pseudocode logs were
-removed after preserving the compact reload findings in the evidence note.
-At the latest check (2026-12-04), after local validation, the root volume had
-about 4.5 GB free (98% used). The 15 run directories from the 11-world capture campaign, including
-retries and incomplete attempts, use about 260.5 MiB allocated. The world-42
+profile is committed. The REA projectile evidence bundle
+(`analysis/raw/rea/mcr12-fun-plasma-evidence.json`, 3.9 MiB) and captured weapon
+definition table remain ignored; the REA binary session was closed after
+export. At the latest check (2026-12-04), after local builds and tests, the
+  root volume had about 3.5 GB free (99% used). The 15 run directories from the
+11-world capture campaign, including retries and incomplete attempts, use
+about 260.5 MiB allocated. The world-42
 RNG run adds about 16 MiB of runtime logs and 2.1 MiB of QA files; the compact
 candidate records themselves are only a few kilobytes each. Keep future runs
 bounded and avoid duplicate raw recordings.

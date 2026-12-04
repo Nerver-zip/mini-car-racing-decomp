@@ -13,10 +13,36 @@
 
 namespace mcr::simulation {
 
-// ID-4 Laser and ID-0 machine gun share the non-homing projectile path. The
-// world is kept separate from presentation. This bounded solo path handles the
-// local owner as a target after its launch-immunity window. Explicit extra
-// targets are a test adaptation; moving-target parity, sound and effects remain open.
+struct FunFrontWeaponDefinition {
+    std::int32_t id;
+    float spread;
+    float speed;
+    std::size_t projectile_count;
+    std::int32_t damage;
+    std::int32_t trigger_interval;
+    std::int16_t lifetime;
+    bool reflects_from_edges;
+};
+
+// The supported rows are taken from the initialized 56-byte original weapon
+// records. Other IDs remain disabled until their targeting and hit behavior is
+// reconstructed. Zero-cadence weapons use the edge-triggered path; ID 0's 0.2s
+// cadence is 24 updates at the captured 120 Hz manager rate.
+[[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
+    std::int32_t weapon_id) noexcept {
+    static constexpr std::array<FunFrontWeaponDefinition, 3U> definitions{{
+        {0, 0.0F, 9.0F, 1U, 6, 24, 32767, false},
+        {2, 0.0F, 4.5F, 1U, 30, -1, 480, true},
+        {4, 0.06F, 6.0F, 2U, 20, -1, 32767, false},
+    }};
+    for (const auto& definition : definitions)
+        if (definition.id == weapon_id) return &definition;
+    return nullptr;
+}
+
+// This bounded solo world handles the local owner and explicit test targets.
+// It implements the straight Laser, machine-gun, and Plasma boundary-bounce
+// paths. Other weapon targeting, moving-target parity, sound, and effects remain open.
 class FunFrontProjectileWorld {
 public:
     struct Target {
@@ -39,9 +65,9 @@ public:
         hits_.clear();
         triggers_ = {};
         for (std::size_t i = 0; i < triggers_.size(); ++i) {
-            triggers_[i].weapon_id = (weapon_ids[i] == 4 || weapon_ids[i] == 0)
-                ? weapon_ids[i] : -1;
-            triggers_[i].interval = weapon_ids[i] == 0 ? 24 : -1;
+            const auto* definition = fun_front_weapon_definition(weapon_ids[i]);
+            triggers_[i].weapon_id = definition ? definition->id : -1;
+            triggers_[i].interval = definition ? definition->trigger_interval : -1;
         }
     }
 
@@ -54,18 +80,19 @@ public:
             for (std::size_t i = 0; i < triggers_.size(); ++i) {
                 const auto weapon_id = triggers_[i].weapon_id;
                 if (weapon_id < 0) continue;
+                const auto* definition = fun_front_weapon_definition(weapon_id);
+                if (!definition) continue;
                 if (triggers_[i].update(held[i], pressed[i], equipment.front[i]) !=
                     FunWeaponTriggerResult::fired) continue;
                 const auto muzzle = fun_weapon_muzzle(car, half_extent);
                 const auto spawned = spawn_fun_straight_projectiles(
                     muzzle.origin, muzzle.lateral_reference, muzzle.direction,
-                    weapon_id == 4 ? 0.06F : 0.0F, weapon_id == 4 ? 6.0F : 9.0F,
-                    weapon_id == 4 ? 2U : 1U);
+                    definition->spread, definition->speed, definition->projectile_count);
                 for (const auto& motion : spawned) {
                     if (shots_.size() >= 500U) break;
-                    shots_.push_back({motion, static_cast<std::int16_t>(32767),
+                    shots_.push_back({motion, definition->lifetime,
                                       0, static_cast<float>(car.ground_z), 1U,
-                                      static_cast<std::int32_t>(weapon_id == 4 ? 20 : 6)});
+                                      definition->damage, definition->reflects_from_edges});
                 }
             }
         }
@@ -80,11 +107,52 @@ public:
                 continue;
             }
             const auto hit = find_fun_projectile_edge_contact(course_, previous, p, shot.layer);
+            bool reflected = false;
             if (hit && ((hit->face_flags & 2U) != 0U ||
                         p.z - shot.ground_height < 0.05)) {
-                shot.motion.position = hit->position;
-                shot.lifetime = -1;
-            } else {
+                if (shot.reflects_from_edges && hit->face_index < course_.faces().size() &&
+                    hit->edge_index < 3U) {
+                    const auto& face = course_.faces()[hit->face_index];
+                    const auto first = face.vertices[hit->edge_index];
+                    const auto second = face.vertices[(hit->edge_index + 1U) % 3U];
+                    if (first >= 0 && second >= 0 &&
+                        static_cast<std::size_t>(first) < course_.vertices().size() &&
+                        static_cast<std::size_t>(second) < course_.vertices().size()) {
+                        const auto& a = course_.vertices()[static_cast<std::size_t>(first)];
+                        const auto& b = course_.vertices()[static_cast<std::size_t>(second)];
+                        const float edge_x = b.x - a.x;
+                        const float edge_y = b.y - a.y;
+                        const float edge_length = std::sqrt(edge_x * edge_x + edge_y * edge_y);
+                        if (edge_length > 0.0F) {
+                            const float normal_x = -edge_y / edge_length;
+                            const float normal_y = edge_x / edge_length;
+                            const float f1 = normal_x * shot.motion.direction.y -
+                                             normal_y * shot.motion.direction.x;
+                            const float f2 = -(normal_x * shot.motion.direction.x +
+                                               normal_y * shot.motion.direction.y);
+                            const float reflected_x = f2 * normal_x - f1 * normal_y;
+                            const float reflected_y = f1 * normal_x + f2 * normal_y;
+                            const float step = shot.motion.speed / 120.0F;
+                            // The original returns to the pre-step XY, reflects, then
+                            // advances one complete step in the reflected direction.
+                            shot.motion.position.x -= step * shot.motion.direction.x;
+                            shot.motion.position.y -= step * shot.motion.direction.y;
+                            shot.motion.direction.x = reflected_x;
+                            shot.motion.direction.y = reflected_y;
+                            shot.motion.position.x += step * shot.motion.direction.x;
+                            shot.motion.position.y += step * shot.motion.direction.y;
+                            reflected = true;
+                        }
+                    }
+                }
+                if (!reflected) {
+                    shot.motion.position = hit->position;
+                    shot.lifetime = -1;
+                }
+            }
+            if (shot.lifetime >= 0 && (!hit || reflected ||
+                ((hit->face_flags & 2U) == 0U &&
+                 p.z - shot.ground_height >= 0.05))) {
                 const auto ground = original_projectile_ground(course_, previous, p);
                 shot.ground_height = ground.height;
                 if (ground.layer) shot.layer = *ground.layer;
@@ -106,7 +174,7 @@ public:
                 const bool applied = apply_fun_projectile_damage(*target.car, *target.equipment, shot.damage);
                 hits_.push_back({0U, target.participant, !applied,
                     applied && before >= 0 && target.car->current_health < 0});
-                // Both weapon definitions remove the shot after a target hit.
+                // All currently supported rows remove the shot after a target hit.
                 shot.lifetime = -1;
                 return true;
             };
@@ -134,6 +202,7 @@ public:
         float ground_height;
         std::uint8_t owner_immunity;
         std::int32_t damage;
+        bool reflects_from_edges;
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }

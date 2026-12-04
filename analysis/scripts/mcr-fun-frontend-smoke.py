@@ -36,7 +36,7 @@ scenario = load_script("mcr-frontend-scenario.py", "mcr_scenario")
 
 
 def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
-             objective_fixture=False, capture_output=None, track_count=11, laser_fixture=False, laser_physical=False, armor_fixture=False, machinegun_fixture=False, finish_fixture=False, repair_fixture=False, ammo_pickup_fixture=False):
+             objective_fixture=False, capture_output=None, track_count=11, laser_fixture=False, laser_physical=False, armor_fixture=False, machinegun_fixture=False, finish_fixture=False, repair_fixture=False, ammo_pickup_fixture=False, plasma_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -107,7 +107,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
             checkpoint("click", "championship_menu", x=439, y=432)
             if laser_fixture:
                 checkpoint("click", "championship_garage", x=170, y=441)
-                checkpoint("click", "championship_garage", x=120 if machinegun_fixture else 43, y=395)
+                weapon_x = 120 if machinegun_fixture else 274 if plasma_fixture else 43
+                checkpoint("click", "championship_garage", x=weapon_x, y=395)
                 if armor_fixture:
                     checkpoint("click", "championship_garage", x=572, y=357)
                     checkpoint("click", "championship_garage", x=120, y=402)
@@ -219,6 +220,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if laser_fixture:
                     if machinegun_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=9 projectiles=1"
+                    elif plasma_fixture:
+                        pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=1"
                     else:
                         pattern = r"fun_qa_fire tick=\d+ ammo=0 projectiles=2" if laser_physical else r"fun_qa_fire tick=400 ammo=0 projectiles=2"
                     if not re.search(pattern, session_output):
@@ -271,6 +274,8 @@ def main():
                         help="prepare damage and contact with an original-style repair pickup")
     parser.add_argument("--machinegun-fixture", action="store_true",
                         help="buy and exercise the standard machine gun")
+    parser.add_argument("--plasma-fixture", action="store_true",
+                        help="buy Plasma and exercise its native projectile path")
     parser.add_argument("--armor-fixture", action="store_true",
                         help="buy Active armor and Laser on a compatible model")
     parser.add_argument("--laser-physical", action="store_true",
@@ -304,6 +309,12 @@ def main():
     if args.ammo_pickup_fixture:
         if args.mode == "all" or args.track_count != 1 or args.repair_fixture:
             raise RuntimeError("--ammo-pickup-fixture requires one mode and track and cannot be combined with --repair-fixture")
+    if args.plasma_fixture and (args.mode != "capture" or args.track_count != 1 or
+                                args.laser_fixture or args.laser_physical or
+                                args.machinegun_fixture or args.armor_fixture or
+                                args.ammo_pickup_fixture or args.repair_fixture or
+                                args.objective_fixture or args.finish_fixture):
+        raise RuntimeError("--plasma-fixture requires --mode capture --track-count 1 and no other fixture")
     if args.repair_fixture and (args.mode not in ("deathmatch", "capture") or args.track_count != 1):
         raise RuntimeError("--repair-fixture requires deathmatch or capture and --track-count 1")
     if args.finish_fixture:
@@ -322,8 +333,8 @@ def main():
             directory.mkdir()
             run_mode(name, y, args.exe.resolve(), args.dat.resolve(), args.font8.resolve(),
                      env, directory, args.timeout, args.objective_fixture, args.capture_output,
-                     args.track_count, args.laser_fixture or args.laser_physical or args.armor_fixture or args.machinegun_fixture or args.ammo_pickup_fixture,
-                     args.laser_physical, args.armor_fixture, args.machinegun_fixture, args.finish_fixture, args.repair_fixture, args.ammo_pickup_fixture)
+                     args.track_count, args.laser_fixture or args.laser_physical or args.armor_fixture or args.machinegun_fixture or args.ammo_pickup_fixture or args.plasma_fixture,
+                     args.laser_physical, args.armor_fixture, args.machinegun_fixture, args.finish_fixture, args.repair_fixture, args.ammo_pickup_fixture, args.plasma_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

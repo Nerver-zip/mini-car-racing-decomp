@@ -1078,3 +1078,19 @@ pickup. The native contact path restores ammunition from 0 to 1 and requests
 sound event 419. This verifies native firing-to-pickup integration, while
 collection remains position-prepared. The original isolated run independently
 records a consumed Laser round restored by the original Ammo Up contact path.
+
+### 2026-12-04 follow-up: ID-2 Plasma boundary path
+
+Captured weapon-definition row 2 and the pinned x86 projectile routines support
+a straight one-projectile path with 30 damage and an edge-reflection flag. The
+native world now implements that bounded branch and tests it against a
+synthetic vertical edge; a native garage smoke buys Plasma and fires one shot.
+The capture has lifetime factor `4.0f` at definition `+0x1c`; instructions at
+`0x41165e..0x4116a8` multiply it by manager rate `+0x60bc` and store the
+converted value. The 120-update rate is derived separately from the original
+Laser run `20261203T140427Z-1497136`, where a speed-6 shot moved 0.30 units over
+six updates. That gives a 480-tick initial lifetime. The native projectile
+definition and six-update test now use 480 and 474 ticks, respectively.
+There is no original Plasma firing or bounce capture, so this does not establish
+runtime parity. Full field values, instruction Evidence IDs, implementation
+details and remaining gaps are in [Plasma edge evidence](FUN-PLASMA-EDGE.md).

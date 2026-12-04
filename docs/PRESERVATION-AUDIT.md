@@ -132,37 +132,37 @@ at most one of the first four bands.
 | --- | --- | ---: |
 | Whole executable | Every Ghidra function record | 1,359 |
 | Internal functions | `.text` functions only | 1,259 |
-| Application functions | `game_logic` + `platform_integration` | 619 |
-| Game-logic functions | `game_logic` only | 562 |
-| FUNCTION_MAP-linked | Recognized functions linked to a curated row | 143 |
+| Application functions | `game_logic` + `platform_integration` | 638 |
+| Game-logic functions | `game_logic` only | 576 |
+| FUNCTION_MAP-linked | Recognized functions linked to a curated row | 236 |
 | Race-path functions | Curated functions in the nine race stages | 61 |
 
-Whole-executable percentages include the 169 unclassified functions and the
+Whole-executable percentages include the 150 unclassified functions and the
 570 not-applicable import/runtime records. They are intentionally conservative.
 
 ## Overall results
 
 | Scope | Denominator | Investigated | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
-| Whole executable | 1,359 | 156 (11.5%) | 106 (7.8%) | 74 (5.4%) |
-| Internal functions | 1,259 | 156 (12.4%) | 106 (8.4%) | 74 (5.9%) |
-| Application functions | 619 | 155 (25.0%) | 105 (17.0%) | 73 (11.8%) |
-| Game-logic functions | 562 | 140 (24.9%) | 95 (16.9%) | 73 (13.0%) |
-| FUNCTION_MAP-linked | 143 | 143 (100%) | 95 (66.4%) | 69 (48.3%) |
-| Race-path functions | 61 | 61 (100%) | 42 (68.9%) | 35 (57.4%) |
+| Whole executable | 1,359 | 247 (18.2%) | 207 (15.2%) | 126 (9.3%) |
+| Internal functions | 1,259 | 247 (19.6%) | 207 (16.4%) | 126 (10.0%) |
+| Application functions | 638 | 246 (38.6%) | 206 (32.3%) | 125 (19.6%) |
+| Game-logic functions | 576 | 224 (38.9%) | 189 (32.8%) | 122 (21.2%) |
+| FUNCTION_MAP-linked | 236 | 236 (100%) | 198 (83.9%) | 123 (52.1%) |
+| Race-path functions | 61 | 61 (100%) | 47 (77.0%) | 38 (62.3%) |
 
 The same denominators split into evidence bands:
 
 | Scope | Denominator | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Whole executable | 1,359 | 67 (4.9%) | 7 (0.5%) | 0 (0.0%) | 2 (0.1%) | 74 (5.4%) |
-| Internal functions | 1,259 | 67 (5.3%) | 7 (0.6%) | 0 (0.0%) | 2 (0.2%) | 74 (5.9%) |
-| Application functions | 619 | 66 (10.7%) | 7 (1.1%) | 0 (0.0%) | 2 (0.3%) | 73 (11.8%) |
-| Game-logic functions | 562 | 66 (11.7%) | 7 (1.2%) | 0 (0.0%) | 2 (0.4%) | 73 (13.0%) |
-| FUNCTION_MAP-linked | 143 | 64 (44.8%) | 5 (3.5%) | 0 (0.0%) | 2 (1.4%) | 69 (48.3%) |
-| Race-path functions | 61 | 32 (52.5%) | 3 (4.9%) | 0 (0.0%) | 2 (3.3%) | 35 (57.4%) |
+| Whole executable | 1,359 | 122 (9.0%) | 4 (0.3%) | 0 (0.0%) | 3 (0.2%) | 126 (9.3%) |
+| Internal functions | 1,259 | 122 (9.7%) | 4 (0.3%) | 0 (0.0%) | 3 (0.2%) | 126 (10.0%) |
+| Application functions | 638 | 121 (19.0%) | 4 (0.6%) | 0 (0.0%) | 3 (0.5%) | 125 (19.6%) |
+| Game-logic functions | 576 | 118 (20.5%) | 4 (0.7%) | 0 (0.0%) | 3 (0.5%) | 122 (21.2%) |
+| FUNCTION_MAP-linked | 236 | 120 (50.8%) | 3 (1.3%) | 0 (0.0%) | 3 (1.3%) | 123 (52.1%) |
+| Race-path functions | 61 | 37 (60.7%) | 1 (1.6%) | 0 (0.0%) | 2 (3.3%) | 38 (62.3%) |
 
-The jump from 5.4% whole-executable verification to 57.4% race-path
+The jump from 9.3% whole-executable verification to 62.3% race-path
 verification is not a contradiction: the race path is a small, deliberately
 selected denominator that excludes unclassified functions, imports, compiler
 runtime and unreached code. It must never be quoted as whole-game coverage.
@@ -173,33 +173,33 @@ runtime and unreached code. It must never be quoted as whole-game coverage.
 
 | Dimension | Values |
 | --- | --- |
-| Binary understanding | analyzed 155, identified 1, uninvestigated 633, not applicable 570 |
-| Implementation | implemented 19, partial 77, replaced 10, not implemented 683, not applicable 570 |
-| Fidelity | runtime observational 13, verified bounded 54, verified indirect 7, known divergence 2, not compared 713, not applicable 570 |
+| Binary understanding | analyzed 246, identified 1, uninvestigated 542, not applicable 570 |
+| Implementation | implemented 34, partial 163, replaced 10, not implemented 582, not applicable 570 |
+| Fidelity | runtime observational 14, verified bounded 108, verified indirect 4, known divergence 3, not compared 660, not applicable 570 |
 
-### Application functions (n = 619)
-
-| Dimension | Values |
-| --- | --- |
-| Binary understanding | analyzed 154, identified 1, uninvestigated 464 |
-| Implementation | implemented 19, partial 76, replaced 10, not implemented 514 |
-| Fidelity | runtime observational 13, verified bounded 53, verified indirect 7, known divergence 2, not compared 544 |
-
-### FUNCTION_MAP-linked functions (n = 143)
+### Application functions (n = 638)
 
 | Dimension | Values |
 | --- | --- |
-| Binary understanding | analyzed 143 |
-| Implementation | implemented 19, partial 72, replaced 4, not implemented 48 |
-| Fidelity | runtime observational 13, verified bounded 51, verified indirect 5, known divergence 2, not compared 72 |
+| Binary understanding | analyzed 245, identified 1, uninvestigated 392 |
+| Implementation | implemented 34, partial 162, replaced 10, not implemented 432 |
+| Fidelity | runtime observational 14, verified bounded 107, verified indirect 4, known divergence 3, not compared 510 |
+
+### FUNCTION_MAP-linked functions (n = 236)
+
+| Dimension | Values |
+| --- | --- |
+| Binary understanding | analyzed 236 |
+| Implementation | implemented 34, partial 160, replaced 4, not implemented 38 |
+| Fidelity | runtime observational 14, verified bounded 106, verified indirect 3, known divergence 3, not compared 110 |
 
 ### Race-path functions (n = 61)
 
 | Dimension | Values |
 | --- | --- |
 | Binary understanding | analyzed 60, identified 1 |
-| Implementation | implemented 9, partial 32, replaced 1, not implemented 19 |
-| Fidelity | runtime observational 9, verified bounded 23, verified indirect 3, known divergence 2, not compared 24 |
+| Implementation | implemented 9, partial 37, replaced 1, not implemented 14 |
+| Fidelity | runtime observational 9, verified bounded 28, verified indirect 1, known divergence 2, not compared 21 |
 
 All 61 race-path functions have a curated understanding value (60 analyzed,
 1 identified). The identified entry is the countdown lamp path whose renderer
@@ -209,13 +209,13 @@ is not reconstructed; it is not a physics or rendering success claim.
 
 | Category | Functions | Understood | Implemented (any) | Verified (any) |
 | --- | ---: | ---: | ---: | ---: |
-| `game_logic` | 562 | 140 | 95 | 73 |
-| `platform_integration` | 57 | 15 | 10 | 0 |
+| `game_logic` | 576 | 224 | 189 | 122 |
+| `platform_integration` | 62 | 22 | 17 | 3 |
 | `compiler_runtime` | 464 | 1 | 1 | 1 |
 | `external_import` | 100 | 0 (N/A) | 0 (N/A) | 0 (N/A) |
 | `import_thunk` | 7 | 0 (N/A) | 0 (N/A) | 0 (N/A) |
 | `third_party_library` | 0 | 0 | 0 | 0 |
-| `unclassified` | 169 | 0 | 0 | 0 |
+| `unclassified` | 150 | 0 | 0 | 0 |
 
 The single analyzed/implemented/verified compiler-runtime row is `__ftol`
 (`FUN_00451f30`), which is covered by the tile-renderer evidence. It is a CRT
@@ -223,32 +223,31 @@ helper, not game logic, and should not be counted as an application function.
 
 Platform integration has 10 `replaced` rows (DirectDraw surface/display
 bootstrap and DirectInput/input setup under D-01/D-02), no `implemented` row,
-and no verified fidelity. The native platform layer is a replacement, not a
-reconstruction of the original DirectDraw/DirectInput behavior.
+and 3 bounded fidelity rows. Those bounded checks do not establish behavioral
+equivalence for the original DirectDraw/DirectInput platform layer.
 
-## What "verified (any)" means for the 74 rows
+## What "verified (any)" means for the 126 rows
 
-`verified_any` is an aggregate over three evidence bands. Of the 74 rows, **67
-are direct** (54 bounded comparisons and 13 runtime-observational scenarios),
-**7 are indirect-only**, and **0 are strong whole-routine equivalence**. The 2
+`verified_any` is an aggregate over three evidence bands. Of the 126 rows, **122
+are direct** (108 bounded comparisons and 14 runtime-observational scenarios),
+**4 are indirect-only**, and **0 are strong whole-routine equivalence**. The 3
 `known_divergence` rows are outside the aggregate.
 
-- **13 runtime-observational rows** are the routines exercised by official
+- **14 runtime-observational rows** are the routines exercised by official
   differential captures: the movement/contact/lifecycle core and the
   smoke/dust/skid pipeline. Their scopes and residual risks are in
   [COMPARISON.md](COMPARISON.md).
-- **54 verified-bounded rows** include the start-grid arithmetic, attribute
+- **108 verified-bounded rows** include the start-grid arithmetic, attribute
   tables, booster/damage/lifecycle formulas, tile helpers, and the
   partial vehicle/shadow projection. "Bounded" means the stated cases, not
   every branch.
-- **7 verified-indirect rows** are exercised indirectly without a direct
-  per-sample original output: the heightfield query, face candidate
-  collection, ground-contact curve, edge clipping, and the posed body
-  transform (via body-frame parity).
-- **2 known-divergence rows** are the D-10 shadow-bounds pair
-  (`FUN_00417830`, `FUN_004138d0`). Placement and the `2560*v118` sun term are
-  verified, but the original quad under nonzero pitch is up to ~14 px taller at
-  mid-flight; the mismatch is recorded rather than promoted.
+- **4 verified-indirect rows** are exercised indirectly without a direct
+  per-sample original output: `FUN_00409ee0` ground-triangle height,
+  `FUN_0040a0a0` ground/contact update, `FUN_0044c4c0` face-candidate
+  collection, and `FUN_0044cf80` heightfield sampling.
+- **3 known-divergence rows** are `FUN_0040e6c0` and the D-10 shadow pair
+  (`FUN_00417830`, `FUN_004138d0`). These values are excluded from
+  `verified_any`.
 
 Representative runtime-observational rows:
 
@@ -260,18 +259,27 @@ Representative runtime-observational rows:
 | `FUN_0040b460`, `FUN_00413060`, `FUN_00413220`, `FUN_00413320` | c3 drift smoke and c8 off-road dust |
 | `FUN_004399a0`, `FUN_00439b20`, `FUN_00439d10`, `FUN_0043a090`, `FUN_0043a7d0`, `FUN_0043aa10` | Ribbon/alpha/LUT compositor on c3/c8 |
 
-## Known divergences
+## Known divergence values
 
 | Function(s) | Divergence | Boundary |
 | --- | --- | --- |
+| `FUN_0040e6c0` | D-15 ghost draw order is inferred; record bytes 13 and 14 are omitted | Ghost playback is position-only and its relative draw order against the player has not been verified |
 | `FUN_00417830`, `FUN_004138d0` | D-10 shadow quad extent under nonzero pitch | Apex/touchdown and the sun term match; mid-flight negative pitch differs by up to ~14 px (offset up to (19,10) px at tick 1090) |
-| `FUN_00408590` | Course-24 reverse-phase drift from tick 223; c4-bounce tick-823 speed residual; c4-bounce post-death window from tick 2803 | All other retained official comparisons MATCH; these residuals are open |
+
+The audit assigns `known_divergence` to these three functions. These values
+are excluded from `verified_any`.
+
+### Other residuals on verified scopes
+
+| Function(s) | Residual | Boundary |
+| --- | --- | --- |
+| `FUN_00408590` | Course-24 reverse-phase drift from tick 223; c4-bounce tick-823 speed residual; c4-bounce post-death window from tick 2803 | All other retained official comparisons MATCH; these residuals remain open within the recorded verified scope |
 | `FUN_0040b460` | Native skid fade uses a private LCG instead of the shared original RNG | Drift/dust emission and ribbons match; per-race skid phase differs |
 | `FUN_0044bd80` | c4-bounce off-map background repetition | The blitter's row/cell decode is verified; the caller camera math is untraced |
 
-The two D-10 rows are the only functions whose fidelity value is
-`known_divergence`. The other items are noted on verified rows because the
-verified scope remains valid; they are not silently promoted.
+These residuals remain documented on their rows because the corresponding
+bounded verified scopes remain valid; they do not use the `known_divergence`
+value in the current audit.
 
 ## Fidelity boundaries and uncertainty
 
@@ -281,10 +289,10 @@ verified scope remains valid; they are not silently promoted.
   subsystem. For example, the lifecycle session passes a 3,468-tick course-0
   compare, but `FUN_0040c9f0` is only verified for that course, and the lamp
   renderer `FUN_00421170` remains unverified.
-- The 413 medium-confidence game functions are attributed by region and direct
+- The 344 medium-confidence game functions are attributed by region and direct
   reachability, not by behavior. Their implementation is `not_implemented`
   unless a curated row exists.
-- The 169 unclassified functions are not "probably game logic" in the totals;
+- The 150 unclassified functions are not "probably game logic" in the totals;
   they remain a separate low-confidence bucket.
 - Function-discovery gaps mean the whole-executable denominator is itself an
   undercount of the true binary function surface. At least `0x426050` (WndProc)
@@ -292,13 +300,13 @@ verified scope remains valid; they are not silently promoted.
   recognized set.
 - 438 indirect call sites remain unresolved. They limit static reachability and
   can hide both callbacks and library entry points.
-- The 57 platform functions include DirectDraw, DirectInput, DirectSound and
+- The 62 platform functions include DirectDraw, DirectInput, DirectSound and
   dialog glue. Their `replaced` status refers to the portable platform layer,
   not to behavioral equivalence of the original API use.
 
 ## FUNCTION_MAP status conflicts
 
-Three addresses carry two curated rows whose implementation-status cells
+Four addresses carry two curated rows whose implementation-status cells
 disagree. They are not silently resolved to the strongest value; each has an
 explicit adjudication in
 [`manual_review.json`](../analysis/inventory/manual_review.json) under
@@ -311,6 +319,7 @@ notes, so the historical descriptions are preserved.
 | `0x00407ce0` | MCR-04 per-driver model record (`ANALYZED`); MCR-09 initialization/reset state (`PARTIALLY_IMPLEMENTED`) | Same routine, different scopes. The native side maps the static attribute table and start state but not the DAT resource-ID lookup, so the partial status is retained. | `PARTIALLY_IMPLEMENTED` |
 | `0x00413320` | MCR-07 generic 12-descriptor walk (`ANALYZED`); MCR-09/MCR-10 per-wheel smoke/dust pool (`IMPLEMENTED`) | Later evidence identifies the same `0x13c`-byte slots as the smoke/dust pool. The native newest-to-oldest walk is implemented and exercised on c3/c8; the MCR-07 consumer `FUN_00424c70` is a separate unreconstructed caller. | `IMPLEMENTED` |
 | `0x004142e0` | MCR-05/06 textured rasterizer (`PARTIALLY_IMPLEMENTED`); MCR-07 static scanline path (`ANALYZED`) | Same routine. The MCR-07 row records the static call path without crediting the existing native scanline implementation; the MCR-05/06 implementation scope is current. | `PARTIALLY_IMPLEMENTED` |
+| `0x0043ab10` | MCR-02 loader (`ANALYZED`); MCR-05/06 HUD asset constructor (`PARTIALLY_IMPLEMENTED`) | MCR-11.1 identifies the HUD constructor and implements consumed digit/label tables; staging-buffer layout, unused banners and multiplayer fields remain open. | `PARTIALLY_IMPLEMENTED` |
 
 Validation enforces three rules: a conflict without an adjudication is an
 error; an adjudication cannot be stronger than every observed row; and an
@@ -321,12 +330,11 @@ manual entry cannot inflate metrics.
 ## Race-path coverage
 
 The single-player race path is mapped in [RACE-PATH-MAP.md](RACE-PATH-MAP.md):
-9 stages and 61 functions, of which 35 are verified for their stated scopes.
+9 stages and 61 functions, of which 38 are verified for their stated scopes.
 This is a **verified gameplay-path** denominator, separate from whole-executable
 and application-function coverage. It is not a claim that the original race is
-fully reconstructed: the four uninvestigated stage entries, the 24
-not-compared functions, the two known divergences and the stage-level
-unresolved lists remain visible.
+fully reconstructed: 21 functions remain not compared, two known divergences
+and the stage-level unresolved lists remain visible.
 
 ## Prioritized shortlist for MCR-11
 
@@ -341,7 +349,7 @@ starting point; this is the curated shortlist.
 | 1 | `FUN_00408590` course-24 reverse-phase drift and c4-bounce post-death window | The movement core is already runtime-verified on five scenarios; these are the remaining physics residuals closest to the verified path | Tick-823 speed residual is ~6% of the slope-force term with bit-equal inputs; post-death window is deferred destruction/respawn | Medium-hard |
 | 2 | Dead-car/destruction path: `FUN_0040c840`, `FUN_0040d380`, deferred `FUN_004201b0` behavior | Explains the c4-bounce tick-2803 divergence and the missing explosion visual | Explosion renderer and sounds are unlocated; respawn logic is verified | Medium |
 | 3 | `FUN_00417830` / `FUN_004138d0` D-10 shadow bounds | A bounded visual residual on an otherwise verified airborne path | Original shadow mesh/bounds path is unlocated under pitch | Medium |
-| 4 | Collision completeness: `FUN_004117c0`, `FUN_00412190`, `FUN_00412ad0` | Barriers are verified, but obstacles, high speed, jump landing and height-aware cases are not | Native code is partial; original per-sample contact values are missing | Medium |
+| 4 | Collision completeness: `FUN_004117c0`, `FUN_00412190`, `FUN_00412ad0` | Barriers are verified, but obstacles, high speed, jump landing and height-aware cases are not | Laser edge removal has bounded capture evidence; Plasma reflection has static and native-only evidence; original Plasma bounce and other contact values remain unverified | Medium |
 | 5 | Car-car collision `FUN_0040d9b0` and multi-participant behavior | Single-player grids and future AI/multiplayer depend on it; currently unmodelled | Called from `FUN_004201b0`; no original comparison | Medium |
 | 6 | Checkpoint/lap generalization `FUN_0040c9f0` | The one-lap course-0 MATCH is strong but narrow; the native tests all segments rather than spatial-grid candidates | Course/lap totals beyond course 0 unverified | Easy-medium |
 | 7 | HUD lamp and sprites: `FUN_00421170`, `LAP`/colon/status/banner resources | Remaining visual gap on every race frame; digits and `BZ:` are already decoded | Needs a HUD-visible original capture or renderer trace | Easy if capture available |
@@ -404,8 +412,8 @@ twice and rejects non-deterministic output.
 - No implication that `verified_any`, a union of bounded, indirect and
   strong-equivalence evidence, means whole-routine behavioral equivalence.
 - No implication that a passing CTest or a compiling source tree is fidelity.
-- No claim that the 143 FUNCTION_MAP-linked functions are the only important
+- No claim that the 236 FUNCTION_MAP-linked functions are the only important
   functions; absence from the map means "not investigated", not "unimportant".
-- No claim that the 619 application set is complete; the 169 unclassified
+- No claim that the 638 application set is complete; the 150 unclassified
   functions and the recognition gaps remain.
 - No whole-game percentage derived from the race-path denominator.
