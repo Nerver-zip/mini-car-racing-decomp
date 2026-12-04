@@ -151,10 +151,10 @@ int main() {
           natural_world.ground_flag()->position.y == natural_replacement.position.y,
           "native matches natural-run tick-922 capture, point and replacement");
 
-    // The natural world-41 Keep run (MCR-12-FUN-NATURAL-KEEP.md) picked up
-    // at tick 829 and scored again at tick 1069. Replay its sampled contact,
-    // then hold the captured carrier pose to isolate the scoring cadence;
-    // this is not a full vehicle trajectory comparison.
+    // Natural world-41 Keep traces (MCR-12-FUN-NATURAL-KEEP.md) observe one,
+    // two and three periodic awards across three runs. Replay the first run's
+    // sampled contact, then hold the captured carrier pose to isolate the
+    // repeated scoring intervals; this is not a full vehicle trajectory match.
     const FunObjectiveCandidate natural_keep_flag{
         0, 0, 0, {1.875F, -7.03125F, 0.0F}, 0};
     OriginalVehicleState natural_keep_car;
@@ -202,6 +202,30 @@ int main() {
     check(natural_keep_session.ticks() == 241U &&
           natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 2,
           "native matches natural Keep periodic point at original tick 1069");
+    for (int i = 0; i < 240; ++i) {
+        natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+        natural_keep_session.tick();
+    }
+    check(natural_keep_session.ticks() == 481U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 2,
+          "native maps the second natural Keep counter-zero sample");
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    natural_keep_session.tick();
+    check(natural_keep_session.ticks() == 482U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 3,
+          "native matches the second natural Keep periodic award");
+    for (int i = 0; i < 240; ++i) {
+        natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+        natural_keep_session.tick();
+    }
+    check(natural_keep_session.ticks() == 722U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 3,
+          "native maps the third natural Keep counter-zero sample");
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    natural_keep_session.tick();
+    check(natural_keep_session.ticks() == 723U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 4,
+          "native matches the third natural Keep periodic award");
 
     car.pos_x = 1.0;
     world.update(capture, vehicles);

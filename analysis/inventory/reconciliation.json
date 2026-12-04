@@ -8842,9 +8842,9 @@
       "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, and one target-guided natural world-41 Keep pickup/first periodic point",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, and target-guided natural world-41 Keep pickup/first three periodic points",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. Keep traces do not cover later periodic awards, finish guards, carrier loss, pause, or other worlds.",
+     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. Keep traces do not cover periodic awards beyond the third, finish guards, carrier loss, pause, or other worlds.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",

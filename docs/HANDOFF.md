@@ -26,11 +26,11 @@ Keep the PR in Draft and do not merge.
 - Capture and Keep use objective contact, carrier/capture state, scoring and
   replacement logic. One isolated target-guided original world-41 CTF run
   naturally picked up the flag at tick 615, scored on a capture at tick 922,
-  and relocated it. A separate target-guided Keep run picked up at tick 829,
-  awarded the first periodic point at tick 1069, and matches native sampled
-  contact/cadence checks. Both native tests replay sampled states rather than
-  full driving trajectories. Later Keep awards/loss, other tracks and shared-
-  RNG parity remain unverified.
+  and relocated it. Three target-guided Keep runs picked up naturally; the
+  third recorded periodic awards at ticks 1475, 1716 and 1957 after pickup at
+  1235. The native test repeats the sampled cadence while holding the carrier
+  pose; it does not replay the full driving trajectory. Keep awards beyond the
+  third, carrier loss, other tracks and shared-RNG parity remain unverified.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
@@ -103,7 +103,8 @@ consumed slot; a prepared two-pilot hit establishes one credited Deathmatch
 event. Natural CTF and Keep runs used target-guided controllers and do not
 prove full vehicle parity, general objective placement or all-world behavior.
 
-Open comparisons include later Keep periodic awards and carrier loss, flag
+Open comparisons include Keep periodic awards beyond the third observed point
+and carrier loss, flag
 generation and objective parity across tracks, broader Deathmatch attribution
 guards, multi-participant timer ties and ranking, the timed `Ok` route, the
 exact runout-to-zero update, Fun pause/quit and frontend cleanup, and full HUD

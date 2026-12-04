@@ -721,13 +721,14 @@ The static dispatch and resource mapping are documented in
   naturally reached original CTF cycle, not unaided play, all-world placement,
   Keep behavior, or a complete vehicle-physics match. See the
   [trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md).
-- **OBSERVED, natural Keep pickup and first periodic point:** a target-guided
-  one-human world-41 run used keyboard steering/throttle only and made no
-  gameplay-state writes. The original picked up at tick 829, immediately
-  awarded one point, left the counter at 239, showed zero at tick 1068 without
-  another award, then awarded the next point at tick 1069 and reset the counter
-  to 240. The profile was restored. This is one observed carrier interval;
-  later periodic awards, carrier loss, finish guards and other worlds remain
+- **OBSERVED, natural Keep pickup and repeated periodic points:** three
+  target-guided one-human world-41 runs used keyboard steering/throttle only
+  and made no gameplay-state writes. The first picked up at tick 829, then
+  scored at tick 1069. The second scored periodically at ticks 1290 and 1531;
+  the third picked up at tick 1235 and scored periodically at ticks 1475,
+  1716 and 1957. Each zero-counter sample preceded its award, and each award
+  reset the counter to 240. The profile was restored after all runs. Periodic
+  awards beyond the third, carrier loss, finish guards and other worlds remain
   open. See the
   [Keep trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
 - **MATCH, native sampled CTF boundaries:** the flag-world test replays the
@@ -736,11 +737,12 @@ The static dispatch and resource mapping are documented in
   replacement state. Probe history is reset before the final window because
   intermediate poses are omitted; this is not a continuous differential
   replay or RNG comparison.
-- **MATCH, native sampled Keep boundary and cadence:** the flag-world test
-  reproduces the tick-828 rejection and tick-829 natural pickup sample, then
-  checks the captured zero-counter boundary and point at relative updates 240
-  and 241. It holds the carrier pose while advancing the session, so omitted
-  vehicle motion is not represented as a full replay.
+- **MATCH, native sampled Keep boundary and repeated cadence:** the flag-world
+  test reproduces the tick-828 rejection and tick-829 natural pickup sample,
+  then checks three zero-counter boundaries and the corresponding points at
+  relative updates 240/241, 481/482 and 722/723. It holds the carrier pose
+  while advancing the session, so omitted vehicle motion is not represented as
+  a full replay.
 - **MATCH, native timer sequence:** the one-based `FunModeSession` test maps
   original tick 359 to update 360 (green and first decrement), tick 7559 to
   update 7560 (remaining `-1` and a 600-update result runout), and tick 7560 to
@@ -764,8 +766,9 @@ The static dispatch and resource mapping are documented in
   note for injected state, comparisons and remaining unknowns.
 - **NOT_COMPARED, remaining original rules:** multi-participant timer ties and
   ranking, the exact update that takes the finish timer from 1 to 0, the timed
-  `Ok`/overall-rating/selector route, later Keep periodic awards and carrier
-  loss, CTF pickup/capture guards on other worlds, most weapons, and broader
+  `Ok`/overall-rating/selector route, Keep periodic awards beyond the third
+  observed award and carrier loss, CTF pickup/capture guards on other worlds,
+  most weapons, and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
@@ -776,8 +779,8 @@ The static dispatch and resource mapping are documented in
   implementations; other weapons and ordinary attributed combat remain unavailable. Both use an approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.
 
-The single-participant timer, world-41 CTF cycle and first natural Keep scoring
-interval above are bounded to their observed cases; do not generalize them to
-ties, later Keep cycles, other worlds, or unobserved exit paths. Further work
-must compare Keep carrier loss, combat, multi-participant results, pause, quit
-and frontend cleanup.
+The single-participant timer, world-41 CTF cycle and first three natural Keep
+periodic intervals above are bounded to their observed cases; do not
+generalize them to ties, later Keep cycles, other worlds, or unobserved exit
+paths. Further work must compare Keep carrier loss, combat, multi-participant
+results, pause, quit and frontend cleanup.
