@@ -601,16 +601,28 @@ future priorities, not blockers. See
 - [x] Verify all 33 mode/world launches with one human, resource/mode checks,
       movement, and same-process return; exercise flag capture and Keep scoring
       through opt-in real-contact QA fixtures.
-- [ ] Compare one original Fun runtime's live objective and score transitions
-      against the native session. Static rule evidence is recorded; no dynamic
-      original Fun trace is available yet.
-- [ ] Verify timer outcome classification, tie handling, and original flag
-      placement across representative worlds.
+- [x] Capture and replay one target-guided natural world-41 CTF pickup, capture
+      score and replacement cycle. The native test compares the captured
+      pickup and final crossing boundaries, not a continuous driving trace.
+      See [objective evidence](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md).
+- [x] Capture the original one-minute CTF timer through natural expiry and its
+      one-player Results panel; compare the terminal timer sequence against the
+      native session test. See [timer evidence](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md).
+- [x] Capture and replay a target-guided natural world-41 Keep pickup and its
+      first periodic scoring point; native samples check contact and cadence.
+      This is not a full trajectory replay. See
+      [Keep evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
+- [ ] Compare later Keep awards, carrier loss/replacement and finish guards
+      against original runtime traces.
+- [ ] Verify multi-participant timer ties, the final runout-to-zero update,
+      pause/resume, and flag placement across representative worlds.
 
-**Exit boundary:** all native launch and interaction paths are testable, but
-the original-runtime rule comparison and outcome classification remain open.
-The code and evidence must remain explicitly partial until those checks have
-captured original outputs.
+**Exit boundary:** all native launch and interaction paths are testable. The
+one-player CTF minute timer, Results panel, one target-guided natural CTF
+objective cycle, and the first natural Keep pickup/periodic point now have
+original-runtime evidence. Later Keep cycles/loss, objective parity, ties and
+the remaining result/exit paths are still open, so Fun rule reconstruction
+remains explicitly partial.
 
 ## M2 — Native vertical slice (weeks)
 

@@ -1,0 +1,142 @@
+---
+title: "MCR-12 natural CTF pickup and capture"
+summary: "A target-guided but state-unmodified one-player original run records a world-41 CTF pickup, capture point, and objective relocation, with a narrow native replay of both event boundaries."
+category: evidence
+status: current
+tags:
+  - evidence
+  - fun-modes
+  - capture-the-flag
+  - runtime
+---
+
+# MCR-12: Natural Capture the Flag pickup and capture
+
+- Investigation date: 2026-12-03.
+- Exact edition: canonical Asphalt Duell mounted read-only at `/mnt/asphalt`.
+- ISO SHA-256: `13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee`.
+- Executable SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+- DAT SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+- QA shim SHA-256: `dec5e29e8e377d2fe0a6ae81e66d991d8a05dc829b2569b56836e1eec4d3b36e`.
+- Relevant RVAs: `FUN_0040cf60` (`0xcf60`), caller `FUN_0040f900`
+  (`0xf900`), dispatcher `FUN_0040fcd0` (`0xfcd0`).
+- Classification: observed original world-41 one-human CTF pickup, scoring,
+  and relocation; native replay agrees at the sampled pickup and final
+  crossing boundaries. Full driving, placement RNG, and other worlds remain
+  unverified.
+
+## Question
+
+Can the original CTF pickup and capture path be reached by driving through the
+game, and do the native contact and swept-crossing paths produce the same
+sampled state transitions?
+
+## Original runtime observations
+
+Run `20261203T230846Z-2352065` used the isolated headless runner, passed its
+display-isolation smoke test, and entered one-player CTF on world 41. The QA
+controller read the instrumented objective coordinates and sent only steering
+and throttle key input. It did not write vehicle pose, objective, carrier,
+score, timer, or other game state. The starting profile was a synthetic
+one-driver fixture; the user's profile was restored byte-for-byte. This is a
+target-guided natural interaction through original vehicle physics and
+collision, not unaided human play and not a state-prepared pickup.
+
+The original flag started at `(3.28125, -3.75, 0)`. The captured contact
+boundary was:
+
+| Coordinator tick | Vehicle XY | Carrier | Score | Flag XY | Observation |
+| ---: | --- | ---: | ---: | --- | --- |
+| 614 | `(3.37337583, -3.57813792)` | none | 0 | `(3.28125, -3.75)` | Not collected. |
+| 615 | `(3.36718046, -3.59368112)` | 0 | 0 | `(3.36718035, -3.59368110)` | Picked up; the objective then follows the carrier. |
+| 921 | `(5.37545783, -2.33631355)` | 0 | 0 | follows carrier | Still carrying before the crossing update. |
+| 922 | `(5.37872553, -2.31990006)` | none | 1 | `(-2.34375, -0.9375)` | Capture scored and a replacement objective appeared. |
+
+The captured world-41 kind-2 segment used by the native world is
+`(3.0392499, -2.25282526)` to `(6.03924465, -2.24717426)`. The original state
+changes show that the carrier crossed the valid capture area, received one
+point, and lost the carried state on the same coordinator update. The trace
+contains 925 post-update samples, ticks 0–924. It is a single world and one
+controlled run; it does not establish every direction, line, or mode.
+
+## Static REA evidence
+
+REA analyzed the exact executable SHA above and returned these retained
+Evidence records in the ignored local bundle
+`analysis/raw/rea/mcr12-fun-contact-20261203/evidence.json`:
+
+- `ev_21f79408c9d255bd83ffd3267463e04e5eb16262c3773667708d85cf5386e60f`:
+  disassembly of `FUN_0040cf60`. The active-object guard and object-contact
+  test are within `0x40cf60..0x40d180`; the vertical dot is accepted in
+  `[-0.02, +0.02]`, and the final transformed XY radius comparison is strict.
+- `ev_a6fac0ea41fbad452a0f4d1ea9604e22830b58d4412f48881d8a85dd75f3b4f3`:
+  `FUN_0040f900` iterates active object/vehicle pairs, calls the contact test
+  at `0x40f9d0..0x40f9f4`, then dispatches a successful interaction at
+  `0x40fa12`.
+- `ev_761aac78f62010182df42629f3f64b9e00b08af8afd24e3e8e769965df5c043a`:
+  `FUN_0040fcd0` dispatches the interaction. Its flag branch at
+  `0x410083..0x4100ad` deactivates the ground object, copies its XYZ to
+  coordinator `+0x58e4`, and writes the vehicle index to `+0x58e0`.
+
+This instruction evidence describes the path; it does not itself observe the
+runtime event. The original state trace provides that runtime evidence.
+
+## Native comparison
+
+`tests/fun_flag_world_test.cpp` now replays the captured contact and capture
+windows through the native `FunFlagWorld` and shared
+`original_object_contact()` implementation. It uses the original captured
+vehicle values `+0x7e0 = 0.0452568382`, `+0x7e4 = 0.5072847605`, and
+`+0x80c = 0.0892138705` for the contact and probe dimensions.
+
+The test rejects the tick-614 pose, accepts tick 615 with score 0, keeps the
+carrier through tick 921, and on tick 922 checks score 1, carrier cleared, and
+the observed replacement coordinate. The test resets probe history before
+the final three-sample window because it intentionally omits the intervening
+poses. It therefore verifies those sampled state boundaries, not a continuous
+native-versus-original vehicle replay, the candidate generator, or RNG parity.
+
+The earlier natural pickup run separately placed the flag at
+`(2.34375, -5.15625, 0)` and matched no pickup at tick 730 followed by carrier
+0 at tick 731. Across these CTF runs the observed initial objective positions
+differ; the runs do not establish a reproducible seed or complete random
+sequence.
+
+## Remaining gaps
+
+- Natural Keep pickup and periodic scoring have not been compared.
+- Flag loss, carrier destruction, and replacement after loss remain
+  state-prepared or native-only comparisons.
+- Other Fun worlds, capture segments, initial candidate ordering, the shared
+  RNG sequence, and retry exhaustion remain open.
+- The native race still does not have a complete original-versus-native
+  physics trajectory comparison for this driven run.
+- Screenshots are retained only in ignored local raw data; this note uses the
+  state trace and does not publish original game imagery.
+
+## Reproduction and retained artifacts
+
+The run used `analysis/raw/qa-harness/fun-natural-pickup-20261203T232000Z/drive_to_flag.py`
+with config SHA-256
+`55a1ae1ebf8a58515202ed79cd8adb579d7614e6c14df20f272f2befc594e926`.
+The trace files are under
+`analysis/raw/qa-harness/fun-natural-pickup-20261203T232000Z/interactive-crossing-session/qa-io/`:
+
+- `fun_state.bin`, 85,100 bytes, SHA-256
+  `be548a93752ab9c8d617f14b6d17d21daf70b255ee69d607fe31a0f1c6f012d6`.
+- `telemetry.bin`, 473,600 bytes, SHA-256
+  `1b2c70799975f46f801493b3cb059d8a953b8cc79c0ac926e06867446794ab89`.
+- `fun_launch_car.bin`, 1,312 bytes, SHA-256
+  `918edad6003ed258570865f5ac396ff9b518a0ae4dd6348f49118dfa13963998`.
+
+The profile backup and restored installed profile both hash to
+`f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`.
+The synthetic profile fixture hashes to
+`17f794f9752f355c955e28941685acc766ac6734e66a40936f684e8d4e5cd82c`.
+The isolated runner recorded the matching mounted/repository executable and
+DAT hashes and exited cleanly. Reproduce the native replay with:
+
+```sh
+cmake --build --preset dev --target mcr_fun_flag_world_tests
+./build/dev/mcr_fun_flag_world_tests
+```

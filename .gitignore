@@ -1,7 +1,7 @@
 # Local, copyrighted input: never commit the original game or extracted assets.
-/original/
-/extracted/
-/private/
+/original
+/extracted
+/private
 /analysis/snapshots/
 /analysis/raw/
 

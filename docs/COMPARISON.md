@@ -706,6 +706,46 @@ The static dispatch and resource mapping are documented in
   driving remain unverified. World 41 had 509 candidates in one original run;
   one observed candidate, face and position match the native list. See the
   static evidence note for run IDs and exact boundaries.
+- **OBSERVED, natural timer expiry:** a one-player CTF match on world 41 used
+  the menu-selected one-minute limit with no timer-state injection. Remaining
+  time first reached `-1` at coordinator tick 7559; finished count advanced at
+  tick 7560, and the finish timer then counted down from 599 to 1. A later
+  private-display capture shows the original `Race results` panel, rank 1,
+  `Alpha`, 0 points and `Ok`. This establishes the natural one-player route,
+  not tied standings or the timed `Ok` route. See the [timer trace and capture](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md).
+- **OBSERVED, natural CTF objective cycle:** a target-guided one-human world-41
+  run used keyboard steering/throttle only and made no gameplay-state writes.
+  The original rejects contact at tick 614, picks up at tick 615 with score 0,
+  awards one point and clears the carrier at tick 922, then replaces the flag
+  at `(-2.34375, -0.9375, 0)`. The profile was restored. This demonstrates one
+  naturally reached original CTF cycle, not unaided play, all-world placement,
+  Keep behavior, or a complete vehicle-physics match. See the
+  [trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md).
+- **OBSERVED, natural Keep pickup and first periodic point:** a target-guided
+  one-human world-41 run used keyboard steering/throttle only and made no
+  gameplay-state writes. The original picked up at tick 829, immediately
+  awarded one point, left the counter at 239, showed zero at tick 1068 without
+  another award, then awarded the next point at tick 1069 and reset the counter
+  to 240. The profile was restored. This is one observed carrier interval;
+  later periodic awards, carrier loss, finish guards and other worlds remain
+  open. See the
+  [Keep trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
+- **MATCH, native sampled CTF boundaries:** the flag-world test replays the
+  original vehicle/object contact boundary at ticks 614/615 and the final
+  carrier/crossing window at ticks 920–922. It compares score, carrier, and
+  replacement state. Probe history is reset before the final window because
+  intermediate poses are omitted; this is not a continuous differential
+  replay or RNG comparison.
+- **MATCH, native sampled Keep boundary and cadence:** the flag-world test
+  reproduces the tick-828 rejection and tick-829 natural pickup sample, then
+  checks the captured zero-counter boundary and point at relative updates 240
+  and 241. It holds the carrier pose while advancing the session, so omitted
+  vehicle motion is not represented as a full replay.
+- **MATCH, native timer sequence:** the one-based `FunModeSession` test maps
+  original tick 359 to update 360 (green and first decrement), tick 7559 to
+  update 7560 (remaining `-1` and a 600-update result runout), and tick 7560 to
+  update 7561 (the next runout value). The native test also checks all 600
+  runout updates; this is a state comparison, not rendered-frame parity.
 - **MATCH, bounded world-41 seed:** the original seed, 22 initial repair and
   ammunition positions, 128 placement draws and subsequent flag position were
   traced. An asset test reproduces that sequence from the recorded post-seed
@@ -722,9 +762,11 @@ The static dispatch and resource mapping are documented in
   observed, followed by return to the Fun course selector; native fixtures
   exercise both routes. See the evidence
   note for injected state, comparisons and remaining unknowns.
-- **NOT_COMPARED, remaining original rules:** minute-limit outcomes, natural
-  pickup and crossing guards, carrier loss, most weapons, and the full result
-  and broader result and abandonment flows still need original/native runtime comparisons.
+- **NOT_COMPARED, remaining original rules:** multi-participant timer ties and
+  ranking, the exact update that takes the finish timer from 1 to 0, the timed
+  `Ok`/overall-rating/selector route, later Keep periodic awards and carrier
+  loss, CTF pickup/capture guards on other worlds, most weapons, and broader
+  abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
   payloads and movement, but no matched original run compares every course's
@@ -734,5 +776,8 @@ The static dispatch and resource mapping are documented in
   implementations; other weapons and ordinary attributed combat remain unavailable. Both use an approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.
 
-Do not mark Fun rule functions BEHAVIOR_VERIFIED from these smoke tests. Further work must observe intermediate contact and crossing events and compare
-normal gameplay, combat, results and exit behavior.
+The single-participant timer, world-41 CTF cycle and first natural Keep scoring
+interval above are bounded to their observed cases; do not generalize them to
+ties, later Keep cycles, other worlds, or unobserved exit paths. Further work
+must compare Keep carrier loss, combat, multi-participant results, pause, quit
+and frontend cleanup.

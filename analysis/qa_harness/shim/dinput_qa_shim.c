@@ -395,6 +395,7 @@ typedef struct QaKeySpan {
 
 #define MAX_KEY_SPANS     4096U
 #define MAX_CAPTURE_TICKS 512U
+#define MAX_FUN_TRACE_ROWS 12000U
 
 enum QaMode {
     QA_MODE_DISABLED = 0,
@@ -445,6 +446,7 @@ static uint32_t g_fun_prepare_pickup = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_limit_pickup = 0U;
+static uint32_t g_fun_prepare_time_expiry = 0U;
 static uint32_t g_fun_prepare_self_destruction = 0U;
 static uint32_t g_fun_rng_trace = 0U;
 static uint32_t g_fun_shield_trace = 0U;
@@ -736,6 +738,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_self_destruction = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_LIMIT_PICKUP")) {
         g_fun_prepare_limit_pickup = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_TIME_EXPIRY")) {
+        g_fun_prepare_time_expiry = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PROJECTILE_HIT")) {
         g_fun_prepare_projectile_hit = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REFILL")) {
@@ -744,6 +748,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_pickup = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_TRACE")) {
         g_fun_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_FINISH_TRACE")) {
+        g_fun_finish_trace = parse_u32(val, 0);
     } else if (c_streq(key, "AUDIO_TRACE")) {
         g_audio_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FRONTEND_AUDIO_TRACE")) {
@@ -2058,6 +2064,23 @@ static char __fastcall hook_loop_step(void* coord) {
         g_fun_prepare_pickup = 0U;
         write_log_line("INFO FUN_PREPARE_PICKUP injected car XYZ before race step");
     }
+    /* Research-only time-limit probe. Keep the configured duration from the
+     * menu and prepare only remaining time immediately before one real update.
+     * The original countdown, finish guard and result path remain in control. */
+    if (g_fun_prepare_time_expiry == 1U && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        const uint32_t variant = rd_u32(cptr, 0x4143cU);
+        const uint32_t configured = rd_u32(cptr, 0x414b8U);
+        if ((variant == 1U || variant == 2U) && configured != 0U) {
+            *(int32_t*)((uint8_t*)coord + 0x414bcU) = 0;
+            g_fun_prepare_time_expiry = 0U;
+            g_fun_finish_trace = 1U;
+            write_log_line("INFO FUN_PREPARE_TIME_EXPIRY set remaining time to zero before tick 499 update");
+        } else {
+            g_fun_prepare_time_expiry = 0U;
+            write_log_line("ERROR FUN_PREPARE_TIME_EXPIRY requires a flag mode and nonzero configured minutes");
+        }
+    }
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
     char ok = real_fn(coord);
 
@@ -2078,7 +2101,8 @@ static char __fastcall hook_loop_step(void* coord) {
     }
 
     if (g_fun_finish_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_TICK) >= 499U && rd_u32(cptr, OFF_COORD_TICK) <= 1500U) {
+        rd_u32(cptr, OFF_COORD_TICK) >= 499U &&
+        rd_u32(cptr, OFF_COORD_TICK) < MAX_FUN_TRACE_ROWS) {
         static HANDLE finish_file = INVALID_HANDLE_VALUE;
         if (finish_file == INVALID_HANDLE_VALUE)
             finish_file = CreateFileA(QA_IO_DIR "\\fun_finish_trace.bin", GENERIC_WRITE,
@@ -2218,7 +2242,7 @@ static char __fastcall hook_loop_step(void* coord) {
     if (g_fun_trace && g_in_race && coord) {
         static HANDLE fun_file = INVALID_HANDLE_VALUE;
         static uint32_t fun_rows = 0U;
-        if (fun_rows < 7200U) {
+        if (fun_rows < MAX_FUN_TRACE_ROWS) {
             if (fun_file == INVALID_HANDLE_VALUE)
                 fun_file = CreateFileA(QA_IO_DIR "\\fun_state.bin", GENERIC_WRITE,
                                        FILE_SHARE_READ, 0, CREATE_ALWAYS,
@@ -2251,7 +2275,7 @@ static char __fastcall hook_loop_step(void* coord) {
     if (g_fun_trace && g_in_race && coord) {
         static HANDLE refill_file = INVALID_HANDLE_VALUE;
         static uint32_t refill_rows = 0U;
-        if (refill_rows < 7200U) {
+        if (refill_rows < MAX_FUN_TRACE_ROWS) {
             if (refill_file == INVALID_HANDLE_VALUE)
                 refill_file = CreateFileA(QA_IO_DIR "\\fun_refill.bin", GENERIC_WRITE,
                                           FILE_SHARE_READ, 0, CREATE_ALWAYS,

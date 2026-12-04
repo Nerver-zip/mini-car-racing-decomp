@@ -27,8 +27,9 @@ void FunModeSession::tick() {
         return;
     }
     ++ticks_;
-    // The shared native race countdown shows stages 1, 2 and green at
-    // 120, 240 and 360 updates. Only the green transition is needed here.
+    // The original post-update trace records stages 1, 2 and green at
+    // coordinator ticks 119, 239 and 359. Its zero-based coordinator tick
+    // maps to these one-based update counts.
     if (ticks_ == 120) countdown_stage_ = 1;
     else if (ticks_ == 240) countdown_stage_ = 2;
     else if (ticks_ == 360) countdown_stage_ = 3;
@@ -37,6 +38,8 @@ void FunModeSession::tick() {
         score_scratch_[i] = score_.score(i);
     }
     limit_.update(!green(), score_scratch_);
+    // On the original one-minute CTF trace, remaining time is -1 at tick
+    // 7559 and the finish timer is 600. This maps to native update 7560.
     if (finished()) finish_runout_remaining_ = 600U;
 }
 

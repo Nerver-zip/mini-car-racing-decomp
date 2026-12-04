@@ -24,9 +24,11 @@ class FunModeSession {
 public:
     explicit FunModeSession(FunModeSessionConfig config);
     void reset();
-    // One unpaused simulation update. The first green update follows the
-    // existing Time Trial countdown phase; its exact Fun-mode timer alignment
-    // is inferred from the original call order, not verified by a runtime trace.
+    // One unpaused simulation update. Original CTF traces show green and the
+    // first decrement at coordinator tick 359, remaining time -1 at tick 7559,
+    // and the first finished participant at tick 7560. The one-based session
+    // counter reaches those states on updates 360, 7560 and 7561. Multi-player
+    // ties, the original runout-to-zero update and pause/resume remain unverified.
     void tick();
 
     void credited_elimination(std::size_t attacker, std::size_t victim);

@@ -1391,14 +1391,18 @@
    "entry_rva": "0x0000cf60",
    "entry_va": "0x0040cf60",
    "evidence": [
-    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "src/simulation/original_object_contact.cpp",
+    "tests/fun_flag_world_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23 captures.",
+   "fidelity_scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23; natural world-41 CTF contact rejects tick 614 and accepts tick 615, with a second run rejecting tick 730 and accepting tick 731.",
    "id": "fn_0040cf60",
    "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040cf60",
    "primary_category": "game_logic"
   },
@@ -1768,16 +1772,21 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000f900",
    "entry_va": "0x0040f900",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "src/simulation/fun_flag_world.cpp",
+    "src/simulation/fun_refill_world.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One target-guided natural one-player world-41 CTF pickup; the controller supplies keyboard input and makes no gameplay-state writes.",
    "id": "fn_0040f900",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040f900",
    "primary_category": "game_logic"
   },
@@ -1803,10 +1812,11 @@
    "entry_va": "0x0040fcd0",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-    "include/mcr/simulation/fun_refill_world.hpp"
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Object interaction dispatch; kind 22 invokes event 5, reloads equipment via `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
+   "fidelity_scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; definition-10 Ammo Up reload was separately prepared and compared.",
    "id": "fn_0040fcd0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3611,16 +3621,20 @@
    "entry_rva": "0x000201b0",
    "entry_va": "0x004201b0",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
     "docs/COMPARISON.md",
     "include/mcr/render/time_trial_hud.hpp",
-    "tests/time_trial_hud_test.cpp"
+    "src/simulation/fun_mode_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. The broader driver coordinator remains unported.",
+   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/first periodic point are also observed; the broader driver coordinator remains unported.",
    "id": "fn_004201b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3722,10 +3736,12 @@
    "entry_rva": "0x00021320",
    "entry_va": "0x00421320",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`).",
+   "fidelity_scope": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`). The Fun time branch compares signed remaining time `+0x414bc` with zero and prepares the participant finish state when negative.",
    "id": "fn_00421320",
    "implementation": "partial",
    "known_divergences": [],

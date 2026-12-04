@@ -278,7 +278,7 @@ aids only.
 ## Fun mode state snapshots
 
 For a hash-pinned isolated original run, add `FUN_TRACE=1` to the QA shim
-configuration. The shim writes at most 7,200 post-update snapshots to
+configuration. The shim writes at most 12,000 post-update snapshots to
 `qa-io/fun_state.bin`. Each current record contains 23 little-endian 32-bit
 words: coordinator tick, race type, countdown, course resource, participant
 count, mode variant, score limit, configured time, remaining time, carrier
@@ -305,6 +305,23 @@ front-slot factor, multiplier and empty count `(3, 4, 0)` at tick 499. Value
 `3` moves the car at tick 650, allowing a previously purchased weapon to be
 fired first. These are state-prepared runs, not naturally driven pickups. The
 shim logs the injection; discontinuous movement may affect collision order.
+
+`FUN_PREPARE_TIME_EXPIRY=1` is a research-only time-limit probe. In a
+flag mode with a nonzero configured duration, it sets only remaining time to
+zero immediately before the original coordinator update at tick 499. The
+original update performs the timer decrement, finish check and subsequent
+result flow. This is a prepared timer value, not evidence of a naturally
+elapsed match or its terminal tick. The run is usable only if `shim.log`
+records both race entry and the preparation.
+
+`FUN_FINISH_TRACE=1` enables a read-only seven-word post-update trace from
+coordinator tick 499 through the bounded 12,000-tick capture window. Each row
+contains tick, finished count, finish timer, score limit, remaining time,
+first-participant score and the next participant's active byte. It changes no
+game state and is useful for natural minute-limit runs. `FUN_TRACE=1` separately
+records the 23-word coordinator snapshots described above, up to the same
+12,000-row bound. These hooks alter timing through the virtual clock; label the
+run instrumented even when no game-state preparation is enabled.
 
 With `FUN_TRACE=1`, `fun_refill.bin` contains bounded post-update snapshots,
 `fun_object_pool.bin` captures the initialized object pool, and

@@ -100,8 +100,9 @@ that association as direct observation of the simulation state.
 Check the world candidate table and type-2 geometry against decoded course records.
 Use bounded original runs to test flag pickup, crossing the capture target,
 carrier destruction and Keep scoring cadence. Inspect result handling for
-zero scores and ties and verify countdown start/expiry. Until then, this note
-must not be used as proof of full original/native equivalence.
+multi-participant zero scores and ties, the original runout-to-zero update,
+pause/resume and the timed `Ok` route. The observed one-player timer case does
+not prove full original/native equivalence.
 
 ## Further pickup and destruction analysis
 
@@ -165,19 +166,23 @@ routine before testing whether to decrement time: at `0x421149` the countdown
 sets `+0x41060` to zero when stage <= 2; `0x420bbf..0x420bd3` decrements the
 remaining time only when the configured duration and `+0x41060` are nonzero.
 The main loop increments `+0x41060` at `0x41f35c..0x41f372`. This supports
-starting the time limit at the green stage rather than launch. The completion
-check uses remaining time < 0, not <= 0; precise terminal tick and pausing
-should still be compared against the running original.
+starting the time limit at the green stage rather than launch. A natural
+one-minute CTF trace confirms the timer remains at zero through coordinator
+tick 7558 and first becomes negative (`-1`) at tick 7559; the participant finish
+count advances at tick 7560. The native one-based session counter maps these to
+updates 7559, 7560 and 7561 respectively. See the [MCR-12 timer evidence](MCR-12-FUN-TIME-LIMIT.md)
+for the trace, test and visible result panel. The completion check uses
+remaining time < 0, not <= 0.
 
 The ranking path prepares negative score keys at `0x420739..0x420756` and
 sorts them ascending at `0x420a06..0x420a49`, swapping on a strictly greater
 key only. The timed completion path copies those positions to the final
-participant positions even when scores are zero. Since non-adjacent swaps
-can reorder equal keys, and no complete result dialog was observed, this does
-not prove shared ranks, a tie declaration, or an arbitrary single winner. After
-all participants finish, `0x42150f..0x421532` waits on `+0x41014` before
-returning from the race loop; distinguish the finishing trigger from frontend
-return. Further runtime evidence is needed for tie and result presentation.
+participant positions even when scores are zero. A natural one-player run
+shows the `Race results` panel with rank 1 and 0 points, but it does not prove
+shared ranks, tie declaration, or arbitrary-winner behavior. After all
+participants finish, `0x42150f..0x421532` waits on `+0x41014` before returning
+from the race loop; the trace ends with that timer at 1, so its zero transition
+and the later `Ok` route remain open. See the [MCR-12 timer evidence](MCR-12-FUN-TIME-LIMIT.md).
 
 ## Pickup geometry and reusable native physics
 
@@ -268,11 +273,57 @@ and the pre-input HUD showed `PTS: 0`. A controlled five-second Up input was
 reported complete, but captures at 118 and 128 seconds were black. The run
 therefore confirms session entry and initial HUD only; it did not observe a
 score, timer, flag-position, pickup, capture-direction, or respawn transition.
-Keep all relevant FUNCTION_MAP rows at PARTIALLY_IMPLEMENTED and fidelity NONE.
-The next useful experiment is to sample coordinator carrier/position fields
-`+0x41440/+0x41444`, participant score `+0xaf4`, and remaining timer `+0x414bc`
-while capturing immediately around one controlled pickup and capture crossing.
-See COMPARISON.md for the current evidence boundary.
+At that point the next useful experiment was to sample coordinator
+carrier/position fields `+0x41440/+0x41444`, participant score `+0xaf4`, and
+remaining timer `+0x414bc` around a controlled pickup and capture crossing.
+The later natural run below closes that single-world CTF observation; it does
+not close other interaction or placement gaps. See COMPARISON.md for the
+current evidence boundary.
+
+## Later natural CTF pickup and capture (2026-12-03)
+
+Isolated one-player world-41 run `20261203T230846Z-2352065` used an interactive
+QA controller that read the current objective coordinates and supplied only
+keyboard steering/throttle. No car, objective, carrier, score, or timer state
+was written. The user's profile was restored byte-for-byte. Full trace
+provenance, hashes, sampled positions, and the limitation to target-guided
+natural driving are in
+[MCR-12-FUN-NATURAL-PICKUP.md](MCR-12-FUN-NATURAL-PICKUP.md).
+
+The objective at `(3.28125, -3.75, 0)` was not collected at coordinator tick
+614. At tick 615 carrier changed from `-1` to `0`, with score still 0. After
+driving through the world-41 kind-2 line, tick 921 still had carrier 0 and
+score 0; tick 922 cleared the carrier, raised score to 1, and placed the next
+objective at `(-2.34375, -0.9375, 0)`. This is the first natural original CTF
+pickup/capture/relocation cycle in the retained trace. It is one guided run,
+not hand-play evidence, full native physics parity, or a result for Keep or
+other worlds.
+
+The native flag-world test now compares the tick-614/615 contact boundary and
+the final tick-920/921/922 carrier/crossing samples. The test omits the
+intermediate drive poses and resets probe history before the last window, so
+it verifies discrete transition behavior only. The original routine that
+decides the capture crossing has not been identified; do not use this event to
+reclassify the Time Trial checkpoint helper as the CTF handler.
+
+## Later natural Keep pickup and first periodic point (2026-12-03)
+
+Isolated one-player world-41 run `20261203T233211Z-2383912` entered Keep the
+Flag with a one-minute limit and no state preparation. Its target-aware QA
+controller read the objective position and sent keyboard steering/throttle
+only. The original picked up at tick 829 and awarded the immediate point; the
+counter sampled 239 after that update. At tick 1068 the carrier still held one
+point and the counter was zero. At tick 1069 the original awarded the first
+periodic point and reset the counter to 240. The profile was restored. This
+confirms one naturally reached pickup and one periodic award, not later awards,
+carrier loss, finish guards, other worlds, or full vehicle parity. See
+[MCR-12-FUN-NATURAL-KEEP.md](MCR-12-FUN-NATURAL-KEEP.md) for trace provenance,
+hashes and the native sampled comparison.
+
+The native test replays the tick-828 reject/tick-829 pickup boundary through
+`FunFlagWorld` and contact geometry, then advances the actual session at a
+fixed captured carrier pose to check the zero-counter sample and point at
+relative updates 240/241. Vehicle motion between samples is not replayed.
 
 ## Original CTF state snapshot, world 41 (2026-12-03)
 

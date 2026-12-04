@@ -24,15 +24,21 @@ Keep the PR in Draft and do not merge.
 - Fun sessions reuse the native course, vehicle, collision and object systems.
   The same app process returns to the selector for another session.
 - Capture and Keep use objective contact, carrier/capture state, scoring and
-  replacement logic. Original state-prepared runs established one CTF capture
-  and relocation, one Keep scoring cadence, and one shared-RNG spawn sequence.
-  They do not establish natural-play or all-track parity.
+  replacement logic. One isolated target-guided original world-41 CTF run
+  naturally picked up the flag at tick 615, scored on a capture at tick 922,
+  and relocated it. A separate target-guided Keep run picked up at tick 829,
+  awarded the first periodic point at tick 1069, and matches native sampled
+  contact/cadence checks. Both native tests replay sampled states rather than
+  full driving trajectories. Later Keep awards/loss, other tracks and shared-
+  RNG parity remain unverified.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
 - Score-limited solo results flow through the results table and overall rating
-  before returning to the Fun selector. Original runs used prepared state;
-  minute-limit timing, ties and Fun pause/quit return remain open.
+  before returning to the Fun selector. A natural one-minute CTF run also
+  reaches the original one-player Results panel with rank 1 and 0 points.
+  Multi-participant ties, the timed `Ok`/rating/selector route and Fun
+  pause/quit return remain open.
 - The Fun HUD uses original points, minimap and health resources and displays
   the Ammo Up/Armor Up banners. Rank and other indicators remain incomplete.
 
@@ -54,15 +60,12 @@ acoustic equivalence is not measured.
 
 ## Validation
 
-- The updated dev build and focused Ammo Up smoke pass. The smoke restored a
-  prepared empty front slot and captured the Ammo Up banner.
-- The dev CTest run reported 80 passes, one optional graphics capture skip,
-  and one inventory-audit failure because generated audit files were stale
-  after adding the two Fun function-map rows. The official audit generator
-  refreshed them. The complete core CTest then passed all 74 runnable tests;
-  one MSD test is disabled and one optional graphics capture was skipped.
-- Python unit tests passed 208 tests with two skips. Documentation validation
-  and the regenerated preservation audit pass.
+- The dev build and complete CTest report zero failures across 81 cases; one
+  optional graphics capture is skipped. Local canonical-asset tests passed.
+- The core build and CTest pass all 74 runnable tests; the optional MSD asset
+  test is disabled and one graphics capture is skipped.
+- Python unit tests passed 208 tests with two skips. Documentation validation,
+  the regenerated preservation audit and `git diff --check` pass.
 - The full 33-session frontend matrix passed on the current dev binary:
   Deathmatch, Capture and Keep on DAT worlds 41-51. This is native regression
   coverage, not original-runtime parity.
@@ -91,16 +94,21 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 
 ## Original comparison boundary
 
-The highest-confidence Fun observations are prepared, hash-pinned world-41
-runs in `analysis/evidence/FUN-MODE-RULE-STATIC.md`. The Ammo Up run restores
-one consumed slot; CTF and Keep runs establish selected objective transitions;
-a prepared two-pilot hit establishes one credited Deathmatch event. These
-observations are distinguished from natural play.
+The highest-confidence Fun observations are hash-pinned world-41 runs in
+`analysis/evidence/FUN-MODE-RULE-STATIC.md`,
+`analysis/evidence/MCR-12-FUN-TIME-LIMIT.md`,
+`analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md` and
+`analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md`. The Ammo Up run restores one
+consumed slot; a prepared two-pilot hit establishes one credited Deathmatch
+event. Natural CTF and Keep runs used target-guided controllers and do not
+prove full vehicle parity, general objective placement or all-world behavior.
 
-Open comparisons include flag generation and complete pickup/scoring cycles
-across tracks, broader Deathmatch attribution guards, original minute-limit
-completion, Fun pause/quit and frontend cleanup, and full HUD status. The
-one-world RNG match does not establish random behavior on the other tracks.
+Open comparisons include later Keep periodic awards and carrier loss, flag
+generation and objective parity across tracks, broader Deathmatch attribution
+guards, multi-participant timer ties and ranking, the timed `Ok` route, the
+exact runout-to-zero update, Fun pause/quit and frontend cleanup, and full HUD
+status. The one-world RNG match does not establish random behavior on the other
+tracks.
 Weapon modeling remains outside this delivery's acceptance scope; Ammo
 Up/reload remains required.
 

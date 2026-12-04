@@ -307,7 +307,7 @@
    "subsystem_tags": [
     "physics"
    ],
-   "rationale": "Booster hit test (radius 0.1, mode -1/+1) called from FUN_00408470."
+   "rationale": "Shared vehicle/object hit test: booster hit from FUN_00408470 and object contact from FUN_0040f900; a natural world-41 CTF contact is now traced."
   },
   "fn_0040e480": {
    "primary_category": "game_logic",
@@ -596,7 +596,7 @@
   },
   "fn_0040cf60": {
    "implementation": "partial",
-   "scope": "Booster hit test is inlined in the booster arming pass; the +0xa10==5 variant is not modelled."
+   "scope": "The booster path is inlined in the arming pass and the Fun object path uses original_object_contact for the captured world-41 CTF samples; the +0xa10==5 booster variant remains unmodelled."
   },
   "fn_0040e480": {
    "implementation": "partial",
@@ -741,9 +741,11 @@
   },
   "fn_004201b0": {
    "fidelity": "verified_bounded",
-   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. The broader driver coordinator remains unported.",
+   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/first periodic point are also observed; the broader driver coordinator remains unported.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "docs/COMPARISON.md"
    ]
   },
@@ -874,9 +876,25 @@
   },
   "fn_0040cf60": {
    "fidelity": "verified_bounded",
-   "scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23 captures.",
+   "scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23; natural world-41 CTF contact rejects tick 614 and accepts tick 615, with a second run rejecting tick 730 and accepting tick 731.",
    "evidence": [
-    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md"
+    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+   ]
+  },
+  "fn_0040f900": {
+   "fidelity": "verified_bounded",
+   "scope": "One target-guided natural one-player world-41 CTF pickup; the controller supplies keyboard input and makes no gameplay-state writes.",
+   "evidence": [
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+   ]
+  },
+  "fn_0040fcd0": {
+   "fidelity": "verified_bounded",
+   "scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; definition-10 Ammo Up reload was separately prepared and compared.",
+   "evidence": [
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
    ]
   },
   "fn_0040e480": {
@@ -963,7 +981,15 @@
   },
   "fn_0040cf60": {
    "binary_understanding": "analyzed",
-   "rationale": "Booster hit test documented in the course-4 ramp-jump and hazard evidence."
+   "rationale": "Shared hit test documented in the course-4 booster evidence and the world-41 CTF object-contact trace."
+  },
+  "fn_0040f900": {
+   "binary_understanding": "analyzed",
+   "rationale": "Active world-object/vehicle iteration and its contact-to-dispatch call sequence documented in the natural CTF evidence."
+  },
+  "fn_0040fcd0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Flag and Ammo Up interaction branches documented from the pinned executable and bounded world-41 runtime observations."
   },
   "fn_0040d190": {
    "binary_understanding": "analyzed",

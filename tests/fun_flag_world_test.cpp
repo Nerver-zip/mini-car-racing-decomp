@@ -40,6 +40,169 @@ int main() {
     world.update(capture, vehicles);
     check(capture.carrier() == 0 && !world.ground_flag() && capture.score(0) == 0,
           "contact picks up without capture score");
+
+    // Replay the contact window from the natural world-41 CTF run documented
+    // in MCR-12-FUN-NATURAL-PICKUP.md. These observed x86 vehicle dimensions
+    // make the native ellipse reject tick 730 and accept tick 731, matching
+    // the original carrier transition. This checks sampled contact state, not
+    // a second native-versus-original full driving simulation.
+    const FunObjectiveCandidate observed_flag{
+        0, 0, 0, {2.34375F, -5.15625F, 0.0F}, 0};
+    OriginalVehicleState observed_car;
+    observed_car.pos_x = 5.482646469201176;
+    observed_car.pos_y = -2.439213536679745;
+    observed_car.yaw = 1.570796327;
+    observed_car.forward_x = -2.0510342851735343e-10;
+    observed_car.forward_y = 1.0;
+    OriginalVehicleParameters observed_params;
+    observed_params.bounding_radius = 0.0452568382F;
+    observed_params.aspect_scale = 0.5072847605F;
+    const std::array<FunFlagVehicle, 1> observed_vehicles{{
+        FunFlagVehicle{&observed_car, &observed_params, 0.0F}}};
+    FunFlagWorld observed_world({observed_flag}, std::nullopt, 1U);
+    FunModeSession observed_capture({FunMode::capture_flag,
+                                    FunLimitKind::score, 2U, 1U});
+    observed_world.update(observed_capture, observed_vehicles);
+    check(!observed_capture.carrier() && observed_world.ground_flag(),
+          "captured original spawn remains uncollected at race start");
+    observed_car.pos_x = 2.456235286;
+    observed_car.pos_y = -4.998122947;
+    observed_car.yaw = 3.926990818;
+    observed_car.forward_x = -0.707106781;
+    observed_car.forward_y = -0.707106782;
+    observed_world.update(observed_capture, observed_vehicles);
+    check(!observed_capture.carrier() && observed_world.ground_flag(),
+          "native contact rejects the original tick-730 sample");
+    observed_car.pos_x = 2.444466869;
+    observed_car.pos_y = -5.009891363;
+    observed_world.update(observed_capture, observed_vehicles);
+    check(observed_capture.carrier() == 0 && observed_capture.score(0) == 0 &&
+          !observed_world.ground_flag(),
+          "native contact matches the original tick-731 CTF pickup");
+
+    // Narrow replay of the naturally driven world-41 CTF run in
+    // MCR-12-FUN-NATURAL-PICKUP.md. The original QA controller sent keyboard
+    // input only; these captured poses are used here to compare the pickup
+    // boundary and the final swept capture crossing, not to claim a full
+    // native-versus-original vehicle simulation.
+    const FunObjectiveCandidate natural_spawn{
+        0, 0, 0, {3.28125F, -3.75F, 0.0F}, 0};
+    const FunObjectiveCandidate natural_replacement{
+        0, 0, 0, {-2.34375F, -0.9375F, 0.0F}, 0};
+    OriginalVehicleState natural_car;
+    OriginalVehicleParameters natural_params;
+    natural_params.bounding_radius = 0.0452568382F;
+    natural_params.aspect_scale = 0.5072847605F;
+    const std::array<FunFlagVehicle, 1> natural_vehicles{{
+        FunFlagVehicle{&natural_car, &natural_params, 0.0892138705F}}};
+    FunFlagWorld natural_world(
+        {natural_spawn, natural_replacement},
+        FunCaptureLine{{3.0392499F, -2.25282526F},
+                       {6.03924465F, -2.24717426F}},
+        1U);
+    FunModeSession natural_capture(
+        {FunMode::capture_flag, FunLimitKind::score, 2U, 1U});
+    const auto set_natural_pose = [&](double x, double y, double yaw,
+                                      double forward_x, double forward_y) {
+        natural_car.pos_x = x;
+        natural_car.pos_y = y;
+        natural_car.pos_z = 0.0;
+        natural_car.yaw = yaw;
+        natural_car.forward_x = forward_x;
+        natural_car.forward_y = forward_y;
+    };
+    set_natural_pose(5.482646469201176, -2.4392135366797447,
+                     1.570796327, -2.0510342851735343e-10, 1.0);
+    natural_world.update(natural_capture, natural_vehicles);
+    check(natural_world.ground_flag() &&
+          natural_world.ground_flag()->position.x == natural_spawn.position.x &&
+          natural_world.ground_flag()->position.y == natural_spawn.position.y,
+          "natural-run fixture starts with its observed world-41 objective");
+    set_natural_pose(3.3733758302812764, -3.578137922106006,
+                     4.31968989925, -0.3826834318439899, -0.9238795327271334);
+    natural_world.update(natural_capture, natural_vehicles);
+    check(!natural_capture.carrier() && natural_world.ground_flag(),
+          "native rejects the natural-run tick-614 pickup sample");
+    set_natural_pose(3.3671804624113424, -3.59368111666142,
+                     4.31968989925, -0.3826834318439899, -0.9238795327271334);
+    natural_world.update(natural_capture, natural_vehicles);
+    check(natural_capture.carrier() == 0 && natural_capture.score(0) == 0 &&
+          !natural_world.ground_flag(),
+          "native matches natural-run tick-615 pickup with no CTF point");
+
+    // The source run supplies a dense trace; this focused test resumes at the
+    // captured pre-crossing window so omitted poses are not treated as one
+    // large, artificial swept segment.
+    natural_world.reset_probe_history();
+    set_natural_pose(5.372190062734324, -2.352727010043223,
+                     1.374446786125, 0.19509032184011116, 0.9807852804382424);
+    natural_world.update(natural_capture, natural_vehicles);
+    set_natural_pose(5.375457826569625, -2.336313545715668,
+                     1.374446786125, 0.19509032184011116, 0.9807852804382424);
+    natural_world.update(natural_capture, natural_vehicles);
+    check(natural_capture.carrier() == 0 && natural_capture.score(0) == 0,
+          "native has not captured on the natural-run tick-921 sample");
+    set_natural_pose(5.3787255347898135, -2.3199000561349155,
+                     1.374446786125, 0.19509032184011116, 0.9807852804382424);
+    natural_world.update(natural_capture, natural_vehicles);
+    check(!natural_capture.carrier() && natural_capture.score(0) == 1 &&
+          natural_world.ground_flag() &&
+          natural_world.ground_flag()->position.x == natural_replacement.position.x &&
+          natural_world.ground_flag()->position.y == natural_replacement.position.y,
+          "native matches natural-run tick-922 capture, point and replacement");
+
+    // The natural world-41 Keep run (MCR-12-FUN-NATURAL-KEEP.md) picked up
+    // at tick 829 and scored again at tick 1069. Replay its sampled contact,
+    // then hold the captured carrier pose to isolate the scoring cadence;
+    // this is not a full vehicle trajectory comparison.
+    const FunObjectiveCandidate natural_keep_flag{
+        0, 0, 0, {1.875F, -7.03125F, 0.0F}, 0};
+    OriginalVehicleState natural_keep_car;
+    const std::array<FunFlagVehicle, 1> natural_keep_vehicles{{
+        FunFlagVehicle{&natural_keep_car, &natural_params, 0.0892138705F}}};
+    FunFlagWorld natural_keep_world({natural_keep_flag}, std::nullopt, 1U);
+    FunModeSession natural_keep_session(
+        {FunMode::keep_flag, FunLimitKind::score, 10U, 1U});
+    const auto set_natural_keep_pose = [&](double x, double y, double yaw,
+                                           double forward_x, double forward_y) {
+        natural_keep_car.pos_x = x;
+        natural_keep_car.pos_y = y;
+        natural_keep_car.pos_z = 0.0;
+        natural_keep_car.yaw = yaw;
+        natural_keep_car.forward_x = forward_x;
+        natural_keep_car.forward_y = forward_y;
+    };
+    set_natural_keep_pose(5.482646469201176, -2.4392135366797447,
+                          1.570796327, -2.0510342851735343e-10, 1.0);
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    set_natural_keep_pose(1.9558210702054184, -6.857277264343837,
+                          4.123340358375, -0.5555702325719423,
+                          -0.8314696126016621);
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    check(!natural_keep_session.carrier() && natural_keep_session.score(0) == 0 &&
+          natural_keep_world.ground_flag(),
+          "native rejects the natural Keep tick-828 contact sample");
+    set_natural_keep_pose(1.94629037517275, -6.870939599786723,
+                          4.123340358375, -0.5555702325719423,
+                          -0.8314696126016621);
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    natural_keep_session.tick();
+    check(natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 1 &&
+          !natural_keep_world.ground_flag(),
+          "native matches natural Keep pickup and immediate point at tick 829");
+    for (int i = 0; i < 239; ++i) {
+        natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+        natural_keep_session.tick();
+    }
+    check(natural_keep_session.ticks() == 240U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 1,
+          "native maps original tick 1068 counter zero without a second point");
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    natural_keep_session.tick();
+    check(natural_keep_session.ticks() == 241U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 2,
+          "native matches natural Keep periodic point at original tick 1069");
+
     car.pos_x = 1.0;
     world.update(capture, vehicles);
     check(!capture.carrier() && capture.score(0) == 1 && world.ground_flag(),

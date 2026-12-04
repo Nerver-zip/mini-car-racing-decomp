@@ -217,16 +217,25 @@ int main() {
     combat_match.reset();
     check(combat_match.combat_result(0, 0) == 0 && combat_match.combat_result(0, 1) == 0,
           "reset clears the combat results matrix");
-    FunModeSession timed({FunMode::deathmatch, FunLimitKind::minutes, 1, 2});
+    FunModeSession timed({FunMode::capture_flag, FunLimitKind::minutes, 1, 1});
     for (int i = 0; i < 359; ++i) timed.tick();
     check(!timed.green() && timed.remaining_ticks() == 7200, "countdown excludes time");
+    // The 360th native update corresponds to original coordinator tick 359.
     timed.tick();
     check(timed.green() && timed.remaining_ticks() == 7199, "green starts timer");
     for (int i = 0; i < 7199; ++i) timed.tick();
-    check(!timed.finished() && timed.remaining_ticks() == 0, "zero still running");
+    check(!timed.finished() && timed.ticks() == 7559 && timed.remaining_ticks() == 0,
+          "timer reaches zero at original coordinator tick 7558");
     timed.tick();
-    check(timed.finished() && timed.score(0) == 0 && timed.score(1) == 0,
-          "timed zero-score tie finishes without awarding a winner");
+    check(timed.finished() && timed.ticks() == 7560 && timed.remaining_ticks() == -1 &&
+          timed.score(0) == 0 &&
+          timed.finish_runout_remaining() == 600U,
+          "natural expiry matches original negative-time tick and starts the result runout");
+    for (int i = 0; i < 599; ++i) timed.tick();
+    check(!timed.ready_for_results() && timed.finish_runout_remaining() == 1U,
+          "timed result runout retains its last update");
+    timed.tick();
+    check(timed.ready_for_results(), "timed result runout ends after 600 updates");
     timed.credited_elimination(0, 1);
     timed.flagged_destruction_penalty(0);
     timed.tick();
@@ -234,6 +243,12 @@ int main() {
     timed.reset();
     check(!timed.finished() && !timed.green() && timed.ticks() == 0 &&
           timed.remaining_ticks() == 7200, "reset restores timer and countdown");
+
+    FunModeSession native_tie({FunMode::deathmatch, FunLimitKind::minutes, 1, 2});
+    for (int i = 0; i < 7560; ++i) native_tie.tick();
+    check(native_tie.finished() && native_tie.score(0) == 0 &&
+          native_tie.score(1) == 0,
+          "native two-participant timer preserves the zero-score tie");
 
     FunModeSession death({FunMode::deathmatch, FunLimitKind::score, 1, 2});
     death.credited_elimination(0, 0);
@@ -273,14 +288,18 @@ int main() {
     check(keep.score(0) == 2, "keep awards after counter negative");
     // In the drive loop acquisition occurs before tick() in the same update.
     // Prepared original run 20261203T131859Z-1430464 scored at ticks
-    // 500, 740, 981: the pickup update already decremented the counter.
+    // 500, 740, 981. Natural target-guided run
+    // 20261203T233211Z-2383912 scored at ticks 829 and 1069; its counter was
+    // 239 on pickup, zero at tick 1068, then 240 after the tick-1069 point.
     FunModeSession observed_keep({FunMode::keep_flag, FunLimitKind::score, 10, 1});
     observed_keep.flag_acquired(0);
     observed_keep.tick();
     for (int i = 0; i < 239; ++i) observed_keep.tick();
-    check(observed_keep.score(0) == 1, "prepared keep waits 239 later updates");
+    check(observed_keep.ticks() == 240U && observed_keep.score(0) == 1,
+          "natural Keep trace maps tick 1068 to counter zero without another point");
     observed_keep.tick();
-    check(observed_keep.score(0) == 2, "prepared keep scores 240 ticks after pickup");
+    check(observed_keep.ticks() == 241U && observed_keep.score(0) == 2,
+          "natural Keep trace maps tick 1069 to the periodic point");
     for (int i = 0; i < 240; ++i) observed_keep.tick();
     check(observed_keep.score(0) == 2, "keep recurring counter waits 240 updates");
     observed_keep.tick();

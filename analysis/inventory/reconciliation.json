@@ -279,7 +279,10 @@
   "FLC": "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
   "FLE": "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
   "FM": "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+  "FMR": "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
   "FN": "analysis/evidence/FRONTEND-NETWORK.md",
+  "FNK": "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+  "FNP": "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
   "FT": "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
   "H": "docs/MCR-06-HANDOFF.md",
   "M5": "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md",
@@ -1095,7 +1098,9 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
-     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
     ]
    },
    {
@@ -1343,7 +1348,9 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
     ]
    },
    {
@@ -1366,7 +1373,9 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-     "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
     ]
    },
    {
@@ -2422,6 +2431,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
      "analysis/evidence/QA-DIFFERENTIAL-HARNESS.md"
     ]
    },
@@ -2494,7 +2504,9 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md"
     ]
    },
    {
@@ -2553,7 +2565,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md",
-     "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md"
     ]
    },
    {
@@ -5113,8 +5126,8 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 214,
- "function_map_unique_addresses": 234,
+ "function_map_rows": 216,
+ "function_map_unique_addresses": 236,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
   {
@@ -6572,7 +6585,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the `FUN_00408230` matrix; keeps previous and current XY.",
-     "row_index": 213,
+     "row_index": 215,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6602,7 +6615,40 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Swept probe-vs-checkpoint segment test; kind 2 sets `+0xad1`, advances laps `+0xac4`; kind 1 advances `+0xad4` in order; stores last segment `+0xaf8/+0xafc`.",
-     "row_index": 212,
+     "row_index": 214,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x0000cf60",
+   "entry_va": "0x0040cf60",
+   "function_id": "fn_0040cf60",
+   "name": "FUN_0040cf60",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0040cf60",
+     "evidence_codes": [
+      "FM",
+      "FNP"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF samples: tick 614 rejects and tick 615 accepts; a separate run rejects tick 730 and accepts tick 731",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The compared cases are flat one-human CTF contacts only. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "src/simulation/original_object_contact.cpp",
+      "tests/fun_flag_world_test.cpp"
+     ],
+     "responsibility": "Active-object contact test: checks the vehicle/object vertical separation against `[-0.02, +0.02]`, transforms longitudinal/lateral XY offsets using the model aspect, and compares against the summed radius with a strict `<`.",
+     "row_index": 207,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6664,7 +6710,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
-     "row_index": 208,
+     "row_index": 210,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6852,7 +6898,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Hit-sound branch for 15 < amount < 1000 is skipped.",
-     "row_index": 207,
+     "row_index": 209,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6884,6 +6930,39 @@
      "responsibility": "Creates the logical type-11 flag object at the selected world position.",
      "row_index": 79,
      "section": "Archive and resources (MCR-01 to MCR-03)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x0000f900",
+   "entry_va": "0x0040f900",
+   "function_id": "fn_0040f900",
+   "name": "FUN_0040f900",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0040f900",
+     "evidence_codes": [
+      "FM",
+      "FNP"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one target-guided natural one-player CTF pickup on world 41",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Other object kinds, participant counts, and inactive-object edge cases remain unverified. The runtime controller supplied keyboard input only.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "src/simulation/fun_flag_world.cpp",
+      "src/simulation/fun_refill_world.cpp"
+     ],
+     "responsibility": "Iterates active world objects and vehicle participants, calls `FUN_0040cf60` at `0x40f9d0..0x40f9f4`, then dispatches a successful contact through `FUN_0040fcd0` at `0x40fa12`.",
+     "row_index": 206,
+     "section": "Vehicle input and update (MCR-09)"
     }
    ]
   },
@@ -6926,21 +7005,21 @@
     {
      "address": "0x0040fcd0",
      "evidence_codes": [
-      "FM"
+      "FM",
+      "FNP"
      ],
      "evidence_docs": [
-      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared definition-10 pickup and reload on world 41",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one natural world-41 flag pickup, and prepared definition-10 Ammo Up restoration on world 41",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Other interaction kinds in this dispatcher are not reconstructed. Ammo Up contact and state restoration are tested independently of weapon modeling.",
+     "limitations": "The natural run verifies the carrier/score state outcome but not every dispatch kind or all flag-state consumers. Ammo Up contact and restoration are tested independently of weapon modeling.",
      "mapping": "one_to_one",
-     "native_paths": [
-      "include/mcr/simulation/fun_refill_world.hpp"
-     ],
-     "responsibility": "Object interaction dispatch; kind 22 invokes event 5, reloads equipment via `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
-     "row_index": 206,
+     "native_paths": [],
+     "responsibility": "Dispatches object interactions. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
+     "row_index": 208,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6971,7 +7050,7 @@
       "tests/destruction_effect_test.cpp"
      ],
      "responsibility": "Integrates the destruction-particle ring: `pos += vel/[mgr+0x1a94]`, `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular velocity.",
-     "row_index": 210,
+     "row_index": 212,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7002,7 +7081,7 @@
       "tests/destruction_effect_test.cpp"
      ],
      "responsibility": "Destruction burst spawn: sets the per-driver emit flag, emits `[mgr+0x1a60+driver*4]` (14) particles into the 26-slot ring at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
-     "row_index": 209,
+     "row_index": 211,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7032,7 +7111,7 @@
       "include/mcr/render/destruction_effect.hpp"
      ],
      "responsibility": "Particle ground kill: queries the terrain height at the particle XY (`FUN_0044cf80`), subtracts `0.1f` (`0x45c3a8`, the same constant as `kRespawnSegmentMin`) and clears the particle when its z is below that height.",
-     "row_index": 211,
+     "row_index": 213,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8746,24 +8825,32 @@
       "R9",
       "R10P",
       "R10Q",
-      "R111"
+      "R111",
+      "FM",
+      "FMR",
+      "FNP",
+      "FNK"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
       "analysis/evidence/MCR-10-START-GRID-QA.md",
-      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+      "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
+      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha update against x86 branches and the captured course-0/C10 alpha sequence",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, and one target-guided natural world-41 Keep pickup/first periodic point",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here; initial contact/movement remains unresolved.",
+     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. Keep traces do not cover later periodic awards, finish guards, carrier loss, pause, or other worlds.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",
-      "tests/time_trial_hud_test.cpp"
+      "src/simulation/fun_mode_session.cpp"
      ],
-     "responsibility": "Per-update driver coordinator; also advances hidden-arrow alpha at `0x420b1d..0x420b4a` by +4 to 255 while the prior view flag is set and -8 toward the negative sentinel when it is clear.",
+     "responsibility": "Per-update driver/mode coordinator; advances hidden-arrow alpha at `0x420b1d..0x420b4a`, assigns a flag carrier at `0x4207ae..0x4207ee`, awards the Keep pickup point and arms counter `+0x41458` at `0x4207f6..0x420820`, then awards/reset the periodic counter at `0x42091b..0x420983`.",
      "row_index": 177,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -8838,18 +8925,22 @@
     {
      "address": "0x00421320",
      "evidence_codes": [
-      "R10Q"
+      "R10Q",
+      "FM",
+      "FMR"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-10-START-GRID-QA.md"
+      "analysis/evidence/MCR-10-START-GRID-QA.md",
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+      "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the first new-record request in one captured route",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the first new-record request in one captured route and the one-participant natural CTF minute timer sequence against original state values",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Profile ticks drive the comparison when supplied; a missing profile is treated as no record. Subsequent event timing diverges because the native RNG is private. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).",
+     "limitations": "Original CTF trace: green/first decrement at tick 359, remaining time -1 at tick 7559, first finished participant at tick 7560, and a one-player zero-point Results panel. The native unit sequence maps these to one-based updates 360, 7560 and 7561 and checks the full 600-update result runout. The original trace ends with finish timer 1; its zero transition, tied standings, pause/resume, and timed `Ok` route remain open. A prepared run also exercised the signed branch. See [MCR-12 timer evidence](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md) and [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`).",
+     "responsibility": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`). The Fun time branch compares signed remaining time `+0x414bc` with zero and prepares the participant finish state when negative.",
      "row_index": 178,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -12371,13 +12462,6 @@
    "mapping": "one_to_one"
   },
   {
-   "address": "0x0040cf60",
-   "function_id": "fn_0040cf60",
-   "function_name": "FUN_0040cf60",
-   "gap_start": null,
-   "mapping": "one_to_one"
-  },
-  {
    "address": "0x0040d190",
    "function_id": "fn_0040d190",
    "function_name": "FUN_0040d190",
@@ -12916,9 +13000,6 @@
   "include/mcr/simulation/fun_refill.hpp": [
    "fn_0040ed20"
   ],
-  "include/mcr/simulation/fun_refill_world.hpp": [
-   "fn_0040fcd0"
-  ],
   "include/mcr/simulation/original_physics.hpp": [
    "fn_004117c0"
   ],
@@ -13090,8 +13171,20 @@
    "fn_00416470",
    "fn_00417ae0"
   ],
+  "src/simulation/fun_flag_world.cpp": [
+   "fn_0040f900"
+  ],
+  "src/simulation/fun_mode_session.cpp": [
+   "fn_004201b0"
+  ],
+  "src/simulation/fun_refill_world.cpp": [
+   "fn_0040f900"
+  ],
   "src/simulation/ghost_track.cpp": [
    "fn_0040e960"
+  ],
+  "src/simulation/original_object_contact.cpp": [
+   "fn_0040cf60"
   ],
   "src/simulation/original_physics.cpp": [
    "fn_00407ce0",
@@ -13177,6 +13270,9 @@
    "fn_004290c0",
    "fn_0042fda0"
   ],
+  "tests/fun_flag_world_test.cpp": [
+   "fn_0040cf60"
+  ],
   "tests/fun_mode_session_test.cpp": [
    "fn_0040ed20"
   ],
@@ -13209,9 +13305,6 @@
   ],
   "tests/scene_state_test.cpp": [
    "fn_00423910"
-  ],
-  "tests/time_trial_hud_test.cpp": [
-   "fn_004201b0"
   ],
   "tests/vehicle_attributes_test.cpp": [
    "fn_0044edf0",
@@ -13260,7 +13353,6 @@
   "include/mcr/render/scene_state.hpp": 1,
   "include/mcr/render/time_trial_hud.hpp": 4,
   "include/mcr/simulation/fun_refill.hpp": 1,
-  "include/mcr/simulation/fun_refill_world.hpp": 1,
   "include/mcr/simulation/original_physics.hpp": 1,
   "src/app/frontend_compose.cpp": 5,
   "src/app/frontend_garage.cpp": 2,
@@ -13291,7 +13383,11 @@
   "src/render/pinned_wheel_texture.cpp": 2,
   "src/render/scene_state.cpp": 1,
   "src/render/vehicle_mesh.cpp": 5,
+  "src/simulation/fun_flag_world.cpp": 1,
+  "src/simulation/fun_mode_session.cpp": 1,
+  "src/simulation/fun_refill_world.cpp": 1,
   "src/simulation/ghost_track.cpp": 1,
+  "src/simulation/original_object_contact.cpp": 1,
   "src/simulation/original_physics.cpp": 24,
   "src/simulation/original_vehicle_replay.cpp": 1,
   "src/simulation/time_trial_session.cpp": 2,
@@ -13307,6 +13403,7 @@
   "tests/frontend_compose_test.cpp": 1,
   "tests/frontend_garage_test.cpp": 2,
   "tests/frontend_navigation_test.cpp": 4,
+  "tests/fun_flag_world_test.cpp": 1,
   "tests/fun_mode_session_test.cpp": 1,
   "tests/ghost_track_test.cpp": 1,
   "tests/native_race_projection_asset_test.cpp": 3,
@@ -13316,7 +13413,6 @@
   "tests/record_chain_test.cpp": 1,
   "tests/resource139_test.cpp": 1,
   "tests/scene_state_test.cpp": 1,
-  "tests/time_trial_hud_test.cpp": 1,
   "tests/vehicle_attributes_test.cpp": 2,
   "tests/vehicle_render_data_test.cpp": 11,
   "tests/vehicle_resource_map_test.cpp": 1
@@ -13346,7 +13442,6 @@
   "include/mcr/render/scene_state.hpp": true,
   "include/mcr/render/time_trial_hud.hpp": true,
   "include/mcr/simulation/fun_refill.hpp": true,
-  "include/mcr/simulation/fun_refill_world.hpp": true,
   "include/mcr/simulation/original_physics.hpp": true,
   "src/app/frontend_compose.cpp": true,
   "src/app/frontend_garage.cpp": true,
@@ -13377,7 +13472,11 @@
   "src/render/pinned_wheel_texture.cpp": true,
   "src/render/scene_state.cpp": true,
   "src/render/vehicle_mesh.cpp": true,
+  "src/simulation/fun_flag_world.cpp": true,
+  "src/simulation/fun_mode_session.cpp": true,
+  "src/simulation/fun_refill_world.cpp": false,
   "src/simulation/ghost_track.cpp": true,
+  "src/simulation/original_object_contact.cpp": true,
   "src/simulation/original_physics.cpp": true,
   "src/simulation/original_vehicle_replay.cpp": true,
   "src/simulation/time_trial_session.cpp": true,
@@ -13393,6 +13492,7 @@
   "tests/frontend_compose_test.cpp": true,
   "tests/frontend_garage_test.cpp": true,
   "tests/frontend_navigation_test.cpp": true,
+  "tests/fun_flag_world_test.cpp": true,
   "tests/fun_mode_session_test.cpp": true,
   "tests/ghost_track_test.cpp": true,
   "tests/native_race_projection_asset_test.cpp": true,
@@ -13402,13 +13502,12 @@
   "tests/record_chain_test.cpp": true,
   "tests/resource139_test.cpp": true,
   "tests/scene_state_test.cpp": true,
-  "tests/time_trial_hud_test.cpp": true,
   "tests/vehicle_attributes_test.cpp": true,
   "tests/vehicle_render_data_test.cpp": true,
   "tests/vehicle_resource_map_test.cpp": true
  },
- "recognized_addresses": 230,
- "recognized_function_links": 230,
+ "recognized_addresses": 232,
+ "recognized_function_links": 232,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",
