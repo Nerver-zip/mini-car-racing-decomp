@@ -7266,9 +7266,9 @@
       "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser, ID-0 machine-gun and one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 reflection and ID-8 definition/native smoke remain native-only",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser, ID-0 machine-gun and one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 launch and one direction change have four matched world-41 samples; ID-8 definition/native smoke remain native-only",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native paths support IDs 0, 2, 3, 4 and 8. ID-3 edge-contact tick and XY now match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, but has no original trajectory or impact capture. Z, selected edge, vehicle impact/damage, unknown row fields, special spread branches, homing definitions, other IDs and original Plasma launch remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "Native paths support IDs 0, 2, 3, 4 and 8. ID-3 edge-contact tick and XY now match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, but has no original trajectory or impact capture. Z, selected edge, vehicle impact/damage, unknown row fields, special spread branches, homing definitions, other IDs and broader Plasma launch behavior remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
@@ -7303,7 +7303,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser/machine-gun trajectories, Laser edge removal, prepared self-hit/two-participant hits and one world-41 ID-3 trajectory plus edge-handler expiry at tick 570",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Pinned x86 confirms per-participant mask test/set and row `+0x07` removal branch; native ID 8 persists after a hit and suppresses repeat damage to that participant in explicit-target tests. No original ID-8 impact or ordinary multi-participant play is captured. The second ID-3 run shows active count 1 through tick 569, then 0 at 570 as lifetime changes from 32701 to -1 in `FUN_00412ad0`; native matches edge tick and XY but not Z or face identity. Other targeting/effects, natural opponent combat and original Plasma reflection remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "Pinned x86 confirms per-participant mask test/set and row `+0x07` removal branch; native ID 8 persists after a hit and suppresses repeat damage to that participant in explicit-target tests. No original ID-8 impact or ordinary multi-participant play is captured. The second ID-3 run shows active count 1 through tick 569, then 0 at 570 as lifetime changes from 32701 to -1 in `FUN_00412ad0`; native matches edge tick and XY but not Z or face identity. One original ID-2 direction change matches native samples, but the original selected edge and call-level cause are unknown. Other targeting/effects and natural opponent combat remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
@@ -7338,7 +7338,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser and machine-gun trajectories and one world-41 ID-3 speed/position sequence at ticks 504\u2013510",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native advances straight IDs 0, 2, 3, 4 and 8, including captured ID-3 acceleration and speed cap; ID-8's acceleration, speed clamp and launch remain static/native-only. ID-3 edge expiry is observed in the following `FUN_00412ad0` call; homing, broad bounds behavior and original Plasma trajectory remain unverified. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "Native advances straight IDs 0, 2, 3, 4 and 8, including captured ID-3 acceleration and speed cap; ID-8's acceleration, speed clamp and launch remain static/native-only. ID-3 edge expiry is observed in the following `FUN_00412ad0` call; homing, broad bounds behavior and broader Plasma trajectories remain unverified. Four original ID-2 world-41 samples match native. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_projectile.hpp",

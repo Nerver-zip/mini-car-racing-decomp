@@ -1091,8 +1091,8 @@ converted value. The 120-update rate is derived separately from the original
 Laser run `20261203T140427Z-1497136`, where a speed-6 shot moved 0.30 units over
 six updates. That gives a 480-tick initial lifetime. The native projectile
 definition and six-update test now use 480 and 474 ticks, respectively.
-There is no original Plasma firing or bounce capture, so this does not establish
-runtime parity. Full field values, instruction Evidence IDs, implementation
+A later original Plasma shot and direction change match four native world-41
+samples; the edge identity and broader runtime parity remain open. Full field values, instruction Evidence IDs, implementation
 details and remaining gaps are in [Plasma edge evidence](FUN-PLASMA-EDGE.md).
 
 ### 2026-12-04 follow-up: ID-3 Missile launch and acceleration

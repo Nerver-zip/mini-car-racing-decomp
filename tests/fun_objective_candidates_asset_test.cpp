@@ -495,6 +495,54 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        // Original ID-2 run 20261204T225503Z-3559305: one sampled bounce.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState car{};
+            car.pos_x = 5.482646469201176;
+            car.pos_y = -2.4392135366797447;
+            car.yaw = 1.570796327;
+            car.forward_x = -2.0510342851735343e-10;
+            car.forward_y = 1.0;
+            car.current_health = 60;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            FunRefillState equipment{};
+            equipment.front[0] = {1U, 1U, 1U};
+            FunFrontProjectileWorld plasma(world);
+            plasma.reset({2, -1, -1});
+            for (int tick = 504; tick <= 561; ++tick) {
+                plasma.update(car, params, 0.0892138705F, equipment,
+                              {true, false, false}, {tick == 504, false, false});
+                if (plasma.shots().size() != 1U) {
+                    std::cerr << "FAIL: Plasma missing at tick " << tick << std::endl;
+                    return 1;
+                }
+                const auto& shot = plasma.shots()[0];
+                if (tick == 504 || tick == 559 || tick == 560 || tick == 561) {
+                    const float expected_x = tick <= 559 ? 5.482646465F :
+                                             tick == 560 ? 5.449543953F : 5.416441441F;
+                    const float expected_y = tick == 504 ? -2.312499762F :
+                                             tick == 559 ? -0.249999613F :
+                                             tick == 560 ? -0.232379004F : -0.214758396F;
+                    const float expected_dx = tick <= 559 ? 0.0F : -0.882728636F;
+                    const float expected_dy = tick <= 559 ? 1.0F : 0.469883054F;
+                    if (std::abs(shot.motion.position.x - expected_x) > 0.00002F ||
+                        std::abs(shot.motion.position.y - expected_y) > 0.00002F ||
+                        std::abs(shot.motion.direction.x - expected_dx) > 0.00002F ||
+                        std::abs(shot.motion.direction.y - expected_dy) > 0.00002F ||
+                        shot.lifetime != 480 - (tick - 503)) {
+                        std::cerr << "FAIL: original Plasma sample tick " << tick
+                                  << " position=" << shot.motion.position.x << ','
+                                  << shot.motion.position.y << " direction="
+                                  << shot.motion.direction.x << ',' << shot.motion.direction.y
+                                  << " lifetime=" << shot.lifetime << std::endl;
+                        return 1;
+                    }
+                }
+            }
+        }
         // Prepared original self-hit run 20261203T143452Z-1537480:
         // both Laser shots hit the relocated owner at tick 520, 60 -> 20 HP.
         if (resource == 41) for (bool shield : {false, true}) {

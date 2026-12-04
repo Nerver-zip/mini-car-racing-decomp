@@ -1,6 +1,6 @@
 ---
 title: "MCR-12 Plasma projectile and boundary reflection"
-summary: "Static x86 and captured definition-row evidence support a bounded native ID-2 Plasma path; original Plasma runtime reflection remains unobserved."
+summary: "Pinned x86, an original ID-2 shot and a bounded world-41 native replay support Plasma projectile movement and one sampled direction change."
 category: evidence
 status: current
 tags:
@@ -77,12 +77,12 @@ constant-speed branch of `FUN_00411b40`. `FUN_00412ad0` tests the record's byte
 `+0x04`; when set, its x86 path restores the projectile to the pre-step XY,
 reflects its XY direction across the encountered edge tangent and advances one
 full step in that new direction. The routine uses the candidate face's edge
-indices and layer. This describes the static branch; no original Plasma shot
-or reflection was captured at runtime.
+indices and layer. This describes the static branch; the later runtime sample
+below observes a direction change without identifying the selected edge.
 
 ## Native change and validation boundary
 
-`FunFrontProjectileWorld` now accepts IDs 0, 2, 3 and 4 from captured
+`FunFrontProjectileWorld` now accepts IDs 0, 2, 3, 4 and 8 from captured
 definitions. ID 2 uses the captured speed, damage, one-shot count, 480-tick
 lifetime and edge-reflection flag. The edge contact record now retains which
 of the triangle's three edges was crossed so the world can apply the reflected
@@ -97,11 +97,32 @@ one projectile at tick 400. These are native tests; they do not verify original
 runtime parity.
 
 ID 3's independent zero-spread launch and acceleration path is implemented
-from the same captured table and pinned instructions, with native-only tests.
-Its launch input and remaining comparison gaps are recorded in
+from the same captured table and pinned instructions. Its bounded original
+trajectory comparison and remaining gaps are recorded in
 [Missile acceleration evidence](FUN-MISSILE-ACCELERATION.md).
 
 ## Original runtime capture attempt
+
+Run `20261204T225503Z-3559305` reached the original weapon board after a
+second menu-navigation attempt. Its `selected2.png` shows Plasma installed
+and the 1,100-credit description. With `FUN_TRACE=1` and input
+`KEY=500:620:0x40`, the shim reports race entry and records an ID-2 projectile
+at tick 504. The 151-row, 104-byte-per-row trace is kept locally at
+`analysis/raw/qa-harness/mcr12-plasma-20261204/qa-io-fourth/fun_projectile_trace.bin`
+(SHA-256 `26e76eb87bcd9ce6ac2f47dc32ee1332ded41d9daa3476158ab5de460a5dbc57`).
+At tick 559 its position is `(5.482646465, -0.249999613, 0.04)`, direction
+approximately `(0, 1, 0)`, speed `4.5` and lifetime `424`. At tick 560 it
+remains active at `(5.449543953, -0.232379004, 0.04)`, direction
+`(-0.882728636, 0.469883054, 0)`, speed `4.5` and lifetime `423`.
+This observes a direction change consistent with a boundary bounce, but the
+selected edge and call-level cause were not captured in this window. The
+canonical world-41 native asset regression now matches position, direction and
+lifetime at ticks 504, 559, 560 and 561 within 0.00002 for float values; it
+does not establish edge identity, repeated bounces or complete weapon parity.
+The isolation smoke passed and the EXE and DAT
+hashes matched on the repository and read-only mount after the run. Scripted
+`quit` ended the Wine process with status 143 before the runner wrote its usual
+post-run hash report, so those hashes were checked manually.
 
 Bounded menu-only run `20261204T094852Z-3104719` used the isolated headless
 runner and verified the canonical executable and DAT hashes before and after.
@@ -112,7 +133,18 @@ the configured 25-second timeout terminates Wine; cleanup also reports X11
 This attempt does not identify the cause of the earlier in-race black captures
 and is not runtime evidence for Plasma behavior.
 
-Unverified: an original Plasma firing/reflection capture; impact position and
+Follow-up `20261204T223358Z-3535969` used timed clicks but remained in the
+main menu until timeout, with no Fun trace. Interactive run
+`20261204T224703Z-3550411` reached the original weapon board; clicking
+`(150,395)` selected the visibly labelled Standard machinegun for 1,200
+credits. It ended before race entry, so it adds no Plasma projectile evidence.
+Confirm the visible weapon label in a future run before starting the race.
+The earlier [garage item inventory](FRONTEND-GARAGE-ROUTES.md) identifies
+Plasma as the fourth cell from the left, priced at 1,100 credits; that
+observation identifies the menu entry and does not establish projectile flight.
+
+Unverified: the selected original edge and call-level cause of the sampled
+direction change; impact position and
 floating-point residual over repeated bounces; actual vehicle hits, attribution
 and scoring; Plasma effects/sound/rendering; higher-level ammo behavior; and
 how the zero-cadence trigger behaves under all original input bindings. Homing

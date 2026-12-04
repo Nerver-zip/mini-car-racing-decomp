@@ -411,8 +411,10 @@ its comparison boundaries are documented separately.
 `--plasma-fixture --mode capture --track-count 1` buys display cell 3 (weapon
 ID 2) through the native garage and verifies one consumed round and one
 projectile at tick 400. The companion `fun_mode_session` regression checks the
-native reflection against a synthetic vertical edge. Neither check compares
-Plasma flight or bounce with the original runtime.
+native reflection against a synthetic vertical edge. The separate canonical
+world-41 asset regression compares original and native position, direction and
+lifetime at ticks 504, 559, 560 and 561, spanning one original direction
+change. The original selected edge and call-level cause were not recorded.
 
 `--missile-fixture --mode capture --track-count 1` buys display cell 3 (weapon
 ID 3) and verifies the tick-400 firing event consumes its single round and

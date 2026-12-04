@@ -829,8 +829,9 @@ The static dispatch and resource mapping are documented in
   prepared original duel exercised credited destruction; a bounded native
   participant fixture compares that observed event, but ordinary native play
   has no opponent. The native Plasma path also has a garage-fire smoke and a
-  synthetic-edge reflection regression, but no original Plasma runtime
-  comparison. ID 8 now follows its captured two-shot, accelerating definition
+  synthetic-edge reflection regression. One original world-41 shot matches
+  native samples at ticks 504, 559, 560 and 561, including a direction change;
+  the selected edge and call-level cause remain unobserved. ID 8 now follows its captured two-shot, accelerating definition
   and static persistent-hit branch in native code; explicit-target tests are
   native-only and no original ID-8 shot or impact is captured. ID 3's first
   seven world-41 trajectory samples match the original; edge tick and XY

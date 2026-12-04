@@ -85,15 +85,18 @@ Keep the PR in Draft and do not merge.
   and pinned x86 support a bounded Disruptor path: two accelerated shots,
   participant hit-mask tracking and persistence after a vehicle hit. Native
   explicit-target tests and a garage-fire smoke cover that path; original ID-8
-  firing, trajectory and impact remain unobserved. Plasma still has no original
-  firing or bounce capture. See `analysis/evidence/FUN-PLASMA-EDGE.md`,
+  firing, trajectory and impact remain unobserved. An original Plasma run now
+  records a direction change at tick 560 with the shot still active. A native
+  world-41 asset regression matches four samples around launch and that change;
+  the original edge identity and call-level cause remain open. See
+  `analysis/evidence/FUN-PLASMA-EDGE.md`,
   `analysis/evidence/FUN-MISSILE-ACCELERATION.md` and
   `analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md`.
 - A bounded headless menu run (`20261204T094852Z-3104719`) yielded black
   captures before reaching a Fun session. Wine logged Direct3D initialization,
   then the 25-second timeout and X11 cleanup reported `BadPixmap`. This does
-  not isolate the earlier in-race black-capture cause; original Plasma runtime
-  behavior remains unobserved.
+  not isolate the earlier in-race black-capture cause. A later run captured the
+  bounded Plasma trajectory described above.
 - The runner's isolation-only smoke passed again in
   `20261204T140335Z-3216541`, verifying the canonical executable, DAT and
   launcher hashes on the read-only mount. This was not a game launch and adds
@@ -137,8 +140,8 @@ Keep the PR in Draft and do not merge.
 This MCR-12 continuation includes weapon, ammunition and pickup behavior needed
 for faithful Fun Mode gameplay. The earlier blanket exclusion of weapon
 mechanics no longer applies. Native ID 2 Plasma uses its captured straight-shot
-definition and static edge-reflection path, but has no original shot/bounce
-comparison. Native ID 3 Missile uses its captured straight launch and
+definition and edge-reflection path. One original world-41 shot matches four
+native launch and direction-change samples; edge identity remains open. Native ID 3 Missile uses its captured straight launch and
 acceleration path; its first seven world-41 original trajectory samples now
 match, and one tick-570 expiry inside the original edge handler is observed.
 The post-call XYZ is captured; native replay matches its edge tick and XY, but
@@ -164,14 +167,16 @@ original Missile pickup path remains unobserved.
 
 ## Validation
 
-- The dev configure/build passed. CTest passed 80 of 81 tests; the optional
-  `native-race-projection-local-capture` was skipped. The canonical local MSD
-  and other enabled asset checks passed.
-- The core configure/build passed and CTest passed all 74 runnable cases; the
+- The dev configure/build passed. CTest was run in groups after complete runs
+  received signal 143. Enabled tests passed across those groups; the optional
+  projection capture was skipped. The renderer smoke failed during Xvfb cleanup
+  in the parallel group and passed when rerun alone. Canonical local MSD passed.
+- The core configure/build passed. Enabled cases passed across groups; the
   `msd-local-asset` test is disabled in this preset, and the optional
   projection capture was skipped.
-- Python unit tests passed 208 tests with four skips. Documentation validation,
-  the regenerated preservation audit (`--check`) and `git diff --check` pass.
+- Python unit tests ran 208 tests with two skips; all 19 preservation-audit
+  unit tests passed. Documentation validation, the regenerated preservation audit
+  (`--check`) and `git diff --check` pass.
 - The targeted native Plasma smoke bought and fired ID 2 on world 41. The full
   33-session frontend matrix also passed on the current dev binary:
   Deathmatch, Capture and Keep on DAT worlds 41-51. This is native regression
@@ -197,6 +202,9 @@ original Missile pickup path remains unobserved.
   hits across updates, persistence after impact and the participant hit mask.
   This is static/native coverage; no original ID-8 firing or impact comparison
   exists.
+- Storage cleanup removed only regenerable outputs in `build/dev` and
+  `build/core` (about 320 MiB total); `df` reports 12 GB free (95% used,
+  rounded). Original captures remain ignored locally.
 - The repository skips remote CI for Draft PRs. Local builds, tests and
   isolated comparisons are the validation source.
 
@@ -248,7 +256,8 @@ route, the exact runout-to-zero update, Fun pause/quit and frontend cleanup,
 and full HUD status. The one-world RNG match does not establish random
 behavior on the other tracks. Weapon behavior remains incomplete and is part of
 MCR-12 acceptance: Laser and machine-gun damage/attribution need broader original
-comparison. Plasma firing/reflection has only static plus native evidence.
+comparison. One original Plasma shot and its tick-560 direction change now
+match four native world-41 samples; edge identity and broader parity remain open.
 Missile launch and the first seven world-41 trajectory samples now have a
 bounded original/native comparison, and the original tick-570 expiry is traced
 to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
