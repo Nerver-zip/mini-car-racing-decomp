@@ -1795,19 +1795,18 @@
   },
   {
    "binary_understanding": "analyzed",
-   "body_size": 1076,
-   "entry_rva": "0x0000fcd0",
-   "entry_va": "0x0040fcd0",
-   "fidelity": "verified_bounded",
-   "function_id": "fn_0040fcd0",
-   "implementation": "partial",
+   "body_size": 1384,
+   "entry_rva": "0x0000aef0",
+   "entry_va": "0x0040aef0",
+   "fidelity": "not_compared",
+   "function_id": "fn_0040aef0",
+   "implementation": "not_implemented",
    "incoming_code_refs": 1,
-   "name": "FUN_0040fcd0",
+   "name": "FUN_0040aef0",
    "primary_category": "game_logic",
    "reasons": [
-    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "FUNCTION_MAP row is analyzed but not implemented",
     "adjacent to a verified routine",
-    "1 unresolved indirect call site(s)",
     "large body (>=500 bytes)"
    ],
    "score": 6

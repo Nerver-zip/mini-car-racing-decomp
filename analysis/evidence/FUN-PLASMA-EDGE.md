@@ -82,7 +82,7 @@ or reflection was captured at runtime.
 
 ## Native change and validation boundary
 
-`FunFrontProjectileWorld` now accepts IDs 0, 2 and 4 from captured
+`FunFrontProjectileWorld` now accepts IDs 0, 2, 3 and 4 from captured
 definitions. ID 2 uses the captured speed, damage, one-shot count, 480-tick
 lifetime and edge-reflection flag. The edge contact record now retains which
 of the triangle's three edges was crossed so the world can apply the reflected
@@ -95,6 +95,11 @@ remaining lifetime after six updates, and reversal of the X direction.
 --track-count 1` additionally buys Plasma through the native garage and checks
 one projectile at tick 400. These are native tests; they do not verify original
 runtime parity.
+
+ID 3's independent zero-spread launch and acceleration path is implemented
+from the same captured table and pinned instructions, with native-only tests.
+Its launch input and remaining comparison gaps are recorded in
+[Missile acceleration evidence](FUN-MISSILE-ACCELERATION.md).
 
 ## Original runtime capture attempt
 

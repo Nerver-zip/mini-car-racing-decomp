@@ -1094,3 +1094,13 @@ definition and six-update test now use 480 and 474 ticks, respectively.
 There is no original Plasma firing or bounce capture, so this does not establish
 runtime parity. Full field values, instruction Evidence IDs, implementation
 details and remaining gaps are in [Plasma edge evidence](FUN-PLASMA-EDGE.md).
+
+### 2026-12-04 follow-up: ID-3 Missile launch and acceleration
+
+The captured ID-3 row selects one zero-spread, non-homing shot with damage 40,
+maximum speed 7.5 and acceleration 10. Static instructions trace its initial
+speed input to the horizontal forward-vector magnitude plus one, then apply
+acceleration and the speed cap at the 120 Hz projectile-manager rate. Native
+tests cover the launch direction, speed/lifetime updates and cap. No original
+Missile shot, trajectory or impact has been captured. See
+[Missile acceleration evidence](FUN-MISSILE-ACCELERATION.md).

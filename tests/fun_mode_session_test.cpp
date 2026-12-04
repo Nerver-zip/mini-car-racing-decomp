@@ -68,6 +68,26 @@ int main() {
     }
     check(spawn_fun_straight_projectiles({}, {}, {}, 0.06F, 6.0F, 2U).empty(),
           "projectile launch rejects zero direction");
+    const auto* missile_definition = fun_front_weapon_definition(3);
+    check(missile_definition && missile_definition->maximum_speed == 7.5F &&
+          missile_definition->acceleration == 10.0F &&
+          missile_definition->projectile_count == 1U && missile_definition->damage == 40 &&
+          missile_definition->lifetime == 32767 && missile_definition->spread == 0.0F,
+          "Missile definition preserves the captured ID-3 row");
+    OriginalVehicleState missile_car{};
+    missile_car.yaw = std::atan2(0.8, 0.6);
+    missile_car.forward_x = 0.6;
+    missile_car.forward_y = 0.8;
+    const auto missile_muzzle = fun_weapon_muzzle(missile_car, 0.0892138705F);
+    const auto missile_direction_shot = spawn_fun_straight_projectiles(
+        missile_muzzle.origin, missile_muzzle.lateral_reference, missile_muzzle.direction,
+        missile_definition->spread, 2.0F, missile_definition->projectile_count);
+    check(missile_direction_shot.size() == 1U &&
+          std::abs(missile_direction_shot[0].position.x - missile_muzzle.origin.x) < 0.000001F &&
+          std::abs(missile_direction_shot[0].position.y - missile_muzzle.origin.y) < 0.000001F &&
+          std::abs(missile_direction_shot[0].direction.x - missile_muzzle.direction.x) < 0.000001F &&
+          std::abs(missile_direction_shot[0].direction.y - missile_muzzle.direction.y) < 0.000001F,
+          "Missile uses the zero-spread straight launch branch");
     OriginalVehicleState protected_car{};
     protected_car.current_health = 60;
     FunRefillState armor{};
@@ -176,6 +196,31 @@ int main() {
           plasma.shots()[0].motion.direction.x < -0.99F &&
           plasma.shots()[0].motion.position.x < 0.25F,
           "Plasma consumes one round and reflects from a boundary edge");
+    const auto missile_world = CourseCollisionWorld::flat_plane(20.0F);
+    FunFrontProjectileWorld missile(missile_world);
+    missile.reset({3, -1, -1});
+    OriginalVehicleParameters missile_params{};
+    FunRefillState missile_ammo{};
+    missile_ammo.front[0] = {1U, 1U, 1U};
+    for (int tick = 1; tick <= 6; ++tick) {
+        missile.update(missile_car, missile_params, 0.0892138705F, missile_ammo,
+                       {true, false, false}, {tick == 1, false, false});
+    }
+    check(missile_ammo.front[0].remaining == 0U && missile.shots().size() == 1U &&
+          std::abs(missile.shots()[0].motion.speed - 2.5F) < 0.00001F &&
+          std::abs(missile.shots()[0].motion.direction.x - missile_muzzle.direction.x) < 0.000001F &&
+          std::abs(missile.shots()[0].motion.direction.y - missile_muzzle.direction.y) < 0.000001F &&
+          missile.shots()[0].maximum_speed == 7.5F &&
+          missile.shots()[0].acceleration == 10.0F &&
+          missile.shots()[0].damage == 40 && missile.shots()[0].lifetime == 32761,
+          "Missile inherits the forward-vector length, accelerates at 10 per second, and stays bounded");
+    for (int tick = 7; tick <= 70; ++tick) {
+        missile.update(missile_car, missile_params, 0.0892138705F, missile_ammo,
+                       {false, false, false}, {false, false, false});
+    }
+    check(missile.shots().size() == 1U && missile.shots()[0].motion.speed == 7.5F &&
+          missile.shots()[0].lifetime == 32697,
+          "Missile acceleration clamps at its captured maximum speed");
     CourseTriangleFace lower{};
     lower.vertices = {0, 1, 2}; lower.layer = 0;
     CourseTriangleFace upper{};

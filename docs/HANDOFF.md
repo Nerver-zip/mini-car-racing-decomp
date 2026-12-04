@@ -60,19 +60,29 @@ Keep the PR in Draft and do not merge.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
-- The native projectile world now enables weapon IDs 0 (machine gun), 2
-  (Plasma) and 4 (Laser). Original Laser and machine-gun shots have bounded
+- The native projectile world enables weapon IDs 0 (machine gun), 2 (Plasma),
+  3 (Missile) and 4 (Laser). Original Laser and machine-gun shots have bounded
   firing/trajectory captures. ID-2's captured definition selects one shot,
   30 damage, 4.5 speed, a 480-tick initial lifetime and boundary reflection;
-  a synthetic-edge unit test and
-  native garage smoke exercise that path. There is no original Plasma firing
-  or bounce capture, and the other weapon IDs remain unsupported. See
-  `analysis/evidence/FUN-PLASMA-EDGE.md`.
+  a synthetic-edge unit test and native garage smoke exercise that path. ID 3
+  uses the captured zero-spread, non-homing row: launch speed is the caller's
+  horizontal forward-vector magnitude plus one, then acceleration adds 10 per
+  second up to 7.5. Native tests cover launch direction, six-update speed and
+  lifetime, and the speed cap at update 70; no original Missile shot or
+  trajectory was captured. Plasma also has no original firing or bounce
+  capture. See `analysis/evidence/FUN-PLASMA-EDGE.md`
+  and `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 - A bounded headless menu run (`20261204T094852Z-3104719`) yielded black
   captures before reaching a Fun session. Wine logged Direct3D initialization,
   then the 25-second timeout and X11 cleanup reported `BadPixmap`. This does
   not isolate the earlier in-race black-capture cause; original Plasma runtime
   behavior remains unobserved.
+- The runner's isolation-only smoke passed again in
+  `20261204T140335Z-3216541`, verifying the canonical executable, DAT and
+  launcher hashes on the read-only mount. This was not a game launch and adds
+  no Missile runtime evidence. The standard differential presets cover vehicle
+  driving, not Fun weapon input; an original Missile shot, trajectory and
+  impact remain open.
 - Score-limited solo results flow through the results table and overall rating
   before returning to the Fun selector. A natural one-minute CTF run also
   reaches the original one-player Results panel with rank 1 and 0 points.
@@ -85,11 +95,13 @@ Keep the PR in Draft and do not merge.
 
 This MCR-12 continuation includes weapon, ammunition and pickup behavior needed
 for faithful Fun Mode gameplay. The earlier blanket exclusion of weapon
-mechanics no longer applies. Native ID 2 Plasma now uses its captured straight
-shot definition and static edge-reflection path. This is native-only coverage,
-not original runtime parity. Existing Laser and machine-gun experiments are
-also bounded; real hit, damage and attribution comparisons, the original Plasma
-bounce, and the remaining weapons are open. Ammo Up/reload is also required.
+mechanics no longer applies. Native ID 2 Plasma uses its captured straight-shot
+definition and static edge-reflection path. Native ID 3 Missile uses its
+captured straight launch, speed input and acceleration path. Both are static
+plus native-only coverage, not original runtime parity. Existing Laser and
+machine-gun experiments are bounded; real hit, damage and attribution
+comparisons, original Plasma and Missile shots, and remaining weapon IDs are
+open. Ammo Up/reload is also required.
 
 An isolated original world-41 run bought and fired a level-one Laser, then
 used a prepared definition-10 contact to restore its consumed count from 0 to
@@ -102,10 +114,8 @@ event requests are verified; acoustic equivalence is not measured.
 
 ## Validation
 
-- The dev configure/build passed. CTest tests 1–56 passed in the first run;
-  after it was interrupted, `ctest --preset dev --output-on-failure -I 57,81`
-  passed the remaining 25 tests. All 81 registered tests therefore have a
-  passing result, with `native-race-projection-local-capture` skipped.
+- The dev configure/build passed. CTest passed all 81 registered tests; the
+  optional `native-race-projection-local-capture` was skipped.
 - The core configure/build passed and CTest passed all 74 runnable cases; the
   MSD asset test is disabled in this preset, and the optional projection
   capture was skipped.
@@ -163,18 +173,19 @@ route, the exact runout-to-zero update, Fun pause/quit and frontend cleanup,
 and full HUD status. The one-world RNG match does not establish random
 behavior on the other tracks. Weapon behavior remains incomplete and is part of
 MCR-12 acceptance: Laser and machine-gun damage/attribution need broader original
-comparison, Plasma's reflection has only static plus native evidence, and the
-other weapons have no native combat implementation.
+comparison. Plasma reflection and Missile launch/acceleration have only static
+plus native evidence; the remaining weapon IDs have no native combat path.
 
 ## Storage and preservation
 
 The canonical executable, DAT, extracted resources and original captures stay
 local under ignored paths. No proprietary executable, raw asset or private
-profile is committed. The REA projectile evidence bundle
-(`analysis/raw/rea/mcr12-fun-plasma-evidence.json`, 3.9 MiB) and captured weapon
+profile is committed. The REA projectile evidence bundles
+(`analysis/raw/rea/mcr12-fun-plasma-evidence.json`, 2.8 MiB, and
+`analysis/raw/rea/mcr12-missile-evidence.json`, 3.3 MiB) and captured weapon
 definition table remain ignored; the REA binary session was closed after
 export. At the latest check (2026-12-04), after local builds and tests, the
-  root volume had about 3.5 GB free (99% used). The 15 run directories from the
+root volume had about 11 GB free (96% used). The 15 run directories from the
 11-world capture campaign, including retries and incomplete attempts, use
 about 260.5 MiB allocated. The world-42
 RNG run adds about 16 MiB of runtime logs and 2.1 MiB of QA files; the compact

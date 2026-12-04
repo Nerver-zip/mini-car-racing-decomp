@@ -819,8 +819,10 @@ The static dispatch and resource mapping are documented in
   participant fixture compares that observed event, but ordinary native play
   has no opponent. The native Plasma path also has a garage-fire smoke and a
   synthetic-edge reflection regression, but no original Plasma runtime
-  comparison. Prepared score-limit runs recorded the 600-update finish
-  interval. Solo Capture and Keep original results and overall ratings were
+  comparison. ID 3 has a native-only Missile speed/acceleration fixture
+  from its captured definition and static x86 path; no original Missile shot
+  or trajectory was captured. Prepared score-limit runs recorded the
+  600-update finish interval. Solo Capture and Keep original results and overall ratings were
   observed, followed by return to the Fun course selector; native fixtures
   exercise both routes. See the evidence notes for injected state, comparisons
   and remaining unknowns.
@@ -829,15 +831,19 @@ The static dispatch and resource mapping are documented in
   `Ok`/overall-rating/selector route, an uninterrupted natural Keep periodic
   award beyond the thirteenth, other causes and worlds for carrier destruction/respawn, CTF
   pickup/capture guards on other worlds, every weapon's original damage and
-  attribution path (including Plasma reflection), and broader
+  attribution path (including Missile launch/acceleration and Plasma
+  reflection), and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
   payloads and movement, but no matched original run compares every course's
   geometry, collision, flag position or spawn correction.
-- **Scoped solo difference:** no virtual opponents, networking or attributed combat are included. Laser
-  and machine-gun firing, local self-hit damage and ammunition refill have partial
-  implementations; other weapons and ordinary attributed combat remain unavailable. Both use an approximate visual marker. Deathmatch rule events are covered by the
+- **Scoped solo difference:** no virtual opponents, networking or attributed
+  combat are included. Laser and machine-gun firing, local self-hit damage and
+  ammunition refill have partial implementations; ID 3 has a statically
+  derived native Missile path with no original runtime comparison. Other
+  weapons and ordinary attributed combat remain unavailable. Both use an
+  approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.
 
 The single-participant timer, world-41 CTF cycle, thirteen natural Keep

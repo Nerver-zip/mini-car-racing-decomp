@@ -660,26 +660,29 @@
  "fidelity_overrides": {
   "fn_00411390": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser (ID 4) and machine-gun (ID 0) firing have bounded captures. ID-2's definition is captured and its edge branch is static-supported, but original Plasma launch/reflection remains unobserved.",
+   "scope": "Original Laser (ID 4) and machine-gun (ID 0) firing have bounded captures. ID-3's zero-spread launch input and ID-2's reflection branch are statically supported and native-tested only; neither missile nor Plasma firing has an original runtime comparison.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/FUN-PLASMA-EDGE.md"
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
    ]
   },
   "fn_00411b40": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun straight trajectories are boundedly captured. ID-2's no-homing, zero-acceleration path is static-supported and native-tested; no original Plasma trajectory comparison exists.",
+   "scope": "Original Laser and machine-gun straight trajectories are boundedly captured. ID-3's no-homing acceleration and speed cap are statically supported and native-tested only; ID-2's constant-speed path is native-tested without an original Plasma trajectory comparison.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/FUN-PLASMA-EDGE.md"
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
    ]
   },
   "fn_004117c0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit and one prepared two-participant hit have bounded runtime evidence. Plasma reflection has static and native-only evidence.",
+   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit and one prepared two-participant hit have bounded runtime evidence. ID-3 acceleration and Plasma reflection have static and native-only evidence; neither launch path has an original runtime comparison.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/FUN-PLASMA-EDGE.md"
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
    ]
   },
   "fn_00412190": {
@@ -1084,17 +1087,21 @@
   }
  },
  "understanding_overrides": {
+  "fn_0040aef0": {
+   "binary_understanding": "analyzed",
+   "rationale": "The firing-record scalar consumed by ID-3 construction is traced from the actor's +0x738/+0x740 doubles; other action-record behavior remains outside this reconstruction."
+  },
   "fn_00411390": {
    "binary_understanding": "analyzed",
-   "rationale": "Weapon-row lookup, shot count/spread and projectile construction are documented with the pinned instructions and captured ID-2 definition row."
+   "rationale": "Weapon-row lookup, shot count/spread and construction are documented with pinned instructions; the captured ID-3 row selects zero-spread straight launch and initializes accelerating speed from the caller input."
   },
   "fn_00411b40": {
    "binary_understanding": "analyzed",
-   "rationale": "Projectile homing gate, acceleration, speed cap, movement and bounds are documented from pinned x86 instructions."
+   "rationale": "Projectile homing gate, acceleration, speed cap, movement and bounds are documented from pinned x86 instructions; ID-3 selects the no-homing acceleration path."
   },
   "fn_004117c0": {
    "binary_understanding": "analyzed",
-   "rationale": "The projectile-manager call sequence, target intersection, damage and hit-mask behavior are documented from pinned instructions and bounded captures."
+   "rationale": "The projectile-manager call sequence, target intersection, damage and hit-mask behavior are documented from pinned instructions and bounded captures; ID-3 manager behavior remains native-only."
   },
   "fn_00412190": {
    "binary_understanding": "analyzed",

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -16,7 +17,8 @@ namespace mcr::simulation {
 struct FunFrontWeaponDefinition {
     std::int32_t id;
     float spread;
-    float speed;
+    float maximum_speed;
+    float acceleration;
     std::size_t projectile_count;
     std::int32_t damage;
     std::int32_t trigger_interval;
@@ -27,13 +29,16 @@ struct FunFrontWeaponDefinition {
 // The supported rows are taken from the initialized 56-byte original weapon
 // records. Other IDs remain disabled until their targeting and hit behavior is
 // reconstructed. Zero-cadence weapons use the edge-triggered path; ID 0's 0.2s
-// cadence is 24 updates at the captured 120 Hz manager rate.
+// cadence is 24 updates at the captured 120 Hz manager rate. ID 3 is a
+// non-homing accelerating missile; its initial speed input is the horizontal
+// forward-vector length plus one, as written by FUN_00411390.
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
-    static constexpr std::array<FunFrontWeaponDefinition, 3U> definitions{{
-        {0, 0.0F, 9.0F, 1U, 6, 24, 32767, false},
-        {2, 0.0F, 4.5F, 1U, 30, -1, 480, true},
-        {4, 0.06F, 6.0F, 2U, 20, -1, 32767, false},
+    static constexpr std::array<FunFrontWeaponDefinition, 4U> definitions{{
+        {0, 0.0F, 9.0F, 0.0F, 1U, 6, 24, 32767, false},
+        {2, 0.0F, 4.5F, 0.0F, 1U, 30, -1, 480, true},
+        {3, 0.0F, 7.5F, 10.0F, 1U, 40, -1, 32767, false},
+        {4, 0.06F, 6.0F, 0.0F, 2U, 20, -1, 32767, false},
     }};
     for (const auto& definition : definitions)
         if (definition.id == weapon_id) return &definition;
@@ -41,8 +46,9 @@ struct FunFrontWeaponDefinition {
 }
 
 // This bounded solo world handles the local owner and explicit test targets.
-// It implements the straight Laser, machine-gun, and Plasma boundary-bounce
-// paths. Other weapon targeting, moving-target parity, sound, and effects remain open.
+// It implements Laser, machine-gun, Plasma boundary-bounce, and the static
+// ID-3 accelerating-missile path. Other weapon targeting, moving-target
+// parity, sound, and effects remain open.
 class FunFrontProjectileWorld {
 public:
     struct Target {
@@ -85,18 +91,28 @@ public:
                 if (triggers_[i].update(held[i], pressed[i], equipment.front[i]) !=
                     FunWeaponTriggerResult::fired) continue;
                 const auto muzzle = fun_weapon_muzzle(car, half_extent);
+                const float initial_speed = definition->acceleration == 0.0F
+                    ? definition->maximum_speed
+                    : static_cast<float>(std::sqrt(
+                          car.forward_x * car.forward_x + car.forward_y * car.forward_y)) + 1.0F;
                 const auto spawned = spawn_fun_straight_projectiles(
                     muzzle.origin, muzzle.lateral_reference, muzzle.direction,
-                    definition->spread, definition->speed, definition->projectile_count);
+                    definition->spread, initial_speed, definition->projectile_count);
                 for (const auto& motion : spawned) {
                     if (shots_.size() >= 500U) break;
                     shots_.push_back({motion, definition->lifetime,
                                       0, static_cast<float>(car.ground_z), 1U,
-                                      definition->damage, definition->reflects_from_edges});
+                                      definition->damage, definition->reflects_from_edges,
+                                      definition->maximum_speed, definition->acceleration});
                 }
             }
         }
         for (auto& shot : shots_) {
+            if (shot.acceleration != 0.0F) {
+                shot.motion.speed += shot.acceleration / fun_projectile_manager_rate;
+                if (shot.maximum_speed < shot.motion.speed)
+                    shot.motion.speed = shot.maximum_speed;
+            }
             const auto previous = shot.motion.position;
             advance_fun_projectile(shot.motion);
             --shot.lifetime;
@@ -203,6 +219,8 @@ public:
         std::uint8_t owner_immunity;
         std::int32_t damage;
         bool reflects_from_edges;
+        float maximum_speed;
+        float acceleration;
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }

@@ -9,6 +9,8 @@
 
 namespace mcr::simulation {
 
+inline constexpr float fun_projectile_manager_rate = 120.0F;
+
 // Positional part of a projectile record in the original manager. Direction
 // and speed are separate fields; collision, expiry and rendering are not yet
 // modeled by this type.
@@ -19,7 +21,7 @@ struct FunProjectileMotion {
 };
 
 inline void advance_fun_projectile(FunProjectileMotion& shot) noexcept {
-    constexpr float tick = 1.0F / 120.0F;
+    constexpr float tick = 1.0F / fun_projectile_manager_rate;
     shot.position.x += shot.direction.x * shot.speed * tick;
     shot.position.y += shot.direction.y * shot.speed * tick;
     shot.position.z += shot.direction.z * shot.speed * tick;
