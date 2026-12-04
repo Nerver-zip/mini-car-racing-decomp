@@ -124,7 +124,7 @@ local under ignored paths. No proprietary executable, raw asset or private
 profile is committed. The temporary Ghidra project and pseudocode logs were
 removed after preserving the compact reload findings in the evidence note.
 At the latest check (2026-12-03), the root volume had 6.4 GB free (98% used).
-The failed Keep approach's 918 MB of regenerable frame dumps were removed;
+The failed Keep approach's 914 MiB of regenerable frame dumps were removed;
 its compact traces remain local. Keep future runs bounded and avoid duplicate
 raw recordings.
 
