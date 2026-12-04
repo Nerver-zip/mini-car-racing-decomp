@@ -124,7 +124,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-12-CURRENT-STATE-AUDIT.md](../analysis/evidence/MCR-12-CURRENT-STATE-AUDIT.md) | Fun mode evidence boundaries, native coverage and open comparisons. |
 | [analysis/evidence/MCR-12-FUN-TIME-LIMIT.md](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md) | Original CTF countdown origin, natural one-minute expiry and one-player Results screen, plus a prepared branch probe. |
 | [analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md) | Target-guided natural world-41 CTF pickup, capture score, replacement, and sampled native replay boundaries. |
-| [analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md) | Three target-guided natural world-41 Keep pickups; the third run records three periodic points, and native tests repeat the cadence. |
+| [analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md) | Four instrumented target-guided world-41 Keep runs; the fourth records four periodic points, with a sampled native cadence regression. |
 | [analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md) | Prepared world-41 Keep carrier destruction, coordinator loss request, ownership clear, and replacement objective trace. |
 | [analysis/evidence/FUN-MODE-RULE-STATIC.md](../analysis/evidence/FUN-MODE-RULE-STATIC.md) | Fun mode scoring, flag interactions and rule evidence. |
 | [analysis/evidence/FRONTEND-LOCAL-PLAYERS.md](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Local players 1 to 4: combos, refusals, stored slots, emblem collision, turns and the course selector after the last Start. |

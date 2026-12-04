@@ -608,9 +608,9 @@ future priorities, not blockers. See
 - [x] Capture the original one-minute CTF timer through natural expiry and its
       one-player Results panel; compare the terminal timer sequence against the
       native session test. See [timer evidence](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md).
-- [x] Capture three target-guided natural world-41 Keep runs, including pickup
-      and the first three periodic scoring points; native samples check contact
-      and repeat the cadence. This is not a full trajectory replay. See
+- [x] Capture four target-guided natural world-41 Keep runs, including pickup
+      and four periodic awards in one run; native samples check contact and
+      repeat the four-interval cadence. This is not a full trajectory replay. See
       [Keep evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
 - [x] Probe world-41 Keep carrier loss after a prepared pickup and original
       periodic score. The original processes fatal health, clears carrier and
@@ -618,14 +618,15 @@ future priorities, not blockers. See
       preservation and replacement availability. This does not establish a
       naturally delivered death or respawn. See
       [carrier-loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
-- [ ] Compare Keep awards beyond the third observed periodic point, natural
-      carrier destruction/respawn and finish guards against original traces.
+- [ ] Compare Keep awards beyond the fourth observed periodic point, natural
+      carrier destruction/respawn and score-limit finish guards against original
+      traces.
 - [ ] Verify multi-participant timer ties, the final runout-to-zero update,
       pause/resume, and flag placement across representative worlds.
 
 **Exit boundary:** all native launch and interaction paths are testable. The
 one-player CTF minute timer, Results panel, one target-guided natural CTF
-objective cycle, three natural Keep periodic awards, and one prepared Keep
+objective cycle, four natural Keep periodic awards, and one prepared Keep
 carrier-loss/replacement sequence now have original-runtime evidence. Natural
 carrier death/respawn, later Keep cycles, objective parity, ties and
 the remaining result/exit paths are still open, so Fun rule reconstruction

@@ -8851,9 +8851,9 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, target-guided natural world-41 Keep pickup/first three periodic points, and one prepared Keep loss/replacement state sequence",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, and target-guided natural world-41 Keep pickup/four periodic points across bounded runs, plus one prepared Keep loss/replacement state sequence",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. Natural carrier destruction, respawn, awards beyond the third, finish guards, pause, and other worlds remain unverified.",
+     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. Natural carrier destruction, respawn, awards beyond the fourth, finish guards, pause, and other worlds remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",

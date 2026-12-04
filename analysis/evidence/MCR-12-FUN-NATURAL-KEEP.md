@@ -1,6 +1,6 @@
 ---
 title: "MCR-12 natural Keep pickup and scoring"
-summary: "Three target-guided, state-unmodified one-player world-41 Keep runs record pickup and up to three periodic points; native sample tests repeat the cadence."
+summary: "Four instrumented, target-guided one-player world-41 Keep runs record pickup and up to four periodic points; native sample tests repeat the cadence."
 category: evidence
 status: current
 tags:
@@ -17,12 +17,13 @@ tags:
 - ISO SHA-256: `13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee`.
 - Executable SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
 - DAT SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
-- QA shim SHA-256: `dec5e29e8e377d2fe0a6ae81e66d991d8a05dc829b2569b56836e1eec4d3b36e`.
+- QA shim SHA-256 for the first three natural runs:
+  `dec5e29e8e377d2fe0a6ae81e66d991d8a05dc829b2569b56836e1eec4d3b36e`.
 - Relevant RVAs: `FUN_004201b0` (`0x201b0`), contact path
   `FUN_0040cf60` (`0xcf60`) through `FUN_0040f900` (`0xf900`) and
   `FUN_0040fcd0` (`0xfcd0`).
-- Classification: three target-guided, one-player world-41 Keep runs observe
-  the pickup point and up to three periodic awards; native sample replay agrees
+- Classification: four target-guided, one-player world-41 Keep runs observe
+  the pickup point and up to four periodic awards; native sample replay agrees
   at the pickup boundary and repeated cadence. Other worlds and loss/finish
   cases remain unverified.
 
@@ -113,6 +114,38 @@ The pickup-to-first-award interval is 240 coordinator ticks; the next two
 intervals are each 241 ticks. The observed run ends before carrier loss,
 score-limit completion (the configured score limit is zero), or match expiry.
 
+Run `20261204T024632Z-2633425` entered variant-2 Keep on world 41 with one
+participant, a 7,200-tick time limit, score limit 0, and initial objective
+`(-1.875, 0.46875, 0)`. A bounded route controller read the objective and
+vehicle telemetry and sent only steering/throttle input. It did not write car
+pose, objective, carrier, score, health, timer, or other game state. The run
+used the read-only lifecycle trace hook and virtual clock; it is an instrumented
+target-guided interaction, not unaided play or a full vehicle-physics
+comparison. The synthetic profile fixture was restored byte-for-byte.
+
+The trace has 1,875 post-update rows, coordinator ticks 0–1,874. It records a
+natural pickup and four periodic awards in one run:
+
+| Coordinator tick | Carrier | Score | `+0x41458` | Remaining time | Observation |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 901 | -1 | 0 | 1 | 6,657 | Last sampled update before contact. |
+| 902 | 0 | 1 | 239 | 6,656 | Natural contact picks up the flag and awards one point. |
+| 1,141 | 0 | 1 | 0 | 6,417 | First periodic counter reaches zero; score is unchanged. |
+| 1,142 | 0 | 2 | 240 | 6,416 | First periodic point; counter resets. |
+| 1,382 | 0 | 2 | 0 | 6,176 | Second periodic counter reaches zero. |
+| 1,383 | 0 | 3 | 240 | 6,175 | Second periodic point; counter resets. |
+| 1,623 | 0 | 3 | 0 | 5,935 | Third periodic counter reaches zero. |
+| 1,624 | 0 | 4 | 240 | 5,934 | Third periodic point; counter resets. |
+| 1,864 | 0 | 4 | 0 | 5,694 | Fourth periodic counter reaches zero. |
+| 1,865 | 0 | 5 | 240 | 5,693 | Fourth periodic point; counter resets. |
+| 1,874 | 0 | 5 | 231 | 5,684 | Carrier remains active after the bounded stop. |
+
+The first periodic award follows pickup by 240 coordinator updates. Each of
+the next three awards follows its predecessor by 241 updates. Health remains
+60 and the vehicle remains active through the stop. The configured score limit
+is zero, so this run does not exercise score-limit completion, carrier loss,
+respawn, or match expiry.
+
 ## Static REA evidence
 
 Static analysis of the same pinned executable, recorded in
@@ -120,37 +153,36 @@ Static analysis of the same pinned executable, recorded in
 `FUN_004201b0`: a new carrier receives event 3 and counter 240 at
 `0x4207f6..0x420820`; the counter decrements while a carrier exists and event
 3 is emitted/reset when it becomes negative at `0x42091b..0x420983`. The
-event-3 score increment is at `0x40ec80..0x40ec89`. All three natural traces
+event-3 score increment is at `0x40ec80..0x40ec89`. All four natural traces
 match the predicted first decrement, zero sample and negative-counter award.
-The second and third traces observe repeated counter resets and awards. Static
-instructions show a pathway; the traces supply runtime evidence for these
-bounded one-player cases.
+The second, third and fourth traces observe repeated counter resets and awards.
+Static instructions show a pathway; the traces supply runtime evidence for
+these bounded one-player cases.
 
 ## Native comparison
 
-`tests/fun_flag_world_test.cpp` now replays the original tick-828/829 contact
-boundary through `FunFlagWorld` and `original_object_contact()`, using the
-captured initial objective and vehicle geometry. Native contact rejects tick
-828 and acquires at tick 829, producing score 1 and carrier 0. The test then
-holds that sampled carrier pose and advances the session: score stays 1 at the
-first zero-counter boundary, becomes 2 on the next update, stays 2 at the
-second zero-counter boundary, becomes 3 on the next update, stays 3 at the
-third zero-counter boundary, and becomes 4 on the next update. This matches
-the three observed periodic intervals without pretending to replay
-intervening vehicle movement.
+`tests/fun_flag_world_test.cpp` replays the first run's original tick-828/829
+contact boundary through `FunFlagWorld` and `original_object_contact()`, using
+the captured initial objective and vehicle geometry. Native contact rejects
+tick 828 and acquires at tick 829, producing score 1 and carrier 0. The test
+then holds that sampled carrier pose and advances the session through four
+periodic cycles: score stays unchanged at relative updates 240, 481, 722 and
+963, then increases on updates 241, 482, 723 and 964. The fourth award is
+supported by the separate natural run above. This sampled regression does not
+replay intervening vehicle movement.
 
 The native update count starts at pickup and is therefore a relative counter,
 not the race's absolute tick. The test does not compare RNG, candidate-list
-construction, periodic points after the third observed award, or finish
+construction, periodic points beyond the fourth observed award, or finish
 guards. A separate [prepared carrier-loss trace](MCR-12-FUN-KEEP-CARRIER-LOSS.md)
 observes one destruction/replacement sequence; these natural runs did not reach
 carrier loss.
 
 ## Remaining gaps
 
-- All three runs are target-guided one-player sessions on world 41; no other
+- All four runs are target-guided one-player sessions on world 41; no other
   world or uncontrolled route is covered.
-- Periodic points after the third observed award, natural carrier
+- Periodic points beyond the fourth observed award, natural carrier
   destruction/respawn, finish guards, pause, and score-limit completion need
   original traces. The prepared loss case is documented separately.
 - Initial placement across launches and tracks still needs a controlled seed
@@ -183,6 +215,33 @@ The third guided run, which targeted score 4, used:
 ```sh
 python3 analysis/raw/qa-harness/fun-natural-keep-second-period-20261203/drive_to_keep.py
 ```
+
+The fourth-award run used the target-guided keyboard controller:
+
+```sh
+python3 analysis/raw/qa-harness/fun-natural-keep-fourth-20261204/drive_to_keep_fourth.py
+```
+
+Its trace directory is
+`analysis/raw/qa-harness/fun-natural-keep-fourth-20261204/interactive-keep-fourth-run-2/qa-io/`:
+
+- QA shim DLL SHA-256: `d0d876f2a030d952a28ef32a9cedc29d0ec57f70ad863e319c6261cf0da05083`.
+- Config SHA-256: `4b70c245c36093b03ec14871f7cb7cd4215546c7a546f9ca2d44a0432282ea3d`.
+- `fun_lifecycle.bin`, 142,500 bytes, SHA-256
+  `4ee622ecb1f3e3d2c3f6b28662dbacbcf9a0b2f528aa2961346ac37c8313866d`.
+- `fun_state.bin`, 172,500 bytes, SHA-256
+  `af9e3beccfbc84f9d4920185d40c0dc486764d15b5b61a26c5abde990a215475`.
+- `telemetry.bin`, 960,000 bytes, SHA-256
+  `ac57d3b50b67a0018c42021b58139e74593e17c8689e908ea3addda86c0feefe`.
+- `shim.log`, 219 bytes, SHA-256
+  `55657bc58ad3e6bc18d134ae058f2078202da1211687caa889cab0e841872ff3`.
+- Synthetic profile fixture SHA-256:
+  `17f794f9752f355c955e28941685acc766ac6734e66a40936f684e8d4e5cd82c`.
+- Installed profile before and after the run SHA-256:
+  `f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`.
+- The isolated Xvfb smoke passed; repository and mounted executable/DAT
+  hashes matched, and the Wine entrypoint exited with status 0. Diagnostic
+  PPM frame directories were removed after trace verification.
 
 The original trace directory is
 `analysis/raw/qa-harness/fun-natural-keep-20261203/interactive-keep-session/qa-io/`:

@@ -721,15 +721,16 @@ The static dispatch and resource mapping are documented in
   naturally reached original CTF cycle, not unaided play, all-world placement,
   Keep behavior, or a complete vehicle-physics match. See the
   [trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md).
-- **OBSERVED, natural Keep pickup and repeated periodic points:** three
-  target-guided one-human world-41 runs used keyboard steering/throttle only
-  and made no gameplay-state writes. The first picked up at tick 829, then
-  scored at tick 1069. The second scored periodically at ticks 1290 and 1531;
-  the third picked up at tick 1235 and scored periodically at ticks 1475,
-  1716 and 1957. Each zero-counter sample preceded its award, and each award
-  reset the counter to 240. The profile was restored after all runs. Periodic
-  awards beyond the third, natural carrier death/respawn, finish guards and
-  other worlds remain open. See the
+- **OBSERVED, natural Keep pickup and repeated periodic points:** four
+  instrumented target-guided one-human world-41 runs used keyboard
+  steering/throttle only and made no gameplay-state writes. The first picked
+  up at tick 829, then scored at tick 1069. The second scored periodically at
+  ticks 1290 and 1531; the third picked up at tick 1235 and scored at ticks
+  1475, 1716 and 1957. The fourth picked up at tick 902 and scored at ticks
+  1142, 1383, 1624 and 1865. Each zero-counter sample preceded its award,
+  and each award reset the counter to 240. The profile was restored after all
+  runs. Awards beyond the fourth, natural carrier death/respawn, finish guards
+  and other worlds remain open. See the
   [Keep trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
 - **OBSERVED, prepared Keep carrier loss and replacement:** one isolated
   world-41 run prepared player position for initial contact and injected health
@@ -748,10 +749,10 @@ The static dispatch and resource mapping are documented in
   replay or RNG comparison.
 - **MATCH, native sampled Keep boundary and repeated cadence:** the flag-world
   test reproduces the tick-828 rejection and tick-829 natural pickup sample,
-  then checks three zero-counter boundaries and the corresponding points at
-  relative updates 240/241, 481/482 and 722/723. It holds the carrier pose
-  while advancing the session, so omitted vehicle motion is not represented as
-  a full replay.
+  then checks four zero-counter boundaries and the corresponding points at
+  relative updates 240/241, 481/482, 722/723 and 963/964. It holds the carrier
+  pose while advancing the session, so omitted vehicle motion is not represented
+  as a full replay.
 - **MATCH, native timer sequence:** the one-based `FunModeSession` test maps
   original tick 359 to update 360 (green and first decrement), tick 7559 to
   update 7560 (remaining `-1` and a 600-update result runout), and tick 7560 to
@@ -775,7 +776,7 @@ The static dispatch and resource mapping are documented in
   note for injected state, comparisons and remaining unknowns.
 - **NOT_COMPARED, remaining original rules:** multi-participant timer ties and
   ranking, the exact update that takes the finish timer from 1 to 0, the timed
-  `Ok`/overall-rating/selector route, Keep periodic awards beyond the third
+  `Ok`/overall-rating/selector route, Keep periodic awards beyond the fourth
   observed award, naturally delivered carrier destruction and respawn, CTF
   pickup/capture guards on other worlds, most weapons, and broader
   abandonment flows still need original/native runtime comparisons.
@@ -788,7 +789,7 @@ The static dispatch and resource mapping are documented in
   implementations; other weapons and ordinary attributed combat remain unavailable. Both use an approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.
 
-The single-participant timer, world-41 CTF cycle, first three natural Keep
+The single-participant timer, world-41 CTF cycle, first four natural Keep
 periodic intervals and one prepared Keep loss sequence above are bounded to
 their observed cases; do not generalize them to ties, natural destruction,
 respawn, later Keep cycles, other worlds, or unobserved exit paths. Further

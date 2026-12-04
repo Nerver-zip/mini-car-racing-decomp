@@ -62,7 +62,7 @@ prepared execution.
 `FunFlagWorld::update` already routes an inactive carrier through
 `FunModeSession::flag_lost()`, clears the carried objective and places a new
 one. `tests/fun_flag_world_test.cpp` now checks this specifically in Keep after
-three natural-sample periodic awards: ownership clears, an objective is
+four natural-sample periodic awards: ownership clears, an objective is
 available, and score remains unchanged. This is a portable logic regression;
 it does not compare the native random replacement coordinate against the
 original coordinate.

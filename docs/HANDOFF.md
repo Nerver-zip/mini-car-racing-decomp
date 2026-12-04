@@ -26,13 +26,15 @@ Keep the PR in Draft and do not merge.
 - Capture and Keep use objective contact, carrier/capture state, scoring and
   replacement logic. One isolated target-guided original world-41 CTF run
   naturally picked up the flag at tick 615, scored on a capture at tick 922,
-  and relocated it. Three target-guided Keep runs picked up naturally; the
+  and relocated it. Four target-guided Keep runs picked up naturally. The
   third recorded periodic awards at ticks 1475, 1716 and 1957 after pickup at
-  1235. The native test repeats the sampled cadence while holding the carrier
-  pose; it does not replay the full driving trajectory. A separate prepared
-  Keep loss run observed carrier clear and objective relocation after score 2;
+  1235; the fourth recorded four periodic awards through tick 1865 after a
+  pickup at tick 902. The native test now repeats four sampled intervals while
+  holding the carrier pose; it does not replay the full driving trajectory. A
+  separate prepared Keep loss run observed carrier clear and objective
+  relocation after score 2;
   native tests preserve score on that transition. Natural carrier death and
-  respawn, Keep awards beyond the third, other tracks and shared-RNG parity
+  respawn, Keep awards beyond the fourth, other tracks and shared-RNG parity
   remain unverified.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
@@ -107,7 +109,7 @@ consumed slot; a prepared two-pilot hit establishes one credited Deathmatch
 event. Natural CTF and Keep runs used target-guided controllers and do not
 prove full vehicle parity, general objective placement or all-world behavior.
 
-Open comparisons include Keep periodic awards beyond the third observed point,
+Open comparisons include Keep periodic awards beyond the fourth observed point,
 natural carrier death/respawn, flag
 generation and objective parity across tracks, broader Deathmatch attribution
 guards, multi-participant timer ties and ranking, the timed `Ok` route, the
@@ -123,10 +125,11 @@ The canonical executable, DAT, extracted resources and original captures stay
 local under ignored paths. No proprietary executable, raw asset or private
 profile is committed. The temporary Ghidra project and pseudocode logs were
 removed after preserving the compact reload findings in the evidence note.
-At the latest check (2026-12-03), the root volume had 6.1 GB free (98% used).
-The failed Keep approach's 914 MiB of regenerable frame dumps were removed;
-its compact traces remain local. Keep future runs bounded and avoid duplicate
-raw recordings.
+At the latest check (2026-12-04), the root volume had 5.8 GB free (98% used).
+The earlier failed Keep approach's 914 MiB of regenerable frames had already
+been removed. This continuation removed another 1.96 GiB of failed/successful
+diagnostic frames; compact state traces remain local. Keep future runs bounded
+and avoid duplicate raw recordings.
 
 ## Canonical reference
 

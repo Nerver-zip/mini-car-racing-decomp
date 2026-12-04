@@ -152,9 +152,10 @@ int main() {
           "native matches natural-run tick-922 capture, point and replacement");
 
     // Natural world-41 Keep traces (MCR-12-FUN-NATURAL-KEEP.md) observe one,
-    // two and three periodic awards across three runs. Replay the first run's
-    // sampled contact, then hold the captured carrier pose to isolate the
-    // repeated scoring intervals; this is not a full vehicle trajectory match.
+    // two, three and four periodic awards across separate runs. Replay the
+    // first run's sampled contact, then hold the captured carrier pose to
+    // isolate the repeated scoring intervals; this is not a full vehicle
+    // trajectory match.
     const FunObjectiveCandidate natural_keep_flag{
         0, 0, 0, {1.875F, -7.03125F, 0.0F}, 0};
     OriginalVehicleState natural_keep_car;
@@ -226,10 +227,22 @@ int main() {
     check(natural_keep_session.ticks() == 723U &&
           natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 4,
           "native matches the third natural Keep periodic award");
+    for (int i = 0; i < 240; ++i) {
+        natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+        natural_keep_session.tick();
+    }
+    check(natural_keep_session.ticks() == 963U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 4,
+          "native maps the fourth natural Keep counter-zero sample");
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    natural_keep_session.tick();
+    check(natural_keep_session.ticks() == 964U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 5,
+          "native matches the fourth natural Keep periodic award");
     natural_keep_car.car_active = false;
     natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
     check(!natural_keep_session.carrier() && natural_keep_world.ground_flag() &&
-          natural_keep_session.score(0) == 4,
+          natural_keep_session.score(0) == 5,
           "native Keep carrier loss replaces the objective without changing score");
 
     car.pos_x = 1.0;
