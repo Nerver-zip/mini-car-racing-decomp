@@ -697,10 +697,25 @@ The static dispatch and resource mapping are documented in
   reads the ordered references from its decoded face-grid cell, preserves
   duplicates and handles cells over 400 references as empty. Asset tests check
   every cell against the decoded payloads for worlds 41–51. An isolated
-  original CTF trace captured all 509 compact world-41 candidate records, and
-  the native test matches their complete ordered `(face, grid X, grid Y)`
-  digest. This closes list parity for world 41 only; worlds 42–51, expanded
-  position/layer and placement selection remain open. See the
+  original CTF trace captured the complete compact candidate list on each of
+  worlds 41–51. The native test matches all eleven counts and ordered
+  `(face, grid X, grid Y)` payload digests. This closes compact-list parity for
+  one CTF initialization per world; expanded position/layer across the set,
+  boundary arithmetic, Keep initialization and cross-track/repeated
+  placement selection remain open. The
+  world-51 hook output and course snapshot were observed, but the wrapper's
+  final exit status was not recorded. See the
+  [candidate-list evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md).
+- **PASS, one bounded original/native CTF initialization:** isolated run
+  `20261204T061450Z-2859540` on world 42 recorded the flag draw at
+  `0x42308d`: state `0x0db24f69`, count 132, value 8802, post-state
+  `0x22629488`. The draw selects record 165 of 617, and the original snapshot
+  publishes `(2.8125, -3.75, 0)`. The native asset test begins at the captured
+  GetTickCount seed, reproduces all 28 initial pickup positions and definition
+  order, reaches the same pre-flag state after 132 draws, then matches the
+  selected flag record and XYZ. It verifies this world-42 CTF initialization;
+  other tracks/modes and later replacements remain open. Raw trace hashes and
+  limitations are in the
   [candidate-list evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md).
 - **OBSERVED, original CTF entry only:** bounded run
   `20261203T060048Z-900639` entered an original one-player CTF session on track

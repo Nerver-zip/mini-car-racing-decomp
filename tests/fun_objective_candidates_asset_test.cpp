@@ -134,22 +134,31 @@ int main(int argc, char** argv) {
             }
         }
         const auto candidates = mcr::simulation::build_fun_objective_candidates(world);
+        // Ordered compact records captured at FUN_0044d300 from one isolated,
+        // hash-pinned original Capture session on each Fun world, 41-51.
+        constexpr std::array<std::size_t, 11> original_counts{
+            509U, 617U, 760U, 511U, 621U, 619U, 847U, 645U, 349U, 567U, 336U};
+        constexpr std::array<std::uint64_t, 11> original_fnv1a64{
+            0x253e444db1d50defULL, 0xebded5d39158dbd7ULL,
+            0xfbbff5c41b6d3629ULL, 0x54845326da03d3a2ULL,
+            0x8fc65b059e82af7cULL, 0x4f266c33adc6a232ULL,
+            0xd96da8cd2754fdc4ULL, 0x1ee171bfdde264c5ULL,
+            0x6afc94d26f76e9abULL, 0x94e8c0776dae6b56ULL,
+            0x0211d62c89012b5eULL};
+        const auto objective_world_index = resource - 41U;
+        if (candidates.size() != original_counts[objective_world_index] ||
+            objective_candidate_record_fnv1a64(candidates) !=
+                original_fnv1a64[objective_world_index]) {
+            std::cerr << "FAIL: original ordered objective records on world "
+                      << resource << '\n';
+            return 1;
+        }
         // Isolated original CTF run 20261203T130811Z-1411420: the
         // first observed RNG word scales to index 349 for 509 candidates.
         if (resource == 41) {
-            // Full ordered records from isolated original CTF run
-            // 20261204T045140Z-2768890, pinned executable SHA-256
-            // 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af.
-            // Records are face index u16 LE, grid X u8, grid Y u8.
-            if (candidates.size() != 509U ||
-                objective_candidate_record_fnv1a64(candidates) !=
-                    0x253e444db1d50defULL) {
-                std::cerr << "FAIL: original world 41 ordered candidate records\n";
-                return 1;
-            }
             const auto index = mcr::simulation::fun_objective_candidate_index(
                 (0xd7ebc3ecU >> 16U) & 0x7fffU, 509U);
-            if (candidates.size() != 509U || !index || *index != 349U) {
+            if (!index || *index != 349U) {
                 std::cerr << "FAIL: original world 41 candidate count/index\n";
                 return 1;
             }
@@ -159,6 +168,79 @@ int main(int argc, char** argv) {
                 std::abs(c.position.y - 2.34375F) > 0.00001F ||
                 std::abs(c.position.z) > 0.00001F) {
                 std::cerr << "FAIL: original world 41 objective candidate\n";
+                return 1;
+            }
+        }
+        // Original isolated CTF run 20261204T061450Z-2859540: its captured
+        // initial object pool and RNG trace cover all 28 pickups before the
+        // first flag draw.
+        if (resource == 42) {
+            constexpr std::array<mcr::formats::AsphaltDuellCoursePoint, 28> original_pickups{{
+                {-8.08211708F, -4.13547134F, -0.25F}, {2.50913525F, -6.47748566F, -0.25F},
+                {-4.15795803F, -7.62889051F, -0.25F}, {-8.5017004F, 4.0329504F, 0.25F},
+                {-3.89787817F, 6.82953405F, 0.25F}, {2.48046136F, -0.202779636F, 0.0F},
+                {8.26109505F, 7.10184765F, 0.25F}, {-7.15191984F, -3.47896194F, -0.25F},
+                {-5.30744362F, 2.02113962F, 0.131407917F}, {-7.77679968F, 2.61424851F, 0.25F},
+                {5.25570774F, 7.44910955F, 0.25F}, {7.8718133F, -5.27856779F, -0.25F},
+                {-4.24107122F, -3.36018252F, 0.0F}, {-3.72904873F, 7.92946672F, 0.25F},
+                {-6.48430014F, 3.76941466F, 0.25999999F}, {-7.29063129F, -7.81871796F, -0.239999995F},
+                {6.64740515F, 4.45794249F, 0.25999999F}, {-8.56335926F, 5.65416002F, 0.25999999F},
+                {-4.848598F, 7.35931158F, 0.25999999F}, {-4.62425852F, 2.86590242F, 0.0105816573F},
+                {-2.67951655F, -5.08938742F, 0.00433743279F}, {-2.9343977F, 6.10393858F, 0.25999999F},
+                {-7.54544067F, -5.79897928F, -0.239999995F}, {7.92119837F, 2.87853765F, 0.25999999F},
+                {7.54291773F, -7.58852005F, -0.239999995F}, {3.0771625F, -1.50416374F, 0.00999999978F},
+                {2.84405851F, -5.32146978F, -0.0287455339F}, {5.11415052F, -3.60139656F, -0.0522996634F}}};
+            std::uint32_t shared_rng = 707727802U;
+            (void)mcr::simulation::next_fun_objective_random(shared_rng);
+            if (shared_rng != 0x377cd195U) {
+                std::cerr << "FAIL: original world 42 GetTickCount seed transition\n";
+                return 1;
+            }
+            const std::array car_positions{mcr::formats::AsphaltDuellCoursePoint{
+                0.076133F, 2.353677F, 0.0F}};
+            const auto pickups = mcr::simulation::initial_fun_pickups(
+                world, car_positions, shared_rng, false);
+            if (pickups.size() != original_pickups.size() || shared_rng != 0x0db24f69U) {
+                std::cerr << "FAIL: original world 42 pickup count or pre-flag RNG state\n";
+                return 1;
+            }
+            for (std::size_t i = 0; i < pickups.size(); ++i) {
+                const auto definition = i < 14U ? 9U : 10U;
+                const float object_z = pickups[i].placement.position.z +
+                    (definition == 10U ? 0.01F : 0.0F);
+                if (pickups[i].definition != definition ||
+                    std::abs(pickups[i].placement.position.x - original_pickups[i].x) > 0.001F ||
+                    std::abs(pickups[i].placement.position.y - original_pickups[i].y) > 0.001F ||
+                    std::abs(object_z - original_pickups[i].z) > 0.001F) {
+                    std::cerr << "FAIL: original world 42 initial pickup sequence at " << i << '\n';
+                    return 1;
+                }
+            }
+            std::uint32_t recurrence_state = shared_rng;
+            if (mcr::simulation::next_fun_objective_random(recurrence_state) != 8802U ||
+                recurrence_state != 0x22629488U) {
+                std::cerr << "FAIL: original world 42 flag RNG transition\n";
+                return 1;
+            }
+            mcr::simulation::FunModeSession session({mcr::simulation::FunMode::capture_flag,
+                mcr::simulation::FunLimitKind::score, 10, 1});
+            mcr::simulation::FunFlagWorld flag(candidates, std::nullopt, 0U);
+            flag.use_shared_rng(shared_rng);
+            mcr::simulation::OriginalVehicleState car;
+            car.car_active = true;
+            car.pos_x = car_positions[0].x;
+            car.pos_y = car_positions[0].y;
+            car.pos_z = car_positions[0].z;
+            mcr::simulation::OriginalVehicleParameters parameters;
+            const std::array vehicles{mcr::simulation::FunFlagVehicle{&car, &parameters, 0.1F}};
+            flag.update(session, vehicles);
+            const auto placed = flag.ground_flag();
+            if (!placed || shared_rng != 0x22629488U || placed->face_index != 9U ||
+                placed->grid_x != 38U || placed->grid_y != 24U ||
+                std::abs(placed->position.x - 2.8125F) > 0.00001F ||
+                std::abs(placed->position.y + 3.75F) > 0.00001F ||
+                std::abs(placed->position.z) > 0.00001F) {
+                std::cerr << "FAIL: original world 42 shared-RNG objective selection\n";
                 return 1;
             }
         }
@@ -494,6 +576,8 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
-        std::cout << "course=" << resource << " candidates=" << candidates.size() << '\n';
+        std::cout << "course=" << resource << " candidates=" << candidates.size()
+                  << " fnv1a64=0x" << std::hex
+                  << objective_candidate_record_fnv1a64(candidates) << std::dec << '\n';
     }
 }

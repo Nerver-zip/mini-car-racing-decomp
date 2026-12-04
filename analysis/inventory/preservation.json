@@ -3798,16 +3798,22 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00021920",
    "entry_va": "0x00421920",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "include/mcr/simulation/fun_initial_pickups.hpp",
+    "include/mcr/simulation/fun_refill_placement.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The world-42 CTF start matches 14 definition-9 and 14 definition-10 pickup positions/order from one captured seed and car pose, reaching the same state after 132 RNG draws. Other worlds/modes, Keep density and later replacements remain unverified.",
    "id": "fn_00421920",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00421920",
    "primary_category": "game_logic"
   },
@@ -3884,16 +3890,22 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00022e00",
    "entry_va": "0x00422e00",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "include/mcr/simulation/fun_initial_pickups.hpp",
+    "include/mcr/simulation/fun_refill_placement.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The accepted world-42 CTF initial pickup positions and stored definition-10 heights match one captured object-pool snapshot; the sequence reaches the same 132-draw state. Per-object retry boundaries, other worlds/modes and replacement placements remain open.",
    "id": "fn_00422e00",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00422e00",
    "primary_category": "game_logic"
   },
@@ -3904,10 +3916,11 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Places the shared flag objective by trying up to 20 world candidates, rejecting candidates near participants, then creates type-11 logical and display objects.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One original world-42 CTF startup matches from the captured seed through 28 initial pickup positions, 132 pickup draws and the first flag draw; compact record 165 and published XYZ match native. Other track/mode selections, all 20 objective attempts, participant rejection and later placements remain open. Keep/carrier-loss replacement coordinates differ in two world-41 loss captures.",
    "id": "fn_00423060",
    "implementation": "partial",
    "known_divergences": [],
@@ -11206,7 +11219,7 @@
     "tests/fun_objective_candidates_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Complete ordered compact candidate records (face index, grid X, grid Y) match the canonical original for world 41: 509 records and FNV-1a 64-bit payload digest 0x253e444db1d50def. Other worlds, expanded position/layer and selection remain unverified.",
+   "fidelity_scope": "Original/native compact candidate record counts and FNV-1a 64-bit payload digests match on worlds 41-51 for one CTF initialization per world. World 51 has captured hook output and COURSE_ID=51, but its wrapper exit status is unverified. Expanded position/layer, boundary arithmetic, Keep initialization and placement/RNG selection remain unverified.",
    "id": "fn_0044d300",
    "implementation": "partial",
    "known_divergences": [],
@@ -11220,10 +11233,11 @@
    "entry_va": "0x0044d500",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Expands a packed world-candidate record into position and face layer.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One world-42 compact candidate selected by an original CTF RNG draw expands to the same published XYZ natively. Other candidates/worlds, face layer output and x87-sensitive boundaries remain unverified.",
    "id": "fn_0044d500",
    "implementation": "partial",
    "known_divergences": [],
@@ -11490,10 +11504,11 @@
    "entry_va": "0x0044ec20",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Advances the original 32-bit linear-congruential random state used for flag selection.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The native recurrence matches one world-42 CTF initialization from seed argument 707727802 through 132 pickup draws and the flag draw (value 8802, post-state 0x22629488). Other modes/tracks, later placements and unrelated random consumers remain open.",
    "id": "fn_0044ec20",
    "implementation": "partial",
    "known_divergences": [],

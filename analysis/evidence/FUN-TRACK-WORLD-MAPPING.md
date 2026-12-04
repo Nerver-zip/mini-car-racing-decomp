@@ -185,9 +185,9 @@ unsafe edge is a static observation, and must be handled explicitly in native
 code rather than read out of bounds. A candidate is rejected if a participant
 is within XY radius 2 and absolute Z difference at most 0.15, using
 `FUN_0040d7c0` at `0x4230f6`. If all attempts are rejected the original keeps
-the last candidate. Original world-41 flag positions have been captured in
-separate RNG-traced runs; the full candidate-record comparison below does not
-by itself verify every selection attempt or expanded XYZ/layer value.
+the last candidate. Original world-41 flag positions and one world-42 seeded
+startup through its first selected flag position have been captured; this does
+not verify every selection attempt or expanded XYZ/layer value.
 
 The portable `fun_objective_candidates` module is a bounded reconstruction
 of the grid, plane interpolation, edge clearance, and random generator. Its
@@ -195,21 +195,24 @@ point query now uses `CourseCollisionWorld::collect_face_grid_cell` to copy the
 decoded cell's ordered references, including duplicates; a cell with more than
 400 references yields no candidates, matching the documented static return.
 The asset regression compares this accessor to the decoded face-grid ranges
-for every cell on all eleven worlds. That verifies native payload plumbing,
-not the original runtime's selected faces.
+for every cell on all eleven worlds. That verifies native payload plumbing;
+the original/native compact list comparison below checks the builder's final
+ordered output, not each helper's coordinate-boundary behavior independently.
 
-An isolated canonical original Capture the Flag run captured all 509 compact
-records for world 41. The native asset regression matches the complete ordered
-`(face index, grid X, grid Y)` payload using digest
-`0x253e444db1d50def`; see
-[MCR-12 candidate-list evidence](MCR-12-FUN-CANDIDATE-LIST.md) for the run,
-hashes and reproduction. The builder still uses normal C++ float arithmetic
-rather than x87; expanded candidate height/layer and boundary equivalence are
-not established by this compact-record comparison. The local hash-verified DAT
-probe's native counts for worlds 42–51 remain `617, 760, 511, 621, 619, 847,
-645, 349, 567, 336` and have not been compared to original lists. Synthetic
-tests cover an inclined clockwise triangle, overfull cells, row ordering,
-RNG values and the out-of-range endpoint.
+Isolated canonical original Capture runs captured the complete ordered compact
+list on each of worlds 41–51. The native asset regression matches all eleven
+record counts and `(face index, grid X, grid Y)` payload digests; counts are
+`509, 617, 760, 511, 621, 619, 847, 645, 349, 567, 336`. See
+[MCR-12 candidate-list evidence](MCR-12-FUN-CANDIDATE-LIST.md) for run IDs,
+full-file hashes, per-world digests and reproduction. The world-51 hook output
+and course snapshot were observed, but the runner's final exit status was not
+recorded. A separate world-42 trace matches the observed seed, all 28 initial
+pickup positions, and the first flag draw/position through the shared RNG
+stream. The builder still uses normal C++ float arithmetic rather than x87;
+expanded candidate height/layer and boundary equivalence across the set are
+not established by compact-record comparison. Synthetic tests cover an
+inclined clockwise triangle, overfull cells, row ordering, RNG values and the
+out-of-range endpoint.
 
 ## Objective visual resource: static identification
 

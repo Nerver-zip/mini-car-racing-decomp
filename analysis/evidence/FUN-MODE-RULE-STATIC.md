@@ -964,9 +964,10 @@ pushes its return value. When frontend byte `+0x3024` is zero the branch at
 call counter and advances the supplied seed once into global `0x46f1ec`.
 The alternate branch routes through `0x433c50`. Both flag selection
 (`0x42308d`) and refill placement call the shared generator `0x44ec20`. This
-is static evidence for one conditional seed path and shared state, not a
-trace that the current offline route takes it or a complete ordering of
-intervening random draws. The native separate fixed seeds remain a deviation.
+static path by itself did not establish that an offline route takes the branch
+or the ordering of intervening draws; the isolated traces below establish
+bounded examples. The native initial-pickup and flag systems now share one
+generator, while platform clock source and epoch parity remain open.
 
 Original isolated CTF run `20261203T175421Z-1851258`, with opt-in
 `FUN_RNG_TRACE=1`, observed the conditional seed call `0x4191a7` with
@@ -990,6 +991,18 @@ state `0x6e259f61` to `0x922e84a0`, value 4654; the snapshot had 509
 candidates, face 233 and flag `(-0.9375, -5.15625, 0)`. Thus 32 sampled
 candidates produced 22 initial pickups in this run; the difference is
 consistent with retries, not a direct per-attempt rejection trace.
+
+World-42 CTF run `20261204T061450Z-2859540` captured the seed argument
+`707727802`, post-seed state `0x377cd195`, the participant pose and all 132
+pickup draws before the flag call. The object-pool snapshot contains 14
+definition-9 and 14 definition-10 initial pickups; their ordered positions
+match native `initial_fun_pickups` within 0.001 when seeded from the observed
+state and participant pose. The native stream reaches `0x0db24f69`, then the
+flag draw returns `8802` and publishes face 9, grid `(38,24)`, at
+`(2.8125, -3.75, 0)`, matching the original snapshot. This is one complete
+seed-to-first-flag CTF initialization on world 42; it does not generalize
+across modes or tracks, or verify later placement retries. See
+[world-42 candidate and RNG evidence](MCR-12-FUN-CANDIDATE-LIST.md).
 
 Definition 9 maps to interaction kind 21. Its branch at `0x410034..
 0x410081` emits event 4, clears car byte `+0xa14`, restores health from

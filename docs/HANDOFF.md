@@ -26,10 +26,15 @@ Keep the PR in Draft and do not merge.
 - Objective samples now consume their decoded face-grid cell references in
   source order, preserve duplicate references and skip cells over 400 entries;
   native asset tests compare every cell on worlds 41–51 with the decoded
-  payload. An isolated original CTF trace captured all 509 world-41 compact
-  candidate records; the native list matches count, face/cell membership and
-  order exactly. The other ten original lists, boundary arithmetic, expanded
-  position/layer, and full placement/RNG parity still need comparisons. See
+  payload. Original CTF hooks captured all eleven ordered compact candidate
+  lists, and native counts plus FNV-1a digests match for worlds 41–51. The
+  world-51 hook and course snapshot were captured, but its wrapper exit status
+  was not recorded; the read-only media hashes were checked again afterward.
+  A world-42 RNG trace also matches the observed seed, all 28 initial pickup
+  placements, 132 intervening draws and the first selected flag position.
+  Other tracks/modes, expanded position/layer across the candidate set, boundary
+  arithmetic, all objective retries and later replacement placements remain
+  open. See
   `analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md`.
 - Capture and Keep use objective contact, carrier/capture state, scoring and
   replacement logic. One isolated target-guided original world-41 CTF run
@@ -108,7 +113,8 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 
 ## Original comparison boundary
 
-The highest-confidence Fun observations are hash-pinned world-41 runs in
+The highest-confidence Fun gameplay observations are hash-pinned world-41 runs
+and a bounded world-42 seed-to-first-flag trace in
 `analysis/evidence/FUN-MODE-RULE-STATIC.md`,
 `analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md`,
 `analysis/evidence/MCR-12-FUN-TIME-LIMIT.md`,
@@ -120,12 +126,13 @@ event. Natural CTF and Keep runs used target-guided controllers and do not
 prove full vehicle parity, general objective placement or all-world behavior.
 
 Open comparisons include Keep periodic awards beyond the thirteenth observed
-point, other carrier-loss causes and respawn positions, flag
-generation and objective parity across tracks, broader Deathmatch attribution
-guards, multi-participant timer ties and ranking, the timed `Ok` route, the
-exact runout-to-zero update, Fun pause/quit and frontend cleanup, and full HUD
-status. The one-world RNG match does not establish random behavior on the other
-tracks. Weapon behavior remains incomplete and is part of MCR-12 acceptance;
+point, other carrier-loss causes and respawn positions, expanded objective
+placement and RNG behavior on other tracks/modes and later placements (the
+world-42 startup stream is matched through its first flag draw), broader Deathmatch
+attribution guards, multi-participant timer ties and ranking, the timed `Ok`
+route, the exact runout-to-zero update, Fun pause/quit and frontend cleanup,
+and full HUD status. The one-world RNG match does not establish random
+behavior on the other tracks. Weapon behavior remains incomplete and is part of MCR-12 acceptance;
 the existing Laser and machine-gun paths still need original-runtime damage
 and attribution comparisons.
 
@@ -135,11 +142,12 @@ The canonical executable, DAT, extracted resources and original captures stay
 local under ignored paths. No proprietary executable, raw asset or private
 profile is committed. The temporary Ghidra project and pseudocode logs were
 removed after preserving the compact reload findings in the evidence note.
-At the latest check (2026-12-04), the root volume had about 5.2 GB free (98%
-used). This continuation removed the successful Keep-death run's 2.4 GB of
-regenerable PPM frames and 314 MB from failed controller attempts; the latest
-three candidate-trace runs occupy about 64 MB, including compact screenshots
-and bounded logs. Keep future runs bounded and avoid duplicate raw recordings.
+At the latest check (2026-12-04), the root volume had about 4.7 GB free (98%
+used). The 15 run directories from the 11-world capture campaign, including
+retries and incomplete attempts, use about 260.5 MiB allocated. The world-42
+RNG run adds about 16 MiB of runtime logs and 2.1 MiB of QA files; the compact
+candidate records themselves are only a few kilobytes each. Keep future runs
+bounded and avoid duplicate raw recordings.
 
 ## Canonical reference
 
