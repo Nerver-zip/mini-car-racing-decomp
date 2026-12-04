@@ -116,13 +116,30 @@ remains active at `(5.449543953, -0.232379004, 0.04)`, direction
 `(-0.882728636, 0.469883054, 0)`, speed `4.5` and lifetime `423`.
 This observes a direction change consistent with a boundary bounce, but the
 selected edge and call-level cause were not captured in this window. The
-canonical world-41 native asset regression now matches position, direction and
+canonical world-41 native asset regression now matches XY position, XY direction and
 lifetime at ticks 504, 559, 560 and 561 within 0.00002 for float values; it
 does not establish edge identity, repeated bounces or complete weapon parity.
 The isolation smoke passed and the EXE and DAT
 hashes matched on the repository and read-only mount after the run. Scripted
 `quit` ended the Wine process with status 143 before the runner wrote its usual
 post-run hash report, so those hashes were checked manually.
+
+Follow-up run `20261204T232259Z-3598357` uses the same purchased Plasma and
+input, with a new pre/post hook at call site `0x4118a2` to
+`FUN_00412ad0` (RVA `0x12ad0`). At tick 560, slot 0 enters the call at
+position `(5.482646465, -0.212499619, 0.04)` and direction approximately
+`(0, 1, 0)`; it returns at `(5.449543953, -0.232379004, 0.04)` with
+direction `(-0.882728636, 0.469883054, 0)`. The hook records nine candidate
+faces but not the selected face or edge. Thus the direction change is observed
+inside this call; edge identity remains unverified. The 180-byte trace SHA-256
+is `e35bcf598f5e48ecf781f71fcb305f879ef7ccc8a2de2fa2bf3343ed42775a80`
+and remains under ignored local `analysis/raw/qa-harness/mcr12-plasma-20261204/qa-io-edge/`.
+The headless isolation smoke and pre-run hash checks passed. Two early intro
+clicks were rejected because no window was present; subsequent route actions
+reached the purchased weapon and race. Scripted quit ended the runner with
+status 143 before its usual post-run hash report.
+Manual post-run SHA-256 checks matched the pinned executable and DAT both in
+the repository and on the read-only mount.
 
 Bounded menu-only run `20261204T094852Z-3104719` used the isolated headless
 runner and verified the canonical executable and DAT hashes before and after.
@@ -143,8 +160,7 @@ The earlier [garage item inventory](FRONTEND-GARAGE-ROUTES.md) identifies
 Plasma as the fourth cell from the left, priced at 1,100 credits; that
 observation identifies the menu entry and does not establish projectile flight.
 
-Unverified: the selected original edge and call-level cause of the sampled
-direction change; impact position and
+Unverified: the selected original edge of the sampled direction change; impact position and
 floating-point residual over repeated bounces; actual vehicle hits, attribution
 and scoring; Plasma effects/sound/rendering; higher-level ammo behavior; and
 how the zero-cadence trigger behaves under all original input bindings. Homing

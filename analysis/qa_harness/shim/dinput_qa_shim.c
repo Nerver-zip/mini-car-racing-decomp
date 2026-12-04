@@ -1374,11 +1374,31 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
     (void)unused;
     uint32_t tick = g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0U;
     uint32_t before = 0U, after = 0U;
+    uint32_t pre_motion[6] = {0U, 0U, 0U, 0U, 0U, 0U};
     if (index >= 0 && index < 500) {
         const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
         before = rd_u32(rec, 44U);
+        if (g_fun_trace && tick >= 559U && tick <= 561U) {
+            for (uint32_t i = 0; i < 6U; ++i) pre_motion[i] = rd_u32(rec, i * 4U);
+        }
     }
     ((fn_projectile_edges_t)(uintptr_t)0x00412ad0U)(manager, faces, count, vertices, index);
+    if (g_fun_trace && tick >= 559U && tick <= 561U && index >= 0 && index < 500) {
+        const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
+        uint32_t row[15] = {tick, (uint32_t)index, (uint32_t)count};
+        for (uint32_t i = 0; i < 6U; ++i) {
+            row[3U + i] = pre_motion[i];
+            row[9U + i] = rd_u32(rec, i * 4U);
+        }
+        static HANDLE motion_file = INVALID_HANDLE_VALUE;
+        if (motion_file == INVALID_HANDLE_VALUE)
+            motion_file = CreateFileA(QA_IO_DIR "\\fun_edge_motion.bin", GENERIC_WRITE,
+                                      FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (motion_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(motion_file, row, sizeof(row), &written, 0);
+        }
+    }
     if (g_fun_trace && ((tick >= 540U && tick <= 550U) ||
                         (tick >= 565U && tick <= 575U)) &&
         index >= 0 && index < 500) {

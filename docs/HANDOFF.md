@@ -87,8 +87,9 @@ Keep the PR in Draft and do not merge.
   explicit-target tests and a garage-fire smoke cover that path; original ID-8
   firing, trajectory and impact remain unobserved. An original Plasma run now
   records a direction change at tick 560 with the shot still active. A native
-  world-41 asset regression matches four samples around launch and that change;
-  the original edge identity and call-level cause remain open. See
+  world-41 asset regression matches four samples around launch and that change.
+  A follow-up pre/post hook observes the direction change inside
+  `FUN_00412ad0`; the original selected edge remains unknown. See
   `analysis/evidence/FUN-PLASMA-EDGE.md`,
   `analysis/evidence/FUN-MISSILE-ACCELERATION.md` and
   `analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md`.

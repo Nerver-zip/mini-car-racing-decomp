@@ -367,6 +367,12 @@ at tick 570. These values refer to the pinned executable; neither post-update
 samples nor an individual call hook alone establish the whole collision
 sequence. `front1` in telemetry scripts supplies the original left Control input.
 
+For ticks 559–561 the same hook also writes `fun_edge_motion.bin`: each
+60-byte row contains tick, projectile slot, candidate-face count, then six
+raw float32 words for position and direction before the edge call and six
+after it. This bounded trace is intended to identify whether the edge call
+changes the sampled Plasma direction; it does not identify the chosen edge.
+
 `FUN_TRACE=1` also writes one `fun_launch_car.bin` snapshot of the first
 vehicle fields `+0x560..+0xa7f` at post-update tick 504, if reached. This is
 a bounded raw research snapshot of vehicle state and needs offset-aware
@@ -412,9 +418,10 @@ its comparison boundaries are documented separately.
 ID 2) through the native garage and verifies one consumed round and one
 projectile at tick 400. The companion `fun_mode_session` regression checks the
 native reflection against a synthetic vertical edge. The separate canonical
-world-41 asset regression compares original and native position, direction and
+world-41 asset regression compares original and native XY position, XY direction and
 lifetime at ticks 504, 559, 560 and 561, spanning one original direction
-change. The original selected edge and call-level cause were not recorded.
+change. A subsequent pre/post hook observes the direction change inside
+FUN_00412ad0; the selected edge was not recorded.
 
 `--missile-fixture --mode capture --track-count 1` buys display cell 3 (weapon
 ID 3) and verifies the tick-400 firing event consumes its single round and

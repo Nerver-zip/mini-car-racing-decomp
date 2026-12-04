@@ -831,7 +831,7 @@ The static dispatch and resource mapping are documented in
   has no opponent. The native Plasma path also has a garage-fire smoke and a
   synthetic-edge reflection regression. One original world-41 shot matches
   native samples at ticks 504, 559, 560 and 561, including a direction change;
-  the selected edge and call-level cause remain unobserved. ID 8 now follows its captured two-shot, accelerating definition
+  a follow-up hook observes the direction change inside FUN_00412ad0; the selected edge remains unobserved. ID 8 now follows its captured two-shot, accelerating definition
   and static persistent-hit branch in native code; explicit-target tests are
   native-only and no original ID-8 shot or impact is captured. ID 3's first
   seven world-41 trajectory samples match the original; edge tick and XY
