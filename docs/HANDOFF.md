@@ -68,10 +68,12 @@ Keep the PR in Draft and do not merge.
   uses the captured zero-spread, non-homing row: launch speed is the caller's
   horizontal forward-vector magnitude plus one, then acceleration adds 10 per
   second up to 7.5. Native tests cover launch direction, six-update speed and
-  lifetime, and the speed cap at update 70; no original Missile shot or
-  trajectory was captured. Plasma also has no original firing or bounce
-  capture. See `analysis/evidence/FUN-PLASMA-EDGE.md`
-  and `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
+  lifetime, and the speed cap at update 70. A frontend fixture now also buys
+  ID 3 on world 41 and verifies one consumed round and one integrated native
+  projectile. No original Missile shot or trajectory was captured. Plasma
+  also has no original firing or bounce capture. See
+  `analysis/evidence/FUN-PLASMA-EDGE.md` and
+  `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 - A bounded headless menu run (`20261204T094852Z-3104719`) yielded black
   captures before reaching a Fun session. Wine logged Direct3D initialization,
   then the 25-second timeout and X11 cleanup reported `BadPixmap`. This does
@@ -132,6 +134,11 @@ event requests are verified; acoustic equivalence is not measured.
   33-session frontend matrix also passed on the current dev binary:
   Deathmatch, Capture and Keep on DAT worlds 41-51. This is native regression
   coverage, not original-runtime parity.
+- The new targeted native Missile fixture buys ID 3 through the Capture garage
+  on world 41 and checks that tick 400 consumes its round and creates one
+  projectile. Combined with the `fun-mode-session` speed, lifetime and cap
+  checks, this verifies native integration only; original Missile firing,
+  trajectory and impact remain unverified.
 - The repository skips remote CI for Draft PRs. Local builds, tests and
   isolated comparisons are the validation source.
 
@@ -154,6 +161,7 @@ git diff --check
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode all
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --ammo-pickup-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --plasma-fixture --track-count 1
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --track-count 1
 ```
 
 ## Original comparison boundary

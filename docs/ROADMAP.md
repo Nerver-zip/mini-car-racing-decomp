@@ -633,7 +633,8 @@ future priorities, not blockers. See
       [carrier-loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - [x] Implement the captured ID-3 Missile row's zero-spread launch, horizontal
       forward-vector speed input and capped acceleration in the native projectile
-      world. The focused test is native-only; original launch and trajectory
+      world, then verify purchase-to-fire integration in the native world-41
+      frontend fixture. Both checks are native-only; original launch and trajectory
       behavior remain unobserved. See
       [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
 - [ ] Capture an original ID-3 Missile shot, accelerated trajectory and hit or

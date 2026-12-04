@@ -126,6 +126,18 @@ zero-spread straight launch, horizontal-forward initial-speed input and capped
 acceleration. `fun-mode-session` checks the captured row values, launch
 direction, ammunition consumption, six-update speed and lifetime, then confirms
 the cap at update 70. These are native-only checks and do not establish original
-runtime parity.
+runtime parity. The native frontend smoke now also buys the ID-3 cell through
+the Capture garage on world 41, scripts the front-slot input at tick 400, and
+checks that one round is consumed and one projectile is created in the
+integrated race path:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
+  --mode capture --missile-fixture --track-count 1
+```
+
+This confirms native purchase-to-fire integration only. The original shot,
+accelerated trajectory, impact and damage still require an isolated reference
+capture.
 
 ---

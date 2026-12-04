@@ -413,6 +413,14 @@ projectile at tick 400. The companion `fun_mode_session` regression checks the
 native reflection against a synthetic vertical edge. Neither check compares
 Plasma flight or bounce with the original runtime.
 
+`--missile-fixture --mode capture --track-count 1` buys display cell 3 (weapon
+ID 3) and verifies the tick-400 firing event consumes its single round and
+creates one projectile in the integrated native race path. The companion
+`fun_mode_session` regression checks the captured row, horizontal launch
+direction, six-update speed/lifetime and speed cap. This verifies the native
+path only; original Missile firing, acceleration, impact and damage remain
+uncompared.
+
 Value `FUN_PREPARE_PROJECTILE_HIT=4` moves the first car into one active
 projectile at tick 520 without changing its health or the projectile. Value
 `5` requires two participants, prepares the victim as in value `3`, and sets
