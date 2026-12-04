@@ -170,6 +170,76 @@ int main(int argc, char** argv) {
                 std::cerr << "FAIL: original world 41 objective candidate\n";
                 return 1;
             }
+
+            // Natural Keep run 20261204T033223Z-2684979 recorded one global
+            // RNG transition as the coordinator cleared the dead carrier and
+            // replaced the objective (pre-state 0x224b194a, post-state
+            // 0xd7dafae5). Replaying that sampled transition with the real
+            // ordered world-41 candidates selects record 349 at the observed
+            // XYZ. The vehicle pose is the captured tick-4368 snapshot; this
+            // checks the replacement sample, not the route or damage path.
+            constexpr std::uint32_t keep_loss_rng_before = 0x224b194aU;
+            constexpr std::uint32_t keep_loss_rng_after = 0xd7dafae5U;
+            std::uint32_t expected_keep_loss_rng = keep_loss_rng_before;
+            const auto keep_loss_draw =
+                mcr::simulation::next_fun_objective_random(expected_keep_loss_rng);
+            const auto keep_loss_index =
+                mcr::simulation::fun_objective_candidate_index(
+                    keep_loss_draw, candidates.size());
+            std::uint32_t keep_loss_rng = keep_loss_rng_before;
+            mcr::simulation::FunModeSession keep_loss_session({
+                mcr::simulation::FunMode::keep_flag,
+                mcr::simulation::FunLimitKind::score, 100, 1});
+            keep_loss_session.flag_acquired(0U);
+            mcr::simulation::FunFlagWorld keep_loss_world(candidates, std::nullopt, 0U);
+            keep_loss_world.use_shared_rng(keep_loss_rng);
+            mcr::simulation::OriginalVehicleState lost_car;
+            lost_car.car_active = false;
+            lost_car.pos_x = -1.338206219;
+            lost_car.pos_y = 1.441034819;
+            lost_car.pos_z = 0.0;
+            mcr::simulation::OriginalVehicleParameters lost_parameters;
+            const std::array lost_vehicles{
+                mcr::simulation::FunFlagVehicle{&lost_car, &lost_parameters, 0.0F}};
+            keep_loss_world.update(keep_loss_session, lost_vehicles);
+            const auto replacement = keep_loss_world.ground_flag();
+            if (keep_loss_draw != 22490U || !keep_loss_index ||
+                *keep_loss_index != 349U || keep_loss_rng != keep_loss_rng_after ||
+                keep_loss_session.carrier() || keep_loss_session.score(0U) != 1 ||
+                !replacement || replacement->face_index != 340U ||
+                replacement->grid_x != 33U || replacement->grid_y != 37U ||
+                replacement->layer != 0 ||
+                std::abs(replacement->position.x - 0.46875F) > 0.00001F ||
+                std::abs(replacement->position.y - 2.34375F) > 0.00001F ||
+                std::abs(replacement->position.z) > 0.00001F) {
+                std::cerr << "FAIL: natural world 41 Keep-loss replacement draw"
+                          << " draw=" << keep_loss_draw
+                          << " index=" << (keep_loss_index ? *keep_loss_index : 999999U)
+                          << " state=0x" << std::hex << keep_loss_rng << std::dec
+                          << " carrier=" << keep_loss_session.carrier().has_value()
+                          << " score=" << keep_loss_session.score(0U)
+                          << " placed=" << replacement.has_value();
+                const auto& first_pick = candidates[349U];
+                const double first_dx = first_pick.position.x - lost_car.pos_x;
+                const double first_dy = first_pick.position.y - lost_car.pos_y;
+                const double first_dz = first_pick.position.z - lost_car.pos_z;
+                std::cerr << " first=" << first_pick.position.x << ','
+                          << first_pick.position.y << ',' << first_pick.position.z
+                          << " car=" << lost_car.pos_x << ',' << lost_car.pos_y << ','
+                          << lost_car.pos_z << " d2=" << first_dx * first_dx + first_dy * first_dy
+                          << " dz=" << first_dz;
+                if (replacement) {
+                    std::cerr << " face=" << replacement->face_index
+                              << " grid=" << static_cast<unsigned>(replacement->grid_x)
+                              << ',' << static_cast<unsigned>(replacement->grid_y)
+                              << " layer=" << static_cast<int>(replacement->layer)
+                              << " xyz=" << replacement->position.x << ','
+                              << replacement->position.y << ','
+                              << replacement->position.z;
+                }
+                std::cerr << '\n';
+                return 1;
+            }
         }
         // Original isolated CTF run 20261204T061450Z-2859540: its captured
         // initial object pool and RNG trace cover all 28 pickups before the

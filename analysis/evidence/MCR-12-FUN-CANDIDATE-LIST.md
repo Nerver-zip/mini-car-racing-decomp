@@ -120,11 +120,13 @@ mode variants or later replacements. Captured artifacts remain local under
 
 The original compact records are verified in CTF; a separate Keep initialization
 was not captured. The world-42 CTF start sequence is matched for the captured
-seed and one car pose. Other tracks and modes, expanded XYZ/layer across the
-candidate set, x87-sensitive edge/vertex boundaries, all 20 objective attempts,
-the unsafe RNG endpoint, later replacement placement after scoring or carrier
-loss, and repeated sessions remain open. Do not describe flag generation or
-placement as fully equivalent from these bounded comparisons.
+seed and one car pose. One natural world-41 Keep-loss replacement also matches
+when replayed from the observed pre-loss RNG state and car pose; its trace did
+not capture the RNG call site. Other tracks and modes, expanded XYZ/layer across
+the candidate set, x87-sensitive edge/vertex boundaries, all 20 objective
+attempts, the unsafe RNG endpoint, replacement placement after CTF scoring and
+repeated sessions remain open. Do not describe flag generation or placement as
+fully equivalent from these bounded comparisons.
 
 ## Reproduction
 

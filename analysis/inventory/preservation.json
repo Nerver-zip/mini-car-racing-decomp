@@ -3920,7 +3920,7 @@
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "One original world-42 CTF startup matches from the captured seed through 28 initial pickup positions, 132 pickup draws and the first flag draw; compact record 165 and published XYZ match native. Other track/mode selections, all 20 objective attempts, participant rejection and later placements remain open. Keep/carrier-loss replacement coordinates differ in two world-41 loss captures.",
+   "fidelity_scope": "One original world-42 CTF startup matches from the captured seed through 28 initial pickup positions, 132 pickup draws and the first flag draw; compact record 165 and published XYZ match native. One natural world-41 Keep-loss snapshot records one global RNG transition; replaying its captured pre-state and car pose selects record 349 and matches published XYZ. The natural trace did not capture the RNG call site. Other track/mode selections, all 20 objective attempts, participant rejection and later placements remain open.",
    "id": "fn_00423060",
    "implementation": "partial",
    "known_divergences": [],
@@ -11505,10 +11505,11 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
-    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md"
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "The native recurrence matches one world-42 CTF initialization from seed argument 707727802 through 132 pickup draws and the flag draw (value 8802, post-state 0x22629488). Other modes/tracks, later placements and unrelated random consumers remain open.",
+   "fidelity_scope": "The native recurrence matches one world-42 CTF initialization from seed argument 707727802 through 132 pickup draws and the flag draw (value 8802, post-state 0x22629488). One natural world-41 Keep-loss snapshot records a single transition from 0x224b194a to 0xd7dafae5; the native replay selects record 349 and matches published XYZ. Its original trace did not capture the call site. Other modes/tracks, retries and unrelated random consumers remain open.",
    "id": "fn_0044ec20",
    "implementation": "partial",
    "known_divergences": [],

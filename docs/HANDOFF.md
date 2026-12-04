@@ -33,8 +33,10 @@ Keep the PR in Draft and do not merge.
   A world-42 RNG trace also matches the observed seed, all 28 initial pickup
   placements, 132 intervening draws and the first selected flag position.
   Other tracks/modes, expanded position/layer across the candidate set, boundary
-  arithmetic, all objective retries and later replacement placements remain
-  open. See
+  arithmetic, all objective retries and most later replacement placements
+  remain open. A natural world-41 Keep-loss sample also matches its recorded
+  replacement XYZ when replayed from the captured pre-loss RNG state; that run
+  did not trace the call site. See
   `analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md`.
 - Capture and Keep use objective contact, carrier/capture state, scoring and
   replacement logic. One isolated target-guided original world-41 CTF run
@@ -45,10 +47,12 @@ Keep the PR in Draft and do not merge.
   replaced the objective on the next update; the car became active with health
   60 exactly 120 updates after its first inactive sample. The native flag test
   repeats thirteen sampled scoring intervals and checks score preservation on
-  carrier loss; the vehicle lifecycle test checks the 120-update respawn.
-  These tests do not replay a full driving trajectory or compare replacement
-  coordinates. Awards beyond the thirteenth, damage-caller details, other
-  causes/worlds and shared-RNG parity remain unverified.
+  carrier loss; a canonical-asset replay matches one natural loss replacement
+  from the recorded RNG pre-state and car pose. The vehicle lifecycle test
+  checks the 120-update respawn. These tests do not replay a full driving
+  trajectory; the natural run did not trace the placement call site. Awards
+  beyond the thirteenth, damage-caller details, other causes/worlds and broader
+  shared-RNG parity remain unverified.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.

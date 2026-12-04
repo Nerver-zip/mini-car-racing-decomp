@@ -621,7 +621,9 @@ future priorities, not blockers. See
       the carrier and replaces the objective on the next update, then restores
       an active full-health vehicle after 120 updates. Native tests cover score
       preservation, objective availability and the 120-update vehicle timer;
-      replacement coordinates and full trajectory parity remain open. See
+      one canonical-asset replay also matches the natural replacement XYZ from
+      the captured pre-loss RNG state. The call site, other worlds and full
+      trajectory parity remain open. See
       [carrier-loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - [ ] Compare Keep awards beyond the thirteenth observed periodic point, other
       carrier-loss causes and worlds, and score-limit finish guards against

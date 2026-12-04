@@ -764,16 +764,19 @@ The static dispatch and resource mapping are documented in
   replaced the objective and preserved score 14. At tick 4,487, exactly 120
   updates after the first inactive row, health returned to 60 and the active
   byte was set. The target-guided boundary route and one world remain bounded
-  evidence; individual damage callers and replacement-position parity remain
-  unverified. See the
+  evidence; individual damage callers and other-world replacement parity remain
+  unverified. A canonical-asset replay matches this sample's replacement XYZ
+  from the captured pre-loss RNG state; the natural trace did not capture the
+  draw call site. See the
   [carrier-loss trace](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - **OBSERVED, prepared Keep carrier loss and replacement:** one isolated
   world-41 run prepared player position for initial contact and injected health
   `-1` only after the original awarded score 2. The original processed
   destruction, set coordinator byte `+0x3b708`, cleared carrier on the next
   update, relocated the objective, and preserved score 2. The native rule test
-  checks Keep carrier loss preserves score and makes an objective available;
-  it does not compare replacement coordinates. See the
+  checks Keep carrier loss preserves score and makes an objective available.
+  A separate canonical-asset replay matches the natural loss sample's RNG
+  transition and replacement coordinate from its observed pre-state. See the
   [carrier-loss trace](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - **MATCH, native sampled CTF boundaries:** the flag-world test replays the
   original vehicle/object contact boundary at ticks 614/615 and the final

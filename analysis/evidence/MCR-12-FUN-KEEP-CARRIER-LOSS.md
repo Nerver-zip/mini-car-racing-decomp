@@ -1,6 +1,6 @@
 ---
 title: "MCR-12 Keep carrier loss, replacement and respawn"
-summary: "Prepared and target-guided natural world-41 traces observe Keep carrier loss, next-update objective replacement, and the 120-update vehicle respawn."
+summary: "Prepared and target-guided natural world-41 traces observe Keep carrier loss, next-update objective replacement, one sampled replacement RNG/XYZ match, and the 120-update vehicle respawn."
 category: evidence
 status: current
 tags:
@@ -90,17 +90,38 @@ individual collision/hazard damage caller and amount sequence were not
 instrumented. The original evidence therefore establishes one natural
 carrier-death/loss/respawn sequence, not general damage or destruction parity.
 
+The natural run's state snapshot at tick 4,367 records global RNG state
+`0x224b194a` and call counter 78; at tick 4,368 these are
+`0xd7dafae5` and 79. Applying the documented 32-bit recurrence once to the
+pre-state returns `22490` and produces the recorded post-state. Scaling that
+word by the captured world-41 count of 509 yields candidate index 349. The
+ordered native candidate at index 349 is face 340, grid `(33,37)`, XYZ
+`(0.46875, 2.34375, 0)`, equal to the original coordinator snapshot. The car's
+tick-4,368 telemetry position is `(-1.338206219, 1.441034819, 0)`, so that
+candidate is outside the native 2-unit proximity radius.
+
+This natural run did not enable the per-call-site RNG trace. It observes one
+global generator transition during the update that clears the carrier and
+replaces the flag; identifying that draw as the placement call is an inference
+supported by the recovered static coordinator path and the selected candidate
+matching the published XYZ. The canonical-asset regression replays the captured
+pre-state and pose through native `FunFlagWorld`, then compares the draw,
+post-state, candidate record, published XYZ, carrier clear and score
+preservation. It does not replay the original driving or damage sequence.
+
 ## Native implementation and test
 
 `FunFlagWorld::update` routes an inactive carrier through
 `FunModeSession::flag_lost()`, clears the carried objective and places a new
 one. `FunVehicleLifecycle` clears activity below zero and respawns after 120
-updates. `tests/fun_flag_world_test.cpp` now checks Keep loss after thirteen
-natural-sample periodic awards: ownership clears, an objective is available,
-and score remains 14. `tests/fun_mode_session_test.cpp` covers the 120-update
-respawn timer and active/full-health reset. These native tests cover sampled
-state transitions; they do not compare the replacement coordinate or a full
-vehicle trajectory against the original.
+updates. `tests/fun_flag_world_test.cpp` checks Keep loss after thirteen
+native-sample periodic awards: ownership clears, an objective is available,
+and score remains 14. The canonical-asset test now replays the natural
+world-41 replacement sample from its observed RNG pre-state and car pose; it
+matches the single draw, index 349, published XYZ and unchanged score. This is
+one bounded replacement comparison, not parity for all placements or the
+original vehicle trajectory. `tests/fun_mode_session_test.cpp` covers the
+120-update respawn timer and active/full-health reset.
 
 ## Preparation, provenance, and limitations
 
@@ -177,10 +198,12 @@ python3 analysis/raw/qa-harness/fun-natural-keep-death-20261204/drive_to_keep_de
 
 The route uses a randomized objective and bounded wall-targeted inputs, so a
 new invocation is a fresh interaction and need not reproduce these exact tick
-values. The two recorded replacement coordinates are individual samples.
+values. The prepared and natural replacement coordinates are individual samples. The
+natural world-41 sample matches natively when replayed from the captured
+pre-loss RNG state; the original run did not capture the placement call site.
 Weapon attribution, damage-caller details, later Keep awards, score-limit
-termination, other loss conditions, respawn-position parity, and other worlds
-remain unverified.
+termination, other loss conditions, respawn-position parity, other worlds,
+and complete RNG consumption across repeated placements remain unverified.
 
 ## REA / static analysis
 

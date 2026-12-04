@@ -9223,9 +9223,9 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the initial world-42 flag position after native replay of the captured seed and pickup stream",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-42 CTF initial placement and one natural world-41 Keep-loss replacement replayed from the observed pre-placement RNG state",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The compact candidate lists match original counts and digests on worlds 41\u201351. One original world-42 flag draw selects record 165 and its published XYZ matches native placement. One prepared and one natural world-41 Keep loss record have different original/native replacement coordinates. Other track/mode selections, all 20 objective attempts, participant-distance rejection and later replacement positions remain open.",
+     "limitations": "The compact candidate lists match original counts and digests on worlds 41\u201351. The world-42 startup selects record 165 and matches its published XYZ. In the natural Keep-loss sample, one observed RNG transition selects world-41 record 349 and native matches the published XYZ when replayed from the captured pre-state and car pose; that run did not capture the RNG call site. Other track/mode selections, all 20 objective attempts, participant-distance rejection and later placements remain open.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Places the shared flag objective by trying up to 20 world candidates, rejecting candidates near participants, then creates type-11 logical and display objects.",
@@ -12010,16 +12010,18 @@
      "address": "0x0044ec20",
      "evidence_codes": [
       "FM",
-      "FT"
+      "FT",
+      "FKL"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-42 CTF initialization from the captured seed through 132 pickup draws and the first flag draw",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-42 CTF startup through 132 pickup draws and the first flag draw, plus one world-41 natural Keep-loss replacement transition from its captured RNG pre-state",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The native test matches the seed transition, pickup sequence and flag-selected position/state for this run. Other modes/tracks, later placements and unrelated consumers of the global stream remain open.",
+     "limitations": "The native test matches the world-42 seed transition, pickup sequence and flag-selected position/state. A separate natural Keep snapshot records one world-41 loss-time transition; native replay matches its post-state and selected position. The natural trace did not capture the RNG call site. Other modes/tracks, retries and unrelated consumers remain open.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Advances the original 32-bit linear-congruential random state used for flag and pickup selection.",
