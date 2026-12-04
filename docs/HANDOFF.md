@@ -146,8 +146,8 @@ The canonical executable, DAT, extracted resources and original captures stay
 local under ignored paths. No proprietary executable, raw asset or private
 profile is committed. The temporary Ghidra project and pseudocode logs were
 removed after preserving the compact reload findings in the evidence note.
-At the latest check (2026-12-04), the root volume had about 4.7 GB free (98%
-used). The 15 run directories from the 11-world capture campaign, including
+At the latest check (2026-12-04), after local validation, the root volume had
+about 4.5 GB free (98% used). The 15 run directories from the 11-world capture campaign, including
 retries and incomplete attempts, use about 260.5 MiB allocated. The world-42
 RNG run adds about 16 MiB of runtime logs and 2.1 MiB of QA files; the compact
 candidate records themselves are only a few kilobytes each. Keep future runs
