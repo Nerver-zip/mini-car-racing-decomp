@@ -1071,8 +1071,10 @@ increments manager counter `+0x58dc`. Definition 10 maps to interaction
 kind 22 in the existing definition-table analysis. This static path confirms
 the Ammo Up reload assignments without requiring weapon projectile modeling.
 
-The native smoke fixture now prepares front slot 0 as factor 1, multiplier 1,
-remaining 0, then uses the actual definition-10 pickup contact path to check
-that remaining returns to 1. This is an explicit test-only state preparation,
-not natural firing or collection. The original prepared pickup evidence above
-independently records a consumed Laser round restored by Ammo Up.
+The native smoke now buys a level-one Laser and fires through the native
+trigger/projectile path; its log records ammunition changing from 1 to 0 with
+two projectiles. The fixture then prepares only car position at a definition-10
+pickup. The native contact path restores ammunition from 0 to 1 and requests
+sound event 419. This verifies native firing-to-pickup integration, while
+collection remains position-prepared. The original isolated run independently
+records a consumed Laser round restored by the original Ammo Up contact path.

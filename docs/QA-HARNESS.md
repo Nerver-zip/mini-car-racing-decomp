@@ -473,8 +473,10 @@ vehicle maximum. The smoke uses `MCR_QA_FUN_RNG_SEED=1` for repeatable
 placement; the app normally seeds from a monotonic millisecond clock. The
 fixture does not represent a naturally driven pickup.
 
-`--mode capture --ammo-pickup-fixture --track-count 1` prepares the first
-configured front slot as empty, contacts an ammunition object, and checks the
-restored count and native sound event 419. This test-only state preparation
-does not exercise weapon modeling or firing. The repair fixture checks sound
+`--mode capture --ammo-pickup-fixture --track-count 1` buys the level-one
+Laser, fires it through the native trigger/projectile path to consume its one
+round, then prepares only the car's contact with an ammunition object. It
+checks that the actual pickup restores the round and requests native sound
+event 419. This verifies native firing-to-pickup integration, not original
+runtime parity or naturally driven collection. The repair fixture checks sound
 event 420. These validate event requests, not acoustic equivalence.

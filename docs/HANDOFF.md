@@ -76,14 +76,14 @@ mechanics no longer applies. Existing Laser and machine-gun experiments are
 partial and do not establish weapon parity; real hit, damage and attribution
 comparisons remain open. Ammo Up/reload is also required.
 
-A prepared original world-41 pickup restores a consumed equipment count from
-0 to 1 and displays Ammo Up. Ghidra 12.2 headless analysis of the hash-pinned
+An isolated original world-41 run bought and fired a level-one Laser, then
+used a prepared definition-10 contact to restore its consumed count from 0 to
+1 and display Ammo Up. Ghidra 12.2 headless analysis of the hash-pinned
 executable confirms that interaction kind 22 calls the reload routine
-`FUN_0040ed20`. The native test prepares an empty configured front slot and
-then uses the real definition-10 contact path to verify 0-to-1 restoration,
-sound event 419 and the banner, without firing a weapon. Repair contact is
-tested separately with sound event 420. Sound event requests are verified;
-acoustic equivalence is not measured.
+`FUN_0040ed20`. The native smoke now buys and fires the Laser, then prepares
+only the pickup contact; it verifies 0-to-1 restoration, sound event 419 and
+the banner. Repair contact is tested separately with sound event 420. Sound
+event requests are verified; acoustic equivalence is not measured.
 
 ## Validation
 

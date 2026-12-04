@@ -43,7 +43,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", 0]], "players": [0]}))
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
-    script.write_text("400 460 64\n" if laser_fixture else
+    script.write_text("400 460 64\n" if laser_fixture or ammo_pickup_fixture else
                       "360 8 1\n368 960 0\n" if fixture_active else "360 600 1\n")
     env = env.copy()
     env.update({"MCR_FRONTEND_STATE_LOG": str(state_log), "MCR_QA_RACE_BOX_LOG": "1",
@@ -203,10 +203,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         raise RuntimeError(f"{name}: repair pickup sound event missing: {audio}")
                 if ammo_pickup_fixture:
                     audio = (directory / "pickup-audio.csv").read_text()
-                    if ("fun_qa_ammo_prepared before=0" not in session_output or
+                    if ("fun_qa_ammo_contact before=0 capacity=1" not in session_output or
                             "fun_qa_ammo after=1" not in session_output or
                             not re.search(r"^\d+,419,419$", audio, re.MULTILINE)):
-                        raise RuntimeError(f"{name}: ammunition pickup or sound failed: {session_output[-3000:]} {audio}")
+                        raise RuntimeError(f"{name}: fired round was not restored by ammunition pickup: {session_output[-3000:]} {audio}")
                 poses = re.findall(r"fun_qa_pose tick=(\d+) x=([-+0-9.eE]+) y=([-+0-9.eE]+)",
                                    session_output)
                 by_tick = {int(tick): (float(x), float(y)) for tick, x, y in poses}
@@ -322,7 +322,7 @@ def main():
             directory.mkdir()
             run_mode(name, y, args.exe.resolve(), args.dat.resolve(), args.font8.resolve(),
                      env, directory, args.timeout, args.objective_fixture, args.capture_output,
-                     args.track_count, args.laser_fixture or args.laser_physical or args.armor_fixture or args.machinegun_fixture,
+                     args.track_count, args.laser_fixture or args.laser_physical or args.armor_fixture or args.machinegun_fixture or args.ammo_pickup_fixture,
                      args.laser_physical, args.armor_fixture, args.machinegun_fixture, args.finish_fixture, args.repair_fixture, args.ammo_pickup_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
