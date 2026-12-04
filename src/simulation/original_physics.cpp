@@ -25,6 +25,7 @@ constexpr float kSteerDegToRadNegative = -0.017508848F;
 constexpr double kSlideYawMultiplier = 1.3;
 constexpr float kAirbornePitchRateNumerator = 0.47123888F;
 constexpr std::size_t kMaxCollectedFaces = 400U;
+constexpr std::size_t kMaxObjectiveFaceGridCellReferences = 400U;
 constexpr std::uint32_t kOriginalSkidReplacementRange = 4000U;
 constexpr std::uint32_t kOriginalRandomMaximum = 0x7fffU;
 
@@ -533,6 +534,32 @@ void CourseCollisionWorld::collect_faces(
             }
         }
     }
+}
+
+void CourseCollisionWorld::collect_face_grid_cell(
+    float x, float y, std::vector<std::uint32_t>& out_face_indices) const {
+    out_face_indices.clear();
+    if (faces_.empty() || face_grid_dim_ == 0U ||
+        !std::isfinite(face_grid_cell_size_) || face_grid_cell_size_ <= 0.0F ||
+        !std::isfinite(world_half_extent_) || !std::isfinite(x) || !std::isfinite(y)) {
+        return;
+    }
+    const auto to_cell = [&](float coordinate) -> std::uint32_t {
+        const float scaled = (coordinate + world_half_extent_) / face_grid_cell_size_;
+        if (scaled <= 0.0F) return 0U;
+        const auto last = face_grid_dim_ - 1U;
+        if (!std::isfinite(scaled) || scaled >= static_cast<float>(last)) return last;
+        return static_cast<std::uint32_t>(std::floor(scaled));
+    };
+    const auto cell_x = to_cell(x);
+    const auto cell_y = to_cell(y);
+    const auto cell = static_cast<std::size_t>(cell_y) * face_grid_dim_ + cell_x;
+    if (cell >= face_grid_.size()) return;
+
+    const auto& references = face_grid_[cell];
+    // FUN_0044c640 returns zero for a cell with more than 400 references.
+    if (references.size() > kMaxObjectiveFaceGridCellReferences) return;
+    out_face_indices = references;
 }
 
 OriginalProjectileGround original_projectile_ground(

@@ -693,6 +693,15 @@ The static dispatch and resource mapping are documented in
   checkpoint segment. Original collision/contact and swept-crossing code
   decides pickup and score. Keep scoring is checked after its periodic update.
   The fixture never calls score events directly.
+- **PARTIAL, native objective candidate construction:** each 64×64 sample now
+  reads the ordered references from its decoded face-grid cell, preserves
+  duplicates and handles cells over 400 references as empty. Asset tests check
+  every cell against the decoded payloads for worlds 41–51. An isolated
+  original CTF trace captured all 509 compact world-41 candidate records, and
+  the native test matches their complete ordered `(face, grid X, grid Y)`
+  digest. This closes list parity for world 41 only; worlds 42–51, expanded
+  position/layer and placement selection remain open. See the
+  [candidate-list evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md).
 - **OBSERVED, original CTF entry only:** bounded run
   `20261203T060048Z-900639` entered an original one-player CTF session on track
   8 and showed `PTS: 0` before input. A controlled five-second Up input was
@@ -721,25 +730,35 @@ The static dispatch and resource mapping are documented in
   naturally reached original CTF cycle, not unaided play, all-world placement,
   Keep behavior, or a complete vehicle-physics match. See the
   [trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md).
-- **OBSERVED, natural Keep pickup and repeated periodic points:** four
+- **OBSERVED, natural Keep pickup and repeated periodic points:** five
   instrumented target-guided one-human world-41 runs used keyboard
   steering/throttle only and made no gameplay-state writes. The first picked
   up at tick 829, then scored at tick 1069. The second scored periodically at
   ticks 1290 and 1531; the third picked up at tick 1235 and scored at ticks
   1475, 1716 and 1957. The fourth picked up at tick 902 and scored at ticks
-  1142, 1383, 1624 and 1865. Each zero-counter sample preceded its award,
-  and each award reset the counter to 240. The profile was restored after all
-  runs. Awards beyond the fourth, natural carrier death/respawn, finish guards
-  and other worlds remain open. See the
+  1142, 1383, 1624 and 1865. The fifth picked up at tick 1,002 and reached
+  score 14 after thirteen periodic awards, the last at tick 4,134. Each
+  zero-counter sample preceded its award, and each award reset the counter to
+  240. The profile was restored after all runs. Awards beyond the thirteenth,
+  finish guards and other worlds remain open. See the
   [Keep trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
+- **OBSERVED, natural Keep carrier loss and respawn:** the fifth target-guided
+  run continued after score 14 without state injection. Health crossed below
+  zero at tick 4,367; the active byte cleared and request byte `+0x3b708` was
+  set. At tick 4,368 the coordinator cleared the carrier, reset the request,
+  replaced the objective and preserved score 14. At tick 4,487, exactly 120
+  updates after the first inactive row, health returned to 60 and the active
+  byte was set. The target-guided boundary route and one world remain bounded
+  evidence; individual damage callers and replacement-position parity remain
+  unverified. See the
+  [carrier-loss trace](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - **OBSERVED, prepared Keep carrier loss and replacement:** one isolated
   world-41 run prepared player position for initial contact and injected health
   `-1` only after the original awarded score 2. The original processed
   destruction, set coordinator byte `+0x3b708`, cleared carrier on the next
   update, relocated the objective, and preserved score 2. The native rule test
-  now checks Keep carrier loss preserves score and makes an objective
-  available; it does not compare replacement coordinates or respawn. Natural
-  destruction remains open. See the
+  checks Keep carrier loss preserves score and makes an objective available;
+  it does not compare replacement coordinates. See the
   [carrier-loss trace](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - **MATCH, native sampled CTF boundaries:** the flag-world test replays the
   original vehicle/object contact boundary at ticks 614/615 and the final
@@ -749,10 +768,11 @@ The static dispatch and resource mapping are documented in
   replay or RNG comparison.
 - **MATCH, native sampled Keep boundary and repeated cadence:** the flag-world
   test reproduces the tick-828 rejection and tick-829 natural pickup sample,
-  then checks four zero-counter boundaries and the corresponding points at
-  relative updates 240/241, 481/482, 722/723 and 963/964. It holds the carrier
-  pose while advancing the session, so omitted vehicle motion is not represented
-  as a full replay.
+  then checks thirteen zero-counter boundaries and their corresponding points
+  through relative update 3,133, reaching score 14. It holds the carrier pose
+  while advancing the session, so omitted vehicle motion is not represented as
+  a full replay. A separate lifecycle test checks the 120-update native
+  respawn timer and active/full-health reset.
 - **MATCH, native timer sequence:** the one-based `FunModeSession` test maps
   original tick 359 to update 360 (green and first decrement), tick 7559 to
   update 7560 (remaining `-1` and a 600-update result runout), and tick 7560 to
@@ -776,8 +796,8 @@ The static dispatch and resource mapping are documented in
   note for injected state, comparisons and remaining unknowns.
 - **NOT_COMPARED, remaining original rules:** multi-participant timer ties and
   ranking, the exact update that takes the finish timer from 1 to 0, the timed
-  `Ok`/overall-rating/selector route, Keep periodic awards beyond the fourth
-  observed award, naturally delivered carrier destruction and respawn, CTF
+  `Ok`/overall-rating/selector route, Keep periodic awards beyond the thirteenth
+  observed award, other causes and worlds for carrier destruction/respawn, CTF
   pickup/capture guards on other worlds, most weapons, and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
@@ -789,9 +809,9 @@ The static dispatch and resource mapping are documented in
   implementations; other weapons and ordinary attributed combat remain unavailable. Both use an approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.
 
-The single-participant timer, world-41 CTF cycle, first four natural Keep
-periodic intervals and one prepared Keep loss sequence above are bounded to
-their observed cases; do not generalize them to ties, natural destruction,
-respawn, later Keep cycles, other worlds, or unobserved exit paths. Further
-work must compare combat, multi-participant results, pause, quit and frontend
-cleanup.
+The single-participant timer, world-41 CTF cycle, thirteen natural Keep
+periodic intervals and one natural plus one prepared Keep loss sequence above
+are bounded to their observed cases; do not generalize them to ties, other
+damage causes, later Keep cycles, other worlds, or unobserved exit paths.
+Further work must compare combat, multi-participant results, pause, quit and
+frontend cleanup.

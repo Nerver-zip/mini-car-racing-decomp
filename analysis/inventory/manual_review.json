@@ -676,9 +676,10 @@
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A target-guided world-41 Keep route drives toward course boundaries and later destroys the carrier, but individual collision damage callers and response trajectory were not isolated.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md"
    ]
   },
@@ -761,6 +762,13 @@
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
    ]
   },
+  "fn_0044d300": {
+   "fidelity": "verified_bounded",
+   "scope": "Complete ordered compact candidate records (face index, grid X, grid Y) match the canonical original for world 41: 509 records and FNV-1a 64-bit payload digest 0x253e444db1d50def. Other worlds, expanded position/layer and selection remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md"
+   ]
+  },
   "fn_004153d0": {
    "fidelity": "verified_bounded",
    "scope": "Captured RGB565 palette channel order is verified: source high/middle/low bytes become red/green/blue, and preserving source word 0x00763c36 removes the tick-236 red/blue swap in the 125-frame A1 sample. The full 32-level ramp is not modelled.",
@@ -771,7 +779,7 @@
   },
   "fn_004201b0": {
    "fidelity": "verified_bounded",
-   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/first three periodic points are also observed. A prepared world-41 Keep loss trace records the original request byte, next-update carrier clear and objective relocation after score 2; the native regression checks score preservation and replacement availability. Natural destruction, respawn and the broader driver coordinator remain unverified.",
+   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are also observed. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score. The natural trace observes active/full-health reset after 120 updates; other damage causes, respawn positions and the broader driver coordinator remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
@@ -806,10 +814,11 @@
   },
   "fn_0040ef00": {
    "fidelity": "verified_bounded",
-   "scope": "False-start damage (course 0 row 2) and theme-9 -2 health; other collision/hazard callers are not runtime-compared.",
+   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. The individual collision/hazard caller and per-call damage amounts are not isolated.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-    "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
+    "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ]
   },
   "fn_00420fb0": {
@@ -821,10 +830,11 @@
   },
   "fn_0040d380": {
    "fidelity": "verified_bounded",
-   "scope": "Post-green respawn matches a 420-tick course-0 window; destruction sound request matches tick 36 in the false-start capture. Explosion rendering and audio playback fidelity remain open.",
+   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ]
   },
   "fn_0040c9f0": {

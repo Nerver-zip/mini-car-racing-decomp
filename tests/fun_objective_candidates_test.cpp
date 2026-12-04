@@ -3,6 +3,8 @@
 
 #include <cassert>
 #include <cmath>
+#include <utility>
+#include <vector>
 
 using namespace mcr::simulation;
 
@@ -16,6 +18,9 @@ int main() {
         {{0, 0, 0}, {0, 2, 2}, {2, 0, 2}}, {f}, 4.0F);
     const auto candidates = build_fun_objective_candidates(world);
     assert(!candidates.empty());
+    std::vector<std::uint32_t> cell_references;
+    world.collect_face_grid_cell(0.5F, 0.5F, cell_references);
+    assert(cell_references.size() == 1U && cell_references.front() == 0U);
     bool found = false;
     for (const auto& c : candidates) {
         assert(c.face_index == 0 && c.layer == 3);
@@ -25,6 +30,13 @@ int main() {
         if (c.grid_x == 34 && c.grid_y == 34) found = true;
     }
     assert(found);
+    std::vector<CourseTriangleFace> overfull_faces(401U, f);
+    const auto overfull = CourseCollisionWorld::from_triangles(
+        {{0, 0, 0}, {0, 2, 2}, {2, 0, 2}}, std::move(overfull_faces),
+        4.0F, 0U, {}, 0U, 1U);
+    overfull.collect_face_grid_cell(0.5F, 0.5F, cell_references);
+    assert(cell_references.empty());
+    assert(build_fun_objective_candidates(overfull).empty());
     // Every retained grid point is ordered by row, then column.
     for (std::size_t i = 1; i < candidates.size(); ++i)
         assert(candidates[i - 1].grid_y < candidates[i].grid_y ||

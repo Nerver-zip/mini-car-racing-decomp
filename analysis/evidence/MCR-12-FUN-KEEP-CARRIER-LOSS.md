@@ -1,6 +1,6 @@
 ---
-title: "MCR-12 prepared Keep carrier loss and replacement"
-summary: "A bounded world-41 original trace observes Keep carrier destruction, the coordinator clearing carrier state, and objective relocation after a prepared pickup and health loss."
+title: "MCR-12 Keep carrier loss, replacement and respawn"
+summary: "Prepared and target-guided natural world-41 traces observe Keep carrier loss, next-update objective replacement, and the 120-update vehicle respawn."
 category: evidence
 status: current
 tags:
@@ -10,9 +10,9 @@ tags:
   - runtime
 ---
 
-# MCR-12: Prepared Keep carrier loss and replacement
+# MCR-12: Keep carrier loss, replacement and respawn
 
-- Investigation date: 2026-12-03 local time (the runner ID is UTC).
+- Investigation dates: 2026-12-03 and 2026-12-04 local time (runner IDs are UTC).
 - Exact edition: canonical Asphalt Duell mounted read-only at `/mnt/asphalt`.
 - ISO SHA-256: `13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee`.
 - Executable SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
@@ -23,9 +23,12 @@ tags:
   replacement request and places a new objective at VA `0x4209b9..0x4209d4`
   (RVA `0x209b9..0x209d4`). The existing [static Fun rules note](FUN-MODE-RULE-STATIC.md)
   records these paths.
-- Classification: one state-prepared original world-41 Keep loss was
-  processed by the original destruction and coordinator paths. This does not
-  establish naturally delivered destruction or respawn behavior.
+- Classification: one prepared and one target-guided natural original
+  world-41 Keep loss were processed by the original destruction and coordinator
+  paths. The natural run observes next-update carrier clearing and objective
+  replacement, then an active vehicle with full health 120 updates after the
+  first inactive sample. It does not establish all damage causes, respawn
+  positions, or other worlds.
 
 ## Question
 
@@ -57,15 +60,47 @@ the coordinator clears ownership and places a replacement on the following
 update. Static references support the path; the trace observes this one
 prepared execution.
 
+Run `20261204T033223Z-2684979` entered variant-2 Keep on world 41 with one
+participant, a 7,200-tick time limit, score limit 0, and initial objective
+`(0.46875, 5.15625, 0)`. The target-guided controller read the objective and
+vehicle telemetry and sent steering/throttle input only. It did not write car
+pose, objective, carrier, score, health, or timer. It repeatedly drove toward
+course boundaries; health declined during the route and the original vehicle
+lifecycle transitioned the car inactive after health crossed below zero. This
+was instrumented, virtual-clocked driving, not unaided play or a full
+vehicle-physics comparison.
+
+The post-update lifecycle trace has 4,505 rows, coordinator ticks 0–4,504.
+Pickup occurs at tick 1,002 and the carrier earns thirteen periodic awards,
+reaching score 14 at tick 4,134. At tick 4,367 health changes from 3 to -5,
+the active byte `+0x795` clears, and request byte `+0x3b708` becomes 1 while
+carrier 0 is still present. At tick 4,368 the coordinator clears the carrier
+to `-1`, resets the request byte, and replaces the objective at
+`(0.46875, 2.34375, 0)`. Score remains 14. At tick 4,487, exactly 120 updates
+after the first inactive row, health returns to 60 and the active byte is set.
+The carrier remains `-1`, the replacement objective remains present, and the
+match has neither expired nor reached its score limit. Health changes again
+from -5 to -7 at tick 4,369 while inactive; the cause of that additional
+change is not isolated.
+
+The lifecycle trace writer stores a dword starting at car+`0x795`, while the
+active field itself is a byte; the active value above is its least-significant
+byte. Damage was applied through the naturally driven boundary route, but the
+individual collision/hazard damage caller and amount sequence were not
+instrumented. The original evidence therefore establishes one natural
+carrier-death/loss/respawn sequence, not general damage or destruction parity.
+
 ## Native implementation and test
 
-`FunFlagWorld::update` already routes an inactive carrier through
+`FunFlagWorld::update` routes an inactive carrier through
 `FunModeSession::flag_lost()`, clears the carried objective and places a new
-one. `tests/fun_flag_world_test.cpp` now checks this specifically in Keep after
-four natural-sample periodic awards: ownership clears, an objective is
-available, and score remains unchanged. This is a portable logic regression;
-it does not compare the native random replacement coordinate against the
-original coordinate.
+one. `FunVehicleLifecycle` clears activity below zero and respawns after 120
+updates. `tests/fun_flag_world_test.cpp` now checks Keep loss after thirteen
+natural-sample periodic awards: ownership clears, an objective is available,
+and score remains 14. `tests/fun_mode_session_test.cpp` covers the 120-update
+respawn timer and active/full-health reset. These native tests cover sampled
+state transitions; they do not compare the replacement coordinate or a full
+vehicle trajectory against the original.
 
 ## Preparation, provenance, and limitations
 
@@ -96,6 +131,34 @@ The compact trace is retained locally under the ignored directory
 - The runner reports its Xvfb isolation smoke passed and its entrypoint exited
   with status 0. No host display was used.
 
+The natural run was driven by
+`analysis/raw/qa-harness/fun-natural-keep-death-20261204/drive_to_keep_death.py`.
+Its compact trace is retained under the ignored directory
+`analysis/raw/qa-harness/fun-natural-keep-death-20261204/interactive-keep-death-run-5/qa-io/`:
+
+- `config.txt`, 162 bytes, SHA-256
+  `0aa649c94807c4c62f992793fe1570d621518ea5bd0cd999898a45f296103491`.
+- `fun_lifecycle.bin`, 4,505 rows / 342,380 bytes, SHA-256
+  `f2c5a31ff4c9c7521fd177f23c5ee10ab3e05a64433b836a0c2fcdd5cf31646d`.
+- `fun_state.bin`, 414,460 bytes, SHA-256
+  `b1c326d08adba62ca25ca41d41af821f3127a19f0da872c25b80b03ca16a1011`.
+- `telemetry.bin`, 2,306,560 bytes, SHA-256
+  `b033a0b9bbbaec13605b418f4103f77219df65863b5e6dfd33d6ebbe4571485a`.
+- `shim.log`, 219 bytes, SHA-256
+  `f9d15ed8f86ae639ab053d4be60c397a57b0cc260eea6ba88099777e34154d1f`.
+- QA shim DLL SHA-256:
+  `d0d876f2a030d952a28ef32a9cedc29d0ec57f70ad863e319c6261cf0da05083`.
+- Synthetic profile fixture SHA-256:
+  `17f794f9752f355c955e28941685acc766ac6734e66a40936f684e8d4e5cd82c`.
+- Installed profile before and after both hash to
+  `f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`.
+- The isolated Xvfb smoke passed, the repository/mounted executable and DAT
+  hashes matched, and the Wine entrypoint exited with status 0. No host display
+  was used. No preparation or injection line appears in the shim log.
+- Diagnostic PPM frame directories were removed after compact trace
+  verification; the lifecycle, state, telemetry and configuration traces
+  remain locally.
+
 Reproduce in the local canonical-asset environment with:
 
 ```sh
@@ -105,13 +168,23 @@ python3 analysis/raw/qa-harness/fun-keep-carrier-loss-probe-20261204/probe_keep_
 
 The probe script and raw traces use ignored local files; the checked-in
 evidence records the shim options, row schema, hashes, state transitions and
-limits. The world-41 replacement coordinate is one sample. Natural vehicle
-death, weapon attribution, respawn timing, later Keep awards, score-limit
-termination, other loss conditions, and other worlds remain unverified.
+limits. Reproduce the target-guided natural run in the canonical-asset
+environment with:
+
+```sh
+python3 analysis/raw/qa-harness/fun-natural-keep-death-20261204/drive_to_keep_death.py
+```
+
+The route uses a randomized objective and bounded wall-targeted inputs, so a
+new invocation is a fresh interaction and need not reproduce these exact tick
+values. The two recorded replacement coordinates are individual samples.
+Weapon attribution, damage-caller details, later Keep awards, score-limit
+termination, other loss conditions, respawn-position parity, and other worlds
+remain unverified.
 
 ## REA / static analysis
 
 No new REA or Ghidra session was needed for this bounded run. The static
 instruction ranges above were already recorded against the hash-pinned binary
-in `FUN-MODE-RULE-STATIC.md`; the new work observes their runtime effect and
-does not infer behavior from pseudocode alone.
+in `FUN-MODE-RULE-STATIC.md`; the prepared and natural runs observe their
+runtime effect and do not infer behavior from pseudocode alone.

@@ -63,7 +63,10 @@ std::vector<FunObjectiveCandidate> build_fun_objective_candidates(
         for (unsigned x = 0; x < 64; ++x) {
             const float px = static_cast<float>(x) * extent * 0.03125F - extent;
             const float py = static_cast<float>(y) * extent * 0.03125F - extent;
-            world.collect_faces(px, py, px, py, faces);
+            // FUN_0044d300 consumes the ordered references from exactly one
+            // FUN_0044c640 face-grid cell. Keep duplicates and source order;
+            // the broader physics collector deduplicates across rectangles.
+            world.collect_face_grid_cell(px, py, faces);
             for (const auto index : faces) {
                 if (index >= world.faces().size()) continue;
                 const auto& face = world.faces()[index];

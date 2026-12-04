@@ -129,6 +129,12 @@ public:
     void collect_faces(float min_x, float min_y, float max_x, float max_y,
                        std::vector<std::uint32_t>& out_face_indices) const;
 
+    // Copies one ordered face-grid cell without deduplicating its stored
+    // references. FUN_0044c640 feeds this directly to the objective sampler;
+    // an overfull cell (>400 references) returns no candidates in the original.
+    void collect_face_grid_cell(float x, float y,
+                                std::vector<std::uint32_t>& out_face_indices) const;
+
     // Bilinear heightfield query matching FUN_0044cf80.
     [[nodiscard]] double sample_heightfield(double x, double y) const noexcept;
 

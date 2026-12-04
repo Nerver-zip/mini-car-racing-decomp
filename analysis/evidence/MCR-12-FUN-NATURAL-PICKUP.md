@@ -104,9 +104,11 @@ sequence.
 
 ## Remaining gaps
 
-- Natural Keep pickup and periodic scoring have not been compared.
-- Flag loss, carrier destruction, and replacement after loss remain
-  state-prepared or native-only comparisons.
+- Keep pickup and repeated periodic scoring are covered by the separate
+  [natural Keep evidence](MCR-12-FUN-NATURAL-KEEP.md), including thirteen
+  periodic awards in one target-guided world-41 run.
+- The same Keep run later observed natural carrier loss, objective replacement
+  and a 120-update respawn; see the [carrier-loss evidence](MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - Other Fun worlds, capture segments, initial candidate ordering, the shared
   RNG sequence, and retry exhaustion remain open.
 - The native race still does not have a complete original-versus-native

@@ -14,11 +14,32 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <variant>
 #include <vector>
+
+namespace {
+
+std::uint64_t objective_candidate_record_fnv1a64(
+    const std::vector<mcr::simulation::FunObjectiveCandidate>& candidates) {
+    std::uint64_t hash = 14695981039346656037ULL;
+    const auto append = [&hash](std::uint8_t value) {
+        hash ^= value;
+        hash *= 1099511628211ULL;
+    };
+    for (const auto& candidate : candidates) {
+        append(static_cast<std::uint8_t>(candidate.face_index & 0xffU));
+        append(static_cast<std::uint8_t>((candidate.face_index >> 8U) & 0xffU));
+        append(candidate.grid_x);
+        append(candidate.grid_y);
+    }
+    return hash;
+}
+
+} // namespace
 
 int main(int argc, char** argv) {
     if (argc != 2) {
@@ -82,10 +103,50 @@ int main(int argc, char** argv) {
             return 1;
         }
         const auto world = mcr::simulation::CourseCollisionWorld::from_course_payload(*course);
+        std::vector<std::uint32_t> expected_cell, actual_cell;
+        const float grid_extent = course->world_half_extent();
+        const float grid_cell_size = course->face_grid_cell_size();
+        const auto grid_dim = course->face_grid_dimension();
+        for (std::uint32_t gy = 0; gy < grid_dim; ++gy) {
+            for (std::uint32_t gx = 0; gx < grid_dim; ++gx) {
+                expected_cell.clear();
+                const auto range = course->face_grid_cell(
+                    static_cast<std::size_t>(gy) * grid_dim + gx);
+                if (range && range->count > 0 && range->count <= 400) {
+                    for (std::int16_t i = 0; i < range->count; ++i) {
+                        if (const auto face = course->face_grid_ref_index(
+                                static_cast<std::size_t>(range->first_ref) +
+                                static_cast<std::size_t>(i))) {
+                            expected_cell.push_back(*face);
+                        }
+                    }
+                }
+                const float px = -grid_extent +
+                    (static_cast<float>(gx) + 0.5F) * grid_cell_size;
+                const float py = -grid_extent +
+                    (static_cast<float>(gy) + 0.5F) * grid_cell_size;
+                world.collect_face_grid_cell(px, py, actual_cell);
+                if (actual_cell != expected_cell) {
+                    std::cerr << "FAIL: source face-grid references " << resource
+                              << " cell " << gx << ',' << gy << std::endl;
+                    return 1;
+                }
+            }
+        }
         const auto candidates = mcr::simulation::build_fun_objective_candidates(world);
         // Isolated original CTF run 20261203T130811Z-1411420: the
         // first observed RNG word scales to index 349 for 509 candidates.
         if (resource == 41) {
+            // Full ordered records from isolated original CTF run
+            // 20261204T045140Z-2768890, pinned executable SHA-256
+            // 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af.
+            // Records are face index u16 LE, grid X u8, grid Y u8.
+            if (candidates.size() != 509U ||
+                objective_candidate_record_fnv1a64(candidates) !=
+                    0x253e444db1d50defULL) {
+                std::cerr << "FAIL: original world 41 ordered candidate records\n";
+                return 1;
+            }
             const auto index = mcr::simulation::fun_objective_candidate_index(
                 (0xd7ebc3ecU >> 16U) & 0x7fffU, 509U);
             if (candidates.size() != 509U || !index || *index != 349U) {

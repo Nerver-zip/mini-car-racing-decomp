@@ -1,6 +1,6 @@
 ---
-title: "MCR-12 natural Keep pickup and scoring"
-summary: "Four instrumented, target-guided one-player world-41 Keep runs record pickup and up to four periodic points; native sample tests repeat the cadence."
+title: "MCR-12 natural Keep pickup, scoring, carrier loss and respawn"
+summary: "Five instrumented, target-guided one-player world-41 Keep runs record pickup, up to thirteen periodic awards, and a natural carrier loss and respawn; native sample tests repeat thirteen cycles."
 category: evidence
 status: current
 tags:
@@ -10,9 +10,9 @@ tags:
   - runtime
 ---
 
-# MCR-12: Natural Keep pickup and repeated periodic scoring
+# MCR-12: Natural Keep pickup, repeated scoring, carrier loss and respawn
 
-- Investigation date: 2026-12-03.
+- Investigation dates: 2026-12-03 and 2026-12-04.
 - Exact edition: canonical Asphalt Duell mounted read-only at `/mnt/asphalt`.
 - ISO SHA-256: `13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee`.
 - Executable SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
@@ -22,10 +22,12 @@ tags:
 - Relevant RVAs: `FUN_004201b0` (`0x201b0`), contact path
   `FUN_0040cf60` (`0xcf60`) through `FUN_0040f900` (`0xf900`) and
   `FUN_0040fcd0` (`0xfcd0`).
-- Classification: four target-guided, one-player world-41 Keep runs observe
-  the pickup point and up to four periodic awards; native sample replay agrees
-  at the pickup boundary and repeated cadence. Other worlds and loss/finish
-  cases remain unverified.
+- Classification: five target-guided, one-player world-41 Keep runs observe
+  pickup and up to thirteen periodic awards. The fifth also observes natural
+  barrier-induced destruction, next-update carrier clear/objective replacement,
+  and a 120-update respawn. Native sampled tests cover pickup, thirteen score
+  cycles and score preservation on carrier loss. Other worlds, finish guards,
+  and a full driving-trajectory comparison remain unverified.
 
 ## Question
 
@@ -146,6 +148,54 @@ the next three awards follows its predecessor by 241 updates. Health remains
 is zero, so this run does not exercise score-limit completion, carrier loss,
 respawn, or match expiry.
 
+Run `20261204T033223Z-2684979` entered variant-2 Keep on world 41 with one
+participant, a 7,200-tick time limit, score limit 0, and initial objective
+`(0.46875, 5.15625, 0)`. A target-guided controller read objective and vehicle
+telemetry and sent keyboard steering/throttle only. It wrote no vehicle pose,
+objective, carrier, score, health, or timer state. The synthetic profile
+fixture was restored byte-for-byte. The controller repeatedly drove toward
+course boundaries; the original collision and vehicle lifecycle paths applied
+the damage. This was instrumented and virtual-clocked target-guided driving,
+not unaided human play or a full physics comparison.
+
+The post-update lifecycle trace has 4,505 rows, coordinator ticks 0–4,504. It
+records the immediate pickup point plus thirteen periodic awards before the
+vehicle is destroyed:
+
+| Coordinator tick | Carrier | Score | `+0x41458` | Observation |
+| ---: | ---: | ---: | ---: | --- |
+| 1,001 | -1 | 0 | 1 | Last sampled update before pickup. |
+| 1,002 | 0 | 1 | 239 | Natural contact assigns the carrier and awards the pickup point. |
+| 1,241 | 0 | 1 | 0 | First periodic counter reaches zero. |
+| 1,242 | 0 | 2 | 240 | First periodic award. |
+| 1,483 | 0 | 3 | 240 | Second periodic award. |
+| 1,724 | 0 | 4 | 240 | Third periodic award. |
+| 1,965 | 0 | 5 | 240 | Fourth periodic award. |
+| 2,206 | 0 | 6 | 240 | Fifth periodic award. |
+| 2,447 | 0 | 7 | 240 | Sixth periodic award. |
+| 2,688 | 0 | 8 | 240 | Seventh periodic award. |
+| 2,929 | 0 | 9 | 240 | Eighth periodic award. |
+| 3,170 | 0 | 10 | 240 | Ninth periodic award. |
+| 3,411 | 0 | 11 | 240 | Tenth periodic award. |
+| 3,652 | 0 | 12 | 240 | Eleventh periodic award. |
+| 3,893 | 0 | 13 | 240 | Twelfth periodic award. |
+| 4,134 | 0 | 14 | 240 | Thirteenth periodic award. |
+
+The first periodic award follows pickup by 240 updates; all twelve later
+intervals are 241 updates. At tick 4,367 health first becomes negative (`3`
+to `-5`), the active byte `+0x795` clears, score remains 14, and request byte
+`+0x3b708` becomes 1 while carrier 0 is still recorded. At tick 4,368 the
+coordinator clears the carrier to `-1`, clears the request byte, and replaces
+the objective at `(0.46875, 2.34375, 0)`. Score remains 14 and 3,190 match
+ticks remain. The original restores health to 60 and sets the active byte at
+tick 4,487, exactly 120 updates after the first inactive tick. The objective
+remains at the replacement position. No score-limit or time-expiry transition
+occurs. Health changes again from `-5` to `-7` at tick 4,369 while inactive;
+the cause of that additional change is not isolated.
+
+The `+0x795` field is a byte. The lifecycle trace stores a dword beginning
+there; the table above uses its least-significant byte only.
+
 ## Static REA evidence
 
 Static analysis of the same pinned executable, recorded in
@@ -153,11 +203,11 @@ Static analysis of the same pinned executable, recorded in
 `FUN_004201b0`: a new carrier receives event 3 and counter 240 at
 `0x4207f6..0x420820`; the counter decrements while a carrier exists and event
 3 is emitted/reset when it becomes negative at `0x42091b..0x420983`. The
-event-3 score increment is at `0x40ec80..0x40ec89`. All four natural traces
-match the predicted first decrement, zero sample and negative-counter award.
-The second, third and fourth traces observe repeated counter resets and awards.
-Static instructions show a pathway; the traces supply runtime evidence for
-these bounded one-player cases.
+event-3 score increment is at `0x40ec80..0x40ec89`. All five natural traces
+match the predicted pickup and periodic counter behavior; the fifth observes
+thirteen periodic awards and the carrier-loss request/clear sequence. Static
+instructions show a pathway; the traces supply runtime evidence for these
+bounded one-player cases.
 
 ## Native comparison
 
@@ -165,26 +215,26 @@ these bounded one-player cases.
 contact boundary through `FunFlagWorld` and `original_object_contact()`, using
 the captured initial objective and vehicle geometry. Native contact rejects
 tick 828 and acquires at tick 829, producing score 1 and carrier 0. The test
-then holds that sampled carrier pose and advances the session through four
-periodic cycles: score stays unchanged at relative updates 240, 481, 722 and
-963, then increases on updates 241, 482, 723 and 964. The fourth award is
-supported by the separate natural run above. This sampled regression does not
-replay intervening vehicle movement.
+then holds that sampled carrier pose and advances the session through thirteen
+periodic cycles, checking every zero-counter sample and subsequent point. It
+reaches score 14 at relative update 3,133, matching the fifth natural run's
+thirteen periodic awards. Setting the carrier inactive then clears ownership,
+places an objective, and preserves score 14. This sampled regression does not
+replay intervening vehicle movement or the original 120-update respawn trace.
 
 The native update count starts at pickup and is therefore a relative counter,
 not the race's absolute tick. The test does not compare RNG, candidate-list
-construction, periodic points beyond the fourth observed award, or finish
-guards. A separate [prepared carrier-loss trace](MCR-12-FUN-KEEP-CARRIER-LOSS.md)
-observes one destruction/replacement sequence; these natural runs did not reach
-carrier loss.
+construction, awards after the thirteenth periodic point, or finish guards.
+The [carrier-loss evidence](MCR-12-FUN-KEEP-CARRIER-LOSS.md) contains both the
+prepared probe and the natural destruction/replacement/respawn trace.
 
 ## Remaining gaps
 
-- All four runs are target-guided one-player sessions on world 41; no other
+- All five runs are target-guided one-player sessions on world 41; no other
   world or uncontrolled route is covered.
-- Periodic points beyond the fourth observed award, natural carrier
-  destruction/respawn, finish guards, pause, and score-limit completion need
-  original traces. The prepared loss case is documented separately.
+- Periodic points beyond the thirteenth observed award, other natural loss
+  causes, finish guards, pause, and score-limit completion still need original
+  traces. The natural death route uses wall-targeted input and is not unaided.
 - Initial placement across launches and tracks still needs a controlled seed
   and shared-RNG comparison.
 - The native test replays sampled contact and score timing, not a full
@@ -221,6 +271,19 @@ The fourth-award run used the target-guided keyboard controller:
 ```sh
 python3 analysis/raw/qa-harness/fun-natural-keep-fourth-20261204/drive_to_keep_fourth.py
 ```
+
+The fifth run, which continued through thirteen periodic awards and natural
+carrier loss/respawn, used:
+
+```sh
+python3 analysis/raw/qa-harness/fun-natural-keep-death-20261204/drive_to_keep_death.py
+```
+
+This controller uses a fresh objective placement and does not reproduce the
+recorded tick sequence on every invocation. The compact lifecycle and state
+trace hashes, preparation status and runner results are listed in the
+[carrier-loss evidence](MCR-12-FUN-KEEP-CARRIER-LOSS.md). Its PPM diagnostic
+frames were removed after verification to preserve disk space.
 
 Its trace directory is
 `analysis/raw/qa-harness/fun-natural-keep-fourth-20261204/interactive-keep-fourth-run-2/qa-io/`:

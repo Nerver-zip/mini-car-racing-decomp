@@ -11,7 +11,7 @@ tags:
 
 # Project handoff
 
-**Current milestone: MCR-12 - offline Fun modes (2026-12-03).** Branch
+**Current milestone: MCR-12 - offline Fun modes (2026-12-04).** Branch
 `feat/offline-fun-modes` continues Draft PR #22,
 [MCR-12: Add offline solo play for all Fun modes](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/22).
 Keep the PR in Draft and do not merge.
@@ -23,19 +23,27 @@ Keep the PR in Draft and do not merge.
   33 one-human, offline combinations.
 - Fun sessions reuse the native course, vehicle, collision and object systems.
   The same app process returns to the selector for another session.
+- Objective samples now consume their decoded face-grid cell references in
+  source order, preserve duplicate references and skip cells over 400 entries;
+  native asset tests compare every cell on worlds 41–51 with the decoded
+  payload. An isolated original CTF trace captured all 509 world-41 compact
+  candidate records; the native list matches count, face/cell membership and
+  order exactly. The other ten original lists, boundary arithmetic, expanded
+  position/layer, and full placement/RNG parity still need comparisons. See
+  `analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md`.
 - Capture and Keep use objective contact, carrier/capture state, scoring and
   replacement logic. One isolated target-guided original world-41 CTF run
   naturally picked up the flag at tick 615, scored on a capture at tick 922,
-  and relocated it. Four target-guided Keep runs picked up naturally. The
-  third recorded periodic awards at ticks 1475, 1716 and 1957 after pickup at
-  1235; the fourth recorded four periodic awards through tick 1865 after a
-  pickup at tick 902. The native test now repeats four sampled intervals while
-  holding the carrier pose; it does not replay the full driving trajectory. A
-  separate prepared Keep loss run observed carrier clear and objective
-  relocation after score 2;
-  native tests preserve score on that transition. Natural carrier death and
-  respawn, Keep awards beyond the fourth, other tracks and shared-RNG parity
-  remain unverified.
+  and relocated it. Five target-guided Keep runs picked up naturally; the
+  fifth recorded thirteen periodic awards through tick 4,134 after pickup at
+  tick 1,002. A natural boundary-targeted loss then cleared the carrier and
+  replaced the objective on the next update; the car became active with health
+  60 exactly 120 updates after its first inactive sample. The native flag test
+  repeats thirteen sampled scoring intervals and checks score preservation on
+  carrier loss; the vehicle lifecycle test checks the 120-update respawn.
+  These tests do not replay a full driving trajectory or compare replacement
+  coordinates. Awards beyond the thirteenth, damage-caller details, other
+  causes/worlds and shared-RNG parity remain unverified.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
@@ -49,10 +57,11 @@ Keep the PR in Draft and do not merge.
 
 ## Delivery scope
 
-Ammo Up/reload is the required weapon-related behavior. **Weapon modeling,
-projectile parity and weapon artwork are not acceptance requirements.** The
-branch contains partial Laser/machine-gun experiments from earlier work; they
-do not claim weapon parity and are not needed by the reload fixture.
+This MCR-12 continuation includes weapon, ammunition and pickup behavior needed
+for faithful Fun Mode gameplay. The earlier blanket exclusion of weapon
+mechanics no longer applies. Existing Laser and machine-gun experiments are
+partial and do not establish weapon parity; real hit, damage and attribution
+comparisons remain open. Ammo Up/reload is also required.
 
 A prepared original world-41 pickup restores a consumed equipment count from
 0 to 1 and displays Ammo Up. Ghidra 12.2 headless analysis of the hash-pinned
@@ -101,6 +110,7 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 
 The highest-confidence Fun observations are hash-pinned world-41 runs in
 `analysis/evidence/FUN-MODE-RULE-STATIC.md`,
+`analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md`,
 `analysis/evidence/MCR-12-FUN-TIME-LIMIT.md`,
 `analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md` and
 `analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md`, and
@@ -109,15 +119,15 @@ consumed slot; a prepared two-pilot hit establishes one credited Deathmatch
 event. Natural CTF and Keep runs used target-guided controllers and do not
 prove full vehicle parity, general objective placement or all-world behavior.
 
-Open comparisons include Keep periodic awards beyond the fourth observed point,
-natural carrier death/respawn, flag
+Open comparisons include Keep periodic awards beyond the thirteenth observed
+point, other carrier-loss causes and respawn positions, flag
 generation and objective parity across tracks, broader Deathmatch attribution
 guards, multi-participant timer ties and ranking, the timed `Ok` route, the
 exact runout-to-zero update, Fun pause/quit and frontend cleanup, and full HUD
 status. The one-world RNG match does not establish random behavior on the other
-tracks.
-Weapon modeling remains outside this delivery's acceptance scope; Ammo
-Up/reload remains required.
+tracks. Weapon behavior remains incomplete and is part of MCR-12 acceptance;
+the existing Laser and machine-gun paths still need original-runtime damage
+and attribution comparisons.
 
 ## Storage and preservation
 
@@ -125,11 +135,11 @@ The canonical executable, DAT, extracted resources and original captures stay
 local under ignored paths. No proprietary executable, raw asset or private
 profile is committed. The temporary Ghidra project and pseudocode logs were
 removed after preserving the compact reload findings in the evidence note.
-At the latest check (2026-12-04), the root volume had 5.8 GB free (98% used).
-The earlier failed Keep approach's 914 MiB of regenerable frames had already
-been removed. This continuation removed another 1.96 GiB of failed/successful
-diagnostic frames; compact state traces remain local. Keep future runs bounded
-and avoid duplicate raw recordings.
+At the latest check (2026-12-04), the root volume had about 5.2 GB free (98%
+used). This continuation removed the successful Keep-death run's 2.4 GB of
+regenerable PPM frames and 314 MB from failed controller attempts; the latest
+three candidate-trace runs occupy about 64 MB, including compact screenshots
+and bounded logs. Keep future runs bounded and avoid duplicate raw recordings.
 
 ## Canonical reference
 

@@ -18,9 +18,10 @@ struct FunObjectiveCandidate {
     std::int8_t layer{};
 };
 
-// Portable reconstruction of the 64x64 sample grid. Point inclusion and
-// edge clearance are static inferences; original candidate order is retained
-// only to the extent that CourseCollisionWorld::collect_faces retains it.
+// Portable reconstruction of the 64x64 sample grid. It reads each ordered
+// source face-grid cell directly. World 41's full ordered record list matches
+// an original runtime trace; other course lists and boundary behavior remain
+// incompletely compared.
 [[nodiscard]] std::vector<FunObjectiveCandidate> build_fun_objective_candidates(
     const CourseCollisionWorld& world);
 

@@ -151,11 +151,10 @@ int main() {
           natural_world.ground_flag()->position.y == natural_replacement.position.y,
           "native matches natural-run tick-922 capture, point and replacement");
 
-    // Natural world-41 Keep traces (MCR-12-FUN-NATURAL-KEEP.md) observe one,
-    // two, three and four periodic awards across separate runs. Replay the
-    // first run's sampled contact, then hold the captured carrier pose to
-    // isolate the repeated scoring intervals; this is not a full vehicle
-    // trajectory match.
+    // Natural world-41 Keep traces (MCR-12-FUN-NATURAL-KEEP.md) observe up to
+    // thirteen periodic awards in one run. Replay the first run's sampled
+    // contact, then hold the captured carrier pose to isolate the repeated
+    // scoring intervals; this is not a full vehicle trajectory match.
     const FunObjectiveCandidate natural_keep_flag{
         0, 0, 0, {1.875F, -7.03125F, 0.0F}, 0};
     OriginalVehicleState natural_keep_car;
@@ -239,10 +238,29 @@ int main() {
     check(natural_keep_session.ticks() == 964U &&
           natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 5,
           "native matches the fourth natural Keep periodic award");
+    for (std::uint32_t period = 5; period <= 13; ++period) {
+        for (int i = 0; i < 240; ++i) {
+            natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+            natural_keep_session.tick();
+        }
+        check(natural_keep_session.ticks() == period * 241U - 1U &&
+              natural_keep_session.carrier() == 0 &&
+              natural_keep_session.score(0) == static_cast<int>(period),
+              "native maps a later natural Keep counter-zero sample");
+        natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+        natural_keep_session.tick();
+        check(natural_keep_session.ticks() == period * 241U &&
+              natural_keep_session.carrier() == 0 &&
+              natural_keep_session.score(0) == static_cast<int>(period + 1U),
+              "native matches a later natural Keep periodic award");
+    }
+    check(natural_keep_session.ticks() == 3'133U &&
+          natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 14,
+          "native replays thirteen natural Keep periodic points after pickup");
     natural_keep_car.car_active = false;
     natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
     check(!natural_keep_session.carrier() && natural_keep_world.ground_flag() &&
-          natural_keep_session.score(0) == 5,
+          natural_keep_session.score(0) == 14,
           "native Keep carrier loss replaces the objective without changing score");
 
     car.pos_x = 1.0;

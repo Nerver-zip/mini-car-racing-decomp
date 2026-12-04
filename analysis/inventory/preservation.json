@@ -1047,6 +1047,7 @@
    "entry_va": "0x00408470",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -1096,12 +1097,13 @@
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md",
     "src/simulation/original_physics.cpp",
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response.",
+   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A target-guided world-41 Keep route drives toward course boundaries and later destroys the carrier, but individual collision damage callers and response trajectory were not isolated.",
    "id": "fn_00409650",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1394,6 +1396,7 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "src/simulation/original_object_contact.cpp",
     "tests/fun_flag_world_test.cpp"
@@ -1464,10 +1467,11 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Post-green respawn matches a 420-tick course-0 window; destruction sound request matches tick 36 in the false-start capture. Explosion rendering and audio playback fidelity remain open.",
+   "fidelity_scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open.",
    "id": "fn_0040d380",
    "implementation": "partial",
    "known_divergences": [],
@@ -1715,11 +1719,12 @@
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "src/simulation/original_physics.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "False-start damage (course 0 row 2) and theme-9 -2 health; other collision/hazard callers are not runtime-compared.",
+   "fidelity_scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. The individual collision/hazard caller and per-call damage amounts are not isolated.",
    "id": "fn_0040ef00",
    "implementation": "partial",
    "known_divergences": [],
@@ -1779,6 +1784,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "src/simulation/fun_flag_world.cpp",
     "src/simulation/fun_refill_world.cpp"
@@ -1816,6 +1822,7 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
    ],
    "fidelity": "verified_bounded",
@@ -3638,7 +3645,7 @@
     "src/simulation/fun_mode_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/first three periodic points are also observed. A prepared world-41 Keep loss trace records the original request byte, next-update carrier clear and objective relocation after score 2; the native regression checks score preservation and replacement availability. Natural destruction, respawn and the broader driver coordinator remain unverified.",
+   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are also observed. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score. The natural trace observes active/full-health reset after 120 updates; other damage causes, respawn positions and the broader driver coordinator remain unverified.",
    "id": "fn_004201b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -11085,12 +11092,15 @@
    "entry_rva": "0x0004c640",
    "entry_va": "0x0044c640",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "include/mcr/simulation/original_physics.hpp",
+    "src/simulation/original_physics.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Spatial face-grid query: maps the first two coordinates to bounded cells, expands their 16-bit face indices through the 28-byte face table, and writes candidate pointers at object `+0x3858`.",
+   "fidelity_scope": "Spatial face-grid query: maps the first two coordinates to a bounded cell and expands its ordered 16-bit face references through the 28-byte face table. The original returns count zero if the cell contains more than 400 references.",
    "id": "fn_0044c640",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044c640",
@@ -11188,12 +11198,17 @@
    "entry_rva": "0x0004d300",
    "entry_va": "0x0044d300",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "src/simulation/fun_objective_candidates.cpp",
+    "tests/fun_objective_candidates_asset_test.cpp",
+    "tests/fun_objective_candidates_test.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Builds a 64\u00d764 face lookup by querying `FUN_0044c640` at regular positions, testing candidates, and writing compact face/cell records. A negative fourth signed face word enables its three edge-side checks.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Complete ordered compact candidate records (face index, grid X, grid Y) match the canonical original for world 41: 509 records and FNV-1a 64-bit payload digest 0x253e444db1d50def. Other worlds, expanded position/layer and selection remain unverified.",
    "id": "fn_0044d300",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044d300",

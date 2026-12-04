@@ -442,6 +442,7 @@ static uint32_t g_scene_dump = 0U;
 /* Research-only smoke quad records (SMOKE_DUMP=1 in config.txt). */
 static uint32_t g_smoke_dump = 0U;
 static uint32_t g_fun_trace = 0U;
+static uint32_t g_fun_candidate_trace = 0U;
 static uint32_t g_fun_prepare_pickup = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
@@ -736,6 +737,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_smoke_dump = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
         g_fun_rng_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_CANDIDATE_TRACE")) {
+        g_fun_candidate_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SELF_DESTRUCTION")) {
         g_fun_prepare_self_destruction = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_KEEP_CARRIER_DESTRUCTION")) {
@@ -868,9 +871,12 @@ typedef char (__thiscall *fn_coord_bool_t)(void* coord);
 typedef uint32_t (__cdecl *fn_get_clock_ms_t)(void);
 typedef void (__thiscall *fn_input_poll_t)(void* driver_mgr);
 typedef void (__thiscall *fn_scene_unlock_t)(void* ddraw_mgr, uint16_t** pp_pixels);
+typedef void (__thiscall *fn_fun_candidate_builder_t)(void* course, void* candidate_storage);
 
 static void __cdecl hook_fun_rng_seed(uint32_t seed);
 static uint32_t __cdecl hook_fun_rng_draw(void);
+static void __fastcall hook_fun_candidate_builder(void* course, uint32_t unused_edx,
+                                                  void* candidate_storage);
 static char __fastcall hook_init_step(void* coord);
 static char __fastcall hook_loop_step(void* coord);
 static char __fastcall hook_loop_render(void* coord);
@@ -1391,6 +1397,7 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "fun_candidate_builder", 0x00422D6EU, 0x0044D300U, (void*)hook_fun_candidate_builder },
     { "fun_rng_seed", 0x004191A7U, 0x0044EBF0U, (void*)hook_fun_rng_seed },
     { "fun_rng_flag", 0x0042308DU, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_rng_initial0", 0x00421B78U, 0x0044EC20U, (void*)hook_fun_rng_draw },
@@ -1483,6 +1490,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
         if (insn[0] != 0xE8U) {
             char msg[128];
@@ -1517,6 +1525,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
         DWORD old_prot = 0;
         if (!VirtualProtect((LPVOID)insn, 5U, PAGE_EXECUTE_READWRITE, &old_prot)) {
@@ -1877,6 +1886,48 @@ static uint32_t __cdecl hook_fun_rng_draw(void) {
     const uint32_t value = ((uint32_t (__cdecl *)(void))(uintptr_t)0x0044EC20U)();
     write_fun_rng_row(site, before, count, *(const uint32_t*)(uintptr_t)0x0046F1ECU, value);
     return value;
+}
+
+static void __fastcall hook_fun_candidate_builder(void* course, uint32_t unused_edx,
+                                                   void* candidate_storage) {
+    (void)unused_edx;
+    ((fn_fun_candidate_builder_t)(uintptr_t)0x0044D300U)(course, candidate_storage);
+    if (!g_fun_candidate_trace || !course) return;
+
+    /* FUN_0044d300 writes four-byte records: face index (u16), grid X, grid Y.
+     * Cap the trace before dereferencing the canonical course object's output. */
+    const uint32_t count = rd_u32((const uint8_t*)course, 0x3f74U);
+    const uint32_t records = rd_u32((const uint8_t*)course, 0x3f78U);
+    if (count == 0U || count > 4096U || records < 0x10000U || records >= 0x7fff0000U) {
+        write_log_line("ERROR FUN_CANDIDATE_TRACE invalid count or storage");
+        return;
+    }
+    if ((uintptr_t)candidate_storage != (uintptr_t)records) {
+        write_log_line("ERROR FUN_CANDIDATE_TRACE output pointer mismatch");
+        return;
+    }
+
+    HANDLE file = CreateFileA(QA_IO_DIR "\\fun_candidates.bin", GENERIC_WRITE,
+                              FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, 0);
+    if (file == INVALID_HANDLE_VALUE) {
+        write_log_line("ERROR FUN_CANDIDATE_TRACE could not create output");
+        return;
+    }
+    const uint32_t header[2] = {0x31434e46U, count}; /* "FNC1", count */
+    DWORD written = 0U;
+    const BOOL header_ok = WriteFile(file, header, sizeof(header), &written, 0) &&
+                           written == sizeof(header);
+    DWORD record_bytes = 0U;
+    const BOOL records_ok = header_ok && WriteFile(
+        file, (const void*)(uintptr_t)records, count * 4U, &record_bytes, 0) &&
+        record_bytes == count * 4U;
+    CloseHandle(file);
+    if (header_ok && records_ok) {
+        write_log_line("INFO FUN_CANDIDATE_TRACE captured ordered objective candidates");
+    } else {
+        write_log_line("ERROR FUN_CANDIDATE_TRACE incomplete output");
+    }
 }
 
 static char __fastcall hook_init_step(void* coord) {

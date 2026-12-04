@@ -318,6 +318,9 @@ int main() {
     car.face_id = 7; car.pos_x = 1; car.pos_y = 1; car.yaw = 0.5;
     FunVehicleLifecycle lifecycle(car, world);
     lifecycle.post_step(car);
+    // The natural Keep trace 20261204T033223Z-2684979 clears activity at tick
+    // 4367 and restores health/activity at tick 4487. This checks the native
+    // 120-update timer separately; it does not compare the respawn pose.
     car.current_health = -1; car.vel_x = 9;
     lifecycle.post_step(car);
     check(!car.car_active && car.respawn_timer == 120, "health below zero destroys");

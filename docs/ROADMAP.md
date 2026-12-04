@@ -601,6 +601,10 @@ future priorities, not blockers. See
 - [x] Verify all 33 mode/world launches with one human, resource/mode checks,
       movement, and same-process return; exercise flag capture and Keep scoring
       through opt-in real-contact QA fixtures.
+- [x] Feed flag candidate sampling from the ordered decoded face-grid cell
+      references, preserving duplicates and the static 400-reference cell
+      bound; asset tests compare every source cell on worlds 41–51. Complete
+      original candidate-list parity remains open.
 - [x] Capture and replay one target-guided natural world-41 CTF pickup, capture
       score and replacement cycle. The native test compares the captured
       pickup and final crossing boundaries, not a continuous driving trace.
@@ -608,29 +612,31 @@ future priorities, not blockers. See
 - [x] Capture the original one-minute CTF timer through natural expiry and its
       one-player Results panel; compare the terminal timer sequence against the
       native session test. See [timer evidence](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md).
-- [x] Capture four target-guided natural world-41 Keep runs, including pickup
-      and four periodic awards in one run; native samples check contact and
-      repeat the four-interval cadence. This is not a full trajectory replay. See
+- [x] Capture five target-guided natural world-41 Keep runs, including pickup
+      and thirteen periodic awards in one run; native samples check contact and
+      repeat the thirteen-interval cadence. This is not a full trajectory replay. See
       [Keep evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
-- [x] Probe world-41 Keep carrier loss after a prepared pickup and original
-      periodic score. The original processes fatal health, clears carrier and
-      relocates the objective on the next update; native tests cover score
-      preservation and replacement availability. This does not establish a
-      naturally delivered death or respawn. See
+- [x] Record both prepared and target-guided natural world-41 Keep carrier
+      loss. In the natural run, health crosses below zero, the original clears
+      the carrier and replaces the objective on the next update, then restores
+      an active full-health vehicle after 120 updates. Native tests cover score
+      preservation, objective availability and the 120-update vehicle timer;
+      replacement coordinates and full trajectory parity remain open. See
       [carrier-loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
-- [ ] Compare Keep awards beyond the fourth observed periodic point, natural
-      carrier destruction/respawn and score-limit finish guards against original
-      traces.
+- [ ] Compare Keep awards beyond the thirteenth observed periodic point, other
+      carrier-loss causes and worlds, and score-limit finish guards against
+      original traces.
 - [ ] Verify multi-participant timer ties, the final runout-to-zero update,
       pause/resume, and flag placement across representative worlds.
 
 **Exit boundary:** all native launch and interaction paths are testable. The
 one-player CTF minute timer, Results panel, one target-guided natural CTF
-objective cycle, four natural Keep periodic awards, and one prepared Keep
-carrier-loss/replacement sequence now have original-runtime evidence. Natural
-carrier death/respawn, later Keep cycles, objective parity, ties and
-the remaining result/exit paths are still open, so Fun rule reconstruction
-remains explicitly partial.
+objective cycle, thirteen natural Keep periodic awards, and both prepared and
+natural Keep carrier-loss/replacement sequences now have original-runtime
+evidence. One natural run also observes a 120-update respawn. Later Keep
+cycles, other destruction causes and worlds, objective parity, ties and the
+remaining result/exit paths are still open, so Fun rule reconstruction remains
+explicitly partial.
 
 ## M2 — Native vertical slice (weeks)
 

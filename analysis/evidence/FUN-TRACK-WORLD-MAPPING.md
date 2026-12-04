@@ -151,7 +151,7 @@ helpers; escaped pointers and indirect callback mutation are not eliminated.
 The candidate choice therefore remains an inference, not a captured original
 Fun start or proof that each spawn is safe after model-bound adjustment.
 
-## Objective candidate construction: static implementation lead
+## Objective candidate construction
 
 In the pinned executable, `FUN_0044d300` samples 64×64 grid points in
 row-major order. The coordinate for index `i` is `i * E * 0.03125 - E`,
@@ -185,21 +185,31 @@ unsafe edge is a static observation, and must be handled explicitly in native
 code rather than read out of bounds. A candidate is rejected if a participant
 is within XY radius 2 and absolute Z difference at most 0.15, using
 `FUN_0040d7c0` at `0x4230f6`. If all attempts are rejected the original keeps
-the last candidate. No original runtime observation of the resulting objective
-position has been obtained.
+the last candidate. Original world-41 flag positions have been captured in
+separate RNG-traced runs; the full candidate-record comparison below does not
+by itself verify every selection attempt or expanded XYZ/layer value.
 
 The portable `fun_objective_candidates` module is a bounded reconstruction
 of the grid, plane interpolation, edge clearance, and random generator. Its
-point query uses `CourseCollisionWorld::collect_faces`, which deduplicates and
-caps at 400 rather than reproducing the original overfull-cell return of zero.
-It also omits the original horizontal-edge degeneracy and uses normal C++
-float arithmetic rather than x87. Therefore its exact candidate order and
-counts remain inferred, especially around borders; tests do not prove original
-parity. A local hash-verified DAT probe decoded resources 41–51, producing
-respectively `509, 617, 760, 511, 621, 619, 847, 645, 349, 567, 336`
-candidates. Those are native implementation results, not original counts.
-Synthetic tests cover an inclined clockwise triangle, interior boundaries,
-row ordering, RNG values and the out-of-range endpoint.
+point query now uses `CourseCollisionWorld::collect_face_grid_cell` to copy the
+decoded cell's ordered references, including duplicates; a cell with more than
+400 references yields no candidates, matching the documented static return.
+The asset regression compares this accessor to the decoded face-grid ranges
+for every cell on all eleven worlds. That verifies native payload plumbing,
+not the original runtime's selected faces.
+
+An isolated canonical original Capture the Flag run captured all 509 compact
+records for world 41. The native asset regression matches the complete ordered
+`(face index, grid X, grid Y)` payload using digest
+`0x253e444db1d50def`; see
+[MCR-12 candidate-list evidence](MCR-12-FUN-CANDIDATE-LIST.md) for the run,
+hashes and reproduction. The builder still uses normal C++ float arithmetic
+rather than x87; expanded candidate height/layer and boundary equivalence are
+not established by this compact-record comparison. The local hash-verified DAT
+probe's native counts for worlds 42–51 remain `617, 760, 511, 621, 619, 847,
+645, 349, 567, 336` and have not been compared to original lists. Synthetic
+tests cover an inclined clockwise triangle, overfull cells, row ordering,
+RNG values and the out-of-range endpoint.
 
 ## Objective visual resource: static identification
 

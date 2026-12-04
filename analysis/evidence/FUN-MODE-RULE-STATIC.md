@@ -121,14 +121,12 @@ The carrier effect is created with flags 5 at `0x420826..0x420865`.
 active field `+0x795 == 0`, then sets coordinator byte `+0x3b708`. The
 coordinator clears the carrier and requests a randomly selected replacement
 location. This statically supports replacement after carrier destruction,
-rather than assuming a drop at the death position. Runtime ordering for
-natural destruction, other ways to lose possession and any carrier-to-carrier
-transfer remain unverified.
-The prepared world-41 Keep loss trace in
-[MCR-12-FUN-KEEP-CARRIER-LOSS.md](MCR-12-FUN-KEEP-CARRIER-LOSS.md) observes
-the request byte, next-update carrier clear and objective relocation for one
-prepared destruction; it does not verify a naturally delivered death or
-respawn.
+rather than assuming a drop at the death position. A target-guided natural
+world-41 Keep run now observes the request byte, next-update carrier clear and
+objective relocation, followed by active/full-health reset after 120 updates.
+See the [natural and prepared loss traces](MCR-12-FUN-KEEP-CARRIER-LOSS.md).
+The natural run is one boundary-targeted case; other ways to lose possession,
+carrier-to-carrier transfer and respawn-position parity remain unverified.
 
 ## Native integration leads
 
@@ -365,14 +363,18 @@ updates; carrier remained -1 and score 0. The two observed positions differ,
 but the initial seed and calls before placement were not sampled, so this does
 not by itself determine why they differ or establish reproducibility. The
 original candidate count in the second run equals the native count for world
-41; this is not proof of candidate ordering or selected-index equivalence.
+41; at the time, that count alone did not prove candidate ordering. A later
+original trace captured the complete compact list and matched its native
+ordering; placement selection and expanded position/layer remain separate
+comparisons (see [candidate-list evidence](MCR-12-FUN-CANDIDATE-LIST.md)).
 
 The first sampled RNG word in the second run gives 22507 after the original
 shift/mask, and scaling by 509/32767 gives index 349. Native candidate 349
 has the same XYZ and face 340, with layer 0. This is consistent with that
 word being the placement draw; the probe starts after placement and does not
-observe the call directly. The asset regression checks this single observed
-candidate, not the entire ordering or the original seed sequence.
+observe the call directly. The asset regression checks this selected candidate
+and the later complete compact-record ordering, not the original seed sequence
+or all placement attempts.
 
 Run `20261203T131225Z-1418432` used the same isolated QA shim with a scripted
 Up input for simulation ticks 400 through 999. The original CTF world was 41;
@@ -987,9 +989,7 @@ world objects and one flag. The flag call was the next draw, counter 128,
 state `0x6e259f61` to `0x922e84a0`, value 4654; the snapshot had 509
 candidates, face 233 and flag `(-0.9375, -5.15625, 0)`. Thus 32 sampled
 candidates produced 22 initial pickups in this run; the difference is
-consistent with retries, not a direct per-attempt rejection trace. The native
-initial placement currently uses only definition 10 and a separate RNG, so
-it does not reproduce this shared sequence.
+consistent with retries, not a direct per-attempt rejection trace.
 
 Definition 9 maps to interaction kind 21. Its branch at `0x410034..
 0x410081` emits event 4, clears car byte `+0xa14`, restores health from
@@ -1027,11 +1027,12 @@ native repair and ammunition-contact smoke scenarios verify the respective
 Audio timing, attenuation and audible similarity were not instrumentally
 compared; the original replacement-spawn sound 423 is not yet reproduced.
 
-### Ammo Up reload scope and Ghidra confirmation
+### Ammo Up reload and weapon scope
 
-For this delivery, Ammo Up/reload is required; modeling weapons, projectile
-behavior or weapon artwork is not an acceptance requirement. Existing partial
-Laser and machine-gun code is not a claim of weapon parity.
+MCR-12 includes Ammo Up/reload and actual weapon behavior in its acceptance
+scope. This evidence establishes the reload routine only; the existing partial
+Laser and machine-gun code does not establish firing, hit, damage or
+attribution parity.
 
 A fresh Ghidra 12.2 headless analysis of the canonical executable
 (SHA-256
