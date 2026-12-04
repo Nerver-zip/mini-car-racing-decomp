@@ -141,16 +141,18 @@ intervening vehicle movement.
 
 The native update count starts at pickup and is therefore a relative counter,
 not the race's absolute tick. The test does not compare RNG, candidate-list
-construction, periodic points after the third observed award, carrier loss,
-or finish guards.
+construction, periodic points after the third observed award, or finish
+guards. A separate [prepared carrier-loss trace](MCR-12-FUN-KEEP-CARRIER-LOSS.md)
+observes one destruction/replacement sequence; these natural runs did not reach
+carrier loss.
 
 ## Remaining gaps
 
 - All three runs are target-guided one-player sessions on world 41; no other
   world or uncontrolled route is covered.
-- Periodic points after the third observed award, carrier destruction/loss,
-  inactive-carrier handling, finish guards, pause, and score-limit completion
-  need original traces.
+- Periodic points after the third observed award, natural carrier
+  destruction/respawn, finish guards, pause, and score-limit completion need
+  original traces. The prepared loss case is documented separately.
 - Initial placement across launches and tracks still needs a controlled seed
   and shared-RNG comparison.
 - The native test replays sampled contact and score timing, not a full

@@ -1393,12 +1393,13 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "src/simulation/original_object_contact.cpp",
     "tests/fun_flag_world_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23; natural world-41 CTF contact rejects tick 614 and accepts tick 615, with a second run rejecting tick 730 and accepting tick 731.",
+   "fidelity_scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23; natural world-41 CTF contact rejects tick 614 and accepts tick 615, with a second run rejecting tick 730 and accepting tick 731. A prepared Keep contact at tick 500 is also observed without a contact-boundary comparison.",
    "id": "fn_0040cf60",
    "implementation": "partial",
    "known_divergences": [],
@@ -1777,12 +1778,13 @@
    "entry_va": "0x0040f900",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "src/simulation/fun_flag_world.cpp",
     "src/simulation/fun_refill_world.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "One target-guided natural one-player world-41 CTF pickup; the controller supplies keyboard input and makes no gameplay-state writes.",
+   "fidelity_scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared world-41 Keep car position produces carrier 0 and score 1 through the original contact/coordinator path.",
    "id": "fn_0040f900",
    "implementation": "partial",
    "known_divergences": [],
@@ -1813,10 +1815,11 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; definition-10 Ammo Up reload was separately prepared and compared.",
+   "fidelity_scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; a separate prepared Keep contact uses the original flag interaction and awards the first point. Definition-10 Ammo Up reload was separately prepared and compared.",
    "id": "fn_0040fcd0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3626,6 +3629,7 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
@@ -3634,7 +3638,7 @@
     "src/simulation/fun_mode_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/first three periodic points are also observed; the broader driver coordinator remains unported.",
+   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/first three periodic points are also observed. A prepared world-41 Keep loss trace records the original request byte, next-update carrier clear and objective relocation after score 2; the native regression checks score preservation and replacement availability. Natural destruction, respawn and the broader driver coordinator remain unverified.",
    "id": "fn_004201b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3892,7 +3896,8 @@
    "entry_va": "0x00423060",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Places the shared flag objective by trying up to 20 world candidates, rejecting candidates near participants, then creates type-11 logical and display objects.",

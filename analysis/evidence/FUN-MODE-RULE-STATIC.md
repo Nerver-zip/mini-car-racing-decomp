@@ -121,8 +121,14 @@ The carrier effect is created with flags 5 at `0x420826..0x420865`.
 active field `+0x795 == 0`, then sets coordinator byte `+0x3b708`. The
 coordinator clears the carrier and requests a randomly selected replacement
 location. This statically supports replacement after carrier destruction,
-rather than assuming a drop at the death position. Runtime ordering, other
-ways to lose possession and any carrier-to-carrier transfer remain unverified.
+rather than assuming a drop at the death position. Runtime ordering for
+natural destruction, other ways to lose possession and any carrier-to-carrier
+transfer remain unverified.
+The prepared world-41 Keep loss trace in
+[MCR-12-FUN-KEEP-CARRIER-LOSS.md](MCR-12-FUN-KEEP-CARRIER-LOSS.md) observes
+the request byte, next-update carrier clear and objective relocation for one
+prepared destruction; it does not verify a naturally delivered death or
+respawn.
 
 ## Native integration leads
 

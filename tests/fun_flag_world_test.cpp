@@ -226,6 +226,11 @@ int main() {
     check(natural_keep_session.ticks() == 723U &&
           natural_keep_session.carrier() == 0 && natural_keep_session.score(0) == 4,
           "native matches the third natural Keep periodic award");
+    natural_keep_car.car_active = false;
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    check(!natural_keep_session.carrier() && natural_keep_world.ground_flag() &&
+          natural_keep_session.score(0) == 4,
+          "native Keep carrier loss replaces the objective without changing score");
 
     car.pos_x = 1.0;
     world.update(capture, vehicles);

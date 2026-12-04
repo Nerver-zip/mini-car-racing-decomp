@@ -728,9 +728,18 @@ The static dispatch and resource mapping are documented in
   the third picked up at tick 1235 and scored periodically at ticks 1475,
   1716 and 1957. Each zero-counter sample preceded its award, and each award
   reset the counter to 240. The profile was restored after all runs. Periodic
-  awards beyond the third, carrier loss, finish guards and other worlds remain
-  open. See the
+  awards beyond the third, natural carrier death/respawn, finish guards and
+  other worlds remain open. See the
   [Keep trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
+- **OBSERVED, prepared Keep carrier loss and replacement:** one isolated
+  world-41 run prepared player position for initial contact and injected health
+  `-1` only after the original awarded score 2. The original processed
+  destruction, set coordinator byte `+0x3b708`, cleared carrier on the next
+  update, relocated the objective, and preserved score 2. The native rule test
+  now checks Keep carrier loss preserves score and makes an objective
+  available; it does not compare replacement coordinates or respawn. Natural
+  destruction remains open. See the
+  [carrier-loss trace](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - **MATCH, native sampled CTF boundaries:** the flag-world test replays the
   original vehicle/object contact boundary at ticks 614/615 and the final
   carrier/crossing window at ticks 920–922. It compares score, carrier, and
@@ -767,8 +776,8 @@ The static dispatch and resource mapping are documented in
 - **NOT_COMPARED, remaining original rules:** multi-participant timer ties and
   ranking, the exact update that takes the finish timer from 1 to 0, the timed
   `Ok`/overall-rating/selector route, Keep periodic awards beyond the third
-  observed award and carrier loss, CTF pickup/capture guards on other worlds,
-  most weapons, and broader
+  observed award, naturally delivered carrier destruction and respawn, CTF
+  pickup/capture guards on other worlds, most weapons, and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
@@ -779,8 +788,9 @@ The static dispatch and resource mapping are documented in
   implementations; other weapons and ordinary attributed combat remain unavailable. Both use an approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.
 
-The single-participant timer, world-41 CTF cycle and first three natural Keep
-periodic intervals above are bounded to their observed cases; do not
-generalize them to ties, later Keep cycles, other worlds, or unobserved exit
-paths. Further work must compare Keep carrier loss, combat, multi-participant
-results, pause, quit and frontend cleanup.
+The single-participant timer, world-41 CTF cycle, first three natural Keep
+periodic intervals and one prepared Keep loss sequence above are bounded to
+their observed cases; do not generalize them to ties, natural destruction,
+respawn, later Keep cycles, other worlds, or unobserved exit paths. Further
+work must compare combat, multi-participant results, pause, quit and frontend
+cleanup.

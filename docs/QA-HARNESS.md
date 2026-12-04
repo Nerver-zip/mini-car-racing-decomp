@@ -299,6 +299,28 @@ state-prepared: the discontinuous movement can itself trigger swept collision
 or crossing logic, and a post-update snapshot cannot isolate intermediate
 events. Do not treat it as naturally driven gameplay.
 
+`FUN_PREPARE_KEEP_CARRIER_DESTRUCTION=1` is a research-only Keep probe. With
+`FUN_TRACE=1`, it waits until variant 2 has carrier 0 and player 0 score at
+least 2, then writes health `-1` once immediately before the original update.
+It does not set the carrier, score, inactive flag, destruction request, or
+replacement position. The original vehicle and coordinator updates process
+the resulting destruction. The initial contact may be prepared separately by
+`FUN_PREPARE_PICKUP=1`; describe that run as state-prepared. The shim log must
+contain `prepared carrier health after score 2` before the run is used.
+
+`FUN_LIFECYCLE_TRACE=1` writes bounded post-update rows to
+`qa-io/fun_lifecycle.bin` (at most 12,000 rows). Every row is 19 little-endian
+32-bit words (76 bytes): coordinator tick, mode variant, countdown, course
+resource, participant count, score limit, configured time, remaining time,
+carrier index, three raw float32 objective-coordinate words, carrier counter,
+player 0 score, player 0 health, player 0 active field `+0x795`, coordinator
+byte `+0x3b708`, and raw coordinator dwords `+0x41014` and `+0x40fec`.
+Signed values use two's complement. The final two dwords are retained raw and
+should not be assigned additional meaning from this trace alone. The lifecycle
+trace does not change game state. Pair it with `FUN_TRACE` and the shim log to
+correlate prepared inputs with original post-update state; it is an instrumented
+run, not unmodified gameplay.
+
 `FUN_PREPARE_REFILL` is research-only. Value `1` moves the first car to
 an active definition-10 object at tick 500; value `2` additionally injects a
 front-slot factor, multiplier and empty count `(3, 4, 0)` at tick 499. Value

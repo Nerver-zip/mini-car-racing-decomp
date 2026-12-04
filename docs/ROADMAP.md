@@ -612,15 +612,22 @@ future priorities, not blockers. See
       and the first three periodic scoring points; native samples check contact
       and repeat the cadence. This is not a full trajectory replay. See
       [Keep evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
-- [ ] Compare Keep awards beyond the third observed periodic point, carrier
-      loss/replacement and finish guards against original runtime traces.
+- [x] Probe world-41 Keep carrier loss after a prepared pickup and original
+      periodic score. The original processes fatal health, clears carrier and
+      relocates the objective on the next update; native tests cover score
+      preservation and replacement availability. This does not establish a
+      naturally delivered death or respawn. See
+      [carrier-loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
+- [ ] Compare Keep awards beyond the third observed periodic point, natural
+      carrier destruction/respawn and finish guards against original traces.
 - [ ] Verify multi-participant timer ties, the final runout-to-zero update,
       pause/resume, and flag placement across representative worlds.
 
 **Exit boundary:** all native launch and interaction paths are testable. The
 one-player CTF minute timer, Results panel, one target-guided natural CTF
-objective cycle, and three natural Keep periodic awards now have original-runtime
-evidence. Later Keep cycles/loss, objective parity, ties and
+objective cycle, three natural Keep periodic awards, and one prepared Keep
+carrier-loss/replacement sequence now have original-runtime evidence. Natural
+carrier death/respawn, later Keep cycles, objective parity, ties and
 the remaining result/exit paths are still open, so Fun rule reconstruction
 remains explicitly partial.
 

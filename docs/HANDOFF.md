@@ -29,8 +29,11 @@ Keep the PR in Draft and do not merge.
   and relocated it. Three target-guided Keep runs picked up naturally; the
   third recorded periodic awards at ticks 1475, 1716 and 1957 after pickup at
   1235. The native test repeats the sampled cadence while holding the carrier
-  pose; it does not replay the full driving trajectory. Keep awards beyond the
-  third, carrier loss, other tracks and shared-RNG parity remain unverified.
+  pose; it does not replay the full driving trajectory. A separate prepared
+  Keep loss run observed carrier clear and objective relocation after score 2;
+  native tests preserve score on that transition. Natural carrier death and
+  respawn, Keep awards beyond the third, other tracks and shared-RNG parity
+  remain unverified.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
@@ -98,13 +101,14 @@ The highest-confidence Fun observations are hash-pinned world-41 runs in
 `analysis/evidence/FUN-MODE-RULE-STATIC.md`,
 `analysis/evidence/MCR-12-FUN-TIME-LIMIT.md`,
 `analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md` and
-`analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md`. The Ammo Up run restores one
+`analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md`, and
+`analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md`. The Ammo Up run restores one
 consumed slot; a prepared two-pilot hit establishes one credited Deathmatch
 event. Natural CTF and Keep runs used target-guided controllers and do not
 prove full vehicle parity, general objective placement or all-world behavior.
 
-Open comparisons include Keep periodic awards beyond the third observed point
-and carrier loss, flag
+Open comparisons include Keep periodic awards beyond the third observed point,
+natural carrier death/respawn, flag
 generation and objective parity across tracks, broader Deathmatch attribution
 guards, multi-participant timer ties and ranking, the timed `Ok` route, the
 exact runout-to-zero update, Fun pause/quit and frontend cleanup, and full HUD
@@ -119,8 +123,10 @@ The canonical executable, DAT, extracted resources and original captures stay
 local under ignored paths. No proprietary executable, raw asset or private
 profile is committed. The temporary Ghidra project and pseudocode logs were
 removed after preserving the compact reload findings in the evidence note.
-At the latest check (2026-12-03) the laptop had 11 GB free (96% used); avoid duplicate raw
-captures and retain only evidence needed for follow-up.
+At the latest check (2026-12-03), the root volume had 6.4 GB free (98% used).
+The failed Keep approach's 918 MB of regenerable frame dumps were removed;
+its compact traces remain local. Keep future runs bounded and avoid duplicate
+raw recordings.
 
 ## Canonical reference
 

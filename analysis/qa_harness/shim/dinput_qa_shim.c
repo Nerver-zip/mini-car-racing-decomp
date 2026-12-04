@@ -448,6 +448,8 @@ static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_limit_pickup = 0U;
 static uint32_t g_fun_prepare_time_expiry = 0U;
 static uint32_t g_fun_prepare_self_destruction = 0U;
+static uint32_t g_fun_prepare_keep_carrier_destruction = 0U;
+static uint32_t g_fun_lifecycle_trace = 0U;
 static uint32_t g_fun_rng_trace = 0U;
 static uint32_t g_fun_shield_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
@@ -736,6 +738,10 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_rng_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SELF_DESTRUCTION")) {
         g_fun_prepare_self_destruction = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_KEEP_CARRIER_DESTRUCTION")) {
+        g_fun_prepare_keep_carrier_destruction = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_LIFECYCLE_TRACE")) {
+        g_fun_lifecycle_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_LIMIT_PICKUP")) {
         g_fun_prepare_limit_pickup = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_TIME_EXPIRY")) {
@@ -2081,8 +2087,55 @@ static char __fastcall hook_loop_step(void* coord) {
             write_log_line("ERROR FUN_PREPARE_TIME_EXPIRY requires a flag mode and nonzero configured minutes");
         }
     }
+
+    /* Research-only Keep carrier-loss probe. The caller may prepare the initial
+     * pickup (FUN_PREPARE_PICKUP) or drive it naturally. This hook supplies
+     * only fatal health after the original mode has carrier 0 and score >= 2,
+     * so the original destruction/object/coordinator path runs. */
+    if (g_fun_prepare_keep_carrier_destruction == 1U && g_fun_trace &&
+        g_in_race && coord && rd_u32(cptr, 0x4143cU) == 2U &&
+        rd_u32(cptr, 0x41440U) == 0U &&
+        rd_u32(cptr + OFF_COORD_CAR0, 0xaf4U) >= 2U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + OFF_CAR_HEALTH) = -1;
+        g_fun_prepare_keep_carrier_destruction = 0U;
+        write_log_line("INFO FUN_PREPARE_KEEP_CARRIER_DESTRUCTION prepared carrier health after score 2");
+    }
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
     char ok = real_fn(coord);
+
+    /* Bounded post-update mode/object/carrier rows for prepared lifecycle
+     * probes. Field meanings and raw objective float words are documented in
+     * QA-HARNESS.md; this trace does not modify game state. */
+    if (g_fun_lifecycle_trace && g_in_race && coord) {
+        static HANDLE lifecycle_file = INVALID_HANDLE_VALUE;
+        static uint32_t lifecycle_rows = 0U;
+        if (lifecycle_rows < MAX_FUN_TRACE_ROWS) {
+            if (lifecycle_file == INVALID_HANDLE_VALUE)
+                lifecycle_file = CreateFileA(QA_IO_DIR "\\fun_lifecycle.bin", GENERIC_WRITE,
+                                             FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                             FILE_ATTRIBUTE_NORMAL, 0);
+            if (lifecycle_file != INVALID_HANDLE_VALUE) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0;
+                const uint32_t row[] = {
+                    rd_u32(cptr, OFF_COORD_TICK), rd_u32(cptr, 0x4143cU),
+                    rd_u32(cptr, OFF_COORD_COUNTDOWN), rd_u32(cptr, OFF_COORD_COURSE_ID),
+                    rd_u32(cptr, OFF_COORD_PARTICIPANTS), rd_u32(cptr, 0x41438U),
+                    rd_u32(cptr, 0x414b8U), rd_u32(cptr, 0x414bcU),
+                    rd_u32(cptr, 0x41440U), rd_u32(cptr, 0x41444U),
+                    rd_u32(cptr, 0x41448U), rd_u32(cptr, 0x4144cU),
+                    rd_u32(cptr, 0x41458U), rd_u32(car, 0xaf4U),
+                    rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0x795U),
+                    cptr[0x3b708U], rd_u32(cptr, 0x41014U),
+                    rd_u32(cptr, 0x40fecU)
+                };
+                DWORD written = 0;
+                if (WriteFile(lifecycle_file, row, sizeof(row), &written, 0) &&
+                    written == sizeof(row)) ++lifecycle_rows;
+                else g_fun_lifecycle_trace = 0U;
+            }
+        }
+    }
 
     if (g_fun_prepare_self_destruction == 2U && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) <= 800U) {

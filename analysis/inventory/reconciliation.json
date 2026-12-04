@@ -275,6 +275,7 @@
   "FE": "analysis/evidence/FRONTEND-INVESTIGATION.md",
   "FI": "analysis/evidence/FRONTEND-INTRO-DECODER.md",
   "FK": "analysis/evidence/FRONTEND-KEYBOARD.md",
+  "FKL": "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
   "FL": "analysis/evidence/FRONTEND-LOCAL-PLAYERS.md",
   "FLC": "analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md",
   "FLE": "analysis/evidence/FRONTEND-LOCAL-EDGES.md",
@@ -6632,16 +6633,18 @@
      "address": "0x0040cf60",
      "evidence_codes": [
       "FM",
-      "FNP"
+      "FNP",
+      "FKL"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF samples: tick 614 rejects and tick 615 accepts; a separate run rejects tick 730 and accepts tick 731",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF samples (tick 614 rejects, tick 615 accepts; a separate run rejects tick 730 and accepts tick 731) and one prepared Keep contact",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The compared cases are flat one-human CTF contacts only. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered.",
+     "limitations": "The compared cases are flat one-human world-41 contacts. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_object_contact.cpp",
@@ -6945,16 +6948,18 @@
      "address": "0x0040f900",
      "evidence_codes": [
       "FM",
-      "FNP"
+      "FNP",
+      "FKL"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for one target-guided natural one-player CTF pickup on world 41",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one target-guided natural world-41 CTF pickup and prepared world-41 Keep contact",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Other object kinds, participant counts, and inactive-object edge cases remain unverified. The runtime controller supplied keyboard input only.",
+     "limitations": "Other object kinds, participant counts, and inactive-object edge cases remain unverified. The Keep contact used prepared car XYZ.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
@@ -7006,16 +7011,18 @@
      "address": "0x0040fcd0",
      "evidence_codes": [
       "FM",
-      "FNP"
+      "FNP",
+      "FKL"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for one natural world-41 flag pickup, and prepared definition-10 Ammo Up restoration on world 41",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one natural world-41 CTF pickup, one prepared Keep flag contact and prepared definition-10 Ammo Up restoration on world 41",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The natural run verifies the carrier/score state outcome but not every dispatch kind or all flag-state consumers. Ammo Up contact and restoration are tested independently of weapon modeling.",
+     "limitations": "The natural run verifies the carrier/score state outcome but not every dispatch kind or all flag-state consumers. The Keep run prepared car XYZ; Ammo Up contact and restoration are tested independently of weapon modeling.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Dispatches object interactions. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
@@ -8829,7 +8836,8 @@
       "FM",
       "FMR",
       "FNP",
-      "FNK"
+      "FNK",
+      "FKL"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
@@ -8839,12 +8847,13 @@
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
-      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md"
+      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, and target-guided natural world-41 Keep pickup/first three periodic points",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, target-guided natural world-41 Keep pickup/first three periodic points, and one prepared Keep loss/replacement state sequence",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. Keep traces do not cover periodic awards beyond the third, finish guards, carrier loss, pause, or other worlds.",
+     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. Natural carrier destruction, respawn, awards beyond the third, finish guards, pause, and other worlds remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",
@@ -9124,16 +9133,18 @@
      "address": "0x00423060",
      "evidence_codes": [
       "FM",
-      "FT"
+      "FT",
+      "FKL"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE` against original runtime",
+     "fidelity_text": "`NONE` against native replacement-position outputs",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native uses the recovered candidate path with a deterministic local seed; global RNG order, collector order and original pickup runtime remain unverified.",
+     "limitations": "Native uses the recovered candidate path with a deterministic local seed; the prepared world-41 Keep loss records one original replacement coordinate, while global RNG order, collector order, and candidate-position parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Places the shared flag objective by trying up to 20 world candidates, rejecting candidates near participants, then creates type-11 logical and display objects.",

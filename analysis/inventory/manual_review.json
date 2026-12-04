@@ -51,61 +51,91 @@
   "fn_00402df0": {
    "primary_category": "platform_integration",
    "confidence": "high",
-   "subsystem_tags": ["menus", "rendering", "resources"],
+   "subsystem_tags": [
+    "menus",
+    "rendering",
+    "resources"
+   ],
    "rationale": "Loads the shared frontend skin DAT entries 111-115; instruction evidence in FRONTEND-INVESTIGATION.md."
   },
   "fn_0043fe50": {
    "primary_category": "platform_integration",
    "confidence": "high",
-   "subsystem_tags": ["menus", "rendering"],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "rationale": "Draws animated course preview sprite with packed RGB565 interpolation; pinned instructions and phase-matched capture are documented in FRONTEND-INVESTIGATION.md."
   },
   "fn_0044ed90": {
    "primary_category": "game_logic",
    "confidence": "high",
-   "subsystem_tags": ["menus", "resources"],
+   "subsystem_tags": [
+    "menus",
+    "resources"
+   ],
    "rationale": "Indexes the selector table's landscape resource ID; instruction evidence is in ASPHALT-DUELL-COURSE-PREVIEW.md."
   },
   "fn_0044edc0": {
    "primary_category": "game_logic",
    "confidence": "high",
-   "subsystem_tags": ["menus", "resources"],
+   "subsystem_tags": [
+    "menus",
+    "resources"
+   ],
    "rationale": "Indexes the selector table's animated overlay resource ID; instruction evidence is in ASPHALT-DUELL-COURSE-PREVIEW.md."
   },
   "fn_00404f70": {
    "primary_category": "game_logic",
    "confidence": "high",
-   "subsystem_tags": ["menus"],
+   "subsystem_tags": [
+    "menus"
+   ],
    "rationale": "Course selector input callback including stage reset on league navigation; instructions and limitations recorded in FRONTEND-INVESTIGATION.md."
   },
   "fn_0043f9a0": {
    "primary_category": "platform_integration",
    "confidence": "high",
-   "subsystem_tags": ["menus", "rendering"],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "rationale": "Applies RGB565 channel-shift rectangle modes; modes 0 and 3 used for option checkboxes, with instruction and capture evidence in FRONTEND-INVESTIGATION.md."
   },
   "fn_004458a0": {
    "primary_category": "platform_integration",
    "confidence": "high",
-   "subsystem_tags": ["menus", "rendering"],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "rationale": "Draws frontend button skins using fixed edges and sampled middle; instruction evidence in FRONTEND-INVESTIGATION.md."
   },
   "fn_00447870": {
    "primary_category": "platform_integration",
    "confidence": "high",
-   "subsystem_tags": ["menus", "rendering"],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "rationale": "Draws frontend window frame strips from the DAT 110 skin; instruction evidence in FRONTEND-INVESTIGATION.md."
   },
   "fn_0043ef30": {
    "primary_category": "platform_integration",
    "confidence": "high",
-   "subsystem_tags": ["menus", "rendering"],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "rationale": "Measures a string by summing glyph widths and spacing; instruction evidence in FRONTEND-INVESTIGATION.md."
   },
   "fn_0043f080": {
    "primary_category": "platform_integration",
    "confidence": "high",
-   "subsystem_tags": ["menus", "rendering"],
+   "subsystem_tags": [
+    "menus",
+    "rendering"
+   ],
    "rationale": "Draws antialiased font glyphs with RGB565 mask blending; instruction evidence in FRONTEND-INVESTIGATION.md."
   },
   "fn_00440fd0": {
@@ -741,11 +771,12 @@
   },
   "fn_004201b0": {
    "fidelity": "verified_bounded",
-   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/first three periodic points are also observed; the broader driver coordinator remains unported.",
+   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/first three periodic points are also observed. A prepared world-41 Keep loss trace records the original request byte, next-update carrier clear and objective relocation after score 2; the native regression checks score preservation and replacement availability. Natural destruction, respawn and the broader driver coordinator remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md"
    ]
   },
@@ -876,25 +907,28 @@
   },
   "fn_0040cf60": {
    "fidelity": "verified_bounded",
-   "scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23; natural world-41 CTF contact rejects tick 614 and accepts tick 615, with a second run rejecting tick 730 and accepting tick 731.",
+   "scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23; natural world-41 CTF contact rejects tick 614 and accepts tick 615, with a second run rejecting tick 730 and accepting tick 731. A prepared Keep contact at tick 500 is also observed without a contact-boundary comparison.",
    "evidence": [
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
-    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ]
   },
   "fn_0040f900": {
    "fidelity": "verified_bounded",
-   "scope": "One target-guided natural one-player world-41 CTF pickup; the controller supplies keyboard input and makes no gameplay-state writes.",
+   "scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared world-41 Keep car position produces carrier 0 and score 1 through the original contact/coordinator path.",
    "evidence": [
-    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ]
   },
   "fn_0040fcd0": {
    "fidelity": "verified_bounded",
-   "scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; definition-10 Ammo Up reload was separately prepared and compared.",
+   "scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; a separate prepared Keep contact uses the original flag interaction and awards the first point. Definition-10 Ammo Up reload was separately prepared and compared.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
-    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ]
   },
   "fn_0040e480": {
@@ -1069,12 +1103,12 @@
   }
  },
  "known_divergences": {
-    "fn_0040e6c0": {
-      "items": [
-        "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."
-      ],
-      "fidelity": "known_divergence"
-    },
+  "fn_0040e6c0": {
+   "items": [
+    "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."
+   ],
+   "fidelity": "known_divergence"
+  },
   "fn_00417830": {
    "items": [
     "D-10: airborne shadow quad is up to ~14 px taller in the original at mid-flight negative-pitch ticks (e.g. tick 1090); apex and touchdown match."
