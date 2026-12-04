@@ -643,8 +643,13 @@ future priorities, not blockers. See
       lifetime changing from 32701 to -1 inside `FUN_00412ad0` as the active
       count falls to zero. The route wrapper rejected one redundant intro click;
       later route inputs completed and the race trace was captured.
-- [ ] Capture/compare the exact ID-3 contact position, impact, damage and Ammo
-      Up pickup behavior against the original.
+- [x] Capture post-call ID-3 XYZ at tick 570 and compare the edge event against
+      the canonical world-41 asset: pinned x86 rewinds the projectile to the
+      segment-edge intersection, and native replay matches the tick and XY.
+      Native Z remains `0.04` versus original `0.03`; the exact face/edge is
+      not logged. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
+- [ ] Resolve ID-3 contact Z and edge identity, then compare vehicle impact,
+      damage attribution and Ammo Up pickup behavior against the original.
 - [ ] Observe an uninterrupted natural Keep award beyond the thirteenth
       periodic point; compare other carrier-loss causes and worlds, and
       score-limit finish guards against original traces.

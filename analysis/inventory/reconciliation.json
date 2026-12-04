@@ -1560,6 +1560,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md"
     ]
    },
@@ -7264,7 +7265,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser, ID-0 machine-gun and one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 reflection remains native-only",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native paths support IDs 0, 2, 3 and 4. ID-3 contact position/impact/damage, special spread branches, homing definitions, other IDs and original Plasma launch remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md).",
+     "limitations": "Native paths support IDs 0, 2, 3 and 4. ID-3 edge-contact tick and XY now match one world-41 captured shot; Z, selected edge, vehicle impact/damage, special spread branches, homing definitions, other IDs and original Plasma launch remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
@@ -7299,7 +7300,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser/machine-gun trajectories, Laser edge removal, prepared self-hit/two-participant hits and one world-41 ID-3 trajectory plus edge-handler expiry at tick 570",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The second ID-3 run shows active count 1 through tick 569, then 0 at 570 as the post-call signed lifetime changes from 32701 to -1 in `FUN_00412ad0`; exact contact position, impact, damage and attribution remain unverified. Other weapon targeting/effects, natural opponent combat and original Plasma reflection remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md).",
+     "limitations": "The second ID-3 run shows active count 1 through tick 569, then 0 at 570 as the post-call signed lifetime changes from 32701 to -1 in `FUN_00412ad0`; its captured post-call XYZ is inferred to be the edge contact, and native replay matches tick and XY. Z, selected edge, vehicle impact/damage and attribution remain open. Other weapon targeting/effects, natural opponent combat and original Plasma reflection remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
@@ -7427,9 +7428,9 @@
       "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for original Laser edge removal at world-41 ticks 545/547 and one ID-3 signed-lifetime expiry inside this call at tick 570; Plasma reflection is statically supported and native-tested only",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for original Laser edge removal at world-41 ticks 545/547 and one ID-3 tick-570 expiry; its captured post-call XYZ is inferred to be the edge contact, and native canonical-world replay matches tick and XY",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The ID-3 hook did not log a confirmed face/edge intersection position or impact. The native Plasma test uses a synthetic vertical edge; no original Plasma bounce comparison exists.",
+     "limitations": "The original face/edge identity is not logged; native contact Z is `0.04` against original post-call `0.03`, so exact 3D parity remains open. Vehicle impact/damage and Plasma reflection remain unverified against the original; the native Plasma test uses a synthetic edge.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp"

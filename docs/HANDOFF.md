@@ -75,7 +75,11 @@ Keep the PR in Draft and do not merge.
   lifetime change from 32701 to -1 inside `FUN_00412ad0` at tick 570, when the
   active count falls from one to zero. The route wrapper rejected the first
   redundant intro click, but all subsequent clicks completed and the race
-  traces were captured. The exact contact position, impact and damage remain
+  traces were captured. The follow-up hook records post-call XYZ
+  `(5.482646465, -0.225300953, 0.0299999993)`; pinned x86 rewinds the shot to
+  the segment-edge intersection before the contact-state helper. The canonical
+  world-41 replay matches edge tick and XY, but native Z is `0.04`, so 3D
+  parity is still open. Face identity, vehicle impact and damage remain
   unknown. A frontend fixture also buys ID 3 on world 41 and verifies one
   consumed round and one integrated native projectile. Plasma still has no
   original firing or bounce capture. See
@@ -108,11 +112,14 @@ Keep the PR in Draft and do not merge.
   `analysis/raw/runtime-traces/`.
 - The edge-hook follow-up (`20261204T184019Z-3383916`) records slot 0's signed
   lifetime changing from 32701 to -1 after `FUN_00412ad0` at tick 570; active
-  count becomes zero on that tick. Its route wrapper rejected the redundant
-  first intro click because no window was under the pointer, while subsequent
-  clicks and the race trace succeeded. Exact contact position, impact, damage
-  and attribution remain unobserved. See
-  `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
+  count becomes zero on that tick. It also captures post-call XYZ. Pinned x86
+  shows the non-reflecting path rewinds XYZ to the segment-edge intersection,
+  supporting that interpretation of the hook output. Native canonical-world
+  replay matches the tick and XY; native Z remains `0.04` against original
+  `0.03`, and face identity, vehicle impact, damage and attribution remain
+  open. Its route wrapper rejected the redundant first intro click because no
+  window was under the pointer, while subsequent clicks and the race trace
+  succeeded. See `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 - Score-limited solo results flow through the results table and overall rating
   before returning to the Fun selector. A natural one-minute CTF run also
   reaches the original one-player Results panel with rank 1 and 0 points.
@@ -130,7 +137,9 @@ definition and static edge-reflection path, but has no original shot/bounce
 comparison. Native ID 3 Missile uses its captured straight launch and
 acceleration path; its first seven world-41 original trajectory samples now
 match, and one tick-570 expiry inside the original edge handler is observed.
-Exact contact position, impact, damage attribution and other tracks remain open.
+The post-call XYZ is captured; native replay matches its edge tick and XY, but
+not Z. Exact face identity, vehicle impact, damage attribution and other tracks
+remain open.
 Existing Laser and machine-gun experiments are bounded;
 remaining weapon IDs are open. Ammo Up/reload is also required.
 
@@ -228,8 +237,9 @@ MCR-12 acceptance: Laser and machine-gun damage/attribution need broader origina
 comparison. Plasma firing/reflection has only static plus native evidence.
 Missile launch and the first seven world-41 trajectory samples now have a
 bounded original/native comparison, and the original tick-570 expiry is traced
-to `FUN_00412ad0`; exact contact position, impact, damage and Ammo Up behavior
-remain open. The remaining weapon IDs have no native
+to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
+as the edge contact, and native replay matches tick and XY but not Z. Face
+identity, vehicle impact/damage and Ammo Up behavior remain open. The remaining weapon IDs have no native
 combat path.
 
 ## Storage and preservation

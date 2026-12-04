@@ -669,7 +669,7 @@
   },
   "fn_00411390": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry is observed; ID-3 contact position, impact and damage remain open. ID-2 reflection is statically supported and native-tested only.",
+   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 reflection is statically supported and native-tested only.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
@@ -687,7 +687,7 @@
   },
   "fn_004117c0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. Contact position, impact, damage attribution, and Plasma reflection remain unverified.",
+   "scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. The post-call XYZ is inferred to be the edge contact; canonical-world replay matches tick and XY, while Z, edge identity, impact and damage attribution remain open. Plasma reflection remains unverified against the original.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
@@ -703,7 +703,7 @@
   },
   "fn_00412ad0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser edge removal is observed at world-41 ticks 545/547. In a second ID-3 run, a post-call hook observes slot 0 signed lifetime change from 32701 to -1 inside this routine at tick 570 while manager active count falls to zero. Exact contact position is not logged. Plasma reflection is supported by the captured ID-2 row and static x86 path, with native-only regression coverage.",
+   "scope": "Original Laser edge removal is observed at world-41 ticks 545/547. In a second ID-3 run, a post-call hook observes slot 0 signed lifetime change from 32701 to -1 inside this routine at tick 570 while manager active count falls to zero, and records post-call XYZ (5.482646465, -0.225300953, 0.0299999993). Pinned x86 rewinds projectile XYZ to the segment-edge intersection before FUN_004128f0; native canonical-world replay matches tick and XY but returns Z 0.04. The exact original face/edge is not logged. Plasma reflection is supported by the captured ID-2 row and static x86 path, with native-only regression coverage.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
@@ -1260,6 +1260,11 @@
   "fn_0044bd80": {
    "items": [
     "The c4-bounce off-map background repetition originates in the caller's camera math, not the blitter; caller path untraced."
+   ]
+  },
+  "fn_00412ad0": {
+   "items": [
+    "MCR-12: For the captured world-41 ID-3 edge event at tick 570, native replay matches the original contact tick and XY but returns Z 0.04 against original post-call Z 0.03; exact 3D parity and selected face/edge remain open."
    ]
   }
  },

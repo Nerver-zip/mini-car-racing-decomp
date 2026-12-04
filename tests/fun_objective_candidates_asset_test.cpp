@@ -401,6 +401,38 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        // Original ID-3 edge hook: run 20261204T184019Z-3383916, tick 570.
+        // Start from the captured tick-504 projectile state and replay the
+        // captured acceleration against the canonical world-41 face grid.
+        if (resource == 41) {
+            mcr::simulation::FunProjectileMotion missile{
+                {5.482646465F, -2.340971947F, 0.04F},
+                {-4.371138829e-8F, 1.0F, 0.0F}, 1.083333373F};
+            bool contacted = false;
+            for (int tick = 505; tick <= 570; ++tick) {
+                missile.speed = std::min(7.5F,
+                    missile.speed + 10.0F / mcr::simulation::fun_projectile_manager_rate);
+                const auto previous = missile.position;
+                mcr::simulation::advance_fun_projectile(missile);
+                const auto contact = mcr::simulation::find_fun_projectile_edge_contact(
+                    world, previous, missile.position, 0);
+                if (!contact) continue;
+                if (tick != 570 ||
+                    std::abs(contact->position.x - 5.482646465F) > 0.00002F ||
+                    std::abs(contact->position.y + 0.225300953F) > 0.00002F) {
+                    std::cerr << "FAIL: original world 41 ID-3 edge contact at tick " << tick
+                              << " xyz=" << contact->position.x << ',' << contact->position.y
+                              << ',' << contact->position.z << std::endl;
+                    return 1;
+                }
+                contacted = true;
+                break;
+            }
+            if (!contacted) {
+                std::cerr << "FAIL: original world 41 ID-3 edge contact missing\n";
+                return 1;
+            }
+        }
         // Combined original trajectory: tick 504 snapshots through edge hits
         // at ticks 545 and 547, isolated run 20261203T141642Z-1513263.
         if (resource == 41) {

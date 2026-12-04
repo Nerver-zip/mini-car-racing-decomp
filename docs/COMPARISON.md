@@ -818,8 +818,12 @@ The static dispatch and resource mapping are documented in
   launch pose and zero planar velocity. Direction, XYZ, speed and lifetime
   match within the evidence-test tolerances. A second post-call hook run shows
   its signed lifetime changing from 32701 to -1 inside `FUN_00412ad0` at tick
-  570, while active count falls to zero. The exact contact position, impact,
-  damage and attribution remain open; this is not full missile parity.
+  570, while active count falls to zero. The hook also captures post-call XYZ;
+  pinned x86 rewinds XYZ to the segment-edge intersection before calling
+  `FUN_004128f0`. A canonical world-41 replay matches the contact tick and XY,
+  but native Z remains `0.04` against original `0.03`. The selected face/edge,
+  vehicle impact, damage and attribution remain open; this is not full missile
+  parity.
 - **PREPARED comparisons, combat and finish:** original and native tests cover
   selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
   prepared original duel exercised credited destruction; a bounded native
@@ -827,8 +831,8 @@ The static dispatch and resource mapping are documented in
   has no opponent. The native Plasma path also has a garage-fire smoke and a
   synthetic-edge reflection regression, but no original Plasma runtime
   comparison. ID 3's first seven world-41 trajectory samples match the
-  original; exact contact position, impact, damage and Ammo Up behavior remain
-  open.
+  original; edge tick and XY match, while contact Z, face identity, impact,
+  damage and Ammo Up behavior remain open.
   Prepared score-limit runs recorded the
   600-update finish interval. Solo Capture and Keep original results and overall ratings were
   observed, followed by return to the Fun course selector; native fixtures

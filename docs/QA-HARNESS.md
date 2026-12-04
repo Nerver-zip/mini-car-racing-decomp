@@ -423,9 +423,14 @@ seven world-41 projectile samples at original ticks 504–510. The original
 projectile count falls from one at tick 569 to zero at tick 570. A second
 run's post-call hook at `FUN_00412ad0` records slot 0's signed lifetime changing
 from 32701 to -1 on that tick, directly observing edge-handler expiry for the
-shot. The hook did not record the intersected edge, impact position or damage;
-the route wrapper also rejected one redundant intro click before later route
-inputs completed. This is bounded evidence, not full missile parity. See
+shot. The same hook row records post-call XYZ
+`(5.482646465, -0.225300953, 0.0299999993)` and nine candidate faces, but not
+the selected face/edge. Pinned x86 instructions rewind XYZ to the segment-edge
+intersection before calling `FUN_004128f0`; the native canonical world-41 replay
+matches the tick and X/Y. Native contact Z remains `0.04` versus the original
+post-call `0.03`, so full 3D contact parity is still open. The route wrapper
+also rejected one redundant intro click before later route inputs completed.
+This is bounded evidence, not full missile parity. See
 `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 
 Combine `--missile-fixture --ammo-pickup-fixture` to buy and fire ID 3, then

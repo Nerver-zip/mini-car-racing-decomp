@@ -1,6 +1,6 @@
 ---
 title: "ID-3 Missile Launch and Runtime Trajectory Sample"
-summary: "Pinned-binary evidence and two original world-41 firing traces establish the ID-3 launch input, seven accelerated trajectory samples, and one edge-handler expiry; impact and damage remain open."
+summary: "Pinned-binary evidence and two original world-41 firing traces establish the ID-3 launch input, seven accelerated trajectory samples, and a tick-570 edge contact; native tick and XY match, while Z, vehicle impact and damage remain open."
 category: evidence
 status: current
 tags:
@@ -21,9 +21,11 @@ tags:
   `0x411b40` / `0x11b40`, `0x4201b0` / `0x201b0`, `0x4528b0` / `0x528b0`,
   `0x4528cd` / `0x528cd`
 - Classification: instruction behavior observed in the shipped artifact;
-  one original world-41 ID-3 firing sequence compared for ticks 504–510 and
-  one post-call edge-handler expiry observed at tick 570; contact position,
-  impact, damage and attribution remain unverified
+  one original world-41 ID-3 shot compared for ticks 504–510 and captured
+  through its tick-570 edge-handler expiry; the post-call XYZ is captured and
+  inferred to be the edge-contact position, with native tick/XY comparison.
+  Native Z parity, edge identity, vehicle impact, damage and attribution remain
+  unverified
 
 ## Question
 
@@ -104,6 +106,10 @@ Evidence IDs:
 - `ev_623fa9689596afa4dd622e1c3ce667dcefb89a8a70d366b01b31f217a9a81ec1` and
   `ev_974d16a8ccd562ecbbd158725edd25f6f075fc457b2264d69a3ea46b3f2936c5` —
   `FUN_00411b40` analysis and instructions.
+- `ev_fce217aa19d7f3173065c872cdda9f03d6a897d57c03a2d732b252a93c0912f3` —
+  `FUN_00412ad0` instructions, including the non-reflecting edge branch,
+  contact-state call and lifetime write. Ghidra's decoded instructions are
+  used as evidence; pseudocode remains a hypothesis.
 
 ## Hypothesis / uncertainties
 
@@ -179,9 +185,21 @@ with nine candidate faces supplied to the routine, the word changes from
 `0x7fbd0004` to `0xffff0004`: the signed high halfword changes from 32701 to
 -1. The same run's projectile trace has active count 1 through tick 569 and 0
 at tick 570. This directly ties the removal to the edge-handler call for this
-shot. The trace does not log the intersected face/edge or a confirmed impact
-position, and captures no vehicle hit, damage, attribution or score event.
-The later `missile-after-fire.png` screenshot shows the race, not the contact.
+shot. The same row stores post-call XYZ from the projectile slot's offsets
+`+0x2f8/+0x2fc/+0x300`: `(5.482646465, -0.225300953,
+0.0299999993)`. It reports nine candidate faces, but does not identify the
+selected face or edge.
+
+For the pinned executable SHA above, the Ghidra instruction record for
+`FUN_00412ad0` (VA `0x412ad0`, RVA `0x12ad0`, Evidence ID
+`ev_fce217aa19d7f3173065c872cdda9f03d6a897d57c03a2d732b252a93c0912f3`)
+shows the non-reflecting branch at `0x412dbf`. Instructions
+`0x412dfd..0x412e33` rewind the projectile's XYZ by the computed segment
+fraction, `0x412e35` calls `FUN_004128f0`, and `0x412e3a` stores lifetime
+`-1`. This supports interpreting the hook's returned XYZ as the edge-contact
+state; the helper's Z update and selected face/edge are not independently
+reconstructed. The later `missile-after-fire.png` screenshot shows the race,
+not the contact.
 
 ## Implementation / tests
 
@@ -191,8 +209,12 @@ acceleration and non-reflecting edge expiry. `fun-mode-session` retains the
 launch, ammunition, six-update speed/lifetime and speed-cap checks, compares
 seven native world-41 samples with original ticks 504–510, and checks that a
 non-reflecting ID-3 shot expires on first contact with a synthetic boundary
-(tick 13 in that fixture). This edge test is native-only; it does not claim
-the original contact position. The native frontend smoke also buys the ID-3 cell
+(tick 13 in that fixture). The canonical-asset test now starts from the
+captured tick-504 state, replays acceleration against world 41, and finds an
+edge intersection at tick 570 whose X/Y match the captured post-call values
+within `0.00002`. It does not compare the selected original face/edge or claim
+3D contact parity: the native segment interpolation keeps Z at `0.04`, while
+the original post-call slot records `0.03`. The native frontend smoke also buys the ID-3 cell
 through the Capture garage on world 41, scripts the front-slot input at tick
 400, and checks that one round is consumed and one projectile is created in
 the integrated race path:
