@@ -450,6 +450,7 @@ static uint32_t g_fun_prepare_limit_pickup = 0U;
 static uint32_t g_fun_prepare_time_expiry = 0U;
 static uint32_t g_fun_prepare_self_destruction = 0U;
 static uint32_t g_fun_prepare_keep_carrier_destruction = 0U;
+static uint32_t g_fun_prepare_keep_score = 0U;
 static uint32_t g_fun_lifecycle_trace = 0U;
 static uint32_t g_fun_rng_trace = 0U;
 static uint32_t g_fun_shield_trace = 0U;
@@ -743,6 +744,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_self_destruction = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_KEEP_CARRIER_DESTRUCTION")) {
         g_fun_prepare_keep_carrier_destruction = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_KEEP_SCORE")) {
+        g_fun_prepare_keep_score = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_LIFECYCLE_TRACE")) {
         g_fun_lifecycle_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_LIMIT_PICKUP")) {
@@ -2154,6 +2157,20 @@ static char __fastcall hook_loop_step(void* coord) {
     }
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
     char ok = real_fn(coord);
+
+    /* Research-only Keep probe. Let the original contact path award its
+     * pickup point and arm the 240 counter, then prepare only the score
+     * baseline before the following original updates exercise periodic
+     * scoring. This is not evidence that the prepared score was earned. */
+    if (g_fun_prepare_keep_score >= 2U && g_fun_prepare_keep_score < 100000U &&
+        g_fun_trace && g_in_race && coord && rd_u32(cptr, 0x4143cU) == 2U &&
+        rd_u32(cptr, 0x41440U) == 0U && rd_u32(cptr, 0x41458U) == 239U &&
+        rd_u32(cptr + OFF_COORD_CAR0, 0xaf4U) == 1U) {
+        *(uint32_t*)((uint8_t*)coord + OFF_COORD_CAR0 + 0xaf4U) =
+            g_fun_prepare_keep_score;
+        g_fun_prepare_keep_score = 0U;
+        write_log_line("INFO FUN_PREPARE_KEEP_SCORE original pickup state score=1 counter=239; replaced score baseline");
+    }
 
     /* Bounded post-update mode/object/carrier rows for prepared lifecycle
      * probes. Field meanings and raw objective float words are documented in

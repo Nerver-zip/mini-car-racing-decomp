@@ -1,0 +1,100 @@
+---
+title: "MCR-12 prepared Keep periodic award from score 14"
+summary: "A bounded original world-41 run observes one periodic Keep award from a prepared score-14 baseline; the native regression now exercises fourteen scoring intervals."
+category: evidence
+status: current
+tags:
+  - evidence
+  - fun-modes
+  - keep-the-flag
+  - runtime
+---
+
+# MCR-12: Prepared Keep periodic award from score 14
+
+- Investigation date: 2026-12-04.
+- Exact edition: canonical Asphalt Duell mounted read-only at `/mnt/asphalt`.
+- ISO SHA-256: `13eec494961523f631bf50e55ad16674afde8caf97c063a469deec62e1ce5fee`.
+- Executable SHA-256: `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+- DAT SHA-256: `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+- QA shim SHA-256: `fc01a5c77c29d56977928566c2363341922ce65e058786274878b5e3b481151c`.
+- Relevant function: `FUN_004201b0`, RVA `0x201b0` in the pinned executable.
+  The existing static note records Keep pickup setup at `0x4207f6..0x420820`
+  and periodic scoring at `0x42091b..0x420983`.
+
+## Original runtime observation
+
+Isolated run `20261204T080038Z-2974278` entered Keep (variant 2) on world 41
+with one participant, score limit 0 and configured time 7,200 updates. It used
+the existing `FUN_PREPARE_PICKUP=1` probe, which moves car 0 onto the generated
+objective immediately before an original update. The original contact path
+then assigned carrier 0, awarded the pickup point, and set the counter to 239.
+
+The new research-only `FUN_PREPARE_KEEP_SCORE=14` hook ran after that original
+update. Its guard required variant 2, carrier 0, score 1 and counter 239; it
+then wrote only the vehicle score field `+0xaf4`. It did not write the carrier,
+counter, objective, health, active flag, timer, or finish state. The shim log
+records that the guard matched. The score of 14 is therefore a prepared
+baseline, not fourteen points earned in this run. The pickup position was also
+prepared; this was not naturally driven gameplay.
+
+With neutral input for the bounded run, the original coordinator produced:
+
+| Coordinator tick | Carrier | Counter `+0x41458` | Score | Health / active | Remaining time | Observation |
+| ---: | ---: | ---: | ---: | --- | ---: | --- |
+| 500 | 0 | 239 | 14 | 60 / 1 | 7,058 | Original pickup completed; shim then prepared score 14. |
+| 739 | 0 | 0 | 14 | 60 / 1 | 6,819 | Counter reached zero; no point yet. |
+| 740 | 0 | 240 | 15 | 60 / 1 | 6,818 | Original periodic path awarded one point and reset the counter. |
+| 800 | 0 | 180 | 15 | 60 / 1 | 6,758 | Carrier remained active; no finish transition. |
+
+This verifies one original periodic award while the score baseline is 14. It
+does not verify an uninterrupted natural fourteenth periodic award after
+thirteen naturally earned periodic points, nor a score-limit finish guard.
+The five target-guided natural runs still establish at most thirteen periodic
+awards; see [natural Keep evidence](MCR-12-FUN-NATURAL-KEEP.md).
+
+## Native comparison
+
+`tests/fun_flag_world_test.cpp` starts from the sampled natural world-41 Keep
+pickup, holds the carrier pose, and checks fourteen periodic intervals. The
+native sequence reaches score 15 at relative update 3,374; its fourteenth
+interval is bounded by this original prepared-score sample. This exercises the
+native scoring rule beyond the previous thirteen-interval regression, but does
+not replay the original vehicle trajectory or earn the prepared original
+baseline through earlier periods.
+
+The original instruction paths are documented in
+`analysis/evidence/FUN-MODE-RULE-STATIC.md` against the executable hash above.
+No new REA/Ghidra session was needed for this run; the runtime probe uses those
+existing offsets and labels the score preparation explicitly.
+
+## Provenance, reproducibility and limits
+
+The retained, Git-ignored probe and traces are under
+`analysis/raw/qa-harness/fun-keep-late-score-20261204/`:
+
+- `qa-io/fun_lifecycle.bin`: 801 rows / 60,876 bytes, SHA-256
+  `13474975ef1b95f30c4a55098ad5238d4aa06e72d577c93bbd0bff7d9fc3b970`.
+- `qa-io/fun_state.bin`: 801 rows / 73,692 bytes, SHA-256
+  `53e958f8cb549ae8d080e23dcfa157ca17e773c21322a22424f72e835d047118`.
+- `interactive-config.txt`: SHA-256
+  `dd9922c044f10d6fb1a6892194f8e2a13c974b59b1909df87821143d449fbe3a`.
+- Synthetic profile fixture: SHA-256
+  `17f794f9752f355c955e28941685acc766ac6734e66a40936f684e8d4e5cd82c`.
+- Installed profile before and after: SHA-256
+  `f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`.
+- The isolated Xvfb smoke passed, the entrypoint exited 0, and the mounted
+  executable/DAT hashes matched before and after. No host display was used.
+
+Reproduce with canonical local assets:
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/raw/qa-harness/fun-keep-late-score-20261204/probe_keep_late_score.py
+cmake --build --preset dev --target mcr_fun_flag_world_tests
+./build/dev/mcr_fun_flag_world_tests
+```
+
+The run verifies one mode, track, participant and prepared score. Other tracks,
+natural score growth beyond thirteen periodic awards, score-limit behavior,
+other carrier-loss causes and full movement parity remain open.

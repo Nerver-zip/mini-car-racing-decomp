@@ -329,6 +329,14 @@ The native test replays the tick-828 reject/tick-829 pickup boundary through
 fixed captured carrier pose to check the zero-counter sample and point at
 relative updates 240/241. Vehicle motion between samples is not replayed.
 
+A separate world-41 run observed the next periodic event from a prepared
+score-14 baseline: after the original pickup state was verified as carrier 0,
+score 1 and counter 239, the QA shim changed only the score. The original
+counter reached zero at tick 739 and the coordinator awarded score 15/reset
+240 at tick 740. This does not establish an uninterrupted natural award after
+the thirteen naturally observed periodic points; see
+`MCR-12-FUN-KEEP-LATE-SCORE.md`.
+
 ## Original CTF state snapshot, world 41 (2026-12-03)
 
 Bounded isolated Wine run `20261203T130340Z-1402390` used the canonical

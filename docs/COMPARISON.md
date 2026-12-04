@@ -754,9 +754,17 @@ The static dispatch and resource mapping are documented in
   1142, 1383, 1624 and 1865. The fifth picked up at tick 1,002 and reached
   score 14 after thirteen periodic awards, the last at tick 4,134. Each
   zero-counter sample preceded its award, and each award reset the counter to
-  240. The profile was restored after all runs. Awards beyond the thirteenth,
-  finish guards and other worlds remain open. See the
+  240. The profile was restored after all runs. The natural runs observe at
+  most thirteen periodic awards. See the
   [Keep trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
+- **OBSERVED, prepared original Keep score baseline:** isolated world-41 run
+  `20261204T080038Z-2974278` performed an original Keep pickup, then the QA
+  shim changed only player 0 score from 1 to a prepared baseline of 14 after
+  confirming carrier 0/counter 239. With no score limit, the original still
+  reached counter 0 at tick 739 and awarded score 15/reset 240 at tick 740.
+  This is one periodic award from a prepared baseline, not a naturally earned
+  fourteenth periodic point. See the
+  [late-score trace](../analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md).
 - **OBSERVED, natural Keep carrier loss and respawn:** the fifth target-guided
   run continued after score 14 without state injection. Health crossed below
   zero at tick 4,367; the active byte cleared and request byte `+0x3b708` was
@@ -786,11 +794,13 @@ The static dispatch and resource mapping are documented in
   replay or RNG comparison.
 - **MATCH, native sampled Keep boundary and repeated cadence:** the flag-world
   test reproduces the tick-828 rejection and tick-829 natural pickup sample,
-  then checks thirteen zero-counter boundaries and their corresponding points
-  through relative update 3,133, reaching score 14. It holds the carrier pose
-  while advancing the session, so omitted vehicle motion is not represented as
-  a full replay. A separate lifecycle test checks the 120-update native
-  respawn timer and active/full-health reset.
+  then checks fourteen zero-counter boundaries and their corresponding points
+  through relative update 3,374, reaching score 15. The first thirteen
+  intervals match the natural trace; the last is bounded by the prepared
+  score-14 original sample. It holds the carrier pose while advancing the
+  session, so omitted vehicle motion is not represented as a full replay. A
+  separate lifecycle test checks the 120-update native respawn timer and
+  active/full-health reset.
 - **MATCH, native timer sequence:** the one-based `FunModeSession` test maps
   original tick 359 to update 360 (green and first decrement), tick 7559 to
   update 7560 (remaining `-1` and a 600-update result runout), and tick 7560 to
@@ -814,8 +824,8 @@ The static dispatch and resource mapping are documented in
   note for injected state, comparisons and remaining unknowns.
 - **NOT_COMPARED, remaining original rules:** multi-participant timer ties and
   ranking, the exact update that takes the finish timer from 1 to 0, the timed
-  `Ok`/overall-rating/selector route, Keep periodic awards beyond the thirteenth
-  observed award, other causes and worlds for carrier destruction/respawn, CTF
+  `Ok`/overall-rating/selector route, an uninterrupted natural Keep periodic
+  award beyond the thirteenth, other causes and worlds for carrier destruction/respawn, CTF
   pickup/capture guards on other worlds, most weapons, and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
@@ -828,8 +838,9 @@ The static dispatch and resource mapping are documented in
   deterministic rule tests; normal solo play cannot earn a combat score.
 
 The single-participant timer, world-41 CTF cycle, thirteen natural Keep
-periodic intervals and one natural plus one prepared Keep loss sequence above
-are bounded to their observed cases; do not generalize them to ties, other
-damage causes, later Keep cycles, other worlds, or unobserved exit paths.
+periodic intervals, one later award from a prepared score-14 baseline, and one
+natural plus one prepared Keep loss sequence above are bounded to their
+observed cases; do not generalize them to ties, other damage causes, later
+natural Keep cycles, other worlds, or unobserved exit paths.
 Further work must compare combat, multi-participant results, pause, quit and
 frontend cleanup.

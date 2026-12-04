@@ -299,6 +299,17 @@ state-prepared: the discontinuous movement can itself trigger swept collision
 or crossing logic, and a post-update snapshot cannot isolate intermediate
 events. Do not treat it as naturally driven gameplay.
 
+`FUN_PREPARE_KEEP_SCORE=<n>` is a separate research-only Keep probe. After an
+original update has assigned carrier 0, awarded its pickup point and set the
+carrier counter to 239, the shim replaces only that player's score with `n`
+(`2 <= n < 100000`) and records the action in `shim.log`. It leaves the carrier,
+counter and subsequent periodic scoring to the original coordinator. This
+prepares a score baseline; the prepared points were not earned in the run. If
+the original pickup does not produce the expected carrier, score and counter,
+the preparation does not occur. Use `FUN_TRACE=1` and `FUN_LIFECYCLE_TRACE=1`
+to establish the pickup, injected baseline and later score transition. Do not
+describe a prepared high-score award as a natural long-duration Keep run.
+
 `FUN_PREPARE_KEEP_CARRIER_DESTRUCTION=1` is a research-only Keep probe. With
 `FUN_TRACE=1`, it waits until variant 2 has carrier 0 and player 0 score at
 least 2, then writes health `-1` once immediately before the original update.

@@ -816,11 +816,12 @@
   },
   "fn_004201b0": {
    "fidelity": "verified_bounded",
-   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are also observed. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score. The natural trace observes active/full-health reset after 120 updates; other damage causes, respawn positions and the broader driver coordinator remain unverified.",
+   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md"
    ]

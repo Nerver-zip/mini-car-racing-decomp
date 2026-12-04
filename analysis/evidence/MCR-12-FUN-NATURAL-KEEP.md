@@ -1,6 +1,6 @@
 ---
 title: "MCR-12 natural Keep pickup, scoring, carrier loss and respawn"
-summary: "Five instrumented, target-guided one-player world-41 Keep runs record pickup, up to thirteen periodic awards, and a natural carrier loss and respawn; native sample tests repeat thirteen cycles."
+summary: "Five instrumented, target-guided one-player world-41 Keep runs record pickup, up to thirteen natural periodic awards, and a natural carrier loss and respawn; a separate prepared-score trace observes one later periodic award."
 category: evidence
 status: current
 tags:
@@ -207,7 +207,10 @@ event-3 score increment is at `0x40ec80..0x40ec89`. All five natural traces
 match the predicted pickup and periodic counter behavior; the fifth observes
 thirteen periodic awards and the carrier-loss request/clear sequence. Static
 instructions show a pathway; the traces supply runtime evidence for these
-bounded one-player cases.
+bounded one-player cases. A separate prepared-score run observes the periodic
+path award one point from a score-14 baseline; see
+[late-score evidence](MCR-12-FUN-KEEP-LATE-SCORE.md). This is not a naturally
+earned fourteenth periodic award.
 
 ## Native comparison
 
@@ -215,16 +218,18 @@ bounded one-player cases.
 contact boundary through `FunFlagWorld` and `original_object_contact()`, using
 the captured initial objective and vehicle geometry. Native contact rejects
 tick 828 and acquires at tick 829, producing score 1 and carrier 0. The test
-then holds that sampled carrier pose and advances the session through thirteen
+then holds that sampled carrier pose and advances the session through fourteen
 periodic cycles, checking every zero-counter sample and subsequent point. It
-reaches score 14 at relative update 3,133, matching the fifth natural run's
-thirteen periodic awards. Setting the carrier inactive then clears ownership,
-places an objective, and preserves score 14. This sampled regression does not
-replay intervening vehicle movement or the original 120-update respawn trace.
+reaches score 15 at relative update 3,374; the final interval is bounded by the
+separate original prepared-score sample. Setting the carrier inactive then
+clears ownership, places an objective, and preserves score 15. This sampled
+regression does not replay intervening vehicle movement or the original
+120-update respawn trace.
 
 The native update count starts at pickup and is therefore a relative counter,
 not the race's absolute tick. The test does not compare RNG, candidate-list
-construction, awards after the thirteenth periodic point, or finish guards.
+construction, an uninterrupted natural award after the thirteenth periodic
+point, or finish guards.
 The [carrier-loss evidence](MCR-12-FUN-KEEP-CARRIER-LOSS.md) contains both the
 prepared probe and the natural destruction/replacement/respawn trace.
 
@@ -232,9 +237,11 @@ prepared probe and the natural destruction/replacement/respawn trace.
 
 - All five runs are target-guided one-player sessions on world 41; no other
   world or uncontrolled route is covered.
-- Periodic points beyond the thirteenth observed award, other natural loss
-  causes, finish guards, pause, and score-limit completion still need original
-  traces. The natural death route uses wall-targeted input and is not unaided.
+- An uninterrupted natural periodic award after the thirteenth, other natural
+  loss causes, finish guards, pause, and score-limit completion still need
+  original traces. The natural death route uses wall-targeted input and is not
+  unaided. The prepared score-14 award is bounded by
+  [its separate evidence note](MCR-12-FUN-KEEP-LATE-SCORE.md).
 - Initial placement across launches and tracks still needs a controlled seed
   and shared-RNG comparison.
 - The native test replays sampled contact and score timing, not a full

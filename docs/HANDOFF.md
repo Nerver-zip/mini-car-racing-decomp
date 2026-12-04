@@ -42,17 +42,21 @@ Keep the PR in Draft and do not merge.
   replacement logic. One isolated target-guided original world-41 CTF run
   naturally picked up the flag at tick 615, scored on a capture at tick 922,
   and relocated it. Five target-guided Keep runs picked up naturally; the
-  fifth recorded thirteen periodic awards through tick 4,134 after pickup at
-  tick 1,002. A natural boundary-targeted loss then cleared the carrier and
-  replaced the objective on the next update; the car became active with health
-  60 exactly 120 updates after its first inactive sample. The native flag test
-  repeats thirteen sampled scoring intervals and checks score preservation on
-  carrier loss; a canonical-asset replay matches one natural loss replacement
-  from the recorded RNG pre-state and car pose. The vehicle lifecycle test
-  checks the 120-update respawn. These tests do not replay a full driving
-  trajectory; the natural run did not trace the placement call site. Awards
-  beyond the thirteenth, damage-caller details, other causes/worlds and broader
-  shared-RNG parity remain unverified.
+  fifth recorded thirteen natural periodic awards through tick 4,134 after
+  pickup at tick 1,002. A separate bounded original run prepared score 14 after
+  an original pickup and observed the next periodic award at tick 740 (counter
+  0 at 739, then score 15/counter 240); this is a prepared score baseline, not
+  a naturally earned fourteenth award. A natural boundary-targeted loss then
+  cleared the carrier and replaced the objective on the next update; the car
+  became active with health 60 exactly 120 updates after its first inactive
+  sample. The native flag test now repeats fourteen sampled scoring intervals
+  and checks score preservation on carrier loss; a canonical-asset replay
+  matches one natural loss replacement from the recorded RNG pre-state and car
+  pose. The vehicle lifecycle test checks the 120-update respawn. These tests
+  do not replay a full driving trajectory; the natural run did not trace the
+  placement call site. An uninterrupted natural award beyond the thirteenth,
+  damage-caller details, other causes/worlds and broader shared-RNG parity
+  remain unverified.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
@@ -129,8 +133,9 @@ consumed slot; a prepared two-pilot hit establishes one credited Deathmatch
 event. Natural CTF and Keep runs used target-guided controllers and do not
 prove full vehicle parity, general objective placement or all-world behavior.
 
-Open comparisons include Keep periodic awards beyond the thirteenth observed
-point, other carrier-loss causes and respawn positions, expanded objective
+Open comparisons include uninterrupted natural Keep awards beyond the
+thirteenth observed point (one additional award from a prepared score-14
+baseline is recorded), other carrier-loss causes and respawn positions, expanded objective
 placement and RNG behavior on other tracks/modes and later placements (the
 world-42 startup stream is matched through its first flag draw), broader Deathmatch
 attribution guards, multi-participant timer ties and ranking, the timed `Ok`

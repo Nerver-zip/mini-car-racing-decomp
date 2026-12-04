@@ -616,6 +616,12 @@ future priorities, not blockers. See
       and thirteen periodic awards in one run; native samples check contact and
       repeat the thirteen-interval cadence. This is not a full trajectory replay. See
       [Keep evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
+- [x] Observe one later original Keep periodic award from a prepared score-14
+      baseline after the original pickup. The counter reaches zero at tick 739;
+      the original awards score 15 at tick 740. Extend the native regression
+      through fourteen intervals. This does not establish an uninterrupted
+      natural fourteenth periodic award. See
+      [late-score evidence](../analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md).
 - [x] Record both prepared and target-guided natural world-41 Keep carrier
       loss. In the natural run, health crosses below zero, the original clears
       the carrier and replaces the objective on the next update, then restores
@@ -625,20 +631,21 @@ future priorities, not blockers. See
       the captured pre-loss RNG state. The call site, other worlds and full
       trajectory parity remain open. See
       [carrier-loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
-- [ ] Compare Keep awards beyond the thirteenth observed periodic point, other
-      carrier-loss causes and worlds, and score-limit finish guards against
-      original traces.
+- [ ] Observe an uninterrupted natural Keep award beyond the thirteenth
+      periodic point; compare other carrier-loss causes and worlds, and
+      score-limit finish guards against original traces.
 - [ ] Verify multi-participant timer ties, the final runout-to-zero update,
       pause/resume, and flag placement across representative worlds.
 
 **Exit boundary:** all native launch and interaction paths are testable. The
 one-player CTF minute timer, Results panel, one target-guided natural CTF
-objective cycle, thirteen natural Keep periodic awards, and both prepared and
-natural Keep carrier-loss/replacement sequences now have original-runtime
-evidence. One natural run also observes a 120-update respawn. Later Keep
-cycles, other destruction causes and worlds, objective parity, ties and the
-remaining result/exit paths are still open, so Fun rule reconstruction remains
-explicitly partial.
+objective cycle, thirteen natural Keep periodic awards, one later periodic
+award from a prepared score-14 baseline, and both prepared and natural Keep
+carrier-loss/replacement sequences now have original-runtime evidence. One
+natural run also observes a 120-update respawn. An uninterrupted natural award
+after the thirteenth, other destruction causes and worlds, objective parity,
+ties and the remaining result/exit paths are still open, so Fun rule
+reconstruction remains explicitly partial.
 
 ## M2 — Native vertical slice (weeks)
 
