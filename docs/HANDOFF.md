@@ -61,7 +61,7 @@ Keep the PR in Draft and do not merge.
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
 - The native projectile world enables weapon IDs 0 (machine gun), 2 (Plasma),
-  3 (Missile) and 4 (Laser). Original Laser and machine-gun shots have bounded
+  3 (Missile), 4 (Laser) and 8 (Disruptor). Original Laser and machine-gun shots have bounded
   firing/trajectory captures. ID-2's captured definition selects one shot,
   30 damage, 4.5 speed, a 480-tick initial lifetime and boundary reflection;
   a synthetic-edge unit test and native garage smoke exercise that path. ID 3
@@ -81,10 +81,14 @@ Keep the PR in Draft and do not merge.
   world-41 replay matches edge tick and XY, but native Z is `0.04`, so 3D
   parity is still open. Face identity, vehicle impact and damage remain
   unknown. A frontend fixture also buys ID 3 on world 41 and verifies one
-  consumed round and one integrated native projectile. Plasma still has no
-  original firing or bounce capture. See
-  `analysis/evidence/FUN-PLASMA-EDGE.md` and
-  `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
+  consumed round and one integrated native projectile. The captured ID-8 row
+  and pinned x86 support a bounded Disruptor path: two accelerated shots,
+  participant hit-mask tracking and persistence after a vehicle hit. Native
+  explicit-target tests and a garage-fire smoke cover that path; original ID-8
+  firing, trajectory and impact remain unobserved. Plasma still has no original
+  firing or bounce capture. See `analysis/evidence/FUN-PLASMA-EDGE.md`,
+  `analysis/evidence/FUN-MISSILE-ACCELERATION.md` and
+  `analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md`.
 - A bounded headless menu run (`20261204T094852Z-3104719`) yielded black
   captures before reaching a Fun session. Wine logged Direct3D initialization,
   then the 25-second timeout and X11 cleanup reported `BadPixmap`. This does
@@ -139,9 +143,10 @@ acceleration path; its first seven world-41 original trajectory samples now
 match, and one tick-570 expiry inside the original edge handler is observed.
 The post-call XYZ is captured; native replay matches its edge tick and XY, but
 not Z. Exact face identity, vehicle impact, damage attribution and other tracks
-remain open.
-Existing Laser and machine-gun experiments are bounded;
-remaining weapon IDs are open. Ammo Up/reload is also required.
+remain open. ID 8 Disruptor has a bounded static/native implementation of its
+captured definition and pass-through hit behavior, without an original shot or
+impact comparison. Existing Laser and machine-gun experiments are bounded;
+other weapon IDs and Ammo Up/reload remain open.
 
 An isolated original world-41 run bought and fired a level-one Laser, then
 used a prepared definition-10 contact to restore its consumed count from 0 to
@@ -186,6 +191,12 @@ original Missile pickup path remains unobserved.
   to capacity and records sound event 419. This extends native purchase/fire/
   refill integration; it does not establish natural collection or original
   Missile pickup parity.
+- The targeted native Disruptor fixture buys display cell 4 (ID 8) through the
+  Capture garage, then verifies that one consumed round creates two projectiles.
+  `fun_mode_session` checks ID-8 acceleration, two explicit prepared target
+  hits across updates, persistence after impact and the participant hit mask.
+  This is static/native coverage; no original ID-8 firing or impact comparison
+  exists.
 - The repository skips remote CI for Draft PRs. Local builds, tests and
   isolated comparisons are the validation source.
 
@@ -209,6 +220,7 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --ammo-pickup-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --plasma-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --track-count 1
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --disruptor-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --ammo-pickup-fixture --track-count 1
 ```
 
@@ -241,8 +253,9 @@ Missile launch and the first seven world-41 trajectory samples now have a
 bounded original/native comparison, and the original tick-570 expiry is traced
 to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
 as the edge contact, and native replay matches tick and XY but not Z. Face
-identity, vehicle impact/damage and Ammo Up behavior remain open. The remaining weapon IDs have no native
-combat path.
+identity, vehicle impact/damage and Ammo Up behavior remain open. Native combat
+paths are absent for IDs 1, 5, 6 and 7. ID 8 has a static/native pass-through
+path but still needs original firing and impact comparisons.
 
 ## Storage and preservation
 

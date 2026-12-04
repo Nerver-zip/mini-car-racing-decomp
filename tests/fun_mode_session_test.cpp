@@ -91,6 +91,82 @@ int main() {
           std::abs(missile_direction_shot[0].direction.x - missile_muzzle.direction.x) < 0.000001F &&
           std::abs(missile_direction_shot[0].direction.y - missile_muzzle.direction.y) < 0.000001F,
           "Missile uses the zero-spread straight launch branch");
+    const auto* disruptor_definition = fun_front_weapon_definition(8);
+    check(disruptor_definition && disruptor_definition->maximum_speed == 7.5F &&
+          disruptor_definition->acceleration == 10.0F &&
+          disruptor_definition->projectile_count == 2U &&
+          disruptor_definition->damage == 20 && disruptor_definition->spread == 0.06F &&
+          !disruptor_definition->removes_after_vehicle_hit,
+          "Disruptor definition preserves the captured ID-8 row and pass-through flag");
+    if (disruptor_definition) {
+        const auto world = CourseCollisionWorld::flat_plane(20.0F);
+        FunFrontProjectileWorld disruptor(world);
+        disruptor.reset({8, -1, -1});
+        OriginalVehicleState owner{};
+        owner.pos_y = -4.0;
+        owner.yaw = 1.5707963267948966;
+        owner.forward_x = std::cos(owner.yaw);
+        owner.forward_y = std::sin(owner.yaw);
+        owner.current_health = owner.max_health = 60;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.005F;
+        params.aspect_scale = 1.0F;
+        FunRefillState owner_equipment{};
+        owner_equipment.front[0] = {1U, 1U, 1U};
+        disruptor.update(owner, params, 0.0892138705F, owner_equipment,
+                         {true, false, false}, {true, false, false});
+        check(owner_equipment.front[0].remaining == 0U && disruptor.shots().size() == 2U &&
+              std::abs(disruptor.shots()[0].motion.speed - 1.0833333F) < 0.00001F &&
+              disruptor.shots()[0].lifetime == 32766,
+              "Disruptor fires two accelerated projectiles and consumes one round");
+
+        OriginalVehicleState first_target = owner;
+        first_target.current_health = first_target.max_health = 60;
+        OriginalVehicleState second_target = first_target;
+        FunRefillState first_equipment{}, second_equipment{};
+        const auto prepare_target_on_first_shot = [&](OriginalVehicleState& target) {
+            auto next = disruptor.shots()[0].motion;
+            next.speed += disruptor.shots()[0].acceleration / fun_projectile_manager_rate;
+            if (disruptor.shots()[0].maximum_speed < next.speed)
+                next.speed = disruptor.shots()[0].maximum_speed;
+            advance_fun_projectile(next);
+            const auto& previous = disruptor.shots()[0].motion.position;
+            target.pos_x = (previous.x + next.position.x) * 0.5;
+            target.pos_y = (previous.y + next.position.y) * 0.5;
+            target.pos_z = 0.0;
+        };
+        prepare_target_on_first_shot(first_target);
+        std::array first_targets{FunFrontProjectileWorld::Target{
+            &first_target, &params, &first_equipment, 1U}};
+        disruptor.update(owner, params, 0.0892138705F, owner_equipment,
+                         {false, false, false}, {false, false, false}, first_targets);
+        check(first_target.current_health == 40 && disruptor.hits().size() == 1U &&
+              disruptor.hits()[0].victim == 1U && disruptor.shots().size() == 2U &&
+              (disruptor.shots()[0].hit_participant_mask & 0x02U) != 0U &&
+              !disruptor.shots()[0].removes_after_vehicle_hit,
+              "Disruptor damages a participant and survives the vehicle hit");
+
+        prepare_target_on_first_shot(first_target);
+        first_targets[0].car = &first_target;
+        disruptor.update(owner, params, 0.0892138705F, owner_equipment,
+                         {false, false, false}, {false, false, false}, first_targets);
+        check(first_target.current_health == 40 && disruptor.hits().empty() &&
+              disruptor.shots().size() == 2U,
+              "Disruptor hit mask prevents repeat damage to the same participant");
+
+        prepare_target_on_first_shot(first_target);
+        prepare_target_on_first_shot(second_target);
+        std::array next_targets{
+            FunFrontProjectileWorld::Target{&second_target, &params, &second_equipment, 2U},
+            FunFrontProjectileWorld::Target{&first_target, &params, &first_equipment, 1U}};
+        disruptor.update(owner, params, 0.0892138705F, owner_equipment,
+                         {false, false, false}, {false, false, false}, next_targets);
+        check(first_target.current_health == 40 && second_target.current_health == 40 &&
+              disruptor.hits().size() == 1U && disruptor.hits()[0].victim == 2U &&
+              (disruptor.shots()[0].hit_participant_mask & 0x06U) == 0x06U &&
+              disruptor.shots().size() == 2U,
+              "Disruptor passes its prior target and records the next participant hit");
+    }
     OriginalVehicleState protected_car{};
     protected_car.current_health = 60;
     FunRefillState armor{};

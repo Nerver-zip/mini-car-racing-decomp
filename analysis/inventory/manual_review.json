@@ -1111,7 +1111,7 @@
   },
   "fn_004117c0": {
    "binary_understanding": "analyzed",
-   "rationale": "The projectile-manager call sequence, target intersection, damage and hit-mask behavior are documented from pinned instructions and bounded captures; ID-3 manager behavior remains native-only."
+   "rationale": "The projectile-manager call sequence, target intersection, damage, per-participant hit-mask and row +0x07 removal behavior are documented from pinned x86 instructions. ID-3 has bounded runtime samples; ID-8 persistence is static/native-only without an original shot or impact."
   },
   "fn_00412190": {
    "binary_understanding": "analyzed",

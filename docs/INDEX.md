@@ -131,6 +131,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FUN-MODE-RULE-STATIC.md](../analysis/evidence/FUN-MODE-RULE-STATIC.md) | Fun mode scoring, flag interactions and rule evidence. |
 | [analysis/evidence/FUN-PLASMA-EDGE.md](../analysis/evidence/FUN-PLASMA-EDGE.md) | Captured ID-2 Plasma definition and x86 edge-reflection branch; native-only projectile regression and original-runtime gap. |
 | [analysis/evidence/FUN-MISSILE-ACCELERATION.md](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) | ID-3 Missile launch scalar, zero-spread definition, acceleration and native-only boundary. |
+| [analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md) | Captured ID-8 definition and pinned x86 per-participant hit mask/persistent-projectile branch; native-only implementation and open original-runtime comparison. |
 | [analysis/evidence/FRONTEND-LOCAL-PLAYERS.md](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Local players 1 to 4: combos, refusals, stored slots, emblem collision, turns and the course selector after the last Start. |
 | [analysis/evidence/FRONTEND-GARAGE-ROUTES.md](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Garage items, prices, slots and sale rules for all eight cars, selector previews, game-menu routes and exit-box outcomes. |
 | [analysis/evidence/FRONTEND-ANIMATION.md](../analysis/evidence/FRONTEND-ANIMATION.md) | Garage item and pointer animation rules, Options panel slide-in frames and sequence comparisons. |

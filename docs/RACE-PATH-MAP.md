@@ -180,11 +180,14 @@ response. `0x40c9f0` is the swept checkpoint segment test; kind 2 sets `+0xad1`
 and advances laps, kind 1 advances `+0xad4` in order.
 
 The native Fun path now has a bounded projectile world for IDs 0 (machine gun),
-2 (Plasma) and 4 (Laser). The Plasma edge branch is backed by the ID-2
-definition row and x86 path, with a native synthetic-edge regression; an
-original Plasma bounce capture remains open. The other weapon definitions,
-their effects and broader combat scoring are not covered by this path. See
-[Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md).
+2 (Plasma), 3 (Missile), 4 (Laser) and 8 (Disruptor). The Plasma edge branch is
+backed by the ID-2 definition row and x86 path, with a native synthetic-edge
+regression; an original Plasma bounce capture remains open. The ID-8 path uses
+the captured accelerating, two-projectile row and pinned participant-hit-mask
+and impact-lifetime branches; its original firing and impact remain unobserved.
+Other weapon definitions, their effects and broader combat scoring are not
+covered by this path. See [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md)
+and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).
 
 Native `step_original_vehicle` and `CourseCollisionWorld` reproduce the
 movement, steering, ground sampling, barrier response, skid/dust emission and

@@ -433,6 +433,14 @@ also rejected one redundant intro click before later route inputs completed.
 This is bounded evidence, not full missile parity. See
 `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
 
+`--disruptor-fixture --mode capture --track-count 1` buys display cell 4
+(weapon ID 8) and verifies that firing consumes one round and creates two
+projectiles in the native manager. The portable `fun_mode_session` regression
+also uses explicit prepared targets to check ID-8 damage, persistence after a
+hit, and its participant hit mask. These are native-only checks; no original
+ID-8 shot or multi-participant impact has been captured. See
+`analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md`.
+
 Combine `--missile-fixture --ammo-pickup-fixture` to buy and fire ID 3, then
 exercise the definition-10 Ammo Up contact. The smoke checks one consumed
 round, prepared contact with an empty one-round slot, restoration to capacity,

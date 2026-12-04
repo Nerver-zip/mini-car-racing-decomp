@@ -830,9 +830,12 @@ The static dispatch and resource mapping are documented in
   participant fixture compares that observed event, but ordinary native play
   has no opponent. The native Plasma path also has a garage-fire smoke and a
   synthetic-edge reflection regression, but no original Plasma runtime
-  comparison. ID 3's first seven world-41 trajectory samples match the
-  original; edge tick and XY match, while contact Z, face identity, impact,
-  damage and Ammo Up behavior remain open.
+  comparison. ID 8 now follows its captured two-shot, accelerating definition
+  and static persistent-hit branch in native code; explicit-target tests are
+  native-only and no original ID-8 shot or impact is captured. ID 3's first
+  seven world-41 trajectory samples match the original; edge tick and XY
+  match, while contact Z, face identity, impact, damage and Ammo Up behavior
+  remain open.
   Prepared score-limit runs recorded the
   600-update finish interval. Solo Capture and Keep original results and overall ratings were
   observed, followed by return to the Fun course selector; native fixtures
@@ -843,8 +846,8 @@ The static dispatch and resource mapping are documented in
   `Ok`/overall-rating/selector route, an uninterrupted natural Keep periodic
   award beyond the thirteenth, other causes and worlds for carrier destruction/respawn, CTF
   pickup/capture guards on other worlds, every weapon's original damage and
-  attribution path (including missile impact/damage and Plasma
-  firing/reflection), the ID-3 contact position/impact/damage and broader
+  attribution path (including missile impact/damage, Plasma firing/reflection
+  and ID-8 firing/impact), the ID-3 contact position/impact/damage and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
@@ -854,9 +857,10 @@ The static dispatch and resource mapping are documented in
   combat are included. Laser and machine-gun firing, local self-hit damage and
   ammunition refill have partial implementations; ID 3 has a bounded
   original/native comparison through its first seven world-41 projectile
-  samples, with exact edge contact, impact and damage still open. Other
-  weapons and ordinary attributed combat remain unavailable. Both use an
-  approximate visual marker. Deathmatch rule events are covered by the
+  samples, with exact edge contact, impact and damage still open. ID 8 has a
+  static/native pass-through path but no original runtime comparison. Other
+  weapons and ordinary attributed combat remain unavailable. Projectiles use
+  an approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.
 
 The single-participant timer, world-41 CTF cycle, thirteen natural Keep

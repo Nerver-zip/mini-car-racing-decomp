@@ -648,6 +648,13 @@ future priorities, not blockers. See
       segment-edge intersection, and native replay matches the tick and XY.
       Native Z remains `0.04` versus original `0.03`; the exact face/edge is
       not logged. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
+- [x] Implement the bounded ID-8 Disruptor projectile row and static persistent
+      hit behavior. Pinned x86 records each participant bit and expires a shot
+      on vehicle impact only when definition byte `+0x07` is nonzero; captured
+      ID 8 has that byte clear. Native tests cover two-shot firing, persistence
+      and suppression of repeated hits. Original ID-8 firing, trajectory and
+      impact remain unobserved. See
+      [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).
 - [ ] Resolve ID-3 contact Z and edge identity, then compare vehicle impact,
       damage attribution and Ammo Up pickup behavior against the original.
 - [ ] Observe an uninterrupted natural Keep award beyond the thirteenth

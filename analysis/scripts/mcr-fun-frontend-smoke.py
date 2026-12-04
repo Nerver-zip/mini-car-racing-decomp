@@ -39,7 +39,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              objective_fixture=False, capture_output=None, track_count=11,
              weapon_fixture=False, laser_physical=False, armor_fixture=False,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
-             ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False):
+             ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
+             disruptor_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -107,10 +108,15 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
             if armor_fixture:
                 for _ in range(4):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
+            if disruptor_fixture:
+                # Model 2 is the first captured car row that can mount ID 8.
+                for _ in range(2):
+                    checkpoint("click", "vehicle_selector", x=530, y=372)
             checkpoint("click", "championship_menu", x=439, y=432)
             if weapon_fixture:
                 checkpoint("click", "championship_garage", x=170, y=441)
-                weapon_x = (120 if machinegun_fixture else 274 if plasma_fixture else
+                weapon_x = (318 if disruptor_fixture else
+                            120 if machinegun_fixture else 274 if plasma_fixture else
                             197 if missile_fixture else 43)
                 checkpoint("click", "championship_garage", x=weapon_x, y=395)
                 if armor_fixture:
@@ -286,6 +292,8 @@ def main():
                         help="buy Plasma and exercise its native projectile path")
     parser.add_argument("--missile-fixture", action="store_true",
                         help="buy and fire ID-3; combine with --ammo-pickup-fixture to test reload")
+    parser.add_argument("--disruptor-fixture", action="store_true",
+                        help="buy and fire ID-8 through the native projectile manager")
     parser.add_argument("--armor-fixture", action="store_true",
                         help="buy Active armor and Laser on a compatible model")
     parser.add_argument("--laser-physical", action="store_true",
@@ -331,6 +339,13 @@ def main():
             args.armor_fixture or args.repair_fixture or
             args.plasma_fixture or args.objective_fixture or args.finish_fixture):
         raise RuntimeError("--missile-fixture requires --mode capture --track-count 1; only Ammo Up may be combined")
+    if args.disruptor_fixture and (
+            args.mode != "capture" or args.track_count != 1 or
+            args.laser_fixture or args.laser_physical or args.machinegun_fixture or
+            args.armor_fixture or args.ammo_pickup_fixture or args.repair_fixture or
+            args.plasma_fixture or args.missile_fixture or args.objective_fixture or
+            args.finish_fixture):
+        raise RuntimeError("--disruptor-fixture requires --mode capture --track-count 1 and no other fixture")
     if args.repair_fixture and (args.mode not in ("deathmatch", "capture") or args.track_count != 1):
         raise RuntimeError("--repair-fixture requires deathmatch or capture and --track-count 1")
     if args.finish_fixture:
@@ -355,7 +370,7 @@ def main():
                      weapon_fixture=any((args.laser_fixture, args.laser_physical,
                                          args.armor_fixture, args.machinegun_fixture,
                                          args.ammo_pickup_fixture, args.plasma_fixture,
-                                         args.missile_fixture)),
+                                         args.missile_fixture, args.disruptor_fixture)),
                      laser_physical=args.laser_physical,
                      armor_fixture=args.armor_fixture,
                      machinegun_fixture=args.machinegun_fixture,
@@ -363,7 +378,8 @@ def main():
                      repair_fixture=args.repair_fixture,
                      ammo_pickup_fixture=args.ammo_pickup_fixture,
                      plasma_fixture=args.plasma_fixture,
-                     missile_fixture=args.missile_fixture)
+                     missile_fixture=args.missile_fixture,
+                     disruptor_fixture=args.disruptor_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

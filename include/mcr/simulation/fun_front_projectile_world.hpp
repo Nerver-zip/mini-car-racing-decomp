@@ -24,21 +24,26 @@ struct FunFrontWeaponDefinition {
     std::int32_t trigger_interval;
     std::int16_t lifetime;
     bool reflects_from_edges;
+    bool removes_after_vehicle_hit;
 };
 
 // The supported rows are taken from the initialized 56-byte original weapon
 // records. Other IDs remain disabled until their targeting and hit behavior is
 // reconstructed. Zero-cadence weapons use the edge-triggered path; ID 0's 0.2s
-// cadence is 24 updates at the captured 120 Hz manager rate. ID 3 is a
-// non-homing accelerating missile; FUN_0040aef0 supplies the horizontal
-// velocity magnitude to FUN_00411390, which adds one for its initial speed.
+// cadence is 24 updates at the captured 120 Hz manager rate. Accelerating rows
+// add one to the constructor's planar-speed input before their first update.
+// IDs 3 and 8 use the captured non-homing acceleration branch; ID 8's row also
+// leaves the projectile alive after a vehicle hit. Its hit-mask and persistence
+// path are pinned-x86-supported but have no original ID-8 runtime comparison;
+// see analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md.
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
-    static constexpr std::array<FunFrontWeaponDefinition, 4U> definitions{{
-        {0, 0.0F, 9.0F, 0.0F, 1U, 6, 24, 32767, false},
-        {2, 0.0F, 4.5F, 0.0F, 1U, 30, -1, 480, true},
-        {3, 0.0F, 7.5F, 10.0F, 1U, 40, -1, 32767, false},
-        {4, 0.06F, 6.0F, 0.0F, 2U, 20, -1, 32767, false},
+    static constexpr std::array<FunFrontWeaponDefinition, 5U> definitions{{
+        {0, 0.0F, 9.0F, 0.0F, 1U, 6, 24, 32767, false, true},
+        {2, 0.0F, 4.5F, 0.0F, 1U, 30, -1, 480, true, true},
+        {3, 0.0F, 7.5F, 10.0F, 1U, 40, -1, 32767, false, true},
+        {4, 0.06F, 6.0F, 0.0F, 2U, 20, -1, 32767, false, true},
+        {8, 0.06F, 7.5F, 10.0F, 2U, 20, -1, 32767, false, false},
     }};
     for (const auto& definition : definitions)
         if (definition.id == weapon_id) return &definition;
@@ -46,9 +51,10 @@ struct FunFrontWeaponDefinition {
 }
 
 // This bounded solo world handles the local owner and explicit test targets.
-// It implements Laser, machine-gun, Plasma boundary-bounce, and the static
-// ID-3 accelerating-missile path. Other weapon targeting, moving-target
-// parity, sound, and effects remain open.
+// It implements Laser, machine-gun, Plasma boundary-bounce, the static ID-3
+// missile path, and ID-8 Disruptor persistence across distinct vehicle hits.
+// Other weapon targeting, original ID-8 runtime parity, moving-target parity,
+// sound, and effects remain open.
 class FunFrontProjectileWorld {
 public:
     struct Target {
@@ -103,6 +109,7 @@ public:
                     shots_.push_back({motion, definition->lifetime,
                                       0, static_cast<float>(car.ground_z), 1U,
                                       definition->damage, definition->reflects_from_edges,
+                                      definition->removes_after_vehicle_hit, 0U,
                                       definition->maximum_speed, definition->acceleration});
                 }
             }
@@ -186,12 +193,19 @@ public:
                     return false;
                 }
                 if (!contact) return false;
+                const auto participant_bit = static_cast<std::uint8_t>(
+                    1U << target.participant);
+                if ((shot.hit_participant_mask & participant_bit) != 0U) return false;
                 const auto before = target.car->current_health;
                 const bool applied = apply_fun_projectile_damage(*target.car, *target.equipment, shot.damage);
+                shot.hit_participant_mask = static_cast<std::uint8_t>(
+                    shot.hit_participant_mask | participant_bit);
                 hits_.push_back({0U, target.participant, !applied,
                     applied && before >= 0 && target.car->current_health < 0});
-                // All currently supported rows remove the shot after a target hit.
-                shot.lifetime = -1;
+                // FUN_004117c0 records one hit per participant in the shot's
+                // mask. Definition byte +0x07 decides whether a vehicle hit
+                // also expires the projectile; ID 8 clears that flag.
+                if (shot.removes_after_vehicle_hit) shot.lifetime = -1;
                 return true;
             };
             if (!hit_target({&car, &params, &equipment, 0U})) {
@@ -219,6 +233,8 @@ public:
         std::uint8_t owner_immunity;
         std::int32_t damage;
         bool reflects_from_edges;
+        bool removes_after_vehicle_hit;
+        std::uint8_t hit_participant_mask;
         float maximum_speed;
         float acceleration;
     };

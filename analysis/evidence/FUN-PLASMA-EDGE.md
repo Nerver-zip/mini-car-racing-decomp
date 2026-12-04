@@ -116,6 +116,8 @@ Unverified: an original Plasma firing/reflection capture; impact position and
 floating-point residual over repeated bounces; actual vehicle hits, attribution
 and scoring; Plasma effects/sound/rendering; higher-level ammo behavior; and
 how the zero-cadence trigger behaves under all original input bindings. Homing
-weapons, the reflecting Quantumtorpedo variant and the persistent Disruptor
-remain unsupported. No claim of full weapon reconstruction or behavioral
-equivalence follows from this bounded implementation.
+weapons and the reflecting Quantumtorpedo variant remain unsupported. ID 8's
+captured row and persistent hit-mask branch now have a bounded native
+implementation; its original firing, impact, effects and damage comparison
+remain open. No claim of full weapon reconstruction or behavioral equivalence
+follows from these bounded implementations.
