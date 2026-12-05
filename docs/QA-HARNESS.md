@@ -380,6 +380,17 @@ then execute the scripted press. This is a prepared slot, not a garage purchase.
 `FUN_PREPARE_HOMING=1` prepares the same fields for ID 1. A one-player run
 can capture its no-target trajectory; it cannot verify acquisition or pursuit.
 
+`FUN_HOMING_TARGET_PROBE=1`, together with `FUN_PREPARE_HOMING=1`, enables
+a research-only call-site hook during ticks 504–510. It supplies three fixed
+active synthetic target records to the original homing step and immediately
+restores the actual participant array and count afterward. No real participant
+is added; this does not reproduce natural multiplayer behavior. The hook
+writes `fun_homing_target.bin`: seven 60-byte little-endian rows, each with
+the coordinator tick followed by seven float32 words before the original
+call and seven after it, in position XYZ, direction XYZ, speed order. See the
+[homing evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-1-homing-missile-static-target-selection-and-solo-launch)
+for the coordinates, trace hash, and validation limits.
+
 For ticks 559–561 the same hook also writes `fun_edge_motion.bin`: each
 60-byte row contains tick, projectile slot, candidate-face count, then six
 raw float32 words for position and direction before the edge call and six

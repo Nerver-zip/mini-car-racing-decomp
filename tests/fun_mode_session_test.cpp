@@ -486,6 +486,46 @@ int main() {
         }
     }
     {
+        // Original run 20261205T201519Z-530399 temporarily substitutes these
+        // participants only during FUN_00411b40; it is not a natural race.
+        FunFrontProjectileWorld guided_homing(missile_world);
+        guided_homing.reset({1, -1, -1});
+        auto owner = original_missile_car;
+        OriginalVehicleState far{}, near{}, behind{};
+        far.pos_x = 5.1; far.pos_y = -1.2;
+        near.pos_x = 5.8; near.pos_y = -1.8;
+        behind.pos_x = 5.48; behind.pos_y = -3.0;
+        FunRefillState ammo{}, target_ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        const std::array targets{
+            FunFrontProjectileWorld::Target{&far, &missile_params, &target_ammo, 1U},
+            FunFrontProjectileWorld::Target{&near, &missile_params, &target_ammo, 2U},
+            FunFrontProjectileWorld::Target{&behind, &missile_params, &target_ammo, 3U}};
+        // Each row is the original post-call x, y, direction x, direction y,
+        // and speed, captured at coordinator ticks 504 through 510.
+        constexpr std::array<std::array<float, 5U>, 7U> expected{{
+            {5.482691765F, -2.341353893F, 0.005235920F, 0.999986291F, 1.037500024F},
+            {5.482787132F, -2.332396030F, 0.010668078F, 0.999943078F, 1.075000048F},
+            {5.482938290F, -2.323126316F, 0.016296247F, 0.999867201F, 1.112500072F},
+            {5.483150482F, -2.313545227F, 0.022120200F, 0.999755323F, 1.150000095F},
+            {5.483428955F, -2.303653240F, 0.028139675F, 0.999603987F, 1.187500119F},
+            {5.483779430F, -2.293450832F, 0.034354366F, 0.999409735F, 1.225000143F},
+            {5.484208107F, -2.282938719F, 0.040763915F, 0.999168813F, 1.262500167F}}};
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            guided_homing.update(owner, missile_params, 0.0892138705F, ammo,
+                                 {true, false, false}, {i == 0U, false, false}, targets);
+            check(guided_homing.shots().size() == 1U, "synthetic-target homing launch count");
+            if (guided_homing.shots().size() != 1U) break;
+            const auto& motion = guided_homing.shots()[0].motion;
+            check(std::abs(motion.position.x - expected[i][0]) < 0.00001F &&
+                  std::abs(motion.position.y - expected[i][1]) < 0.00001F &&
+                  std::abs(motion.direction.x - expected[i][2]) < 0.000001F &&
+                  std::abs(motion.direction.y - expected[i][3]) < 0.000001F &&
+                  std::abs(motion.speed - expected[i][4]) < 0.00001F,
+                  "homing matches original synthetic-target ticks 504 through 510");
+        }
+    }
+    {
         FunFrontProjectileWorld original_swarmer_trace(missile_world);
         original_swarmer_trace.reset({5, -1, -1});
         auto owner = original_missile_car;

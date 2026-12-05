@@ -449,6 +449,7 @@ static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_swarmer = 0U;
 static uint32_t g_fun_prepare_quantum = 0U;
 static uint32_t g_fun_prepare_homing = 0U;
+static uint32_t g_fun_homing_target_probe = 0U;
 static uint32_t g_fun_prepare_limit_pickup = 0U;
 static uint32_t g_fun_prepare_time_expiry = 0U;
 static uint32_t g_fun_prepare_self_destruction = 0U;
@@ -765,6 +766,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_quantum = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_HOMING")) {
         g_fun_prepare_homing = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_HOMING_TARGET_PROBE")) {
+        g_fun_homing_target_probe = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REFILL")) {
         g_fun_prepare_refill = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PICKUP")) {
@@ -1379,6 +1382,51 @@ static int32_t __fastcall hook_audio_enqueue(void* queue, uint32_t unused_edx,
     return result;
 }
 
+typedef void (__thiscall *fn_homing_step_t)(void*, int32_t);
+
+// Research-only: substitute a private participant array during the original
+// guidance call, then restore the manager. No actual participant is added.
+static void __fastcall hook_homing_probe(void* manager, uint32_t unused, int32_t index) {
+    (void)unused;
+    uint8_t* mgr = (uint8_t*)manager;
+    const uint32_t tick = g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0U;
+    if (!g_fun_homing_target_probe || index != 0 || !g_race_coord ||
+        tick < 504U || tick > 510U || mgr[0x2f8U + 40U] != 1U) {
+        ((fn_homing_step_t)(uintptr_t)0x00411b40U)(manager, index);
+        return;
+    }
+    uint8_t* shot = mgr + 0x2f8U;
+    static uint8_t cars[4U * 0xbb8U];
+    const double positions[6] = {5.1, -1.2, 5.8, -1.8, 5.48, -3.0};
+    memset(cars, 0, sizeof(cars));
+    memcpy(cars, g_race_coord + OFF_COORD_CAR0, 0xbb8U);
+    // Target 2 is the nearer forward car; target 3 is behind the projectile.
+    for (uint32_t i = 0; i < 3U; ++i) {
+        memcpy(cars + (i + 1U) * 0xbb8U + 0x6f8U, &positions[i * 2U], sizeof(double));
+        memcpy(cars + (i + 1U) * 0xbb8U + 0x700U, &positions[i * 2U + 1U], sizeof(double));
+    }
+    cars[0xbb8U + 0x795U] = cars[2U * 0xbb8U + 0x795U] = cars[3U * 0xbb8U + 0x795U] = 1U;
+    const uint32_t saved_cars = rd_u32(mgr, 0x60c4U);
+    const uint32_t saved_count = rd_u32(mgr, 0x60c8U);
+    uint32_t row[15];
+    row[0] = tick;
+    for (uint32_t i = 0; i < 7U; ++i) row[1U + i] = rd_u32(shot, i * 4U);
+    *(uint32_t*)(mgr + 0x60c4U) = (uint32_t)(uintptr_t)cars;
+    *(uint32_t*)(mgr + 0x60c8U) = 4U;
+    ((fn_homing_step_t)(uintptr_t)0x00411b40U)(manager, index);
+    *(uint32_t*)(mgr + 0x60c4U) = saved_cars;
+    *(uint32_t*)(mgr + 0x60c8U) = saved_count;
+    for (uint32_t i = 0; i < 7U; ++i) row[8U + i] = rd_u32(shot, i * 4U);
+    static HANDLE trace = INVALID_HANDLE_VALUE;
+    if (trace == INVALID_HANDLE_VALUE)
+        trace = CreateFileA(QA_IO_DIR "\\fun_homing_target.bin", GENERIC_WRITE,
+                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (trace != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(trace, row, sizeof(row), &written, 0);
+    }
+}
+
 typedef void (__thiscall *fn_projectile_edges_t)(void*, void*, int32_t, void*, int32_t);
 
 static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
@@ -1470,6 +1518,7 @@ static const HookSite g_hook_sites[] = {
     { "fun_rng_item2", 0x00422E94U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_rng_item3", 0x00422EB1U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_edges", 0x004118A2U, 0x00412AD0U, (void*)hook_projectile_edges },
+    { "fun_homing", 0x004117FFU, 0x00411B40U, (void*)hook_homing_probe },
     { "audio_409da7", 0x00409DA7U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_40b12e", 0x0040B12EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_40b21d", 0x0040B21DU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
@@ -1549,6 +1598,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
+        if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
@@ -1584,6 +1634,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
+        if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;

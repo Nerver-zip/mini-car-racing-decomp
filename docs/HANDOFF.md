@@ -18,7 +18,7 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
-- Homing missile ID 1 now has a bounded native target-selection and steering path supported by pinned instructions. A prepared one-player original launch matches seven native no-target samples; a native synthetic-profile garage/fire smoke passes. Original target acquisition, pursuit, impacts and x87 boundary behavior remain unverified. See [homing evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-1-homing-missile-static-target-selection-and-solo-launch).
+- Homing missile ID 1 now has a bounded native target-selection and steering path supported by pinned instructions. A prepared one-player original launch matches seven native no-target samples; an injected three-target geometry matches seven original guidance samples; a native synthetic-profile garage/fire smoke passes. Natural target acquisition and pursuit, impacts, other geometries and x87 boundary behavior remain unverified. See [homing evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-1-homing-missile-static-target-selection-and-solo-launch).
 
 - Quantumtorpedo (ID 7) has a bounded native projectile path using the captured six-second lifetime and reflection flag. A prepared stationary original launch matches native XY, direction, speed and lifetime at five samples through one observed direction change; a prepared self-hit matches health 60 to -40, source and projectile removal. Native garage purchase/fire passes with a synthetic profile. Original garage purchase, Z, edge identity, moving launches, natural/opponent impacts and presentation remain unverified. See [Quantumtorpedo evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-7-quantumtorpedo-prepared-launch-and-reflection).
 

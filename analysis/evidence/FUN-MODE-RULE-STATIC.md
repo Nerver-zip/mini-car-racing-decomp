@@ -1356,8 +1356,7 @@ the retained REA dossier `ev_623fa9689596afa4dd622e1c3ce667dcefb89a8a70d366b01b3
 was treated as a hypothesis and checked against the x86 instructions.
 The portable implementation follows this bounded path for explicit native
 targets; tests cover nearest forward target, inactive/rearward exclusion and
-turn rate. The exact x87 boundary behavior and multiple-target runtime
-selection remain unverified against the original.
+turn rate. Exact x87 boundary behavior remains unverified against the original.
 
 Isolated run `20261205T182227Z-431055` prepared front slot ID 1, one round
 and interval -1 before tick 499, then used scripted front-1 input. With one
@@ -1383,6 +1382,33 @@ xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture
 --homing-fixture --track-count 1` selected compatible model 4, bought ID 1
 and fired one projectile at tick 400; it exited 0. This verifies the native
 garage path, not an original purchase.
+
+In isolated run `20261205T201519Z-530399`, the research shim used the verified
+call site `0x4117ff` (RVA `0x117ff`) to substitute a private four-participant
+array only while calling the original `FUN_00411b40`, restoring the manager's
+pointer and count immediately afterward. The prepared owner remained at
+`(5.482646469201176, -2.4392135366797447)`; active synthetic targets 1, 2 and
+3 were at `(5.1, -1.2)`, `(5.8, -1.8)` and `(5.48, -3.0)`, respectively.
+The nearer forward target is to the right; target 1 is farther forward and to
+the left, and target 3 is behind. Original post-call direction at ticks 504
+and 510 was `(0.005235920, 0.999986291)` and `(0.040763915, 0.999168813)`;
+post-call XY at tick 510 was `(5.484208107, -2.282938719)`. The native world
+fixture matches original XY and speed within `1e-5` and direction within
+`1e-6` at all seven ticks 504–510. This is one injected geometry with a
+prepared weapon, not a natural multiplayer match, moving-target or impact
+reference; tie cases, pursuit, original collision and x87 boundaries remain
+open.
+
+The 420-byte `fun_homing_target.bin` SHA-256 is
+`52315e228f88d8c39b6c066194876f196074b9ce2aefab103b06ac3875378225`;
+the shim SHA-256 is
+`37a4882c99bd2667728b35fd342068a28898f765b52c1dbb637779c3424cbf4b`.
+The headless smoke passed, the runner exited 0, and the post-run EXE/DAT
+hashes matched. The ignored trace and configuration are under
+`analysis/raw/qa-harness/mcr12-homing-target/qa-io/` and
+`analysis/raw/qa-harness/mcr12-homing-target/config.txt`. Reproduce the solo
+prepared runner route with `FUN_HOMING_TARGET_PROBE=1` added; the trace
+layout and fixture limitations are documented in `docs/QA-HARNESS.md`.
 
 ### ID 7 Quantumtorpedo prepared launch and reflection
 
