@@ -1362,7 +1362,29 @@ lifetime at ticks 504, 510, 591, 592 and 593 within `2e-5`; it does not
 assert Z, which the original reports as 0.03 at the later samples.
 This is a prepared stationary launch and one observed direction change,
 not proof of original garage purchase, selected edge identity, moving launch,
-complete lifetime, impact, audio or visual parity.
+complete lifetime, natural/opponent impact, audio or visual parity. The
+prepared self-impact comparison is separate.
+
+Follow-up isolated run `20261205T180507Z-410498` prepared the slot as above,
+then `FUN_PREPARE_PROJECTILE_HIT=4` moved the shooter XY into its own shot's
+path before tick 520. It did not prepare health, source or projectile state.
+The original post-update state changed from health 60/source -1 at tick 519
+to health -40/source 0 at tick 520, while projectile count fell from 1 to 0.
+A native prepared self-hit fixture matches those outcomes and the single
+accepted hit. This is not a natural or opponent impact. The captured
+`fun_state.bin` SHA-256 is
+`20e60eed0d80ab839076726ca6aaa9d1a2dd143caef38d216fba9d0c447b3308`;
+the projectile trace SHA-256 is
+`af872e214714eb6c7894a2cfda73b1b0c458e5c6a381c76052d1d241d25a0085`.
+The isolation smoke passed, the runner exited 0, and mounted and repository
+EXE/DAT hashes matched after the run. Local ignored traces are under
+`analysis/raw/qa-harness/mcr12-quantum-impact/qa-io/`.
+
+The native frontend smoke `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3
+analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --quantum-fixture
+--track-count 1` selected compatible model 5, bought Quantumtorpedo with a
+synthetic profile and fired one projectile at tick 400 with ammunition 0.
+It exited 0 and verifies the native route, not an original garage purchase.
 
 The compact `fun_projectile_trace.bin` SHA-256 is
 `eb96dad377eece354b15c7a49751025b003f91b4f125a3b3d2ae9ec3530e869c`;

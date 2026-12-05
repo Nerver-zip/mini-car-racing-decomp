@@ -40,7 +40,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              weapon_fixture=False, laser_physical=False, armor_fixture=False,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
-             disruptor_fixture=False, swarmer_fixture=False):
+             disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -116,10 +116,14 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 # Model 3 is the first vehicle that can mount ID 5.
                 for _ in range(3):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
+            if quantum_fixture:
+                # Model 5 is the first vehicle that can mount ID 7.
+                for _ in range(5):
+                    checkpoint("click", "vehicle_selector", x=530, y=372)
             checkpoint("click", "championship_menu", x=439, y=432)
             if weapon_fixture:
                 checkpoint("click", "championship_garage", x=170, y=441)
-                weapon_x = (450 if swarmer_fixture else 318 if disruptor_fixture else
+                weapon_x = (582 if quantum_fixture else 450 if swarmer_fixture else 318 if disruptor_fixture else
                             120 if machinegun_fixture else 274 if plasma_fixture else
                             197 if missile_fixture else 43)
                 checkpoint("click", "championship_garage", x=weapon_x, y=395)
@@ -236,7 +240,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=6"
                     elif machinegun_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=9 projectiles=1"
-                    elif plasma_fixture or missile_fixture:
+                    elif plasma_fixture or missile_fixture or quantum_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=1"
                     else:
                         pattern = r"fun_qa_fire tick=\d+ ammo=0 projectiles=2" if laser_physical else r"fun_qa_fire tick=400 ammo=0 projectiles=2"
@@ -268,6 +272,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     suffix += " missile_fire=passed@400"
                 if swarmer_fixture:
                     suffix += " swarmer_fire=passed@400"
+                if quantum_fixture:
+                    suffix += " quantum_fire=passed@400"
                 if ammo_pickup_fixture:
                     suffix += " ammo_pickup=passed"
                 print(f"PASS mode={name} track={track} resource={41 + track}{suffix}", flush=True)
@@ -310,6 +316,8 @@ def main():
                         help="buy and fire ID-8 through the native projectile manager")
     parser.add_argument("--swarmer-fixture", action="store_true",
                         help="buy and fire ID-5 through the native projectile manager")
+    parser.add_argument("--quantum-fixture", action="store_true",
+                        help="buy and fire ID-7 through the native projectile manager")
     parser.add_argument("--armor-fixture", action="store_true",
                         help="buy Active armor and Laser on a compatible model")
     parser.add_argument("--laser-physical", action="store_true",
@@ -355,6 +363,13 @@ def main():
             args.armor_fixture or args.repair_fixture or
             args.plasma_fixture or args.objective_fixture or args.finish_fixture):
         raise RuntimeError("--missile-fixture requires --mode capture --track-count 1; only Ammo Up may be combined")
+    if args.quantum_fixture and (
+            args.mode != "capture" or args.track_count != 1 or
+            args.laser_fixture or args.laser_physical or args.machinegun_fixture or
+            args.armor_fixture or args.ammo_pickup_fixture or args.repair_fixture or
+            args.plasma_fixture or args.missile_fixture or args.disruptor_fixture or
+            args.swarmer_fixture or args.objective_fixture or args.finish_fixture):
+        raise RuntimeError("--quantum-fixture requires --mode capture --track-count 1 and no other fixture")
     if args.swarmer_fixture and (
             args.mode != "capture" or args.track_count != 1 or
             args.laser_fixture or args.laser_physical or args.machinegun_fixture or
@@ -394,7 +409,7 @@ def main():
                                          args.armor_fixture, args.machinegun_fixture,
                                          args.ammo_pickup_fixture, args.plasma_fixture,
                                          args.missile_fixture, args.disruptor_fixture,
-                                         args.swarmer_fixture)),
+                                         args.swarmer_fixture, args.quantum_fixture)),
                      laser_physical=args.laser_physical,
                      armor_fixture=args.armor_fixture,
                      machinegun_fixture=args.machinegun_fixture,
@@ -404,7 +419,8 @@ def main():
                      plasma_fixture=args.plasma_fixture,
                      missile_fixture=args.missile_fixture,
                      disruptor_fixture=args.disruptor_fixture,
-                     swarmer_fixture=args.swarmer_fixture)
+                     swarmer_fixture=args.swarmer_fixture,
+                     quantum_fixture=args.quantum_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

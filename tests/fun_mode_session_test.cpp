@@ -502,6 +502,34 @@ int main() {
                   "prepared Swarmer self-hit matches original health, removal and attribution");
         }
     }
+    {
+        FunFrontProjectileWorld quantum_impact(missile_world);
+        quantum_impact.reset({7, -1, -1});
+        auto owner = original_missile_car;
+        owner.current_health = 60;
+        auto params = missile_params;
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        for (int step = 0; step < 16; ++step)
+            quantum_impact.update(owner, params, 0.0892138705F, ammo,
+                                  {true, false, false}, {step == 0, false, false});
+        check(quantum_impact.shots().size() == 1U, "Quantumtorpedo prepared impact has one shot");
+        if (quantum_impact.shots().size() == 1U) {
+            const auto first = quantum_impact.shots().front().motion.position;
+            owner.pos_x = static_cast<double>(first.x);
+            owner.pos_y = static_cast<double>(first.y) + 0.06;
+            quantum_impact.update(owner, params, 0.0892138705F, ammo,
+                                  {true, false, false}, {false, false, false});
+            FunCombatAttribution attribution(1U);
+            attribution.observe(quantum_impact.hits());
+            check(owner.current_health == -40 && quantum_impact.hits().size() == 1U &&
+                  quantum_impact.shots().empty() && attribution.source(0U) == 0U &&
+                  owner.fun_self_damage_penalty,
+                  "prepared Quantumtorpedo self-hit matches original health, removal and source");
+        }
+    }
     FunRefillState original_missile_ammo{};
     original_missile_ammo.front[0] = {1U, 1U, 1U};
     constexpr std::array<float, 7U> original_missile_y{
