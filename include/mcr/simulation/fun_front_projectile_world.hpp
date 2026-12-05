@@ -40,8 +40,9 @@ struct FunFrontWeaponDefinition {
 // see analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md.
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
-    static constexpr std::array<FunFrontWeaponDefinition, 8U> definitions{{
+    static constexpr std::array<FunFrontWeaponDefinition, 9U> definitions{{
         {0, 0.0F, 9.0F, 0.0F, 0.0F, 1U, 6, 24, 32767, false, true, false},
+        {1, 0.0F, 4.5F, 4.5F, 0.5F, 1U, 40, -1, 32767, false, true, false},
         {2, 0.0F, 4.5F, 0.0F, 0.3F, 1U, 30, -1, 480, true, true, false},
         {3, 0.0F, 7.5F, 10.0F, 0.5F, 1U, 40, -1, 32767, false, true, false},
         {4, 0.06F, 6.0F, 0.0F, 0.0F, 2U, 20, -1, 32767, false, true, false},
@@ -120,6 +121,26 @@ public:
             }
         }
         for (auto& shot : shots_) {
+            if (shot.weapon_id == 1) {
+                // Pinned FUN_00411b40 scans participants by index, excludes
+                // the owner and selects the nearest active target ahead.
+                const OriginalVehicleState* nearest = nullptr;
+                float nearest_distance = 1.0e20F;
+                for (std::uint8_t id = 1U; id < 8U; ++id) {
+                    for (const auto& target : extra_targets) {
+                        if (target.participant != id || !target.car || !target.car->car_active) continue;
+                        const double dx = target.car->pos_x - shot.motion.position.x;
+                        const double dy = target.car->pos_y - shot.motion.position.y;
+                        if (dx * shot.motion.direction.x + dy * shot.motion.direction.y < 0.0) continue;
+                        const double distance = dx * dx + dy * dy;
+                        if (distance < nearest_distance) {
+                            nearest_distance = static_cast<float>(distance);
+                            nearest = target.car;
+                        }
+                    }
+                }
+                if (nearest) steer_fun_homing_projectile(shot.motion, nearest->pos_x, nearest->pos_y);
+            }
             if (shot.acceleration != 0.0F) {
                 shot.motion.speed += shot.acceleration / fun_projectile_manager_rate;
                 if (shot.maximum_speed < shot.motion.speed)

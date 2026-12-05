@@ -130,6 +130,36 @@ int main() {
         }
     }
     const auto* missile_definition = fun_front_weapon_definition(3);
+    const auto* homing_definition = fun_front_weapon_definition(1);
+    check(homing_definition && homing_definition->maximum_speed == 4.5F &&
+          homing_definition->acceleration == 4.5F && homing_definition->damage == 40,
+          "homing missile uses captured ID-1 definition");
+    {
+        const auto open_course = CourseCollisionWorld::flat_plane(20.0F);
+        FunFrontProjectileWorld homing(open_course);
+        homing.reset({1, -1, -1});
+        OriginalVehicleState owner{}, far{}, near{}, behind{};
+        far.pos_x = 10.0; far.pos_y = -3.0;
+        near.pos_x = 5.0; near.pos_y = 2.0;
+        behind.pos_x = -1.0; behind.pos_y = -0.1;
+        OriginalVehicleParameters params{};
+        FunRefillState ammo{}, target_ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        const std::array targets{
+            FunFrontProjectileWorld::Target{&far, &params, &target_ammo, 1U},
+            FunFrontProjectileWorld::Target{&near, &params, &target_ammo, 2U},
+            FunFrontProjectileWorld::Target{&behind, &params, &target_ammo, 3U}};
+        homing.update(owner, params, 0.0892138705F, ammo,
+                      {true, false, false}, {true, false, false}, targets);
+        check(homing.shots().size() == 1U && homing.shots()[0].motion.direction.y > 0.0F &&
+              std::abs(homing.shots()[0].motion.direction.y - std::sin(0.6283184886F / 120.0F)) < 0.000001F,
+              "homing missile turns toward nearest active forward target using pre-acceleration speed");
+        near.car_active = false;
+        homing.update(owner, params, 0.0892138705F, ammo,
+                      {false, false, false}, {false, false, false}, targets);
+        check(homing.shots().size() == 1U && homing.shots()[0].motion.direction.y < 0.0F,
+              "homing ignores inactive and rearward targets and turns toward the remaining target");
+    }
     const auto* quantum_definition = fun_front_weapon_definition(7);
     check(quantum_definition && quantum_definition->maximum_speed == 7.0F &&
           quantum_definition->acceleration == 5.0F && quantum_definition->damage == 100 &&
@@ -433,6 +463,29 @@ int main() {
     original_missile_car.vel_x = 0.0;
     original_missile_car.vel_y = 0.0;
     {
+        FunFrontProjectileWorld solo_homing(missile_world);
+        solo_homing.reset({1, -1, -1});
+        auto owner = original_missile_car;
+        FunRefillState ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        constexpr std::array<float, 7U> expected_y{
+            -2.341353893F, -2.332395554F, -2.323124647F, -2.313541412F,
+            -2.303645611F, -2.293437243F, -2.282916307F};
+        for (std::size_t i = 0; i < expected_y.size(); ++i) {
+            solo_homing.update(owner, missile_params, 0.0892138705F, ammo,
+                               {true, false, false}, {i == 0U, false, false});
+            check(solo_homing.shots().size() == 1U, "solo homing prepared launch count");
+            if (solo_homing.shots().size() != 1U) break;
+            const auto& shot = solo_homing.shots()[0];
+            check(std::abs(shot.motion.position.x - 5.482646465F) < 0.00001F &&
+                  std::abs(shot.motion.position.y - expected_y[i]) < 0.00001F &&
+                  std::abs(shot.motion.direction.y - 1.0F) < 0.000001F &&
+                  std::abs(shot.motion.speed - (1.0375F + static_cast<float>(i) * 0.0375F)) < 0.00001F &&
+                  shot.lifetime == 32766 - static_cast<int>(i),
+                  "solo homing projectile matches prepared original ticks 504 through 510");
+        }
+    }
+    {
         FunFrontProjectileWorld original_swarmer_trace(missile_world);
         original_swarmer_trace.reset({5, -1, -1});
         auto owner = original_missile_car;
@@ -653,6 +706,10 @@ int main() {
     swarmer_loadout.front[0] = {6U, 1U}; // Seventh garage cell, original ID 5.
     const auto swarmer_ids = mcr::app::fun_front_weapon_ids(swarmer_loadout);
     check(swarmer_ids[0] == 5, "Swarmer garage cell reaches the ID-5 projectile path");
+    mcr::app::VehicleLoadout homing_loadout{};
+    homing_loadout.front[0] = {7U, 1U}; // Eighth garage cell, original ID 1.
+    check(mcr::app::fun_front_weapon_ids(homing_loadout)[0] == 1,
+          "homing garage cell reaches the ID-1 projectile path");
     FunCombatAttribution attribution(2U);
     OriginalVehicleState penalty_car{};
     penalty_car.current_health = -1;

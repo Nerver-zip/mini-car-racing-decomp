@@ -27,6 +27,24 @@ inline void advance_fun_projectile(FunProjectileMotion& shot) noexcept {
     shot.position.z += shot.direction.z * shot.speed * tick;
 }
 
+// FUN_00411b40 turns toward a selected forward target before acceleration.
+// x87 transcendental rounding and exact angular boundaries remain unverified.
+inline void steer_fun_homing_projectile(FunProjectileMotion& shot,
+                                       double target_x, double target_y) noexcept {
+    constexpr double pi = static_cast<double>(0x1.921fb4p+1F);
+    constexpr double two_pi = static_cast<double>(0x1.921fb4p+2F);
+    constexpr float turn_rate = 0x1.41b2f6p-1F;
+    const double heading = std::atan2(static_cast<double>(shot.direction.y),
+                                      static_cast<double>(shot.direction.x));
+    double delta = std::atan2(target_y - shot.position.y, target_x - shot.position.x) - heading;
+    while (delta > pi) delta -= two_pi;
+    while (delta < -pi) delta += two_pi;
+    const float max_turn = (turn_rate / fun_projectile_manager_rate) * shot.speed;
+    delta = std::clamp(delta, -static_cast<double>(max_turn), static_cast<double>(max_turn));
+    shot.direction.x = static_cast<float>(std::cos(heading + delta));
+    shot.direction.y = static_cast<float>(std::sin(heading + delta));
+}
+
 // FUN_0040afc5..0x40b08b transforms local muzzle (+0x7f0) using the
 // unscaled vehicle orientation. FUN_00408110 sets its longitudinal offset
 // from the model half-extent; the constructor initializes its height to 0.04.

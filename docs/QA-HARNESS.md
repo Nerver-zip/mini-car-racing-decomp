@@ -377,6 +377,9 @@ snapshots at ticks 504 and 510 capture all six slots.
 and interval -1 before tick 499; the original trigger and projectile manager
 then execute the scripted press. This is a prepared slot, not a garage purchase.
 
+`FUN_PREPARE_HOMING=1` prepares the same fields for ID 1. A one-player run
+can capture its no-target trajectory; it cannot verify acquisition or pursuit.
+
 For ticks 559–561 the same hook also writes `fun_edge_motion.bin`: each
 60-byte row contains tick, projectile slot, candidate-face count, then six
 raw float32 words for position and direction before the edge call and six

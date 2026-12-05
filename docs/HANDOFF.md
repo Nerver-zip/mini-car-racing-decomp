@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Homing missile ID 1 now has a bounded native target-selection and steering path supported by pinned instructions. A prepared one-player original launch matches seven native no-target samples; a native synthetic-profile garage/fire smoke passes. Original target acquisition, pursuit, impacts and x87 boundary behavior remain unverified. See [homing evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-1-homing-missile-static-target-selection-and-solo-launch).
+
 - Quantumtorpedo (ID 7) has a bounded native projectile path using the captured six-second lifetime and reflection flag. A prepared stationary original launch matches native XY, direction, speed and lifetime at five samples through one observed direction change; a prepared self-hit matches health 60 to -40, source and projectile removal. Native garage purchase/fire passes with a synthetic profile. Original garage purchase, Z, edge identity, moving launches, natural/opponent impacts and presentation remain unverified. See [Quantumtorpedo evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-7-quantumtorpedo-prepared-launch-and-reflection).
 
 - Swarmer (weapon ID 5) consumes one round and emits six directionally spread, accelerating projectiles. One stationary original run prepared the slot and ammunition; all six native positions and directions match its ticks 504 and 510. A second prepared original self-hit and native fixture match the aggregate health 60 to -60, source and removal; the native garage purchase/fire smoke passes. Original garage purchase, moving launches, natural/opponent impacts and presentation remain unverified. See [Swarmer evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-5-swarmer-prepared-launch).
@@ -78,7 +80,7 @@ Keep the PR in Draft and do not merge.
 - Deathmatch keeps an attacker/victim results matrix and score events. Offline
   solo play has no opponent and does not invent eliminations. A bounded,
   prepared two-participant comparison exercises one original credited hit.
-- The native projectile world enables weapon IDs 0 (machine gun), 2 (Plasma),
+- The native projectile world enables weapon IDs 0 (machine gun), 1 (homing missile), 2 (Plasma),
   3 (Missile), 4 (Laser), 5 (Swarmer), 6 (EMP-Missile), 7 (Quantumtorpedo) and 8 (Disruptor). Original Laser and machine-gun shots have bounded
   firing/trajectory captures. ID-2's captured definition selects one shot,
   30 damage, 4.5 speed, a 480-tick initial lifetime and boundary reflection;
@@ -289,7 +291,7 @@ bounded original/native comparison, and the original tick-570 expiry is traced
 to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
 as the edge contact, and native replay matches tick and XY but not Z. Face
 identity, vehicle impact/damage and Ammo Up behavior remain open. Native combat
-paths are absent for ID 1; ID 5 has one prepared stationary launch comparison and ID 7 has one prepared launch/reflection comparison. ID 6 has a bounded static/native path;
+path for ID 1 uses statically recovered steering and has one prepared solo launch comparison; ID 5 has one prepared stationary launch comparison and ID 7 has one prepared launch/reflection comparison. ID 6 has a bounded static/native path;
 its original self-hit is observed with prepared position; other impacts remain unverified. ID 8 has a static/native pass-through
 path and one matched original stationary launch; other launch states and
 impacts still need original comparisons.

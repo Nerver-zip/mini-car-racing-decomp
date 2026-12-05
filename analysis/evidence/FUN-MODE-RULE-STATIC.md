@@ -1338,7 +1338,51 @@ enters this branch, while IDs 5–7 skip it. The decompiler's target-selection
 logic remains a hypothesis until its instructions and runtime behavior are
 compared. The later bounded ID-5 and ID-6 observations below supersede those
 earlier gaps. The later bounded ID-7 capture below covers one launch and
-reflection; ID 1's targeting remains unverified.
+reflection; the bounded ID-1 analysis below distinguishes static steering
+from the original solo launch observation.
+
+### ID 1 homing missile: static target selection and solo launch
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_00411b40` (RVA `0x11b40`) checks the row's `+6` homing byte at
+`0x411b54..0x411b6a`. At `0x411be2..0x411c67` it walks participants in
+index order, excludes the owner and inactive cars, and retains the closest
+candidate with nonnegative forward dot product. `0x411c6d..0x411d36`
+computes the heading and target angles, wraps their difference and limits
+turn magnitude to `0.6283184885978699F * speed / 120`, before the
+acceleration and position updates. Float constants were checked in the PE;
+the retained REA dossier `ev_623fa9689596afa4dd622e1c3ce667dcefb89a8a70d366b01b31f217a9a81ec1`
+was treated as a hypothesis and checked against the x86 instructions.
+The portable implementation follows this bounded path for explicit native
+targets; tests cover nearest forward target, inactive/rearward exclusion and
+turn rate. The exact x87 boundary behavior and multiple-target runtime
+selection remain unverified against the original.
+
+Isolated run `20261205T182227Z-431055` prepared front slot ID 1, one round
+and interval -1 before tick 499, then used scripted front-1 input. With one
+participant there was no eligible target. At ticks 504–510 the original
+projectile remained pointed forward, speed rose from 1.0375000 to 1.2625002,
+and lifetime fell from 32766 to 32760. A native fixture matches its XY,
+direction, speed and lifetime at all seven samples within `1e-5` (direction
+within `1e-6`). This prepared solo observation does not establish original
+target acquisition, pursuit, impact or a natural garage purchase.
+
+The `fun_projectile_trace.bin` SHA-256 is
+`7483cc119451dd419042061f6eb6a5b24280f014b5b00cf13585cf8d4e7d996b`,
+and the shim SHA-256 is
+`4972910bd9d6e726c69ef5059202265d0722ed9f3de71d43d421acc78d3a39a4`.
+Isolation smoke passed, the runner exited 0 and post-run repository/mounted
+EXE/DAT hashes matched. Ignored compact traces are under
+`analysis/raw/qa-harness/mcr12-homing-solo/qa-io/`. Reproduce using the
+prepared Swarmer runner route below with `FUN_PREPARE_HOMING=1` in place of
+`FUN_PREPARE_SWARMER=1`.
+
+The native synthetic-profile frontend smoke `LIBGL_ALWAYS_SOFTWARE=1
+xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture
+--homing-fixture --track-count 1` selected compatible model 4, bought ID 1
+and fired one projectile at tick 400; it exited 0. This verifies the native
+garage path, not an original purchase.
 
 ### ID 7 Quantumtorpedo prepared launch and reflection
 
