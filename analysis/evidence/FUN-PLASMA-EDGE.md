@@ -162,7 +162,8 @@ The isolation smoke and pre-run hashes passed; manual post-run executable and
 DAT hashes matched on both repository and read-only mount. Scripted quit
 returned status 143 before the runner wrote its normal post-run hash report.
 The canonical world-41 asset regression finds all nine captured vertex triples
-in the native face table. For the sampled tick-559 to tick-560 segment, the
+in the native face table and confirms that native candidate collection returns
+the same nine triples in the same order for the sampled segment. For the sampled tick-559 to tick-560 segment, the
 native edge search selects face index 89, edge 1, on the triple `(77,76,78)`,
 which is candidate ordinal 4 in the original list (zero-based). This is a
 native geometric result consistent with the captured input list and trajectory;

@@ -503,6 +503,22 @@ int main(int argc, char** argv) {
                 {73,72,74}, {73,74,75}, {75,74,76}, {75,76,77},
                 {77,76,78}, {77,78,79}, {79,78,80}, {79,80,81}, {81,80,82}
             }};
+            std::vector<std::uint32_t> native_candidates;
+            world.collect_faces(5.482646465F, -0.249999613F,
+                                5.482646465F, -0.212499619F, native_candidates);
+            if (native_candidates.size() != original_faces.size()) {
+                std::cerr << "FAIL: Plasma candidate count original="
+                          << original_faces.size() << " native=" << native_candidates.size()
+                          << std::endl;
+                return 1;
+            }
+            for (std::size_t i = 0; i < original_faces.size(); ++i) {
+                if (native_candidates[i] >= world.faces().size() ||
+                    world.faces()[native_candidates[i]].vertices != original_faces[i]) {
+                    std::cerr << "FAIL: Plasma candidate order at " << i << std::endl;
+                    return 1;
+                }
+            }
             for (const auto& triple : original_faces) {
                 const auto found = std::find_if(world.faces().begin(), world.faces().end(),
                     [&](const auto& face) { return face.vertices == triple; });
