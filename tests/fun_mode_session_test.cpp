@@ -189,6 +189,18 @@ int main() {
               disruptor.shots().size() == 2U,
               "Disruptor passes its prior target and records the next participant hit");
     }
+    // Prepared original EMP self-hit: position is shot tick 520; the car XY
+    // was placed at tick-519 shot Y + 0.06. Z is the observed 0.03 plane.
+    OriginalVehicleState impulse_sample{};
+    impulse_sample.pos_x = 5.482646465301514;
+    impulse_sample.pos_y = -2.1222217082977295 + 0.06;
+    impulse_sample.pos_z = 0.0;
+    impulse_sample.forward_x = -2.0510342851735343e-10;
+    apply_fun_impact_impulse(impulse_sample,
+        {5.482646465301514F, -2.1020827293395996F, 0.029999999329447746F}, 0.5F);
+    check(std::abs(impulse_sample.vel_y - 0.39949778725014623) < 1e-5 &&
+          fun_emp_effect_index(impulse_sample.forward_x, impulse_sample.vel_y) == 1U,
+          "prepared original EMP impulse precedes bit selection");
     check(fun_emp_effect_index(0.0, 0.0) == 0U &&
           fun_emp_effect_index(0.0, 0.5) == 1U &&
           fun_emp_effect_index(0.0, -0.25) == 2U,

@@ -1268,3 +1268,25 @@ shim inserted it immediately before the tick-520 step. This observation does
 not establish sound/visual behavior or other damage and shield combinations.
 The wrapper returned 1 after the scripted isolated shutdown; post-run executable
 and DAT hashes matched canonical repository and read-only media.
+
+### Projectile impact impulse before EMP selection
+
+For the canonical SHA-256 above, `FUN_00412650` (RVA `0x12650`) reads weapon
+row float `+0x34` and, when nonzero, calls `FUN_0040d1f0` (RVA `0xd1f0`)
+before the ID-specific EMP branch. The captured ID-6 row contains 0.5 there;
+IDs 2 and 3 contain 0.3 and 0.5 respectively, while IDs 0, 4 and 8 contain 0.
+At `0x40d215..0x40d22a`, the x86 stores float displacements from the vehicle
+position to projectile position. At `0x40d22f..0x40d26c` it computes and stores
+the float length, replacing zero by one. At `0x40d27c..0x40d294` it subtracts
+the normalized displacement times the supplied magnitude from double velocity
+and clears the grip byte. The native shared impact path now performs this
+before EMP selection; it is called only after accepted projectile damage.
+
+For prepared self-hit run `20261205T014719Z-3789477`, the tick-519 shot Y was
+`-2.1222217082977295`, and preparation placed vehicle Y at that value plus
+0.06. Tick-520 shot XYZ was `(5.482646465301514, -2.1020827293395996,
+0.029999999329447746)`. With the prepared vehicle XYZ and magnitude 0.5,
+the native impulse fixture produces velocity Y within `1e-5` of original
+post-step `0.39949778725014623` and selects EMP slot 1. This is one bounded
+self-hit comparison; exact x87 rounding, full XYZ, vehicle pose at the call,
+other weapons, moving hits, and natural opponent encounters remain unverified.

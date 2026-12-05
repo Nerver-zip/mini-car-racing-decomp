@@ -19,6 +19,7 @@ struct FunFrontWeaponDefinition {
     float spread;
     float maximum_speed;
     float acceleration;
+    float impact_impulse;
     std::size_t projectile_count;
     std::int32_t damage;
     std::int32_t trigger_interval;
@@ -39,12 +40,12 @@ struct FunFrontWeaponDefinition {
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
     static constexpr std::array<FunFrontWeaponDefinition, 6U> definitions{{
-        {0, 0.0F, 9.0F, 0.0F, 1U, 6, 24, 32767, false, true},
-        {2, 0.0F, 4.5F, 0.0F, 1U, 30, -1, 480, true, true},
-        {3, 0.0F, 7.5F, 10.0F, 1U, 40, -1, 32767, false, true},
-        {4, 0.06F, 6.0F, 0.0F, 2U, 20, -1, 32767, false, true},
-        {6, 0.0F, 7.0F, 10.0F, 1U, 10, -1, 32767, false, true},
-        {8, 0.06F, 7.5F, 10.0F, 2U, 20, -1, 32767, false, false},
+        {0, 0.0F, 9.0F, 0.0F, 0.0F, 1U, 6, 24, 32767, false, true},
+        {2, 0.0F, 4.5F, 0.0F, 0.3F, 1U, 30, -1, 480, true, true},
+        {3, 0.0F, 7.5F, 10.0F, 0.5F, 1U, 40, -1, 32767, false, true},
+        {4, 0.06F, 6.0F, 0.0F, 0.0F, 2U, 20, -1, 32767, false, true},
+        {6, 0.0F, 7.0F, 10.0F, 0.5F, 1U, 10, -1, 32767, false, true},
+        {8, 0.06F, 7.5F, 10.0F, 0.0F, 2U, 20, -1, 32767, false, false},
     }};
     for (const auto& definition : definitions)
         if (definition.id == weapon_id) return &definition;
@@ -110,7 +111,7 @@ public:
                                       definition->damage, definition->reflects_from_edges,
                                       definition->removes_after_vehicle_hit, 0U,
                                       definition->maximum_speed, definition->acceleration,
-                                      definition->id});
+                                      definition->id, definition->impact_impulse});
                 }
             }
         }
@@ -198,6 +199,7 @@ public:
                 if ((shot.hit_participant_mask & participant_bit) != 0U) return false;
                 const auto before = target.car->current_health;
                 const bool applied = apply_fun_projectile_damage(*target.car, *target.equipment, shot.damage);
+                if (applied) apply_fun_impact_impulse(*target.car, p, shot.impact_impulse);
                 if (applied && shot.weapon_id == 6) {
                     // ID 6's separate electronics protection check runs after
                     // the common damage routine (FUN_00412650 -> FUN_0040e5a0).
@@ -248,6 +250,7 @@ public:
         float maximum_speed;
         float acceleration;
         std::int32_t weapon_id;
+        float impact_impulse;
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }
