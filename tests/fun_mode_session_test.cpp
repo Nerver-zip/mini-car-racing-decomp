@@ -4,6 +4,7 @@
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_damage.hpp"
+#include "mcr/simulation/fun_emp_state.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include <cmath>
 #include "mcr/app/fun_loadout.hpp"
@@ -19,6 +20,16 @@ int main() {
     const auto check = [&](bool ok, const char* label) {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
+    // Static x86 counter semantics: expiry happens on the update after zero.
+    FunEmpState emp;
+    check(emp.activate(1U, 360) && !emp.activate(2U, 360), "EMP activation reports only first active bit");
+    float throttle = 0.75F, steer = 0.5F;
+    emp.apply_controls(throttle, steer);
+    check(throttle == -0.75F && steer == -0.5F, "EMP applies control bits in instruction order");
+    for (int i = 0; i < 360; ++i) emp.tick();
+    check(emp.mask == 6U && emp.remaining[1] == 0, "EMP retains bits at zero");
+    emp.tick();
+    check(emp.mask == 0U, "EMP clears bits after zero");
     // Original prepared-state observation: 3 * 4 restores 12 at contact.
     FunRefillState refill{};
     refill.front[0] = {3U, 4U, 0U};
@@ -166,6 +177,42 @@ int main() {
               (disruptor.shots()[0].hit_participant_mask & 0x06U) == 0x06U &&
               disruptor.shots().size() == 2U,
               "Disruptor passes its prior target and records the next participant hit");
+    }
+    check(fun_emp_effect_index(0.0, 0.0) == 0U &&
+          fun_emp_effect_index(0.0, 0.5) == 1U &&
+          fun_emp_effect_index(0.0, -0.25) == 2U,
+          "EMP index follows truncated low-word selection");
+    for (bool shielded : {false, true}) {
+        const auto course = CourseCollisionWorld::from_triangles(
+            {{-10, -10, 0}, {10, -10, 0}, {0, 10, 0}},
+            {{{0, 1, 2}, {-1, -1, -1}, 0, 0, 0, 0, 0}});
+        FunFrontProjectileWorld emp_world(course);
+        emp_world.reset({6, -1, -1});
+        OriginalVehicleState shooter{};
+        shooter.pos_z = 0.0; shooter.current_health = 60;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.005F; params.aspect_scale = 1.0F;
+        FunRefillState shooter_equipment{};
+        shooter_equipment.front[0] = {1U, 1U, 1U};
+        emp_world.update(shooter, params, 0.09F, shooter_equipment,
+                         {true, false, false}, {true, false, false});
+        check(emp_world.shots().size() == 1U, "EMP launches one shot");
+        if (emp_world.shots().empty()) continue;
+        auto next = emp_world.shots()[0].motion;
+        next.speed += 10.0F / fun_projectile_manager_rate;
+        advance_fun_projectile(next);
+        OriginalVehicleState victim{};
+        victim.current_health = 60;
+        victim.pos_x = (emp_world.shots()[0].motion.position.x + next.position.x) * 0.5;
+        victim.pos_y = (emp_world.shots()[0].motion.position.y + next.position.y) * 0.5;
+        FunRefillState victim_equipment{};
+        victim_equipment.special_remaining = shielded ? 1U : 0U;
+        std::array targets{FunFrontProjectileWorld::Target{&victim, &params, &victim_equipment, 1U}};
+        emp_world.update(shooter, params, 0.09F, shooter_equipment,
+                         {false, false, false}, {false, false, false}, targets);
+        check(victim.current_health == 50 && victim_equipment.special_remaining == 0U &&
+              victim.emp.mask == (shielded ? 0U : 1U),
+              "EMP hit applies damage then separately checks electronics protection");
     }
     OriginalVehicleState protected_car{};
     protected_car.current_health = 60;
@@ -559,6 +606,7 @@ int main() {
     // The natural Keep trace 20261204T033223Z-2684979 clears activity at tick
     // 4367 and restores health/activity at tick 4487. This checks the native
     // 120-update timer separately; it does not compare the respawn pose.
+    (void)car.emp.activate(1U, 360);
     car.current_health = -1; car.vel_x = 9;
     lifecycle.post_step(car);
     check(!car.car_active && car.respawn_timer == 120, "health below zero destroys");
@@ -566,7 +614,8 @@ int main() {
         check(!lifecycle.pre_step(car), "destroyed waits for timer");
     check(lifecycle.pre_step(car) && car.car_active && car.current_health == 80 &&
           car.pos_x == 1 && car.pos_y == 1 && car.pos_z == static_cast<double>(0.2F) &&
-          car.vel_x == 0 && car.yaw == 0.5, "valid face respawns in place");
+          car.vel_x == 0 && car.yaw == 0.5 && car.emp.mask == 0U,
+          "valid face respawns in place and clears electronics mask");
     car.face_id = -1; car.current_health = -1; lifecycle.post_step(car);
     for (int i = 0; i < 120; ++i) (void)lifecycle.pre_step(car);
     check(car.car_active && car.pos_x == 2 && car.pos_y == 0 &&

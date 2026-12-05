@@ -1104,3 +1104,122 @@ acceleration and the speed cap at the 120 Hz projectile-manager rate. Native
 tests cover the launch direction, speed/lifetime updates and cap. No original
 Missile shot, trajectory or impact has been captured. See
 [Missile acceleration evidence](FUN-MISSILE-ACCELERATION.md).
+
+## Captured definition triage for unsupported front weapons (2026-12-04)
+
+The canonical executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The previously captured nine 56-byte rows in ignored run
+`20261204T184019Z-3383916/qa-io/fun_weapon_defs.bin` identify useful next
+comparisons, not complete implementations:
+
+| ID | Speed | Acceleration | Damage | Count | Spread | Flags +4/+5/+6/+7 | Lifetime input |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1 | 4.5 | 4.5 | 40 | 1 | 0 | 0/1/1/1 | 0 |
+| 5 | 4 | 5 | 20 | 6 | 0.2 | 0/1/0/1 | 0 |
+| 6 | 7 | 10 | 10 | 1 | 0 | 0/1/0/1 | 0 |
+| 7 | 7 | 5 | 100 | 1 | 0 | 1/1/0/1 | 6 |
+
+REA/Ghidra 12.2 pseudocode for `FUN_00411b40` (RVA `0x11b40`, retained
+session Evidence `ev_d715a24e34ab474310dc1df5053171428a595a0f8f198a02670112442231e988`)
+suggests that row byte +6 gates participant selection and steering before
+acceleration and movement. The canonical x86 instructions at
+`0x411b54..0x411b6a` load the projectile's signed weapon ID, index a 0x38-byte
+row, test byte +6, and skip the branch when it is zero. Therefore captured ID 1
+enters this branch, while IDs 5–7 skip it. The decompiler's target-selection
+logic remains a hypothesis until its instructions and runtime behavior are
+compared. ID 5's six-shot spread, ID 6's trajectory, ID 7's reflection and
+lifetime, and ID 1's targeting remain unverified; no new support is claimed.
+
+### ID 6 original stationary launch sample
+
+Run `20261205T012541Z-3757185` used the isolated runner, canonical media and
+`FUN_TRACE=1`, with a tick-indexed fire input at 500–620 and no prepared game
+state. The garage capture `selected_retry.png` shows ID 6's display cell
+mounted and labels it `EMP-Missile`; the description says it affects
+electronics. That description does not establish the effect's mechanics.
+The first intro click missed the window; subsequent clicks reached the verified
+menu and garage. An initial car could not mount the item, so a different car
+was bought before the captured launch. The runner ended with status 1 after
+scripted isolated shutdown; post-run executable and DAT hashes matched the
+read-only mounted and repository copies.
+
+The ignored `fun_projectile_trace.bin` has 151 104-byte rows, SHA-256
+`f8e19f0bba6b9c56d704cb86229553536e8962ec2be7c759ca2fa6e027e7b9a4`.
+At tick 504 its active count is one and the record ID is 6. The sampled
+positions and speeds through tick 510 equal the previously recorded ID-3
+stationary launch values in [Missile evidence](FUN-MISSILE-ACCELERATION.md):
+XY begins `(5.482646465, -2.340971947)`, and speed rises from `1.083333373`
+to `1.583333611`. The shot is active through tick 569 and inactive at 570;
+this capture lacks an edge-call trace and does not establish the removal cause.
+The height changes by tick 511; XY launch agreement is not complete 3D parity.
+Electronics effects, victim interaction, ammunition behavior and moving launches
+remain unverified against original runtime.
+
+### ID 6 impact investigation: static state path
+
+On canonical SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_004117c0` (RVA `0x117c0`) invokes `FUN_0040ef00` at `0x41197f` after
+contact. A nonzero return permits the call at `0x4119aa` to
+`FUN_00412650` (RVA `0x12650`). REA/Ghidra pseudocode, Evidence
+`ev_61625299f88e1bc1ece4c098d2765bfd7c4f9202a55e9345b2aba066752c4645`,
+identifies a weapon-ID-6 case calling `FUN_0040e5a0` (RVA `0xe5a0`) for the
+victim. The x86 jump table at `0x4128c4` maps ID 6 to `0x4127c2`, whose
+call at `0x412807` reaches `FUN_0040e5a0`; this confirms the case and call
+for the canonical executable.
+
+The x86 at `0x40e612..0x40e691` checks vehicle byte `+0xb8c`. If clear, it
+stores three times the value of `+0x8b8` in one indexed slot at `+0xa20` and
+sets the corresponding bit at `+0xa1c`; its return indicates whether the prior
+mask was zero. If the protection byte is set, the routine requests event
+`0x1a0`, clears the byte and returns false. The x86 at `0x409600..0x40963f`
+iterates six mask bits and corresponding counters, decrementing a positive
+counter or clearing its bit when the counter is nonpositive. Instructions at
+`0x4085c2..0x40861b` conditionally zero or negate fields `+0x898` and `+0x894`
+for bits 0–3. The selection of the index, remaining bit consumers, timing,
+interaction with the preceding damage guard and gameplay consequences require
+further instruction and runtime evidence. These observations do not establish
+a complete EMP implementation or impact parity.
+
+The previously verified initialization in `FUN_00407ca0` sets `+0x8b8` to
+120, so the three-times value written for this case is 360 updates. Existing
+vehicle evidence identifies `+0x898` as smoothed throttle and `+0x894` as
+smoothed steering. Therefore, within `FUN_00408590`, bits 0 and 1 respectively
+zero and negate the throttle field, while bits 2 and 3 respectively negate
+the steering field and set it to -1. This describes instruction effects, not
+a complete input-to-motion or original impact comparison. The counter loop
+checks positivity before decrementing and clears the bit on the next update
+when the counter is already nonpositive; exact activation and call-order
+boundaries still need an original trace.
+
+The selection path at `0x40e5a6..0x40e612` calculates the low 16 bits of the
+truncated x87 conversion of `(vehicle[+0x750] * 687.0 + vehicle[+0x740]) *
+65536.0`, converts that unsigned value to float, divides by 65536.0f, stores
+the float, multiplies by the captured float `3.9999001026153564`, and truncates
+again through `0x451f30`. The helper temporarily selects x87 rounding toward
+zero. For ordinary finite inputs in the helper's representable conversion
+range, this selects index 0–3, without an RNG call in this selection path.
+Boundary behavior, x87 extended precision, and any exceptional inputs require
+separate comparison; do not replace them with an assumed random selection.
+
+The isolated native `FunEmpState` transcribes the six-slot bit and counter
+updates and the four observed field operations. `fun-mode-session` tests
+activation with multiple bits, control ordering, and the zero-to-clear
+boundary. It is integrated into the native vehicle step before surface throttle scaling
+and after dynamics for counter aging; projectile hits do not activate it. REA
+resolves both instruction ranges inside `FUN_00408590` (RVA `0x8590`). A native
+physics fixture exercises control mutation and expiration; it is not an
+original impact comparison. Selection, hit activation, and runtime call-order
+boundaries remain open.
+
+### Native ID 6 bounded implementation
+
+The native front-weapon table now includes captured ID 6, and successful
+vehicle contact applies damage 10 before the separate protection check and
+temporary electronics state. The index uses the static low-word selection for
+ordinary finite inputs and rejects values outside signed 64-bit conversion.
+The native fixture exercises one prepared target, with and without protection;
+it is not an original impact trace. Float/x87 boundary behavior, the original
+impact side effects and event/audio/visual presentation remain unverified.
+The stationary launch comparison above covers XY and speed at ticks 504–510,
+not full trajectory or moving launches.

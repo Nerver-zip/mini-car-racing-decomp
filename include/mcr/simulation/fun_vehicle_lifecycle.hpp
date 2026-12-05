@@ -76,6 +76,8 @@ private:
         car.pitch = car.roll = 0.0;
         car.pos_z += static_cast<double>(0.2F);
         car.ctrl_steer = car.ctrl_throttle = 0.0F;
+        // FUN_0040ab00 0x40ab43 clears the electronics mask on activation.
+        car.emp.mask = 0U;
         car.car_active = true;
     }
     OriginalVehicleState initial_;

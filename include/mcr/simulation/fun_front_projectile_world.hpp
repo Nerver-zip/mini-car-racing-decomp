@@ -38,11 +38,12 @@ struct FunFrontWeaponDefinition {
 // see analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md.
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
-    static constexpr std::array<FunFrontWeaponDefinition, 5U> definitions{{
+    static constexpr std::array<FunFrontWeaponDefinition, 6U> definitions{{
         {0, 0.0F, 9.0F, 0.0F, 1U, 6, 24, 32767, false, true},
         {2, 0.0F, 4.5F, 0.0F, 1U, 30, -1, 480, true, true},
         {3, 0.0F, 7.5F, 10.0F, 1U, 40, -1, 32767, false, true},
         {4, 0.06F, 6.0F, 0.0F, 2U, 20, -1, 32767, false, true},
+        {6, 0.0F, 7.0F, 10.0F, 1U, 10, -1, 32767, false, true},
         {8, 0.06F, 7.5F, 10.0F, 2U, 20, -1, 32767, false, false},
     }};
     for (const auto& definition : definitions)
@@ -51,10 +52,8 @@ struct FunFrontWeaponDefinition {
 }
 
 // This bounded solo world handles the local owner and explicit test targets.
-// It implements Laser, machine-gun, Plasma boundary-bounce, the static ID-3
-// missile path, and ID-8 Disruptor persistence across distinct vehicle hits.
-// Other weapon targeting, original ID-8 runtime parity, moving-target parity,
-// sound, and effects remain open.
+// ID 6 includes statically recovered EMP state; original impact, precision,
+// moving-target, sound and visual-effect comparisons remain open.
 class FunFrontProjectileWorld {
 public:
     struct Target {
@@ -110,7 +109,8 @@ public:
                                       0, static_cast<float>(car.ground_z), 1U,
                                       definition->damage, definition->reflects_from_edges,
                                       definition->removes_after_vehicle_hit, 0U,
-                                      definition->maximum_speed, definition->acceleration});
+                                      definition->maximum_speed, definition->acceleration,
+                                      definition->id});
                 }
             }
         }
@@ -198,6 +198,16 @@ public:
                 if ((shot.hit_participant_mask & participant_bit) != 0U) return false;
                 const auto before = target.car->current_health;
                 const bool applied = apply_fun_projectile_damage(*target.car, *target.equipment, shot.damage);
+                if (applied && shot.weapon_id == 6) {
+                    // ID 6's separate electronics protection check runs after
+                    // the common damage routine (FUN_00412650 -> FUN_0040e5a0).
+                    if (target.equipment->special_remaining != 0U) {
+                        target.equipment->special_remaining = 0U;
+                    } else if (const auto effect = fun_emp_effect_index(
+                                   target.car->forward_x, target.car->vel_y)) {
+                        (void)target.car->emp.activate(*effect, 360);
+                    }
+                }
                 shot.hit_participant_mask = static_cast<std::uint8_t>(
                     shot.hit_participant_mask | participant_bit);
                 hits_.push_back({0U, target.participant, !applied,
@@ -237,6 +247,7 @@ public:
         std::uint8_t hit_participant_mask;
         float maximum_speed;
         float acceleration;
+        std::int32_t weapon_id;
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }

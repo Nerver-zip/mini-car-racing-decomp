@@ -753,6 +753,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
     ]
@@ -847,6 +848,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FRONTEND-GHOST.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
@@ -1230,6 +1232,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
     ]
    },
@@ -1306,6 +1309,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
@@ -1491,6 +1495,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
@@ -1508,6 +1513,7 @@
     "mentions": [
      "analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md",
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md"
     ]
@@ -1553,6 +1559,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md"
     ]
    },
@@ -7269,7 +7276,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser, ID-0 machine-gun and one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 launch and one direction change have four matched world-41 samples; ID-8 stationary launch matches both slots at ticks 504\u2013510",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native paths support IDs 0, 2, 3, 4 and 8. ID-3 edge-contact tick and XY now match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510; impact remains uncaptured. Z, selected edge, vehicle impact/damage, unknown row fields, special spread branches, homing definitions, other IDs and broader Plasma launch behavior remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "Native paths support IDs 0, 2, 3, 4, 6 and 8; ID 6 impact electronics use static evidence and prepared native tests, without original impact comparison. ID-3 edge-contact tick and XY now match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510; impact remains uncaptured. Z, selected edge, vehicle impact/damage, unknown row fields, special spread branches, homing definitions, other IDs and broader Plasma launch behavior remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",

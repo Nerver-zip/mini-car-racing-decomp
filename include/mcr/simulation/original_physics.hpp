@@ -5,6 +5,7 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/fun_emp_state.hpp"
 
 #include <array>
 #include <cstddef>
@@ -352,6 +353,8 @@ original_player_start_slot(OriginalRaceMode mode) noexcept {
 }
 
 struct OriginalVehicleState {
+    // Original temporary electronics mask and counters; inactive by default.
+    FunEmpState emp{};
     // 64-bit world pose & velocity (+0x6f8..+0x788)
     double pos_x{};
     double pos_y{};

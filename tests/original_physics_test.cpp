@@ -353,6 +353,19 @@ void test_model_parameters_differ() {
     assert(s_micro.speed_2d > s_cruiser.speed_2d);
 }
 
+void test_emp_control_and_expiry_in_vehicle_step() {
+    const auto world = make_ground_world(32.0F);
+    const auto params = OriginalVehicleParameters::from_model_index(2U);
+    auto state = canonical_a1_initial_state();
+    state.pos_x = 0.0; state.pos_y = 0.0; state.pos_z = -0.05;
+    assert(state.emp.activate(1U, 1));
+    assert(step_original_vehicle(state, {0.0F, 1.0F, 0U}, params, world));
+    assert(state.ctrl_throttle < 0.0F);
+    assert(state.emp.remaining[1] == 0 && state.emp.mask == 2U);
+    assert(step_original_vehicle(state, {0.0F, 1.0F, 0U}, params, world));
+    assert(state.emp.mask == 0U);
+}
+
 void test_wheel_anchors_keep_the_pre_contact_pose() {
     // FUN_00408230 writes the anchors once per tick (0x408534), before course
     // contact moves the car; skid and wheel effects keep that pose.
@@ -1416,6 +1429,7 @@ void test_drift_lean_and_offroad_dust() {
 } // namespace
 
 int main() {
+    test_emp_control_and_expiry_in_vehicle_step();
     test_original_course_start_initializer();
     test_original_time_trial_start_assignment();
     test_original_model_contact_anchors();
