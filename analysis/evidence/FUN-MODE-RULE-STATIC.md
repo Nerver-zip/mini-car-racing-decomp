@@ -1285,8 +1285,19 @@ before EMP selection; it is called only after accepted projectile damage.
 For prepared self-hit run `20261205T014719Z-3789477`, the tick-519 shot Y was
 `-2.1222217082977295`, and preparation placed vehicle Y at that value plus
 0.06. Tick-520 shot XYZ was `(5.482646465301514, -2.1020827293395996,
-0.029999999329447746)`. With the prepared vehicle XYZ and magnitude 0.5,
-the native impulse fixture produces velocity Y within `1e-5` of original
-post-step `0.39949778725014623` and selects EMP slot 1. This is one bounded
-self-hit comparison; exact x87 rounding, full XYZ, vehicle pose at the call,
-other weapons, moving hits, and natural opponent encounters remain unverified.
+0.029999999329447746)`. The matching 512-byte telemetry record (game tick 520)
+reports vehicle XYZ `(5.482646465301514, -2.0622217082977294, 0.0)`, health 90,
+planar velocity `(0.0, 0.39949778725014623)` and vertical velocity
+`-0.30066842847343783`. These channels map to vehicle fields `+0x738`, `+0x740`
+and `+0x748`; `vel_x`/`vel_y` in the same telemetry record are seed/auxiliary
+values, not planar motion. At tick 521, the sampled vertical velocity is zero
+and Z remains zero. With the recorded vehicle position and magnitude 0.5, the
+native impulse fixture now checks all three velocity components within `1e-5`,
+grip clearing and EMP slot-1 selection. This is one bounded, prepared self-hit
+comparison; exact x87 rounding, pose at the call, other weapons, moving hits and
+natural opponent encounters remain unverified.
+
+The paired ignored `qa-io/telemetry.bin` is 1,400 version-2 records of 512 bytes
+each, SHA-256 `6f9d5e084bb4948bbe1a9d80422d0d7ff224421c8bfc32f873bf026f28212330`.
+Its tick-520 and tick-521 records provide the post-step vehicle samples above;
+the telemetry field mapping is defined in `analysis/qa_harness/shim/qa_telemetry.h`.

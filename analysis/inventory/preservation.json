@@ -1438,10 +1438,11 @@
    "entry_va": "0x0040d1f0",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "include/mcr/simulation/fun_damage.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Applies a normalized projectile-to-vehicle displacement impulse and clears grip.",
+   "fidelity_scope": "One prepared original world-41 ID-6 self-hit at tick 520 records XYZ velocity (0.0, 0.39949778725014623, -0.30066842847343783); the native normalized impulse matches all three components within 1e-5. The native fixture also checks grip clearing from the pinned instruction path. Exact call-time pose, x87 rounding boundaries, other weapons and natural hits remain open.",
    "id": "fn_0040d1f0",
    "implementation": "partial",
    "known_divergences": [],

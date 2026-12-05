@@ -6761,9 +6761,9 @@
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for Y velocity within 1e-5 in one prepared EMP self-hit",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for all three velocity components within 1e-5 against one prepared original EMP self-hit; native fixture also checks grip clearing",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Exact x87 rounding, other axes, weapons and natural hits remain open.",
+     "limitations": "Exact x87 rounding, other weapons and natural hits remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_damage.hpp"

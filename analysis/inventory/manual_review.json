@@ -694,6 +694,13 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
    ]
   },
+  "fn_0040d1f0": {
+   "fidelity": "verified_bounded",
+   "scope": "One prepared original world-41 ID-6 self-hit at tick 520 records XYZ velocity (0.0, 0.39949778725014623, -0.30066842847343783); the native normalized impulse matches all three components within 1e-5. The native fixture also checks grip clearing from the pinned instruction path. Exact call-time pose, x87 rounding boundaries, other weapons and natural hits remain open.",
+   "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+   ]
+  },
   "fn_00412190": {
    "fidelity": "verified_bounded",
    "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified.",
