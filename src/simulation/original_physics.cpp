@@ -1146,7 +1146,8 @@ bool step_original_vehicle(
     const CourseCollisionWorld& world,
     SkidMarkPool* skid_marks,
     OriginalSmokePool* smoke_pool,
-    bool latch_input_every_6_ticks) noexcept {
+    bool latch_input_every_6_ticks,
+    std::uint8_t* fun_protection) noexcept {
     if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
         !std::isfinite(state.pos_z) || !std::isfinite(state.vel_x) ||
         !std::isfinite(state.vel_y) || !std::isfinite(state.vel_z) ||
@@ -1154,6 +1155,18 @@ bool step_original_vehicle(
         !std::isfinite(state.roll)) {
         return false;
     }
+
+    // FUN_0040ef00 consumes one protection charge for damage in (15, 1000).
+    // A blocked hit leaves health and the self-damage latch untouched.
+    const auto self_damage = [&](std::int32_t amount) {
+        if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
+            *fun_protection = 0U;
+            return;
+        }
+        state.current_health = std::bit_cast<std::int32_t>(
+            std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
+        state.fun_self_damage_penalty = state.current_health < 0;
+    };
 
     // 0. Control sampling (every 6 ticks in FUN_00447f50 -> FUN_0040d2b0).
     if (!latch_input_every_6_ticks || (state.tick % 6ULL) == 0ULL) {
@@ -1319,8 +1332,7 @@ bool step_original_vehicle(
             // FUN_0040ef00(2, +0xaa4): +0x908 (health) -= 2; +0xb0c = 40,
             // +0xb90 = 2, +0xa0c = own participant and +0x9ec is set only
             // when the resulting health is negative.
-            state.current_health -= 2;
-            state.fun_self_damage_penalty = state.current_health < 0;
+            self_damage(2);
             const float speed_f = static_cast<float>(state.speed);
             const float lava_arg =
                 (static_cast<float>(static_cast<std::int32_t>(u) + 0x100) * 0.88F /
@@ -1960,10 +1972,8 @@ bool step_original_vehicle(
                              static_cast<double>(0.9F) +
                          static_cast<double>(0.1F)) * 255.0);
                 state.barrier_sound_cooldown = 20; // 120 / 6
-                state.current_health -=
-                    static_cast<std::int32_t>(scale * 10.0 + 0.5);
+                self_damage(static_cast<std::int32_t>(scale * 10.0 + 0.5));
                 // FUN_00409650 passes the car's own +0xaa4 as damage source.
-                state.fun_self_damage_penalty = state.current_health < 0;
             }
 
             const double coeff = 0.99 + 0.5 * v_dot_n;
@@ -2038,9 +2048,8 @@ bool step_original_vehicle(
                 state.recovery_timer = 3 * static_cast<std::int32_t>(
                                                kOriginalIntegrationDivisor) / 2;
             } else if (state.hazard_cooldown == 0) {
-                state.current_health -= 20;
+                self_damage(20);
                 // FUN_0040e550 passes the car's own participant index.
-                state.fun_self_damage_penalty = state.current_health < 0;
                 state.hazard_cooldown = static_cast<std::int32_t>(
                     kOriginalIntegrationDivisor) / 5;
             }

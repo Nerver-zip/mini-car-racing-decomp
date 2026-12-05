@@ -87,7 +87,12 @@ path clears it, and the Fun destruction pass consumes it via the score helper.
 The native lava (`0x4088f8..0x408903`), barrier (`0x4099de`, `0x409d15..0x409d24`)
 and type-2 hazard (`0x40e55d..0x40e566`) paths now also update the latch after
 their existing health subtraction, since these original calls supply the
-vehicle's own index. Native environmental protection is not yet modeled;
+vehicle's own index. Native Fun physics now receives the equipment protection
+byte and applies the `FUN_0040ef00` bounds (`15 < damage < 1000`) to these
+environmental paths. A native type-2 hazard fixture checks that a protected
+20-damage contact consumes the charge, preserves health and an existing latch,
+and still starts the hazard cooldown. This is instruction-supported native
+coverage, not an original environmental-protection capture; the shield sound,
 other damage writers and the native finish guard remain open. Full dataflow and
 runtime parity are unverified.
 

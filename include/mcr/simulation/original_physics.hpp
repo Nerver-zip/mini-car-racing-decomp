@@ -553,6 +553,7 @@ bool step_original_vehicle(
     const CourseCollisionWorld& world,
     SkidMarkPool* skid_marks = nullptr,
     OriginalSmokePool* smoke_pool = nullptr,
-    bool latch_input_every_6_ticks = false) noexcept;
+    bool latch_input_every_6_ticks = false,
+    std::uint8_t* fun_protection = nullptr) noexcept;
 
 } // namespace mcr::simulation

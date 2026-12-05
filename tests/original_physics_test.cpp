@@ -1157,6 +1157,20 @@ void test_offroad_themes_and_fatal_abyss() {
         }
         assert(lost >= 20 && lost % 20 == 0 && lost <= 40);
 
+        auto protected_car = canonical_a1_initial_state();
+        protected_car.pos_x = 0.0;
+        protected_car.pos_y = -0.5;
+        protected_car.max_health = 80;
+        protected_car.current_health = 1;
+        protected_car.fun_self_damage_penalty = true;
+        std::uint8_t protection = 1U;
+        for (int t = 0; t < 200 && protection; ++t) {
+            assert(step_original_vehicle(protected_car, {0.0F, 1.0F, 0U}, params,
+                                         damage_world, nullptr, nullptr, false, &protection));
+        }
+        assert(protection == 0U && protected_car.current_health == 1 &&
+               protected_car.fun_self_damage_penalty && protected_car.hazard_cooldown > 0);
+
         const auto oil_world = world_with(0U);
         auto oil_car = canonical_a1_initial_state();
         oil_car.pos_x = 0.0;

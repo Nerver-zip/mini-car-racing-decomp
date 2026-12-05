@@ -695,7 +695,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             if (run_physics) {
                 if (!simulation::step_original_vehicle(
                         state, input, context.parameters, context.collision_world,
-                        &skidmarks, &smoke_pool, true)) {
+                        &skidmarks, &smoke_pool, true,
+                        fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
                     throw std::runtime_error("original physics rejected a fixed step");
                 }
             } else {
