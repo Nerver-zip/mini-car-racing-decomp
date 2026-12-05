@@ -1153,7 +1153,12 @@ void test_offroad_themes_and_fatal_abyss() {
         for (int t = 0; t < 200; ++t) {
             const int before = car.current_health;
             assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, damage_world));
-            if (car.current_health < before) lost += before - car.current_health;
+            if (car.current_health < before) {
+                assert(car.fun_self_source_this_tick);
+                lost += before - car.current_health;
+            } else {
+                assert(!car.fun_self_source_this_tick);
+            }
         }
         assert(lost >= 20 && lost % 20 == 0 && lost <= 40);
 
@@ -1169,7 +1174,8 @@ void test_offroad_themes_and_fatal_abyss() {
                                          damage_world, nullptr, nullptr, false, &protection));
         }
         assert(protection == 0U && protected_car.current_health == 1 &&
-               protected_car.fun_self_damage_penalty && protected_car.hazard_cooldown > 0);
+               protected_car.fun_self_damage_penalty && protected_car.hazard_cooldown > 0 &&
+               !protected_car.fun_self_source_this_tick);
 
         const auto oil_world = world_with(0U);
         auto oil_car = canonical_a1_initial_state();
@@ -1305,7 +1311,8 @@ void test_offroad_themes_and_fatal_abyss() {
             break;
         }
     }
-    assert(destroyed_in_abyss && fall_car.face_id == -1);
+    assert(destroyed_in_abyss && fall_car.face_id == -1 &&
+           fall_car.fun_self_source_this_tick && !fall_car.fun_self_damage_penalty);
 }
 
 void test_drift_lean_and_offroad_dust() {

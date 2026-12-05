@@ -1156,6 +1156,8 @@ bool step_original_vehicle(
         return false;
     }
 
+    state.fun_self_source_this_tick = false;
+
     // FUN_0040ef00 consumes one protection charge for damage in (15, 1000).
     // A blocked hit leaves health and the self-damage latch untouched.
     const auto self_damage = [&](std::int32_t amount) {
@@ -1165,6 +1167,7 @@ bool step_original_vehicle(
         }
         state.current_health = std::bit_cast<std::int32_t>(
             std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
+        state.fun_self_source_this_tick = true;
         state.fun_self_damage_penalty = state.current_health < 0;
     };
 
@@ -1735,6 +1738,7 @@ bool step_original_vehicle(
             // FUN_0040d380 / FUN_0040d380-driven freeze in the coordinator.
             state.current_health = -1;
             state.fun_self_damage_penalty = false;
+            state.fun_self_source_this_tick = true;
         }
         // 0x40a5c3..0x40a637 (heightfield fallback) NEVER runs the
         // landing/downhill block: 0x40a385..0x40a5c1 (the landing transform,

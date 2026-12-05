@@ -19,6 +19,9 @@ public:
     explicit FunCombatAttribution(std::size_t participants) : source_(participants) {}
     void reset() noexcept { std::fill(source_.begin(), source_.end(), std::nullopt); }
     void clear(std::size_t participant) { source_.at(participant).reset(); }
+    void observe_self_source(std::size_t participant) {
+        source_.at(participant) = participant;
+    }
 
     void observe(std::span<const FunFrontProjectileWorld::Hit> hits) {
         for (const auto& hit : hits) {

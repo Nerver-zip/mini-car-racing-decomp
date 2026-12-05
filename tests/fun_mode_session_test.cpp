@@ -523,6 +523,10 @@ int main() {
     const std::array blocked_hits{FunFrontProjectileWorld::Hit{1U, 1U, true, false}};
     attribution.observe(blocked_hits);
     check(attribution.source(1U) == 0U, "blocked hit keeps prior damage attribution");
+    attribution.observe_self_source(1U);
+    check(attribution.source(1U) == 1U, "environmental self source replaces earlier attacker");
+    attribution.observe(accepted_hits);
+    check(attribution.source(1U) == 0U, "later accepted projectile replaces environmental source");
     attribution.destroyed(1U, combat_match, false);
     check(combat_match.score(0) == 0, "unverified destruction guards cannot award a point");
     attribution.destroyed(1U, combat_match, true);

@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Accepted environmental self-damage and below-heightfield destruction now update Fun combat attribution before projectile processing; protected hazard hits do not replace the prior source. Native fixtures cover these pathways, while original environmental matrix outcomes and full eligibility guards remain unverified. See [penalty evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-penalty-latch-static-writer).
+
 - Fun destruction clears protection and the electronics mask immediately. A prepared original destruction and the native lifecycle fixture both reach zero for these fields and use a 120-update inactive interval; the electronics counter and full state/pose are not compared at the same update. See [destruction evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#shared-destruction-and-respawn-path).
 
 - The Deathmatch self-damage penalty latch is partially wired for accepted projectile damage, lava, barrier and type-2 hazard damage; below-heightfield destruction clears it. One prepared original Laser self-hit confirms health -10 and score 1 to 0 against the native fixture. Native environmental damage now consumes protection for the pinned damage bounds; a native type-2 hazard fixture covers the block, but an original environmental-protection capture, shield sound, other damage sources, finish guards and natural scoring remain open. See [penalty evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-penalty-latch-static-writer).

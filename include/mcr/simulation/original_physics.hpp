@@ -415,8 +415,10 @@ struct OriginalVehicleState {
     // Health, active & hazard timers (FUN_0040d440 / FUN_00408590 / FUN_0040d380).
     std::int32_t max_health{80};
     std::int32_t current_health{80};
-    // Original vehicle +0x9ec; only the projectile writer is currently wired.
+    // Original vehicle +0x9ec; writers are only partially reconstructed.
     bool fun_self_damage_penalty{};
+    // Transient notification: physics wrote this participant as damage source.
+    bool fun_self_source_this_tick{};
     bool car_active{true};
     std::int32_t respawn_timer{};
     std::int32_t booster_timer{};

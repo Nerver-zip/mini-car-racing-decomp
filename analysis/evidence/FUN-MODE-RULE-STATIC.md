@@ -96,6 +96,19 @@ coverage, not an original environmental-protection capture; the shield sound,
 other damage writers and the native finish guard remain open. Full dataflow and
 runtime parity are unverified.
 
+The source written by those environmental paths is also used by the original
+destruction matrix guard at `0x4205a2..0x4205ef` (RVAs `0x205a2..0x205ef`).
+Previously native Fun attribution only observed projectile hits, so an
+environmental self-destruction could omit the diagonal result. Native physics
+now reports accepted self-sourced environmental damage and below-heightfield
+destruction to the Fun attribution tracker before projectile updates; a later
+accepted projectile can replace that source, and a blocked hazard does not
+replace it. The ordering corresponds to the original projectile manager call
+at `0x4204e1` before the destruction pass. Native fixtures check type-2
+damage, protection, falling, and attribution replacement; no original
+environmental-destruction matrix trace or same-tick multi-source comparison
+has been captured. The native green and lap-field guards remain incomplete.
+
 The world-41 asset fixture also reuses the observed Laser self-hit geometry
 with native-only prepared health 30 and score 1. Both shots reduce health to
 -10, set the native latch and lead to score 0 after the native destruction

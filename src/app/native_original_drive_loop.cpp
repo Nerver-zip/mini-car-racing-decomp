@@ -780,6 +780,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             if (fun_session) {
+                if (run_physics && state.fun_self_source_this_tick)
+                    fun_combat->observe_self_source(0U);
                 if (fun_projectiles && fun_equipment) {
                     auto held = fun_fire_held;
                     auto pressed = fun_fire_pressed;
