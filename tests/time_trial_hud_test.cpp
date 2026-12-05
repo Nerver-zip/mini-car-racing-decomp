@@ -66,6 +66,15 @@ int main() {
     const mcr::formats::HudImage strip{
         640U, 20U, std::vector<std::uint16_t>(640U * 20U, 0x2104U)};
     std::vector<std::uint16_t> frame(640U * 480U, 0U);
+    {
+        const mcr::formats::HudSprite digit{2U, 1U, {8U, 8U}};
+        const mcr::formats::HudSprite suffix{1U, 1U, {8U}};
+        hud_draw_fun_solo_rank(frame, 640U, 480U, digit, suffix);
+        CHECK(frame[158U] == 0x67ecU && frame[159U] == 0x67ecU &&
+              frame[9U * 640U + 160U] == 0x67ecU && frame[160U] == 0U &&
+              frame[157U] == 0U && frame[161U] == 0U);
+        std::fill(frame.begin(), frame.end(), 0U);
+    }
     hud_draw_status_strip(frame, 640U, 480U, strip);
     CHECK(frame[459U * 640U + 10U] == 0U);
     CHECK(frame[460U * 640U + 10U] == 0x2104U);

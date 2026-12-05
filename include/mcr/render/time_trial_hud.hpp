@@ -128,6 +128,20 @@ inline void hud_draw_sprite(std::vector<std::uint16_t>& pixels, std::size_t widt
     }
 }
 
+// Solo Fun modes: FUN_0043c390 draws the first-place digit right-aligned at
+// x=160 and the ordinal suffix at (160,9), in the captured rank-0 colour.
+// Multiplayer ordering and the other ordinal resources are not modeled here.
+inline void hud_draw_fun_solo_rank(std::vector<std::uint16_t>& pixels,
+                                   std::size_t width, std::size_t height,
+                                   const formats::HudSprite& digit,
+                                   const formats::HudSprite& suffix) {
+    constexpr auto color = hud_expand_rgb565(0x67ecU);
+    hud_draw_sprite(pixels, width, height, 160L - static_cast<long>(digit.width), 0,
+                    digit, color[0], color[1], color[2]);
+    hud_draw_sprite(pixels, width, height, 160L, 9L, suffix,
+                    color[0], color[1], color[2]);
+}
+
 // Blits the original minimap coverage mask at 1:1 (the original draws it at
 // the frame origin; the visible outline spans roughly x 36..118, y 55..98).
 inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t width,

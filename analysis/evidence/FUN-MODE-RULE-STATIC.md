@@ -1077,9 +1077,31 @@ label and score in the upper right, a minimap in the upper left and the health
 strip at the bottom while the prepared score is 9. The native Fun HUD now
 uses the canonical PTS and digit sprites, course minimap and health-strip
 resources. The score placement is fitted to this frame; negative-score sign,
-minutes-limit timer placement, rank and other Fun indicators have not been
+minutes-limit timer placement, multiplayer rank and other Fun indicators have not been
 compared. The former text diagnostic is no longer part of the normal HUD; its opt-in
 `MCR_DEBUG_FUN_HUD` overlay may be obscured by the status strip.
+
+The natural one-player timed CTF run `20261203T220043Z-2251691` also shows a
+green `1ST` at the top of the gameplay frame captured at 240 seconds. On
+executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+the non-Time-Trial branch of `FUN_0043c390` (RVA `0x3c390`),
+`0x43c5a0..0x43c625`, uses the ranking index to select an ordinal sprite,
+digit and RGB565 colour. `FUN_0043ab10` loads the ordinal table starting with
+DAT 219 at `0x43ad50`; digit 1 is DAT 199. For the observed first-place case
+the captured HUD structure supplies colour `0x67ec`. The native solo Fun HUD
+draws digit 1 right-aligned at x=160, y=0 and suffix 219 at x=160, y=9.
+The captured original frame SHA-256 is
+`3845dac92485aef1fa1d044fc85ff5f702c55e072b57652263ad3c2d54a490d1`;
+the native Capture smoke frame SHA-256 is
+`68213b19f156d98890008c632ecc8bb26629e63e1f1574b80bf57f56c13df616`.
+In region x=130..189, y=0..39, a green-pixel threshold (`g > 170` and
+`g > 1.6*r`, `g > 1.6*b`) finds 419 original pixels, 418 native pixels,
+418 shared, and identical visible bounds `(141,1)..(181,34)`. This is one
+thresholded overlay comparison with different background and capture times,
+not full-frame or multiplayer ranking parity. The REA/Ghidra analysis attempt
+failed with a temporary-directory disk-quota error; the static addresses above
+were checked directly with `objdump` and the existing HUD dump.
 
 In directly score-prepared solo CTF run `20261203T152740Z-1618857`, the
 shim set score to the limit before the original update; the prepared contact

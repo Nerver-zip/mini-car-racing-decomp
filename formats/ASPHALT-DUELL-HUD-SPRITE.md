@@ -25,7 +25,8 @@ tags:
   closing frontend pass found it as a missing half-covered row under `LAP` in the pause frames.
   This was corrected in MCR-11.1 against the prepared runtime structs and the original full
   frames: DAT 198 (big digit `0`) is 25 x 38, DAT 218 (`LAP`) is 31 x 18, DAT 242 (`BT:`) is
-  21 x 16. The original full frame at tick 0 draws `BT:`, so the canonical build uses the
+  21 x 16. DAT 219 is the 23 x 20 first-place suffix, paired with DAT 199
+  (20 x 36 digit 1) in the observed solo Fun rank. The original full frame at tick 0 draws `BT:`, so the canonical build uses the
   English 233..242 block; DAT 252 is the German `BZ:` counterpart. The older reading
   (38 x 25 and 18 x 31) swapped the two words.
   Resources `198..207` are the big lap digits (20-29 x 36-38), `208..217` the small timer digits

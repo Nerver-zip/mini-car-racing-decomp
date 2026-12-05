@@ -2618,6 +2618,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
         std::array<std::optional<formats::HudSprite>, 10> hud_small_digits;
         std::optional<formats::HudSprite> hud_bt_label;  // resource 242 (English `BT:`)
+        std::optional<formats::HudSprite> fun_first_suffix; // resource 219
         bool hud_sprites_tried = false;
         if (const char* forced = std::getenv("MCR_DEBUG_FORCE_LAMPS")) {
             hud_lamps = static_cast<std::uint8_t>(std::atoi(forced));  // QA aid only
@@ -2963,6 +2964,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                         hud_lap_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 218U, 4096U, "HUD label"));
+                        fun_first_suffix = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 219U, 4096U, "HUD first-place suffix"));
                         hud_colon = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
                         hud_status_strip = formats::decode_hud_image(
@@ -2988,6 +2991,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     } catch (const std::exception&) {
                         hud_bt_label.reset();
                         hud_lap_label.reset();
+                        fun_first_suffix.reset();
                         hud_colon.reset();
                         hud_status_strip.reset();
                         hud_health_frames.clear();
@@ -4232,6 +4236,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             render::hud_draw_minimap_marker(full_frame_pixels, 640U, 480U, marker.x, marker.y);
                         }
                     }
+                    if (frontend_record && frontend_record->fun_session &&
+                        frontend_record->fun_session->participants == 1U &&
+                        hud_big_digits[1] && fun_first_suffix)
+                        render::hud_draw_fun_solo_rank(full_frame_pixels, 640U, 480U,
+                                                       *hud_big_digits[1], *fun_first_suffix);
                     if (hud_status_strip)
                         render::hud_draw_status_strip(full_frame_pixels, 640U, 480U, *hud_status_strip);
                     render::hud_draw_status_health(full_frame_pixels, 640U, 480U, hud_health_frames,

@@ -3772,6 +3772,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
@@ -3809,6 +3810,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
@@ -10620,7 +10622,7 @@
       "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for static layout, timers, lap counter, minimap mask/position (including the exact 21-pixel marker sprite; marker placement recovered from `0x3d18c..0x3d243`, `course_minimap_marker_pixel`, zero differing marker pixels at two paused ticks, see [race boxes](../analysis/evidence/FRONTEND-RACE-BOXES.md#marker-recovered-and-skid-edges-bounded-2026-11-30); other courses and the clamps are not compared), status strip and DAT 240 `False Start!` banner on course-0 full frames (banner IoU 0.902, pixel agreement 0.973); `NONE` for multi-player branches and remaining event resources",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one thresholded solo Fun first-place overlay and static layout, timers, lap counter, minimap mask/position (including the exact 21-pixel marker sprite; marker placement recovered from `0x3d18c..0x3d243`, `course_minimap_marker_pixel`, zero differing marker pixels at two paused ticks, see [race boxes](../analysis/evidence/FRONTEND-RACE-BOXES.md#marker-recovered-and-skid-edges-bounded-2026-11-30); other courses and the clamps are not compared), status strip and DAT 240 `False Start!` banner on course-0 full frames (banner IoU 0.902, pixel agreement 0.973); `NONE` for multi-player branches and remaining event resources",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Split-screen branches and countdown-banner/resource-227 path are not reconstructed; the banner blink phase is bounded by a 6-tick capture; status-strip dither and minimap edges are bounded residuals (D-11). 2026-11-30: race messages draw while tick modulo 120 exceeds 60 and the destroyed driver has no minimap marker ([note](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md#remaining-time-trial-pixels-recovered-2026-11-30)).",
      "mapping": "one_to_one",

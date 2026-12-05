@@ -71,6 +71,10 @@ int main() {
         const auto zero = decode_hud_sprite(entry(198));  // big digit 0
         CHECK(zero.has_value());
         if (zero) { CHECK(zero->width == 25U && zero->height == 38U); }
+        const auto one = decode_hud_sprite(entry(199));
+        const auto first = decode_hud_sprite(entry(219));
+        CHECK(one && one->width == 20U && one->height == 36U);
+        CHECK(first && first->width == 23U && first->height == 20U);
         for (std::size_t id = 198; id <= 217; ++id) {
             const auto sprite = decode_hud_sprite(entry(id));
             CHECK(sprite.has_value());

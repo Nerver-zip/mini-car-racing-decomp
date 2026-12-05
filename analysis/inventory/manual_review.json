@@ -903,9 +903,10 @@
   },
   "fn_0043c390": {
    "fidelity": "verified_bounded",
-   "scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. Arrow rendering is composited by FUN_004215c0; this routine's bounded claim is the HUD layout and current measured presentation captures. Internal pivot and general viewport-edge behavior remain unverified.",
+   "scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. One solo Fun first-place overlay has matching visible bounds and 418 shared thresholded green pixels in original/native screenshots. Multiplayer ranking and full-frame parity remain unverified. Arrow rendering is composited by FUN_004215c0; its internal pivot and general viewport-edge behavior remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "docs/COMPARISON.md"
    ]
   },

@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- The solo Fun HUD draws the original first-place digit and suffix. One natural original CTF screenshot and one native screenshot have the same rank-overlay bounds and 418 shared thresholded green pixels (one original-only); multiplayer positions and full-frame parity remain unverified. See [Fun HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#limit-selection-countdown-and-standings).
+
 - Successful Ammo Up and repair replacements request original sound resource 423 at the replacement XY. Prepared native frontend fixtures verify the event; original effect-allocation failure, audio timing and attenuation remain unverified. See [pickup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#pickup-replacement-ordering-and-destruction).
 
 - Ground-following projectiles use the original six-count owner immunity and approach the selected surface at the instruction-derived speed. A canonical world-41 Missile replay matches original Z and immunity through ticks 504–569 and expires at the original edge tick 570. Other terrain, airborne launches and exact contact state remain unverified. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md#ground-following-and-owner-immunity).
@@ -166,8 +168,8 @@ Keep the PR in Draft and do not merge.
   follow results → rating → Fun selector with zero points. Multi-participant
   ties, natural-timeout confirmation clicks and Fun
   pause/quit return beyond the sampled Deathmatch and prepared-possession Keep routes remain open.
-- The Fun HUD uses original points, minimap and health resources and displays
-  the Ammo Up/Armor Up banners. Rank and other indicators remain incomplete.
+- The Fun HUD uses original solo first-place, points, minimap and health resources and displays
+  the Ammo Up/Armor Up banners. Multiplayer rank and other indicators remain incomplete.
 
 ## Delivery scope
 
