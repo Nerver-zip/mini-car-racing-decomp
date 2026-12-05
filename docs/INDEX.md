@@ -123,6 +123,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FUN-TRACK-WORLD-MAPPING.md](../analysis/evidence/FUN-TRACK-WORLD-MAPPING.md) | Fun track world-resource mapping and spawn evidence. |
 | [analysis/evidence/MCR-12-CURRENT-STATE-AUDIT.md](../analysis/evidence/MCR-12-CURRENT-STATE-AUDIT.md) | Fun mode evidence boundaries, native coverage and open comparisons. |
 | [analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md) | Original Capture candidate lists for worlds 41–51 and one world-42 seeded pickup-to-flag sequence matched against native placement. |
+| [analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md) | Solo Deathmatch pause, resume and cancellation through results and rating to the Fun track selector. |
 | [analysis/evidence/MCR-12-FUN-TIME-LIMIT.md](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md) | Original CTF countdown origin, natural one-minute expiry and one-player Results screen, plus a prepared branch probe. |
 | [analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md) | Target-guided natural world-41 CTF pickup, capture score, replacement, and sampled native replay boundaries. |
 | [analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md) | Five instrumented target-guided world-41 Keep runs; the fifth records thirteen natural periodic points, with sampled native cadence and score-preservation regressions. |

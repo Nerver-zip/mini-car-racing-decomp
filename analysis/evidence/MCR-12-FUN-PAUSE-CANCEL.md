@@ -1,0 +1,47 @@
+---
+title: "MCR-12 Fun pause and cancellation"
+summary: "One original solo Deathmatch pause, resume and cancellation route."
+category: evidence
+status: current
+tags:
+  - fun-modes
+  - pause
+  - frontend
+---
+
+# Fun pause and cancellation
+
+On 2026-12-04, the canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+was run with the isolated headless runner. Run
+`analysis/raw/runtime-traces/mcr03/followup/20261205T002957Z-3684286/`
+passed its Xvfb/Xauthority isolation smoke test. The driven route selected
+Multiplayer Splitscreen, Fun-Modes and Deathmatch, with one player, and a
+Fun track. Images and input log are ignored local evidence.
+
+During active play, Escape opened a Pause box containing only **Cancel race**
+and **Ok** (`paused.png`). Clicking Ok returned to the race (`resumed.png`).
+A second Escape followed by Cancel race led to **Race results** with the
+player's zero score (`cancelled.png`), then Ok led to **Overall Rating**
+(`after_results.png`), and its Ok returned to **Fun tracks**
+(`after_rating.png`). There was no confirmation between clicking Cancel race
+and the sampled result. A subsequent Cancel at the track selector did show
+**Really exit game?** (`before_course.png`), a distinct operation. The
+runner exited 143 after the driver's explicit isolated Wine shutdown; the
+captures precede shutdown. No score or game-state injection was used.
+
+The native Fun pause now uses the observed two-button layout, and cancellation
+preserves the current one-player score for the existing results and rating
+route. Applying this layout and route to CTF and Keep is inferred from the
+shared frontend, not independently observed. Nonzero scores, timing during
+countdown, flag carrying, destruction, completed matches, sound, multiple
+participants and subsequent session cleanup remain unverified against the
+original. The separate native R reset shortcut is not evidence of an original
+pause-menu restart command.
+
+Native integration regression: with canonical local assets,
+`xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --objective-fixture`
+passed. The prepared objective fixture scores through native contact and
+crossing, then checks that cancellation publishes a positive score and goes
+through both result panels to the same selected track. This is a native
+regression, not an original CTF comparison.

@@ -250,7 +250,13 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         image.convert("RGB").save(
                             capture_output / f"{name}-track-{track}.png",
                             format="PNG", optimize=True)
-                checkpoint("click", "course_selector", x=319, y=261, course=track)
+                checkpoint("click", "race_results", x=319, y=261)
+                result_output = process_log.read_text(errors="replace")
+                results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", result_output)
+                if not results or (fixture_active and int(results[-1][0]) < 1):
+                    raise RuntimeError(f"{name} track {track}: cancel lost its result score: {results[-1:]}")
+                checkpoint("click", "overall_rating", x=319, y=386)
+                checkpoint("click", "course_selector", x=319, y=386, course=track)
                 suffix = " objective=passed" if fixture_active else ""
                 if missile_fixture:
                     suffix += " missile_fire=passed@400"

@@ -4740,7 +4740,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_hud_remaining_centis = fun.limit_kind() == simulation::FunLimitKind::minutes
                     ? std::optional<int>{std::max(0, fun.remaining_ticks()) * 100 / 120}
                     : std::nullopt;
-                if (frontend_record != nullptr && fun.ready_for_results()) {
+                if (frontend_record != nullptr) {
                     frontend_record->fun_final_score = fun.score(0);
                     frontend_record->fun_final_self_destructions = fun.combat_result(0, 0);
                 }
@@ -5075,6 +5075,22 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     // audio is silent while the box is open; the finish box,
                     // unlike this one, leaves it playing.
                     if (sound_backend) sound_backend->suspend();
+                    if (options.sandbox_course && frontend_record &&
+                        frontend_record->fun_session) {
+                        const auto choice = run_race_dialog(
+                            renderer, render::fun_pause_box_buttons, 1,
+                            capture_race_canvas(renderer),
+                            [&](render::FrontendCanvas& canvas, int focused,
+                                int pressed) {
+                                render::draw_fun_pause_box(
+                                    canvas, frontend_widgets->art(),
+                                    *frontend_pause_font, focused, pressed);
+                            }, frontend_widgets->pointer);
+                        if (sound_backend) sound_backend->resume();
+                        if (!choice) return app::NativeDrivePauseChoice::window_closed;
+                        return *choice == 0 ? app::NativeDrivePauseChoice::cancel_race
+                                            : app::NativeDrivePauseChoice::resume;
+                    }
                     const auto choice = run_race_dialog(
                         renderer, render::pause_box_buttons, 2,
                         capture_race_canvas(renderer),

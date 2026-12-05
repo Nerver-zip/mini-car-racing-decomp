@@ -2727,12 +2727,13 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 persist();
             }
             state.screen = FrontendScreen::time_trial_race;
-            if (race_exit == native_race_frontend_cancelled) {
+            if (race_exit == native_race_frontend_cancelled && !fun_sandbox) {
                 (void)apply_frontend_action(
                     state, FrontendAction::escape_from_time_trial);
                 (void)apply_frontend_action(
                     state, FrontendAction::pause_cancel_race);
-            } else if (race_exit == native_race_frontend_finished) {
+            } else if (race_exit == native_race_frontend_finished ||
+                       (fun_sandbox && race_exit == native_race_frontend_cancelled)) {
                 if (fun_sandbox && record.fun_session && record.fun_final_score &&
                     record.fun_final_self_destructions) {
                     state.post_race = {};
@@ -2742,7 +2743,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     PostRaceRow row;
                     row.kills = -*record.fun_final_self_destructions;
                     row.total = row.kills;
-                    if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE"))
+                    if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") ||
+                        std::getenv("MCR_QA_FUN_TELEMETRY"))
                         std::cout << "fun_qa_result score=" << *record.fun_final_score
                                   << " self_destructions=" << *record.fun_final_self_destructions
                                   << std::endl;

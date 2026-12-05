@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- One original solo Deathmatch capture shows a two-button pause and Cancel race → results → overall rating → Fun tracks; the native Fun flow now follows that route. Other modes and nonzero-score cancellation remain unverified; see [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md).
+
 - All 11 Fun selector entries map to DAT worlds 41-51. Deathmatch, Capture
   the Flag and Keep the Flag launch from the English frontend on all 11 worlds:
   33 one-human, offline combinations.
@@ -139,7 +141,7 @@ Keep the PR in Draft and do not merge.
   before returning to the Fun selector. A natural one-minute CTF run also
   reaches the original one-player Results panel with rank 1 and 0 points.
   Multi-participant ties, the timed `Ok`/rating/selector route and Fun
-  pause/quit return remain open.
+  pause/quit return beyond the sampled solo Deathmatch route remain open.
 - The Fun HUD uses original points, minimap and health resources and displays
   the Ammo Up/Armor Up banners. Rank and other indicators remain incomplete.
 
@@ -260,7 +262,7 @@ baseline is recorded), other carrier-loss causes and respawn positions, expanded
 placement and RNG behavior on other tracks/modes and later placements (the
 world-42 startup stream is matched through its first flag draw), broader Deathmatch
 attribution guards, multi-participant timer ties and ranking, the timed `Ok`
-route, the exact runout-to-zero update, Fun pause/quit and frontend cleanup,
+route, the exact runout-to-zero update, unsampled Fun pause/quit cases and frontend cleanup,
 and full HUD status. The one-world RNG match does not establish random
 behavior on the other tracks. Weapon behavior remains incomplete and is part of
 MCR-12 acceptance: Laser and machine-gun damage/attribution need broader original
