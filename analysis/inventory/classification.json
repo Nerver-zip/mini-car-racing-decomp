@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 656,
+  "high": 657,
   "low": 150,
-  "medium": 553
+  "medium": 552
  },
  "functions": [
   {
@@ -2284,21 +2284,24 @@
   {
    "body_size": 311,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "CTF carrier sweep test called by FUN_004201b0 at 0x4208b6 before flag-loss handling; same-update destruction is static evidence only."
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-MANUAL",
    "entry_rva": "0x0000edc0",
    "entry_va": "0x0040edc0",
    "id": "fn_0040edc0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040edc0",
    "outgoing_code_refs": 6,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0040edc0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "collision",
+    "race_lifecycle"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -27992,12 +27995,12 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 238,
+ "mapped_function_count": 239,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 38,
   "camera": 11,
-  "collision": 24,
+  "collision": 25,
   "hud": 31,
   "input": 15,
   "menus": 30,
@@ -28005,7 +28008,7 @@
   "particles": 16,
   "persistence": 40,
   "physics": 34,
-  "race_lifecycle": 17,
+  "race_lifecycle": 18,
   "rendering": 102,
   "resources": 50,
   "startup": 50,

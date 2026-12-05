@@ -1057,6 +1057,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
     ]
@@ -1300,6 +1301,16 @@
     "address": "0x0040ed20",
     "function_id": "fn_0040ed20",
     "function_name": "FUN_0040ed20",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    ]
+   },
+   {
+    "address": "0x0040edc0",
+    "function_id": "fn_0040edc0",
+    "function_name": "FUN_0040edc0",
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
@@ -5127,10 +5138,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 7,
-   "one_to_one": 393,
+   "one_to_one": 394,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 405
+  "unique_addresses": 406
  },
  "evidence_only_addresses": [
   {
@@ -5200,8 +5211,8 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 222,
- "function_map_unique_addresses": 242,
+ "function_map_rows": 223,
+ "function_map_unique_addresses": 243,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
   {
@@ -6695,7 +6706,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the `FUN_00408230` matrix; keeps previous and current XY.",
-     "row_index": 221,
+     "row_index": 222,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7013,6 +7024,36 @@
      ],
      "responsibility": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`.",
      "row_index": 211,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x0000edc0",
+   "entry_va": "0x0040edc0",
+   "function_id": "fn_0040edc0",
+   "name": "FUN_0040edc0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0040edc0",
+     "evidence_codes": [
+      "FM",
+      "FNP"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+     ],
+     "fidelity_status": "INDIRECT",
+     "fidelity_text": "`INDIRECT` for one naturally driven sampled crossing; same-update destruction ordering is static and native-tested only",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "No direct original runtime trace of simultaneous destruction and crossing, x87 edge parity or every probe lifecycle. See [Capture crossing ordering](../analysis/evidence/FUN-MODE-RULE-STATIC.md#capture-crossing-and-destruction-ordering-static).",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "Tests the carrier's two previous/current XY probe segments against the selected Capture line; the coordinator calls it before carrier-loss handling.",
+     "row_index": 221,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -13888,8 +13929,8 @@
   "tests/vehicle_render_data_test.cpp": true,
   "tests/vehicle_resource_map_test.cpp": true
  },
- "recognized_addresses": 238,
- "recognized_function_links": 238,
+ "recognized_addresses": 239,
+ "recognized_function_links": 239,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",

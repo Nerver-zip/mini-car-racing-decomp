@@ -573,6 +573,15 @@
     "startup"
    ],
    "rationale": "Pinned intro output routine uses internal byte data and a conversion lookup to write 16- or 32-bit destination values; pixel semantics remain open (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_0040edc0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "race_lifecycle",
+    "collision"
+   ],
+   "rationale": "CTF carrier sweep test called by FUN_004201b0 at 0x4208b6 before flag-loss handling; same-update destruction is static evidence only."
   }
  },
  "implementation_overrides": {
@@ -1233,6 +1242,10 @@
   "fn_00406550": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned intro output conversion branches and lookup accesses are documented from its complete function body; channel and surface semantics remain open (FRONTEND-INTRO-DECODER.md)."
+  },
+  "fn_0040edc0": {
+   "binary_understanding": "analyzed",
+   "rationale": "The x86 body tests two carrier XY sweep segments against the selected Capture line; see FUN-MODE-RULE-STATIC.md. Floating-point boundaries and simultaneous destruction need runtime comparison."
   }
  },
  "known_divergences": {

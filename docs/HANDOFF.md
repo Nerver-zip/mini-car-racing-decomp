@@ -18,6 +18,7 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Capture crossing is evaluated before carrier loss with pre-destruction probe samples, as supported by x86 ordering. A native fixture checks the simultaneous inactive-car boundary; no original runtime capture of that boundary exists. See [Capture ordering](../analysis/evidence/FUN-MODE-RULE-STATIC.md#capture-crossing-and-destruction-ordering-static).
 - A prepared original Keep contact and destruction in one update retains the pickup point, then loses the flag on the next update. Native contact staging and a bounded fixture reproduce carrier, score, active state and counter; natural fatal hits and other modes remain unverified. See [same-update evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-flag-contact-and-destruction-in-the-same-update).
 - The solo Fun HUD draws the original first-place digit and suffix. One natural original CTF screenshot and one native screenshot have the same rank-overlay bounds and 418 shared thresholded green pixels (one original-only); multiplayer positions and full-frame parity remain unverified. See [Fun HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#limit-selection-countdown-and-standings).
 

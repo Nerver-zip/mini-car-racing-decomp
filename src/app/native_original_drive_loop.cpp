@@ -851,7 +851,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (options.fun_world) {
                     const std::array vehicles{simulation::FunFlagVehicle{
                         &state, &context.parameters, options.fun_probe_half_extent}};
-                    options.fun_world->stage_contact(*fun_session, vehicles);
+                    options.fun_world->stage_update(*fun_session, vehicles);
                 }
                 const bool was_active = state.car_active;
                 fun_lifecycle->post_step(

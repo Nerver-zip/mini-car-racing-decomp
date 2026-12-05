@@ -17,6 +17,7 @@ void FunFlagWorld::reset() noexcept {
     ground_flag_.reset();
     pending_contact_.reset();
     probes_.clear();
+    update_staged_ = false;
     placement_failed_ = false;
 }
 
@@ -54,24 +55,10 @@ bool FunFlagWorld::place(std::span<const FunFlagVehicle> vehicles) {
     return ground_flag_.has_value();
 }
 
-void FunFlagWorld::stage_contact(FunModeSession& session,
-                                 std::span<const FunFlagVehicle> vehicles) {
-    if (session.finished() || session.mode() == FunMode::deathmatch ||
-        session.carrier() || pending_contact_ || !ground_flag_) return;
-    for (std::size_t i = 0; i < vehicles.size() && i < session.participant_count(); ++i) {
-        if (!vehicles[i].state || !vehicles[i].params) continue;
-        const auto& p = ground_flag_->position;
-        if (original_object_contact(*vehicles[i].state, *vehicles[i].params,
-                                    p.x, p.y, p.z, 0.05F)) {
-            pending_contact_ = i;
-            ground_flag_.reset();
-            break;
-        }
-    }
-}
-
-void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicle> vehicles) {
+void FunFlagWorld::stage_update(FunModeSession& session, std::span<const FunFlagVehicle> vehicles) {
     if (session.finished() || session.mode() == FunMode::deathmatch) return;
+    if (update_staged_) return;
+    update_staged_ = true;
     probes_.resize(vehicles.size());
     for (std::size_t i = 0; i < vehicles.size(); ++i) {
         if (!vehicles[i].state || !vehicles[i].state->car_active) {
@@ -89,32 +76,54 @@ void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicl
         probes_[i].current = current;
         probes_[i].valid = true;
     }
-    if (auto carrier = session.carrier()) {
-        if (*carrier >= vehicles.size() || !vehicles[*carrier].state ||
-            !vehicles[*carrier].state->car_active) {
-            session.flag_lost_after_carrier_update();
-            ground_flag_.reset();
-            (void)place(vehicles);
-            return;
+    stage_contact(session, vehicles);
+}
+
+void FunFlagWorld::stage_contact(FunModeSession& session, std::span<const FunFlagVehicle> vehicles) {
+    if (!session.carrier() && !pending_contact_ && ground_flag_) {
+        for (std::size_t i = 0; i < vehicles.size() && i < session.participant_count(); ++i) {
+            if (!vehicles[i].state || !vehicles[i].params) continue;
+            const auto& p = ground_flag_->position;
+            if (original_object_contact(*vehicles[i].state, *vehicles[i].params,
+                                        p.x, p.y, p.z, 0.05F)) {
+                pending_contact_ = i;
+                ground_flag_.reset();
+                break;
+            }
         }
     }
+}
+
+void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicle> vehicles) {
+    if (session.finished() || session.mode() == FunMode::deathmatch) return;
+    if (!update_staged_) stage_update(session, vehicles);
+    update_staged_ = false;
+    const auto previous_carrier = session.carrier();
     if (!session.carrier() && !ground_flag_ && !pending_contact_ && !place(vehicles)) return;
-    if (!pending_contact_) stage_contact(session, vehicles);
+    // An initial placement can contact a vehicle during this update too.
+    if (!pending_contact_ && !session.carrier() && ground_flag_) stage_contact(session, vehicles);
     if (pending_contact_) {
         session.flag_acquired(*pending_contact_);
         pending_contact_.reset();
     }
     const auto carrier = session.carrier();
-    if (!carrier || session.mode() != FunMode::capture_flag || !capture_line_ ||
-        *carrier >= probes_.size() || !probes_[*carrier].valid) return;
-    const auto& probe = probes_[*carrier];
-    for (std::size_t i = 0; i < 2; ++i) {
-        if (course_segment_crossing(capture_line_->start, capture_line_->end,
-                                    probe.previous[i], probe.current[i])) {
-            session.flag_captured(*carrier);
-            (void)place(vehicles);
-            break;
+    if (carrier && session.mode() == FunMode::capture_flag && capture_line_ &&
+        *carrier < probes_.size() && probes_[*carrier].valid) {
+        const auto& probe = probes_[*carrier];
+        for (std::size_t i = 0; i < 2; ++i) {
+            if (course_segment_crossing(capture_line_->start, capture_line_->end,
+                                        probe.previous[i], probe.current[i])) {
+                session.flag_captured(*carrier);
+                (void)place(vehicles);
+                return;
+            }
         }
+    }
+    if (previous_carrier && (*previous_carrier >= vehicles.size() ||
+        !vehicles[*previous_carrier].state || !vehicles[*previous_carrier].state->car_active)) {
+        session.flag_lost_after_carrier_update();
+        ground_flag_.reset();
+        (void)place(vehicles);
     }
 }
 

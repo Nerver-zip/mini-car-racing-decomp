@@ -46,6 +46,25 @@ int main() {
     check(refill_world.objects().empty(), "refill objects reset");
     const FunObjectiveCandidate candidate{0, 0, 0, {0.0F, 0.0F, 0.0F}, 0};
     {
+        // Static ordering: 0x4208b6 tests the staged swept probes before the
+        // carrier-loss check at 0x4209b9, with no active-field guard in
+        // FUN_0040edc0. This prepared boundary lacks original runtime proof.
+        OriginalVehicleState crossing{};
+        crossing.pos_x = 0.25;
+        OriginalVehicleParameters crossing_params{};
+        const std::array<FunFlagVehicle, 1> crossing_vehicles{{{&crossing, &crossing_params, 0.0F}}};
+        FunFlagWorld crossing_world({candidate}, FunCaptureLine{{0.5F, -1.0F}, {0.5F, 1.0F}}, 1U);
+        FunModeSession ctf({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        ctf.flag_acquired(0U);
+        crossing_world.update(ctf, crossing_vehicles);
+        crossing.pos_x = 0.75;
+        crossing_world.stage_update(ctf, crossing_vehicles);
+        crossing.car_active = false;
+        crossing_world.update(ctf, crossing_vehicles);
+        check(!ctf.carrier() && ctf.score(0) == 1 && crossing_world.ground_flag(),
+              "staged CTF crossing scores before loss after same-update destruction");
+    }
+    {
         // Prepared original Keep run 20261205T213428Z-635142: contact and
         // fatal health at tick 500, carrier 0/score 1/active 0 afterward;
         // tick 501 clears the carrier and retains the point.
@@ -60,7 +79,7 @@ int main() {
         check(fatal_world.ground_flag().has_value(), "fatal-contact fixture starts with flag");
         dying.pos_x = dying.pos_y = dying.pos_z = 0.0;
         dying.current_health = -1;
-        fatal_world.stage_contact(keep, dying_vehicles);
+        fatal_world.stage_update(keep, dying_vehicles);
         check(!fatal_world.ground_flag() && !keep.carrier(),
               "flag contact is staged before destruction and carrier publication");
         lifecycle.post_step(dying);

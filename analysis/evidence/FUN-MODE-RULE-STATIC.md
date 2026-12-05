@@ -72,7 +72,7 @@ Configuration: `MODE=batch`, `FUN_TRACE=1`, `FUN_LIFECYCLE_TRACE=1`,
 `EXIT_ON_DONE=1`; the existing isolated runner used a synthetic profile and
 the Keep selection. This is a prepared state, not a natural projectile hit.
 
-Native `FunFlagWorld::stage_contact` now records the ground contact before
+Native `FunFlagWorld::stage_update` now records the ground contact before
 vehicle destruction and publishes the acquisition afterwards; carrier loss
 updates the Keep counter first. The prepared native fixture checks the same
 carrier/score/counter/active sequence:
@@ -85,6 +85,29 @@ A unit fixture also exercises loss with a zero counter, based on the static
 instruction order; that boundary has no original runtime capture. Natural
 fatal collisions, other vehicles and modes, detailed geometry and ordering
 between other contact types remain unverified.
+
+## Capture crossing and destruction ordering (static)
+
+The canonical executable hash and image base are given above. In
+`FUN_004201b0` (RVA `0x201b0`), vehicle destruction occurs at VA `0x420537`;
+after carrier publication at `0x4207ee`, CTF calls `FUN_0040edc0` (RVA
+`0x0edc0`) at `0x4208b6`. A successful crossing emits the score event and
+replaces the flag at `0x4208bf..0x420918`. Only afterward does
+`0x4209b9..0x4209d4` test the carrier-loss request; a successful capture has
+already cleared the carrier and skips that test. `FUN_0040edc0` reads the
+vehicle's previous and current two XY probes at `+0x710..+0x72c` and has no
+active-vehicle guard. `FUN_0040c8a0` copies current probe coordinates to the
+previous fields and builds the new coordinates at `0x40c8f3..0x40c932`;
+`FUN_0040d380` clears active at `0x40d38d` without resetting those probes.
+This is instruction-level evidence: a live original capture of simultaneous
+crossing and destruction has not been obtained, and other side effects,
+loss-request persistence, x87 edge rounding and probe updates remain open.
+
+Native `FunFlagWorld::stage_update` now retains the pre-destruction probes,
+then checks Capture before handling loss of a previously held flag. A prepared
+native unit fixture crosses a line while the carrier becomes inactive and
+checks one point and replacement. Existing natural sampled CTF capture is a
+separate narrower observation, not proof of the simultaneous event.
 
 ## Deathmatch (variant 0)
 
@@ -267,8 +290,10 @@ map to the geometry and byte inspected by the original. The existing
 `TimeTrialSession::update_probes` and `test_checkpoint_crossings` reconstruct
 vehicle bumper trajectories and two-dimensional segment intersection;
 `0x40edc0` accepts both intersection parameters in `[0, 1]` and does not test a
-crossing direction. Sharing this calculation would avoid reimplementing it in a
-mode branch. The car must already be carrying the objective before that test.
+crossing direction. The native flag world shares this calculation. The coordinator publishes a
+new carrier before testing the line, so acquisition and capture can be
+considered within the same update; the exact contact/crossing combinations
+still require runtime verification.
 
 The objective candidate list is generated rather than directly stored. At
 `0x44d300..0x44d4f6`, the original visits 64 by 64 points in row-major order,
@@ -483,9 +508,8 @@ other worlds.
 The native flag-world test now compares the tick-614/615 contact boundary and
 the final tick-920/921/922 carrier/crossing samples. The test omits the
 intermediate drive poses and resets probe history before the last window, so
-it verifies discrete transition behavior only. The original routine that
-decides the capture crossing has not been identified; do not use this event to
-reclassify the Time Trial checkpoint helper as the CTF handler.
+it verifies discrete transition behavior only. The original capture test is `FUN_0040edc0`, called by the coordinator;
+this event alone does not verify every probe or crossing boundary.
 
 ## Later natural Keep pickup and first periodic point (2026-12-03)
 
