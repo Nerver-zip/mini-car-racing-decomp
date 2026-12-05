@@ -387,6 +387,17 @@ int main(int argc, char** argv) {
                 std::cerr << "FAIL: prepared repair contact and replacement" << std::endl;
                 return 1;
             }
+            // Original prepared repair contact, 20261203T181114Z-1879322:
+            // four FUN_00422e00 draws, with no additional retry in the trace.
+            std::uint32_t replacement_rng = 0xb92e4cfbU;
+            const std::array replacement_car{mcr::formats::AsphaltDuellCoursePoint{
+                -3.618713855743408F, 6.09438943862915F, 0.0F}};
+            const auto replacement = mcr::simulation::place_fun_refill(
+                world, replacement_car, replacement_rng);
+            if (!replacement || replacement_rng != 0x763eec2fU) {
+                std::cerr << "FAIL: prepared original repair replacement RNG sequence" << std::endl;
+                return 1;
+            }
         }
         // Original Laser edge hook: 20261203T141642Z-1513263, ticks 545/547.
         if (resource == 41) {

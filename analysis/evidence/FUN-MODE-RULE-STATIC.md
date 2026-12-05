@@ -494,9 +494,23 @@ The native drive loop now separates contact and replacement around
 `FunVehicleLifecycle::post_step` and combat destruction bookkeeping. A native
 fixture verifies contact leaves RNG unchanged and defers replacement until the
 explicit replacement phase, even after the car becomes inactive. Native
-destruction effects and their shared RNG consumption are not fully reproduced;
-the effect on placement when collection and death coincide has not been
-measured against the original. Full ordering equivalence remains unverified.
+destruction effects are not fully reproduced. In particular, the particle
+burst `FUN_00410460` calls `FUN_0044fcb0` at `0x41048e`, `0x4104c5`,
+`0x4104dc`, `0x4104f9`, `0x410583`, `0x4105a5`, and `0x4105c7`; that RNG
+reads and writes `0x470c4c` (`0x44fcb0..0x44fcd4`). Pickup placement calls
+`FUN_0044ec20`, which reads and writes a different state, `0x46f1ec`
+(`0x44ec20..0x44ec51`). Thus the burst's draws do not directly advance the
+pickup RNG. Other intervening effects and indirect consumers have not been
+fully traced, and simultaneous collection/death has not been compared at
+runtime. Full ordering equivalence remains unverified.
+
+The exported `analysis/inventory/callgraph.json` was also searched transitively
+from the direct callees between contact and replacement: `0x40c840`,
+`0x40d380`, `0x410460`, `0x407850`, `0x40eb50`, `0x413220`, `0x40b460`,
+`0x40c280`, `0x40c8a0`, `0x44ce00` and `0x40c9f0`. No path to
+`FUN_0044ec20` appears in that exported graph. This is a bounded static graph
+result: unresolved indirect calls and direct writes to the RNG state are not
+ruled out, and no runtime RNG sequence is established by it.
 
 The portable `fun_refill.hpp` models the instruction-level assignments in
 `0x40ed20`, including 32-bit multiplication wrap. A focused test covers the
@@ -1040,6 +1054,16 @@ The post-update snapshot had health 60 (the configured maximum); the RNG
 trace then captured one four-draw replacement. The source preparation is
 not a naturally driven pickup. The definition-9 visual lookup is effect 121
 in DAT 357, a one-frame 28x15 BM15 bank at relative offset 703254.
+
+The retained `fun-armor-original-retry/fun_rng_calls.bin` (SHA-256
+`181ffdd49e7f451a5ce548c71884876de6cb023afb6b102d841eac8e9c9f59fc`)
+records replacement call sites `0x422e56`, `0x422e77`, `0x422e94`, and
+`0x422eb1`, advancing state `0xb92e4cfb` to `0x763eec2f` in four draws.
+Tick-500 telemetry records the prepared car at `(-3.618713855743408,
+6.09438943862915, 0)`. The canonical world-41 asset regression now supplies
+that pose and pre-state to `place_fun_refill` and reaches the recorded final
+state without a retry. The pool snapshot is from race entry, so this does not
+compare the replacement's resulting XYZ or establish natural collection.
 
 Native world-41 asset regression now replays the observed post-seed state
 `0x13a420e1`, reproduces all 22 initial pickup XY positions and their
