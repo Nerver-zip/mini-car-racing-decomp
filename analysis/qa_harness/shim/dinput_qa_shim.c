@@ -2057,11 +2057,14 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Prepare a self-attributed destroyed car; the original coordinator
      * decides whether to update score and the results matrix. */
-    if ((g_fun_prepare_self_destruction == 1U || g_fun_prepare_self_destruction == 3U) &&
+    if ((g_fun_prepare_self_destruction == 1U || g_fun_prepare_self_destruction == 3U ||
+         g_fun_prepare_self_destruction == 5U) &&
         g_fun_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_TICK) == 400U && rd_u32(cptr, 0x4143cU) == 0U) {
+        rd_u32(cptr, OFF_COORD_TICK) == (g_fun_prepare_self_destruction == 5U ? 100U : 400U) &&
+        rd_u32(cptr, 0x4143cU) == 0U) {
         uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
         const int cleanup_probe = g_fun_prepare_self_destruction == 3U;
+        const int countdown_probe = g_fun_prepare_self_destruction == 5U;
         *(int32_t*)(car + OFF_CAR_HEALTH) = -1;
         *(int32_t*)(car + 0xa0cU) = 0;
         if (cleanup_probe) {
@@ -2072,7 +2075,9 @@ static char __fastcall hook_loop_step(void* coord) {
         g_fun_prepare_self_destruction = cleanup_probe ? 4U : 2U;
         write_log_line(cleanup_probe
             ? "INFO FUN_PREPARE_SELF_DESTRUCTION mode 3 prepared health=-1 source=0 mask=1 counter=360 protection=1"
-            : "INFO FUN_PREPARE_SELF_DESTRUCTION prepared health and source");
+            : countdown_probe
+                ? "INFO FUN_PREPARE_SELF_DESTRUCTION mode 5 prepared health=-1 source=0 before green"
+                : "INFO FUN_PREPARE_SELF_DESTRUCTION prepared health and source");
     }
 
     /* Research-only: prepare a near-limit score (mode 1), or the limit

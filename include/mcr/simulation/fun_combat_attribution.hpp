@@ -22,6 +22,10 @@ public:
     void observe_self_source(std::size_t participant) {
         source_.at(participant) = participant;
     }
+    // Bounded single-player guard; original lap fields are not yet modeled.
+    [[nodiscard]] bool self_source_eligible(std::size_t participant, bool finish_lock) const {
+        return !finish_lock && source_.at(participant) == participant;
+    }
 
     void observe(std::span<const FunFrontProjectileWorld::Hit> hits) {
         for (const auto& hit : hits) {

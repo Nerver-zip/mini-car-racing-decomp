@@ -111,7 +111,7 @@ has been captured. An existing target-guided original Keep trace observes
 source -1 to self 0 alongside a health decrease, and source -1 again on
 respawn; the damage caller and matrix are not captured. A native type-2 hazard
 fixture now exercises lethal damage through attribution and the self matrix.
-The native green and lap-field guards remain incomplete. See
+The native lap-field guards remain incomplete. See
 `MCR-12-FUN-KEEP-CARRIER-LOSS.md`.
 
 The world-41 asset fixture also reuses the observed Laser self-hit geometry
@@ -1097,6 +1097,8 @@ Rating` with Alpha/100, then the Fun course selector after the two scheduled
 `Ok` clicks. The score was prepared; this does not demonstrate natural Keep
 scoring. The same native flag-mode result path now serves solo Keep and CTF.
 
+### Deathmatch results matrix and self-destruction
+
 Static follow-up on the original destruction path: after the event-1 score
 call for a non-self source, `0x4205dc..0x4205ef` increments a dword at the
 attributed car base plus `0xb38 + 4 * victim_index`; this increment is also
@@ -1126,11 +1128,36 @@ seconds displayed the diagonal cell as -1 and Total as -1. These observations
 confirm presentation and the original destruction handler for that prepared
 state, not a naturally delivered self-hit or all destruction guards.
 
+In headless original run `20261205T135027Z-246364`, the research-only
+`FUN_PREPARE_SELF_DESTRUCTION=5` set health -1 and source 0 before the
+coordinator update at tick 100, without changing countdown, lap fields, finish
+lock or the matrix. At tick 99, `fun_state.bin` records countdown stage 0,
+health 60 and source -1. At tick 100 the post-update row records countdown 0,
+health -1 and source 0; `fun_self_matrix.bin` records the diagonal as 1,
+lap fields -1/0, finish lock 0, active 0 and score 0. Thus this prepared
+pre-green destruction is recorded; a green-light guard would reject it
+incorrectly. At tick 220 the car is active with health 60 and source -1.
+The native self-result guard now omits the green check; a native regression
+exercises the pre-green case and finish-lock guard. Original alternate lap
+values, natural pre-green destruction and opponent events remain unverified.
+
+The 550 nine-word `fun_self_matrix.bin` rows have SHA-256
+`8097586c6fce1e4b8a80c4296cb3a19a94aef3e3b4f93ca74f6ecb0713f7a70c`;
+the 650 rows in `fun_state.bin` have SHA-256
+`d8721588a0e3f786fe2c576625da8c23b3bd01c05a02648370063b198cbecb39`.
+The shim SHA-256 was
+`c3c32b9a0f53c557b22c4dfca2a99e12e7a21dc5621cf525b5f46284c8c6a728`.
+The isolated smoke passed, the shim verified canonical hooks, the runner
+exited 0 and post-run mounted/repository EXE/DAT hashes matched. The compact
+capture is ignored under `analysis/raw/qa-harness/mcr12-countdown-destruction/qa-io/`;
+it uses the same runner route as the destruction cleanup probe above, with
+`FUN_PREPARE_SELF_DESTRUCTION=5` in the configuration.
+
 Native sessions now retain a separate attacker/victim destruction matrix;
 validated non-self events also update Deathmatch score, while self events
 record only the diagonal. The ordinary single-player loop accepts a self-hit
-source after green and before finish lock, corresponding to the observed
-prepared case. Its original lap-field eligibility is not yet modeled, so
+source before or after green while finish lock is clear. Its original
+lap-field eligibility is not yet modeled, so
 behavior after other lap or destruction states remains an open comparison.
 Solo Deathmatch results display the negated self cell and its total; overall
 rating shows the actual Fun score. Two-participant verification remains a

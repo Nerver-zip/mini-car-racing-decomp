@@ -849,10 +849,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         fun_session->flagged_destruction_penalty(0U);
                         state.fun_self_damage_penalty = false;
                     }
-                    // The prepared original solo self-destruction had lap fields
-                    // -1/0 and no finish lock; broader lap guards remain open.
-                    const bool self = fun_combat->source(0U) == 0U;
-                    const bool eligible = self && fun_session->green() && !state.finish_lock;
+                    // Prepared original solo destructions before and after green
+                    // had lap fields -1/0; broader lap guards remain open.
+                    const bool eligible = fun_combat->self_source_eligible(0U, state.finish_lock);
                     fun_combat->destroyed(0U, *fun_session, eligible);
                 }
                 if (fun_refill && fun_equipment) {

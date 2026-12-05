@@ -1192,7 +1192,7 @@ void test_offroad_themes_and_fatal_abyss() {
             if (lethal_car.fun_self_source_this_tick) attribution.observe_self_source(0U);
             lifecycle.post_step(lethal_car);
             if (!lethal_car.car_active)
-                attribution.destroyed(0U, match, match.green() && !lethal_car.finish_lock);
+                attribution.destroyed(0U, match, attribution.self_source_eligible(0U, lethal_car.finish_lock));
         }
         assert(!lethal_car.car_active && lethal_car.current_health == -19 &&
                lethal_car.fun_self_damage_penalty && attribution.source(0U) == 0U &&

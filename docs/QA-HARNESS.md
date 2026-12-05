@@ -499,6 +499,11 @@ original coordinator to process destruction. The post-update
 lap fields, finish-lock byte, active byte and score. This directly prepares a
 destruction and attribution; it is not evidence of a naturally delivered hit.
 
+`FUN_PREPARE_SELF_DESTRUCTION=5` uses the same preparation at coordinator
+tick 100, before green, and writes the same `fun_self_matrix.bin` layout.
+It prepares health and source only, leaving the lap fields, finish lock,
+countdown and matrix to the original. It is not a natural damage event.
+
 `FUN_PREPARE_SELF_DESTRUCTION=3` is a separate cleanup probe. Before tick
 400 it prepares health -1, source 0, electronics mask 1, first electronics
 counter 360 and protection byte 1. After each original update through tick

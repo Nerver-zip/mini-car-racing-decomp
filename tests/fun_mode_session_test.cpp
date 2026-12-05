@@ -534,7 +534,10 @@ int main() {
           "eligible attributed destruction records the matrix and awards a point");
     const std::array self_hit{FunFrontProjectileWorld::Hit{0U, 0U, false, true}};
     attribution.observe(self_hit);
-    attribution.destroyed(0U, combat_match, true);
+    check(!combat_match.green() && attribution.self_source_eligible(0U, false) &&
+          !attribution.self_source_eligible(0U, true),
+          "prepared self destruction is eligible before green unless finish locked");
+    attribution.destroyed(0U, combat_match, attribution.self_source_eligible(0U, false));
     check(combat_match.score(0) == 1 && combat_match.combat_result(0, 0) == 1,
           "self destruction records the diagonal without scoring");
     attribution.clear(1U);
