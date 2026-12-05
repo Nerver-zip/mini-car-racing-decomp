@@ -30,9 +30,14 @@ int main() {
           refill_rng == rng_before_contact,
           "contact refills and defers replacement and RNG consumption");
     pickup_car.car_active = false;
-    refill_world.replace(pickup_car, collected, refill_rng);
-    check(refill_world.objects().size() == 1U && refill_rng != rng_before_contact,
-          "replacement follows intervening vehicle lifecycle processing");
+    const auto spawned = refill_world.replace(pickup_car, collected, refill_rng);
+    check(refill_world.objects().size() == 1U && spawned.size() == 1U &&
+          spawned[0].position.x == refill_world.objects()[0].placement.position.x &&
+          spawned[0].position.y == refill_world.objects()[0].placement.position.y &&
+          refill_rng != rng_before_contact,
+          "replacement reports its actual position after vehicle lifecycle processing");
+    check(refill_world.replace(pickup_car, {}, refill_rng).empty(),
+          "no collection produces no replacement events");
     pickup_car.car_active = false;
     check(refill_world.update(pickup_car, pickup_params, equipment, refill_rng) == 0U,
           "inactive vehicle cannot collect refill");

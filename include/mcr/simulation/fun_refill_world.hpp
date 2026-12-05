@@ -66,7 +66,9 @@ public:
         return collected;
     }
 
-    void replace(const OriginalVehicleState& car, Collected collected, std::uint32_t& rng) {
+    std::vector<FunRefillPlacement> replace(const OriginalVehicleState& car, Collected collected,
+                                             std::uint32_t& rng) {
+        std::vector<FunRefillPlacement> spawned;
         const formats::AsphaltDuellCoursePoint position{
             static_cast<float>(car.pos_x), static_cast<float>(car.pos_y), static_cast<float>(car.pos_z)};
         const std::span<const formats::AsphaltDuellCoursePoint> cars(&position, 1U);
@@ -74,10 +76,13 @@ public:
              {std::pair{std::uint8_t{9}, collected.armor},
               std::pair{std::uint8_t{10}, collected.ammo}}) {
             for (std::size_t i = 0; i < count; ++i) {
-                if (auto item = place_fun_refill(course_, cars, rng))
+                if (auto item = place_fun_refill(course_, cars, rng)) {
                     objects_.push_back({*item, definition});
+                    spawned.push_back(*item);
+                }
             }
         }
+        return spawned;
     }
 
     std::size_t update(OriginalVehicleState& car, const OriginalVehicleParameters& params,

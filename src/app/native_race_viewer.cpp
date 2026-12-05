@@ -2182,8 +2182,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 12U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U};
-    std::array<std::optional<audio::AudioClip>, 12U> sound_clips;
+    constexpr std::array<std::size_t, 13U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U};
+    std::array<std::optional<audio::AudioClip>, 13U> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -2218,7 +2218,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::array<float, 2U> listener{};
     // `level` overrides the queued volume byte (the barrier sound only).
     const auto play_sound = [&](audio::SoundId id, std::uint64_t tick,
-                                std::optional<unsigned> level = std::nullopt) {
+                                std::optional<unsigned> level = std::nullopt,
+                                std::optional<std::array<float, 2U>> source = std::nullopt) {
         const auto key = static_cast<std::size_t>(id);
         if (sound_log) sound_log << tick << ',' << key << ',' << key << std::endl;
         const auto found = std::find(sound_ids.begin(), sound_ids.end(), key);
@@ -2230,14 +2231,15 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 const bool positional = id == audio::SoundId::barrier ||
                     id == audio::SoundId::destruction ||
                     id == audio::SoundId::oil || id == audio::SoundId::glue ||
-                    id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup;
+                    id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup ||
+                    id == audio::SoundId::pickup_spawn;
                 parameters.gain = audio::original_race_voice_gain(
                     level.value_or(audio::original_queued_level(options.master_volume)),
                     options.master_volume, positional);
                 const int slot = sound_backend->play(*sound_clips[i], parameters);
                 if (slot >= 0)
                     placed[static_cast<std::size_t>(slot)] = {
-                        listener[0], listener[1],
+                        source ? (*source)[0] : listener[0], source ? (*source)[1] : listener[1],
                         level.value_or(audio::original_queued_level(
                             options.master_volume)),
                         positional};
@@ -4770,7 +4772,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             original_callbacks.on_fun_refill = [&](const simulation::FunRefillWorld& world,
                                                    const simulation::FunRefillState&,
-                                                   std::size_t collected) {
+                                                   std::size_t collected,
+                                                   std::span<const simulation::FunRefillPlacement> spawned) {
                 fun_refill_items = world.objects();
                 if (collected) {
                     const auto armor = world.armor_collected();
@@ -4782,6 +4785,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     fun_ammo_banner_ticks = 180;
                 }
                 else if (fun_ammo_banner_ticks > 0) --fun_ammo_banner_ticks;
+                for (const auto& pickup : spawned)
+                    play_sound(audio::SoundId::pickup_spawn, fun_audio_tick, std::nullopt,
+                               std::array{pickup.position.x, pickup.position.y});
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
                 fun_projectile_shots.clear();

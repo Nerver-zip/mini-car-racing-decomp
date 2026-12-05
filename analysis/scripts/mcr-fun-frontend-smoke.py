@@ -216,7 +216,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                                 f"events={events} poses={carried_scores}")
                 if (repair_fixture or ammo_pickup_fixture) and (
                         "audio unavailable:" in output or "audio resource 419:" in output or
-                        "audio resource 420:" in output):
+                        "audio resource 420:" in output or "audio resource 423:" in output):
                     raise RuntimeError(f"{name}: pickup audio could not initialize: {output[-3000:]}")
                 if repair_fixture:
                     repaired = re.search(r"fun_qa_repair after=(\d+) max=(\d+)", session_output)
@@ -225,11 +225,14 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     audio = (directory / "pickup-audio.csv").read_text()
                     if not re.search(r"^\d+,420,420$", audio, re.MULTILINE):
                         raise RuntimeError(f"{name}: repair pickup sound event missing: {audio}")
+                    if not re.search(r"^\d+,423,423$", audio, re.MULTILINE):
+                        raise RuntimeError(f"{name}: replacement spawn sound event missing: {audio}")
                 if ammo_pickup_fixture:
                     audio = (directory / "pickup-audio.csv").read_text()
                     if ("fun_qa_ammo_contact before=0 capacity=1" not in session_output or
                             "fun_qa_ammo after=1" not in session_output or
-                            not re.search(r"^\d+,419,419$", audio, re.MULTILINE)):
+                            not re.search(r"^\d+,419,419$", audio, re.MULTILINE) or
+                            not re.search(r"^\d+,423,423$", audio, re.MULTILINE)):
                         raise RuntimeError(f"{name}: fired round was not restored by ammunition pickup: {session_output[-3000:]} {audio}")
                 poses = re.findall(r"fun_qa_pose tick=(\d+) x=([-+0-9.eE]+) y=([-+0-9.eE]+)",
                                    session_output)

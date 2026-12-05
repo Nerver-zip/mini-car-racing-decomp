@@ -1254,7 +1254,20 @@ now requests those resources using the existing race audio backend. Prepared
 native repair and ammunition-contact smoke scenarios verify the respective
 420/419 event requests, health/ammunition restoration and on-screen banners.
 Audio timing, attenuation and audible similarity were not instrumentally
-compared; the original replacement-spawn sound 423 is not yet reproduced.
+compared.
+
+The pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+also requests positional sound 423 in `FUN_00422e00` (RVA `0x22e00`):
+the object creation call at `0x422fcf` must succeed, and the effect creation
+call at `0x423017` must return nonnegative before `0x42302c..0x423047`
+enqueues 423 at the sampled XY. The native replacement path now reports each
+successfully created placement and requests sound 423 at its XY; prepared
+repair and Ammo Up frontend smokes check that event after collection. The
+native path does not model the original effect allocator's failure guard, so
+its failure case, event timing, attenuation and audible equivalence remain
+unverified. Initial placements use a different path and do not emit this
+replacement event.
 
 ### Ammo Up reload and weapon scope
 

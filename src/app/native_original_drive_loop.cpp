@@ -274,7 +274,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         fun_refill->initialize_original(
             std::span<const formats::AsphaltDuellCoursePoint>(&pos, 1U), fun_refill_rng,
             options.fun_session->mode == simulation::FunMode::keep_flag);
-        if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, 0U);
+        if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, 0U, {});
     };
     if (fun_session && options.fun_equipment) {
         fun_refill.emplace(context.collision_world);
@@ -855,9 +855,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     fun_combat->destroyed(0U, *fun_session, eligible);
                 }
                 if (fun_refill && fun_equipment) {
-                    fun_refill->replace(state, collected_pickups, fun_refill_rng);
+                    const auto spawned_pickups = fun_refill->replace(state, collected_pickups, fun_refill_rng);
                     if (callbacks.on_fun_refill)
-                        callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected_pickups.total());
+                        callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected_pickups.total(),
+                                                spawned_pickups);
                 }
                 if (options.fun_world) {
                     const std::array vehicles{simulation::FunFlagVehicle{

@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Successful Ammo Up and repair replacements request original sound resource 423 at the replacement XY. Prepared native frontend fixtures verify the event; original effect-allocation failure, audio timing and attenuation remain unverified. See [pickup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#pickup-replacement-ordering-and-destruction).
+
 - Ground-following projectiles use the original six-count owner immunity and approach the selected surface at the instruction-derived speed. A canonical world-41 Missile replay matches original Z and immunity through ticks 504–569 and expires at the original edge tick 570. Other terrain, airborne launches and exact contact state remain unverified. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md#ground-following-and-owner-immunity).
 
 - Homing missile ID 1 now has a bounded native target-selection and steering path supported by pinned instructions. A prepared one-player original launch matches seven native no-target samples; an injected three-target geometry matches seven original guidance samples; a native synthetic-profile garage/fire smoke passes. Natural target acquisition and pursuit, impacts, other geometries and x87 boundary behavior remain unverified. See [homing evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-1-homing-missile-static-target-selection-and-solo-launch).

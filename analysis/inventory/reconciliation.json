@@ -9395,7 +9395,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the world-42 CTF initial sequence: accepted positions, stored heights and shared RNG state match",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "This one startup matches the captured seed, car pose, initial object order and 132-draw boundary. Per-object retry boundaries, other modes/worlds and replacement positions remain open.",
+     "limitations": "This one startup matches the captured seed, car pose, initial object order and 132-draw boundary. Per-object retry boundaries, other modes/worlds and replacement positions remain open. Native replacement now requests sound 423 at each created position; the original effect-allocation failure guard and audio parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_refill_placement.hpp",
