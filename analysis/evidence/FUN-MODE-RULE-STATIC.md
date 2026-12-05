@@ -107,7 +107,12 @@ replace it. The ordering corresponds to the original projectile manager call
 at `0x4204e1` before the destruction pass. Native fixtures check type-2
 damage, protection, falling, and attribution replacement; no original
 environmental-destruction matrix trace or same-tick multi-source comparison
-has been captured. The native green and lap-field guards remain incomplete.
+has been captured. An existing target-guided original Keep trace observes
+source -1 to self 0 alongside a health decrease, and source -1 again on
+respawn; the damage caller and matrix are not captured. A native type-2 hazard
+fixture now exercises lethal damage through attribution and the self matrix.
+The native green and lap-field guards remain incomplete. See
+`MCR-12-FUN-KEEP-CARRIER-LOSS.md`.
 
 The world-41 asset fixture also reuses the observed Laser self-hit geometry
 with native-only prepared health 30 and score 1. Both shots reduce health to

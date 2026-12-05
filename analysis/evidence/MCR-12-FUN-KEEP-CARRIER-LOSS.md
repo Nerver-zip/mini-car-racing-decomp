@@ -90,6 +90,16 @@ individual collision/hazard damage caller and amount sequence were not
 instrumented. The original evidence therefore establishes one natural
 carrier-death/loss/respawn sequence, not general damage or destruction parity.
 
+The same run's 23-word `fun_state.bin` records the source at vehicle `+0xa0c`.
+At tick 1,203 it is -1 with health 60; at tick 1,204 it is participant 0 with
+health 51. It remains 0 at tick 4,367 when health reaches -5, and is -1 again
+at tick 4,487 when the car respawns with health 60. This independently
+observes self-attribution and its reset during this target-guided route. The
+snapshot does not identify the writer of either damage event or record the
+destruction matrix, so it cannot establish a specific environmental caller or
+a Deathmatch result. The associated controller only supplied steering and
+throttle; the captured fields were not prepared.
+
 The natural run's state snapshot at tick 4,367 records global RNG state
 `0x224b194a` and call counter 78; at tick 4,368 these are
 `0xd7dafae5` and 79. Applying the documented 32-bit recurrence once to the

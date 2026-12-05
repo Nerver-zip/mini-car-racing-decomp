@@ -1,4 +1,6 @@
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/simulation/fun_combat_attribution.hpp"
+#include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
@@ -1176,6 +1178,25 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(protection == 0U && protected_car.current_health == 1 &&
                protected_car.fun_self_damage_penalty && protected_car.hazard_cooldown > 0 &&
                !protected_car.fun_self_source_this_tick);
+
+        auto lethal_car = canonical_a1_initial_state();
+        lethal_car.pos_x = 0.0;
+        lethal_car.pos_y = -0.5;
+        lethal_car.current_health = 1;
+        FunVehicleLifecycle lifecycle(lethal_car, damage_world);
+        FunCombatAttribution attribution(1U);
+        FunModeSession match({FunMode::deathmatch, FunLimitKind::score, 10, 1U});
+        for (int t = 0; t < 360; ++t) match.tick();
+        for (int t = 0; t < 200 && lethal_car.car_active; ++t) {
+            assert(step_original_vehicle(lethal_car, {0.0F, 1.0F, 0U}, params, damage_world));
+            if (lethal_car.fun_self_source_this_tick) attribution.observe_self_source(0U);
+            lifecycle.post_step(lethal_car);
+            if (!lethal_car.car_active)
+                attribution.destroyed(0U, match, match.green() && !lethal_car.finish_lock);
+        }
+        assert(!lethal_car.car_active && lethal_car.current_health == -19 &&
+               lethal_car.fun_self_damage_penalty && attribution.source(0U) == 0U &&
+               match.combat_result(0U, 0U) == 1);
 
         const auto oil_world = world_with(0U);
         auto oil_car = canonical_a1_initial_state();
