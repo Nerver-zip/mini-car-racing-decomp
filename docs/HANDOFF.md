@@ -84,8 +84,11 @@ Keep the PR in Draft and do not merge.
   consumed round and one integrated native projectile. The captured ID-8 row
   and pinned x86 support a bounded Disruptor path: two accelerated shots,
   participant hit-mask tracking and persistence after a vehicle hit. Native
-  explicit-target tests and a garage-fire smoke cover that path; original ID-8
-  firing, trajectory and impact remain unobserved. An original Plasma run now
+  explicit-target tests and a garage-fire smoke cover that path. An original
+  stationary Streetcruiser shot matches both native projectile slots at ticks
+  504–510. Both original edge-handler expiry ticks and XY positions match a
+  native canonical-world replay; original selected edges and vehicle impact
+  remain unobserved. An original Plasma run now
   records a direction change at tick 560 with the shot still active. A native
   world-41 asset regression matches four samples around launch and that change.
   A follow-up pre/post hook observes the direction change inside
@@ -152,8 +155,8 @@ match, and one tick-570 expiry inside the original edge handler is observed.
 The post-call XYZ is captured; native replay matches its edge tick and XY, but
 not Z. Exact face identity, vehicle impact, damage attribution and other tracks
 remain open. ID 8 Disruptor has a bounded static/native implementation of its
-captured definition and pass-through hit behavior, without an original shot or
-impact comparison. Existing Laser and machine-gun experiments are bounded;
+captured definition and pass-through hit behavior. One original stationary
+launch matches both native slots through tick 510; impact remains unverified. Existing Laser and machine-gun experiments are bounded;
 other weapon IDs and Ammo Up/reload remain open.
 
 An isolated original world-41 run bought and fired a level-one Laser, then
@@ -205,8 +208,8 @@ original Missile pickup path remains unobserved.
   Capture garage, then verifies that one consumed round creates two projectiles.
   `fun_mode_session` checks ID-8 acceleration, two explicit prepared target
   hits across updates, persistence after impact and the participant hit mask.
-  This is static/native coverage; no original ID-8 firing or impact comparison
-  exists.
+  A separate original stationary launch matches both projectile slots at ticks
+  504–510; the prepared target-hit checks have no original impact comparison.
 - Storage cleanup removed only regenerable outputs in `build/dev` and
   `build/core` (about 320 MiB total); `df` reports 12 GB free (95% used,
   rounded). Original captures remain ignored locally.
@@ -269,7 +272,8 @@ to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
 as the edge contact, and native replay matches tick and XY but not Z. Face
 identity, vehicle impact/damage and Ammo Up behavior remain open. Native combat
 paths are absent for IDs 1, 5, 6 and 7. ID 8 has a static/native pass-through
-path but still needs original firing and impact comparisons.
+path and one matched original stationary launch; other launch states and
+impacts still need original comparisons.
 
 ## Storage and preservation
 

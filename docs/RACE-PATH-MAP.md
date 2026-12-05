@@ -184,7 +184,8 @@ The native Fun path now has a bounded projectile world for IDs 0 (machine gun),
 backed by the ID-2 definition row and x86 path, with a native synthetic-edge
 regression. One original Plasma direction change matches a native world-41 replay; a follow-up hook observes the direction change inside FUN_00412ad0; the original edge identity remains open. The ID-8 path uses
 the captured accelerating, two-projectile row and pinned participant-hit-mask
-and impact-lifetime branches; its original firing and impact remain unobserved.
+and impact-lifetime branches. One original stationary launch matches both
+native slots through tick 510; original impact remains unobserved.
 Other weapon definitions, their effects and broader combat scoring are not
 covered by this path. See [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md)
 and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).

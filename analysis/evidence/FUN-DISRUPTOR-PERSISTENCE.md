@@ -1,6 +1,6 @@
 ---
 title: "MCR-12 Disruptor ID-8 projectile persistence"
-summary: "Pinned x86 instructions and the captured ID-8 definition support an accelerated two-shot path that records per-participant hits and survives vehicle impact; original ID-8 runtime behavior remains unobserved."
+summary: "Pinned x86 instructions and one original ID-8 launch support an accelerated two-shot path; persistent vehicle impacts remain unobserved."
 category: evidence
 status: current
 tags:
@@ -28,8 +28,8 @@ tags:
 - Static method: GNU `objdump -d -M intel` over the hash-pinned PE; addresses
   below are virtual addresses in that binary. The rule is read from x86
   instructions, not inferred from decompiler output.
-- Classification: bounded static reconstruction plus native-only regressions;
-  no original ID-8 firing, trajectory, impact or damage comparison exists.
+- Classification: bounded original/native launch comparison and static
+  reconstruction; original ID-8 impact and damage remain unobserved.
 
 ## Captured definition row
 
@@ -62,8 +62,8 @@ speed. Instructions `0x41165e..0x4116a8` assign lifetime `0x7fff` when row
 `+0x1c` is zero. `FUN_00411b40` applies the acceleration and maximum-speed
 clamp during the manager update. The producer evidence for the planar-speed
 input is recorded in
-[Missile acceleration evidence](FUN-MISSILE-ACCELERATION.md); ID-8 has not been
-captured in flight, so its runtime launch scalar remains unverified.
+[Missile acceleration evidence](FUN-MISSILE-ACCELERATION.md). The ID-8
+launch below uses a zero-velocity sample; other launch speeds remain unverified.
 
 In `FUN_004117c0`, the participant loop computes `1 << participant` at
 `0x41190e..0x411917` and tests that bit in the projectile byte at
@@ -84,11 +84,43 @@ the participant hit mask. `fun_mode_session_test` uses explicit prepared
 targets to check damage to one participant, no repeated damage to that target,
 and a later hit to a different participant. The native frontend smoke buys
 display cell 4 and confirms one round creates two projectiles in the race
-manager. These checks exercise native code only; no additional participant is
-created in ordinary one-player Fun play.
+manager. The explicit-target checks exercise native code only; no additional
+participant is created in ordinary one-player Fun play.
 
-Still open: an original ID-8 firing trace; launch/acceleration samples; natural
-vehicle impacts; multi-participant damage and attribution; the meaning and
+## Original launch comparison
+
+In isolated run `20261205T001501Z-3665569`, the original garage showed a
+Streetcruiser with Disruptor installed. With `FUN_TRACE=1` and
+`KEY=500:620:0x40`, the shim recorded two ID-8 slots at tick 504. The first
+positions are `(5.452646255, -2.340971947, 0.04)` and
+`(5.512646675, -2.340971947, 0.04)`; both have direction approximately
+`(0,1,0)`, speed `1.083333373` and lifetime `32766`. The car snapshot
+records zero planar velocity and model half-extent `0.149950206`. The native
+portable regression compares both slots at ticks 504–510 for XYZ, XY direction,
+speed and lifetime, and verifies one round consumed. This is one stationary
+launch comparison, not an impact or complete weapon comparison.
+
+The same run's post-call hook at `0x4118a2` records the signed lifetime of
+slot 1 changing from 32702 to -1 inside `FUN_00412ad0` at tick 569, then
+slot 0 changing from 32700 to -1 at tick 571. Active count changes from two
+to one and then zero on those ticks. Post-call positions are respectively
+`(5.512646675, -0.275256068, 0.04)` and
+`(5.452646255, -0.175345853, 0.04)`. This directly observes two edge-handler
+expirations for this shot. The private `fun_edges.bin` SHA-256 is
+`bb54540e2ecc5af07f585531fba4507707769c965084e8acce96ffd2319fe8bf`.
+The canonical world-41 native asset regression now matches both observed
+contact ticks and post-call XY positions within 0.00002. It does not compare
+the selected original face/edge or establish contact Z parity.
+
+The 15,704-byte local projectile trace SHA-256 is
+`23cee689a89069c5ffd978f1f100769007e73dcbb61a865945b439808bce0484`.
+The headless isolation smoke passed and executable/DAT hashes matched before
+and after the run on both repository and read-only mount. The scripted quit
+returned runner status 1; the purchased weapon, race entry and trace are
+independently recorded. Raw trace and screenshots remain ignored locally.
+
+Still open: other launch states, full flight and natural vehicle impacts;
+multi-participant damage and attribution; the meaning and
 effects of row bytes `+0x31/+0x32`; and rendering, sound, pickup and all-track
 parity. This bounded implementation is not a complete Disruptor
 reconstruction.

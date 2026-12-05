@@ -2011,7 +2011,7 @@
     "include/mcr/simulation/fun_projectile.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 reflection is statically supported and native-tested only.",
+   "fidelity_scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510.",
    "id": "fn_00411390",
    "implementation": "partial",
    "known_divergences": [],
@@ -2053,7 +2053,7 @@
     "include/mcr/simulation/fun_projectile.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Original Laser and machine-gun straight trajectories and one ID-3 world-41 speed/position sequence at ticks 504-510 are boundedly captured; native matches the seven ID-3 samples. Its tick-570 expiry is observed in the following FUN_00412ad0 edge call. Homing and broad bounds behavior remain unverified; ID-2 matches four original world-41 samples around launch and a direction change; broader trajectories remain open.",
+   "fidelity_scope": "Original Laser and machine-gun straight trajectories and one ID-3 world-41 speed/position sequence at ticks 504-510 are boundedly captured; native matches the seven ID-3 samples. Its tick-570 expiry is observed in the following FUN_00412ad0 edge call. Homing and broad bounds behavior remain unverified; ID-2 matches four original world-41 samples around launch and a direction change; broader trajectories remain open. One ID-8 stationary launch matches both native slots through tick 510.",
    "id": "fn_00411b40",
    "implementation": "partial",
    "known_divergences": [],

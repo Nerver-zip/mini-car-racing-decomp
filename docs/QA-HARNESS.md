@@ -450,8 +450,9 @@ This is bounded evidence, not full missile parity. See
 (weapon ID 8) and verifies that firing consumes one round and creates two
 projectiles in the native manager. The portable `fun_mode_session` regression
 also uses explicit prepared targets to check ID-8 damage, persistence after a
-hit, and its participant hit mask. These are native-only checks; no original
-ID-8 shot or multi-participant impact has been captured. See
+hit, and its participant hit mask. An original stationary Streetcruiser run
+now matches both native projectile slots at ticks 504–510; multi-participant
+impact remains unobserved. See
 `analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md`.
 
 Combine `--missile-fixture --ammo-pickup-fixture` to buy and fire ID 3, then

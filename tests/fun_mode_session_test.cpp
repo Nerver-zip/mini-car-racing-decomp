@@ -338,6 +338,40 @@ int main() {
     }
     check(original_missile_ammo.front[0].remaining == 0U,
           "captured ID-3 trace consumes one round on its first sample");
+    // Original Streetcruiser ID-8 run 20261205T001501Z-3665569, ticks 504-510.
+    FunFrontProjectileWorld original_disruptor_trace(missile_world);
+    original_disruptor_trace.reset({8, -1, -1});
+    OriginalVehicleState original_disruptor_car{};
+    original_disruptor_car.pos_x = 5.482646471856046;
+    original_disruptor_car.pos_y = -2.499949872493744;
+    original_disruptor_car.yaw = 1.570796327;
+    original_disruptor_car.forward_x = -2.0510342851735343e-10;
+    original_disruptor_car.forward_y = 1.0;
+    FunRefillState original_disruptor_ammo{};
+    original_disruptor_ammo.front[0] = {1U, 1U, 1U};
+    for (std::size_t sample = 0; sample < original_missile_y.size(); ++sample) {
+        original_disruptor_trace.update(
+            original_disruptor_car, missile_params, 0.14995020627975464F,
+            original_disruptor_ammo, {true, false, false}, {sample == 0U, false, false});
+        if (original_disruptor_trace.shots().size() != 2U) {
+            check(false, "original ID-8 trace keeps both projectiles");
+            break;
+        }
+        constexpr std::array<float, 2U> original_x{5.452646255F, 5.512646675F};
+        for (std::size_t slot = 0; slot < original_x.size(); ++slot) {
+            const auto& shot = original_disruptor_trace.shots()[slot];
+            check(std::abs(shot.motion.position.x - original_x[slot]) < 0.00001F &&
+                  std::abs(shot.motion.position.y - original_missile_y[sample]) < 0.00001F &&
+                  std::abs(shot.motion.position.z - 0.04F) < 0.00001F &&
+                  std::abs(shot.motion.direction.x - (-4.371138829e-8F)) < 0.000001F &&
+                  std::abs(shot.motion.direction.y - 1.0F) < 0.000001F &&
+                  std::abs(shot.motion.speed - original_missile_speed[sample]) < 0.00001F &&
+                  shot.lifetime == static_cast<std::int16_t>(32766 - sample),
+                  "ID-8 native launch samples match both original projectile slots");
+        }
+    }
+    check(original_disruptor_ammo.front[0].remaining == 0U,
+          "captured ID-8 trace consumes one round");
     const auto missile_boundary_world = CourseCollisionWorld::from_triangles(
         {{0.25F, -1.0F, 0.0F}, {0.25F, 1.0F, 0.0F}, {1.0F, 0.0F, 0.0F}},
         {CourseTriangleFace{{0, 1, 2}, {-1, 0, 0}, 0, 0U}}, 4.0F);

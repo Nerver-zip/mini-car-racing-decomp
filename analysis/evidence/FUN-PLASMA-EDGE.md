@@ -194,6 +194,6 @@ and scoring; Plasma effects/sound/rendering; higher-level ammo behavior; and
 how the zero-cadence trigger behaves under all original input bindings. Homing
 weapons and the reflecting Quantumtorpedo variant remain unsupported. ID 8's
 captured row and persistent hit-mask branch now have a bounded native
-implementation; its original firing, impact, effects and damage comparison
-remain open. No claim of full weapon reconstruction or behavioral equivalence
+implementation; one original stationary launch now matches native samples,
+while impact, effects and damage comparison remain open. No claim of full weapon reconstruction or behavioral equivalence
 follows from these bounded implementations.

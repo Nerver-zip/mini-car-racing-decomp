@@ -433,6 +433,41 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
+        // Original ID-8 two-shot edge hook, run 20261205T001501Z-3665569.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            constexpr std::array<float, 2> xs{5.452646255F, 5.512646675F};
+            constexpr std::array<int, 2> ticks{571, 569};
+            constexpr std::array<float, 2> ys{-0.175345853F, -0.275256068F};
+            for (std::size_t slot = 0; slot < xs.size(); ++slot) {
+                FunProjectileMotion shot{{xs[slot], -2.340971947F, 0.04F},
+                                         {-4.371138829e-8F, 1.0F, 0.0F}, 1.083333373F};
+                bool contacted = false;
+                for (int tick = 505; tick <= ticks[slot]; ++tick) {
+                    shot.speed = std::min(7.5F, shot.speed + 10.0F / fun_projectile_manager_rate);
+                    const auto previous = shot.position;
+                    advance_fun_projectile(shot);
+                    const auto contact = find_fun_projectile_edge_contact(
+                        world, previous, shot.position, 0);
+                    if (!contact) continue;
+                    if (tick != ticks[slot] ||
+                        std::abs(contact->position.x - xs[slot]) > 0.00002F ||
+                        std::abs(contact->position.y - ys[slot]) > 0.00002F) {
+                        std::cerr << "FAIL: original ID-8 slot " << slot << " edge tick "
+                                  << tick << " xy=" << contact->position.x << ','
+                                  << contact->position.y << std::endl;
+                        return 1;
+                    }
+                    contacted = true;
+                    break;
+                }
+                if (!contacted) {
+                    std::cerr << "FAIL: original ID-8 edge contact missing for slot "
+                              << slot << std::endl;
+                    return 1;
+                }
+            }
+        }
         // Combined original trajectory: tick 504 snapshots through edge hits
         // at ticks 545 and 547, isolated run 20261203T141642Z-1513263.
         if (resource == 41) {

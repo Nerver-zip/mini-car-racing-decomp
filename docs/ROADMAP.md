@@ -652,8 +652,8 @@ future priorities, not blockers. See
       hit behavior. Pinned x86 records each participant bit and expires a shot
       on vehicle impact only when definition byte `+0x07` is nonzero; captured
       ID 8 has that byte clear. Native tests cover two-shot firing, persistence
-      and suppression of repeated hits. Original ID-8 firing, trajectory and
-      impact remain unobserved. See
+      and suppression of repeated hits. One original stationary ID-8 launch matches
+      both native slots through tick 510; impacts remain unobserved. See
       [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).
 - [ ] Resolve ID-3 contact Z and edge identity, then compare vehicle impact,
       damage attribution and Ammo Up pickup behavior against the original.
