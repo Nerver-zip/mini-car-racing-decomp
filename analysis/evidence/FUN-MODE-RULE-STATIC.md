@@ -1337,7 +1337,45 @@ row, test byte +6, and skip the branch when it is zero. Therefore captured ID 1
 enters this branch, while IDs 5–7 skip it. The decompiler's target-selection
 logic remains a hypothesis until its instructions and runtime behavior are
 compared. The later bounded ID-5 and ID-6 observations below supersede those
-earlier gaps. ID 7's reflection/lifetime and ID 1's targeting remain unverified.
+earlier gaps. The later bounded ID-7 capture below covers one launch and
+reflection; ID 1's targeting remains unverified.
+
+### ID 7 Quantumtorpedo prepared launch and reflection
+
+The canonical executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The initialized ID-7 row has speed limit 7, acceleration 5, damage 100,
+one projectile, zero spread, six seconds of lifetime, reflection byte `+4`
+set and vehicle-removal byte `+7` set. The instructions at
+`0x41165e..0x4116a6` (RVA `0x1165e..0x116a6`) multiply a nonzero
+lifetime input by manager rate; with rate 120 this initializes 720 updates.
+
+Isolated run `20261205T175159Z-394903` used `FUN_PREPARE_QUANTUM=1` to set
+front slot ID 7, one round and interval -1 before tick 499, followed by a
+scripted front-1 press. It did not prepare projectile geometry or speed.
+At tick 504 the original shot has XY `(5.482646465,-2.341319084)`, direction
+approximately `(0,1)`, speed `1.041666627` and lifetime 719. At tick 591 it
+is at `(5.482646465,-0.256943524)` and still points forward; at tick 592 it
+has changed direction to `(-0.882728636,0.469883054)` and remains active.
+The canonical-world native regression matches XY, direction, speed and
+lifetime at ticks 504, 510, 591, 592 and 593 within `2e-5`; it does not
+assert Z, which the original reports as 0.03 at the later samples.
+This is a prepared stationary launch and one observed direction change,
+not proof of original garage purchase, selected edge identity, moving launch,
+complete lifetime, impact, audio or visual parity.
+
+The compact `fun_projectile_trace.bin` SHA-256 is
+`eb96dad377eece354b15c7a49751025b003f91b4f125a3b3d2ae9ec3530e869c`;
+the original tick-504 and tick-510 manager snapshots hash to
+`2219839f9eb495ce037926acbbcd91418f2145c762e4ae5101a9b0ceef532883` and
+`681faeccfe30ccb81b1d9a359f3fc3752f0b05c0abd8b5db7af70607d148b3f0`.
+The shim SHA-256 is
+`3fd0fb22ca01e1825f0f1191dfe4ca59fdcaaf968559e4cbdc4ea8bc3769f7d7`.
+Isolation smoke passed, the runner exited 0, and repository/mounted EXE and
+DAT hashes matched after the run. Local ignored traces are in
+`analysis/raw/qa-harness/mcr12-quantum-prepared/qa-io/`. The runner route and
+timings are the same as the prepared Swarmer capture below, with
+`FUN_PREPARE_QUANTUM=1` replacing `FUN_PREPARE_SWARMER=1`.
 
 ### ID 5 Swarmer prepared launch
 

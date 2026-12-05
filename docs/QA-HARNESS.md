@@ -373,6 +373,10 @@ press then exercises the original trigger and projectile manager. This does
 not verify garage purchase or naturally obtained ammunition; projectile
 snapshots at ticks 504 and 510 capture all six slots.
 
+`FUN_PREPARE_QUANTUM=1` similarly prepares front slot 1 with ID 7, one round
+and interval -1 before tick 499; the original trigger and projectile manager
+then execute the scripted press. This is a prepared slot, not a garage purchase.
+
 For ticks 559–561 the same hook also writes `fun_edge_motion.bin`: each
 60-byte row contains tick, projectile slot, candidate-face count, then six
 raw float32 words for position and direction before the edge call and six

@@ -632,6 +632,54 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        // Prepared original ID-7 launch, run 20261205T175159Z-394903.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState car{};
+            car.pos_x = 5.482646469201176;
+            car.pos_y = -2.4392135366797447;
+            car.yaw = 1.5707963705062866;
+            car.forward_x = std::cos(car.yaw);
+            car.forward_y = std::sin(car.yaw);
+            car.current_health = 60;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            FunRefillState equipment{};
+            equipment.front[0] = {1U, 1U, 1U};
+            FunFrontProjectileWorld quantum(world);
+            quantum.reset({7, -1, -1});
+            for (int tick = 504; tick <= 593; ++tick) {
+                quantum.update(car, params, 0.0892138705F, equipment,
+                               {true, false, false}, {tick == 504, false, false});
+                if (quantum.shots().size() != 1U) {
+                    std::cerr << "FAIL: Quantumtorpedo missing at tick " << tick << std::endl;
+                    return 1;
+                }
+                if (tick != 504 && tick != 510 && tick != 591 && tick != 592 && tick != 593)
+                    continue;
+                const auto& shot = quantum.shots()[0];
+                const float ex = tick < 592 ? 5.482646465F : tick == 592 ? 5.448011398F : 5.413070202F;
+                const float ey = tick == 504 ? -2.341319084F : tick == 510 ? -2.281944036F :
+                                 tick == 591 ? -0.256943524F : tick == 592 ? -0.238507137F : -0.219907597F;
+                const float dx = tick < 592 ? 0.0F : -0.882728636F;
+                const float dy = tick < 592 ? 1.0F : 0.469883054F;
+                const float speed = tick == 504 ? 1.041666627F : tick == 510 ? 1.291666389F :
+                                    tick == 591 ? 4.666666985F : tick == 592 ? 4.708333492F : 4.75F;
+                if (std::abs(shot.motion.position.x - ex) > 0.00002F ||
+                    std::abs(shot.motion.position.y - ey) > 0.00002F ||
+                    std::abs(shot.motion.direction.x - dx) > 0.00002F ||
+                    std::abs(shot.motion.direction.y - dy) > 0.00002F ||
+                    std::abs(shot.motion.speed - speed) > 0.00002F ||
+                    shot.lifetime != 720 - (tick - 503)) {
+                    std::cerr << "FAIL: original Quantumtorpedo sample tick " << tick
+                              << " pos=" << shot.motion.position.x << ',' << shot.motion.position.y
+                              << " dir=" << shot.motion.direction.x << ',' << shot.motion.direction.y
+                              << " life=" << shot.lifetime << std::endl;
+                    return 1;
+                }
+            }
+        }
         // Prepared original self-hit run 20261203T143452Z-1537480:
         // both Laser shots hit the relocated owner at tick 520, 60 -> 20 HP.
         if (resource == 41) for (bool shield : {false, true}) {

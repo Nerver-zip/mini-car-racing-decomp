@@ -130,6 +130,12 @@ int main() {
         }
     }
     const auto* missile_definition = fun_front_weapon_definition(3);
+    const auto* quantum_definition = fun_front_weapon_definition(7);
+    check(quantum_definition && quantum_definition->maximum_speed == 7.0F &&
+          quantum_definition->acceleration == 5.0F && quantum_definition->damage == 100 &&
+          quantum_definition->lifetime == 720 && quantum_definition->reflects_from_edges &&
+          quantum_definition->removes_after_vehicle_hit,
+          "Quantumtorpedo preserves the captured ID-7 definition");
     check(missile_definition && missile_definition->maximum_speed == 7.5F &&
           missile_definition->acceleration == 10.0F &&
           missile_definition->projectile_count == 1U && missile_definition->damage == 40 &&

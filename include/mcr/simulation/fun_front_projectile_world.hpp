@@ -40,13 +40,14 @@ struct FunFrontWeaponDefinition {
 // see analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md.
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
-    static constexpr std::array<FunFrontWeaponDefinition, 7U> definitions{{
+    static constexpr std::array<FunFrontWeaponDefinition, 8U> definitions{{
         {0, 0.0F, 9.0F, 0.0F, 0.0F, 1U, 6, 24, 32767, false, true, false},
         {2, 0.0F, 4.5F, 0.0F, 0.3F, 1U, 30, -1, 480, true, true, false},
         {3, 0.0F, 7.5F, 10.0F, 0.5F, 1U, 40, -1, 32767, false, true, false},
         {4, 0.06F, 6.0F, 0.0F, 0.0F, 2U, 20, -1, 32767, false, true, false},
         {5, 0.2F, 4.0F, 5.0F, 0.2F, 6U, 20, -1, 32767, false, true, true},
         {6, 0.0F, 7.0F, 10.0F, 0.5F, 1U, 10, -1, 32767, false, true, false},
+        {7, 0.0F, 7.0F, 5.0F, 0.6F, 1U, 100, -1, 720, true, true, false},
         {8, 0.06F, 7.5F, 10.0F, 0.0F, 2U, 20, -1, 32767, false, false, false},
     }};
     for (const auto& definition : definitions)
