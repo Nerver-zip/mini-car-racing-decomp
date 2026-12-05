@@ -6847,10 +6847,10 @@
      "fidelity_status": "NONE",
      "fidelity_text": "One natural target-guided world-41 Keep trace observes active reset and full health after 120 updates; no general destruction/respawn state or pose comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The camera/car freeze uses the captured pose and velocity; sound `0x16c` matches the captured destruction tick; textured debris/material shading and lives counter `+0xaf4` remain unresolved. Fun uses a 120-update respawn and no Time Trial checkpoint pose; last-face placement is a bounded fallback.",
+     "limitations": "The camera/car freeze uses the captured pose and velocity; sound `0x16c` matches the captured destruction tick; textured debris/material shading and lives counter `+0xaf4` remain unresolved. Fun uses a 120-update respawn and no Time Trial checkpoint pose; last-face placement is a bounded fallback. Destruction-time protection and electronics cleanup has static support and a native fixture, but no original field-level runtime comparison.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
+     "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, electronics mask and protection, and raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
      "row_index": 216,
      "section": "Vehicle input and update (MCR-09)"
     }

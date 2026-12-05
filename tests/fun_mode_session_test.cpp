@@ -645,9 +645,14 @@ int main() {
     // 4367 and restores health/activity at tick 4487. This checks the native
     // 120-update timer separately; it does not compare the respawn pose.
     (void)car.emp.activate(1U, 360);
+    std::uint8_t protection = 1U;
     car.current_health = -1; car.vel_x = 9;
-    lifecycle.post_step(car);
-    check(!car.car_active && car.respawn_timer == 120, "health below zero destroys");
+    lifecycle.post_step(car, &protection);
+    check(!car.car_active && car.respawn_timer == 120 && car.emp.mask == 0U &&
+          protection == 0U, "destruction clears protection and electronics mask");
+    protection = 1U;
+    lifecycle.post_step(car, &protection);
+    check(protection == 1U, "inactive car does not repeat destruction cleanup");
     for (int i = 0; i < 119; ++i)
         check(!lifecycle.pre_step(car), "destroyed waits for timer");
     check(lifecycle.pre_step(car) && car.car_active && car.current_health == 80 &&

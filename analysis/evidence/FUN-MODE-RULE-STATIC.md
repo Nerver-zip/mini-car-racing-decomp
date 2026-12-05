@@ -292,6 +292,15 @@ clears `+0x795` and initializes `+0x90c` from the 120 Hz update rate. The
 common vehicle update `0x4084a7..0x4084d2` decrements that timer and invokes
 `0x40ab00` at zero unless byte `+0xb0a` selects a different delay.
 
+On the canonical executable (SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`),
+`FUN_0040d380` clears the electronics mask at `0x40d400` (RVA `0xd400`)
+and the protection byte at `0x40d406` (RVA `0xd406`) during destruction.
+The native Fun lifecycle now clears both at that transition; its fixture also
+checks that an already inactive car does not repeat this cleanup. These field
+changes are instruction-supported and have not been captured at destruction
+in an original runtime comparison.
+
 The Fun tick path does not call `0x40c9f0`, the ordinary checkpoint writer of
 vehicle `+0xaf8`; this pointer starts as zero. With that pointer null and
 `+0xb64 >= 0` (current contact face available), `0x40acd1..0x40acd7` keeps

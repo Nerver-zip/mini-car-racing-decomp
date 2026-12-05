@@ -25,7 +25,7 @@ public:
         return car.car_active;
     }
 
-    void post_step(OriginalVehicleState& car) noexcept {
+    void post_step(OriginalVehicleState& car, std::uint8_t* fun_protection = nullptr) noexcept {
         if (car.face_id >= 0 && car.face_id != last_face_id_) {
             last_face_id_ = car.face_id;
             const auto& faces = world_->faces();
@@ -37,6 +37,9 @@ public:
             car.car_active = false;
             car.respawn_timer = 120;
             car.ctrl_steer = car.ctrl_throttle = 0.0F;
+            // FUN_0040d380 clears the EMP mask and protection at destruction.
+            car.emp.mask = 0U;
+            if (fun_protection) *fun_protection = 0U;
         }
     }
 

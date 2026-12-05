@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Fun destruction now clears protection and the electronics mask immediately, as supported by `FUN_0040d380` instructions and a native lifecycle fixture. An original runtime comparison of these two fields at destruction remains open. See [destruction evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#shared-destruction-and-respawn-path).
+
 - The Deathmatch self-damage penalty latch is partially wired for accepted projectile damage, lava, barrier and type-2 hazard damage; below-heightfield destruction clears it. One prepared original Laser self-hit confirms health -10 and score 1 to 0 against the native fixture. Native environmental damage now consumes protection for the pinned damage bounds; a native type-2 hazard fixture covers the block, but an original environmental-protection capture, shield sound, other damage sources, finish guards and natural scoring remain open. See [penalty evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-penalty-latch-static-writer).
 
 - Pickup contact and replacement now surround native vehicle destruction processing, following the order in the pinned original instructions. The original destruction burst uses RNG state `0x470c4c`, distinct from pickup placement state `0x46f1ec`; other intervening effects and simultaneous collection/death remain unverified. See [pickup ordering evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#pickup-replacement-ordering-and-destruction).

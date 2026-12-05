@@ -840,7 +840,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         std::cout << "fun_qa_ammo after=" << fun_equipment->front[0].remaining << std::endl;
                 }
                 const bool was_active = state.car_active;
-                fun_lifecycle->post_step(state);
+                fun_lifecycle->post_step(
+                    state, fun_equipment ? &fun_equipment->special_remaining : nullptr);
                 if (was_active && !state.car_active) {
                     if (state.fun_self_damage_penalty) {
                         fun_session->flagged_destruction_penalty(0U);
