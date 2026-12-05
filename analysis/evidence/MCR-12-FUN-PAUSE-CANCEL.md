@@ -1,6 +1,6 @@
 ---
 title: "MCR-12 Fun pause and cancellation"
-summary: "One original solo Deathmatch pause, resume and cancellation route."
+summary: "Original solo Deathmatch and prepared-possession Keep pause and cancellation routes."
 category: evidence
 status: current
 tags:
@@ -32,11 +32,10 @@ captures precede shutdown. No score or game-state injection was used.
 
 The native Fun pause now uses the observed two-button layout, and cancellation
 preserves the current one-player score for the existing results and rating
-route. Applying this layout and route to CTF and Keep is inferred from the
-shared frontend, not independently observed. Nonzero scores, timing during
-countdown, flag carrying, destruction, completed matches, sound, multiple
-participants and subsequent session cleanup remain unverified against the
-original. The separate native R reset shortcut is not evidence of an original
+route. Applying this layout and route to CTF is inferred from the shared frontend,
+not independently observed. Countdown, destruction, completed matches, sound,
+multiple participants and subsequent session cleanup remain unverified against
+the original. The separate native R reset shortcut is not evidence of an original
 pause-menu restart command.
 
 Native integration regression: with canonical local assets,
@@ -45,3 +44,30 @@ passed. The prepared objective fixture scores through native contact and
 crossing, then checks that cancellation publishes a positive score and goes
 through both result panels to the same selected track. This is a native
 regression, not an original CTF comparison.
+
+## Keep cancellation with prepared possession
+
+Run `20261205T004252Z-3702561` selected one-player Keep with a ten-point
+limit. Its ignored `fun_state.bin` contains 570 post-update rows; the pinned
+shim reports race type 2, world 41 and variant 2. The explicitly enabled
+`FUN_PREPARE_PICKUP=1` moved car XYZ to the flag just before the original
+contact update. It did not write the carrier or score. At tick 499 the carrier
+was -1 and score 0; at tick 500 the original contact path set carrier 0 and
+score 1, still present in the last row at tick 569. The injected position means
+this is a prepared possession, not a natural approach.
+
+After Escape during this possession, `pause_real.png` shows the two-button
+Pause dialog. Clicking Cancel race produced `results_real.png`: the original
+Race results panel displays Player and 1 point. `rating_real.png` shows 1 on
+Overall Rating; its Ok returned to Fun tracks (`return_real.png`). Thus this
+one nonzero Keep sample preserves the point through both screens. No other
+score, objective transfer, or return-state cleanup is established. The driver
+explicitly stopped its isolated Wine session after these captures; the wrapper
+reported exit status 1. Post-run executable and DAT hashes matched the
+canonical repository and read-only mounted files.
+
+Native follow-up: `xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py
+--mode keep --track-count 1 --objective-fixture` passed, including a positive
+score at cancellation and both result-panel transitions. The fixture also
+prepares contact; it does not independently compare every rendered value with
+the original capture.

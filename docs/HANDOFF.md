@@ -18,7 +18,7 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
-- One original solo Deathmatch capture shows a two-button pause and Cancel race → results → overall rating → Fun tracks; the native Fun flow now follows that route. Other modes and nonzero-score cancellation remain unverified; see [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md).
+- Original solo Deathmatch and prepared-possession Keep captures show a two-button pause and Cancel race → results → overall rating → Fun tracks; Keep preserves its one point through both panels. The native Fun flow follows that route. CTF and other cancellation states remain unverified; see [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md).
 
 - All 11 Fun selector entries map to DAT worlds 41-51. Deathmatch, Capture
   the Flag and Keep the Flag launch from the English frontend on all 11 worlds:
@@ -141,7 +141,7 @@ Keep the PR in Draft and do not merge.
   before returning to the Fun selector. A natural one-minute CTF run also
   reaches the original one-player Results panel with rank 1 and 0 points.
   Multi-participant ties, the timed `Ok`/rating/selector route and Fun
-  pause/quit return beyond the sampled solo Deathmatch route remain open.
+  pause/quit return beyond the sampled Deathmatch and prepared-possession Keep routes remain open.
 - The Fun HUD uses original points, minimap and health resources and displays
   the Ammo Up/Armor Up banners. Rank and other indicators remain incomplete.
 
