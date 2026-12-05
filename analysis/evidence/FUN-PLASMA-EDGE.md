@@ -141,6 +141,33 @@ status 143 before its usual post-run hash report.
 Manual post-run SHA-256 checks matched the pinned executable and DAT both in
 the repository and on the read-only mount.
 
+For a future edge-identity probe, the pinned x86 at `0x412c68..0x412c8f`
+increments the edge loop in `ESI` and the candidate ordinal at
+`[ESP+0x1c]`; the accepted intersection path reaches `0x412c9f` before
+the reflection branch. This is a static instrumentation lead, not an
+observed face or edge for the captured shot. Any breakpoint or hook there
+must preserve the x87 and register state and validate its own calling context.
+
+Run `20261204T233717Z-3617827` captured the ordered input candidates at
+the same edge call. The isolated original run shows Plasma purchased, enters
+the race and records the same tick-560 pre/post motion. Its private 260-byte
+`fun_edge_candidates.bin` has tick 560, count 9, and nine 28-byte face
+records; SHA-256 is
+`f9b0da565d38bca3cdbaf61553f979dba526ef1cc5033fc23f050556d98dc86f`.
+Their first three signed vertex indices, in input order, are
+`(73,72,74)`, `(73,74,75)`, `(75,74,76)`, `(75,76,77)`,
+`(77,76,78)`, `(77,78,79)`, `(79,78,80)`, `(79,80,81)`, and
+`(81,80,82)`. This captures the input list, not the selected face or edge.
+The isolation smoke and pre-run hashes passed; manual post-run executable and
+DAT hashes matched on both repository and read-only mount. Scripted quit
+returned status 143 before the runner wrote its normal post-run hash report.
+The canonical world-41 asset regression finds all nine captured vertex triples
+in the native face table. For the sampled tick-559 to tick-560 segment, the
+native edge search selects face index 89, edge 1, on the triple `(77,76,78)`,
+which is candidate ordinal 4 in the original list (zero-based). This is a
+native geometric result consistent with the captured input list and trajectory;
+the original selected face and edge were not directly recorded.
+
 Bounded menu-only run `20261204T094852Z-3104719` used the isolated headless
 runner and verified the canonical executable and DAT hashes before and after.
 Screens captured at 5, 10 and 15 seconds are black. The Wine log reaches

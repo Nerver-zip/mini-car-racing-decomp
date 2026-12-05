@@ -7433,7 +7433,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for original Laser edge removal at world-41 ticks 545/547 and one ID-3 tick-570 expiry; its captured post-call XYZ is inferred to be the edge contact, and native canonical-world replay matches tick and XY",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The original face/edge identity is not logged; native contact Z is `0.04` against original post-call `0.03`, so exact 3D parity remains open. A pre/post hook observes one original Plasma direction change inside this routine at tick 560; native world-41 samples match, while original edge identity, repeated reflection and vehicle impact/damage remain open.",
+     "limitations": "The original face/edge identity is not logged; native contact Z is `0.04` against original post-call `0.03`, so exact 3D parity remains open. A pre/post hook observes one original Plasma direction change inside this routine at tick 560; native world-41 samples match. A later trace records nine original candidate faces; native selects face 89 edge 1 among them, while original edge identity, repeated reflection and vehicle impact/damage remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp"

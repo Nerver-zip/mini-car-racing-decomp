@@ -498,6 +498,33 @@ int main(int argc, char** argv) {
         // Original ID-2 run 20261204T225503Z-3559305: one sampled bounce.
         if (resource == 41) {
             using namespace mcr::simulation;
+            // Ordered vertex triples from the original tick-560 candidate list.
+            constexpr std::array<std::array<std::int16_t, 3>, 9> original_faces{{
+                {73,72,74}, {73,74,75}, {75,74,76}, {75,76,77},
+                {77,76,78}, {77,78,79}, {79,78,80}, {79,80,81}, {81,80,82}
+            }};
+            for (const auto& triple : original_faces) {
+                const auto found = std::find_if(world.faces().begin(), world.faces().end(),
+                    [&](const auto& face) { return face.vertices == triple; });
+                if (found == world.faces().end()) {
+                    std::cerr << "FAIL: original Plasma candidate face missing from world 41" << std::endl;
+                    return 1;
+                }
+            }
+            const auto native_contact = find_fun_projectile_edge_contact(
+                world, {5.482646465F, -0.249999613F, 0.04F},
+                {5.482646465F, -0.212499619F, 0.04F}, 0);
+            if (!native_contact || native_contact->face_index != 89U ||
+                native_contact->edge_index != 1U) {
+                std::cerr << "FAIL: native Plasma face 89 edge 1 not found" << std::endl;
+                return 1;
+            }
+            const auto& native_face = world.faces()[native_contact->face_index];
+            if (std::find(original_faces.begin(), original_faces.end(), native_face.vertices) ==
+                original_faces.end()) {
+                std::cerr << "FAIL: native Plasma edge face absent from original candidates" << std::endl;
+                return 1;
+            }
             OriginalVehicleState car{};
             car.pos_x = 5.482646469201176;
             car.pos_y = -2.4392135366797447;

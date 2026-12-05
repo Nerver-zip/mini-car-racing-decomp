@@ -372,6 +372,10 @@ For ticks 559–561 the same hook also writes `fun_edge_motion.bin`: each
 raw float32 words for position and direction before the edge call and six
 after it. This bounded trace is intended to identify whether the edge call
 changes the sampled Plasma direction; it does not identify the chosen edge.
+At tick 560 for slot 0, `fun_edge_candidates.bin` additionally stores a
+two-word tick/count header followed by up to 32 existing 28-byte candidate
+face records. The hook rejects null entries. This snapshot is private research
+data, and its ordered candidates alone do not identify the edge selected.
 
 `FUN_TRACE=1` also writes one `fun_launch_car.bin` snapshot of the first
 vehicle fields `+0x560..+0xa7f` at post-update tick 504, if reached. This is

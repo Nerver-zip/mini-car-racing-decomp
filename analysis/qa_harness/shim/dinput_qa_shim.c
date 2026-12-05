@@ -1382,6 +1382,29 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
             for (uint32_t i = 0; i < 6U; ++i) pre_motion[i] = rd_u32(rec, i * 4U);
         }
     }
+    /* Capture the existing candidate records, not a claim about which edge
+     * the routine will choose. The pointer list is the original call input. */
+    if (g_fun_trace && tick == 560U && index == 0 && faces && count > 0 && count <= 32) {
+        static int candidates_written = 0;
+        if (!candidates_written) {
+            const uint32_t* candidates = (const uint32_t*)faces;
+            int valid = 1;
+            for (int32_t i = 0; i < count; ++i) if (!candidates[i]) valid = 0;
+            if (valid) {
+                HANDLE f = CreateFileA(QA_IO_DIR "\\fun_edge_candidates.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+                if (f != INVALID_HANDLE_VALUE) {
+                    const uint32_t header[2] = {tick, (uint32_t)count};
+                    DWORD written = 0;
+                    WriteFile(f, header, sizeof(header), &written, 0);
+                    for (int32_t i = 0; i < count; ++i)
+                        WriteFile(f, (const void*)(uintptr_t)candidates[i], 28U, &written, 0);
+                    CloseHandle(f);
+                    candidates_written = 1;
+                }
+            }
+        }
+    }
     ((fn_projectile_edges_t)(uintptr_t)0x00412ad0U)(manager, faces, count, vertices, index);
     if (g_fun_trace && tick >= 559U && tick <= 561U && index >= 0 && index < 500) {
         const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;

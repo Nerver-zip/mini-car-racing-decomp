@@ -89,7 +89,10 @@ Keep the PR in Draft and do not merge.
   records a direction change at tick 560 with the shot still active. A native
   world-41 asset regression matches four samples around launch and that change.
   A follow-up pre/post hook observes the direction change inside
-  `FUN_00412ad0`; the original selected edge remains unknown. See
+  `FUN_00412ad0`; a second follow-up captured all nine candidate faces.
+  All nine vertex triples occur in the native world-41 table, and the native
+  segment query selects face 89, edge 1, which is among those candidates. The
+  original selected edge remains unknown. See
   `analysis/evidence/FUN-PLASMA-EDGE.md`,
   `analysis/evidence/FUN-MISSILE-ACCELERATION.md` and
   `analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md`.
