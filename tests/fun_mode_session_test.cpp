@@ -30,6 +30,17 @@ int main() {
     check(emp.mask == 6U && emp.remaining[1] == 0, "EMP retains bits at zero");
     emp.tick();
     check(emp.mask == 0U, "EMP clears bits after zero");
+    // Original prepared EMP self-hit run 20261205T014719Z-3789477:
+    // tick 520 selected bit 1 and initialized its counter to 360.
+    check(fun_emp_effect_index(-2.0510342851735343e-10, 0.39949778725014623) == 1U,
+          "observed post-hit EMP input maps to bit 1");
+    FunEmpState observed_emp;
+    (void)observed_emp.activate(1U, 360);
+    for (int i = 0; i < 360; ++i) observed_emp.tick();
+    check(observed_emp.mask == 2U && observed_emp.remaining[1] == 0,
+          "original tick 880 retains bit with zero counter");
+    observed_emp.tick();
+    check(observed_emp.mask == 0U, "original tick 881 clears EMP bit");
     // Original prepared-state observation: 3 * 4 restores 12 at contact.
     FunRefillState refill{};
     refill.front[0] = {3U, 4U, 0U};

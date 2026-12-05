@@ -18,7 +18,7 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
-- ID 6 EMP-Missile now has a bounded native projectile and electronics path. The original stationary launch matches ID-3 XY and speed at ticks 504–510; impact, x87 selection boundaries and effects remain unverified against original runtime.
+- ID 6 EMP-Missile now has a bounded native projectile and electronics path. The original stationary launch matches ID-3 XY and speed at ticks 504–510; one prepared original self-hit confirms damage 10 and bit-1 counter expiration; shielding, x87 selection boundaries, natural hits and presentation remain unverified.
 
 - Original solo Deathmatch and prepared-possession Keep captures show a two-button pause and Cancel race → results → overall rating → Fun tracks; Keep preserves its one point through both panels. The native Fun flow follows that route. CTF and other cancellation states remain unverified; see [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md).
 
@@ -276,7 +276,7 @@ to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
 as the edge contact, and native replay matches tick and XY but not Z. Face
 identity, vehicle impact/damage and Ammo Up behavior remain open. Native combat
 paths are absent for IDs 1, 5 and 7. ID 6 has a bounded static/native path;
-its original impact remains unverified. ID 8 has a static/native pass-through
+its original self-hit is observed with prepared position; other impacts remain unverified. ID 8 has a static/native pass-through
 path and one matched original stationary launch; other launch states and
 impacts still need original comparisons.
 

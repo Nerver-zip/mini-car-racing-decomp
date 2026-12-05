@@ -454,6 +454,7 @@ static uint32_t g_fun_prepare_keep_score = 0U;
 static uint32_t g_fun_lifecycle_trace = 0U;
 static uint32_t g_fun_rng_trace = 0U;
 static uint32_t g_fun_shield_trace = 0U;
+static uint32_t g_fun_emp_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
 static uint32_t g_fun_finish_trace = 0U;
 static uint32_t g_audio_trace = 0U;
@@ -760,6 +761,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_pickup = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_TRACE")) {
         g_fun_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_EMP_TRACE")) {
+        g_fun_emp_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_FINISH_TRACE")) {
         g_fun_finish_trace = parse_u32(val, 0);
     } else if (c_streq(key, "AUDIO_TRACE")) {
@@ -2299,6 +2302,30 @@ static char __fastcall hook_loop_step(void* coord) {
                 rd_u32(target, 0xa0cU), target[0x795U], rd_u32(cptr, OFF_COORD_PARTICIPANTS)};
             DWORD written = 0;
             WriteFile(duel_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    /* Read-only post-step EMP state. Record raw IEEE words so later analysis
+     * preserve sampled selection fields and the control/counter sequence. */
+    if (g_fun_emp_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 510U &&
+        rd_u32(cptr, OFF_COORD_TICK) <= 1000U) {
+        static HANDLE emp_file = INVALID_HANDLE_VALUE;
+        if (emp_file == INVALID_HANDLE_VALUE)
+            emp_file = CreateFileA(QA_IO_DIR "\\fun_emp.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+        if (emp_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK),
+                rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0xa0cU),
+                rd_u32(car, 0xa1cU), rd_u32(car, 0xa20U), rd_u32(car, 0xa24U),
+                rd_u32(car, 0xa28U), rd_u32(car, 0xa2cU), rd_u32(car, 0xa30U),
+                rd_u32(car, 0xa34U), rd_u32(car, 0x894U), rd_u32(car, 0x898U),
+                rd_u32(car, 0x740U), rd_u32(car, 0x744U),
+                rd_u32(car, 0x750U), rd_u32(car, 0x754U), car[0xb8cU]};
+            DWORD written = 0;
+            WriteFile(emp_file, row, sizeof(row), &written, 0);
         }
     }
 

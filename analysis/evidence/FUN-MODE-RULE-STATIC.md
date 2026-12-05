@@ -1223,3 +1223,28 @@ it is not an original impact trace. Float/x87 boundary behavior, the original
 impact side effects and event/audio/visual presentation remain unverified.
 The stationary launch comparison above covers XY and speed at ticks 504–510,
 not full trajectory or moving launches.
+
+### Original EMP prepared self-hit and expiration
+
+Run `20261205T014719Z-3789477` used the canonical executable and the isolated
+headless runner. Its garage capture shows EMP-Missile mounted. The QA shim
+`FUN_PREPARE_PROJECTILE_HIT=4` moved the shooter's XY into its own active
+projectile path at tick 520; no EMP mask, counter or selection field was
+prepared. This is a prepared self-hit, not an independently driven encounter.
+A new opt-in `FUN_EMP_TRACE=1` reads post-step raw fields without writing them.
+The 491-row, 68-byte-per-row ignored `fun_emp.bin` has SHA-256
+`656f09c67b1141ae2700b840fc9a6201ae3e8792d18058486ae3016f71754491`.
+
+At tick 519 health was 100, attribution -1 and mask 0. At tick 520 health was
+90, attribution 0, mask 2 and slot-1 counter 360; tick 521 retained mask 2
+and counter 359. At ticks 879, 880 and 881 that counter was 1, 0 and 0, with
+masks 2, 2 and 0. Post-step tick 520 recorded `+0x750 =
+-2.0510342851735343e-10` and `+0x740 = 0.39949778725014623`; the native
+selection function maps these sampled values to slot 1, but the capture does
+not prove those fields were unchanged at the exact selection call. Native unit
+coverage checks the selected slot and the 360-to-zero-to-clear sequence.
+
+The game was explicitly stopped after capture; the wrapper returned 1. Its
+post-run executable and DAT hashes matched the canonical repository and
+read-only media. Shielded hits, other selected slots, exact selection-call
+inputs, movement response and natural opponent hits remain unverified.
