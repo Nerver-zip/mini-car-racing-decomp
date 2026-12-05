@@ -803,6 +803,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     fun_fire_pressed.fill(false);
                     if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_projectiles->shots());
                 }
+                simulation::FunRefillWorld::Collected collected_pickups{};
                 if (fun_refill && fun_equipment) {
                     const bool qa_repair = std::getenv("MCR_QA_FUN_REPAIR_FIXTURE") &&
                         fun_session->ticks() == 499U;
@@ -830,13 +831,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             }
                         }
                     }
-                    const auto collected = fun_refill->update(state, context.parameters, *fun_equipment, fun_refill_rng);
+                    collected_pickups = fun_refill->collect(state, context.parameters, *fun_equipment);
                     if (qa_repair && fun_refill->armor_collected())
                         std::cout << "fun_qa_repair after=" << state.current_health
                                   << " max=" << state.max_health << std::endl;
-                    if (qa_ammo && collected > fun_refill->armor_collected())
+                    if (qa_ammo && collected_pickups.ammo)
                         std::cout << "fun_qa_ammo after=" << fun_equipment->front[0].remaining << std::endl;
-                    if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected);
                 }
                 const bool was_active = state.car_active;
                 fun_lifecycle->post_step(state);
@@ -846,6 +846,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const bool self = fun_combat->source(0U) == 0U;
                     const bool eligible = self && fun_session->green() && !state.finish_lock;
                     fun_combat->destroyed(0U, *fun_session, eligible);
+                }
+                if (fun_refill && fun_equipment) {
+                    fun_refill->replace(state, collected_pickups, fun_refill_rng);
+                    if (callbacks.on_fun_refill)
+                        callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected_pickups.total());
                 }
                 if (options.fun_world) {
                     const std::array vehicles{simulation::FunFlagVehicle{

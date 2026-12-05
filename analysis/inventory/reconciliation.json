@@ -1158,6 +1158,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
@@ -1359,6 +1360,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
@@ -2520,6 +2522,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
@@ -2693,6 +2696,16 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
+    ]
+   },
+   {
+    "address": "0x00422e00",
+    "function_id": "fn_00422e00",
+    "function_name": "FUN_00422e00",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
     ]
    },
    {
@@ -5104,10 +5117,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 7,
-   "one_to_one": 392,
+   "one_to_one": 393,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 404
+  "unique_addresses": 405
  },
  "evidence_only_addresses": [
   {

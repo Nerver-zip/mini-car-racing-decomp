@@ -16,6 +16,11 @@ namespace mcr::simulation {
 // The caller owns the course and RNG and decides when the session is active.
 class FunRefillWorld {
 public:
+    struct Collected {
+        std::size_t armor{};
+        std::size_t ammo{};
+        [[nodiscard]] std::size_t total() const noexcept { return armor + ammo; }
+    };
     explicit FunRefillWorld(const CourseCollisionWorld& course) : course_(course) {}
 
     void reset() { objects_.clear(); armor_collected_ = 0U; }
@@ -37,10 +42,9 @@ public:
 
     // Both pickups use contact radius 0.05. The recorded world-41 ammo
     // object is raised by 0.01 after placement; other themes remain unverified.
-    std::size_t update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                       FunRefillState& equipment, std::uint32_t& rng) {
-        std::size_t collected = 0;
-        std::size_t ammo_collected = 0;
+    Collected collect(OriginalVehicleState& car, const OriginalVehicleParameters& params,
+                      FunRefillState& equipment) {
+        Collected collected{};
         armor_collected_ = 0;
         for (auto it = objects_.begin(); it != objects_.end();) {
             const auto& p = it->placement.position;
@@ -49,28 +53,38 @@ public:
                 if (it->definition == 9U) {
                     car.current_health = car.max_health;
                     ++armor_collected_;
+                    ++collected.armor;
                 } else {
                     refill_fun_equipment(equipment);
-                    ++ammo_collected;
+                    ++collected.ammo;
                 }
                 it = objects_.erase(it);
-                ++collected;
             } else {
                 ++it;
             }
         }
+        return collected;
+    }
+
+    void replace(const OriginalVehicleState& car, Collected collected, std::uint32_t& rng) {
         const formats::AsphaltDuellCoursePoint position{
             static_cast<float>(car.pos_x), static_cast<float>(car.pos_y), static_cast<float>(car.pos_z)};
         const std::span<const formats::AsphaltDuellCoursePoint> cars(&position, 1U);
         for (const auto [definition, count] :
-             {std::pair{std::uint8_t{9}, armor_collected_},
-              std::pair{std::uint8_t{10}, ammo_collected}}) {
+             {std::pair{std::uint8_t{9}, collected.armor},
+              std::pair{std::uint8_t{10}, collected.ammo}}) {
             for (std::size_t i = 0; i < count; ++i) {
                 if (auto item = place_fun_refill(course_, cars, rng))
                     objects_.push_back({*item, definition});
             }
         }
-        return collected;
+    }
+
+    std::size_t update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
+                       FunRefillState& equipment, std::uint32_t& rng) {
+        const auto collected = collect(car, params, equipment);
+        replace(car, collected, rng);
+        return collected.total();
     }
 
     [[nodiscard]] const std::vector<FunInitialPickup>& objects() const noexcept { return objects_; }

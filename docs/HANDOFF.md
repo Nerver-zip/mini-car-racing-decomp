@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Pickup contact and replacement now surround native vehicle destruction processing, following the order in the pinned original instructions. Destruction effects and shared RNG consumption remain incomplete, and simultaneous collection/death has not been compared against the original. See [pickup ordering evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#pickup-replacement-ordering-and-destruction).
+
 - ID 6 EMP-Missile now has a bounded native projectile and electronics path. The original stationary launch matches ID-3 XY and speed at ticks 504–510; one prepared original self-hit confirms damage 10, bit-1 counter expiration and the XYZ impact velocity within `1e-5`; a second prepared self-hit confirms synthetic protection consumption without an EMP mask. Exact x87 boundaries, natural hits and presentation remain unverified.
 
 - Original solo Deathmatch and prepared-possession Keep captures show a two-button pause and Cancel race → results → overall rating → Fun tracks; Keep preserves its one point through both panels. The native Fun flow follows that route. CTF and other cancellation states remain unverified; see [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md).

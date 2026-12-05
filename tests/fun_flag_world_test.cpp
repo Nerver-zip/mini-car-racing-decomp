@@ -23,9 +23,16 @@ int main() {
     equipment.front[0] = {3U, 4U, 0U};
     const auto pos = refill_world.objects()[0].placement.position;
     pickup_car.pos_x = pos.x; pickup_car.pos_y = pos.y; pickup_car.pos_z = pos.z;
-    check(refill_world.update(pickup_car, pickup_params, equipment, refill_rng) == 1U &&
-          equipment.front[0].remaining == 12U && refill_world.objects().size() == 1U,
-          "contact refills and replaces an item");
+    const auto rng_before_contact = refill_rng;
+    const auto collected = refill_world.collect(pickup_car, pickup_params, equipment);
+    check(collected.ammo == 1U && collected.armor == 0U &&
+          equipment.front[0].remaining == 12U && refill_world.objects().empty() &&
+          refill_rng == rng_before_contact,
+          "contact refills and defers replacement and RNG consumption");
+    pickup_car.car_active = false;
+    refill_world.replace(pickup_car, collected, refill_rng);
+    check(refill_world.objects().size() == 1U && refill_rng != rng_before_contact,
+          "replacement follows intervening vehicle lifecycle processing");
     pickup_car.car_active = false;
     check(refill_world.update(pickup_car, pickup_params, equipment, refill_rng) == 0U,
           "inactive vehicle cannot collect refill");

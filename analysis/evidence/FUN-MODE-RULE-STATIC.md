@@ -479,6 +479,25 @@ legitimate loadout, ammunition consumption, a natural pickup, or the banner.
 The post-update probe does not isolate the contact handler call; event order and
 audio/visual feedback still need dedicated observation.
 
+### Pickup replacement ordering and destruction
+
+Static x86 on the canonical executable (SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`)
+shows that `FUN_004201b0` calls the object contact pass `FUN_0040f900` at
+VA `0x4204ec` (RVA `0x204ec`). It then processes newly destroyed active
+vehicles at `0x420512..0x4205f2`, including `FUN_0040d380` and effect creation,
+before calling replacement placement `FUN_00422e00` for definition 9 at
+`0x42077e` and definition 10 at `0x42079e`, in that order. This establishes
+instruction order, not a runtime trace of simultaneous collection and death.
+
+The native drive loop now separates contact and replacement around
+`FunVehicleLifecycle::post_step` and combat destruction bookkeeping. A native
+fixture verifies contact leaves RNG unchanged and defers replacement until the
+explicit replacement phase, even after the car becomes inactive. Native
+destruction effects and their shared RNG consumption are not fully reproduced;
+the effect on placement when collection and death coincide has not been
+measured against the original. Full ordering equivalence remains unverified.
+
 The portable `fun_refill.hpp` models the instruction-level assignments in
 `0x40ed20`, including 32-bit multiplication wrap. A focused test covers the
 prepared original `(3,4,0) -> (3,4,12)` observation, the other copied fields,
