@@ -91,6 +91,44 @@ int main() {
     }
     check(spawn_fun_straight_projectiles({}, {}, {}, 0.06F, 6.0F, 2U).empty(),
           "projectile launch rejects zero direction");
+    const auto* swarmer_definition = fun_front_weapon_definition(5);
+    check(swarmer_definition && swarmer_definition->projectile_count == 6U &&
+          swarmer_definition->damage == 20 && swarmer_definition->directional_spread &&
+          swarmer_definition->maximum_speed == 4.0F && swarmer_definition->acceleration == 5.0F,
+          "Swarmer definition follows captured ID-5 fields");
+    const auto fan = spawn_fun_straight_projectiles(
+        {2.0F, 3.0F, 0.0F}, {2.0F, 4.0F, 0.0F}, {1.0F, 0.0F, 0.0F},
+        0.2F, 1.0F, 6U, true);
+    check(fan.size() == 6U, "Swarmer creates six projectiles");
+    if (fan.size() == 6U) {
+        for (std::size_t i = 0; i < fan.size(); ++i) {
+            const auto& shot = fan[i];
+            const float offset = 0.1F - static_cast<float>(i) * 0.04F;
+            check(shot.position.x == 2.0F && shot.position.y == 3.0F &&
+                  std::abs(shot.direction.y / shot.direction.x - offset) < 0.000001F &&
+                  std::abs(std::hypot(shot.direction.x, shot.direction.y) - 1.0F) < 0.000001F,
+                  "Swarmer uses a common origin and six normalized fan directions");
+        }
+    }
+    {
+        const auto open_course = CourseCollisionWorld::flat_plane(20.0F);
+        FunFrontProjectileWorld swarmer(open_course);
+        swarmer.reset({5, -1, -1});
+        OriginalVehicleState owner{};
+        OriginalVehicleParameters parameters{};
+        FunRefillState ammunition{};
+        ammunition.front[0] = {1U, 1U, 1U};
+        swarmer.update(owner, parameters, 0.0892138705F, ammunition,
+                       {true, false, false}, {true, false, false});
+        check(ammunition.front[0].remaining == 0U && swarmer.shots().size() == 6U,
+              "Swarmer consumes one round and advances six projectiles");
+        if (swarmer.shots().size() == 6U) {
+            check(swarmer.shots().front().motion.direction.y > 0.0F &&
+                  swarmer.shots().back().motion.direction.y < 0.0F &&
+                  std::abs(swarmer.shots().front().motion.speed - (1.0F + 5.0F / 120.0F)) < 0.000001F,
+                  "Swarmer fan and first acceleration step reach the world simulation");
+        }
+    }
     const auto* missile_definition = fun_front_weapon_definition(3);
     check(missile_definition && missile_definition->maximum_speed == 7.5F &&
           missile_definition->acceleration == 10.0F &&
@@ -388,6 +426,48 @@ int main() {
     // both zero while its +0x750/+0x758 orientation vector pointed +Y.
     original_missile_car.vel_x = 0.0;
     original_missile_car.vel_y = 0.0;
+    {
+        FunFrontProjectileWorld original_swarmer_trace(missile_world);
+        original_swarmer_trace.reset({5, -1, -1});
+        auto owner = original_missile_car;
+        FunRefillState ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        constexpr std::array<float, 6U> dx{
+            -0.099503666F, -0.059892278F, -0.019996025F,
+             0.019995939F, 0.059892189F, 0.099503584F};
+        constexpr std::array<float, 6U> dy{
+            0.995037198F, 0.998204827F, 0.999800086F,
+            0.999800086F, 0.998204827F, 0.995037198F};
+        constexpr std::array<float, 6U> x504{
+            5.481782913F, 5.482126713F, 5.482472897F,
+            5.482820034F, 5.483166218F, 5.483510017F};
+        constexpr std::array<float, 6U> y504{
+            -2.341362238F, -2.341334581F, -2.341320753F,
+            -2.341320753F, -2.341334581F, -2.341362238F};
+        constexpr std::array<float, 6U> x510{
+            5.475874901F, 5.478570461F, 5.481285572F,
+            5.484007359F, 5.486722469F, 5.489418030F};
+        constexpr std::array<float, 6U> y510{
+            -2.282281876F, -2.282066345F, -2.281957388F,
+            -2.281957388F, -2.282066345F, -2.282281876F};
+        for (int step = 0; step <= 6; ++step) {
+            original_swarmer_trace.update(owner, missile_params, 0.0892138705F, ammo,
+                                          {true, false, false}, {step == 0, false, false});
+            check(original_swarmer_trace.shots().size() == 6U, "captured Swarmer shot count");
+            if (original_swarmer_trace.shots().size() != 6U) break;
+            if (step != 0 && step != 6) continue;
+            for (std::size_t i = 0; i < 6U; ++i) {
+                const auto& shot = original_swarmer_trace.shots()[i];
+                check(std::abs(shot.motion.position.x - (step == 0 ? x504[i] : x510[i])) < 0.00001F &&
+                      std::abs(shot.motion.position.y - (step == 0 ? y504[i] : y510[i])) < 0.00001F &&
+                      std::abs(shot.motion.direction.x - dx[i]) < 0.000001F &&
+                      std::abs(shot.motion.direction.y - dy[i]) < 0.000001F &&
+                      std::abs(shot.motion.speed - (step == 0 ? 1.041666627F : 1.291666389F)) < 0.00001F &&
+                      shot.lifetime == 32766 - step,
+                      "prepared original Swarmer samples match native fan and motion");
+            }
+        }
+    }
     FunRefillState original_missile_ammo{};
     original_missile_ammo.front[0] = {1U, 1U, 1U};
     constexpr std::array<float, 7U> original_missile_y{
@@ -507,6 +587,10 @@ int main() {
           equipment.front[0].remaining == 1U && equipment.front[1].remaining == 30U &&
           equipment.front[2].remaining == 0U && equipment.special_capacity == 1U &&
           equipment.special_remaining == 1U, "loadout maps front ammunition and Active armor");
+    mcr::app::VehicleLoadout swarmer_loadout{};
+    swarmer_loadout.front[0] = {6U, 1U}; // Seventh garage cell, original ID 5.
+    const auto swarmer_ids = mcr::app::fun_front_weapon_ids(swarmer_loadout);
+    check(swarmer_ids[0] == 5, "Swarmer garage cell reaches the ID-5 projectile path");
     FunCombatAttribution attribution(2U);
     OriginalVehicleState penalty_car{};
     penalty_car.current_health = -1;

@@ -26,6 +26,7 @@ struct FunFrontWeaponDefinition {
     std::int16_t lifetime;
     bool reflects_from_edges;
     bool removes_after_vehicle_hit;
+    bool directional_spread;
 };
 
 // The supported rows are taken from the initialized 56-byte original weapon
@@ -39,13 +40,14 @@ struct FunFrontWeaponDefinition {
 // see analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md.
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
-    static constexpr std::array<FunFrontWeaponDefinition, 6U> definitions{{
-        {0, 0.0F, 9.0F, 0.0F, 0.0F, 1U, 6, 24, 32767, false, true},
-        {2, 0.0F, 4.5F, 0.0F, 0.3F, 1U, 30, -1, 480, true, true},
-        {3, 0.0F, 7.5F, 10.0F, 0.5F, 1U, 40, -1, 32767, false, true},
-        {4, 0.06F, 6.0F, 0.0F, 0.0F, 2U, 20, -1, 32767, false, true},
-        {6, 0.0F, 7.0F, 10.0F, 0.5F, 1U, 10, -1, 32767, false, true},
-        {8, 0.06F, 7.5F, 10.0F, 0.0F, 2U, 20, -1, 32767, false, false},
+    static constexpr std::array<FunFrontWeaponDefinition, 7U> definitions{{
+        {0, 0.0F, 9.0F, 0.0F, 0.0F, 1U, 6, 24, 32767, false, true, false},
+        {2, 0.0F, 4.5F, 0.0F, 0.3F, 1U, 30, -1, 480, true, true, false},
+        {3, 0.0F, 7.5F, 10.0F, 0.5F, 1U, 40, -1, 32767, false, true, false},
+        {4, 0.06F, 6.0F, 0.0F, 0.0F, 2U, 20, -1, 32767, false, true, false},
+        {5, 0.2F, 4.0F, 5.0F, 0.2F, 6U, 20, -1, 32767, false, true, true},
+        {6, 0.0F, 7.0F, 10.0F, 0.5F, 1U, 10, -1, 32767, false, true, false},
+        {8, 0.06F, 7.5F, 10.0F, 0.0F, 2U, 20, -1, 32767, false, false, false},
     }};
     for (const auto& definition : definitions)
         if (definition.id == weapon_id) return &definition;
@@ -103,7 +105,8 @@ public:
                           car.vel_x * car.vel_x + car.vel_y * car.vel_y)) + 1.0F;
                 const auto spawned = spawn_fun_straight_projectiles(
                     muzzle.origin, muzzle.lateral_reference, muzzle.direction,
-                    definition->spread, initial_speed, definition->projectile_count);
+                    definition->spread, initial_speed, definition->projectile_count,
+                    definition->directional_spread);
                 for (const auto& motion : spawned) {
                     if (shots_.size() >= 500U) break;
                     shots_.push_back({motion, definition->lifetime,

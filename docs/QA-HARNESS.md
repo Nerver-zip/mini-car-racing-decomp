@@ -367,6 +367,12 @@ at tick 570. These values refer to the pinned executable; neither post-update
 samples nor an individual call hook alone establish the whole collision
 sequence. `front1` in telemetry scripts supplies the original left Control input.
 
+`FUN_PREPARE_SWARMER=1` prepares front slot 1 with ID 5, one round and a
+negative firing interval before coordinator tick 499. A scripted front-1
+press then exercises the original trigger and projectile manager. This does
+not verify garage purchase or naturally obtained ammunition; projectile
+snapshots at ticks 504 and 510 capture all six slots.
+
 For ticks 559–561 the same hook also writes `fun_edge_motion.bin`: each
 60-byte row contains tick, projectile slot, candidate-face count, then six
 raw float32 words for position and direction before the edge call and six

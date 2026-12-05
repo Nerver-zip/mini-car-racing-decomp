@@ -1336,8 +1336,51 @@ acceleration and movement. The canonical x86 instructions at
 row, test byte +6, and skip the branch when it is zero. Therefore captured ID 1
 enters this branch, while IDs 5–7 skip it. The decompiler's target-selection
 logic remains a hypothesis until its instructions and runtime behavior are
-compared. ID 5's six-shot spread, ID 6's trajectory, ID 7's reflection and
-lifetime, and ID 1's targeting remain unverified; no new support is claimed.
+compared. The later bounded ID-5 and ID-6 observations below supersede those
+earlier gaps. ID 7's reflection/lifetime and ID 1's targeting remain unverified.
+
+### ID 5 Swarmer prepared launch
+
+The initialized row from the canonical executable (SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`)
+has count 6, spread 0.2, acceleration 5, speed limit 4, damage 20,
+impact parameter 0.2, zero lifetime input, edge-reflection byte 0 and
+vehicle-removal byte 1. Its byte `+0x30` is 1. In `FUN_00411390`
+(RVA `0x11390`), `0x41148f..0x4114c0` selects the nonzero branch;
+`0x41150a..0x41158d` uses the common muzzle origin and normalizes each
+spread-adjusted direction. The retained REA/Ghidra dossier
+`ev_66fda5a73c2dcb70a5e9fa2cd5dd2b8e7d853ddff7ca6008799edf4463e48142`
+is a reading aid; the x86 and the captured row establish this bounded path.
+
+Isolated original run `20261205T172021Z-356606` prepared front slot 1 with
+weapon ID 5, one round and interval -1 immediately before tick 499; it did
+not prepare projectile position, direction or speed. Scripted front-1 input
+caused the original to produce six projectiles at tick 504. Their X direction
+components were approximately `[-0.099504, -0.059892, -0.019996, 0.019996,
+0.059892, 0.099504]`; all had speed 1.0416666 and lifetime 32766. At tick
+510 all six remained, with speed 1.2916664 and lifetime 32760. Native tests
+compare all six positions and directions at both ticks within `1e-5` and
+`1e-6` respectively, plus speed and lifetime. The existing first-slot native
+world now supports ID 5 and consumes one round per six-projectile shot.
+The setup is synthetic and stationary: garage purchase, moving launch,
+original impact, edge/ground behavior, audio and rendering remain unverified.
+
+The `fun_weapon_defs.bin` hash is
+`b74d1164f0b0e65dc8c57fb6a8c983455d04423aa9829c15e24f89c60337daff`;
+`fun_projectile_504.bin` and `fun_projectile_510.bin` hashes are
+`ee92d87d9c87ec27323d4013551be7be7b11713e473e12d0814f08e40389187e` and
+`6504344f809e9126b6bbd2e76096734d447b6a4b4b95a8c36f3f0d5842548597`.
+The QA shim hash is
+`f07dce34654f2a2344b9ceb7e3fb47ed19526d145a7d7336fb785177cd66adf6`.
+The isolation smoke passed, the original runner exited 0, and mounted and
+repository EXE/DAT hashes matched afterward. The ignored compact captures are
+under `analysis/raw/qa-harness/mcr12-swarmer-prepared/qa-io/`.
+To repeat, use the isolated runner route recorded in the shared destruction
+section above, with `MODE=batch`, `FUN_TRACE=1`, `FUN_PREPARE_SWARMER=1`,
+`ALLOW_FALSE_START=1`, `MAX_SIM_TICKS=650`, `MAX_TOTAL_STEPS=3000`,
+`EXIT_ON_DONE=1` and `KEY=500:620:0x40` in the shim configuration. Build the
+shim and pass its configuration and a fresh ignored QA output directory to
+the runner; these inputs prepare the slot before the scripted press.
 
 ### ID 6 original stationary launch sample
 

@@ -68,7 +68,7 @@ struct FunWeaponMuzzle {
     const formats::AsphaltDuellCoursePoint& origin,
     const formats::AsphaltDuellCoursePoint& lateral_reference,
     const formats::AsphaltDuellCoursePoint& direction,
-    float spread, float speed, std::size_t count) {
+    float spread, float speed, std::size_t count, bool directional_spread = false) {
     std::vector<FunProjectileMotion> shots;
     const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y +
                                    direction.z * direction.z);
@@ -79,11 +79,24 @@ struct FunWeaponMuzzle {
         const float blend = count == 1U ? 0.0F :
             static_cast<float>(i) / static_cast<float>(count - 1U);
         const float offset = (0.5F - blend) * spread;
-        shots.push_back({{origin.x + (lateral_reference.x - origin.x) * offset,
-                          origin.y + (lateral_reference.y - origin.y) * offset,
-                          origin.z + (lateral_reference.z - origin.z) * offset},
-                         {direction.x / length, direction.y / length, direction.z / length},
-                         speed});
+        const formats::AsphaltDuellCoursePoint delta{
+            (lateral_reference.x - origin.x) * offset,
+            (lateral_reference.y - origin.y) * offset,
+            (lateral_reference.z - origin.z) * offset};
+        if (directional_spread) {
+            // FUN_00411390: all positions use the muzzle; each direction
+            // normalizes the forward unit vector plus its spread offset.
+            const float x = direction.x / length + delta.x;
+            const float y = direction.y / length + delta.y;
+            const float z = direction.z / length + delta.z;
+            const float fan_length = std::sqrt(x * x + y * y + z * z);
+            if (!(fan_length > 0.0F) || !std::isfinite(fan_length)) continue;
+            shots.push_back({origin, {x / fan_length, y / fan_length, z / fan_length}, speed});
+        } else {
+            shots.push_back({{origin.x + delta.x, origin.y + delta.y, origin.z + delta.z},
+                             {direction.x / length, direction.y / length, direction.z / length},
+                             speed});
+        }
     }
     return shots;
 }

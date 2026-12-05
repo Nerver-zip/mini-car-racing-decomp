@@ -446,6 +446,7 @@ static uint32_t g_fun_candidate_trace = 0U;
 static uint32_t g_fun_prepare_pickup = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
+static uint32_t g_fun_prepare_swarmer = 0U;
 static uint32_t g_fun_prepare_limit_pickup = 0U;
 static uint32_t g_fun_prepare_time_expiry = 0U;
 static uint32_t g_fun_prepare_self_destruction = 0U;
@@ -756,6 +757,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_time_expiry = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PROJECTILE_HIT")) {
         g_fun_prepare_projectile_hit = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
+        g_fun_prepare_swarmer = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REFILL")) {
         g_fun_prepare_refill = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PICKUP")) {
@@ -2054,6 +2057,18 @@ static char __fastcall hook_loop_step(void* coord) {
     g_race_coord = cptr;
     int frozen = is_countdown_frozen(cptr);
     uint8_t active_mask = frozen ? 0U : current_active_mask();
+
+    /* Research-only slot setup before an ordinary scripted front-1 press.
+     * The original trigger, constructor, update and collision still run. */
+    if (g_fun_prepare_swarmer && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x910U) = 5;
+        *(int32_t*)(car + 0x91cU) = 1;
+        *(int32_t*)(car + 0x920U) = -1;
+        g_fun_prepare_swarmer = 0U;
+        write_log_line("INFO FUN_PREPARE_SWARMER prepared front-1 id=5 count=1 interval=-1");
+    }
 
     /* Prepare a self-attributed destroyed car; the original coordinator
      * decides whether to update score and the results matrix. */
