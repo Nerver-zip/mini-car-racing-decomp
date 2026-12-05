@@ -71,6 +71,7 @@ private:
             }
         }
         car.current_health = car.max_health;
+        car.fun_self_damage_penalty = false;
         car.vel_x = car.vel_y = car.vel_z = car.speed = 0.0;
         car.speed_2d = car.signed_speed = 0.0F;
         car.pitch = car.roll = 0.0;

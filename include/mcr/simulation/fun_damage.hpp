@@ -9,6 +9,12 @@
 
 namespace mcr::simulation {
 
+inline void record_fun_damage_penalty(OriginalVehicleState& car,
+                                      std::uint8_t source,
+                                      std::uint8_t victim) noexcept {
+    car.fun_self_damage_penalty = car.current_health < 0 && source == victim;
+}
+
 // FUN_0040d1f0: the hit position is float and vehicle position/velocity are
 // doubles. The stored float displacement and norm precede the velocity update.
 inline void apply_fun_impact_impulse(

@@ -243,10 +243,12 @@ int main() {
     }
     OriginalVehicleState protected_car{};
     protected_car.current_health = 60;
+    protected_car.fun_self_damage_penalty = true;
     FunRefillState armor{};
     armor.special_remaining = 1U;
     check(!apply_fun_projectile_damage(protected_car, armor, 20) &&
-          protected_car.current_health == 60 && armor.special_remaining == 0U,
+          protected_car.current_health == 60 && armor.special_remaining == 0U &&
+          protected_car.fun_self_damage_penalty,
           "active protection blocks qualifying damage once");
     check(apply_fun_projectile_damage(protected_car, armor, 20) &&
           protected_car.current_health == 40,
@@ -506,6 +508,15 @@ int main() {
           equipment.front[2].remaining == 0U && equipment.special_capacity == 1U &&
           equipment.special_remaining == 1U, "loadout maps front ammunition and Active armor");
     FunCombatAttribution attribution(2U);
+    OriginalVehicleState penalty_car{};
+    penalty_car.current_health = -1;
+    record_fun_damage_penalty(penalty_car, 0U, 0U);
+    check(penalty_car.fun_self_damage_penalty, "lethal self damage sets penalty latch");
+    record_fun_damage_penalty(penalty_car, 1U, 0U);
+    check(!penalty_car.fun_self_damage_penalty, "later accepted other-source damage clears penalty latch");
+    penalty_car.current_health = 0;
+    record_fun_damage_penalty(penalty_car, 0U, 0U);
+    check(!penalty_car.fun_self_damage_penalty, "zero health does not set penalty latch");
     FunModeSession combat_match({FunMode::deathmatch, FunLimitKind::score, 10, 2});
     const std::array accepted_hits{FunFrontProjectileWorld::Hit{0U, 1U, false, false}};
     attribution.observe(accepted_hits);

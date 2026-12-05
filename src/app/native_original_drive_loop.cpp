@@ -841,6 +841,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 const bool was_active = state.car_active;
                 fun_lifecycle->post_step(state);
                 if (was_active && !state.car_active) {
+                    if (state.fun_self_damage_penalty) {
+                        fun_session->flagged_destruction_penalty(0U);
+                        state.fun_self_damage_penalty = false;
+                    }
                     // The prepared original solo self-destruction had lap fields
                     // -1/0 and no finish lock; broader lap guards remain open.
                     const bool self = fun_combat->source(0U) == 0U;

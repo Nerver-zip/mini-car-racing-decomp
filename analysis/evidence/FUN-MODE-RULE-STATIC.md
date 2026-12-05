@@ -58,9 +58,43 @@ that association as direct observation of the simulation state.
   attribution writer, its lifetime and all eligibility predicates require
   further examination.
 - `0x40d40c..0x40d432` clears vehicle `+0x9ec` on destruction and, only if it
-  had been nonzero, decrements score in variant 0 with a floor of zero. Do not
-  label this condition a suicide or assume all deaths penalize the victim
-  until its writer and calling context are established.
+  had been nonzero, decrements score in variant 0 with a floor of zero. The
+  damage-path writer and its environmental exception are detailed below;
+  natural runtime coverage of the penalty remains open.
+
+### Deathmatch penalty latch: static writer
+
+On the canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+Fun initialization calls `FUN_00407ce0` at VA `0x422b20` with the
+participant loop index; `0x407cef..0x407d24` stores it at vehicle `+0xaa4`.
+After unblocked `FUN_0040ef00` damage has subtracted health and saved the
+source at `+0xa0c`, `0x40ef99..0x40efbf` sets byte `+0x9ec` exactly when
+`FUN_0040c840` reports negative health and the supplied source equals
+`+0xaa4`; otherwise it clears the byte. The protected damage path returns
+earlier (`0x40ef0b..0x40ef5b`). Subsequent accepted damage can therefore
+replace the latch before destruction. At `0x40d40c..0x40d432`, destruction
+consumes a set latch, subtracts one point only in variant 0, floors score at
+zero, and sends event 7.
+
+The below-heightfield path `0x40a61b..0x40a631` instead sets health to -1,
+stores the vehicle index as source, and clears the latch. Thus source equal to
+the victim alone does not establish a penalty. These are static instructions,
+not observed scoring events; other damage writers, exact update ordering,
+finish guards and natural runtime behavior remain open. The native projectile
+damage path now writes the latch only on accepted damage, the below-heightfield
+path clears it, and the Fun destruction pass consumes it via the score helper.
+The native lava (`0x4088f8..0x408903`), barrier (`0x4099de`, `0x409d15..0x409d24`)
+and type-2 hazard (`0x40e55d..0x40e566`) paths now also update the latch after
+their existing health subtraction, since these original calls supply the
+vehicle's own index. Native environmental protection is not yet modeled;
+other damage writers and the native finish guard remain open. Full dataflow and
+runtime parity are unverified.
+
+The world-41 asset fixture also reuses the observed Laser self-hit geometry
+with native-only prepared health 30 and score 1. Both shots reduce health to
+-10, set the native latch and lead to score 0 after the native destruction
+pass. This is an integration check, not an original penalty or score trace.
 
 ## Flag modes (variants 1 and 2)
 

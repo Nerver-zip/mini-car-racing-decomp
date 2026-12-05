@@ -199,6 +199,11 @@ public:
                 if ((shot.hit_participant_mask & participant_bit) != 0U) return false;
                 const auto before = target.car->current_health;
                 const bool applied = apply_fun_projectile_damage(*target.car, *target.equipment, shot.damage);
+                if (applied) {
+                    // FUN_0040ef00 writes the latch after every accepted hit.
+                    // This world currently creates shots owned by participant 0.
+                    record_fun_damage_penalty(*target.car, 0U, target.participant);
+                }
                 if (applied) apply_fun_impact_impulse(*target.car, p, shot.impact_impulse);
                 if (applied && shot.weapon_id == 6) {
                     // ID 6's separate electronics protection check runs after

@@ -668,6 +668,40 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
+        // Native integration fixture: reuse the observed self-hit geometry with
+        // prepared health 30 and score 1. This is not an original score trace.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState car{};
+            car.pos_x = 5.482646469201176; car.pos_y = -2.4392135366797447;
+            car.yaw = 1.570796327; car.forward_x = -2.0510342851735343e-10;
+            car.forward_y = 1.0; car.current_health = 30;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F; params.aspect_scale = 0.5072847605F;
+            FunRefillState equipment{}; equipment.front[0] = {1U, 1U, 1U};
+            FunFrontProjectileWorld lasers(world); lasers.reset({4, -1, -1});
+            FunVehicleLifecycle lifecycle(car, world);
+            FunModeSession match({FunMode::deathmatch, FunLimitKind::score, 10, 2});
+            match.credited_elimination(0, 1);
+            for (int tick = 504; tick <= 520; ++tick) {
+                if (tick == 520) {
+                    car.pos_x = 5.482646255493164; car.pos_y = -1.4900004291534423;
+                }
+                lasers.update(car, params, 0.0892138705F, equipment,
+                              {true, false, false}, {tick == 504, false, false});
+            }
+            if (car.current_health != -10 || !car.fun_self_damage_penalty) {
+                std::cerr << "FAIL: lethal self-hit did not set penalty latch" << std::endl;
+                return 1;
+            }
+            lifecycle.post_step(car);
+            if (!car.car_active && car.fun_self_damage_penalty)
+                match.flagged_destruction_penalty(0U);
+            if (car.car_active || match.score(0) != 0) {
+                std::cerr << "FAIL: lethal self-hit penalty integration" << std::endl;
+                return 1;
+            }
+        }
         // Prepared two-participant original run 20261203T144930Z-1557341.
         // Only the victim pose/health is injected; the native target is an
         // explicit test fixture, not an ordinary opponent or network player.

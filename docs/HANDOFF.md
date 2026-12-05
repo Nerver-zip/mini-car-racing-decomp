@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- The Deathmatch self-damage penalty latch is partially wired for accepted projectile damage, lava, barrier and type-2 hazard damage; below-heightfield destruction clears it. The pinned instruction path supports these writers, but environmental protection, remaining damage sources, finish guards and a runtime score comparison remain open. See [penalty evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-penalty-latch-static-writer).
+
 - Pickup contact and replacement now surround native vehicle destruction processing, following the order in the pinned original instructions. The original destruction burst uses RNG state `0x470c4c`, distinct from pickup placement state `0x46f1ec`; other intervening effects and simultaneous collection/death remain unverified. See [pickup ordering evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#pickup-replacement-ordering-and-destruction).
 
 - ID 6 EMP-Missile now has a bounded native projectile and electronics path. The original stationary launch matches ID-3 XY and speed at ticks 504–510; one prepared original self-hit confirms damage 10, bit-1 counter expiration and the XYZ impact velocity within `1e-5`; a second prepared self-hit confirms synthetic protection consumption without an EMP mask. Exact x87 boundaries, natural hits and presentation remain unverified.

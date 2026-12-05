@@ -1317,9 +1317,10 @@ bool step_original_vehicle(
                 (kOriginalIntegrationDivisor * (static_cast<std::int32_t>(u) + 0x40)) /
                 800;
             // FUN_0040ef00(2, +0xaa4): +0x908 (health) -= 2; +0xb0c = 40,
-            // +0xb90 = 2, +0xa0c = arg and the +0x9ec destruction latch are
-            // native-irrelevant bookkeeping/HUD fields.
+            // +0xb90 = 2, +0xa0c = own participant and +0x9ec is set only
+            // when the resulting health is negative.
             state.current_health -= 2;
+            state.fun_self_damage_penalty = state.current_health < 0;
             const float speed_f = static_cast<float>(state.speed);
             const float lava_arg =
                 (static_cast<float>(static_cast<std::int32_t>(u) + 0x100) * 0.88F /
@@ -1721,6 +1722,7 @@ bool step_original_vehicle(
             // +0xa0c and +0x9ec bookkeeping at 0x40a62b..0x40a631) for
             // FUN_0040d380 / FUN_0040d380-driven freeze in the coordinator.
             state.current_health = -1;
+            state.fun_self_damage_penalty = false;
         }
         // 0x40a5c3..0x40a637 (heightfield fallback) NEVER runs the
         // landing/downhill block: 0x40a385..0x40a5c1 (the landing transform,
@@ -1960,6 +1962,8 @@ bool step_original_vehicle(
                 state.barrier_sound_cooldown = 20; // 120 / 6
                 state.current_health -=
                     static_cast<std::int32_t>(scale * 10.0 + 0.5);
+                // FUN_00409650 passes the car's own +0xaa4 as damage source.
+                state.fun_self_damage_penalty = state.current_health < 0;
             }
 
             const double coeff = 0.99 + 0.5 * v_dot_n;
@@ -2035,6 +2039,8 @@ bool step_original_vehicle(
                                                kOriginalIntegrationDivisor) / 2;
             } else if (state.hazard_cooldown == 0) {
                 state.current_health -= 20;
+                // FUN_0040e550 passes the car's own participant index.
+                state.fun_self_damage_penalty = state.current_health < 0;
                 state.hazard_cooldown = static_cast<std::int32_t>(
                     kOriginalIntegrationDivisor) / 5;
             }
