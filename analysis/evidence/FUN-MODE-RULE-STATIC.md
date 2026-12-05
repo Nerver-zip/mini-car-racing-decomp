@@ -94,7 +94,42 @@ runtime parity are unverified.
 The world-41 asset fixture also reuses the observed Laser self-hit geometry
 with native-only prepared health 30 and score 1. Both shots reduce health to
 -10, set the native latch and lead to score 0 after the native destruction
-pass. This is an integration check, not an original penalty or score trace.
+pass. A subsequent prepared original comparison is recorded below.
+
+#### Prepared original lethal self-hit and score
+
+In headless isolated run `20261205T123658Z-155779`, the driver navigated the
+frontend interactively, selected one-player Deathmatch with score limit 10,
+bought a Laser, and entered world 41. The QA shim fired it at tick 504. Its
+research-only mode 7 set the shooter's health to 30, score to 1 and XY into
+the active projectile path immediately before tick 520; it did not set the
+penalty latch or projectile state. The post-step snapshot at tick 520 reports
+health -10, score 0, source 0, latch 0 and active 0; these fields remain so
+through tick 525. Tick 519 telemetry reports health 60 before preparation.
+The cleared latch is sampled after destruction, not at the intervening damage
+call. The native prepared fixture uses the same initial health, score and hit
+geometry and reaches health -10, score 0 and inactive state. This is one
+prepared original self-hit, not a natural score sequence or proof for other
+damage sources, protection states or finish guards.
+
+The six 24-byte post-step records in the ignored `qa-io/fun_penalty.bin` have
+SHA-256 `8d273a4b363b54506f50ceb53ceb6b180c245cfa64928e9f510547ecc07e37ff`.
+The isolated runner's Xvfb smoke passed; the dedicated prefix was stopped by
+the driver after capture, the Wine entrypoint returned 0, and post-run mounted
+and repository EXE/DAT hashes matched the canonical references above. The shim
+SHA-256 was `240e8bb5d210529e6a26595103af89e4fe09420c37aa299575ccd29e75f0255f`.
+
+An attempted original follow-up `20261205T123158Z-149270` used the headless
+runner and a research-only shim mode that would prepare shooter health 30,
+score 1 and XY at tick 520, without writing the latch or projectile. The first
+two scheduled clicks failed to find a window; later clicks were sent on the
+private Xvfb display, but the run produced no race telemetry or penalty trace.
+The 150-second screen capture still showed the intro logo. Wine reached the
+bounded timeout (entrypoint status 124) and the runner stopped its dedicated
+prefix; post-run executable and DAT hashes matched the canonical values. This
+attempt provides no original penalty observation and does not establish why the
+frontend route failed. The opt-in probe and raw artifacts remain local; an
+event-synchronized route is needed before claiming runtime verification.
 
 ## Flag modes (variants 1 and 2)
 

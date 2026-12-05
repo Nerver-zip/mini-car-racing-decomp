@@ -1727,6 +1727,7 @@
    "entry_rva": "0x0000ef00",
    "entry_va": "0x0040ef00",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
@@ -1734,7 +1735,7 @@
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. The individual collision/hazard caller and per-call damage amounts are not isolated.",
+   "fidelity_scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified.",
    "id": "fn_0040ef00",
    "implementation": "partial",
    "known_divergences": [],

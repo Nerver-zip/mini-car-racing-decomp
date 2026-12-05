@@ -455,6 +455,7 @@ static uint32_t g_fun_lifecycle_trace = 0U;
 static uint32_t g_fun_rng_trace = 0U;
 static uint32_t g_fun_shield_trace = 0U;
 static uint32_t g_fun_emp_trace = 0U;
+static uint32_t g_fun_penalty_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
 static uint32_t g_fun_finish_trace = 0U;
 static uint32_t g_audio_trace = 0U;
@@ -2083,7 +2084,9 @@ static char __fastcall hook_loop_step(void* coord) {
     }
 
     /* Research-only: move a car into active shots. Mode 3 additionally
-     * prepares the second participant with 30 health; no shot fields change. */
+     * prepares the second participant with 30 health. Mode 7 prepares the
+     * shooter's health and score for a bounded Deathmatch penalty probe;
+     * neither mode changes shot fields or the penalty latch. */
     if (g_fun_prepare_projectile_hit && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 520U) {
         const uint8_t* mgr = cptr + 0x2dd4cU;
@@ -2091,6 +2094,18 @@ static char __fastcall hook_loop_step(void* coord) {
             ((g_fun_prepare_projectile_hit == 4U || g_fun_prepare_projectile_hit == 6U) ? 1U : 2U)) {
             const uint8_t* shot = mgr + 0x2f8U;
             uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+            if (g_fun_prepare_projectile_hit == 7U) {
+                if (rd_u32(cptr, 0x4143cU) != 0U || rd_u32(cptr, 0x41438U) <= 1U) {
+                    write_log_line("ERROR FUN_PREPARE_PROJECTILE_HIT mode 7 requires Deathmatch score limit above 1");
+                    g_fun_prepare_projectile_hit = 0U;
+                } else {
+                    *(int32_t*)(car + OFF_CAR_HEALTH) = 30;
+                    *(int32_t*)(car + 0xaf4U) = 1;
+                    g_fun_finish_trace = 1U;
+                    g_fun_penalty_trace = 1U;
+                    write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT mode 7 prepared self health 30 and score 1");
+                }
+            }
             if (g_fun_prepare_projectile_hit == 3U || g_fun_prepare_projectile_hit == 5U) {
                 if (rd_u32(cptr, OFF_COORD_PARTICIPANTS) < 2U) {
                     write_log_line("ERROR FUN_PREPARE_PROJECTILE_HIT requires two participants");
@@ -2306,8 +2321,23 @@ static char __fastcall hook_loop_step(void* coord) {
         }
     }
 
+    /* Read-only post-step state for the prepared Deathmatch penalty probe. */
+    if (g_fun_penalty_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 519U && rd_u32(cptr, OFF_COORD_TICK) <= 525U) {
+        static HANDLE penalty_file = INVALID_HANDLE_VALUE;
+        if (penalty_file == INVALID_HANDLE_VALUE)
+            penalty_file = CreateFileA(QA_IO_DIR "\\fun_penalty.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (penalty_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, OFF_CAR_HEALTH),
+                rd_u32(car, 0xaf4U), rd_u32(car, 0xa0cU), car[0x9ecU], car[0x795U]};
+            DWORD written = 0;
+            WriteFile(penalty_file, row, sizeof(row), &written, 0);
+        }
+    }
     /* Read-only post-step EMP state. Record raw IEEE words so later analysis
-     * preserve sampled selection fields and the control/counter sequence. */
+     * preserves sampled selection fields and the control/counter sequence. */
     if (g_fun_emp_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) >= 510U &&
         rd_u32(cptr, OFF_COORD_TICK) <= 1000U) {
