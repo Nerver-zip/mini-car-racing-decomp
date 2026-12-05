@@ -2087,7 +2087,8 @@ static char __fastcall hook_loop_step(void* coord) {
     if (g_fun_prepare_projectile_hit && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 520U) {
         const uint8_t* mgr = cptr + 0x2dd4cU;
-        if (rd_u32(mgr, 0x60b8U) >= (g_fun_prepare_projectile_hit == 4U ? 1U : 2U)) {
+        if (rd_u32(mgr, 0x60b8U) >=
+            ((g_fun_prepare_projectile_hit == 4U || g_fun_prepare_projectile_hit == 6U) ? 1U : 2U)) {
             const uint8_t* shot = mgr + 0x2f8U;
             uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
             if (g_fun_prepare_projectile_hit == 3U || g_fun_prepare_projectile_hit == 5U) {
@@ -2112,10 +2113,10 @@ static char __fastcall hook_loop_step(void* coord) {
             }
             if (g_fun_prepare_projectile_hit != 0U) {
                 *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(shot, 0U) +
-                    (g_fun_prepare_projectile_hit == 4U ? 0.0 : 0.03);
+                    ((g_fun_prepare_projectile_hit == 4U || g_fun_prepare_projectile_hit == 6U) ? 0.0 : 0.03);
                 *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(shot, 4U) + 0.06;
             }
-            if (g_fun_prepare_projectile_hit == 2U) {
+            if (g_fun_prepare_projectile_hit == 2U || g_fun_prepare_projectile_hit == 6U) {
                 car[0xb8cU] = 1U;
                 g_fun_shield_trace = 1U;
                 write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT enabled synthetic shield");

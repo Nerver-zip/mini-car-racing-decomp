@@ -1246,5 +1246,25 @@ coverage checks the selected slot and the 360-to-zero-to-clear sequence.
 
 The game was explicitly stopped after capture; the wrapper returned 1. Its
 post-run executable and DAT hashes matched the canonical repository and
-read-only media. Shielded hits, other selected slots, exact selection-call
-inputs, movement response and natural opponent hits remain unverified.
+read-only media. The subsequent prepared shielded self-hit is described below;
+other selected slots, exact selection-call inputs, movement response and
+natural opponent hits remain unverified.
+
+### Original EMP prepared self-hit with protection
+
+Run `20261205T020004Z-3807181` used the canonical executable and headless
+isolation. Its garage capture shows EMP-Missile mounted. The new research-only
+`FUN_PREPARE_PROJECTILE_HIT=6` prepared shooter XY and byte `+0xb8c = 1` at
+tick 520; it did not prepare health, attribution, EMP mask or counters. This is
+an injected self-hit and synthetic protection, not a natural encounter or a
+verified garage-protection transfer. The shim log records both preparations.
+The ignored `fun_emp.bin` has SHA-256
+`f87ffac3d35988aca6190ffeb61226d47f19e213b1ed34183aed1886c22c8715`.
+At post-step tick 520, health changed from 100 to 90, attribution from -1 to 0,
+protection was 0 and the EMP mask remained 0; the same state held through tick
+523. The prepared native target fixture likewise checks damage 10, protection
+consumption and no EMP mask. The 0 protection at tick 519 is expected: the
+shim inserted it immediately before the tick-520 step. This observation does
+not establish sound/visual behavior or other damage and shield combinations.
+The wrapper returned 1 after the scripted isolated shutdown; post-run executable
+and DAT hashes matched canonical repository and read-only media.
