@@ -646,8 +646,9 @@ future priorities, not blockers. See
 - [x] Capture post-call ID-3 XYZ at tick 570 and compare the edge event against
       the canonical world-41 asset: pinned x86 rewinds the projectile to the
       segment-edge intersection, and native replay matches the tick and XY.
-      Native Z remains `0.04` versus original `0.03`; the exact face/edge is
-      not logged. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
+      The integrated native path also matches original Z through tick 569;
+      exact contact state and face/edge are not logged in the native replay. See
+      [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
 - [x] Implement the bounded ID-8 Disruptor projectile row and static persistent
       hit behavior. Pinned x86 records each participant bit and expires a shot
       on vehicle impact only when definition byte `+0x07` is nonzero; captured

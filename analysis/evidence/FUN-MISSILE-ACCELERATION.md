@@ -213,8 +213,7 @@ non-reflecting ID-3 shot expires on first contact with a synthetic boundary
 captured tick-504 state, replays acceleration against world 41, and finds an
 edge intersection at tick 570 whose X/Y match the captured post-call values
 within `0.00002`. It does not compare the selected original face/edge or claim
-3D contact parity: the native segment interpolation keeps Z at `0.04`, while
-the original post-call slot records `0.03`. The native frontend smoke also buys the ID-3 cell
+3D contact parity by itself. The native frontend smoke also buys the ID-3 cell
 through the Capture garage on world 41, scripts the front-slot input at tick
 400, and checks that one round is consumed and one projectile is created in
 the integrated race path:
@@ -232,5 +231,34 @@ definition-10 Ammo Up contact after the shot: the empty one-round slot is
 restored to capacity and requests sound event 419. This is native-only
 integration; neither the pickup's natural geometry nor Missile Ammo Up behavior
 has been compared with the original.
+
+## Ground following and owner immunity
+
+The full original projectile records from the same run show that Z already
+changes before edge contact: it is `0.04` through tick 510, `0.0344444439`
+at 511, and `0.03` from 512 through the tick-570 edge call. The post-update
+owner-immunity byte at slot `+0x2a` is 6 at tick 504, counts down to 0 at
+510, and remains zero. On executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_00411390` RVA `0x11390`, instructions `0x411617..0x411656`, initializes
+that byte to integer manager rate / 20 when definition byte `+5` is set,
+otherwise 1. `FUN_004117c0` RVA `0x117c0`, instructions `0x4118f8..0x41192e`,
+decrements it only when the owner does not intersect the projectile.
+
+For a selected containing face and definition byte `+5` set,
+`FUN_00412190` RVA `0x12190`, instructions `0x4122e2..0x4123b3`, clears
+vertical direction, approaches ground + `0.03F` by at most
+`0.4F * speed / manager_rate`, suppresses a downward step while that byte is
+nonzero, and clamps Z to at least ground + `0.03F`. With no selected face,
+the separate heightfield fallback does not execute this adjustment. The
+captured ID-1, 3, 5, 6 and 7 definition rows have byte `+5` set. The native
+projectile world now follows this bounded path and uses the six-count at
+120 Hz. Its canonical world-41 asset fixture compares original Z and immunity
+at every tick 504–569 and verifies expiry at 570. The earlier independent
+edge-intersection fixture still matches contact XY; constant Z and zero
+vertical direction at the edge support the observed contact Z of `0.03`, but
+the native test does not capture the removed shot's contact record directly.
+Other surfaces, airborne shots, floating-point boundaries and full 3D contact
+behavior remain unverified.
 
 ---

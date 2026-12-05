@@ -416,6 +416,44 @@ int main(int argc, char** argv) {
         // Start from the captured tick-504 projectile state and replay the
         // captured acceleration against the canonical world-41 face grid.
         if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState owner{};
+            owner.pos_x = 5.482646469201176;
+            owner.pos_y = -2.4392135366797447;
+            owner.yaw = 1.5707963705062866;
+            owner.forward_x = std::cos(owner.yaw);
+            owner.forward_y = std::sin(owner.yaw);
+            FunRefillState ammunition{};
+            ammunition.front[0] = {1U, 1U, 1U};
+            FunFrontProjectileWorld original_ground_trace(world);
+            original_ground_trace.reset({3, -1, -1});
+            for (int tick = 504; tick <= 570; ++tick) {
+                original_ground_trace.update(owner, OriginalVehicleParameters{}, 0.0892138705F,
+                    ammunition, {true, false, false}, {tick == 504, false, false});
+                if (tick == 570) {
+                    if (!original_ground_trace.shots().empty()) {
+                        std::cerr << "FAIL: original ID-3 edge expiry at tick 570\n";
+                        return 1;
+                    }
+                    break;
+                }
+                if (original_ground_trace.shots().size() != 1U) {
+                    std::cerr << "FAIL: original ID-3 trajectory ended at tick " << tick << '\n';
+                    return 1;
+                }
+                const auto& shot = original_ground_trace.shots()[0];
+                const auto expected_immunity = static_cast<std::uint8_t>(
+                    tick < 510 ? 510 - tick : 0);
+                const float expected_z = tick <= 510 ? 0.04F :
+                    tick == 511 ? 0.0344444439F : 0.03F;
+                if (std::abs(shot.motion.position.z - expected_z) > 0.000001F ||
+                    shot.owner_immunity != expected_immunity) {
+                    std::cerr << "FAIL: original ID-3 ground following at tick " << tick
+                              << " z=" << shot.motion.position.z
+                              << " immunity=" << static_cast<int>(shot.owner_immunity) << '\n';
+                    return 1;
+                }
+            }
             mcr::simulation::FunProjectileMotion missile{
                 {5.482646465F, -2.340971947F, 0.04F},
                 {-4.371138829e-8F, 1.0F, 0.0F}, 1.083333373F};

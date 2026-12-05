@@ -111,8 +111,11 @@ public:
                     definition->directional_spread);
                 for (const auto& motion : spawned) {
                     if (shots_.size() >= 500U) break;
+                    const bool follows_ground = weapon_id == 1 || weapon_id == 3 ||
+                        weapon_id == 5 || weapon_id == 6 || weapon_id == 7;
                     shots_.push_back({motion, definition->lifetime,
-                                      0, static_cast<float>(car.ground_z), 1U,
+                                      0, static_cast<float>(car.ground_z),
+                                      static_cast<std::uint8_t>(follows_ground ? 6U : 1U),
                                       definition->damage, definition->reflects_from_edges,
                                       definition->removes_after_vehicle_hit, 0U,
                                       definition->maximum_speed, definition->acceleration,
@@ -205,7 +208,21 @@ public:
                 const auto ground = original_projectile_ground(course_, previous, p);
                 shot.ground_height = ground.height;
                 if (ground.layer) shot.layer = *ground.layer;
-                if (ground.below_ground) shot.lifetime = -1;
+                const bool follows_ground = shot.weapon_id == 1 || shot.weapon_id == 3 ||
+                    shot.weapon_id == 5 || shot.weapon_id == 6 || shot.weapon_id == 7;
+                if (ground.layer && follows_ground) {
+                    // FUN_00412190: after the face query, ground-following
+                    // projectiles approach ground + 0.03 at 0.4 * speed per
+                    // second. Owner immunity blocks downward adjustment.
+                    shot.motion.direction.z = 0.0F;
+                    const float desired = ground.height + 0.03F - p.z;
+                    const float limit = (0.4F / fun_projectile_manager_rate) * shot.motion.speed;
+                    const float adjustment = std::clamp(desired, -limit, limit);
+                    if (adjustment >= 0.0F || shot.owner_immunity == 0U)
+                        shot.motion.position.z += adjustment;
+                    shot.motion.position.z = std::max(shot.motion.position.z, ground.height + 0.03F);
+                }
+                if (shot.motion.position.z < ground.height) shot.lifetime = -1;
             }
             // The original proceeds to participant checks even when the edge
             // or ground routine has marked the projectile for removal.

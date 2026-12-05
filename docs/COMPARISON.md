@@ -821,7 +821,8 @@ The static dispatch and resource mapping are documented in
   570, while active count falls to zero. The hook also captures post-call XYZ;
   pinned x86 rewinds XYZ to the segment-edge intersection before calling
   `FUN_004128f0`. A canonical world-41 replay matches the contact tick and XY,
-  but native Z remains `0.04` against original `0.03`. The selected face/edge,
+  and the integrated projectile path now matches original Z through tick 569.
+  Exact contact state, the selected face/edge,
   vehicle impact, damage and attribution remain open; this is not full missile
   parity.
 - **PREPARED comparisons, combat and finish:** original and native tests cover

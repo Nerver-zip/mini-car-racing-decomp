@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Ground-following projectiles use the original six-count owner immunity and approach the selected surface at the instruction-derived speed. A canonical world-41 Missile replay matches original Z and immunity through ticks 504–569 and expires at the original edge tick 570. Other terrain, airborne launches and exact contact state remain unverified. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md#ground-following-and-owner-immunity).
+
 - Homing missile ID 1 now has a bounded native target-selection and steering path supported by pinned instructions. A prepared one-player original launch matches seven native no-target samples; an injected three-target geometry matches seven original guidance samples; a native synthetic-profile garage/fire smoke passes. Natural target acquisition and pursuit, impacts, other geometries and x87 boundary behavior remain unverified. See [homing evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-1-homing-missile-static-target-selection-and-solo-launch).
 
 - Quantumtorpedo (ID 7) has a bounded native projectile path using the captured six-second lifetime and reflection flag. A prepared stationary original launch matches native XY, direction, speed and lifetime at five samples through one observed direction change; a prepared self-hit matches health 60 to -40, source and projectile removal. Native garage purchase/fire passes with a synthetic profile. Original garage purchase, Z, edge identity, moving launches, natural/opponent impacts and presentation remain unverified. See [Quantumtorpedo evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-7-quantumtorpedo-prepared-launch-and-reflection).
@@ -98,8 +100,8 @@ Keep the PR in Draft and do not merge.
   traces were captured. The follow-up hook records post-call XYZ
   `(5.482646465, -0.225300953, 0.0299999993)`; pinned x86 rewinds the shot to
   the segment-edge intersection before the contact-state helper. The canonical
-  world-41 replay matches edge tick and XY, but native Z is `0.04`, so 3D
-  parity is still open. Face identity, vehicle impact and damage remain
+  world-41 replay matches edge tick and XY, and the integrated replay now matches
+  original Z through tick 569; exact 3D contact state remains open. Face identity, vehicle impact and damage remain
   unknown. A frontend fixture also buys ID 3 on world 41 and verifies one
   consumed round and one integrated native projectile. The captured ID-8 row
   and pinned x86 support a bounded Disruptor path: two accelerated shots,
@@ -150,8 +152,8 @@ Keep the PR in Draft and do not merge.
   count becomes zero on that tick. It also captures post-call XYZ. Pinned x86
   shows the non-reflecting path rewinds XYZ to the segment-edge intersection,
   supporting that interpretation of the hook output. Native canonical-world
-  replay matches the tick and XY; native Z remains `0.04` against original
-  `0.03`, and face identity, vehicle impact, damage and attribution remain
+  replay matches the tick and XY, and now matches Z through tick 569; exact
+  contact state, face identity, vehicle impact, damage and attribution remain
   open. Its route wrapper rejected the redundant first intro click because no
   window was under the pointer, while subsequent clicks and the race trace
   succeeded. See `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
@@ -172,8 +174,8 @@ definition and edge-reflection path. One original world-41 shot matches four
 native launch and direction-change samples; edge identity remains open. Native ID 3 Missile uses its captured straight launch and
 acceleration path; its first seven world-41 original trajectory samples now
 match, and one tick-570 expiry inside the original edge handler is observed.
-The post-call XYZ is captured; native replay matches its edge tick and XY, but
-not Z. Exact face identity, vehicle impact, damage attribution and other tracks
+The post-call XYZ is captured; native replay matches its edge tick and XY and matches Z through tick 569;
+exact contact state remains open. Exact face identity, vehicle impact, damage attribution and other tracks
 remain open. ID 8 Disruptor has a bounded static/native implementation of its
 captured definition and pass-through hit behavior. One original stationary
 launch matches both native slots through tick 510; impact remains unverified. Existing Laser and machine-gun experiments are bounded;
@@ -216,8 +218,8 @@ original Missile pickup path remains unobserved.
   504–510, in addition to the speed-cap regression and a synthetic
   non-reflecting edge-expiry case. The original tick-570 edge-handler expiry is
   observed with post-call XYZ `(5.482646465, -0.225300953, 0.0299999993)`.
-  The canonical world-41 asset replay matches edge tick and XY, but native Z is
-  `0.04` against original `0.03`; face identity, vehicle impact/damage and
+  The canonical world-41 asset replay matches edge tick and XY and Z through
+  tick 569; exact contact state, face identity, vehicle impact/damage and
   Ammo Up pickup remain unverified.
 - The Missile fixture now composes with the Ammo Up fixture: after firing at
   tick 400, a prepared tick-499 contact restores the one-round slot from zero
@@ -289,7 +291,7 @@ match four native world-41 samples; edge identity and broader parity remain open
 Missile launch and the first seven world-41 trajectory samples now have a
 bounded original/native comparison, and the original tick-570 expiry is traced
 to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
-as the edge contact, and native replay matches tick and XY but not Z. Face
+as the edge contact, and native replay matches tick and XY plus Z through tick 569. Face
 identity, vehicle impact/damage and Ammo Up behavior remain open. Native combat
 path for ID 1 uses statically recovered steering and has one prepared solo launch comparison; ID 5 has one prepared stationary launch comparison and ID 7 has one prepared launch/reflection comparison. ID 6 has a bounded static/native path;
 its original self-hit is observed with prepared position; other impacts remain unverified. ID 8 has a static/native pass-through

@@ -464,8 +464,9 @@ shot. The same hook row records post-call XYZ
 `(5.482646465, -0.225300953, 0.0299999993)` and nine candidate faces, but not
 the selected face/edge. Pinned x86 instructions rewind XYZ to the segment-edge
 intersection before calling `FUN_004128f0`; the native canonical world-41 replay
-matches the tick and X/Y. Native contact Z remains `0.04` versus the original
-post-call `0.03`, so full 3D contact parity is still open. The route wrapper
+matches the tick and X/Y. The integrated native path also matches original Z
+through tick 569; the removed shot's exact contact state remains unverified.
+The route wrapper
 also rejected one redundant intro click before later route inputs completed.
 This is bounded evidence, not full missile parity. See
 `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
