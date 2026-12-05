@@ -499,6 +499,13 @@ original coordinator to process destruction. The post-update
 lap fields, finish-lock byte, active byte and score. This directly prepares a
 destruction and attribution; it is not evidence of a naturally delivered hit.
 
+`FUN_PREPARE_SELF_DESTRUCTION=3` is a separate cleanup probe. Before tick
+400 it prepares health -1, source 0, electronics mask 1, first electronics
+counter 360 and protection byte 1. After each original update through tick
+525, `fun_destruction_cleanup.bin` records six little-endian 32-bit words:
+tick, health, active byte, electronics mask, first counter, protection byte.
+The setup is synthetic; it does not establish a natural cause of destruction.
+
 `--mode deathmatch --finish-fixture --track-count 1` runs a bounded native
 one-minute solo match and verifies the results, rating and course-selector
 sequence without creating an opponent. This is a native integration test;

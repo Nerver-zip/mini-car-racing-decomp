@@ -2057,13 +2057,22 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Prepare a self-attributed destroyed car; the original coordinator
      * decides whether to update score and the results matrix. */
-    if (g_fun_prepare_self_destruction == 1U && g_fun_trace && g_in_race && coord &&
+    if ((g_fun_prepare_self_destruction == 1U || g_fun_prepare_self_destruction == 3U) &&
+        g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 400U && rd_u32(cptr, 0x4143cU) == 0U) {
         uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        const int cleanup_probe = g_fun_prepare_self_destruction == 3U;
         *(int32_t*)(car + OFF_CAR_HEALTH) = -1;
         *(int32_t*)(car + 0xa0cU) = 0;
-        g_fun_prepare_self_destruction = 2U;
-        write_log_line("INFO FUN_PREPARE_SELF_DESTRUCTION prepared health and source");
+        if (cleanup_probe) {
+            *(uint32_t*)(car + 0xa1cU) = 1U;
+            *(uint32_t*)(car + 0xa20U) = 360U;
+            car[0xb8cU] = 1U;
+        }
+        g_fun_prepare_self_destruction = cleanup_probe ? 4U : 2U;
+        write_log_line(cleanup_probe
+            ? "INFO FUN_PREPARE_SELF_DESTRUCTION mode 3 prepared health=-1 source=0 mask=1 counter=360 protection=1"
+            : "INFO FUN_PREPARE_SELF_DESTRUCTION prepared health and source");
     }
 
     /* Research-only: prepare a near-limit score (mode 1), or the limit
@@ -2282,6 +2291,21 @@ static char __fastcall hook_loop_step(void* coord) {
                 rd_u32(car, 0xac8U), car[0xad3U], car[0x795U], rd_u32(car, 0xaf4U)};
             DWORD written = 0;
             WriteFile(self_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    if (g_fun_prepare_self_destruction == 4U && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) <= 525U) {
+        static HANDLE cleanup_file = INVALID_HANDLE_VALUE;
+        if (cleanup_file == INVALID_HANDLE_VALUE)
+            cleanup_file = CreateFileA(QA_IO_DIR "\\fun_destruction_cleanup.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (cleanup_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, OFF_CAR_HEALTH),
+                car[0x795U], rd_u32(car, 0xa1cU), rd_u32(car, 0xa20U), car[0xb8cU]};
+            DWORD written = 0;
+            WriteFile(cleanup_file, row, sizeof(row), &written, 0);
         }
     }
 

@@ -6845,9 +6845,9 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "One natural target-guided world-41 Keep trace observes active reset and full health after 120 updates; no general destruction/respawn state or pose comparison",
+     "fidelity_text": "One natural target-guided world-41 Keep trace observes active reset and full health after 120 updates; a prepared original destruction and native fixture both clear protection and the electronics mask, with a 120-update inactive interval",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The camera/car freeze uses the captured pose and velocity; sound `0x16c` matches the captured destruction tick; textured debris/material shading and lives counter `+0xaf4` remain unresolved. Fun uses a 120-update respawn and no Time Trial checkpoint pose; last-face placement is a bounded fallback. Destruction-time protection and electronics cleanup has static support and a native fixture, but no original field-level runtime comparison.",
+     "limitations": "The camera/car freeze uses the captured pose and velocity; sound `0x16c` matches the captured destruction tick; textured debris/material shading and lives counter `+0xaf4` remain unresolved. Fun uses a 120-update respawn and no Time Trial checkpoint pose; last-face placement is a bounded fallback. The prepared destruction sets health, source, mask, counter and protection synthetically; electronics-counter timing and general destruction/respawn state and pose remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, electronics mask and protection, and raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",

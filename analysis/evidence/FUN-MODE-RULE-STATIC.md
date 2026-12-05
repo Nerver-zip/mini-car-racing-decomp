@@ -297,9 +297,46 @@ On the canonical executable (SHA-256
 `FUN_0040d380` clears the electronics mask at `0x40d400` (RVA `0xd400`)
 and the protection byte at `0x40d406` (RVA `0xd406`) during destruction.
 The native Fun lifecycle now clears both at that transition; its fixture also
-checks that an already inactive car does not repeat this cleanup. These field
-changes are instruction-supported and have not been captured at destruction
-in an original runtime comparison.
+checks that an already inactive car does not repeat this cleanup.
+
+In isolated run `20261205T131749Z-203807`, research-only
+`FUN_PREPARE_SELF_DESTRUCTION=3` set health -1, source 0, mask 1, first
+counter 360 and protection 1 before the original coordinator update at tick
+400. The post-update row is `(tick=400, health=-1, active=0, mask=0,
+counter=359, protection=0)`; tick 519 still has those values, and tick 520
+reports health 60, active 1, mask 0 and protection 0. The native lifecycle
+fixture independently verifies the same destruction-time mask/protection
+outcome and the 120-update inactive interval. It does not compare the
+counter at the same point in the update. This is a prepared destruction,
+not a natural hit or full state/pose comparison.
+
+The 126 six-word rows in ignored `qa-io/fun_destruction_cleanup.bin` have
+SHA-256 `f217b8cb09a0b810836afe29ca71c236ed6e96e77f8a835e049782eb2495257a`;
+the shim SHA-256 was
+`5d448036673ad3eab58e4179fa5bc5c378f386c6e37ad00c5705bd4709987843`.
+The headless isolation smoke passed, the shim verified its canonical hooks,
+the runner exited 0, and mounted and repository EXE/DAT hashes matched after
+the run. Probe configuration and field layout are in
+`docs/QA-HARNESS.md`; the local compact trace is under
+`analysis/raw/qa-harness/mcr12-destruction-cleanup/qa-io/`.
+To reproduce with the verified read-only media mounted at `/mnt/asphalt`, build
+the shim and use the headless runner (the click timing is specific to this
+frontend route and may need adjustment):
+
+```sh
+python3 analysis/scripts/mcr_qa_harness.py build-shim
+analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt
+mkdir -p analysis/raw/qa-harness/mcr12-destruction-cleanup
+printf 'MODE=batch\nFUN_TRACE=1\nFUN_PREPARE_SELF_DESTRUCTION=3\nALLOW_FALSE_START=1\nMAX_SIM_TICKS=650\nMAX_TOTAL_STEPS=3000\nEXIT_ON_DONE=1\n' > analysis/raw/qa-harness/mcr12-destruction-cleanup/config.txt
+MCR03_TIMEOUT_SECONDS=180 MCR03_CAPTURE_SCREEN=1 MCR03_CAPTURE_DELAY_SECONDS=170 \
+  analysis/scripts/run-mcr03-wine.sh \
+  --qa-shim-config analysis/raw/qa-harness/mcr12-destruction-cleanup/config.txt \
+  --qa-io-dir analysis/raw/qa-harness/mcr12-destruction-cleanup/qa-io \
+  --click-after 30 320 240 --click-after 43 80 154 --click-after 55 80 398 \
+  --click-after 61 531 411 --click-after 63 444 449 --click-after 67 320 96 \
+  --click-after 73 245 299 --click-after 79 439 432 --click-after 86 55 440 \
+  --click-after 90 443 449 /mnt/asphalt
+```
 
 The Fun tick path does not call `0x40c9f0`, the ordinary checkpoint writer of
 vehicle `+0xaf8`; this pointer starts as zero. With that pointer null and
