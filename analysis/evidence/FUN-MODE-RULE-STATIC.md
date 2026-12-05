@@ -193,7 +193,7 @@ Check the world candidate table and type-2 geometry against decoded course recor
 Use bounded original runs to test flag pickup, crossing the capture target,
 carrier destruction and Keep scoring cadence. Inspect result handling for
 multi-participant zero scores and ties, the original runout-to-zero update,
-pause/resume and the timed `Ok` route. The observed one-player timer case does
+pause/resume and natural-timeout confirmation clicks. A later prepared-expiry run covers the timed `Ok` route. The observed one-player timer case does
 not prove full original/native equivalence.
 
 ## Further pickup and destruction analysis
@@ -278,7 +278,7 @@ shows the `Race results` panel with rank 1 and 0 points, but it does not prove
 shared ranks, tie declaration, or arbitrary-winner behavior. After all
 participants finish, `0x42150f..0x421532` waits on `+0x41014` before returning
 from the race loop; the trace ends with that timer at 1, so its zero transition
-and the later `Ok` route remain open. See the [MCR-12 timer evidence](MCR-12-FUN-TIME-LIMIT.md).
+remains open. A later prepared-expiry run follows both `Ok` buttons to the Fun selector. See the [MCR-12 timer evidence](MCR-12-FUN-TIME-LIMIT.md).
 
 ## Pickup geometry and reusable native physics
 

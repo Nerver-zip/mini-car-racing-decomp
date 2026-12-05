@@ -162,7 +162,9 @@ Keep the PR in Draft and do not merge.
 - Score-limited solo results flow through the results table and overall rating
   before returning to the Fun selector. A natural one-minute CTF run also
   reaches the original one-player Results panel with rank 1 and 0 points.
-  Multi-participant ties, the timed `Ok`/rating/selector route and Fun
+  A prepared timed-expiry original run and a native one-minute CTF smoke also
+  follow results → rating → Fun selector with zero points. Multi-participant
+  ties, natural-timeout confirmation clicks and Fun
   pause/quit return beyond the sampled Deathmatch and prepared-possession Keep routes remain open.
 - The Fun HUD uses original points, minimap and health resources and displays
   the Ammo Up/Armor Up banners. Rank and other indicators remain incomplete.
@@ -283,8 +285,8 @@ thirteenth observed point (one additional award from a prepared score-14
 baseline is recorded), other carrier-loss causes and respawn positions, expanded objective
 placement and RNG behavior on other tracks/modes and later placements (the
 world-42 startup stream is matched through its first flag draw), broader Deathmatch
-attribution guards, multi-participant timer ties and ranking, the timed `Ok`
-route, the exact runout-to-zero update, unsampled Fun pause/quit cases and frontend cleanup,
+attribution guards, multi-participant timer ties and ranking, natural-timeout
+confirmation clicks, the exact runout-to-zero update, unsampled Fun pause/quit cases and frontend cleanup,
 and full HUD status. The one-world RNG match does not establish random
 behavior on the other tracks. Weapon behavior remains incomplete and is part of
 MCR-12 acceptance: Laser and machine-gun damage/attribution need broader original

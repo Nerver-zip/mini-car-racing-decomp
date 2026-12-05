@@ -41,14 +41,15 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
     profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", 0]], "players": [0]}))
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
-    script.write_text("400 460 64\n" if weapon_fixture or ammo_pickup_fixture else
+    script.write_text("360 600 0\n" if timed_finish_fixture else
+                      "400 460 64\n" if weapon_fixture or ammo_pickup_fixture else
                       "360 8 1\n368 960 0\n" if fixture_active else "360 600 1\n")
     env = env.copy()
     env.update({"MCR_FRONTEND_STATE_LOG": str(state_log), "MCR_QA_RACE_BOX_LOG": "1",
@@ -79,6 +80,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_QA_FUN_FINISH_FIXTURE"] = "1"
     else:
         env.pop("MCR_QA_FUN_FINISH_FIXTURE", None)
+    if timed_finish_fixture:
+        env["MCR_QA_FUN_TIMED_FINISH_FIXTURE"] = "1"
+    else:
+        env.pop("MCR_QA_FUN_TIMED_FINISH_FIXTURE", None)
     with process_log.open("wb") as log:
         process = subprocess.Popen([str(exe), "--dat", str(dat), "--font8", str(font),
                                     "--profile", str(profile)], cwd=ROOT, env=env,
@@ -169,7 +174,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                                         str(capture_output / f"{name}-rating.png")], env=env, check=True)
                     checkpoint("click", "course_selector", x=319, y=386, course=track)
                     output = process_log.read_text(errors="replace")
-                    if name != "deathmatch":
+                    if timed_finish_fixture:
+                        if "fun_qa_result score=0 self_destructions=0" not in output:
+                            raise RuntimeError("timed result did not preserve the zero score")
+                    elif name != "deathmatch":
                         carrier = 0 if name == "capture" else 1
                         if not re.search(rf"fun_qa_objective tick=\d+ carrier={carrier} score=1", output):
                             raise RuntimeError(f"{name} did not produce the finish score")
@@ -338,6 +346,8 @@ def main():
                         help="buy a Laser and exercise scripted front-slot firing")
     parser.add_argument("--finish-fixture", action="store_true",
                         help="exercise a bounded solo finish and result screens")
+    parser.add_argument("--timed-finish-fixture", action="store_true",
+                        help="exercise a one-minute solo CTF finish without scoring")
     parser.add_argument("--objective-fixture", action="store_true",
                         help="exercise real flag contact, capture crossing, and Keep scoring")
     parser.add_argument("--capture-output", type=Path,
@@ -345,6 +355,10 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.timed_finish_fixture:
+        if args.mode != "capture" or args.track_count != 1 or args.objective_fixture:
+            raise RuntimeError("--timed-finish-fixture requires --mode capture --track-count 1 and no objective fixture")
+        args.finish_fixture = True
     if args.capture_output is not None:
         args.capture_output = args.capture_output.resolve()
     env = smoke.private_display_environment()
@@ -407,7 +421,7 @@ def main():
         raise RuntimeError("--repair-fixture requires deathmatch or capture and --track-count 1")
     if args.finish_fixture:
         if args.track_count != 1 or args.mode == "all" or (
-                args.mode != "deathmatch" and not args.objective_fixture):
+                args.mode != "deathmatch" and not args.objective_fixture and not args.timed_finish_fixture):
             raise RuntimeError("--finish-fixture needs one mode and track; flag modes need --objective-fixture")
     modes = (("deathmatch", 96), ("capture", 126), ("keep", 156))
     with tempfile.TemporaryDirectory(prefix="mcr-fun-smoke-") as temp:
@@ -433,6 +447,7 @@ def main():
                      armor_fixture=args.armor_fixture,
                      machinegun_fixture=args.machinegun_fixture,
                      finish_fixture=args.finish_fixture,
+                     timed_finish_fixture=args.timed_finish_fixture,
                      repair_fixture=args.repair_fixture,
                      ammo_pickup_fixture=args.ammo_pickup_fixture,
                      plasma_fixture=args.plasma_fixture,

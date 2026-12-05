@@ -22,7 +22,8 @@ tags:
 - Classification: observed timer origin, natural one-minute expiry and the
   one-player Results screen; the prepared completion branch is separately
   recorded. Multi-participant ties, the exact final runout-to-zero update,
-  pause/resume and the timed result's `Ok` route remain unverified.
+  pause/resume and multi-participant result handling remain unverified. A later
+  prepared-expiry run covers the one-player timed result's `Ok` route below.
 
 ## Question
 
@@ -106,6 +107,43 @@ both `f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`.
 Repository and mounted executable/DAT hashes matched before and after.
 
 ## Instruction evidence and interpretation
+
+### Prepared timed result return
+
+Isolated run `20261205T205656Z-585540` used the same one-player CTF route and
+`FUN_PREPARE_TIME_EXPIRY=1`; it set the remaining time to zero before tick 499,
+so this is a prepared expiry rather than a natural one-minute race. The
+original displayed Race results with Alpha, rank 1 and 0 points at 130 seconds.
+A click on `Ok` at 155 seconds led to Overall Rating with Alpha and 0 points
+at 165 seconds; a second `Ok` at 175 seconds led to the Fun tracks selector at
+185 seconds. The bounded run timed out at 200 seconds while on the selector
+(Wine status 124); its private profile was restored with identical pre/post
+SHA-256 `f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`.
+The isolation smoke passed, and mounted and repository executable/DAT hashes
+matched after the run. Screenshots and finish trace remain under ignored
+`analysis/raw/runtime-traces/mcr03/followup/20261205T205656Z-585540/` and
+`analysis/raw/qa-harness/mcr12-timed-return/qa-io/` respectively. Screenshot
+SHA-256 values for 130, 165 and 185 seconds are
+`86433301502ea6197013075dfdd7c48bb3ba013da96e7d1fc750a521eb2c1e26`,
+`8201a26c92979b297570c962f7c469f703a5c0d103bad32c7ad2c93c4d058763`, and
+`5cea4f7251eaf6a4858ec22856fc0a8bbfb08ecc78b498ae6fd10ae69c19d89f`;
+the finish-trace SHA-256 is
+`b7e583259c784f6d49108e921b38228d5bb9c8a1dc14b919bf7445416b335d19`;
+the shim SHA-256 is
+`37a4882c99bd2667728b35fd342068a28898f765b52c1dbb637779c3424cbf4b`.
+
+The native integration smoke below runs a complete one-minute CTF timer with
+one synthetic-profile driver and neutral inputs, then checks the zero score
+and clicks through the same three screens. It passed and captured the first
+two native panels under `analysis/raw/qa-harness/mcr12-timed-return/native/`.
+This compares the visible route and values for one participant, not the
+original driving trajectory, multi-player ranking, or pixel equivalence.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
+  --mode capture --timed-finish-fixture --track-count 1 --timeout 180 \
+  --capture-output analysis/raw/qa-harness/mcr12-timed-return/native
+```
 
 All addresses below are from the pinned executable listed above; the RVA is
 the VA minus image base `0x400000`.
@@ -234,5 +272,6 @@ bash analysis/scripts/run-mcr03-wine.sh \
 - No multi-participant timer result was observed, so tie declaration, ranking
   of equal scores, and arbitrary-winner behavior remain unknown.
 - The natural result screenshot proves the Results panel is reached for this
-  one-player zero-score CTF case. The timed `Ok` route, overall rating, Fun
-  selector return, pause and quit behavior remain open.
+  one-player zero-score CTF case. The complete `Ok` route was observed only
+  after a prepared expiry; natural-timeout confirmation clicks, pause and quit
+  behavior remain open.

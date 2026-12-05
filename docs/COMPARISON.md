@@ -735,8 +735,11 @@ The static dispatch and resource mapping are documented in
   time first reached `-1` at coordinator tick 7559; finished count advanced at
   tick 7560, and the finish timer then counted down from 599 to 1. A later
   private-display capture shows the original `Race results` panel, rank 1,
-  `Alpha`, 0 points and `Ok`. This establishes the natural one-player route,
-  not tied standings or the timed `Ok` route. See the [timer trace and capture](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md).
+  `Alpha`, 0 points and `Ok`. A separate prepared-expiry original run followed
+  both `Ok` buttons through Overall Rating to the Fun selector; a native
+  one-minute CTF smoke follows the same zero-score route. This does not cover
+  tied standings or a natural original timeout's confirmation clicks. See the
+  [timer trace and capture](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md).
 - **OBSERVED, natural CTF objective cycle:** a target-guided one-human world-41
   run used keyboard steering/throttle only and made no gameplay-state writes.
   The original rejects contact at tick 614, picks up at tick 615 with score 0,

@@ -2696,7 +2696,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                 // Deathmatch, where no opponent is silently introduced.
                 if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE")) {
                     record.fun_session->limit = 1;
-                    if (record.fun_session->mode == simulation::FunMode::deathmatch)
+                    if (record.fun_session->mode == simulation::FunMode::deathmatch ||
+                        std::getenv("MCR_QA_FUN_TIMED_FINISH_FIXTURE"))
                         record.fun_session->limit_kind = simulation::FunLimitKind::minutes;
                 }
                 record.fun_loadout = state.loadout;
