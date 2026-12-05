@@ -47,6 +47,45 @@ that association as direct observation of the simulation state.
   `0x4214b4..0x4214dd` similarly marks them finished after a separate countdown
   becomes negative. Outcome classification and tie handling are unresolved.
 
+## Prepared flag contact and destruction in the same update
+
+On the canonical executable hash above, `FUN_004201b0` (RVA `0x201b0`)
+updates projectiles at VA `0x4204e1`, calls object contacts at `0x4204ec`,
+and handles vehicle destruction at `0x420537`. It publishes the contact at
+`0x4207ae..0x4207ee`, awards the Keep pickup at `0x4207f6..0x420820`,
+updates the Keep counter at `0x420924..0x420983`, and handles carrier loss
+at `0x4209b9..0x4209d4`. This order is instruction evidence, not proof of
+all interaction ordering inside the object pass.
+
+In isolated original run `20261205T213428Z-635142`, the research shim moved
+car 0 to the generated objective and set its health to -1 and source to 0 at
+tick 500. The original performed the actual contact and destruction. After
+that update, lifecycle telemetry recorded carrier 0, score 1, counter 239,
+health -1 and inactive car; after tick 501 it recorded no carrier, score 1
+and counter 238. The lifecycle trace SHA-256 is
+`891d9951e1f55ff1e14d616a07ba05aa7bf657bf1cbf3978c787fe5a97845079`;
+the Fun state trace is
+`0ca95bebec94defd42b2dc765488b340a9d99ba7a1ae890fbae6f40c4a9bf2d5`.
+Configuration: `MODE=batch`, `FUN_TRACE=1`, `FUN_LIFECYCLE_TRACE=1`,
+`FUN_PREPARE_PICKUP=1`, `FUN_PREPARE_FATAL_FLAG_CONTACT=1`,
+`ALLOW_FALSE_START=1`, `MAX_SIM_TICKS=650`, `MAX_TOTAL_STEPS=3000`,
+`EXIT_ON_DONE=1`; the existing isolated runner used a synthetic profile and
+the Keep selection. This is a prepared state, not a natural projectile hit.
+
+Native `FunFlagWorld::stage_contact` now records the ground contact before
+vehicle destruction and publishes the acquisition afterwards; carrier loss
+updates the Keep counter first. The prepared native fixture checks the same
+carrier/score/counter/active sequence:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode keep --fatal-flag-fixture --track-count 1
+```
+
+A unit fixture also exercises loss with a zero counter, based on the static
+instruction order; that boundary has no original runtime capture. Natural
+fatal collisions, other vehicles and modes, detailed geometry and ordering
+between other contact types remain unverified.
+
 ## Deathmatch (variant 0)
 
 - `0x40ebf6..0x40ec05` increments vehicle score `+0xaf4` for event 1 only.

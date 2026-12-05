@@ -41,7 +41,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -64,6 +64,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_QA_FUN_OBJECTIVE_FIXTURE"] = "1"
     else:
         env.pop("MCR_QA_FUN_OBJECTIVE_FIXTURE", None)
+    if fatal_flag_fixture:
+        env["MCR_QA_FUN_FATAL_FLAG_FIXTURE"] = "1"
+    else:
+        env.pop("MCR_QA_FUN_FATAL_FLAG_FIXTURE", None)
     if repair_fixture or ammo_pickup_fixture:
         env["MCR_AUDIO"] = "1"
     if repair_fixture:
@@ -208,6 +212,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                                 carrier == 1 and score == 0 for _, carrier, score in events
                         ) or not any(carrier == 0 and score >= 1 for _, carrier, score in events):
                             raise RuntimeError(f"{name} track {track}: pickup/capture scoring failed: {events}")
+                    elif fatal_flag_fixture:
+                        if ("fun_qa_fatal tick=370 active=0 carrier=1 score=1 counter=239" not in session_output or
+                                "fun_qa_fatal tick=371 active=0 carrier=0 score=1 counter=238" not in session_output):
+                            raise RuntimeError(f"{name}: fatal flag contact sequence mismatch: {session_output[-3000:]}")
                     else:
                         carried_scores = [
                             (int(tick), int(flag_carried), int(score))
@@ -350,11 +358,17 @@ def main():
                         help="exercise a one-minute solo CTF finish without scoring")
     parser.add_argument("--objective-fixture", action="store_true",
                         help="exercise real flag contact, capture crossing, and Keep scoring")
+    parser.add_argument("--fatal-flag-fixture", action="store_true",
+                        help="prepare fatal health and Keep flag contact on the same update")
     parser.add_argument("--capture-output", type=Path,
                         help="save representative gameplay frames for selected modes")
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.fatal_flag_fixture:
+        if args.mode != "keep" or args.track_count != 1:
+            raise RuntimeError("--fatal-flag-fixture requires --mode keep --track-count 1")
+        args.objective_fixture = True
     if args.timed_finish_fixture:
         if args.mode != "capture" or args.track_count != 1 or args.objective_fixture:
             raise RuntimeError("--timed-finish-fixture requires --mode capture --track-count 1 and no objective fixture")
@@ -448,6 +462,7 @@ def main():
                      machinegun_fixture=args.machinegun_fixture,
                      finish_fixture=args.finish_fixture,
                      timed_finish_fixture=args.timed_finish_fixture,
+                     fatal_flag_fixture=args.fatal_flag_fixture,
                      repair_fixture=args.repair_fixture,
                      ammo_pickup_fixture=args.ammo_pickup_fixture,
                      plasma_fixture=args.plasma_fixture,

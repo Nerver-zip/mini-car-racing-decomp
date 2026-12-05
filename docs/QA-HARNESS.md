@@ -299,6 +299,12 @@ state-prepared: the discontinuous movement can itself trigger swept collision
 or crossing logic, and a post-update snapshot cannot isolate intermediate
 events. Do not treat it as naturally driven gameplay.
 
+`FUN_PREPARE_FATAL_FLAG_CONTACT=1` works together with
+`FUN_PREPARE_PICKUP=1`: at the same prepared contact it also writes vehicle
+health -1 and source 0, and enables lifecycle tracing. The original still
+performs contact, destruction, scoring and loss. This is an artificial state,
+not evidence of a natural fatal projectile or collision.
+
 `FUN_PREPARE_KEEP_SCORE=<n>` is a separate research-only Keep probe. After an
 original update has assigned carrier 0, awarded its pickup point and set the
 carrier counter to 239, the shim replaces only that player's score with `n`

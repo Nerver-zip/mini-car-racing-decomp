@@ -39,12 +39,15 @@ public:
     void flag_acquired(std::size_t participant);
     void flag_captured(std::size_t participant);
     void flag_lost();
+    // The original Keep update decrements/awards before processing carrier loss.
+    void flag_lost_after_carrier_update();
 
     [[nodiscard]] FunMode mode() const noexcept { return config_.mode; }
     [[nodiscard]] FunLimitKind limit_kind() const noexcept { return config_.limit_kind; }
     [[nodiscard]] std::size_t participant_count() const noexcept { return config_.participants; }
     [[nodiscard]] int score(std::size_t participant) const { return score_.score(participant); }
     [[nodiscard]] std::optional<std::size_t> carrier() const { return score_.carrier(); }
+    [[nodiscard]] int keep_counter() const noexcept { return score_.keep_counter(); }
     [[nodiscard]] int score_limit() const noexcept { return limit_.score_limit(); }
     [[nodiscard]] int duration_ticks() const noexcept { return limit_.duration_ticks(); }
     [[nodiscard]] int remaining_ticks() const noexcept { return limit_.remaining_ticks(); }

@@ -33,6 +33,9 @@ public:
     // Call after an explicit reposition/teleport so the next sample starts
     // from the new pose instead of treating the jump as a swept crossing.
     void reset_probe_history() noexcept;
+    // The original object-contact pass precedes vehicle destruction, while
+    // publication of the resulting carrier happens afterward.
+    void stage_contact(FunModeSession& session, std::span<const FunFlagVehicle> vehicles);
     // Samples probes, handles validated physical pickup/capture and replaces
     // a flag whose carrier is inactive. Session::tick is called separately.
     void update(FunModeSession& session, std::span<const FunFlagVehicle> vehicles);
@@ -53,6 +56,7 @@ private:
     std::uint32_t rng_state_{};
     std::uint32_t* shared_rng_{};
     std::optional<FunObjectiveCandidate> ground_flag_;
+    std::optional<std::size_t> pending_contact_;
     std::vector<Probes> probes_;
     bool placement_failed_{};
 };

@@ -30,6 +30,7 @@ public:
 
     [[nodiscard]] int score(std::size_t participant) const;
     [[nodiscard]] std::optional<std::size_t> carrier() const { return carrier_; }
+    [[nodiscard]] int keep_counter() const noexcept { return keep_counter_; }
 
 private:
     FunMode mode_;

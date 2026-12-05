@@ -444,6 +444,7 @@ static uint32_t g_smoke_dump = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
 static uint32_t g_fun_prepare_pickup = 0U;
+static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_swarmer = 0U;
@@ -772,6 +773,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_refill = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PICKUP")) {
         g_fun_prepare_pickup = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_FATAL_FLAG_CONTACT")) {
+        g_fun_prepare_fatal_flag_contact = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_TRACE")) {
         g_fun_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_EMP_TRACE")) {
@@ -2289,6 +2292,13 @@ static char __fastcall hook_loop_step(void* coord) {
         *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(cptr, 0x41444U);
         *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(cptr, 0x41448U);
         *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(cptr, 0x4144cU);
+        if (g_fun_prepare_fatal_flag_contact) {
+            *(int32_t*)(car + OFF_CAR_HEALTH) = -1;
+            *(int32_t*)(car + 0xa0cU) = 0;
+            g_fun_prepare_fatal_flag_contact = 0U;
+            g_fun_lifecycle_trace = 1U;
+            write_log_line("INFO FUN_PREPARE_FATAL_FLAG_CONTACT prepared health=-1 and source=0 alongside flag contact");
+        }
         g_fun_prepare_pickup = 0U;
         write_log_line("INFO FUN_PREPARE_PICKUP injected car XYZ before race step");
     }

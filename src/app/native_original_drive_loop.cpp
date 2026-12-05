@@ -452,6 +452,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     // decides pickup and scoring. Never used by normal interactive play.
     const bool qa_fun_objective = fun_session && options.fun_world &&
         std::getenv("MCR_QA_FUN_OBJECTIVE_FIXTURE") != nullptr;
+    const bool qa_fun_fatal_flag = qa_fun_objective &&
+        std::getenv("MCR_QA_FUN_FATAL_FLAG_FIXTURE") != nullptr;
     const auto log_fun_pose = [&] {
         if (qa_fun_telemetry)
             std::cout << "fun_qa_pose tick=" << fun_session->ticks()
@@ -647,6 +649,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     state.pos_x = flag->position.x; state.pos_y = flag->position.y;
                     state.pos_z = flag->position.z;
                     state.vel_x = state.vel_y = state.vel_z = state.speed = 0.0;
+                    if (qa_fun_fatal_flag) {
+                        state.current_health = -1;
+                        fun_combat->observe_self_source(0U);
+                        std::cout << "fun_qa_fixture=fatal_flag_contact" << std::endl;
+                    }
                     options.fun_world->reset_probe_history();
                     std::cout << "fun_qa_fixture=flag_contact" << std::endl;
                 }
@@ -841,6 +848,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (qa_ammo && collected_pickups.ammo)
                         std::cout << "fun_qa_ammo after=" << fun_equipment->front[0].remaining << std::endl;
                 }
+                if (options.fun_world) {
+                    const std::array vehicles{simulation::FunFlagVehicle{
+                        &state, &context.parameters, options.fun_probe_half_extent}};
+                    options.fun_world->stage_contact(*fun_session, vehicles);
+                }
                 const bool was_active = state.car_active;
                 fun_lifecycle->post_step(
                     state, fun_equipment ? &fun_equipment->special_remaining : nullptr);
@@ -874,6 +886,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
                 }
                 fun_session->tick();
+                if (qa_fun_fatal_flag && fun_session->ticks() >= 370U &&
+                    fun_session->ticks() <= 371U)
+                    std::cout << "fun_qa_fatal tick=" << fun_session->ticks()
+                              << " active=" << (state.car_active ? 1 : 0)
+                              << " carrier=" << (fun_session->carrier() ? 1 : 0)
+                              << " score=" << fun_session->score(0)
+                              << " counter=" << fun_session->keep_counter() << std::endl;
                 if (fun_session->finished()) state.finish_lock = true;
                 if (qa_fun_telemetry && fun_session->ticks() % 120U == 0U)
                     log_fun_pose();

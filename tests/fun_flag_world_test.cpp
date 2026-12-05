@@ -1,5 +1,6 @@
 #include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 
 #include <array>
 #include <iostream>
@@ -44,6 +45,49 @@ int main() {
     refill_world.reset();
     check(refill_world.objects().empty(), "refill objects reset");
     const FunObjectiveCandidate candidate{0, 0, 0, {0.0F, 0.0F, 0.0F}, 0};
+    {
+        // Prepared original Keep run 20261205T213428Z-635142: contact and
+        // fatal health at tick 500, carrier 0/score 1/active 0 afterward;
+        // tick 501 clears the carrier and retains the point.
+        OriginalVehicleState dying{};
+        dying.pos_x = 4.0;
+        OriginalVehicleParameters dying_params{};
+        const std::array<FunFlagVehicle, 1> dying_vehicles{{{&dying, &dying_params, 0.1F}}};
+        FunFlagWorld fatal_world({candidate}, std::nullopt, 1U);
+        FunModeSession keep({FunMode::keep_flag, FunLimitKind::score, 10, 1});
+        FunVehicleLifecycle lifecycle(dying, course);
+        fatal_world.update(keep, dying_vehicles);
+        check(fatal_world.ground_flag().has_value(), "fatal-contact fixture starts with flag");
+        dying.pos_x = dying.pos_y = dying.pos_z = 0.0;
+        dying.current_health = -1;
+        fatal_world.stage_contact(keep, dying_vehicles);
+        check(!fatal_world.ground_flag() && !keep.carrier(),
+              "flag contact is staged before destruction and carrier publication");
+        lifecycle.post_step(dying);
+        fatal_world.update(keep, dying_vehicles);
+        keep.tick();
+        check(!dying.car_active && keep.carrier() == 0U && keep.score(0) == 1 &&
+              keep.keep_counter() == 239,
+              "fatal flag contact matches original pickup and point at tick 500");
+        fatal_world.update(keep, dying_vehicles);
+        keep.tick();
+        check(!keep.carrier() && keep.score(0) == 1 && keep.keep_counter() == 238 &&
+              fatal_world.ground_flag(),
+              "fatal flag contact matches original loss and retained point at tick 501");
+    }
+    {
+        // Pinned 0x420934..0x4209d4 decrements the Keep counter before loss.
+        // This boundary is instruction-supported; no original runtime sample
+        // at counter zero and destruction has yet been captured.
+        FunModeSession keep({FunMode::keep_flag, FunLimitKind::score, 10, 1});
+        keep.flag_acquired(0U);
+        for (int i = 0; i < 240; ++i) keep.tick();
+        check(keep.score(0) == 1, "Keep counter reaches zero without awarding");
+        keep.flag_lost_after_carrier_update();
+        keep.tick();
+        check(keep.score(0) == 2 && !keep.carrier(),
+              "Keep loss after zero counter awards before clearing carrier");
+    }
     OriginalVehicleState car;
     OriginalVehicleParameters params;
     const std::array<FunFlagVehicle, 1> vehicles{{{&car, &params, 0.1F}}};

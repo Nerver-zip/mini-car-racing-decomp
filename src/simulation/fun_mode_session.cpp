@@ -70,5 +70,11 @@ void FunModeSession::flag_captured(std::size_t participant) {
 void FunModeSession::flag_lost() {
     if (!finished()) score_.flag_lost();
 }
+void FunModeSession::flag_lost_after_carrier_update() {
+    if (!finished()) {
+        score_.carrier_update();
+        score_.flag_lost();
+    }
+}
 
 }  // namespace mcr::simulation
