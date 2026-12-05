@@ -1362,8 +1362,33 @@ components were approximately `[-0.099504, -0.059892, -0.019996, 0.019996,
 compare all six positions and directions at both ticks within `1e-5` and
 `1e-6` respectively, plus speed and lifetime. The existing first-slot native
 world now supports ID 5 and consumes one round per six-projectile shot.
-The setup is synthetic and stationary: garage purchase, moving launch,
-original impact, edge/ground behavior, audio and rendering remain unverified.
+The setup is synthetic and stationary: original garage purchase, moving launch,
+edge/ground behavior, audio and rendering remain unverified. The prepared
+impact comparison below is separate.
+
+Follow-up original run `20261205T173608Z-375353` again prepared the front
+slot, one round and interval, then `FUN_PREPARE_PROJECTILE_HIT=1` moved the
+shooter XY relative to the first projectile before tick 520; it did not set
+health, attribution or projectile state. The post-update state changes from
+health 60/source -1 at tick 519 to health -60/source 0 at tick 520 while
+projectile count changes from 6 to 0. A native prepared self-hit fixture uses
+the same relative position and matches health, six accepted hits, projectile
+removal and source. The original trace observes the aggregate change, not
+each intermediate hit, and this does not verify natural or opponent impacts.
+The original `fun_state.bin` SHA-256 is
+`20f7baf7b63f8a9896360bbbf5d39f916dfafbd54c9390791363a1bf03a1f95c`;
+the projectile trace SHA-256 is
+`eba6aa1ff4f89231c809ad5a74ff992b6f33989940234873be8ca68c688d0da7`.
+The isolation smoke passed, the runner exited 0 and post-run canonical
+EXE/DAT checks matched. Raw traces remain under ignored
+`analysis/raw/qa-harness/mcr12-swarmer-impact/qa-io/`.
+
+The native frontend smoke `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3
+analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --swarmer-fixture
+--track-count 1` selected compatible model 3, bought Swarmer using a synthetic
+profile, fired at tick 400 and reported ammunition 0 and six projectiles.
+The first smoke attempt ended with signal 143 before completing; the isolated
+repeat exited 0. This verifies the native route, not an original purchase.
 
 The `fun_weapon_defs.bin` hash is
 `b74d1164f0b0e65dc8c57fb6a8c983455d04423aa9829c15e24f89c60337daff`;

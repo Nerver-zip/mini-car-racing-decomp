@@ -18,7 +18,7 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
-- Swarmer (weapon ID 5) now consumes one round and emits six directionally spread, accelerating projectiles. One stationary original run prepared the slot and ammunition; all six native positions and directions match its ticks 504 and 510 within the documented tolerances. Garage purchase, moving launches, impacts and presentation remain unverified. See [Swarmer evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-5-swarmer-prepared-launch).
+- Swarmer (weapon ID 5) consumes one round and emits six directionally spread, accelerating projectiles. One stationary original run prepared the slot and ammunition; all six native positions and directions match its ticks 504 and 510. A second prepared original self-hit and native fixture match the aggregate health 60 to -60, source and removal; the native garage purchase/fire smoke passes. Original garage purchase, moving launches, natural/opponent impacts and presentation remain unverified. See [Swarmer evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-5-swarmer-prepared-launch).
 
 - Prepared original Deathmatch destruction at countdown tick 100 increments the self-result matrix before green. The native self-result guard now permits this case; other lap-field states and natural pre-green destruction remain unverified. See [result attribution evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-results-matrix-and-self-destruction).
 

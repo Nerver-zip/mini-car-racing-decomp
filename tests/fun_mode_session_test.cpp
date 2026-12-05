@@ -468,6 +468,34 @@ int main() {
             }
         }
     }
+    {
+        FunFrontProjectileWorld swarmer_impact(missile_world);
+        swarmer_impact.reset({5, -1, -1});
+        auto owner = original_missile_car;
+        owner.current_health = 60;
+        auto params = missile_params;
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        for (int step = 0; step < 16; ++step)
+            swarmer_impact.update(owner, params, 0.0892138705F, ammo,
+                                  {true, false, false}, {step == 0, false, false});
+        check(swarmer_impact.shots().size() == 6U, "Swarmer prepared impact has six shots");
+        if (swarmer_impact.shots().size() == 6U) {
+            const auto first = swarmer_impact.shots().front().motion.position;
+            owner.pos_x = static_cast<double>(first.x) + 0.03;
+            owner.pos_y = static_cast<double>(first.y) + 0.06;
+            swarmer_impact.update(owner, params, 0.0892138705F, ammo,
+                                  {true, false, false}, {false, false, false});
+            FunCombatAttribution attribution(1U);
+            attribution.observe(swarmer_impact.hits());
+            check(owner.current_health == -60 && swarmer_impact.hits().size() == 6U &&
+                  swarmer_impact.shots().empty() && attribution.source(0U) == 0U &&
+                  owner.fun_self_damage_penalty,
+                  "prepared Swarmer self-hit matches original health, removal and attribution");
+        }
+    }
     FunRefillState original_missile_ammo{};
     original_missile_ammo.front[0] = {1U, 1U, 1U};
     constexpr std::array<float, 7U> original_missile_y{
