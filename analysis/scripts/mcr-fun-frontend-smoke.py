@@ -191,6 +191,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 checkpoint("click", "championship_garage", x=170, y=441)
                 for x, y in ((200, 195), (180, 105), (330, 95)):
                     checkpoint("click", "championship_garage", x=x, y=y)
+                checkpoint("click", "championship_garage", x=572, y=357)
+                checkpoint("click", "championship_garage", x=186, y=395)
                 checkpoint("click", "championship_menu", x=596, y=456)
             checkpoint("click", "course_selector", x=55, y=440)
 
@@ -321,9 +323,11 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     raise RuntimeError(f"{name}: purchased garage upgrades not applied: {session_output[-3000:]}")
                 if upgrade_fixture:
                     setup = re.search(r"fun_qa_vehicle_setup motor=1 tires=1 armor=1 base=([0-9.eE+-]+) power=([0-9.eE+-]+) max_health=(\d+)", session_output)
-                    if (not setup or abs(float(setup.group(1)) - 9.4095) > 1e-4 or
-                            abs(float(setup.group(2)) - 5.85) > 1e-5 or setup.group(3) != "80"):
+                    if (not setup or abs(float(setup.group(1)) - 9.409500122070312) > 1e-6 or
+                            abs(float(setup.group(2)) - 5.849999785423279) > 1e-6 or setup.group(3) != "80"):
                         raise RuntimeError(f"{name}: upgraded vehicle parameters incorrect: {setup}")
+                    if not re.search(r"fun_qa_equipment .* extra=1(?:\s|$)", session_output):
+                        raise RuntimeError(f"{name}: purchased Jumpjet charge not applied")
                 if armor_fixture and "fun_qa_equipment weapon0=4 ammo=1 protection=1" not in session_output:
                     raise RuntimeError(f"{name} track {track}: purchased Active armor not initialized")
                 if armor_fixture:
@@ -442,6 +446,16 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         raise RuntimeError(f"{name} track {track}: machine-gun repeat cadence failed")
                 selected_frame = (repair_frame if repair_fixture or ammo_pickup_fixture else
                                   keep_frame if fixture_active and name == "keep" else frames[1])
+                if upgrade_fixture:
+                    # Original purchased Jumpjet, upgraded car, tick 509.
+                    with Image.open(selected_frame) as image:
+                        rgb = image.convert("RGB").crop((120, 462, 144, 478)).tobytes()
+                    pixels = bytearray()
+                    for i in range(0, len(rgb), 3):
+                        value = ((rgb[i] >> 3) << 11) | ((rgb[i + 1] >> 2) << 5) | (rgb[i + 2] >> 3)
+                        pixels.extend(value.to_bytes(2, "little"))
+                    if hashlib.sha256(pixels).hexdigest() != "b5a1859e37189705652d111d92e1493ed7a15b82521c8b0e4de4c39a2ef548f0":
+                        raise RuntimeError(f"{name}: purchased Jumpjet HUD differs from original")
                 if jumpjet_fixture:
                     # Prepared original tick 849: Jumpjet ID 0 and one charge.
                     with Image.open(selected_frame) as image:

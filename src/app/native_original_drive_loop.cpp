@@ -281,6 +281,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             std::cout << "fun_qa_equipment weapon0=" << options.fun_front_weapon_ids[0]
                       << " ammo=" << fun_equipment->front[0].remaining
                       << " protection=" << static_cast<unsigned>(fun_equipment->special_remaining)
+                      << " extra=" << fun_equipment->extra_remaining
                       << std::endl;
         const auto& car = context.initial_state;
         const formats::AsphaltDuellCoursePoint pos{static_cast<float>(car.pos_x),

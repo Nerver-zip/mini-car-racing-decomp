@@ -35,6 +35,12 @@ int main() {
               upgraded.top_speed == upgraded_expected.top_speed &&
               upgraded.max_health == upgraded_expected.max_health,
               "Fun car uses selected garage upgrade levels");
+        // Original world-41 bought-upgrade run 20261206T190810Z-1924040.
+        loadout.tires = 1U; loadout.armor = 1U;
+        const auto observed = mcr::app::fun_vehicle_parameters(0U, loadout);
+        check(observed.base_accel == 9.409500122070312F &&
+              observed.top_speed == 5.849999785423279 && observed.max_health == 80,
+              "one of each upgrade matches original bought-car attributes");
     }
     {
         OriginalVehicleState car{};

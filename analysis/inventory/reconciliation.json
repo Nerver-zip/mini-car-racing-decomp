@@ -6957,7 +6957,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded static correction math; no immediate runtime output",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The complete 221-instruction body adjusts X/Y once in the `0x40d4ef\u20130x40d500` loop. Fun setup now consumes selected garage upgrade levels; one stock original and a native 1/1/1 garage fixture are bounded checks, while upgraded original runtime remains unverified. The selector-3 C2 trace captures slot 1 before the transform, and a later C2 sample numerically matches the corrected candidate; immediate post-function XYZ remains unavailable.",
+     "limitations": "The complete 221-instruction body adjusts X/Y once in the `0x40d4ef\u20130x40d500` loop. Fun setup now consumes selected garage upgrade levels; one original and one native purchased 1/1/1 setup match power, acceleration and health; other upgrade levels and upgraded driving remain unverified. See [purchased setup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#original-purchased-upgrades-and-jumpjet-startup). The selector-3 C2 trace captures slot 1 before the transform, and a later C2 sample numerically matches the corrected candidate; immediate post-function XYZ remains unavailable.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -7078,7 +7078,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact restoring front slot 0 from 0 to 1",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Static assignments are reproduced; semantic labels for the additional fields and runtime equality for those fields remain unverified. Weapon behavior is also in MCR-12 acceptance; this row covers reload only.",
+     "limitations": "Static assignments are reproduced; a purchased original Jumpjet starts with ID 0 and capacity/remaining 1, but its refill call is not isolated and other additional fields remain unverified. Weapon behavior is also in MCR-12 acceptance; this row covers reload only.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_refill.hpp",
@@ -9525,8 +9525,8 @@
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "NONE against original Fun runtime",
+     "fidelity_status": "INDIRECT",
+     "fidelity_text": "`VERIFIED_INDIRECT` for purchased Jumpjet ID/capacity and one-level upgrade attributes in one Fun race; direct setup-call trace remains absent",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture. Native setup models one human, score/minute limits, flags and respawn. Full participant setup, winner/tie outcomes, RNG state, and original event flow remain unreconstructed or unverified.",
      "mapping": "one_to_one",

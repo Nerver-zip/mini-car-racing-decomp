@@ -15,9 +15,9 @@ namespace mcr::app {
 inline constexpr std::array<std::uint32_t, 9U> fun_front_capacity_per_level{
     10U, 1U, 1U, 1U, 1U, 1U, 1U, 1U, 1U};
 
-// Map the Fun garage levels to FUN_0040d440's upgrade arithmetic. The exact
-// original upgraded-car runtime mapping remains unverified; the default
-// from_model_index levels belong to the separate Time Trial setup.
+// Map Fun garage levels to FUN_0040d440's upgrade arithmetic. One original
+// purchased level of each matches; other upgrade combinations remain open.
+// The from_model_index defaults belong to the separate Time Trial setup.
 [[nodiscard]] inline simulation::OriginalVehicleParameters
 fun_vehicle_parameters(std::size_t model, const VehicleLoadout& loadout) noexcept {
     return simulation::OriginalVehicleParameters::from_model_index(

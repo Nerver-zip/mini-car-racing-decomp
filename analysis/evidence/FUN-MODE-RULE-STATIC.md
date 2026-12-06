@@ -2507,8 +2507,8 @@ the original tick-849 rectangle in all 384 RGB565 pixels; SHA-256
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --jumpjet-fixture
 ```
 
-**Limits:** original garage purchase, moving or sloped activation, full
-landing trajectory, other cars and tracks, EMP boundary,
+**Limits:** other purchase levels and purchased-item activation, moving or
+sloped activation, full landing trajectory, other cars and tracks, EMP boundary,
 particle effects, sound mixing and full-frame presentation remain open.
 
 
@@ -2520,8 +2520,8 @@ On canonical executable SHA-256
 per armor level, applies engine scaling to power and acceleration, and tire
 scaling to acceleration. The setup caller pushes participant descriptor values
 at `0x420055..0x420065`; their relationship to the native profile/garage
-levels is inferred from the existing frontend mapping, not proven by an
-original upgraded-car runtime capture.
+levels is supported for the one-level-each original runtime observation below;
+other combinations and levels remain unverified.
 
 The prepared Nitro run `20261206T145849Z-1675683`, world 41, first car, had
 original power `+0x848=5.0`, acceleration `+0x868=9.0` and maximum health
@@ -2536,7 +2536,8 @@ Fun setup now uses the selected garage motor, tire and armor levels, including
 when rebuilding the drive context; Time Trial keeps its own defaults. A
 synthetic-profile frontend smoke buys one level of each and verifies that
 the race receives motor/tire/armor 1/1/1, acceleration about 9.4095, power
-about 5.85 and maximum health 80. This checks the native path only. A
+about 5.85 and maximum health 80. A separate original purchased-car capture
+below confirms those values for one level of each. A
 separate QA-only fixture prepares Nitro ID 1 with three charges on the first
 car, matching the original injected loadout. Twelve original/native XY
 position and planar velocity samples, aligned with original tick = native
@@ -2551,5 +2552,40 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --upgrade-fixture
 ```
 
-Original upgraded-car purchase and racing, other profiles, natural Nitro
-acquisition, other trajectories, audio and visual effects remain open.
+Other upgrade levels and models, upgraded-car driving trajectories, other
+profiles, natural Nitro acquisition, audio and visual effects remain open.
+
+
+## Original purchased upgrades and Jumpjet startup
+
+Canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+In isolated original run `20261206T190810Z-1924040`, a synthetic profile
+selected Keep the Flag, world 41 and the first car. After buying that car,
+the garage showed 150200 credits. The original screenshots show one motor,
+one tire, one armor and one Jumpjet purchase; balances fell respectively to
+145200, 142700, 140700 and 139700, and the corresponding level indicators
+were set. At original race tick 504, the unmodified car snapshot recorded
+power `+0x848 = 5.849999785423279` (double), acceleration
+`+0x868 = 9.409500122070312` (float), health/max `+0x908/+0x904 = 80`,
+extra ID `+0x970 = 0`, capacity `+0x974 = 1` and remaining `+0x978 = 1`.
+The local `analysis/raw/qa-harness/mcr12-upgraded-original/qa-io/fun_launch_car.bin`
+SHA-256 is `4bdd153387f0eb3e893b9c708c02e1eadec97f58085218d7aa1ae8b7954faa34`.
+The original was not patched to set these fields. The shim finished at tick
+509, the isolated runner exited 0, the mounted executable/DAT hashes matched
+the canonical media, and the saved profile was restored.
+
+The native `--upgrade-fixture` independently buys the same four level-one
+items with a synthetic profile, then verifies the same power, acceleration,
+health and extra charge in a Capture the Flag race on world 41. Its HUD
+icon/count rectangle agrees with the original purchased-item frame in all
+384 RGB565 pixels (SHA-256
+`b5a1859e37189705652d111d92e1493ed7a15b82521c8b0e4de4c39a2ef548f0`).
+The two runs use different Fun modes; this is a bounded setup and HUD
+comparison, not proof of equivalent driving or effect activation. Higher
+upgrade levels, other models, Nitro purchase and use of the purchased
+Jumpjet in the original remain unverified.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 246 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --upgrade-fixture --timeout 180
+```

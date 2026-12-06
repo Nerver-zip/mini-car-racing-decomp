@@ -1505,7 +1505,7 @@
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. Original stock Fun attributes and a native upgraded garage setup are bounded observations; original upgraded setup remains unverified.",
+   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; other combinations and upgraded driving remain unverified.",
    "id": "fn_0040d440",
    "implementation": "partial",
    "known_divergences": [],
@@ -3924,11 +3924,12 @@
    "entry_va": "0x004229f0",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`.",
+   "fidelity": "verified_indirect",
+   "fidelity_scope": "One original Fun race after buying level-one motor, tires, armor and Jumpjet has the expected runtime attributes and extra charge; the setup call itself was not traced and other branches remain unverified.",
    "id": "fn_004229f0",
    "implementation": "partial",
    "known_divergences": [],

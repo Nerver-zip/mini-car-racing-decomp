@@ -846,7 +846,7 @@
    "body_size": 1032,
    "entry_rva": "0x000229f0",
    "entry_va": "0x004229f0",
-   "fidelity": "not_compared",
+   "fidelity": "verified_indirect",
    "function_id": "fn_004229f0",
    "implementation": "partial",
    "incoming_code_refs": 1,

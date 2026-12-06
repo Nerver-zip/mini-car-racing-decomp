@@ -935,7 +935,7 @@ A prepared original world-41 run confirms two grounded Jumpjet activations,
 an airborne rejection and sound request 366. A separate native garage run
 matches both activation/charge samples, the immediate vertical velocity and
 four airborne height/velocity samples within `1e-5`, plus all 384 pixels of the count-one HUD region.
-Original purchase, moving/sloped activation, the full landing, other cars and
+Other purchase levels and purchased-item activation, moving/sloped activation, the full landing, other cars and
 tracks, particles and audible mixing remain unverified. See
 [Jumpjet evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-jumpjet-activation-and-vertical-motion).
 
@@ -947,5 +947,5 @@ within `1e-7` on twelve sampled XY/planar-velocity vectors through a barrier
 impact and second Nitro activation; timer and charges agree exactly. The
 comparison exposed and corrected use of Time Trial upgrade defaults in Fun
 races. A native garage fixture checks a 1/1/1 motor/tire/armor purchase and
-its resulting setup; original upgraded-car runtime behavior remains unverified.
+its resulting setup; a separate original bought-car capture now matches those level-one attributes and a Jumpjet charge/HUD, while other levels and upgraded-car motion remain unverified.
 See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#nitro-trajectory-and-fun-garage-upgrade-levels).
