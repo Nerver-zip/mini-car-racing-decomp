@@ -47,6 +47,9 @@ fun_front_refill_state(const VehicleLoadout& loadout) noexcept {
     }
     if (loadout.special.cell == 1U && loadout.special.level > 0U)
         state.special_capacity = 1U;
+    if ((loadout.extra.cell == 2U || loadout.extra.cell == 3U) &&
+        loadout.extra.level > 0U && loadout.extra.level <= garage_maximum_level)
+        state.extra_capacity = loadout.extra.level;
     simulation::refill_fun_equipment(state);
     return state;
 }

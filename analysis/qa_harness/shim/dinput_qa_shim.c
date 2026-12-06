@@ -453,6 +453,8 @@ static uint32_t g_fun_prepare_cluster_edge = 0U;
 static uint32_t g_fun_cluster_edge_trace = 0U;
 static uint32_t g_fun_prepare_swarmer = 0U;
 static uint32_t g_fun_prepare_rear = 0U;
+static uint32_t g_fun_prepare_extra = 0U;
+static uint32_t g_fun_extra_trace = 0U;
 static uint32_t g_fun_rear_trace = 0U;
 static uint32_t g_fun_prepare_rear_contact = 0U;
 static uint32_t g_fun_prepare_disruptor = 0U;
@@ -780,6 +782,9 @@ static void parse_config_line(const char* key, const char* val) {
     } else if (c_streq(key, "FUN_PREPARE_REAR")) {
         g_fun_prepare_rear = parse_u32(val, 0);
         g_fun_rear_trace = g_fun_prepare_rear;
+    } else if (c_streq(key, "FUN_PREPARE_EXTRA")) {
+        g_fun_prepare_extra = parse_u32(val, 0);
+        g_fun_extra_trace = g_fun_prepare_extra;
     } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
         g_fun_prepare_swarmer = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_DISRUPTOR")) {
@@ -2169,6 +2174,16 @@ static char __fastcall hook_loop_step(void* coord) {
         g_fun_prepare_rear = 0U;
         write_log_line("INFO FUN_PREPARE_REAR prepared rear id and two charges");
     }
+    /* Research-only: set extra ID and charges before the original input path. */
+    if (g_fun_prepare_extra >= 1U && g_fun_prepare_extra <= 2U &&
+        g_fun_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x970U) = (int32_t)g_fun_prepare_extra - 1;
+        *(int32_t*)(car + 0x974U) = 3;
+        *(int32_t*)(car + 0x978U) = 3;
+        g_fun_prepare_extra = 0U;
+        write_log_line("INFO FUN_PREPARE_EXTRA prepared extra id and three charges");
+    }
     /* Prepared edge probe: move the active cluster along Y only, retaining
      * the original X-indexed object bucket and the original lifetime. */
     if (g_fun_prepare_cluster_edge && g_fun_trace && g_in_race && coord &&
@@ -2622,6 +2637,28 @@ static char __fastcall hook_loop_step(void* coord) {
                                     rd_u32(car, OFF_CAR_HEALTH)};
             DWORD written = 0;
             WriteFile(shield_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    /* Bounded raw action/boost state for prepared extra-equipment research. */
+    if (g_fun_extra_trace && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= 850U) {
+        static HANDLE f = INVALID_HANDLE_VALUE;
+        if (f == INVALID_HANDLE_VALUE)
+            f = CreateFileA(QA_IO_DIR "\\fun_extra.bin", GENERIC_WRITE,
+                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (f != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, 0x970U),
+                rd_u32(car, 0x974U), rd_u32(car, 0x978U), rd_u32(car, 0x874U),
+                rd_u32(car, 0x870U), rd_u32(car, 0x89cU), rd_u32(car, 0x8a0U),
+                rd_u32(car, 0xa1cU), rd_u32(car, OFF_CAR_HEALTH),
+                rd_u32(car, 0x6f8U), rd_u32(car, 0x6fcU), rd_u32(car, 0x700U),
+                rd_u32(car, 0x704U), rd_u32(car, 0x738U), rd_u32(car, 0x73cU),
+                rd_u32(car, 0x740U), rd_u32(car, 0x744U), rd_u32(car, 0x750U),
+                rd_u32(car, 0x754U), rd_u32(car, 0x758U), rd_u32(car, 0x75cU)};
+            DWORD written = 0;
+            WriteFile(f, row, sizeof(row), &written, 0);
         }
     }
 

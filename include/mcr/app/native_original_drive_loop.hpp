@@ -114,6 +114,8 @@ struct NativeOriginalDriveLoopOptions {
     std::array<std::uint16_t, 4U> drive_scancodes{};
     std::array<std::uint16_t, 3U> fun_front_scancodes{};
     std::uint16_t fun_rear_scancode{};
+    std::uint16_t fun_extra_scancode{};
+    std::int32_t fun_extra_id{-1};
     std::int32_t fun_rear_weapon_id{-1};
     std::array<std::int32_t, 3U> fun_front_weapon_ids{-1, -1, -1};
     float fun_model_half_extent{};

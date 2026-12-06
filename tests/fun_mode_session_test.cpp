@@ -1,5 +1,6 @@
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_extra.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_weapon_trigger.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
@@ -21,6 +22,59 @@ int main() {
     const auto check = [&](bool ok, const char* label) {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
+    {
+        mcr::app::VehicleLoadout loadout{};
+        loadout.extra.cell = 3U;
+        loadout.extra.level = 3U;
+        auto ammo = mcr::app::fun_front_refill_state(loadout);
+        OriginalVehicleState car{};
+        car.car_active = true;
+        check(ammo.extra_remaining == 3U, "nitro garage level initializes charges");
+        check(!activate_fun_nitro(car, ammo, 0, true) &&
+              !activate_fun_nitro(car, ammo, 1, false), "nitro needs its ID and action edge");
+        check(activate_fun_nitro(car, ammo, 1, true) && ammo.extra_remaining == 2U &&
+              car.booster_timer == 168 && car.booster_accel == 4.0F,
+              "nitro arms the bounded boost and consumes one charge");
+        check(!activate_fun_nitro(car, ammo, 1, true) && ammo.extra_remaining == 2U,
+              "nitro does not consume charges during an active boost");
+        car.booster_timer = 0;
+        car.emp.mask = 1U;
+        check(!activate_fun_nitro(car, ammo, 1, true), "EMP suppresses nitro");
+        car.emp.mask = 0U;
+        car.car_active = false;
+        check(!activate_fun_nitro(car, ammo, 1, true), "inactive vehicle cannot use nitro");
+        car.car_active = true;
+        ammo.extra_remaining = 0U;
+        check(!activate_fun_nitro(car, ammo, 1, true), "empty nitro cannot activate");
+        refill_fun_equipment(ammo);
+        check(ammo.extra_remaining == 3U, "refill restores nitro capacity");
+    }
+    {
+        // Prepared original 20261206T145849Z-1675683, fun_extra.bin:
+        // press edges at 504, 522 and 702, with three initial charges.
+        OriginalVehicleState car{};
+        car.car_active = true;
+        FunRefillState ammo{};
+        ammo.extra_remaining = 3U;
+        FunRearActionSampler sampler;
+        for (std::uint64_t tick = 498; tick <= 702; ++tick) {
+            if (car.booster_timer > 0) --car.booster_timer;
+            else car.booster_accel = 0.0F;
+            const bool held = (tick >= 500 && tick < 510) ||
+                              (tick >= 520 && tick < 530) ||
+                              (tick >= 700 && tick < 710);
+            const bool pressed = sampler.step(tick, held);
+            (void)activate_fun_nitro(car, ammo, 1, pressed);
+            if (tick == 504 || tick == 522 || tick == 672 || tick == 673 || tick == 702) {
+                const auto expected_ammo = tick < 702 ? 2U : 1U;
+                const auto expected_timer = tick == 504 || tick == 702 ? 168 :
+                                            tick == 522 ? 150 : 0;
+                check(ammo.extra_remaining == expected_ammo && car.booster_timer == expected_timer &&
+                      car.booster_accel == (tick == 673 ? 0.0F : 4.0F),
+                      "nitro prepared original timing sample");
+            }
+        }
+    }
     {
         FunRearActionSampler sampler;
         std::vector<std::uint64_t> fired;

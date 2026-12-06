@@ -1494,6 +1494,22 @@ void test_drift_lean_and_offroad_dust() {
 } // namespace
 
 int main() {
+    {
+        // The active boost must participate in the real portable physics step,
+        // not only the action/timer model used by the Fun session fixture.
+        auto boosted = canonical_a1_initial_state();
+        auto control = boosted;
+        boosted.booster_timer = 1;
+        boosted.booster_accel = 4.0F;
+        const auto params = OriginalVehicleParameters::from_model_index(2U);
+        const auto world = CourseCollisionWorld::flat_plane();
+        assert(step_original_vehicle(boosted, {}, params, world));
+        assert(step_original_vehicle(control, {}, params, world));
+        assert(boosted.booster_timer == 0 && boosted.booster_accel == 4.0F);
+        assert(std::hypot(boosted.vel_x - control.vel_x, boosted.vel_y - control.vel_y) > 0.001);
+        assert(step_original_vehicle(boosted, {}, params, world));
+        assert(boosted.booster_accel == 0.0F);
+    }
     test_emp_control_and_expiry_in_vehicle_step();
     test_original_course_start_initializer();
     test_original_time_trial_start_assignment();

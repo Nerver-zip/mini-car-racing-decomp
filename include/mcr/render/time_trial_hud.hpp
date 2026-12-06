@@ -288,7 +288,7 @@ inline void hud_draw_fun_front_equipment(
 inline void hud_draw_fun_rear_equipment(
     std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
     const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
-    std::int32_t id, std::uint32_t remaining) {
+    std::int32_t id, std::uint32_t remaining, std::size_t x_origin = 90U) {
     if (id < 0 || pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
     const auto& icon = icons.frames[static_cast<std::size_t>(id) % icons.frames.size()];
     const auto& amount = amounts[remaining % amounts.size()];
@@ -300,8 +300,17 @@ inline void hud_draw_fun_rear_equipment(
             for (std::size_t x = 0; x < source_width && x_origin + x < width; ++x)
                 pixels[(462U + y) * width + x_origin + x] = source[y * source_width + x];
     };
-    copy(icon.pixels, icon.width, icon.height, 90U);
-    copy(amount.pixels, amount.width, amount.height, 106U);
+    copy(icon.pixels, icon.width, icon.height, x_origin);
+    copy(amount.pixels, amount.width, amount.height, x_origin + 16U);
+}
+
+// FUN_0043dc50 selects DAT 232 frame extra ID + 2 at x=120.
+inline void hud_draw_fun_extra_equipment(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
+    std::int32_t id, std::uint32_t remaining) {
+    if (id < 0) return;
+    hud_draw_fun_rear_equipment(pixels, width, height, icons, amounts, id + 2, remaining, 120U);
 }
 
 // Draws a `mm:ss:cc` timer using the original small digits and colon sprites.

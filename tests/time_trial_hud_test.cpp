@@ -125,6 +125,11 @@ int main() {
     CHECK(equipment_frame[462U * 640U + 106U] == 201U);
     hud_draw_fun_rear_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, 4, 0U);
     CHECK(equipment_frame[462U * 640U + 90U] == 304U);
+    hud_draw_fun_extra_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, 1, 2U);
+    CHECK(equipment_frame[462U * 640U + 120U] == 303U);
+    CHECK(equipment_frame[462U * 640U + 136U] == 202U);
+    hud_draw_fun_extra_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, -1, 0U);
+    CHECK(equipment_frame[462U * 640U + 120U] == 303U);
     CHECK(equipment_frame[462U * 640U + 106U] == 200U);
     hud_draw_fun_rear_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, -1, 4U);
     CHECK(equipment_frame[462U * 640U + 90U] == 304U);

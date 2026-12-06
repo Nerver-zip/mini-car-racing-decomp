@@ -2709,6 +2709,7 @@ int run_native_frontend(const std::filesystem::path& dat_path,
             record.drive_scancodes = {keys[0], keys[3], keys[1], keys[2]};
             record.fun_front_scancodes = {keys[6], keys[7], keys[8]};
             record.fun_rear_scancode = keys[5];
+            record.fun_extra_scancode = keys[4];
             if (!fun_sandbox && state.course_record_ticks.at(course) > 0) {
                 record.best_ticks = state.course_record_ticks.at(course);
             }

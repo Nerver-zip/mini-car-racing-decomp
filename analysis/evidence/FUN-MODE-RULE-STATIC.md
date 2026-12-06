@@ -2419,7 +2419,50 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scr
 ```
 
 The original `+0x970/+0x978` extra-equipment indicator uses DAT 232 and is a
-separate path; it is not the Active armor byte `+0xb8c`. Extra equipment and
-its live count are not yet reconstructed. Original redraw timing, zero-count
+separate path; it is not the Active armor byte `+0xb8c`. The extra icon and live count now have a bounded Nitro comparison below. Original redraw timing, zero-count
 rear frames, live rear Ammo Up presentation, split-screen/other resolutions,
 and full-frame HUD parity remain unverified.
+
+
+## Prepared Nitro activation and status strip
+
+Canonical `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The pinned instructions in `FUN_0040aef0` (RVA `0xaef0`, VAs
+`0x40b229..0x40b3b8`) check the sampled extra-action edge, remaining
+charges, extra ID 1 and a nonpositive boost timer; they consume one charge,
+write float `4.0` at vehicle `+0x870` and write `(14 * 120) / 10 = 168` at
+`+0x874`. The active-vehicle and nonzero-EMP guards apply. In
+`FUN_00408590` (RVA `0x8590`, `0x408629..0x408688`), positive timer
+updates decrement it and add `+0x870 * forward / 120` to planar velocity;
+otherwise the float is cleared. `FUN_004229f0` copies the extra ID and
+capacity to `+0x970/+0x974`; `FUN_0040ed20` restores `+0x978` from capacity.
+
+**Observed, prepared:** isolated run `20261206T145849Z-1675683`, world 41,
+scripted extra input and `FUN_PREPARE_EXTRA=2`, set ID 1, capacity 3 and
+remaining 3 at tick 499. The original `fun_extra.bin` records 3/0
+(count/timer) at 503; 2/168 at 504; 2/167 at 505; 2/150 at 522 despite
+a second press; 2/0 with boost float 4 at 672; 2/0 with float 0 at 673;
+and 1/168 at 702 after a third press. The shim reported a clean finish at
+tick 849, the runner exited 0, and the saved profile was restored. The local
+trace `analysis/raw/qa-harness/mcr12-nitro-prepared/qa-io/fun_extra.bin` has
+SHA-256 `706c21cbb3dd09a106b214426f3ed9dbfa60a151e501e738a42011c47ca674f6`.
+These are prepared charges, not evidence of an original garage purchase.
+
+**Native:** the configured extra key, six-tick action sampler, remaining
+charges, activation guard and velocity contribution are wired to the Fun
+loop. A native regression checks the original timing samples and a synthetic
+garage smoke buys two Nitro levels, activates once, then verifies the active
+guard. Its count-one HUD rectangle matches the original prepared tick-849
+DAT-232 icon and DAT-229 count: all 384 RGB565 pixels, SHA-256
+`f06a6deae203bd7c5cb27e9c398c8794cf4e2338fa4ce5e886888d69506fdac1`.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --nitro-fixture
+```
+
+**Limits:** original garage purchase, natural extra pickup, EMP and airborne
+boundaries, other cars and tracks, boost trajectory/precision and normal
+audible/visual effects have not been compared. Jumpjets are not implemented;
+their indicator and capacity are static-derived only. HUD zero count, refill
+redraw and other resolutions remain unverified.

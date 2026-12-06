@@ -41,7 +41,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False, nitro_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -49,6 +49,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
     script.write_text("360 600 0\n" if timed_finish_fixture else
+                      "400 410 1024\n420 430 1024\n" if nitro_fixture else
                       "400 410 512\n" if mine_fixture else
                       "400 460 64\n" if weapon_fixture or ammo_pickup_fixture else
                       "360 8 1\n368 960 0\n" if fixture_active else "360 600 1\n")
@@ -131,7 +132,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
             if emp_mine_fixture:
                 for _ in range(4):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
-            if cluster_fixture:
+            if cluster_fixture or nitro_fixture:
                 for _ in range(3):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if glue_fixture:
@@ -161,6 +162,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 weapon_x = (516 if homing_fixture else 582 if quantum_fixture else 450 if swarmer_fixture else 318 if disruptor_fixture else
                             120 if machinegun_fixture else 274 if plasma_fixture else
                             197 if missile_fixture else 43)
+                if nitro_fixture:
+                    checkpoint("click", "championship_garage", x=572, y=357)
+                    weapon_x = 252
                 if mine_fixture:
                     checkpoint("click", "championship_garage", x=450, y=357)
                 if oil_fixture:
@@ -172,7 +176,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 elif cluster_fixture:
                     weapon_x = 318
                 checkpoint("click", "championship_garage", x=weapon_x, y=395)
-                if rear_hud_fixture:
+                if rear_hud_fixture or nitro_fixture:
                     checkpoint("click", "championship_garage", x=weapon_x, y=395)
                 if armor_fixture:
                     checkpoint("click", "championship_garage", x=572, y=357)
@@ -351,7 +355,11 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         raise RuntimeError(f"{name}: rear sound requests missing: {audio}")
                     if cluster_hit_fixture and len(re.findall(r"^\d+,409,409$", audio, re.MULTILINE)) != 2:
                         raise RuntimeError(f"{name}: cluster expiry/impact sounds missing: {audio}")
-                if weapon_fixture and not mine_fixture:
+                if nitro_fixture:
+                    events = re.findall(r"fun_qa_nitro tick=(\d+) ammo=(\d+) timer=(\d+)", session_output)
+                    if events != [("402", "1", "168")]:
+                        raise RuntimeError(f"{name}: unexpected nitro activations: {events}")
+                if weapon_fixture and not mine_fixture and not nitro_fixture:
                     if swarmer_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=6"
                     elif machinegun_fixture:
@@ -369,6 +377,16 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         raise RuntimeError(f"{name} track {track}: machine-gun repeat cadence failed")
                 selected_frame = (repair_frame if repair_fixture or ammo_pickup_fixture else
                                   keep_frame if fixture_active and name == "keep" else frames[1])
+                if nitro_fixture:
+                    # Prepared original tick 849: Nitro ID 1 and one charge.
+                    with Image.open(selected_frame) as image:
+                        rgb = image.convert("RGB").crop((120, 462, 144, 478)).tobytes()
+                    pixels = bytearray()
+                    for i in range(0, len(rgb), 3):
+                        value = ((rgb[i] >> 3) << 11) | ((rgb[i + 1] >> 2) << 5) | (rgb[i + 2] >> 3)
+                        pixels.extend(value.to_bytes(2, "little"))
+                    if hashlib.sha256(pixels).hexdigest() != "f06a6deae203bd7c5cb27e9c398c8794cf4e2338fa4ce5e886888d69506fdac1":
+                        raise RuntimeError(f"{name}: Nitro HUD differs from prepared original icon/count")
                 if rear_hud_fixture:
                     # Original prepared standard-mine run 20261206T080103Z-1258959:
                     # DAT 231 icon 0 and DAT 229 count 1 at (90,462), RGB565.
@@ -467,6 +485,8 @@ def main():
                         help="use a physical left-Alt press for the standard-mine fixture")
     parser.add_argument("--mine-fixture", action="store_true",
                         help="buy a standard mine and prepare a bounded owner return")
+    parser.add_argument("--nitro-fixture", action="store_true",
+                        help="buy Nitro and test activation and the active-boost guard")
     parser.add_argument("--rear-hud-fixture", action="store_true",
                         help="buy two standard mine charges, fire one and capture the rear HUD")
     parser.add_argument("--laser-fixture", action="store_true",
@@ -484,6 +504,8 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.nitro_fixture and (args.mode != "capture" or args.track_count != 1):
+        raise RuntimeError("--nitro-fixture requires --mode capture --track-count 1")
     if args.rear_hud_fixture:
         if args.mode != "capture" or args.track_count != 1:
             raise RuntimeError("--rear-hud-fixture requires --mode capture --track-count 1")
@@ -601,7 +623,7 @@ def main():
                                          args.armor_fixture, args.machinegun_fixture,
                                          args.ammo_pickup_fixture, args.plasma_fixture,
                                          args.missile_fixture, args.disruptor_fixture,
-                                         args.swarmer_fixture, args.quantum_fixture, args.homing_fixture, args.mine_fixture)),
+                                         args.swarmer_fixture, args.quantum_fixture, args.homing_fixture, args.mine_fixture, args.nitro_fixture)),
                      laser_physical=args.laser_physical,
                      armor_fixture=args.armor_fixture,
                      machinegun_fixture=args.machinegun_fixture,
@@ -615,7 +637,7 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture, nitro_fixture=args.nitro_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

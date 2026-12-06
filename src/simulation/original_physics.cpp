@@ -1475,6 +1475,18 @@ bool step_original_vehicle(
     double ctrl_throttle_eff = static_cast<double>(state.ctrl_throttle);
     double ctrl_steer_eff = static_cast<double>(state.ctrl_steer);
 
+    // FUN_00408590 0x408629..0x408688: the active driver power-up
+    // decrements first, then applies acceleration along the current heading.
+    if (state.booster_timer > 0) {
+        --state.booster_timer;
+        state.vel_x += static_cast<double>(state.booster_accel) * state.forward_x /
+                       static_cast<double>(kOriginalIntegrationDivisor);
+        state.vel_y += static_cast<double>(state.booster_accel) * state.forward_y /
+                       static_cast<double>(kOriginalIntegrationDivisor);
+    } else {
+        state.booster_accel = 0.0F;
+    }
+
     // 0x40868e..0x4086ed: the booster push. While `+0xa54 > 0` the planar velocity
     // gains `push_vec * (counter / 120)` and the counter decrements (the counter
     // value before the decrement is used).

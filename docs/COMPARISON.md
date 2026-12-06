@@ -917,3 +917,13 @@ One prepared original owner hit and a native portable fixture both produce
 10 damage, object removal and electronics mask 1/counter 360. A separate
 frontend fixture exercises purchase and a prepared return. Original protection,
 opponent hits, expiry-edge behavior and effects remain unverified.
+
+## Prepared Nitro comparison boundary
+
+One prepared world-41 original capture and the native timing regression agree
+on charge counts and timer samples for activations at ticks 504 and 702, with
+a rejected activation at tick 522 during the first boost. A separate native
+garage fixture matches the original count-one Nitro HUD rectangle at all 384
+RGB565 pixels. The compared original charges were injected; garage purchase,
+boost trajectory, other cars and tracks, EMP boundaries, sound and effects
+remain unverified. Jumpjets are not implemented. See [Nitro evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-nitro-activation-and-status-strip).
