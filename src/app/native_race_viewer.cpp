@@ -2182,7 +2182,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 17U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U};
+    constexpr std::array<std::size_t, 18U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U};
     std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
@@ -2233,7 +2233,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     id == audio::SoundId::oil || id == audio::SoundId::glue ||
                     id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup ||
                     id == audio::SoundId::pickup_spawn || id == audio::SoundId::shield_block ||
-                    id == audio::SoundId::mine_drop || id == audio::SoundId::mine_explode;
+                    id == audio::SoundId::mine_drop || id == audio::SoundId::mine_explode ||
+                    id == audio::SoundId::oil_drop;
                 parameters.gain = audio::original_race_voice_gain(
                     level.value_or(audio::original_queued_level(options.master_volume)),
                     options.master_volume, positional);
@@ -4136,7 +4137,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             const int x = px + dx, y = py + dy;
                             if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
                                 y < static_cast<int>(course.raster.height))
-                                composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] = 0xf800U;
+                                composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] =
+                                    mine.definition == 0 ? 0xf800U : 0x4208U;
                         }
                 }
                 // Full 640x480 presentation: the original renders the race
@@ -4845,10 +4847,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 const simulation::OriginalVehicleState& car) {
                 fun_rear_mines = world.mines();
                 if (update.mine_created)
-                    play_sound(audio::SoundId::mine_drop, fun_audio_tick, std::nullopt,
+                    play_sound(world.mines().back().definition == 0 ? audio::SoundId::mine_drop : audio::SoundId::oil_drop, fun_audio_tick, std::nullopt,
                                std::array{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
                 for (const auto& position : update.impact_positions)
                     play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, position);
+                for (const auto& position : update.oil_contact_positions)
+                    play_sound(audio::SoundId::oil, fun_audio_tick, std::nullopt, position);
             };
             original_callbacks.on_reset = [&] {
                 fun_projectile_shots.clear();
@@ -5256,8 +5260,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 if (frontend_record->fun_loadout) {
                     drive_options.fun_front_weapon_ids = fun_front_weapon_ids(*frontend_record->fun_loadout);
                     const auto back = frontend_record->fun_loadout->back;
-                    if (back.cell == 0U && back.level > 0U && back.level <= app::garage_maximum_level)
-                        drive_options.fun_rear_weapon_id = 0;
+                    if (back.cell <= 1U && back.level > 0U && back.level <= app::garage_maximum_level)
+                        drive_options.fun_rear_weapon_id = back.cell;
                 }
                 drive_options.fun_model_half_extent =
                     simulation::original_model_start_half_extent(vehicle.payload);

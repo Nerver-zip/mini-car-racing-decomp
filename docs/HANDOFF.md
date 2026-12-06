@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Rear oil now has a bounded native path: a prepared original owner contact held recovery at 180 without consuming the oil, and native unit plus garage/race tests cover this sequence and sounds 410/411. Natural/opponent contact and original oil presentation remain open. See [oil evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-oil-placement-and-prepared-owner-contact).
+
 - Prepared original rear-mine traces record two placements and a separate owner return that removes the mine, reduces health 60 to 30 and requests sound 409. The native Fun loop now samples the configured rear key on a six-tick grid and supports standard-mine ammunition, placement, prepared owner contact, attribution and sound requests. Synthetic-profile scripted and physical-key garage/race smokes pass; the red marker is temporary and natural/opponent contacts, shared-pool behavior, effects and other rear equipment remain open. See [rear-mine evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#standard-rear-mine-prepared-placement-and-bounded-portable-model).
 
 - The Fun status strip now shows installed front-weapon icons and remaining ammunition for all three slots. One original prepared Disruptor frame and one native frame match all 384 RGB565 pixels in the icon/count regions; a native Missile/Ammo Up fixture verifies the replenished count. Rear/special indicators and other original states remain open. See [weapon HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#front-weapon-status-strip).

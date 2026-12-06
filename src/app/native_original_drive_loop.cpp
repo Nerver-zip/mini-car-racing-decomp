@@ -834,7 +834,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " ammo=" << fun_equipment->rear_remaining
                                   << " mines=" << fun_rear_mines->mines().size()
                                   << " contacts=" << update.owner_contacts
-                                  << " health=" << state.current_health << std::endl;
+                                  << " health=" << state.current_health
+                                  << " recovery=" << state.recovery_timer << std::endl;
                     if (callbacks.on_fun_rear_mines)
                         callbacks.on_fun_rear_mines(*fun_rear_mines, update, state);
                 }

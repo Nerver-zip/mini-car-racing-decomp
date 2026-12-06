@@ -28,7 +28,7 @@ private:
     bool sampled_held_{};
 };
 
-// Bounded standard-mine placement and owner-separation path from FUN_0040aef0,
+// Bounded standard-mine/oil placement and owner-separation path from FUN_0040aef0,
 // FUN_0040f630, FUN_0040f900 and FUN_0040fcd0. Only the owner's contact is
 // represented; the shared object-pool eviction policy is left to the caller.
 class FunRearMineWorld {
@@ -39,6 +39,7 @@ public:
         float z{};
         std::int32_t lifetime{0x40000000};
         bool owner_separated{};
+        std::int32_t definition{};
     };
     struct Update {
         bool charge_consumed{};
@@ -47,6 +48,7 @@ public:
         std::size_t owner_hits{};
         std::size_t blocked_contacts{};
         std::vector<std::array<float, 2U>> impact_positions;
+        std::vector<std::array<float, 2U>> oil_contact_positions;
     };
 
     void reset() noexcept { mines_.clear(); }
@@ -59,21 +61,32 @@ public:
                 bool object_slot_available = true) {
         Update result{};
         if (pressed && owner.car_active && owner.contact_state != GroundContactState::airborne &&
-            rear_id == 0 && equipment.rear_remaining > 0U) {
+            (rear_id == 0 || rear_id == 1) && equipment.rear_remaining > 0U) {
             --equipment.rear_remaining;
             result.charge_consumed = true;
             if (object_slot_available && mines_.size() < 600U) {
                 mines_.push_back({static_cast<float>(owner.pos_x), static_cast<float>(owner.pos_y),
                                   static_cast<float>(owner.pos_z)});
+                mines_.back().definition = rear_id;
                 result.mine_created = true;
             }
         }
+        const auto recovery_before_objects = owner.recovery_timer;
         for (auto it = mines_.begin(); it != mines_.end();) {
             const bool contact = original_object_contact(owner, params, it->x, it->y, it->z,
-                                                         static_cast<double>(0.01F));
+                                                         it->definition == 0 ? static_cast<double>(0.01F) : 0.0);
             if (!contact) it->owner_separated = true;
             if (contact && it->owner_separated) {
                 ++result.owner_contacts;
+                if (it->definition == 1) {
+                    if (recovery_before_objects == 0)
+                        result.oil_contact_positions.push_back({it->x, it->y});
+                    owner.recovery_timer = 3 * static_cast<std::int32_t>(kOriginalIntegrationDivisor) / 2;
+                    --it->lifetime;
+                    if (it->lifetime < 0) it = mines_.erase(it);
+                    else ++it;
+                    continue;
+                }
                 if (apply_fun_projectile_damage(owner, equipment, 30)) {
                     ++result.owner_hits;
                     result.impact_positions.push_back({it->x, it->y});

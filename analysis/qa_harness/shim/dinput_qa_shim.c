@@ -2189,15 +2189,16 @@ static char __fastcall hook_loop_step(void* coord) {
         write_log_line("INFO FUN_PREPARE_HOMING prepared front-1 id=1 count=1 interval=-1");
     }
 
-    /* Research-only: separate the owner from the placed mine, then return it
-     * to the first active type-0 object without touching object state. */
+    /* Research-only: separate and return the owner to the selected rear
+     * object's position without touching the object state. */
     if (g_fun_prepare_rear_contact && g_fun_trace && g_in_race && coord &&
         (rd_u32(cptr, OFF_COORD_TICK) == 525U || rd_u32(cptr, OFF_COORD_TICK) == 540U)) {
         uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
         const uint8_t* objects = cptr + 0x3b70cU + 0x348U;
         for (uint32_t i = 0; i < 600U; ++i) {
             const uint8_t* obj = objects + i * 32U;
-            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == 0) {
+            if (rd_i32(obj, 0x10U) >= 0 && g_fun_rear_trace >= 1U &&
+                *(const int16_t*)(obj + 0x0cU) == (int16_t)(g_fun_rear_trace - 1U)) {
                 *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(obj, 0U) +
                     (rd_u32(cptr, OFF_COORD_TICK) == 525U ? 0.20 : 0.0);
                 *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(obj, 4U);

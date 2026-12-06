@@ -894,3 +894,11 @@ checks ammunition, health, removal and sound requests. Different vehicle and
 setup mean this is not a full trajectory comparison. Natural contacts,
 opponents, original presentation, shared object allocation and precise input
 sampling remain open; the native marker is recorded as D-18.
+
+## Rear oil comparison boundary
+
+A prepared original owner return and a portable native fixture both retain
+rear oil, leave health unchanged and set recovery to 180; original and native
+frontend tests request sounds 410 and 411 in their respective prepared runs.
+They do not compare the same complete driving trajectory, concurrent hazard
+interactions or original oil rendering. The native marker is D-18.

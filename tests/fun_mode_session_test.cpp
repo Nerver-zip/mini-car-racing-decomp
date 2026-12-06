@@ -85,6 +85,54 @@ int main() {
               "charge consumption precedes a failed object allocation");
     }
     {
+        // Prepared original oil run 20261206T083600Z-1306852.
+        FunRearMineWorld world;
+        OriginalVehicleState owner{};
+        owner.pos_x = 5.482646469201176;
+        owner.pos_y = -2.4392135366797447;
+        owner.current_health = 60;
+        owner.contact_state = GroundContactState::on_ground;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState equipment{};
+        equipment.rear_remaining = 2U;
+        const auto placed = world.step(owner, params, equipment, 1, true);
+        check(placed.mine_created && equipment.rear_remaining == 1U &&
+              world.mines().size() == 1U && world.mines()[0].definition == 1 &&
+              world.mines()[0].lifetime == 1073741823,
+              "prepared oil placement matches original count and lifetime");
+        for (int tick = 505; tick <= 524; ++tick)
+            (void)world.step(owner, params, equipment, 1, false);
+        owner.pos_x = static_cast<double>(world.mines()[0].x) + 0.2;
+        owner.pos_y = world.mines()[0].y;
+        (void)world.step(owner, params, equipment, 1, false);
+        for (int tick = 526; tick <= 539; ++tick)
+            (void)world.step(owner, params, equipment, 1, false);
+        owner.pos_x = world.mines()[0].x;
+        const auto contact = world.step(owner, params, equipment, 1, false);
+        check(contact.owner_contacts == 1U && contact.owner_hits == 0U &&
+              contact.oil_contact_positions.size() == 1U && owner.current_health == 60 &&
+              owner.recovery_timer == 180 && world.mines().size() == 1U &&
+              world.mines()[0].lifetime == 1073741787,
+              "prepared oil return matches recovery, health and persistent object");
+        owner.recovery_timer = 179;
+        const auto overlap = world.step(owner, params, equipment, 1, false);
+        check(owner.recovery_timer == 180 && overlap.oil_contact_positions.empty() &&
+              world.mines().size() == 1U, "oil refreshes recovery without repeating sound");
+        world.reset();
+        equipment.rear_remaining = 2U;
+        owner.recovery_timer = 0;
+        (void)world.step(owner, params, equipment, 1, true);
+        (void)world.step(owner, params, equipment, 1, true);
+        owner.pos_x += 0.2;
+        (void)world.step(owner, params, equipment, 1, false);
+        owner.pos_x = world.mines()[0].x;
+        const auto two = world.step(owner, params, equipment, 1, false);
+        check(two.oil_contact_positions.size() == 2U && owner.recovery_timer == 180,
+              "oil contacts share the previous recovery snapshot");
+    }
+    {
         // Prepared original self-contact run 20261206T080103Z-1258959.
         FunRearMineWorld mines;
         OriginalVehicleState owner{};
@@ -945,6 +993,9 @@ int main() {
     refill_fun_equipment(depleted);
     check(depleted.rear_remaining == 3U, "Ammo Up restores standard mine charges");
     equipped.back = {1U, 3U};
+    check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 3U,
+          "loadout maps oil charges");
+    equipped.back = {2U, 3U};
     check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 0U,
           "unreconstructed rear equipment does not receive speculative ammunition");
     mcr::app::VehicleLoadout swarmer_loadout{};

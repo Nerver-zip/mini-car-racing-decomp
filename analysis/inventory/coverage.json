@@ -656,10 +656,10 @@
    "verified": 16
   },
   "persistence": {
-   "functions": 40,
-   "game_logic": 39,
-   "implemented": 31,
-   "verified": 25
+   "functions": 41,
+   "game_logic": 40,
+   "implemented": 32,
+   "verified": 26
   },
   "physics": {
    "functions": 34,
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "8097cc5d3ff4de95c14d2431061d388ba3477270c4b8f7cf90e3129298b631cf",
-    "manual_review": "0a662f6c8a15bb20a2595475b41f87db510bef71d7d1940617968f9ff0fa742e"
+    "function_map": "97ed1d6e0955690f103a473175a3edf54ed8b5875f06b157d344e1d430a3ba69",
+    "manual_review": "95187e9849fc78bae0037aadef86afacdcbb5e0d9a4160711bcc75bf8c379720"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

@@ -41,7 +41,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -126,7 +126,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
             if armor_fixture:
                 for _ in range(4):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
-            if mine_fixture:
+            if mine_fixture and not oil_fixture:
                 for _ in range(2):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if disruptor_fixture:
@@ -153,6 +153,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             197 if missile_fixture else 43)
                 if mine_fixture:
                     checkpoint("click", "championship_garage", x=450, y=357)
+                if oil_fixture:
+                    weapon_x = 120
                 checkpoint("click", "championship_garage", x=weapon_x, y=395)
                 if armor_fixture:
                     checkpoint("click", "championship_garage", x=572, y=357)
@@ -291,16 +293,24 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             len(re.findall(r"^\d+,416,416$", audio, re.MULTILINE)) != 1):
                         raise RuntimeError(f"{name}: shield sound request mismatch: {audio}")
                 if mine_fixture:
-                    drop = re.search(r"fun_qa_rear tick=(\d+) ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
-                    hit = re.search(r"fun_qa_rear tick=440 ammo=0 mines=0 contacts=1 health=(\d+)", session_output)
-                    if not drop or (not mine_physical and
-                            (not hit or int(drop.group(2)) - int(hit.group(1)) != 30 or
-                             int(drop.group(1)) != 402)):
-                        raise RuntimeError(f"{name}: mine drop/contact failed: {session_output[-3000:]}")
+                    if oil_fixture:
+                        drop = re.search(r"fun_qa_rear tick=402 ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
+                        hit = re.search(r"fun_qa_rear tick=440 ammo=0 mines=1 contacts=1 health=(\d+) recovery=180", session_output)
+                        if not drop or not hit or drop.group(1) != hit.group(1):
+                            raise RuntimeError(f"{name}: oil drop/contact failed: {session_output[-3000:]}")
+                    else:
+                        drop = re.search(r"fun_qa_rear tick=(\d+) ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
+                        hit = re.search(r"fun_qa_rear tick=440 ammo=0 mines=0 contacts=1 health=(\d+)", session_output)
+                        if not drop or (not mine_physical and
+                                (not hit or int(drop.group(2)) - int(hit.group(1)) != 30 or
+                                 int(drop.group(1)) != 402)):
+                            raise RuntimeError(f"{name}: mine drop/contact failed: {session_output[-3000:]}")
                     audio = (directory / "pickup-audio.csv").read_text()
-                    if (not re.search(r"^\d+,408,408$", audio, re.MULTILINE) or
-                            (not mine_physical and not re.search(r"^\d+,409,409$", audio, re.MULTILINE))):
-                        raise RuntimeError(f"{name}: mine sound requests missing: {audio}")
+                    drop_id = 410 if oil_fixture else 408
+                    contact_id = 411 if oil_fixture else 409
+                    if (not re.search(rf"^\d+,{drop_id},{drop_id}$", audio, re.MULTILINE) or
+                            (not mine_physical and not re.search(rf"^\d+,{contact_id},{contact_id}$", audio, re.MULTILINE))):
+                        raise RuntimeError(f"{name}: rear sound requests missing: {audio}")
                 if weapon_fixture and not mine_fixture:
                     if swarmer_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=6"
@@ -392,6 +402,8 @@ def main():
                         help="buy Active armor and Laser on a compatible model")
     parser.add_argument("--laser-physical", action="store_true",
                         help="exercise bound left-Control in the isolated display")
+    parser.add_argument("--oil-fixture", action="store_true",
+                        help="buy oil and prepare a bounded owner return")
     parser.add_argument("--mine-physical", action="store_true",
                         help="use a physical left-Alt press for the standard-mine fixture")
     parser.add_argument("--mine-fixture", action="store_true",
@@ -411,6 +423,10 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.oil_fixture:
+        if args.mode != "capture" or args.track_count != 1:
+            raise RuntimeError("--oil-fixture requires --mode capture --track-count 1")
+        args.mine_fixture = True
     if args.mine_physical:
         if args.mode != "capture" or args.track_count != 1:
             raise RuntimeError("--mine-physical requires --mode capture --track-count 1")
@@ -520,7 +536,7 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

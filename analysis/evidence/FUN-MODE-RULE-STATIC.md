@@ -2083,3 +2083,46 @@ across session transitions remain unverified. An attempted REA/Ghidra query
 failed because its temporary workspace exceeded quota; no REA result is claimed
 for this query, and the x86 instructions and retained runtime trace are the
 evidence used.
+
+### Rear oil placement and prepared owner contact
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0040f060` (RVA `0xf060`) initializes definition 1 with interaction kind
+10, zero contact radius, one charge per level and sounds 410/411. The kind-10
+branch in `FUN_0040fcd0` (RVA `0xfcd0`, `0x40fd60..0x40fd9c`) assigns
+`3 * tick_rate / 2` to vehicle `+0x878`, checks previous recovery `+0x87c`,
+and requests the contact sound only when that previous value is zero; it does
+not consume the object. `0x409548..0x409562` publishes the prior value before
+the object pass.
+
+In isolated original run `20261206T083600Z-1306852`, the shim prepared rear ID
+1 and two charges at tick 499. One scripted press placed slot 19 at tick 504,
+reduced charges to one and requested sound 410. The shim moved the owner 0.20
+units away at tick 525 and returned it at 540. The object's owner separation
+byte changed 0 to 1 at 525. At 540 health stayed 60, recovery changed 0 to 180,
+and sound 411 was requested; the object persisted, lifetime 1073741787.
+Recovery stayed 180 through sampled tick 550 while contact continued, with no
+additional 411 request. This is prepared, not natural driving. The isolated
+runner exited 0, and the profile was restored. Compact captures under
+`analysis/raw/qa-harness/mcr12-rear-oil-driven/qa-io/` have SHA-256:
+`fun_rear_objects.bin` `e452879b791502487e2035d8d261fb9045afcdabb0d194b1af6711945ef122cd`,
+`telemetry.bin` `cc45dd317e310c026410769bec614124d8729b5c2c584bec1478f1edade22078`,
+and `audio_events.txt` `dca1a3603decf437025669bd1fcf1722cca03645a067a492849fe9f9a8d81477`.
+
+The native rear-object world and loadout now support ID 1: oil consumes a
+charge, survives contact, refreshes recovery to 180 and requests 411 on first
+contact, while 410 is requested on placement. An isolated native fixture buys
+oil, prepares an owner return, and checks persistent object, recovery, health
+and the sound requests. Unit tests also cover two simultaneous oil contacts
+using the same previous-recovery snapshot. Reproduce the frontend fixture with
+canonical local assets:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --oil-fixture
+```
+
+Natural contact, other participants, full skid/control trajectories, shared
+allocation and interactions with environmental hazards remain unverified. The
+viewer uses a temporary gray marker, not the original oil sprite. The
+three remaining rear items are not implemented.
