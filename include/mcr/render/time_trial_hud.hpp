@@ -2,6 +2,7 @@
 
 #include "mcr/formats/asphalt_duell_hud_sprite.hpp"
 #include "mcr/formats/asphalt_duell_minimap.hpp"
+#include "mcr/formats/asphalt_duell_texture_bank.hpp"
 
 #include <algorithm>
 #include <array>
@@ -250,6 +251,35 @@ inline void hud_draw_status_health(std::vector<std::uint16_t>& pixels,
             pixels[(462U + y) * width + 161U + x] =
                 frame.pixels[y * frame.width + x];
         }
+    }
+}
+
+// FUN_0043dc50 on the single-player 640x480 status strip. The original
+// uses DAT 230 by weapon ID and DAT 229 by displayed count, with machine-gun
+// rounds shown in groups of ten and the frame selector wrapping by bank size.
+inline void hud_draw_fun_front_equipment(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
+    const std::array<std::int32_t, 3U>& ids,
+    const std::array<std::uint32_t, 3U>& remaining) {
+    if (pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
+    for (std::size_t slot = 0; slot < ids.size(); ++slot) {
+        if (ids[slot] < 0) continue;
+        const auto& icon = icons.frames[static_cast<std::size_t>(ids[slot]) % icons.frames.size()];
+        const std::uint32_t count = ids[slot] == 0
+            ? remaining[slot] / 10U + (remaining[slot] % 10U != 0U ? 1U : 0U)
+            : remaining[slot];
+        const auto& amount = amounts[count % amounts.size()];
+        const auto copy = [&](std::span<const std::uint16_t> source,
+                              std::size_t source_width, std::size_t source_height,
+                              std::size_t x_origin) {
+            if (source.size() != source_width * source_height) return;
+            for (std::size_t y = 0; y < source_height && 462U + y < height; ++y)
+                for (std::size_t x = 0; x < source_width && x_origin + x < width; ++x)
+                    pixels[(462U + y) * width + x_origin + x] = source[y * source_width + x];
+        };
+        copy(icon.pixels, icon.width, icon.height, 2U + slot * 26U);
+        copy(amount.pixels, amount.width, amount.height, 18U + slot * 26U);
     }
 }
 

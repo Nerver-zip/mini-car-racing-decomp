@@ -835,6 +835,7 @@ The static dispatch and resource mapping are documented in
   and the integrated projectile path now matches original Z through tick 569.
   Exact contact state, the selected face/edge,
   natural and opponent impacts remain open; a separate prepared self-impact matches health, source, removal and Y velocity on canonical geometry; other impulse components remain open.
+- **MATCH, bounded front-weapon HUD:** one prepared original ID-8 empty-ammo frame and a native frame match all 384 RGB565 pixels in the first icon/count regions. Native unit checks cover three slots and machine-gun grouping; rear/special indicators and other original states remain unverified.
 - **PREPARED comparisons, combat and finish:** original and native tests cover
   selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
   prepared original duel exercised credited destruction; a bounded native

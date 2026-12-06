@@ -3837,6 +3837,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },
@@ -4014,6 +4015,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
     ]
    },
@@ -10695,13 +10697,13 @@
      "address": "0x0043dc50",
      "evidence_codes": [],
      "evidence_docs": [],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`STATIC_VERIFIED`; agrees with sampled original frames",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one original/native empty Disruptor icon/count region; health matches sampled frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Only the health bar is reconstructed here; sprite colours between sampled levels are interpolated. 2026-11-30: strip DAT 227 and health frames DAT 228 are decoded and drawn; the fitted gradient and colours were removed.",
+     "limitations": "Three front slots and ID-0 groups-of-ten are implemented; only one original icon/count state is directly compared. Rear/special indicators, update timing and other resolutions remain open.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Race status strip; draws the health sprite frame `trunc((max(health,0)-1)*11/max)` (`0x43e0d4..0x43e129`).",
+     "responsibility": "Race status strip: equipment icons/counts and health sprite frame `trunc((max(health,0)-1)*11/max)`.",
      "row_index": 56,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }

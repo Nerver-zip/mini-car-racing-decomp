@@ -104,6 +104,28 @@ int main() {
     CHECK(images && images->size() == 1U &&
           images->front().pixels == (std::vector<std::uint16_t>{0x1234, 0x1234}));
 
+    // Pinned Fun strip: three 16px icons and three 8px count frames.
+    mcr::formats::TextureBank weapon_icons;
+    for (std::uint16_t i = 0; i < 9U; ++i)
+        weapon_icons.frames.push_back({0U, 1U, 1U, {static_cast<std::uint16_t>(100U + i)}});
+    std::vector<mcr::formats::HudImage> ammo_frames;
+    for (std::uint16_t i = 0; i < 6U; ++i)
+        ammo_frames.push_back({1U, 1U, {static_cast<std::uint16_t>(200U + i)}});
+    std::vector<std::uint16_t> equipment_frame(640U * 480U, 7U);
+    hud_draw_fun_front_equipment(equipment_frame, 640U, 480U, weapon_icons, ammo_frames,
+                                 {8, 0, -1}, {0U, 11U, 4U});
+    CHECK(equipment_frame[462U * 640U + 2U] == 108U);
+    CHECK(equipment_frame[462U * 640U + 18U] == 200U);
+    CHECK(equipment_frame[462U * 640U + 28U] == 100U);
+    CHECK(equipment_frame[462U * 640U + 44U] == 202U);
+    CHECK(equipment_frame[462U * 640U + 54U] == 7U);
+    hud_draw_fun_front_equipment(equipment_frame, 640U, 480U, weapon_icons, ammo_frames,
+                                 {0, -1, -1}, {10U, 0U, 0U});
+    CHECK(equipment_frame[462U * 640U + 18U] == 201U);
+    hud_draw_fun_front_equipment(equipment_frame, 640U, 480U, weapon_icons, ammo_frames,
+                                 {0, -1, -1}, {0U, 0U, 0U});
+    CHECK(equipment_frame[462U * 640U + 18U] == 200U);
+
     // Timer layout: 6 digits of 13 px and 2 colons of 8 px, starting at x = 500.
     std::vector<std::uint16_t> timer(640U * 80U, 0U);
     std::array<std::optional<mcr::formats::HudSprite>, 10U> digits;

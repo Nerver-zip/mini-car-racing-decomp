@@ -2505,6 +2505,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // Presentation snapshot; gameplay is owned by the portable session.
         std::string fun_hud_text = "FUN PRACTICE";
         int fun_hud_score = 0;
+        std::array<std::int32_t, 3U> fun_hud_weapon_ids{-1, -1, -1};
+        std::array<std::uint32_t, 3U> fun_hud_ammo{};
+        if (frontend_record && frontend_record->fun_loadout)
+            fun_hud_weapon_ids = fun_front_weapon_ids(*frontend_record->fun_loadout);
         std::uint64_t fun_audio_tick = 0U;
         std::optional<int> fun_hud_remaining_centis;
         std::optional<formats::HudSprite> fun_pts_label;
@@ -2597,6 +2601,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::optional<formats::HudSprite> hud_colon;      // resource 223
         std::optional<formats::HudImage> hud_status_strip; // resource 227
         std::vector<formats::HudImage> hud_health_frames;  // resource 228
+        std::vector<formats::HudImage> fun_hud_ammo_frames; // resource 229
+        std::optional<formats::TextureBank> fun_hud_weapon_icons; // resource 230
         // Hidden-vehicle scene marker state, prepared with the current race
         // projection and completed after the body raster pass.
         bool hud_arrow_position_valid{};
@@ -2973,6 +2979,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         hud_health_frames = formats::decode_hud_image_set(
                             read_resource(dat_file, index, 228U, 4096U, "HUD health"))
                             .value_or(std::vector<formats::HudImage>{});
+                        fun_hud_ammo_frames = formats::decode_hud_image_set(
+                            read_resource(dat_file, index, 229U, 4096U, "Fun ammunition"))
+                            .value_or(std::vector<formats::HudImage>{});
+                        fun_hud_weapon_icons = formats::decode_texture_bank(
+                            read_resource(dat_file, index, 230U, 8192U, "Fun weapon icons"));
                         hud_bt_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 242U, 4096U, "HUD label"));
                         fun_pts_label = formats::decode_hud_sprite(
@@ -4243,6 +4254,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                                        *hud_big_digits[1], *fun_first_suffix);
                     if (hud_status_strip)
                         render::hud_draw_status_strip(full_frame_pixels, 640U, 480U, *hud_status_strip);
+                    if (fun_hud_weapon_icons)
+                        render::hud_draw_fun_front_equipment(full_frame_pixels, 640U, 480U,
+                            *fun_hud_weapon_icons, fun_hud_ammo_frames, fun_hud_weapon_ids, fun_hud_ammo);
                     render::hud_draw_status_health(full_frame_pixels, 640U, 480U, hud_health_frames,
                         static_cast<int>(active_state.current_health), static_cast<int>(orig_params.max_health));
                     if (fun_pts_label)
@@ -4785,10 +4799,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_flag_placement_failed = world.placement_failed();
             };
             original_callbacks.on_fun_refill = [&](const simulation::FunRefillWorld& world,
-                                                   const simulation::FunRefillState&,
+                                                   const simulation::FunRefillState& equipment,
                                                    std::size_t collected,
                                                    std::span<const simulation::FunRefillPlacement> spawned) {
                 fun_refill_items = world.objects();
+                for (std::size_t i = 0; i < fun_hud_ammo.size(); ++i)
+                    fun_hud_ammo[i] = equipment.front[i].remaining;
                 if (collected) {
                     const auto armor = world.armor_collected();
                     for (std::size_t i = 0; i < armor; ++i)

@@ -12255,8 +12255,7 @@
    "qualified_name": "FUN_0043dc50",
    "region": "game_code",
    "subsystem_tags": [
-    "hud",
-    "rendering"
+    "hud"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -28009,7 +28008,7 @@
   "persistence": 40,
   "physics": 34,
   "race_lifecycle": 18,
-  "rendering": 102,
+  "rendering": 101,
   "resources": 50,
   "startup": 50,
   "timing": 6,

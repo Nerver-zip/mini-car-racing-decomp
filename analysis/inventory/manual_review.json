@@ -1121,6 +1121,14 @@
    "evidence": [
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ]
+  },
+  "fn_0043dc50": {
+   "fidelity": "verified_bounded",
+   "scope": "Original and native frames match the first ID-8 weapon icon and empty-ammo regions in one prepared single-player sample. Native implements three front slots and the x86 machine-gun count grouping; rear/special indicators, timing, other states and resolutions remain unverified.",
+   "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ]
   }
  },
  "understanding_overrides": {

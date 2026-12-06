@@ -86,6 +86,55 @@ instruction order; that boundary has no original runtime capture. Natural
 fatal collisions, other vehicles and modes, detailed geometry and ordering
 between other contact types remain unverified.
 
+## Front-weapon status strip
+
+For canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0043dc50` (RVA `0x3dc50`) reads the front-weapon IDs at vehicle
+`+0x910/+0x928/+0x940` and remaining counts at `+0x91c/+0x934/+0x94c`.
+At VA `0x43dc82..0x43dcb2` and corresponding slot-2/3 branches, weapon ID 0
+uses signed division by ten and increments the quotient when a remainder is
+nonzero; other installed weapon IDs use the remaining count directly. The
+uninstalled ID -1 suppresses that slot. The drawing calls at
+`0x43deb7..0x43dfe8` use DAT 230's weapon-ID frames and DAT 229's count
+frames. On the 640x480 single-player strip, the three 16x16 icon origins are
+`(2,462)`, `(28,462)`, `(54,462)` and the corresponding 8x16 amount origins
+are `(18,462)`, `(44,462)`, `(70,462)`. `FUN_0043fda0` (RVA `0x3fda0`)
+clamps negative frame indexes to zero and wraps by the bank frame count.
+DAT 230 has nine RGB565 icon frames; DAT 229 has six count frames. REA/Ghidra
+12.2 dossier `ev_00670d75dcab48bc0fb0b5e7f72a3d3d378be433e043e25a3f62c019de8bdaa0`
+corroborates these branches; x86 instructions are authoritative.
+
+Original isolated run `20261206T033759Z-1013846` prepared front ID 8 and
+fired its only round. Its post-HUD frame at tick 649 displays that icon and
+zero count. The original frame SHA-256 is
+`36f1c8664d00e849a3ea5bd6f368fdba1994254af6c220f08984f11a15b890af`.
+A separate native synthetic-profile frontend smoke bought and fired ID 8; its
+frame at tick 480 has exactly the same RGB565 values as the original in the
+16x16 icon region (256/256 pixels) and 8x16 count region (128/128). The two
+cropped RGB565 byte streams have SHA-256
+`f671be30bb5015f77fb8f666cc320a2bd6d5d813da3f552acd87310256d3da6b` and
+`60931c4a21482f0a23decf8cdf56e5540d6abd3c807cc8696f2db5790b6110f0`.
+The native full frame SHA-256 is
+`10619cb42c5e7bdc6ca2333b45a5b6074e6adbb14f6a442fbf2d13f4f28de90a`.
+This compares those two regions and loadout state only, not the full frame or
+an original garage purchase.
+
+Native frontend now displays all three front slots using the decoded resources
+and current equipment state. A separate Missile fire/Ammo Up smoke confirms
+the count reaches one after prepared collection; its captured count region
+matches all 128 RGB565 pixels of DAT 229 frame 1. The smoke commands are:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --disruptor-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr12-front-hud-native
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --ammo-pickup-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr12-front-hud-refill
+```
+
+Static/unit coverage includes the machine-gun groups-of-ten calculation and
+slots 2/3, but their original displayed frames have not been captured.
+Rear weapons, special/extra indicators, blink/update timing, other resolutions,
+and natural pickup-to-HUD flows remain open.
+
 ## Protection-block sound
 
 For the canonical executable hash above, `FUN_0040ef00` (RVA `0xef00`)

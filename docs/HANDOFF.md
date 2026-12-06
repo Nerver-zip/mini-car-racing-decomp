@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- The Fun status strip now shows installed front-weapon icons and remaining ammunition for all three slots. One original prepared Disruptor frame and one native frame match all 384 RGB565 pixels in the icon/count regions; a native Missile/Ammo Up fixture verifies the replenished count. Rear/special indicators and other original states remain open. See [weapon HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#front-weapon-status-strip).
+
 - Protection blocks now request positional sound 416. A prepared original Disruptor self-hit logs one request at the block position; a native prepared Laser smoke verifies the request. Natural hits, environmental audio and audible mixing remain unverified. See [protection audio evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#protection-block-sound).
 
 - A prepared original Missile self-impact changes health 60 to 20, attributes source 0 and removes the shot; a native fixture matches those fields. A prepared canonical-world replay matches pre-impact projectile XYZ and post-impact Y velocity within `1e-5`; other velocity components and natural impacts remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md#prepared-original-self-impact).
