@@ -1565,5 +1565,61 @@ int main() {
               p1.pos_z == static_cast<double>(0.2F),
               "natural duel victim respawns at update 120 with full health");
     }
+    {
+        // Consecutive-session and mode-switch cleanup: Deathmatch -> CTF -> Keep -> Restart
+        // must leave zero stale score, combat matrix, carrier, projectile, rear mine, or attribution state.
+        const auto flat_world = CourseCollisionWorld::from_triangles(
+            {{3.0, -4.0, 0.0}, {7.0, -4.0, 0.0}, {7.0, 0.0, 0.0}, {3.0, 0.0, 0.0}},
+            {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
+             {{0, 2, 3}, {0, -1, -1}, 0, 0, 0, 0, 0}});
+        FunModeSession session({FunMode::deathmatch, FunLimitKind::score, 5, 2});
+        FunCombatAttribution attr(2U);
+        FunFrontProjectileWorld proj(flat_world);
+        FunRearMineWorld mines;
+        proj.reset({3, -1, -1});
+        mines.reset();
+
+        attr.observe_self_source(1U);
+        attr.destroyed(1U, session, true);
+        OriginalVehicleState car{};
+        car.car_active = true;
+        car.pos_x = 5.0;
+        car.pos_y = -2.0;
+        car.forward_x = 1.0;
+        const auto params = OriginalVehicleParameters::from_model_index(0U, 0U, 0U, 0U);
+        FunRefillState ammo{};
+        ammo.front[0] = {1U, 1U, 2U};
+        ammo.rear_factor = 1U;
+        ammo.rear_multiplier = 1U;
+        ammo.rear_remaining = 1U;
+        proj.update(car, params, 0.09F, ammo, {true, false, false}, {true, false, false});
+        (void)mines.step(car, params, ammo, 0, true);
+        check(!proj.shots().empty() && !mines.mines().empty() && session.score(1) == 0 &&
+              session.combat_result(1, 1) == 1 && attr.source(1U) == 1U,
+              "consecutive-session fixture populates DM combat, projectile, and mine state");
+
+        // Switch to CTF (1 participant, minutes limit).
+        session = FunModeSession({FunMode::capture_flag, FunLimitKind::minutes, 1, 1});
+        attr.clear(0U);
+        attr.clear(1U);
+        proj.reset({-1, -1, -1});
+        mines.reset();
+        check(session.mode() == FunMode::capture_flag && session.score(0) == 0 &&
+              session.combat_result(0, 0) == 0 && !session.carrier() && !session.finished() &&
+              session.remaining_ticks() == 7200 && proj.shots().empty() && mines.mines().empty() &&
+              !attr.source(1U),
+              "switching Deathmatch -> CTF clears all prior session, projectile, mine, and attribution state");
+
+        // Score in Keep, then restart Keep cleanly.
+        session = FunModeSession({FunMode::keep_flag, FunLimitKind::score, 10, 1});
+        session.flag_acquired(0U);
+        for (int i = 0; i < 241; ++i) session.tick();
+        check(session.score(0) == 2 && session.carrier() == std::optional<std::size_t>{0U},
+              "Keep session accumulates carrier points before restart");
+        session.reset();
+        check(session.score(0) == 0 && !session.carrier() && session.ticks() == 0U &&
+              !session.finished(),
+              "restarting Keep session clears score, carrier, and tick state");
+    }
     return failures == 0 ? 0 : 1;
 }

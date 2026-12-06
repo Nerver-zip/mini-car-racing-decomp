@@ -71,3 +71,20 @@ Native follow-up: `xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.p
 score at cancellation and both result-panel transitions. The fixture also
 prepares contact; it does not independently compare every rendered value with
 the original capture.
+
+
+## Capture the Flag pause and cancellation
+
+Isolated world-41 CTF run `20261206T212313Z-2091750` (canonical executable
+`75df2508...`, zero state injection, profile restored to `f3e2723dd2...`)
+entered active play, pressed Escape (`pause.png`, SHA-256
+`c2fe89dea2dc83c63afef48e341a1a1434da241928c0fd43ebbed2de047fac1d`, showing the
+two-button **Pause** dialog with **Cancel race** and **Ok**), clicked **Cancel
+race** -> **Race results** (`results.png`, SHA-256
+`fc9087369bd5f4be67a75ea0fffe4f44848854e0f493be1adce4ed9ab055b2ec`, `1. race`,
+`Player`, `0`), clicked **Ok** -> **Overall Rating** (`rating.png`, SHA-256
+`a22a913812e97430fed9b5f17468d576421d9158855b764c606e26128b1e0b7a`), and clicked
+**Ok** -> **Fun tracks** selector (`selector.png`, SHA-256
+`caf2bd9057a1b89d572d8ee7d121588b140570708c119abc30a8c12acc64327f`), then
+re-launched Match 2 cleanly. Countdown Esc, carrier-destruction Esc, and
+multiplayer cancellation remain unverified.

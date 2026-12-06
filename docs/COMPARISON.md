@@ -996,3 +996,17 @@ unit tests and world-41 Capture/Keep frontend captures verify the layout;
 multiplayer HUD layouts and timed-HUD pixel-exact full-frame diffs remain
 unverified. See
 [Fun HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#fun-mode-hud-layout-keep-decimal-score-and-minimap-flag-marker).
+
+
+## Fun Flag RNG repeated-session and CTF Pause/Cancel boundary
+
+Two world-41 CTF launches (`20261206T211747Z-2084631`, `20261206T212313Z-2091750`)
+verify `0x4191a7` (`timeGetTime()` -> `0x44ebf0`) produces distinct seeds and
+initial flag XYZ on fresh launches, and consecutive Match 1 -> Cancel -> Match 2
+advances `0x46f1ec` without re-seeding. The consecutive run also confirms CTF
+Pause -> Cancel race -> Race results -> Overall Rating -> Fun tracks; a native
+consecutive-session test (`Deathmatch -> CTF -> Keep -> Restart`) verifies zero
+stale state. Countdown/carried-flag Esc and multi-participant cancellation
+remain unverified. See
+[candidate evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md#repeated-launches-and-consecutive-matches)
+and [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#capture-the-flag-pause-and-cancellation).

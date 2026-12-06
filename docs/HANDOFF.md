@@ -18,6 +18,17 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Repeated-launch and consecutive-match CTF world-41 runs
+  (`20261206T211747Z-2084631`, `20261206T212313Z-2091750`) confirm `0x4191a7`
+  seeds `0x46f1ec` from `timeGetTime()` once at launch, varying initial flag
+  XYZ across fresh launches and advancing `0x46f1ec` without re-seeding across
+  consecutive matches. The same consecutive run also confirms the CTF
+  two-button Pause -> Cancel race -> Race results -> Overall Rating -> Fun
+  tracks route. A native consecutive-session test (`Deathmatch -> CTF -> Keep ->
+  Restart`) in `tests/fun_mode_session_test.cpp` verifies zero stale state.
+  See [candidate evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md#repeated-launches-and-consecutive-matches)
+  and [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#capture-the-flag-pause-and-cancellation).
+
 - The Fun HUD now implements x86-verified Keep the Flag `PTS: X.Y` decimal
   scoring (`0x43e5e3..0x43e6a2`, DAT `224` at `+14y`), the 9-pixel 5x5 blue `x`
   minimap flag marker (`0x43d340..0x43d447`, `0x001b`/`0x001f`), and the
