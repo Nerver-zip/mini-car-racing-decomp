@@ -41,7 +41,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -58,7 +58,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 "MCR_QA_RACE_CAPTURE_DIR": str(directory),
                 "MCR_QA_RACE_CAPTURE_TICKS": ("1:380,1:480,1:540,1:720" if repair_fixture or ammo_pickup_fixture
                                                else "1:380,1:480,1:720")})
-    if laser_physical:
+    if laser_physical or mine_physical:
         env["MCR_QA_INPUT_PACED"] = "1"
         env["MCR_QA_WEAPON_PHYSICAL"] = "1"
     if fixture_active:
@@ -170,6 +170,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 scenario.wait_race_frame(frames[0], process, timeout=timeout)
                 if laser_physical:
                     smoke.key("Control_L", 320, 240, env)
+                if mine_physical:
+                    smoke.send_input(smoke.KEY_HELPER, "Alt_L", "320", "240", "--hold-ms", "300", environment=env)
                 scenario.wait_race_frame(frames[1], process, timeout=timeout)
                 if fixture_active and name == "keep":
                     scenario.wait_race_frame(keep_frame, process, timeout=timeout)
@@ -289,12 +291,15 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             len(re.findall(r"^\d+,416,416$", audio, re.MULTILINE)) != 1):
                         raise RuntimeError(f"{name}: shield sound request mismatch: {audio}")
                 if mine_fixture:
-                    drop = re.search(r"fun_qa_rear tick=400 ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
+                    drop = re.search(r"fun_qa_rear tick=(\d+) ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
                     hit = re.search(r"fun_qa_rear tick=440 ammo=0 mines=0 contacts=1 health=(\d+)", session_output)
-                    if not drop or not hit or int(drop.group(1)) - int(hit.group(1)) != 30:
+                    if not drop or (not mine_physical and
+                            (not hit or int(drop.group(2)) - int(hit.group(1)) != 30 or
+                             int(drop.group(1)) != 402)):
                         raise RuntimeError(f"{name}: mine drop/contact failed: {session_output[-3000:]}")
                     audio = (directory / "pickup-audio.csv").read_text()
-                    if not re.search(r"^\d+,408,408$", audio, re.MULTILINE) or not re.search(r"^\d+,409,409$", audio, re.MULTILINE):
+                    if (not re.search(r"^\d+,408,408$", audio, re.MULTILINE) or
+                            (not mine_physical and not re.search(r"^\d+,409,409$", audio, re.MULTILINE))):
                         raise RuntimeError(f"{name}: mine sound requests missing: {audio}")
                 if weapon_fixture and not mine_fixture:
                     if swarmer_fixture:
@@ -387,6 +392,8 @@ def main():
                         help="buy Active armor and Laser on a compatible model")
     parser.add_argument("--laser-physical", action="store_true",
                         help="exercise bound left-Control in the isolated display")
+    parser.add_argument("--mine-physical", action="store_true",
+                        help="use a physical left-Alt press for the standard-mine fixture")
     parser.add_argument("--mine-fixture", action="store_true",
                         help="buy a standard mine and prepare a bounded owner return")
     parser.add_argument("--laser-fixture", action="store_true",
@@ -404,6 +411,10 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.mine_physical:
+        if args.mode != "capture" or args.track_count != 1:
+            raise RuntimeError("--mine-physical requires --mode capture --track-count 1")
+        args.mine_fixture = True
     if args.fatal_flag_fixture:
         if args.mode != "keep" or args.track_count != 1:
             raise RuntimeError("--fatal-flag-fixture requires --mode keep --track-count 1")
@@ -509,7 +520,7 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

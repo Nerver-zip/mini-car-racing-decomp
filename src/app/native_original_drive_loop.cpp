@@ -255,8 +255,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::optional<simulation::FunRearMineWorld> fun_rear_mines;
     if (fun_session && options.fun_equipment) fun_rear_mines.emplace();
     bool fun_rear_held = false;
-    bool fun_rear_pressed = false;
-    bool qa_previous_rear = false;
+    simulation::FunRearActionSampler fun_rear_sampler;
     const auto reset_fun_refill = [&] {
         if (!fun_refill || !options.fun_equipment) return;
         // The original seeds from GetTickCount and advances once. A QA-only
@@ -417,7 +416,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         fun_fire_held.fill(false);
         fun_fire_pressed.fill(false);
         qa_previous_fire.fill(false);
-        fun_rear_held = fun_rear_pressed = qa_previous_rear = false;
+        fun_rear_held = false;
+        fun_rear_sampler.reset();
         if (fun_rear_mines) fun_rear_mines->reset();
         if (fun_projectiles) fun_projectiles->reset(options.fun_front_weapon_ids);
         applied_input = {};
@@ -500,12 +500,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 keys.fill(false);
                 fun_fire_held.fill(false);
                 fun_fire_pressed.fill(false);
-                fun_rear_held = fun_rear_pressed = false;
+                fun_rear_held = false;
                 break;
             case SDL_EVENT_KEY_DOWN:
                 if (fun_rear_mines && !event.key.repeat && options.fun_rear_scancode != 0U &&
                     options.fun_rear_scancode == static_cast<std::uint16_t>(event.key.scancode)) {
-                    if (!fun_rear_held) fun_rear_pressed = true;
                     fun_rear_held = true;
                 }
                 if (fun_projectiles && !event.key.repeat) {
@@ -527,7 +526,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             keys.fill(false);
                             fun_fire_held.fill(false);
                             fun_fire_pressed.fill(false);
-                            fun_rear_held = fun_rear_pressed = false;
+                            fun_rear_held = false;
                             applied_input = {};
                             clock.reset();
                             previous_frame = std::chrono::steady_clock::now();
@@ -819,15 +818,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         state.pos_y = mine.y;
                         state.pos_z = mine.z;
                     }
-                    bool pressed = fun_rear_pressed;
+                    bool held = fun_rear_held;
                     if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
                         const unsigned mask = qa_input_races != 0U && qa_race > qa_input_races
                             ? 0U : scripted_mask(qa_script, qa_script_tick - 1U);
-                        const bool held = (mask & 0x200U) != 0U;
-                        pressed = held && !qa_previous_rear;
-                        qa_previous_rear = held;
+                        held = (mask & 0x200U) != 0U;
                     }
-                    if (fun_session->finished()) pressed = false;
+                    if (fun_session->finished()) held = false;
+                    const bool pressed = fun_rear_sampler.step(fun_session->ticks(), held);
                     const auto update = fun_rear_mines->step(state, context.parameters,
                         *fun_equipment, options.fun_rear_weapon_id, pressed);
                     if (update.owner_hits) fun_combat->observe_self_source(0U);
@@ -837,7 +835,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " mines=" << fun_rear_mines->mines().size()
                                   << " contacts=" << update.owner_contacts
                                   << " health=" << state.current_health << std::endl;
-                    fun_rear_pressed = false;
                     if (callbacks.on_fun_rear_mines)
                         callbacks.on_fun_rear_mines(*fun_rear_mines, update, state);
                 }

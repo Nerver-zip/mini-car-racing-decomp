@@ -669,7 +669,7 @@
  "fidelity_overrides": {
   "fn_0040aef0": {
    "fidelity": "verified_bounded",
-   "scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; the native Fun loop now uses the model; one prepared owner return confirms damage and removal, while natural/opponent contacts remain unverified.",
+   "scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; the native Fun loop now uses the model; one prepared owner return confirms damage and removal, while natural/opponent contacts remain unverified. Prepared original rear input transitions at ticks 504 and 522 match the native six-tick action-sampler fixture; full physical-event timing is not compared.",
    "evidence": [
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
@@ -1135,7 +1135,7 @@
  "understanding_overrides": {
   "fn_0040aef0": {
    "binary_understanding": "analyzed",
-   "rationale": "The firing-record scalar and bounded rear-action placement are traced from the pinned instructions; other action-record behavior remains outside this reconstruction."
+   "rationale": "The firing-record scalar and bounded rear-action placement are traced from the pinned instructions; other action-record behavior remains outside this reconstruction. Rising-edge computation and previous-button publication are documented from the pinned instructions and two prepared rear-input samples."
   },
   "fn_00411390": {
    "binary_understanding": "analyzed",

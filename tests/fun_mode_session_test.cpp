@@ -22,6 +22,21 @@ int main() {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
     {
+        FunRearActionSampler sampler;
+        std::vector<std::uint64_t> fired;
+        for (std::uint64_t tick = 498; tick <= 540; ++tick) {
+            const bool held = (tick >= 500 && tick < 510) || (tick >= 520 && tick < 530);
+            if (sampler.step(tick, held)) fired.push_back(tick);
+        }
+        check(fired == std::vector<std::uint64_t>{504, 522},
+              "rear action samples original prepared input edges at 504 and 522");
+        sampler.reset();
+        bool fired_between_samples = false;
+        for (std::uint64_t tick = 0; tick < 12; ++tick)
+            fired_between_samples |= sampler.step(tick, tick >= 1 && tick < 6);
+        check(!fired_between_samples, "rear press released between polls is not sampled");
+    }
+    {
         // Original prepared rear ID-0 run 20261206T073234Z-1217302.
         FunRearMineWorld mines;
         OriginalVehicleState owner{};

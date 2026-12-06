@@ -13,6 +13,21 @@
 
 namespace mcr::simulation {
 
+// FUN_00447f50 samples buttons on the six-tick grid. FUN_0040aef0
+// detects current & ~previous and copies the current buttons on exit.
+class FunRearActionSampler {
+public:
+    void reset() noexcept { sampled_held_ = false; }
+    [[nodiscard]] bool step(std::uint64_t tick, bool held) noexcept {
+        if (tick % 6U != 0U) return false;
+        const bool pressed = held && !sampled_held_;
+        sampled_held_ = held;
+        return pressed;
+    }
+private:
+    bool sampled_held_{};
+};
+
 // Bounded standard-mine placement and owner-separation path from FUN_0040aef0,
 // FUN_0040f630, FUN_0040f900 and FUN_0040fcd0. Only the owner's contact is
 // represented; the shared object-pool eviction policy is left to the caller.

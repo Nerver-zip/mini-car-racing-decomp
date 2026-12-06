@@ -4611,6 +4611,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
@@ -6500,7 +6501,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-41 ID-3 shot's zero-velocity launch input and matched projectile samples at ticks 504\u2013510",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The output scalar is inferred from the captured vehicle fields and resulting ID-3 projectile record, not logged directly. An ID-8 stationary launch now also matches both native slots at ticks 504\u2013510; other action records, natural/opponent mine contact, impacts and broader damage attribution remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "The output scalar is inferred from the captured vehicle fields and resulting ID-3 projectile record, not logged directly. An ID-8 stationary launch now also matches both native slots at ticks 504\u2013510; other action records, physical-input phase, natural/opponent mine contact, impacts and broader damage attribution remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp"

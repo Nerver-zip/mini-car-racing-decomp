@@ -2033,7 +2033,7 @@ A temporary red 3-by-3 projected marker represents each mine; it is not the
 original model. Reset clears the model and input latch.
 
 The native, synthetic-profile frontend smoke buys a standard mine on model 2,
-uses a scripted rear edge at tick 400, then prepares a 0.20-unit owner
+holds the scripted rear input from ticks 400–409; the six-tick sampler creates the edge at tick 402. It then prepares a 0.20-unit owner
 separation and return at ticks 425 and 440. It observes charge 1 to 0, one
 placed mine, 80 to 50 health on return, removal, and sound requests 408 and
 409. The preparation is intentionally artificial. Run with canonical local
@@ -2045,8 +2045,41 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 
 The original capture above used a prepared slot and a different vehicle; the
 native smoke validates the integrated path, not an identical input/pose replay.
-Physical key sampling timing, natural driving and contact, opponent hits,
+Exact physical input timing, natural driving and contact, opponent hits,
 shared pool saturation/eviction, empty-ammo sound 414, effect and original-model
 presentation, and the other four rear items remain unverified or unimplemented. The native QA
 script mask `0x200` denotes rear input; the original shim's separate `0x80`
 mask has a different namespace.
+
+### Rear input sampling
+
+The original prepared rear capture `20261206T073234Z-1217302` records raw
+input mask `0x80` from ticks 500–509 and 520–529. Its vehicle driver-button
+bit `0x10` remains clear through tick 503, is set at 504, clears at 510,
+remains clear at 520–521 and is set again at 522; it remains set at 530–531
+even though the raw mask has cleared. Objects appear at 504 and 522. The
+input polling grid is six ticks in this bounded run, consistent with the
+existing `FUN_00447f50` control trace. At `FUN_0040aef0` RVA `0xaef0`,
+`0x40af0e..0x40af24` computes current `+0x89c` AND NOT previous `+0x8a0`;
+`0x40b163` tests bit `0x10`, and `0x40b43f..0x40b446` copies the current
+buttons into the previous field. All addresses refer to the canonical
+SHA-256 stated above.
+
+The native rear input now samples the held state on the six-tick grid and
+creates an action only on a sampled rising edge. A regression using the
+recorded masks produces events at 504 and 522; a native-only test verifies
+that a press and release entirely between polls is not sampled. The integrated
+scripted smoke holds rear during 400–409 and sees the drop at 402. A separate
+native smoke buys the mine and holds the configured left-Alt key for 300 ms
+on a private Xvfb display; it observes a drop and sound 408. It does not
+compare exact input timing with the original. Reproduce it with:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --mine-physical
+```
+
+The full original-vs-native vehicle trajectory, physical-event timing and exact phase
+across session transitions remain unverified. An attempted REA/Ghidra query
+failed because its temporary workspace exceeded quota; no REA result is claimed
+for this query, and the x86 instructions and retained runtime trace are the
+evidence used.
