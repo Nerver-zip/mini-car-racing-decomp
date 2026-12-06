@@ -448,6 +448,7 @@ static uint32_t g_fun_prepare_pickup = 0U;
 static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
+static uint32_t g_fun_prepare_cluster_hit = 0U;
 static uint32_t g_fun_prepare_swarmer = 0U;
 static uint32_t g_fun_prepare_rear = 0U;
 static uint32_t g_fun_rear_trace = 0U;
@@ -767,6 +768,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_time_expiry = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PROJECTILE_HIT")) {
         g_fun_prepare_projectile_hit = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_CLUSTER_HIT")) {
+        g_fun_prepare_cluster_hit = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REAR_CONTACT")) {
         g_fun_prepare_rear_contact = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REAR")) {
@@ -2314,6 +2317,23 @@ static char __fastcall hook_loop_step(void* coord) {
         }
     }
 
+    /* Prepared owner return after the first fragment's immunity has elapsed.
+     * This changes only the car position; all fragment state is original. */
+    if (g_fun_prepare_cluster_hit && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 660U) {
+        const uint8_t* mgr = cptr + 0x2dd4cU;
+        const uint8_t* shot = mgr + 0x2f8U;
+        if (rd_u32(mgr, 0x60b8U) >= 1U && shot[40U] == 9U && shot[42U] == 0U) {
+            uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+            *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(shot, 0U) + 0.06;
+            *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(shot, 4U);
+            write_log_line("INFO FUN_PREPARE_CLUSTER_HIT moved owner ahead of first fragment");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_CLUSTER_HIT fragment unavailable or immune");
+        }
+        g_fun_prepare_cluster_hit = 0U;
+    }
+
     /* Synthetic slot values expose a refill without inventing a purchase. */
     if (g_fun_prepare_refill == 2U && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
@@ -2587,7 +2607,7 @@ static char __fastcall hook_loop_step(void* coord) {
     /* Compact projectile samples around the controlled fire interval. */
     if (g_fun_trace && g_in_race && coord) {
         const uint32_t tick = rd_u32(cptr, OFF_COORD_TICK);
-        if (tick >= 500U && tick <= 650U) {
+        if (tick >= 500U && tick <= 710U) {
             static HANDLE f = INVALID_HANDLE_VALUE;
             if (f == INVALID_HANDLE_VALUE)
                 f = CreateFileA(QA_IO_DIR "\\fun_projectile_trace.bin", GENERIC_WRITE,

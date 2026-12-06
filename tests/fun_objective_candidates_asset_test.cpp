@@ -474,6 +474,90 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
+        // Prepared cluster expiry, original run 20261206T135237Z-1582052.
+        // The compact original trace captures the first two of eight slots.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState owner{};
+            owner.pos_x = 5.482646469201176;
+            owner.pos_y = -2.4392135366797447;
+            owner.forward_x = -2.0510342851735343e-10;
+            owner.forward_y = 1.0;
+            owner.current_health = 60;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            FunRefillState equipment{};
+            FunFrontProjectileWorld fragments(world);
+            fragments.reset({-1, -1, -1});
+            fragments.spawn_cluster({5.482646465F, -2.439213514F, 0.01F});
+            struct Sample { int tick; float x0, y0, x1, y1; int immunity0, immunity1; };
+            constexpr std::array<Sample, 5U> samples{{
+                {613, 5.484313011F, -2.439213514F, 5.483825207F, -2.438035011F, 6, 6},
+                {620, 5.495978832F, -2.439213514F, 5.492076397F, -2.429785490F, 6, 6},
+                {630, 5.512644291F, -2.439213514F, 5.503863811F, -2.418000460F, 6, 6},
+                {640, 5.529309750F, -2.439213514F, 5.515651226F, -2.406215429F, 6, 6},
+                {649, 5.544308662F, -2.439213514F, 5.526259899F, -2.395608902F, 5, 6},
+            }};
+            for (int tick = 613; tick <= 649; ++tick) {
+                fragments.update(owner, params, 0.0892138705F, equipment,
+                                 {false, false, false}, {false, false, false});
+                if (fragments.shots().size() != 8U) {
+                    std::cerr << "FAIL: cluster projectile count tick=" << tick << '\n';
+                    return 1;
+                }
+                for (const auto& sample : samples) {
+                    if (sample.tick != tick) continue;
+                    const auto shots = fragments.shots();
+                    if (std::abs(shots[0].motion.position.x - sample.x0) > 0.00001F ||
+                        std::abs(shots[0].motion.position.y - sample.y0) > 0.00001F ||
+                        std::abs(shots[1].motion.position.x - sample.x1) > 0.00001F ||
+                        std::abs(shots[1].motion.position.y - sample.y1) > 0.00001F ||
+                        std::abs(shots[0].motion.position.z - 0.03F) > 0.000001F ||
+                        std::abs(shots[1].motion.position.z - 0.03F) > 0.000001F ||
+                        shots[0].lifetime != 360 - (tick - 612) ||
+                        shots[1].lifetime != 360 - (tick - 612) ||
+                        shots[0].owner_immunity != sample.immunity0 ||
+                        shots[1].owner_immunity != sample.immunity1) {
+                        std::cerr << "FAIL: cluster trajectory tick=" << tick
+                                  << " slot0=" << shots[0].motion.position.x << ','
+                                  << shots[0].motion.position.y << ',' << shots[0].motion.position.z
+                                  << " immunity=" << static_cast<int>(shots[0].owner_immunity)
+                                  << " slot1=" << shots[1].motion.position.x << ','
+                                  << shots[1].motion.position.y << ',' << shots[1].motion.position.z
+                                  << " immunity=" << static_cast<int>(shots[1].owner_immunity) << '\n';
+                        return 1;
+                    }
+                }
+            }
+            for (int tick = 650; tick <= 660; ++tick)
+                fragments.update(owner, params, 0.0892138705F, equipment,
+                                 {false, false, false}, {false, false, false});
+            if (fragments.shots().size() != 8U || fragments.shots()[0].owner_immunity != 0U ||
+                std::abs(fragments.shots()[0].motion.position.x - 5.562640667F) > 0.00001F) {
+                std::cerr << "FAIL: cluster pre-impact state at tick 660\n";
+                return 1;
+            }
+            owner.pos_x = static_cast<double>(fragments.shots()[0].motion.position.x) + 0.06;
+            owner.pos_y = fragments.shots()[0].motion.position.y;
+            fragments.update(owner, params, 0.0892138705F, equipment,
+                             {false, false, false}, {false, false, false});
+            FunCombatAttribution attribution(1U);
+            attribution.observe(fragments.hits());
+            if (owner.current_health != 40 || fragments.shots().size() != 7U ||
+                fragments.hits().size() != 1U || fragments.hits()[0].weapon_id != 9 ||
+                fragments.hits()[0].blocked || attribution.source(0U) != 0U ||
+                std::abs(fragments.hits()[0].position[0] - 5.564307213F) > 0.00001F ||
+                std::abs(fragments.hits()[0].position[1] - (-2.439213514F)) > 0.00001F ||
+                std::abs(fragments.shots()[0].motion.position.x - 5.540404797F) > 0.00001F ||
+                std::abs(fragments.shots()[0].motion.position.y - (-2.496960163F)) > 0.00001F ||
+                fragments.shots()[0].lifetime != 311) {
+                std::cerr << "FAIL: prepared cluster self-impact health=" << owner.current_health
+                          << " shots=" << fragments.shots().size()
+                          << " hits=" << fragments.hits().size() << '\n';
+                return 1;
+            }
+        }
         // Prepared original ID-3 self-impact, run 20261206T032112Z-993654.
         // Replay the shot against canonical world 41 before relocating the owner.
         if (resource == 41) {

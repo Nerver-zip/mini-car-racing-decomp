@@ -4843,6 +4843,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_projectile_shots.clear();
                 for (const auto& shot : shots) fun_projectile_shots.push_back(shot.motion);
             };
+            original_callbacks.on_fun_projectile_hits = [&](std::span<const simulation::FunFrontProjectileWorld::Hit> hits) {
+                for (const auto& hit : hits)
+                    if (hit.weapon_id == 9 && !hit.blocked)
+                        play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, hit.position);
+            };
             original_callbacks.on_fun_rear_mines = [&](const simulation::FunRearMineWorld& world,
                 const simulation::FunRearMineWorld::Update& update,
                 const simulation::OriginalVehicleState& car) {

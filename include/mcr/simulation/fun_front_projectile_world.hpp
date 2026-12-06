@@ -72,6 +72,8 @@ public:
         std::uint8_t victim;
         bool blocked;
         bool crossed_death_threshold;
+        std::int32_t weapon_id{-1};
+        std::array<float, 2U> position{};
     };
 
     explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(course) {}
@@ -279,7 +281,8 @@ public:
                 shot.hit_participant_mask = static_cast<std::uint8_t>(
                     shot.hit_participant_mask | participant_bit);
                 hits_.push_back({0U, target.participant, !applied,
-                    applied && before >= 0 && target.car->current_health < 0});
+                    applied && before >= 0 && target.car->current_health < 0,
+                    shot.weapon_id, {p.x, p.y}});
                 // FUN_004117c0 records one hit per participant in the shot's
                 // mask. Definition byte +0x07 decides whether a vehicle hit
                 // also expires the projectile; ID 8 clears that flag.
@@ -300,7 +303,16 @@ public:
                 }
             }
         }
-        std::erase_if(shots_, [](const auto& shot) { return shot.lifetime < 0; });
+        // FUN_004125c0 compacts the pool by moving its last active record
+        // into each expired slot, then examines that slot again.
+        for (std::size_t i = 0; i < shots_.size();) {
+            if (shots_[i].lifetime < 0) {
+                if (i + 1U != shots_.size()) shots_[i] = shots_.back();
+                shots_.pop_back();
+            } else {
+                ++i;
+            }
+        }
     }
 
     struct Shot {

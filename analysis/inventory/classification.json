@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 658,
+  "high": 659,
   "low": 150,
-  "medium": 551
+  "medium": 550
  },
  "functions": [
   {
@@ -2817,21 +2817,23 @@
   {
    "body_size": 143,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x000125c0",
    "entry_va": "0x004125c0",
    "id": "fn_004125c0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004125c0",
    "outgoing_code_refs": 9,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004125c0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -27999,7 +28001,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 240,
+ "mapped_function_count": 241,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 39,
@@ -28013,7 +28015,7 @@
   "persistence": 41,
   "physics": 34,
   "race_lifecycle": 18,
-  "rendering": 102,
+  "rendering": 103,
   "resources": 50,
   "startup": 50,
   "timing": 6,

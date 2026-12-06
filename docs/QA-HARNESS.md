@@ -368,7 +368,7 @@ With `FUN_TRACE=1`, `fun_refill.bin` contains bounded post-update snapshots,
 including the cluster fragment at ID 9. Full projectile-manager snapshots
 also include ticks 612 and 613 for the prepared cluster-expiry experiment. The
 projectile trace records tick, active count, and two 48-byte projectile slots
-for ticks 500–650. The projectile-edge call hook records tick, slot, face count,
+for ticks 500–710. The projectile-edge call hook records tick, slot, face count,
 the dword at slot `+0x2c` before and after that call, and position words at ticks
 540–550 and 565–575. The second window brackets the captured ID-3 count drop
 at tick 570. These values refer to the pinned executable; neither post-update
@@ -395,6 +395,9 @@ at tick 540; the shim does not change the object, health or attribution.
 `fun_rear_contact.bin` contains four u32 values per tick: tick, glue current,
 glue previous, and the recovery counter.
 Both are explicit prepared experiments, not natural gameplay.
+`FUN_PREPARE_CLUSTER_HIT=1` additionally moves the owner 0.06 units ahead of
+the first ID-9 fragment at tick 660, only if its owner immunity has expired.
+It changes no projectile fields and does not represent natural driving.
 
 `FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and
 interval -1 before tick 499; the original executes the scripted fire.

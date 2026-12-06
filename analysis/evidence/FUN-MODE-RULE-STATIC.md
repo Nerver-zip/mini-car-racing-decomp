@@ -2275,3 +2275,51 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scr
 
 Opponent contact, fragment hit and bounce outcomes, shared pool exhaustion,
 x87 edge cases and original models/effects remain unverified.
+
+### Cluster fragment trajectory and prepared owner impact
+
+The original expiry run `20261206T135237Z-1582052` also recorded the first
+two ID-9 slots through tick 649. A native replay using canonical world 41
+matches their sampled XYZ, lifetime and owner-immunity counter at ticks 613,
+620, 630, 640 and 649 within `1e-5` for XY and `1e-6` for Z. At tick 649,
+the original counters are 5 and 6 respectively; both were 6 at tick 640.
+This does not verify the other six slots after tick 613, edge impacts or other
+courses. The ignored compact trace SHA-256 is
+`f3d6aa76978f75e82702589715b4b6d8247ec0b281ce9a4dbb7a192fc2434073`.
+
+In isolated run `20261206T140855Z-1604647`, the shim prepared the same rear
+loadout and input. At tick 660, after the first fragment's owner-immunity
+counter reached zero, `FUN_PREPARE_CLUSTER_HIT=1` moved the owner 0.06 units
+ahead of it without changing the fragment. At tick 661, health fell 60 to 40,
+source changed -1 to 0, projectile count fell from eight to seven, and
+`FUN_00412650` requested sound 409 at `(5.564307213, -2.439213514)`. The
+canonical x86 `FUN_004117c0` (RVA `0x117c0`, `0x4118f8..0x4119d2`)
+checks contact and owner immunity, applies the ID row's damage, sets the hit
+mask and expires the shot if row byte `+7` is set. The native world-41 replay
+matches health, attribution, count and hit XY for this prepared case. The
+native frontend now requests sound 409 for accepted ID-9 vehicle hits; it
+uses a separate QA-only synthetic owner relocation to exercise the menu,
+loadout, split, impact and audio plumbing.
+
+The original runner passed display isolation, exited 0, restored its profile
+and verified canonical EXE/DAT hashes. Ignored local traces have SHA-256:
+`fun_projectile_trace.bin`
+`5f68cb9d5413fa0102a5d621a7822e5dc3a3c8c91d3440fea9ab258d66db5203`,
+`fun_emp.bin`
+`600b3d1c3b49930044552130d0c5b182f99b2e0b08b6046994ad9de1a89b14c0`, and
+`audio_events.txt`
+`6214b829bf2cdd28ebde5eeffd55471d0191b21cf96f6b5c20520d4af95c867f`.
+`FUN_004125c0` (RVA `0x125c0`, `0x4125dd..0x412647`) decrements lifetimes
+and fills each expired slot from the last active record before examining the
+same slot again. At tick 661, the last fragment occupies slot 0 with lifetime
+311 and position `(5.540404797, -2.496960163)`; the native cleanup now uses
+the same swap-and-recheck order, and the world-41 replay matches that sample.
+Simultaneous removals and later collision order remain unverified in the original.
+Protected impact, natural or opponent hits, bounce, audible mixing and original
+visual effects remain open.
+
+Reproduce the synthetic native integration check with canonical local assets:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --cluster-hit-fixture
+```

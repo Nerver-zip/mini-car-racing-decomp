@@ -71,6 +71,7 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
                        std::size_t, std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
+    std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
     std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
                        const simulation::OriginalVehicleState&)> on_fun_rear_mines;
     std::function<NativeDriveFinishChoice()> on_fun_finish;

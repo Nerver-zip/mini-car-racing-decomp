@@ -41,7 +41,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -74,6 +74,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_AUDIO_EVENT_LOG"] = str(directory / "pickup-audio.csv")
     if mine_fixture and not cluster_fixture:
         env["MCR_QA_FUN_REAR_CONTACT"] = "1"
+    if cluster_hit_fixture:
+        env["MCR_QA_FUN_CLUSTER_HIT"] = "1"
     if armor_fixture:
         env["MCR_QA_FUN_SHIELD_HIT"] = "1"
     else:
@@ -189,7 +191,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if mine_physical:
                     smoke.send_input(smoke.KEY_HELPER, "Alt_L", "320", "240", "--hold-ms", "300", environment=env)
                 scenario.wait_race_frame(frames[1], process, timeout=timeout)
-                if fixture_active and name == "keep":
+                if (fixture_active and name == "keep") or cluster_hit_fixture:
                     scenario.wait_race_frame(keep_frame, process, timeout=timeout)
                 if repair_fixture or ammo_pickup_fixture or cluster_fixture:
                     scenario.wait_race_frame(repair_frame, process, timeout=timeout)
@@ -311,6 +313,11 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         if ("fun_qa_rear tick=402 ammo=0 mines=1 contacts=0" not in session_output or
                                 "fun_qa_cluster tick=510 projectiles=8" not in session_output):
                             raise RuntimeError(f"{name}: cluster expiry failed: {session_output[-3000:]}")
+                        if cluster_hit_fixture:
+                            drop = re.search(r"fun_qa_rear tick=402 ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
+                            hit = re.search(r"fun_qa_cluster_hit tick=630 health=(\d+) blocked=0", session_output)
+                            if not drop or not hit or int(drop.group(1)) - int(hit.group(1)) != 20:
+                                raise RuntimeError(f"{name}: cluster impact failed: {session_output[-3000:]}")
                     elif emp_mine_fixture:
                         drop = re.search(r"fun_qa_rear tick=402 ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
                         hit = re.search(r"fun_qa_rear tick=440 ammo=0 mines=0 contacts=1 health=(\d+) recovery=0 glue=0 emp=(\d+)", session_output)
@@ -339,6 +346,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     if (not re.search(rf"^\d+,{drop_id},{drop_id}$", audio, re.MULTILINE) or
                             (not mine_physical and not emp_mine_fixture and not re.search(rf"^\d+,{contact_id},{contact_id}$", audio, re.MULTILINE))):
                         raise RuntimeError(f"{name}: rear sound requests missing: {audio}")
+                    if cluster_hit_fixture and len(re.findall(r"^\d+,409,409$", audio, re.MULTILINE)) != 2:
+                        raise RuntimeError(f"{name}: cluster expiry/impact sounds missing: {audio}")
                 if weapon_fixture and not mine_fixture:
                     if swarmer_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=6"
@@ -434,6 +443,8 @@ def main():
                         help="buy an EMP mine and prepare a bounded owner return")
     parser.add_argument("--cluster-fixture", action="store_true",
                         help="buy a cluster mine and observe its timed split")
+    parser.add_argument("--cluster-hit-fixture", action="store_true",
+                        help="prepare a cluster-fragment owner impact after the split")
     parser.add_argument("--glue-fixture", action="store_true",
                         help="buy glue and prepare a bounded owner return")
     parser.add_argument("--oil-fixture", action="store_true",
@@ -457,6 +468,8 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.cluster_hit_fixture:
+        args.cluster_fixture = True
     if args.cluster_fixture:
         if args.mode != "capture" or args.track_count != 1:
             raise RuntimeError("--cluster-fixture requires --mode capture --track-count 1")
@@ -582,7 +595,7 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

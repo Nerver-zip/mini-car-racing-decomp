@@ -863,6 +863,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         state.pos_x = static_cast<double>(shot.x) + 0.03;
                         state.pos_y = static_cast<double>(shot.y) + 0.06;
                     }
+                    if (std::getenv("MCR_QA_FUN_CLUSTER_HIT") && fun_session->ticks() == 630U &&
+                        !fun_projectiles->shots().empty() &&
+                        fun_projectiles->shots()[0].weapon_id == 9 &&
+                        fun_projectiles->shots()[0].owner_immunity == 0U) {
+                        const auto shot = fun_projectiles->shots()[0].motion.position;
+                        state.pos_x = static_cast<double>(shot.x) + 0.06;
+                        state.pos_y = shot.y;
+                    }
                     const auto prior_ammo = fun_equipment->front[0].remaining;
                     fun_projectiles->update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
                                        held, pressed);
@@ -876,6 +884,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " ammo=" << fun_equipment->front[0].remaining
                                   << " projectiles=" << fun_projectiles->shots().size() << std::endl;
                     fun_combat->observe(fun_projectiles->hits());
+                    if (qa_fun_telemetry && !fun_projectiles->hits().empty())
+                        for (const auto& hit : fun_projectiles->hits())
+                            if (hit.weapon_id == 9)
+                                std::cout << "fun_qa_cluster_hit tick=" << fun_session->ticks()
+                                          << " health=" << state.current_health
+                                          << " blocked=" << hit.blocked << std::endl;
+                    if (callbacks.on_fun_projectile_hits)
+                        callbacks.on_fun_projectile_hits(fun_projectiles->hits());
                     fun_fire_pressed.fill(false);
                     if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_projectiles->shots());
                 }
