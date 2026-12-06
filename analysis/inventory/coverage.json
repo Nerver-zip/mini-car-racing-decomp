@@ -576,11 +576,11 @@
   "conflicting_status_addresses": 4,
   "duplicate_addresses": 7,
   "evidence_note_mapping": {
-   "contained_in_recognized_function": 7,
-   "one_to_one": 396,
+   "contained_in_recognized_function": 9,
+   "one_to_one": 397,
    "outside_recognized_functions": 5
   },
-  "evidence_note_unique_addresses": 408,
+  "evidence_note_unique_addresses": 411,
   "evidence_only_addresses": 6,
   "function_map_rows": 226,
   "function_map_unique_addresses": 246,
