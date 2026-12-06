@@ -394,6 +394,62 @@ int main() {
               arrow_dy * std::sin(bridge_heading) >
           0.0);
 
+    // Fun minimap 5x5 blue 'x' flag marker (FUN_0043c390 0x43d340..0x43d447).
+    {
+        std::vector<std::uint16_t> map(640U * 480U, 0U);
+        hud_draw_minimap_flag_marker(map, 640U, 480U, 74L, 101L);
+        std::size_t lit = 0U;
+        for (const auto px : map) {
+            if (px != 0U) ++lit;
+        }
+        CHECK(lit == 9U);
+        CHECK(map[101U * 640U + 74U] == 0x001bU);
+        CHECK(map[101U * 640U + 78U] == 0x001bU);
+        CHECK(map[102U * 640U + 75U] == 0x001fU);
+        CHECK(map[102U * 640U + 77U] == 0x001bU);
+        CHECK(map[103U * 640U + 76U] == 0x001bU);
+        CHECK(map[104U * 640U + 75U] == 0x001bU);
+        CHECK(map[104U * 640U + 77U] == 0x001fU);
+        CHECK(map[105U * 640U + 74U] == 0x001bU);
+        CHECK(map[105U * 640U + 78U] == 0x001bU);
+    }
+
+    // Fun score formatting: integer for Deathmatch/CTF, X.Y decimal for Keep.
+    {
+        std::array<std::optional<mcr::formats::HudSprite>, 10U> score_digits;
+        for (std::uint8_t d = 0U; d < 10U; ++d) {
+            // Distinct opaque 13x1 alpha value per digit so we can verify placement.
+            score_digits[d] = mcr::formats::HudSprite{13U, 1U, std::vector<std::uint8_t>(13U, 8U)};
+        }
+        const mcr::formats::HudSprite pts_label{27U, 1U, std::vector<std::uint8_t>(27U, 8U)};
+        const mcr::formats::HudSprite dot_sprite{2U, 1U, {8U, 8U}};
+
+        std::vector<std::uint16_t> dm_frame(640U * 80U, 0U);
+        hud_draw_fun_score(dm_frame, 640U, 80U, pts_label, dot_sprite, score_digits, 105, false);
+        // PTS: at 500..526, pen_x=529: '1' at 529, '0' at 542, '5' at 555.
+        CHECK(dm_frame[19U * 640U + 500U] == 0xffffU);
+        CHECK(dm_frame[20U * 640U + 529U] == 0xffffU);
+        CHECK(dm_frame[20U * 640U + 567U] == 0xffffU);
+        CHECK(dm_frame[27U * 640U + 536U] == 0U);
+
+        std::vector<std::uint16_t> keep_frame(640U * 80U, 0U);
+        hud_draw_fun_score(keep_frame, 640U, 80U, pts_label, dot_sprite, score_digits, 2, true);
+        // Keep score 2 -> '0' at 529, pen_x += 13 - 6 = 536 -> dot at (536, 34), '2' at (543, 20).
+        CHECK(keep_frame[20U * 640U + 529U] == 0xffffU);
+        CHECK(keep_frame[34U * 640U + 536U] == 0xffffU);
+        CHECK(keep_frame[34U * 640U + 537U] == 0xffffU);
+        CHECK(keep_frame[20U * 640U + 543U] == 0xffffU);
+        CHECK(keep_frame[20U * 640U + 555U] == 0xffffU);
+
+        std::fill(keep_frame.begin(), keep_frame.end(), 0U);
+        hud_draw_fun_score(keep_frame, 640U, 80U, pts_label, dot_sprite, score_digits, 105, true);
+        // Keep score 105 -> '1' at 529, '0' at 542, dot at (549, 34), '5' at (556, 20).
+        CHECK(keep_frame[20U * 640U + 529U] == 0xffffU);
+        CHECK(keep_frame[34U * 640U + 549U] == 0xffffU);
+        CHECK(keep_frame[20U * 640U + 556U] == 0xffffU);
+        CHECK(keep_frame[20U * 640U + 568U] == 0xffffU);
+    }
+
     if (failures) return EXIT_FAILURE;
     std::cout << "time_trial_hud_test passed\n";
 }

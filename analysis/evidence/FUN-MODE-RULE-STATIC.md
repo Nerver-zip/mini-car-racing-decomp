@@ -2712,3 +2712,37 @@ poses on flat geometry with `FunFrontProjectileWorld`, `FunCombatAttribution`,
 `score[0] = 1`, `combat_result(0, 1) = 1`, and the 120-update respawn (`health = 60`,
 `pos_z = 0.2F`). Other weapons, moving targets, natural multi-player results,
 and non-flat terrain remain open.
+
+
+## Fun Mode HUD layout, Keep decimal score, and minimap flag marker
+
+Static disassembly of `FUN_0043c390` (`0x43c390..0x43d45e`), `FUN_0043be10`
+(`0x43be10..0x43c279`), `FUN_0043af80` (`0x43af80..0x43b060`), and `FUN_0043e4c0`
+(`0x43e4c0..0x43e6ab`) on canonical `AsphaltDuell.exe` (`75df2508...`) plus
+captured post-HUD original frames (`fun-candidate-world41/qa-io/frames_full/frame_full_000000.ppm`
+and `fun-keep-carrier-loss-probe-20261204/qa-io/frames_full/frame_full_000800.ppm`,
+with `hud_dump.txt`) establish three Fun HUD behaviors:
+
+1. **Keep the Flag `PTS: X.Y` decimal score (`0x43e4c0..0x43e6ab`):** for
+   selector `9` (`Keep the Flag`, `0x43e56b -> 0x43e5e3`), `PTS:` (DAT `241`)
+   is followed by optional hundreds, the tens digit `((score % 100) / 10)`,
+   the `8x8` decimal dot sprite (`DAT 224` at `+14y` from `0x43e641..0x43e656`,
+   after `edi += digit_width - 6`), and the ones digit `(score % 10)` at
+   `edi + 7`. Original Keep frame `frame_full_000800.ppm` displays `PTS: 0.2`.
+   Deathmatch and Capture the Flag render integer `PTS: N`.
+2. **Minimap 5x5 blue `x` flag marker (`0x43d340..0x43d447`):** when `hud+0x54`
+   is set (`0x43c244..0x43c26d` for modes `8` and `9`), `FUN_0043c390` draws
+   the 9-pixel 5x5 blue `x` (`0x001b`/`0x001f` from `hud+0x1e8..0x218`) around
+   the projected objective coordinate (`(-2,-2),(+2,-2),(-1,-1),(+1,-1),(0,0),(-1,+1),(+1,+1),(-2,+2),(+2,+2)`).
+   Original CTF tick-0 and Keep tick-800 frames both show this 9-pixel marker.
+3. **1-player minutes-limit timer (`0x43c0d8..0x43c0df`):** `FUN_0043be10` sets
+   `hud+0x4c = 500` (`0x1f4`) and `hud+0x50 = 44` (`0x2c`), matching `hud_dump.txt`
+   and `frame_full_000800.ppm` (`00:56:31` at `y=44..61`). Original tick-0 CTF
+   `frame_full_000000.ppm` also shows no Time Trial countdown lamps.
+
+Native `hud_draw_fun_score` and `hud_draw_minimap_flag_marker` in
+`include/mcr/render/time_trial_hud.hpp` and `src/app/native_race_viewer.cpp`
+implement these rules. Headless `time-trial-hud` unit tests pass, and native
+`mcr-fun-frontend-smoke.py` captures on world 41 (`capture-track-0.png`,
+`keep-track-0.png`) confirm the 9-pixel blue `x` minimap marker and `PTS: 0` /
+`PTS: 0.0` layout. Multiplayer rank layouts and other HUD states remain open.

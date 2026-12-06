@@ -216,6 +216,75 @@ inline void hud_draw_minimap_marker(std::vector<std::uint16_t>& pixels,
     }
 }
 
+// Flag minimap marker: FUN_0043c390 (0x43d340..0x43d447) draws a 5x5 blue 'x'
+// from hud+0x1e8..0x218 when hud+0x54 is enabled (Capture/Keep modes).
+inline void hud_draw_minimap_flag_marker(std::vector<std::uint16_t>& pixels,
+                                         std::size_t width, std::size_t height,
+                                         long x, long y) {
+    struct Pixel {
+        long dx;
+        long dy;
+        std::uint16_t color;
+    };
+    static constexpr std::array<Pixel, 9U> kFlagX{{
+        {0L, 0L, 0x001bU}, {4L, 0L, 0x001bU},
+        {1L, 1L, 0x001fU}, {3L, 1L, 0x001bU},
+        {2L, 2L, 0x001bU},
+        {1L, 3L, 0x001bU}, {3L, 3L, 0x001fU},
+        {0L, 4L, 0x001bU}, {4L, 4L, 0x001bU},
+    }};
+    for (const auto& p : kFlagX) {
+        hud_put(pixels, width, height, x + p.dx, y + p.dy, p.color);
+    }
+}
+
+// Fun score display: FUN_0043e4c0 draws PTS: (DAT 241), optional hundreds digit,
+// then either Keep the Flag's X.Y decimal format (0x43e5e3..0x43e6a2 with DAT 224
+// dot at +14y from 0x43e641..0x43e656) or integer digits for Deathmatch / Capture.
+inline void hud_draw_fun_score(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const std::optional<formats::HudSprite>& pts_label,
+    const std::optional<formats::HudSprite>& dot_sprite,
+    const std::array<std::optional<formats::HudSprite>, 10U>& small_digits,
+    int score, bool keep_flag_mode) {
+    constexpr long base_x = 500L;
+    constexpr long base_y = 20L;
+    if (pts_label) {
+        hud_draw_sprite(pixels, width, height, base_x, 19L, *pts_label, 255, 255, 255);
+    }
+    long pen_x = base_x + (pts_label ? static_cast<long>(pts_label->width) + 2L : 29L);
+    if (score < 0 && !keep_flag_mode) {
+        for (long dx = 0; dx < 7L; ++dx) {
+            hud_put(pixels, width, height, pen_x + dx, 29L, 0xffffU);
+        }
+        pen_x += kHudDigitAdvance;
+        score = -score;
+    } else if (score < 0) {
+        score = 0;
+    }
+    const auto draw_digit = [&](int d, long x, long y) -> long {
+        const auto& sprite = small_digits[static_cast<std::size_t>(std::clamp(d, 0, 9))];
+        if (!sprite) return kHudDigitAdvance;
+        hud_draw_sprite(pixels, width, height, x, y, *sprite, 255, 255, 255);
+        return static_cast<long>(sprite->width);
+    };
+    if (score >= 100) {
+        pen_x += draw_digit((score / 100) % 10, pen_x, base_y);
+    }
+    if (keep_flag_mode) {
+        pen_x += draw_digit((score % 100) / 10, pen_x, base_y) - 6L;
+        if (dot_sprite) {
+            hud_draw_sprite(pixels, width, height, pen_x, base_y + 14L, *dot_sprite, 255, 255, 255);
+        }
+        draw_digit(score % 10, pen_x + 7L, base_y);
+        return;
+    }
+    if (score >= 10) {
+        pen_x += draw_digit((score % 100) / 10, pen_x, base_y);
+    }
+    draw_digit(score % 10, pen_x, base_y);
+}
+
 // Status strip background: DAT 227, copied to rows 460..479. Zero palette
 // entries are transparent (0x43e8ac).
 inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,

@@ -2530,6 +2530,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::uint64_t fun_audio_tick = 0U;
         std::optional<int> fun_hud_remaining_centis;
         std::optional<formats::HudSprite> fun_pts_label;
+        std::optional<formats::HudSprite> fun_dot_sprite; // resource 225
         std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
         std::vector<simulation::FunInitialPickup> fun_refill_items;
         std::vector<simulation::FunProjectileMotion> fun_projectile_shots;
@@ -3012,6 +3013,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             read_resource(dat_file, index, 242U, 4096U, "HUD label"));
                         fun_pts_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 241U, 4096U, "Fun points label"));
+                        fun_dot_sprite = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 224U, 4096U, "Fun decimal dot"));
                         hud_wrong_way_banner = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 235U, 4096U, "HUD banner"));
                         hud_false_start_banner = formats::decode_hud_sprite(
@@ -4287,6 +4290,16 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 course.payload.minimap_world_scale());
                             render::hud_draw_minimap_marker(full_frame_pixels, 640U, 480U, marker.x, marker.y);
                         }
+                        if (fun_ground_flag || (fun_flag_carried && frontend_record &&
+                                                frontend_record->fun_session &&
+                                                frontend_record->fun_session->mode != simulation::FunMode::deathmatch)) {
+                            const double fx = fun_ground_flag ? fun_ground_flag->position.x : active_state.pos_x;
+                            const double fy = fun_ground_flag ? fun_ground_flag->position.y : active_state.pos_y;
+                            const auto flag_marker = formats::course_minimap_marker_pixel(
+                                fx, fy, course.payload.minimap_world_scale());
+                            render::hud_draw_minimap_flag_marker(
+                                full_frame_pixels, 640U, 480U, flag_marker.x, flag_marker.y);
+                        }
                     }
                     if (frontend_record && frontend_record->fun_session &&
                         frontend_record->fun_session->participants == 1U &&
@@ -4306,26 +4319,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             *fun_hud_extra_icons, fun_hud_ammo_frames, fun_hud_extra_id, fun_hud_extra_ammo);
                     render::hud_draw_status_health(full_frame_pixels, 640U, 480U, hud_health_frames,
                         static_cast<int>(active_state.current_health), static_cast<int>(orig_params.max_health));
-                    if (fun_pts_label)
-                        render::hud_draw_sprite(full_frame_pixels, 640U, 480U, 500, 19,
-                                                *fun_pts_label, 255, 255, 255);
-                    const auto score_text = std::to_string(fun_hud_score);
-                    long score_x = 529;
-                    for (const char digit : score_text) {
-                        if (digit == '-') {
-                            for (long x = 0; x < 7; ++x)
-                                render::hud_put(full_frame_pixels, 640U, 480U, score_x + x, 29, 0xffffU);
-                            score_x += render::kHudDigitAdvance;
-                            continue;
-                        }
-                        const auto& sprite = hud_small_digits[static_cast<std::size_t>(digit - '0')];
-                        if (sprite) render::hud_draw_sprite(full_frame_pixels, 640U, 480U,
-                                                            score_x, 20, *sprite, 255, 255, 255);
-                        score_x += render::kHudDigitAdvance;
-                    }
-                    // Minutes-limit placement is provisional until captured.
+                    const bool keep_flag_mode = frontend_record && frontend_record->fun_session &&
+                        frontend_record->fun_session->mode == simulation::FunMode::keep_flag;
+                    render::hud_draw_fun_score(full_frame_pixels, 640U, 480U, fun_pts_label,
+                                               fun_dot_sprite, hud_small_digits, fun_hud_score,
+                                               keep_flag_mode);
+                    // FUN_0043be10 (0x43c0d8..0x43c0df): 1-player Fun timer at (500, 44).
                     if (fun_hud_remaining_centis)
-                        render::hud_draw_timer(full_frame_pixels, 640U, 480U, 500, 40,
+                        render::hud_draw_timer(full_frame_pixels, 640U, 480U, 500, 44,
                             *fun_hud_remaining_centis, hud_small_digits, hud_colon);
                     const auto& pickup_banner = fun_armor_banner_active
                         ? fun_armor_banner : fun_ammo_banner;

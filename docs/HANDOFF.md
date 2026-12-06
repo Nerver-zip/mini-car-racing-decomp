@@ -18,6 +18,14 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- The Fun HUD now implements x86-verified Keep the Flag `PTS: X.Y` decimal
+  scoring (`0x43e5e3..0x43e6a2`, DAT `224` at `+14y`), the 9-pixel 5x5 blue `x`
+  minimap flag marker (`0x43d340..0x43d447`, `0x001b`/`0x001f`), and the
+  1-player minutes-limit timer position `(500, 44)` (`0x43c0d8..0x43c0df`).
+  `time-trial-hud` unit tests and world-41 Capture/Keep frontend captures pass;
+  multiplayer HUD layouts remain open. See
+  [Fun HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#fun-mode-hud-layout-keep-decimal-score-and-minimap-flag-marker).
+
 - A natural two-participant original Deathmatch run (`20261206T204933Z-2050161`,
   zero state injection, `FUN_DUEL_POSE_TRACE=1`) purchased ID-3 Missiles in the
   garage and hit a stationary second participant twice via keyboard driving:
