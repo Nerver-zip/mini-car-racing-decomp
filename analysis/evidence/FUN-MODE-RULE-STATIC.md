@@ -2726,7 +2726,7 @@ with `hud_dump.txt`) establish three Fun HUD behaviors:
 1. **Keep the Flag `PTS: X.Y` decimal score (`0x43e4c0..0x43e6ab`):** for
    selector `9` (`Keep the Flag`, `0x43e56b -> 0x43e5e3`), `PTS:` (DAT `241`)
    is followed by optional hundreds, the tens digit `((score % 100) / 10)`,
-   the `8x8` decimal dot sprite (`DAT 224` at `+14y` from `0x43e641..0x43e656`,
+   the `8x8` decimal dot sprite (`DAT 225` / `0x43affc` / `hud+0x2a4` at `+14y` from `0x43e641..0x43e656`,
    after `edi += digit_width - 6`), and the ones digit `(score % 10)` at
    `edi + 7`. Original Keep frame `frame_full_000800.ppm` displays `PTS: 0.2`.
    Deathmatch and Capture the Flag render integer `PTS: N`.

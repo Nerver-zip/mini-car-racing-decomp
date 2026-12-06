@@ -990,7 +990,7 @@ Static disassembly (`0x43c0d8..0x43c0df`, `0x43d340..0x43d447`,
 `0x43e4c0..0x43e6ab`) and original post-HUD captures (`frame_full_000000.ppm`
 world-41 CTF tick 0 and `frame_full_000800.ppm` world-41 Keep tick 800) confirm
 the 9-pixel 5x5 blue `x` minimap flag marker, Keep the Flag `PTS: X.Y` decimal
-formatting (DAT `224` at `+14y`), 1-player minutes-limit timer at `(500, 44)`,
+formatting (DAT `225` at `+14y`), 1-player minutes-limit timer at `(500, 44)`,
 and absence of Time Trial countdown lamps at tick 0. Native `time-trial-hud`
 unit tests and world-41 Capture/Keep frontend captures verify the layout;
 multiplayer HUD layouts and timed-HUD pixel-exact full-frame diffs remain

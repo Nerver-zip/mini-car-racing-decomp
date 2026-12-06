@@ -239,7 +239,7 @@ inline void hud_draw_minimap_flag_marker(std::vector<std::uint16_t>& pixels,
 }
 
 // Fun score display: FUN_0043e4c0 draws PTS: (DAT 241), optional hundreds digit,
-// then either Keep the Flag's X.Y decimal format (0x43e5e3..0x43e6a2 with DAT 224
+// then either Keep the Flag's X.Y decimal format (0x43e5e3..0x43e6a2 with DAT 225
 // dot at +14y from 0x43e641..0x43e656) or integer digits for Deathmatch / Capture.
 inline void hud_draw_fun_score(
     std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,

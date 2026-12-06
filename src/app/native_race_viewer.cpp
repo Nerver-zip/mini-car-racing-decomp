@@ -3014,7 +3014,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         fun_pts_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 241U, 4096U, "Fun points label"));
                         fun_dot_sprite = formats::decode_hud_sprite(
-                            read_resource(dat_file, index, 224U, 4096U, "Fun decimal dot"));
+                            read_resource(dat_file, index, 225U, 4096U, "Fun decimal dot"));
                         hud_wrong_way_banner = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 235U, 4096U, "HUD banner"));
                         hud_false_start_banner = formats::decode_hud_sprite(

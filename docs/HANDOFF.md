@@ -30,7 +30,7 @@ Keep the PR in Draft and do not merge.
   and [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#capture-the-flag-pause-and-cancellation).
 
 - The Fun HUD now implements x86-verified Keep the Flag `PTS: X.Y` decimal
-  scoring (`0x43e5e3..0x43e6a2`, DAT `224` at `+14y`), the 9-pixel 5x5 blue `x`
+  scoring (`0x43e5e3..0x43e6a2`, DAT `225` at `+14y`), the 9-pixel 5x5 blue `x`
   minimap flag marker (`0x43d340..0x43d447`, `0x001b`/`0x001f`), and the
   1-player minutes-limit timer position `(500, 44)` (`0x43c0d8..0x43c0df`).
   `time-trial-hud` unit tests and world-41 Capture/Keep frontend captures pass;
