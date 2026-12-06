@@ -2656,7 +2656,10 @@ static char __fastcall hook_loop_step(void* coord) {
                 rd_u32(car, 0x6f8U), rd_u32(car, 0x6fcU), rd_u32(car, 0x700U),
                 rd_u32(car, 0x704U), rd_u32(car, 0x738U), rd_u32(car, 0x73cU),
                 rd_u32(car, 0x740U), rd_u32(car, 0x744U), rd_u32(car, 0x750U),
-                rd_u32(car, 0x754U), rd_u32(car, 0x758U), rd_u32(car, 0x75cU)};
+                rd_u32(car, 0x754U), rd_u32(car, 0x758U), rd_u32(car, 0x75cU),
+                rd_u32(car, 0x708U), rd_u32(car, 0x70cU), rd_u32(car, 0x748U),
+                rd_u32(car, 0x74cU), rd_u32(car, 0x780U), rd_u32(car, 0x784U),
+                car[0x7a5U]};
             DWORD written = 0;
             WriteFile(f, row, sizeof(row), &written, 0);
         }

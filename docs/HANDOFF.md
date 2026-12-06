@@ -18,7 +18,9 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
-- Nitro has a bounded native activation and status-strip path. A prepared original world-41 run confirms two activations and the active-boost guard; a native garage smoke matches its count-one HUD rectangle. Physical trajectory parity, original purchase, audio and Jumpjets remain open. See [Nitro evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-nitro-activation-and-status-strip).
+- Jumpjet has a bounded grounded activation, vertical velocity and sound path. A prepared world-41 original run confirms airborne suppression and two activations; a native garage smoke matches four airborne motion samples and the count-one HUD region. Other cars, sloped/moving starts, full landing, particle effects and original purchase remain open. See [Jumpjet evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-jumpjet-activation-and-vertical-motion).
+
+- Nitro has a bounded native activation and status-strip path. A prepared original world-41 run confirms two activations and the active-boost guard; a native garage smoke matches its count-one HUD rectangle. Physical trajectory parity, original purchase and audio remain open. See [Nitro evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-nitro-activation-and-status-strip).
 
 - Rear cluster mine has a bounded native path: prepared original runs establish 40 damage on mine contact, an eight-projectile timed split, and one 20-damage fragment self-hit with sound 409. Native world-41 replay matches the first two fragment trajectories at five samples through tick 649 and the prepared hit; three prepared world-41 fragment reflections also match sampled positions, directions and lifetimes; other worlds, repeated reflections, natural/opponent interactions, simultaneous removals and original presentation remain open. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#cluster-fragment-trajectory-and-prepared-owner-impact).
 

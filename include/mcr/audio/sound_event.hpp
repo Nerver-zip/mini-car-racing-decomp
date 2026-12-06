@@ -8,6 +8,7 @@ enum class SoundId : std::uint16_t {
     green = 361,
     finish = 363,
     destruction = 364,
+    jumpjet = 366,
     barrier = 368,
     mine_drop = 408,
     mine_explode = 409,

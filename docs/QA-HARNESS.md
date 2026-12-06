@@ -403,10 +403,11 @@ mine's Y to -0.34 at tick 505 on world 41, preserving X and lifetime; it
 captures eight projectile slots at ticks 612–720 and logs original edge-call
 direction changes. This prepared object location is not natural gameplay.
 `FUN_PREPARE_EXTRA=1` or `2` prepares extra ID 0 or 1 with three charges at
-tick 499. `fun_extra.bin` records 22 little-endian words per update at ticks
+tick 499. `fun_extra.bin` records 29 little-endian words per update at ticks
 498–850: tick, ID, capacity, remaining, boost timer, boost float bits,
 current/previous action masks, EMP mask, health and six raw double values
-(position XY, velocity XY and forward XY). Input and physics remain original;
+(position XY, velocity XY and forward XY), then three raw doubles (position Z,
+velocity Z and pitch) and the ground-contact byte as a word. Input and physics remain original;
 this prepared loadout does not validate a garage purchase.
 
 `FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and

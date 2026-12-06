@@ -65,19 +65,19 @@ tags:
 | `internal_functions` | 1259 | 252 (20.0%) | 212 (16.8%) | 128 (10.2%) | 6 (0.5%) | 0 (0.0%) | 3 (0.2%) | 134 (10.6%) |
 | `application_functions` | 638 | 251 (39.3%) | 211 (33.1%) | 127 (19.9%) | 6 (0.9%) | 0 (0.0%) | 3 (0.5%) | 133 (20.8%) |
 | `game_logic_functions` | 576 | 229 (39.8%) | 194 (33.7%) | 124 (21.5%) | 6 (1.0%) | 0 (0.0%) | 3 (0.5%) | 130 (22.6%) |
-| `mapped_functions` | 241 | 241 (100.0%) | 203 (84.2%) | 126 (52.3%) | 5 (2.1%) | 0 (0.0%) | 3 (1.2%) | 131 (54.4%) |
+| `mapped_functions` | 242 | 242 (100.0%) | 204 (84.3%) | 127 (52.5%) | 5 (2.1%) | 0 (0.0%) | 3 (1.2%) | 132 (54.5%) |
 | `race_path_functions` | 61 | 61 (100.0%) | 47 (77.0%) | 37 (60.7%) | 2 (3.3%) | 0 (0.0%) | 2 (3.3%) | 39 (63.9%) |
 
 ## Reconciliation
 
-- FUNCTION_MAP rows: 225
-- Unique addresses in the map: 245
-- Linked recognized functions: 241
+- FUNCTION_MAP rows: 226
+- Unique addresses in the map: 246
+- Linked recognized functions: 242
 - Native implementation paths: 95 (39 shared by multiple original functions)
 - Addresses contained in a larger recognized function: 0
 - Addresses outside any recognized function: 4
 - Missing addresses: 0
-- Addresses mentioned only in FUNCTION_MAP prose: 28
+- Addresses mentioned only in FUNCTION_MAP prose: 27
 - Evidence-note addresses without a FUNCTION_MAP row: 6
 - Unique FUN_ addresses in evidence notes: 408 (396 exact, 7 contained, 5 in code gaps, 0 stale)
 - Duplicate addresses: 7

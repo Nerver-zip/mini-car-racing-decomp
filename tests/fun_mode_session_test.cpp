@@ -23,6 +23,35 @@ int main() {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
     {
+        OriginalVehicleState car{};
+        car.car_active = true;
+        car.forward_x = 1.0;
+        car.forward_y = 0.0;
+        car.vel_x = 2.0;
+        car.pitch = 0.25;
+        FunRefillState ammo{};
+        ammo.extra_remaining = 2U;
+        check(!activate_fun_jumpjet(car, ammo, 1, true) &&
+              !activate_fun_jumpjet(car, ammo, 0, false),
+              "Jumpjet needs its ID and a sampled action edge");
+        car.airborne_flag = 1U;
+        check(!activate_fun_jumpjet(car, ammo, 0, true) && ammo.extra_remaining == 2U,
+              "airborne Jumpjet does not consume a charge");
+        car.airborne_flag = 0U;
+        car.emp.mask = 1U;
+        check(!activate_fun_jumpjet(car, ammo, 0, true), "EMP suppresses Jumpjet");
+        car.emp.mask = 0U;
+        const float product = 2.0F * static_cast<float>(std::sin(car.pitch));
+        check(activate_fun_jumpjet(car, ammo, 0, true) && ammo.extra_remaining == 1U &&
+              car.vel_z == static_cast<double>(product) + static_cast<double>(0.88F),
+              "grounded Jumpjet consumes one charge and overwrites vertical velocity");
+        car.car_active = false;
+        check(!activate_fun_jumpjet(car, ammo, 0, true), "inactive car cannot use Jumpjet");
+        car.car_active = true;
+        ammo.extra_remaining = 0U;
+        check(!activate_fun_jumpjet(car, ammo, 0, true), "empty Jumpjet cannot activate");
+    }
+    {
         mcr::app::VehicleLoadout loadout{};
         loadout.extra.cell = 3U;
         loadout.extra.level = 3U;

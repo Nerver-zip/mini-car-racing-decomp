@@ -2182,7 +2182,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 19U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U};
+    constexpr std::array<std::size_t, 20U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U};
     std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
@@ -4873,6 +4873,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 for (const auto& hit : hits)
                     if (hit.weapon_id == 9 && !hit.blocked)
                         play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, hit.position);
+            };
+            original_callbacks.on_fun_jumpjet = [&](const simulation::OriginalVehicleState& state) {
+                play_sound(audio::SoundId::jumpjet, state.tick ? state.tick - 1U : 0U,
+                           std::nullopt, std::array{static_cast<float>(state.pos_x),
+                                                    static_cast<float>(state.pos_y)});
             };
             original_callbacks.on_fun_rear_mines = [&](const simulation::FunRearMineWorld& world,
                 const simulation::FunRearMineWorld::Update& update,

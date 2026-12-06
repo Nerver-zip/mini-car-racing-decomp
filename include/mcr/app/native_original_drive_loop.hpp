@@ -74,6 +74,7 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
     std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
                        const simulation::OriginalVehicleState&)> on_fun_rear_mines;
+    std::function<void(const simulation::OriginalVehicleState&)> on_fun_jumpjet;
     std::function<NativeDriveFinishChoice()> on_fun_finish;
     std::function<void()> on_reset;
     // QA only (MCR_QA_RACE_CAPTURE_TICKS, with a scripted input): called with

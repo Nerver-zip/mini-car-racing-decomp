@@ -2463,6 +2463,50 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts
 
 **Limits:** original garage purchase, natural extra pickup, EMP and airborne
 boundaries, other cars and tracks, boost trajectory/precision and normal
-audible/visual effects have not been compared. Jumpjets are not implemented;
-their indicator and capacity are static-derived only. HUD zero count, refill
+audible/visual effects have not been compared. Jumpjets have a separate bounded comparison below. HUD zero count, refill
 redraw and other resolutions remain unverified.
+
+
+## Prepared Jumpjet activation and vertical motion
+
+The canonical executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+`FUN_0040aef0` (RVA `0xaef0`, VAs `0x40b229..0x40b2a1`) requires the
+sampled extra-action edge, positive `+0x978`, extra ID 0 and nonzero ground
+contact byte `+0x7a5`; it decrements the charge and calls `FUN_0040d190`
+(RVA `0xd190`) with float `0.88`. That routine rounds the planar forward
+dot product, sine of pitch and their product to float, adds the float
+argument and stores a double at vertical velocity `+0x748`. At `0x40b2d5`
+the caller requests positional sound resource 366. Two particle records are
+also generated; their presentation is not reconstructed here.
+
+**Observed:** isolated prepared run `20261206T151351Z-1696839` on world 41
+set ID 0 and three charges at tick 499; scripted presses reached ticks 504,
+522 and 702. At tick 504 the original consumed a charge and wrote vertical
+velocity `0.8799999952316284`; contact was 2. At 505 contact became 0. The
+press at 522 while airborne left two charges. At tick 702 contact was again
+2, the second charge was consumed and the same velocity restored. The audio
+trace recorded resource 366 at both 504 and 702. The shim completed at 849,
+the isolated runner exited 0 and the profile was restored. This was a prepared
+loadout, not an observed original garage purchase. The local 29-word-per-row
+`analysis/raw/qa-harness/mcr12-jumpjet-prepared/qa-io/fun_extra.bin` has
+SHA-256 `9c2f80c0c10c7f9abc089c9213d1a7cf2d61affdbb14b1b95626ef954b5cd3ea`.
+
+**Native comparison:** a synthetic-profile garage run buys two Jumpjet
+levels on the compatible first car, activates at native tick 402, rejects
+the second press while airborne, and activates again at tick 600, matching the
+original relative timing and remaining charges. The immediate vertical velocity matches
+within `1e-7`. With the activation ticks aligned, original/native height and
+vertical velocity match within `1e-5` at relative ticks 1, 6, 18 and 36,
+covering ascent and early descent. Two requests for sound 366 are logged;
+audible mixing is not compared. The native count-one HUD rectangle matches
+the original tick-849 rectangle in all 384 RGB565 pixels; SHA-256
+`b5a1859e37189705652d111d92e1493ed7a15b82521c8b0e4de4c39a2ef548f0`.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --jumpjet-fixture
+```
+
+**Limits:** original garage purchase, moving or sloped activation, full
+landing trajectory, other cars and tracks, EMP boundary,
+particle effects, sound mixing and full-frame presentation remain open.

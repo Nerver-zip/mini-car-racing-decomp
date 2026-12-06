@@ -1890,7 +1890,7 @@
   {
    "body_size": 84,
    "classification_basis": [
-    "Theme-9 lava vertical velocity helper."
+    "Vertical velocity helper used by theme-9 lava and Jumpjets."
    ],
    "classification_confidence": "high",
    "classification_rule": "R-MANUAL",
@@ -1898,7 +1898,7 @@
    "entry_va": "0x0040d190",
    "id": "fn_0040d190",
    "incoming_code_refs": 4,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040d190",
    "outgoing_code_refs": 1,
    "primary_category": "game_logic",
@@ -28001,7 +28001,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 241,
+ "mapped_function_count": 242,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 39,

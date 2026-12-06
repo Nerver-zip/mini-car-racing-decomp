@@ -830,11 +830,25 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     }
                     if (fun_session->finished()) held = false;
                     const bool pressed = fun_extra_sampler.step(fun_session->ticks(), held);
-                    if (simulation::activate_fun_nitro(state, *fun_equipment, options.fun_extra_id, pressed) &&
-                        qa_fun_telemetry)
+                    const bool jumpjet = simulation::activate_fun_jumpjet(
+                        state, *fun_equipment, options.fun_extra_id, pressed);
+                    const bool nitro = simulation::activate_fun_nitro(
+                        state, *fun_equipment, options.fun_extra_id, pressed);
+                    if (jumpjet && callbacks.on_fun_jumpjet) callbacks.on_fun_jumpjet(state);
+                    if (nitro && qa_fun_telemetry)
                         std::cout << "fun_qa_nitro tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->extra_remaining
                                   << " timer=" << state.booster_timer << std::endl;
+                    if (jumpjet && qa_fun_telemetry)
+                        std::cout << "fun_qa_jumpjet tick=" << fun_session->ticks()
+                                  << " ammo=" << fun_equipment->extra_remaining
+                                  << " vel_z=" << std::setprecision(17) << state.vel_z << std::endl;
+                    if (qa_fun_telemetry && std::getenv("MCR_QA_FUN_JUMPJET_TRACE") &&
+                        (fun_session->ticks() == 403U || fun_session->ticks() == 408U ||
+                         fun_session->ticks() == 420U || fun_session->ticks() == 438U))
+                        std::cout << "fun_qa_jumpjet_motion tick=" << fun_session->ticks()
+                                  << " z=" << std::setprecision(17) << state.pos_z
+                                  << " vel_z=" << state.vel_z << std::endl;
                 }
                 if (state.fun_self_source_this_tick)
                     fun_combat->observe_self_source(0U);

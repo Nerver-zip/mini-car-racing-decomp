@@ -926,4 +926,15 @@ a rejected activation at tick 522 during the first boost. A separate native
 garage fixture matches the original count-one Nitro HUD rectangle at all 384
 RGB565 pixels. The compared original charges were injected; garage purchase,
 boost trajectory, other cars and tracks, EMP boundaries, sound and effects
-remain unverified. Jumpjets are not implemented. See [Nitro evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-nitro-activation-and-status-strip).
+remain unverified. See [Nitro evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-nitro-activation-and-status-strip).
+
+
+## Prepared Jumpjet comparison boundary
+
+A prepared original world-41 run confirms two grounded Jumpjet activations,
+an airborne rejection and sound request 366. A separate native garage run
+matches both activation/charge samples, the immediate vertical velocity and
+four airborne height/velocity samples within `1e-5`, plus all 384 pixels of the count-one HUD region.
+Original purchase, moving/sloped activation, the full landing, other cars and
+tracks, particles and audible mixing remain unverified. See
+[Jumpjet evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-jumpjet-activation-and-vertical-motion).

@@ -1189,7 +1189,7 @@
     "include/mcr/simulation/fun_front_projectile_world.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; the native Fun loop now uses the model; one prepared owner return confirms damage and removal, while natural/opponent contacts remain unverified. Prepared original rear input transitions at ticks 504 and 522 match the native six-tick action-sampler fixture. A prepared Nitro run confirms activation at 504 and 702 and no second charge at 522; native fixtures check the sampled timer and charge states. Full physical-event timing and boost trajectories are not compared.",
+   "fidelity_scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; the native Fun loop now uses the model; one prepared owner return confirms damage and removal, while natural/opponent contacts remain unverified. Prepared original rear input transitions at ticks 504 and 522 match the native six-tick action-sampler fixture. A prepared Nitro run confirms activation at 504 and 702 and no second charge at 522; native fixtures check the sampled timer and charge states. A prepared Jumpjet run confirms two activations, airborne rejection and sound 366; a native garage run matches initial velocity and four airborne height/velocity samples. Full physical-event timing, Nitro trajectories, Jumpjet landing and other cases are not compared.",
    "id": "fn_0040aef0",
    "implementation": "partial",
    "known_divergences": [],
@@ -1423,14 +1423,15 @@
    "entry_rva": "0x0000d190",
    "entry_va": "0x0040d190",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Theme-9 lava hop on course 27; other themes unmeasured.",
+   "fidelity_scope": "Theme-9 lava hop on course 27; one prepared world-41 stationary Jumpjet has matching initial velocity and four airborne samples. Moving/sloped starts and other cases remain unverified.",
    "id": "fn_0040d190",
    "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040d190",
    "primary_category": "game_logic"
   },
@@ -8947,7 +8948,7 @@
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Original and native frames match one prepared ID-8 front icon/count and one prepared standard-mine rear icon/count. Five original rear IDs match their DAT icon frames. A prepared original Nitro icon/count also matches the native 24x16 region. Other extra-equipment states, timing, rear refill presentation and other resolutions remain unverified.",
+   "fidelity_scope": "Original and native frames match one prepared ID-8 front icon/count and one prepared standard-mine rear icon/count. Five original rear IDs match their DAT icon frames. Prepared original Nitro and Jumpjet icon/count regions also each match the native 24x16 region. Other extra-equipment states, timing, rear refill presentation and other resolutions remain unverified.",
    "id": "fn_0043dc50",
    "implementation": "partial",
    "known_divergences": [],
