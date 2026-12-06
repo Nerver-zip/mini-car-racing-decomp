@@ -142,8 +142,8 @@ health -7, XYZ `(-1.3385523914709043, 1.4387597289789884, 0)`; at tick
 The XY is unchanged across these samples. The snapshot is post-update, so
 its Z already includes the physics step and is not the activation helper's
 raw lift. Earlier during inactivity, XY changed from tick 4367 to 4368. The native
-previously froze that motion; the bounded barrier replay below now reproduces
-three of those updates, but not the full destruction-to-respawn trajectory.
+previously froze that motion; the prepared barrier replay below now compares
+the sampled inactive interval through the first post-activation update.
 
 The coordinator calls `FUN_00409650` (RVA `0x9650`) for each participant
 at `0x420344` without an active-car guard. The barrier routine has no
@@ -157,15 +157,32 @@ ground contact. Its active-car path uses the same extracted code.
 A canonical world-41 asset fixture initializes native state from the original
 tick 4367: XY `(-1.3378244014159721, 1.4435441673772615)`, planar velocity
 `(0.21457532048225403, -0.9938141107559204)`, health -5 and recorded nominal
-speed `2.2477452754974365`. It replays the barrier pass three times. The
-native XY and planar velocity agree to `1e-6` with original ticks 4368–4370,
-and health matches -5, -7, -7. Original wheel anchors and the called edge
-were not recorded; the fixture puts coincident anchors at the sampled pose,
-which select candidates sufficient for these three results. Thus the result
-strongly supports, but does not directly trace, the barrier explanation. It
-is a prepared state comparison, not a full driving, destruction, respawn,
-rendering or sound comparison. Other surfaces, multiple participants and the
-complete inactive interval remain unverified.
+speed `2.2477452754974365`. It replays the inactive barrier pass and lifecycle
+timer through tick 4486. Native XY and planar velocity agree within `1e-6`
+and health agrees exactly at each of those 119 sampled updates. Original
+records from ticks 4387–4486 have identical XY, velocity and health; native
+also ceases correction at tick 4388. The previous native double-precision input
+continued to bounce with a first velocity divergence of approximately 0.00257
+at tick 4388. Pinned x86 stores the double XY and forward components to
+float32 at `0x409697..0x4096c3` before the barrier test; native now applies
+that narrowing in its inactive pass. The active path is unchanged, and the
+remaining x87 intermediate-rounding behavior is not fully reconstructed.
+
+REA/Ghidra 12.2 analyzed the pinned `FUN_00409650` as evidence
+`ev_643df9408dd77bb17d9abbce6731f51cbdae2b58db69089018ee54193470685a`;
+the local ignored record is `analysis/raw/rea/mcr12-inactive-barrier-409650.json`.
+The pseudocode is a hypothesis; the float stores above were verified directly
+against x86 and the sampled results against the separate runtime trace.
+
+The fixture then activates the car and runs one neutral native physics step.
+At tick 4487, XY, Z, yaw and pitch agree within `1e-6`, and health is 60 in
+both. Original wheel anchors and the called edge were not recorded; the
+fixture prepares coincident anchors at the starting pose, which select
+candidates sufficient for this replay. The result strongly supports, but does
+not directly trace, the barrier explanation. It is a prepared-state replay,
+not a full comparison of every vehicle field, the earlier driving/destruction,
+or rendering and sound. Other surfaces, inputs, participants and respawn
+branches remain unverified.
 
 On the pinned executable, `FUN_0040ab00` (RVA `0xab00`) reaches the
 in-place branch at `0x40acd1..0x40acd7` only when `+0xaf8` is null and

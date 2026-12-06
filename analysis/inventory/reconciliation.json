@@ -6397,7 +6397,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for oriented ellipse projection, normal accumulation, sliding damping, and drift trigger against x86 instruction sequence",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled. A prepared canonical world-41 replay matches three natural inactive Keep XY/velocity samples within 1e-6 and health exactly. Wheel anchors are approximated; the original edge and call were not recorded. The conditional billboard spawn is implemented with approximate RNG and draw order (D-13); event `0x170` at `0x409da2` is emitted by native and matches the captured course-0 ticks; see [collision investigation](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md).",
+     "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, then matches first post-activation XY/Z/yaw/pitch. Wheel anchors are approximated; the original edge and call were not recorded. The conditional billboard spawn is implemented with approximate RNG and draw order (D-13); event `0x170` at `0x409da2` is emitted by native and matches the captured course-0 ticks; see [collision investigation](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -6462,7 +6462,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "NONE against original Fun respawn state",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Reset row 0 reaches this helper before its first `FUN_00408590` call on the inspected standard path. It rewrites XYZ only when its branch conditions hold; pre-update `+0xb64` and setup alias effects remain unknown. Native raises the car after 120 inactive ticks and uses the last valid face or initial-pose fallback; exact Fun-mode +0xb60, +0xaf8 and contact-state initialization are unknown; original post-update Z includes physics and is not compared with the native lift.",
+     "limitations": "Reset row 0 reaches this helper before its first `FUN_00408590` call on the inspected standard path. It rewrites XYZ only when its branch conditions hold; pre-update `+0xb64` and setup alias effects remain unknown. Native raises the car after 120 inactive ticks and uses the last valid face or initial-pose fallback; exact Fun-mode +0xb60, +0xaf8 and contact-state initialization are unknown; the single post-update comparison includes physics; full pose and other respawn branches remain open.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`.",

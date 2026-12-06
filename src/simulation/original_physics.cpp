@@ -1167,8 +1167,11 @@ static void original_barrier_pass(
     const double r_sq = static_cast<double>(params.bounding_radius) *
                         static_cast<double>(params.bounding_radius);
     const double aspect = static_cast<double>(params.aspect_scale);
-    const double fx = state.forward_x;
-    const double fy = state.forward_y;
+    // 0x409697..0x4096c3 stores XY and forward components as float32
+    // before the barrier test. Apply that narrowing to the inactive path;
+    // the active path retains its separately verified implementation.
+    const double fx = state.car_active ? state.forward_x : static_cast<float>(state.forward_x);
+    const double fy = state.car_active ? state.forward_y : static_cast<float>(state.forward_y);
 
     double accum_x = 0.0;
     double accum_y = 0.0;
@@ -1189,10 +1192,12 @@ static void original_barrier_pass(
                 verts[static_cast<std::size_t>(f.vertices[(e + 1U) % 3U])];
 
             // Transform relative vertices into car's oriented & aspect-scaled frame
-            const double rel_ax = static_cast<double>(a.x) - state.pos_x;
-            const double rel_ay = static_cast<double>(a.y) - state.pos_y;
-            const double rel_bx = static_cast<double>(b.x) - state.pos_x;
-            const double rel_by = static_cast<double>(b.y) - state.pos_y;
+            const double car_x = state.car_active ? state.pos_x : static_cast<float>(state.pos_x);
+            const double car_y = state.car_active ? state.pos_y : static_cast<float>(state.pos_y);
+            const double rel_ax = static_cast<double>(a.x) - car_x;
+            const double rel_ay = static_cast<double>(a.y) - car_y;
+            const double rel_bx = static_cast<double>(b.x) - car_x;
+            const double rel_by = static_cast<double>(b.y) - car_y;
 
             const double long_a = (rel_ax * fx + rel_ay * fy) * aspect;
             const double lat_a  =  rel_ax * fy - rel_ay * fx;

@@ -104,8 +104,8 @@ int main(int argc, char** argv) {
         }
         const auto world = mcr::simulation::CourseCollisionWorld::from_course_payload(*course);
         if (resource == 41U) {
-            // Natural Keep run 20261204T033223Z-2684979: replay the first
-            // three inactive collision samples, starting from tick 4367.
+            // Natural Keep run 20261204T033223Z-2684979: replay the inactive
+            // interval and first active physics update, starting from tick 4367.
             // Original wheel anchors were not traced; coincident anchors at the
             // recorded pose select the relevant world-41 face candidates here.
             mcr::simulation::OriginalVehicleState dead{};
@@ -119,26 +119,61 @@ int main(int argc, char** argv) {
             mcr::simulation::OriginalVehicleParameters p{};
             p.bounding_radius = 0.0452568382F; p.aspect_scale = 0.5072847605F;
             p.nominal_speed = 2.2477452754974365F;
+            dead.tick = 4367U;
+            dead.respawn_timer = 120;
+            dead.max_health = 60;
+            mcr::simulation::FunVehicleLifecycle death_lifecycle(dead, world);
             struct Expected { double x, y, vx, vy; int health; };
-            constexpr std::array<Expected, 3> observed{{
-                {-1.3382062185294623, 1.4410348190331437,
-                 0.4954497516155243, 0.8761666417121887, -5},
-                {-1.3383877769334633, 1.4398415959073088,
-                 0.11103623360395432, -0.5142691135406494, -7},
-                {-1.3384741138959573, 1.439274178701373,
-                 0.2563802897930145, 0.45339012145996094, -7},
+            // Independent telemetry snapshots for ticks 4368..4387. From
+            // 4388 through 4486 the original's XY, velocity and health remain
+            // identical to tick 4387; activation occurs at tick 4487.
+            constexpr std::array<Expected, 20> observed{{
+                {-1.3382062185294623, 1.4410348190331437, 0.4954497516155243, 0.8761666417121887, -5},
+                {-1.3383877769334633, 1.4398415959073088, 0.11103623360395432, -0.5142691135406494, -7},
+                {-1.3384741138959573, 1.439274178701373, 0.2563802897930145, 0.45339012145996094, -7},
+                {-1.3385151663903399, 1.4390043767329406, 0.05745788291096687, -0.2661188542842865, -7},
+                {-1.3385346906737872, 1.4388760607758826, 0.1326691061258316, 0.23461578786373138, -7},
+                {-1.3385439683649198, 1.4388150866653504, 0.029732730239629745, -0.13770852982997894, -7},
+                {-1.3385483841765384, 1.4387860654047202, 0.06865227222442627, 0.12140665203332901, -7},
+                {-1.3385504788859763, 1.4387722987204263, 0.015385786071419716, -0.07126003503799438, -7},
+                {-1.338551480288941, 1.4387657173761692, 0.03552548214793205, 0.0628243014216423, -7},
+                {-1.3385519577348939, 1.438762579544436, 0.007961674593389034, -0.0368749275803566, -7},
+                {-1.338552178525628, 1.4387611284814046, 0.018383370712399483, 0.032509688287973404, -7},
+                {-1.338552284437861, 1.4387604324130976, 0.004119931720197201, -0.019081667065620422, -7},
+                {-1.3385523348722776, 1.438760100951999, 0.009512844495475292, 0.016822785139083862, -7},
+                {-1.3385523567271915, 1.4387599573188563, 0.002131941495463252, -0.009874189272522926, -7},
+                {-1.338552368495222, 1.4387598799779333, 0.004922611638903618, 0.00870528630912304, -7},
+                {-1.3385523802632526, 1.4387598026370103, 0.001103215734474361, -0.005109596531838179, -7},
+                {-1.3385523830651656, 1.4387597842225048, 0.002547304145991802, 0.004504724405705929, -7},
+                {-1.3385523858670785, 1.4387597658079994, 0.0005708809476345778, -0.0026440629735589027, -7},
+                {-1.3385523886689914, 1.4387597473934939, 0.0013181534595787525, 0.0023310596588999033, -7},
+                {-1.3385523914709043, 1.4387597289789884, 0.0002954137744382024, -0.0013682232238352299, -7},
             }};
-            for (const auto& expected : observed) {
-                if (!mcr::simulation::step_inactive_original_barriers(dead, p, world) ||
-                    !dead.barrier_collided_this_tick || dead.car_active ||
-                    std::abs(dead.pos_x - expected.x) > 1e-6 ||
+            for (int tick = 4368; tick <= 4486; ++tick) {
+                const auto& expected = observed[std::min(tick - 4368, 19)];
+                if (death_lifecycle.pre_step(dead) ||
+                    !mcr::simulation::step_inactive_original_barriers(dead, p, world) ||
+                    dead.car_active || std::abs(dead.pos_x - expected.x) > 1e-6 ||
                     std::abs(dead.pos_y - expected.y) > 1e-6 ||
                     std::abs(dead.vel_x - expected.vx) > 1e-6 ||
                     std::abs(dead.vel_y - expected.vy) > 1e-6 ||
                     dead.current_health != expected.health) {
-                    std::cerr << "FAIL: natural world-41 inactive barrier sample\n";
+                    std::cerr << "FAIL: natural world-41 inactive sample " << tick << '\n';
                     return 1;
                 }
+                ++dead.tick; // Native drive loop's inactive tick bookkeeping.
+            }
+            // The original's tick-4487 row is post-activation and post-physics.
+            if (!death_lifecycle.pre_step(dead) || !dead.car_active ||
+                !mcr::simulation::step_original_vehicle(dead, {}, p, world) ||
+                std::abs(dead.pos_x - (-1.3385523914709043)) > 1e-6 ||
+                std::abs(dead.pos_y - 1.4387597289789884) > 1e-6 ||
+                std::abs(dead.pos_z - 0.1997916696386205) > 1e-6 ||
+                std::abs(dead.yaw - 1.1205729656967773) > 1e-6 ||
+                std::abs(dead.pitch - 0.003926990553736687) > 1e-6 ||
+                dead.current_health != 60) {
+                std::cerr << "FAIL: natural world-41 post-physics respawn sample\n";
+                return 1;
             }
         }
         std::vector<std::uint32_t> expected_cell, actual_cell;

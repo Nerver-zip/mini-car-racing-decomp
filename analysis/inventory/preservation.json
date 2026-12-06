@@ -1103,7 +1103,7 @@
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches three natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; original edge identity and the full inactive trajectory remain unverified.",
+   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; original edge identity and other cases remain unverified.",
    "id": "fn_00409650",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1168,7 +1168,7 @@
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ],
    "fidelity": "verified_indirect",
-   "fidelity_scope": "One natural world-41 Keep trace records unchanged XY and restored health across the inactive-to-active sample; a prepared native activation starts from the sampled prior pose and matches these fields. Original post-update Z includes physics, the full preceding inactive trajectory is not reconstructed, and the +0xaf8 activation branch is not observed.",
+   "fidelity_scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed.",
    "id": "fn_0040ab00",
    "implementation": "partial",
    "known_divergences": [],
