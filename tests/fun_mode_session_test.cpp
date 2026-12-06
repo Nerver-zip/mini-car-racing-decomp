@@ -657,6 +657,34 @@ int main() {
         }
     }
     {
+        // Original prepared Missile self-hit, run 20261206T032112Z-993654.
+        FunFrontProjectileWorld missile_impact(missile_world);
+        missile_impact.reset({3, -1, -1});
+        auto owner = original_missile_car;
+        owner.current_health = 60;
+        auto params = missile_params;
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        for (int step = 0; step < 16; ++step)
+            missile_impact.update(owner, params, 0.0892138705F, ammo,
+                                  {true, false, false}, {step == 0, false, false});
+        check(missile_impact.shots().size() == 1U, "Missile prepared impact has one shot");
+        if (missile_impact.shots().size() == 1U) {
+            const auto first = missile_impact.shots().front().motion.position;
+            owner.pos_x = static_cast<double>(first.x);
+            owner.pos_y = static_cast<double>(first.y) + 0.06;
+            missile_impact.update(owner, params, 0.0892138705F, ammo,
+                                  {true, false, false}, {false, false, false});
+            FunCombatAttribution attribution(1U);
+            attribution.observe(missile_impact.hits());
+            check(owner.current_health == 20 && missile_impact.hits().size() == 1U &&
+                  missile_impact.shots().empty() && attribution.source(0U) == 0U,
+                  "prepared Missile self-hit matches original damage, removal and source");
+        }
+    }
+    {
         FunFrontProjectileWorld quantum_impact(missile_world);
         quantum_impact.reset({7, -1, -1});
         auto owner = original_missile_car;

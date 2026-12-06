@@ -834,8 +834,7 @@ The static dispatch and resource mapping are documented in
   `FUN_004128f0`. A canonical world-41 replay matches the contact tick and XY,
   and the integrated projectile path now matches original Z through tick 569.
   Exact contact state, the selected face/edge,
-  vehicle impact, damage and attribution remain open; this is not full missile
-  parity.
+  natural and opponent impacts remain open; a separate prepared self-impact matches health, source and removal, but not full impulse parity.
 - **PREPARED comparisons, combat and finish:** original and native tests cover
   selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
   prepared original duel exercised credited destruction; a bounded native
@@ -871,7 +870,7 @@ The static dispatch and resource mapping are documented in
   combat are included. Laser and machine-gun firing, local self-hit damage and
   ammunition refill have partial implementations; ID 3 has a bounded
   original/native comparison through its first seven world-41 projectile
-  samples, with exact edge contact, impact and damage still open. ID 8 has a
+  samples, plus a prepared self-impact; exact edge contact and natural/opponent impacts remain open. ID 8 has a
   bounded original launch and prepared self-impact comparisons; natural and opponent impacts remain open. Other
   weapons and ordinary attributed combat remain unavailable. Projectiles use
   an approximate visual marker. Deathmatch rule events are covered by the

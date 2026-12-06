@@ -1,6 +1,6 @@
 ---
 title: "ID-3 Missile Launch and Runtime Trajectory Sample"
-summary: "Pinned-binary evidence and two original world-41 firing traces establish the ID-3 launch input, seven accelerated trajectory samples, and a tick-570 edge contact; native tick and XY match, while Z, vehicle impact and damage remain open."
+summary: "Pinned-binary evidence and two original world-41 firing traces establish the ID-3 launch input, seven accelerated trajectory samples, and a tick-570 edge contact; native matches bounded trajectories, edge tick and XY, and one prepared self-impact; broad impact behavior remains open."
 category: evidence
 status: current
 tags:
@@ -24,8 +24,48 @@ tags:
   one original world-41 ID-3 shot compared for ticks 504–510 and captured
   through its tick-570 edge-handler expiry; the post-call XYZ is captured and
   inferred to be the edge-contact position, with native tick/XY comparison.
-  Native Z parity, edge identity, vehicle impact, damage and attribution remain
+  Edge identity, natural vehicle impact, broad damage and attribution remain
   unverified
+
+
+## Prepared original self-impact
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+isolated run `20261206T032112Z-993654` prepared ID 3, one round and interval
+-1 before tick 499. Scripted front-1 input fired the original weapon. Before
+tick 520, `FUN_PREPARE_PROJECTILE_HIT=4` moved the shooter XY relative to the
+first projectile; it did not write health, source or projectile lifetime.
+Post-update snapshots changed from health 60/source -1 and one active shot at
+tick 519 to health 20/source 0 and zero active shots at tick 520. The original
+planar Y velocity was 0.39949778725014623 after the hit. The portable native
+fixture checks the same prepared placement and matches health, source and
+removal. This is self-impact with a prepared slot and position, not a natural
+or opponent hit.
+
+A native attempt to compare Y velocity on the synthetic no-face flat course
+produced approximately 0.352937: its shot remained at Z 0.04 before impact,
+whereas the original world-41 shot was at Z 0.03. These are different contact
+geometries, so the difference is not proof of an engine divergence. A
+canonical-world impact replay or matched call-time positions are still needed
+to compare impulse and other post-hit fields.
+
+`fun_state.bin` SHA-256:
+`3ac42821400a908073fa15f0f348142a120987f48d872a8b59d4f6a32b23037e`;
+`fun_projectile_trace.bin`:
+`07a89463ca8600d3b53bfc07bd4b9c9cdb2d43b304d6c3ebbbfd4e68d0b6f61f`;
+`fun_emp.bin`:
+`c2bb6329aebadf564f2db40d9a9fb3f494fc4beb63da246e593277070fea9535`;
+shim:
+`ff592164e9645e723a3518b6afa699543c4ad1925e92a1fc53fe2e47e1860d0b`.
+The isolation smoke passed, runner exited 0, media hashes matched before and
+after, and the original profile was restored. The ignored probe and traces
+are under `analysis/raw/qa-harness/mcr12-missile-impact/`. Reproduce with the
+headless route in `FUN-MODE-RULE-STATIC.md`'s shared destruction section,
+`MODE=batch`, `FUN_TRACE=1`, `FUN_EMP_TRACE=1`, `FUN_PREPARE_MISSILE=1`,
+`FUN_PREPARE_PROJECTILE_HIT=4`, `ALLOW_FALSE_START=1`, `MAX_SIM_TICKS=650`,
+`MAX_TOTAL_STEPS=3000`, `EXIT_ON_DONE=1`, and `KEY=500:620:0x40`.
+
 
 ## Question
 
@@ -224,8 +264,7 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 ```
 
 The smoke confirms native purchase-to-fire integration. The original
-comparison is limited to the first seven projectile samples; impact and damage
-still need isolated references. Combining
+launch comparison covers the first seven projectile samples; a separate prepared self-impact is documented above. Natural and opponent impacts remain unverified. Combining
 `--missile-fixture --ammo-pickup-fixture` also verifies a prepared
 definition-10 Ammo Up contact after the shot: the empty one-round slot is
 restored to capacity and requests sound event 419. This is native-only

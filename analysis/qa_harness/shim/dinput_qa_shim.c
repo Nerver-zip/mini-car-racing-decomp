@@ -449,6 +449,7 @@ static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_swarmer = 0U;
 static uint32_t g_fun_prepare_disruptor = 0U;
+static uint32_t g_fun_prepare_missile = 0U;
 static uint32_t g_fun_prepare_quantum = 0U;
 static uint32_t g_fun_prepare_homing = 0U;
 static uint32_t g_fun_homing_target_probe = 0U;
@@ -766,6 +767,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_swarmer = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_DISRUPTOR")) {
         g_fun_prepare_disruptor = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_MISSILE")) {
+        g_fun_prepare_missile = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_QUANTUM")) {
         g_fun_prepare_quantum = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_HOMING")) {
@@ -2131,6 +2134,15 @@ static char __fastcall hook_loop_step(void* coord) {
         *(int32_t*)(car + 0x920U) = -1;
         g_fun_prepare_swarmer = 0U;
         write_log_line("INFO FUN_PREPARE_SWARMER prepared front-1 id=5 count=1 interval=-1");
+    }
+    if (g_fun_prepare_missile && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x910U) = 3;
+        *(int32_t*)(car + 0x91cU) = 1;
+        *(int32_t*)(car + 0x920U) = -1;
+        g_fun_prepare_missile = 0U;
+        write_log_line("INFO FUN_PREPARE_MISSILE prepared front-1 id=3 count=1 interval=-1");
     }
     if (g_fun_prepare_disruptor && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {

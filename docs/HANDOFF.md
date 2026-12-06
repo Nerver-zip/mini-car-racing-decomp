@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- A prepared original Missile self-impact changes health 60 to 20, attributes source 0 and removes the shot; a native fixture matches those fields. Impact velocity differs in a synthetic no-face fixture with different projectile height, so canonical-geometry impulse parity remains open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md#prepared-original-self-impact).
+
 - A prepared original Disruptor self-impact reduces health 60 to 20 and leaves both projectiles active with their participant mask set; a native fixture matches the bounded outcome. Opponent hits, repeat original intersections and audible/visual effects remain open. See [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md#prepared-original-self-impact).
 
 - Flag scoring requests sound 422 for Capture and 424 for periodic Keep. One prepared original Keep run records 424 on its scoring tick; Capture is supported by pinned instructions and native fixtures only. Audible parity and intermediate ordering remain open. See [score sound evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#flag-score-sound-requests).
@@ -113,7 +115,7 @@ Keep the PR in Draft and do not merge.
   `(5.482646465, -0.225300953, 0.0299999993)`; pinned x86 rewinds the shot to
   the segment-edge intersection before the contact-state helper. The canonical
   world-41 replay matches edge tick and XY, and the integrated replay now matches
-  original Z through tick 569; exact 3D contact state remains open. Face identity, vehicle impact and damage remain
+  original Z through tick 569; exact 3D contact state remains open. Face identity, natural or opponent impact and broader damage remain
   unknown. A frontend fixture also buys ID 3 on world 41 and verifies one
   consumed round and one integrated native projectile. The captured ID-8 row
   and pinned x86 support a bounded Disruptor path: two accelerated shots,
@@ -165,7 +167,7 @@ Keep the PR in Draft and do not merge.
   shows the non-reflecting path rewinds XYZ to the segment-edge intersection,
   supporting that interpretation of the hook output. Native canonical-world
   replay matches the tick and XY, and now matches Z through tick 569; exact
-  contact state, face identity, vehicle impact, damage and attribution remain
+  contact state, face identity, natural or opponent impact and broader attribution remain
   open. Its route wrapper rejected the redundant first intro click because no
   window was under the pointer, while subsequent clicks and the race trace
   succeeded. See `analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
@@ -189,10 +191,10 @@ native launch and direction-change samples; edge identity remains open. Native I
 acceleration path; its first seven world-41 original trajectory samples now
 match, and one tick-570 expiry inside the original edge handler is observed.
 The post-call XYZ is captured; native replay matches its edge tick and XY and matches Z through tick 569;
-exact contact state remains open. Exact face identity, vehicle impact, damage attribution and other tracks
+exact contact state remains open. Exact face identity, natural or opponent impacts, broader damage attribution and other tracks
 remain open. ID 8 Disruptor has a bounded static/native implementation of its
 captured definition and pass-through hit behavior. One original stationary
-launch matches both native slots through tick 510; impact remains unverified. Existing Laser and machine-gun experiments are bounded;
+launch matches both native slots through tick 510; one prepared original self-impact matches native health, source, masks and persistence. Natural and opponent impacts remain unverified. Existing Laser and machine-gun experiments are bounded;
 other weapon IDs and Ammo Up/reload remain open.
 
 An isolated original world-41 run bought and fired a level-one Laser, then
@@ -218,10 +220,9 @@ original Missile pickup path remains unobserved.
   unit tests passed. Documentation validation, the regenerated preservation audit
   (`--check`) and `git diff --check` pass.
 - The targeted native Plasma smoke bought and fired ID 2 on world 41. The full
-  33-session frontend matrix passed at commit `5fb6808`: Deathmatch, Capture
-  and Keep on DAT worlds 41-51. The later inactive rounding change has a
-  targeted Keep frontend smoke and asset replay; the full matrix was not
-  repeated after that change. This is native regression coverage, not
+  33-session frontend matrix passed at commit `086e12e`: Deathmatch, Capture
+  and Keep on DAT worlds 41-51. The later Disruptor change adds instrumentation and a prepared impact regression;
+  the full matrix was not repeated for that change. This is native regression coverage, not
   original-runtime parity.
 - The targeted native Missile fixture buys ID 3 through the Capture garage on
   world 41 and checks that tick 400 consumes its round and creates one
@@ -231,7 +232,7 @@ original Missile pickup path remains unobserved.
   non-reflecting edge-expiry case. The original tick-570 edge-handler expiry is
   observed with post-call XYZ `(5.482646465, -0.225300953, 0.0299999993)`.
   The canonical world-41 asset replay matches edge tick and XY and Z through
-  tick 569; exact contact state, face identity, vehicle impact/damage and
+  tick 569; exact contact state, face identity, natural or opponent impacts and
   Ammo Up pickup remain unverified.
 - The Missile fixture now composes with the Ammo Up fixture: after firing at
   tick 400, a prepared tick-499 contact restores the one-round slot from zero
@@ -243,10 +244,10 @@ original Missile pickup path remains unobserved.
   `fun_mode_session` checks ID-8 acceleration, two explicit prepared target
   hits across updates, persistence after impact and the participant hit mask.
   A separate original stationary launch matches both projectile slots at ticks
-  504–510; the prepared target-hit checks have no original impact comparison.
+  504–510; a prepared original self-impact matches native aggregate health, source,
+  masks and persistence. Opponent and natural impacts remain unverified.
 - Storage cleanup removed only regenerable outputs in `build/dev` and
-  `build/core` (about 320 MiB total); `df` reports 12 GB free (95% used,
-  rounded). Original captures remain ignored locally.
+  `build/core` (about 320 MiB total); `df` reported 21 GB free on 2026-12-06 after lossless compression of Wine logs. Original captures remain ignored locally.
 - The repository skips remote CI for Draft PRs. Local builds, tests and
   isolated comparisons are the validation source.
 
@@ -304,7 +305,7 @@ Missile launch and the first seven world-41 trajectory samples now have a
 bounded original/native comparison, and the original tick-570 expiry is traced
 to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
 as the edge contact, and native replay matches tick and XY plus Z through tick 569. Face
-identity, vehicle impact/damage and Ammo Up behavior remain open. Native combat
+identity, natural or opponent impact and Ammo Up behavior remain open. Native combat
 path for ID 1 uses statically recovered steering and has one prepared solo launch comparison; ID 5 has one prepared stationary launch comparison and ID 7 has one prepared launch/reflection comparison. ID 6 has a bounded static/native path;
 its original self-hit is observed with prepared position; other impacts remain unverified. ID 8 has one matched original stationary launch and one prepared self-impact; other launch states and natural or opponent impacts still need original comparisons.
 

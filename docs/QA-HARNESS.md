@@ -379,6 +379,9 @@ press then exercises the original trigger and projectile manager. This does
 not verify garage purchase or naturally obtained ammunition; projectile
 snapshots at ticks 504 and 510 capture all six slots.
 
+`FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and
+interval -1 before tick 499; the original executes the scripted fire.
+
 `FUN_PREPARE_DISRUPTOR=1` prepares front slot 1 with ID 8, one round and
 interval -1 before tick 499. With `FUN_PREPARE_PROJECTILE_HIT=1`, the shim
 subsequently moves the shooter XY into the projectile path; the original
