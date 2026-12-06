@@ -60,6 +60,7 @@ private:
     std::optional<std::size_t> pending_contact_;
     std::vector<Probes> probes_;
     bool update_staged_{};
+    bool loss_requested_{};
     bool placement_failed_{};
 };
 

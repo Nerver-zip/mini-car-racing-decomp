@@ -202,6 +202,8 @@ int main(int argc, char** argv) {
             const std::array lost_vehicles{
                 mcr::simulation::FunFlagVehicle{&lost_car, &lost_parameters, 0.0F}};
             keep_loss_world.update(keep_loss_session, lost_vehicles);
+            keep_loss_session.tick();
+            keep_loss_world.update(keep_loss_session, lost_vehicles);
             const auto replacement = keep_loss_world.ground_flag();
             if (keep_loss_draw != 22490U || !keep_loss_index ||
                 *keep_loss_index != 349U || keep_loss_rng != keep_loss_rng_after ||

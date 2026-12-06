@@ -30,6 +30,18 @@ tags:
   first inactive sample. It does not establish all damage causes, respawn
   positions, or other worlds.
 
+REA CLI analysis of `FUN_00407950` (RVA `0x7950`) against the pinned hash
+completed with Ghidra 12.2 using `TMPDIR=/var/tmp`; evidence ID
+`ev_3d8a32d698f5a6f35c5183da85bb236be9a45594a2e99cbe312abdc9ad99815a`.
+The retained local JSON is `analysis/raw/rea/mcr12-loss-effect-407950.json`.
+The pseudocode is a hypothesis, corroborated here by the instruction range
+`0x4079da..0x407a0c` and the runtime rows below; it is not runtime evidence.
+Reproduce the static analysis with:
+
+```sh
+TMPDIR=/var/tmp rea function /absolute/path/to/AsphaltDuell.exe 0x00407950 --provider ghidra --format json
+```
+
 ## Question
 
 After Keep awards its first periodic point, does the original process a
@@ -121,17 +133,22 @@ preservation. It does not replay the original driving or damage sequence.
 
 ## Native implementation and test
 
-`FunFlagWorld::update` routes an inactive carrier through
-`FunModeSession::flag_lost()`, clears the carried objective and places a new
-one. `FunVehicleLifecycle` clears activity below zero and respawns after 120
-updates. `tests/fun_flag_world_test.cpp` checks Keep loss after thirteen
-native-sample periodic awards: ownership clears, an objective is available,
-and score remains 14. The canonical-asset test now replays the natural
-world-41 replacement sample from its observed RNG pre-state and car pose; it
-matches the single draw, index 349, published XYZ and unchanged score. This is
-one bounded replacement comparison, not parity for all placements or the
-original vehicle trajectory. `tests/fun_mode_session_test.cpp` covers the
-120-update respawn timer and active/full-health reset.
+`FunFlagWorld` now models the carrier-effect request separately from the
+coordinator's loss handling: it retains an inactive carrier for the request
+update, then clears ownership and replaces the objective on the next update.
+The native regression reproduces the prepared original rows 740–742: carrier
+0 / score 2 / counter 240, then inactive carrier 0 / score 2 / counter 239,
+then no carrier / score 2 / counter 238 with a replacement. Its fixture
+prepares the prior state and inactive flag; it does not reproduce the original
+vehicle trajectory or damage cause. Earlier native behavior cleared the
+established carrier one update too early despite the original traces above.
+
+The canonical-asset test replays the natural world-41 replacement from the
+observed RNG pre-state and car pose, after staging the loss request; it matches
+the single draw, index 349, XYZ and preserved score. This is one bounded
+replacement comparison, not parity for all placements. `FunVehicleLifecycle`
+separately checks a 120-update respawn; full respawn pose, carrier-effect
+allocation failures, other loss causes and multiplayer cases remain open.
 
 ## Preparation, provenance, and limitations
 

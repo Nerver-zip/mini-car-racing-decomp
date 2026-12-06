@@ -18,6 +18,7 @@ void FunFlagWorld::reset() noexcept {
     pending_contact_.reset();
     probes_.clear();
     update_staged_ = false;
+    loss_requested_ = false;
     placement_failed_ = false;
 }
 
@@ -98,7 +99,6 @@ void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicl
     if (session.finished() || session.mode() == FunMode::deathmatch) return;
     if (!update_staged_) stage_update(session, vehicles);
     update_staged_ = false;
-    const auto previous_carrier = session.carrier();
     if (!session.carrier() && !ground_flag_ && !pending_contact_ && !place(vehicles)) return;
     // An initial placement can contact a vehicle during this update too.
     if (!pending_contact_ && !session.carrier() && ground_flag_) stage_contact(session, vehicles);
@@ -119,12 +119,18 @@ void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicl
             }
         }
     }
-    if (previous_carrier && (*previous_carrier >= vehicles.size() ||
-        !vehicles[*previous_carrier].state || !vehicles[*previous_carrier].state->car_active)) {
+    if (carrier && loss_requested_) {
         session.flag_lost_after_carrier_update();
+        loss_requested_ = false;
         ground_flag_.reset();
         (void)place(vehicles);
+        return;
     }
+    // The original effect pass runs after the coordinator's loss check and
+    // requests loss for a destroyed carrier on the following update.
+    if (carrier && (*carrier >= vehicles.size() || !vehicles[*carrier].state ||
+                    !vehicles[*carrier].state->car_active))
+        loss_requested_ = true;
 }
 
 } // namespace mcr::simulation

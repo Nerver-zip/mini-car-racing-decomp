@@ -46,6 +46,32 @@ int main() {
     check(refill_world.objects().empty(), "refill objects reset");
     const FunObjectiveCandidate candidate{0, 0, 0, {0.0F, 0.0F, 0.0F}, 0};
     {
+        // Original prepared Keep run 20261204T020742Z-2589387, lifecycle
+        // rows 740..742: the established carrier is destroyed at 741, while
+        // loss, replacement and a second counter decrement occur at 742.
+        OriginalVehicleState carrier{};
+        OriginalVehicleParameters carrier_params{};
+        const std::array<FunFlagVehicle, 1> carrier_vehicles{{{&carrier, &carrier_params, 0.0F}}};
+        FunFlagWorld loss_world({candidate}, std::nullopt, 1U);
+        FunModeSession keep({FunMode::keep_flag, FunLimitKind::score, 10, 1});
+        keep.flag_acquired(0U);
+        for (int i = 0; i < 241; ++i) keep.tick();
+        check(keep.score(0) == 2 && keep.keep_counter() == 240,
+              "prepared Keep carrier reaches original tick-740 score and counter");
+        loss_world.stage_update(keep, carrier_vehicles);
+        carrier.car_active = false;
+        loss_world.update(keep, carrier_vehicles);
+        keep.tick();
+        check(keep.carrier() == 0U && !loss_world.ground_flag() &&
+              keep.score(0) == 2 && keep.keep_counter() == 239,
+              "original tick 741 retains destroyed carrier and decrements counter");
+        loss_world.update(keep, carrier_vehicles);
+        keep.tick();
+        check(!keep.carrier() && loss_world.ground_flag() &&
+              keep.score(0) == 2 && keep.keep_counter() == 238,
+              "original tick 742 replaces flag and retains the Keep score");
+    }
+    {
         // Static ordering: 0x4208b6 tests the staged swept probes before the
         // carrier-loss check at 0x4209b9, with no active-field guard in
         // FUN_0040edc0. This prepared boundary lacks original runtime proof.
@@ -334,6 +360,11 @@ int main() {
           "native continues through fourteen Keep periodic awards after pickup");
     natural_keep_car.car_active = false;
     natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
+    check(natural_keep_session.carrier() == 0 && !natural_keep_world.ground_flag() &&
+          natural_keep_session.score(0) == 15,
+          "inactive Keep carrier is retained on the request update");
+    natural_keep_session.tick();
+    natural_keep_world.update(natural_keep_session, natural_keep_vehicles);
     check(!natural_keep_session.carrier() && natural_keep_world.ground_flag() &&
           natural_keep_session.score(0) == 15,
           "native Keep carrier loss replaces the objective without changing score");
@@ -352,6 +383,9 @@ int main() {
     world.update(capture, vehicles);
     check(capture.carrier() == 0, "second flag can be picked up");
     car.car_active = false;
+    world.update(capture, vehicles);
+    check(capture.carrier() == 0 && !world.ground_flag() && capture.score(0) == 1,
+          "inactive Capture carrier remains held on the request update");
     world.update(capture, vehicles);
     check(!capture.carrier() && world.ground_flag() && capture.score(0) == 1,
           "carrier destruction replaces flag without score");
