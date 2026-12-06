@@ -1,6 +1,6 @@
 ---
 title: "MCR-12 Disruptor ID-8 projectile persistence"
-summary: "Pinned x86 instructions and one original ID-8 launch support an accelerated two-shot path; persistent vehicle impacts remain unobserved."
+summary: "Pinned x86 instructions and bounded original ID-8 launch and prepared self-impact observations support the accelerated persistent two-shot path."
 category: evidence
 status: current
 tags:
@@ -29,7 +29,7 @@ tags:
   below are virtual addresses in that binary. The rule is read from x86
   instructions, not inferred from decompiler output.
 - Classification: bounded original/native launch comparison and static
-  reconstruction; original ID-8 impact and damage remain unobserved.
+  reconstruction; a later prepared original self-impact is documented below.
 
 ## Captured definition row
 
@@ -86,6 +86,40 @@ and a later hit to a different participant. The native frontend smoke buys
 display cell 4 and confirms one round creates two projectiles in the race
 manager. The explicit-target checks exercise native code only; no additional
 participant is created in ordinary one-player Fun play.
+
+## Prepared original self-impact
+
+Isolated run `20261206T031102Z-981710` used the canonical executable and
+world 41. `FUN_PREPARE_DISRUPTOR=1` prepared front slot 1 with ID 8, one
+round and interval -1 before tick 499; scripted front-1 input fired the two
+shots. `FUN_PREPARE_PROJECTILE_HIT=1` moved the shooter's XY relative to
+slot 0 before tick 520. It did not write health, source, projectile lifetime
+or hit mask. The original post-update state changed from health 60 and source
+-1 at tick 519 to health 20 and source 0 at tick 520; both shots remained
+active. Both recorded slot hit-mask bytes changed from 0 to 1 on that tick,
+and the two shots and health 20 persisted through tick 526. This captures an
+aggregate 40-point prepared self-impact, not individual damage calls, an
+opponent, or repeated contact with a stationary target.
+
+A native prepared fixture uses the same relative placement and matches health
+20, source 0, two accepted hits and two surviving shots with bit 0 set. Its
+next update does not apply damage again. The native repeat-contact fixture in
+this note's earlier section remains the explicit test of mask suppression;
+the original samples do not prove a second intersection occurred.
+
+The original `fun_state.bin` SHA-256 is
+`58c3192843352f14045bb9b844a9fc679cf41332ff422e87ab048c4943d377f4`;
+`fun_projectile_trace.bin` is
+`2e99351f470c0ac21b9d88468e80f58d72fdd89e06d4f8666ba0f5256e17e85c`;
+the shim is `2160ba305d281e542e3a1c2a5725eb2d221f1de7f5b4801cbc55a8d29ba91766`.
+Headless isolation smoke passed, the runner exited 0, canonical media hashes
+matched before and after, and the previous profile was restored. The ignored
+local capture and configuration are under
+`analysis/raw/qa-harness/mcr12-disruptor-impact/`. Reproduce using the isolated
+runner route in `FUN-MODE-RULE-STATIC.md`'s shared-destruction section, with
+`MODE=batch`, `FUN_TRACE=1`, `FUN_PREPARE_DISRUPTOR=1`,
+`FUN_PREPARE_PROJECTILE_HIT=1`, `ALLOW_FALSE_START=1`, `MAX_SIM_TICKS=650`,
+`MAX_TOTAL_STEPS=3000`, `EXIT_ON_DONE=1`, and `KEY=500:620:0x40`.
 
 ## Original launch comparison
 

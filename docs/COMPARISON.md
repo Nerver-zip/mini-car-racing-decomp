@@ -846,7 +846,7 @@ The static dispatch and resource mapping are documented in
   a follow-up hook observes the direction change inside FUN_00412ad0; the selected edge remains unobserved. ID 8 now follows its captured two-shot, accelerating definition
   and static persistent-hit branch in native code; explicit-target tests are
   native-only. One original stationary ID-8 shot matches both native slots at
-  ticks 504–510; both original edge-expiry ticks and XY match native replay; vehicle impact remains uncaptured. ID 3's first
+  ticks 504–510; both original edge-expiry ticks and XY match native replay; one prepared self-impact matches health, source, masks and persistence. ID 3's first
   seven world-41 trajectory samples match the original; edge tick and XY
   match, while contact Z, face identity, impact, damage and Ammo Up behavior
   remain open.
@@ -861,7 +861,7 @@ The static dispatch and resource mapping are documented in
   award beyond the thirteenth, other causes and worlds for carrier destruction/respawn, CTF
   pickup/capture guards on other worlds, every weapon's original damage and
   attribution path (including missile impact/damage, Plasma firing/reflection
-  and ID-8 impact), the ID-3 contact position/impact/damage and broader
+  and natural or opponent ID-8 impact), the ID-3 contact position/impact/damage and broader
   abandonment flows still need original/native runtime comparisons.
 - **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
   side-by-side against the original. The native asset test covers all eleven
@@ -872,7 +872,7 @@ The static dispatch and resource mapping are documented in
   ammunition refill have partial implementations; ID 3 has a bounded
   original/native comparison through its first seven world-41 projectile
   samples, with exact edge contact, impact and damage still open. ID 8 has a
-  static/native pass-through path but no original runtime comparison. Other
+  bounded original launch and prepared self-impact comparisons; natural and opponent impacts remain open. Other
   weapons and ordinary attributed combat remain unavailable. Projectiles use
   an approximate visual marker. Deathmatch rule events are covered by the
   deterministic rule tests; normal solo play cannot earn a combat score.

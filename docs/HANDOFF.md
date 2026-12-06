@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- A prepared original Disruptor self-impact reduces health 60 to 20 and leaves both projectiles active with their participant mask set; a native fixture matches the bounded outcome. Opponent hits, repeat original intersections and audible/visual effects remain open. See [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md#prepared-original-self-impact).
+
 - Flag scoring requests sound 422 for Capture and 424 for periodic Keep. One prepared original Keep run records 424 on its scoring tick; Capture is supported by pinned instructions and native fixtures only. Audible parity and intermediate ordering remain open. See [score sound evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#flag-score-sound-requests).
 
 - A prepared canonical world-41 replay follows a natural destroyed Keep car through all 119 inactive updates and its first post-activation physics step. XY/velocity match within `1e-6` and health exactly while inactive; respawn XY/Z/yaw/pitch match within `1e-6`. Original wheel anchors and edge identity were not traced, and other worlds and vehicle fields remain open. See [Keep collision evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md#natural-respawn-position-sample).
@@ -304,9 +306,7 @@ to `FUN_00412ad0`. Its post-call XYZ is captured; pinned x86 supports reading it
 as the edge contact, and native replay matches tick and XY plus Z through tick 569. Face
 identity, vehicle impact/damage and Ammo Up behavior remain open. Native combat
 path for ID 1 uses statically recovered steering and has one prepared solo launch comparison; ID 5 has one prepared stationary launch comparison and ID 7 has one prepared launch/reflection comparison. ID 6 has a bounded static/native path;
-its original self-hit is observed with prepared position; other impacts remain unverified. ID 8 has a static/native pass-through
-path and one matched original stationary launch; other launch states and
-impacts still need original comparisons.
+its original self-hit is observed with prepared position; other impacts remain unverified. ID 8 has one matched original stationary launch and one prepared self-impact; other launch states and natural or opponent impacts still need original comparisons.
 
 ## Storage and preservation
 

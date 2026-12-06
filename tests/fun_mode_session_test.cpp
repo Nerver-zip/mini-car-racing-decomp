@@ -622,6 +622,41 @@ int main() {
         }
     }
     {
+        // Original prepared Disruptor self-hit, run 20261206T031102Z-981710.
+        FunFrontProjectileWorld disruptor_impact(missile_world);
+        disruptor_impact.reset({8, -1, -1});
+        auto owner = original_missile_car;
+        owner.current_health = 60;
+        auto params = missile_params;
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        for (int step = 0; step < 16; ++step)
+            disruptor_impact.update(owner, params, 0.0892138705F, ammo,
+                                    {true, false, false}, {step == 0, false, false});
+        check(disruptor_impact.shots().size() == 2U, "Disruptor prepared impact has two shots");
+        if (disruptor_impact.shots().size() == 2U) {
+            const auto first = disruptor_impact.shots().front().motion.position;
+            owner.pos_x = static_cast<double>(first.x) + 0.03;
+            owner.pos_y = static_cast<double>(first.y) + 0.06;
+            disruptor_impact.update(owner, params, 0.0892138705F, ammo,
+                                    {true, false, false}, {false, false, false});
+            FunCombatAttribution attribution(1U);
+            attribution.observe(disruptor_impact.hits());
+            check(owner.current_health == 20 && disruptor_impact.hits().size() == 2U &&
+                  disruptor_impact.shots().size() == 2U && attribution.source(0U) == 0U &&
+                  (disruptor_impact.shots()[0].hit_participant_mask & 1U) &&
+                  (disruptor_impact.shots()[1].hit_participant_mask & 1U),
+                  "prepared Disruptor self-hit matches original health, persistence and attribution");
+            disruptor_impact.update(owner, params, 0.0892138705F, ammo,
+                                    {true, false, false}, {false, false, false});
+            check(owner.current_health == 20 && disruptor_impact.hits().empty() &&
+                  disruptor_impact.shots().size() == 2U,
+                  "prepared Disruptor shots do not damage the same vehicle twice");
+        }
+    }
+    {
         FunFrontProjectileWorld quantum_impact(missile_world);
         quantum_impact.reset({7, -1, -1});
         auto owner = original_missile_car;

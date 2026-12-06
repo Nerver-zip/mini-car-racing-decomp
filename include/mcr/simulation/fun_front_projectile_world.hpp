@@ -36,7 +36,7 @@ struct FunFrontWeaponDefinition {
 // add one to the constructor's planar-speed input before their first update.
 // IDs 3 and 8 use the captured non-homing acceleration branch; ID 8's row also
 // leaves the projectile alive after a vehicle hit. Its hit-mask and persistence
-// path are pinned-x86-supported but have no original ID-8 runtime comparison;
+// path match one prepared original ID-8 self-impact;
 // see analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md.
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
