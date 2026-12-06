@@ -1,0 +1,69 @@
+#pragma once
+
+#include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/original_object_contact.hpp"
+#include "mcr/simulation/original_physics.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace mcr::simulation {
+
+// Bounded standard-mine placement and owner-separation path from FUN_0040aef0,
+// FUN_0040f630 and FUN_0040f900. Contact effects and the shared object-pool
+// eviction policy are intentionally left to the caller.
+class FunRearMineWorld {
+public:
+    struct Mine {
+        float x{};
+        float y{};
+        float z{};
+        std::int32_t lifetime{0x40000000};
+        bool owner_separated{};
+    };
+    struct Update {
+        bool charge_consumed{};
+        bool mine_created{};
+        std::size_t owner_contacts{};
+    };
+
+    void reset() noexcept { mines_.clear(); }
+    [[nodiscard]] const std::vector<Mine>& mines() const noexcept { return mines_; }
+
+    // `pressed` is the original action edge after input sampling, not a raw
+    // held key. A full shared pool may reject creation after charge consumption.
+    Update step(OriginalVehicleState& owner, const OriginalVehicleParameters& params,
+                FunRefillState& equipment, std::int32_t rear_id, bool pressed,
+                bool object_slot_available = true) {
+        Update result{};
+        if (pressed && owner.contact_state != GroundContactState::airborne &&
+            rear_id == 0 && equipment.rear_remaining > 0U) {
+            --equipment.rear_remaining;
+            result.charge_consumed = true;
+            if (object_slot_available && mines_.size() < 600U) {
+                mines_.push_back({static_cast<float>(owner.pos_x), static_cast<float>(owner.pos_y),
+                                  static_cast<float>(owner.pos_z)});
+                result.mine_created = true;
+            }
+        }
+        for (auto it = mines_.begin(); it != mines_.end();) {
+            const bool contact = original_object_contact(owner, params, it->x, it->y, it->z,
+                                                         static_cast<double>(0.01F));
+            if (!contact) it->owner_separated = true;
+            if (contact && it->owner_separated) {
+                ++result.owner_contacts;
+                it = mines_.erase(it);
+                continue;
+            }
+            --it->lifetime;
+            if (it->lifetime < 0) it = mines_.erase(it);
+            else ++it;
+        }
+        return result;
+    }
+private:
+    std::vector<Mine> mines_;
+};
+
+} // namespace mcr::simulation

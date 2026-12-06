@@ -1183,14 +1183,15 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified.",
+   "fidelity_scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; this portable model is not integrated and mine contacts are not runtime-verified.",
    "id": "fn_0040aef0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0040aef0",
@@ -1783,8 +1784,8 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Creates the logical type-11 flag object at the selected world position.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Creates world objects including the type-11 flag and type-0 mine.",
    "id": "fn_0040f630",
    "implementation": "partial",
    "known_divergences": [],

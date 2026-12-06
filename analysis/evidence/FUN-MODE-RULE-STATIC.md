@@ -1945,3 +1945,46 @@ The paired ignored `qa-io/telemetry.bin` is 1,400 version-2 records of 512 bytes
 each, SHA-256 `6f9d5e084bb4948bbe1a9d80422d0d7ff224421c8bfc32f873bf026f28212330`.
 Its tick-520 and tick-521 records provide the post-step vehicle samples above;
 the telemetry field mapping is defined in `analysis/qa_harness/shim/qa_telemetry.h`.
+
+## Standard rear mine: prepared placement and bounded portable model
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0040aef0` (RVA `0xaef0`, instructions `0x40b162..0x40b1e5`)
+checks the sampled rear-action edge, grounded state and remaining charges,
+emits an action record and decrements the charge. The coordinator dispatches
+that record at `0x420452..0x42046e` to `FUN_0040f630` (RVA `0xf630`).
+The type-0 object row initialized by `FUN_0040f060` (RVA `0xf060`) has
+contact radius `0.01f` and creation sound 408. The constructor initializes
+lifetime to `0x40000000`; the object's update decrements it on creation.
+REA pseudocode was consulted as a hypothesis; these claims use the pinned x86
+instructions. The ignored REA dossier is `analysis/raw/rea/mcr12-rear-actions-40aef0.json`.
+
+In isolated original run `20261206T073234Z-1217302`, research instrumentation
+set rear ID 0 and two charges at tick 499, then supplied held rear-key intervals
+500–509 and 520–529. The original game created objects on ticks 504 and 522,
+with remaining charges 1 and 0; the first object's lifetime was 1073741823
+on tick 504 and 1073741805 on tick 522, when the second object's lifetime was
+1073741823. Both were placed at float XYZ `(5.482646465301514,
+-2.439213514328003, 0)`; sound request 408 was recorded at each activation.
+The held key did not cause another activation between those edges. The compact
+capture is `analysis/raw/qa-harness/mcr12-rear-mine-retry/qa-io/`;
+`fun_rear_objects.bin` SHA-256 is
+`2f1c7f3f9f5b70c4a8966e7fe0c7ba7168e550701203115b7a549bec8f747ddd`.
+Its configuration is `analysis/raw/qa-harness/mcr12-rear-mine-retry/config.txt`;
+see `docs/QA-HARNESS.md` for the trace row format and setup. The run used
+headless isolation and a synthetic profile; the profile and read-only media
+hash checks were restored/verified after exit.
+
+`FunRearMineWorld` implements an isolated portable placement, age and owner
+contact model, with native tests for the two captured samples. The supplied
+input is already an action edge. It is **not wired into gameplay**. The x86
+owner-contact path at `FUN_0040f900` (RVA `0xf900`) records a state after an
+owner no-contact result and ignores initial owner contact; the native test of
+returning to a separated mine is static-derived, not an original-runtime
+comparison. Contact dispatch at `FUN_0040fcd0` (RVA `0xfcd0`) includes damage
+and effects that are not implemented here; other participants, pool allocation,
+contact side effects, audio, visual presentation and the remaining rear items
+are also open. An attempted original return after moving two units went outside
+the track and destroyed the vehicle before return; two later attempts ended
+before the race. None verifies mine damage or owner return.

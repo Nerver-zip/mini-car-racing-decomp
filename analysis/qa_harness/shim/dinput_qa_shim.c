@@ -52,6 +52,7 @@ typedef char* LPSTR;
 #define DIK_R      0x13U
 #define DIK_RETURN 0x1CU
 #define DIK_LCONTROL 0x1DU
+#define DIK_LMENU 0x38U
 #define DIK_SPACE  0x39U
 #define DIK_UP     0xC8U
 #define DIK_LEFT   0xCBU
@@ -448,6 +449,9 @@ static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_swarmer = 0U;
+static uint32_t g_fun_prepare_rear = 0U;
+static uint32_t g_fun_rear_trace = 0U;
+static uint32_t g_fun_prepare_rear_contact = 0U;
 static uint32_t g_fun_prepare_disruptor = 0U;
 static uint32_t g_fun_prepare_missile = 0U;
 static uint32_t g_fun_prepare_quantum = 0U;
@@ -763,6 +767,11 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_time_expiry = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PROJECTILE_HIT")) {
         g_fun_prepare_projectile_hit = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_REAR_CONTACT")) {
+        g_fun_prepare_rear_contact = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_REAR")) {
+        g_fun_prepare_rear = parse_u32(val, 0);
+        g_fun_rear_trace = g_fun_prepare_rear;
     } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
         g_fun_prepare_swarmer = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_DISRUPTOR")) {
@@ -2126,6 +2135,14 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Research-only slot setup before an ordinary scripted front-1 press.
      * The original trigger, constructor, update and collision still run. */
+    if (g_fun_prepare_rear >= 1U && g_fun_prepare_rear <= 5U &&
+        g_fun_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x958U) = (int32_t)g_fun_prepare_rear - 1;
+        *(int32_t*)(car + 0x964U) = 2;
+        g_fun_prepare_rear = 0U;
+        write_log_line("INFO FUN_PREPARE_REAR prepared rear id and two charges");
+    }
     if (g_fun_prepare_swarmer && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
         uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
@@ -2170,6 +2187,27 @@ static char __fastcall hook_loop_step(void* coord) {
         *(int32_t*)(car + 0x920U) = -1;
         g_fun_prepare_homing = 0U;
         write_log_line("INFO FUN_PREPARE_HOMING prepared front-1 id=1 count=1 interval=-1");
+    }
+
+    /* Research-only: separate the owner from the placed mine, then return it
+     * to the first active type-0 object without touching object state. */
+    if (g_fun_prepare_rear_contact && g_fun_trace && g_in_race && coord &&
+        (rd_u32(cptr, OFF_COORD_TICK) == 525U || rd_u32(cptr, OFF_COORD_TICK) == 540U)) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        const uint8_t* objects = cptr + 0x3b70cU + 0x348U;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            const uint8_t* obj = objects + i * 32U;
+            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == 0) {
+                *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(obj, 0U) +
+                    (rd_u32(cptr, OFF_COORD_TICK) == 525U ? 0.20 : 0.0);
+                *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(obj, 4U);
+                *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(obj, 8U);
+                write_log_line(rd_u32(cptr, OFF_COORD_TICK) == 525U
+                    ? "INFO FUN_PREPARE_REAR_CONTACT moved owner away"
+                    : "INFO FUN_PREPARE_REAR_CONTACT returned owner to mine");
+                break;
+            }
+        }
     }
 
     /* Prepare a self-attributed destroyed car; the original coordinator
@@ -2579,6 +2617,23 @@ static char __fastcall hook_loop_step(void* coord) {
                 WriteFile(f, cptr + 0x2dd4cU, 0x60bcU, &written, 0);
                 CloseHandle(f);
             }
+        }
+    }
+
+    /* Prepared rear-fire research: full object pool and rear count per update. */
+    if (g_fun_rear_trace && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= 560U) {
+        static HANDLE rear_file = INVALID_HANDLE_VALUE;
+        if (rear_file == INVALID_HANDLE_VALUE)
+            rear_file = CreateFileA(QA_IO_DIR "\\fun_rear_objects.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (rear_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t head[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, 0x958U),
+                                     rd_u32(car, 0x964U), car[0xa38U]};
+            DWORD written = 0;
+            WriteFile(rear_file, head, sizeof(head), &written, 0);
+            WriteFile(rear_file, cptr + 0x3b70cU + 0x348U, 600U * 32U, &written, 0);
         }
     }
 
@@ -3343,6 +3398,7 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
     if (mask & QA_KEY_SPACE) keys[DIK_SPACE] = 0x80U;
     if (mask & QA_KEY_R)     keys[DIK_R]     = 0x80U;
     if (mask & QA_KEY_FRONT1) keys[DIK_LCONTROL] = 0x80U;
+    if (mask & QA_KEY_REAR) keys[DIK_LMENU] = 0x80U;
     return DI_OK;
 }
 

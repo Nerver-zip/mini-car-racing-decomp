@@ -1,5 +1,6 @@
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_weapon_trigger.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
@@ -20,6 +21,54 @@ int main() {
     const auto check = [&](bool ok, const char* label) {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
+    {
+        // Original prepared rear ID-0 run 20261206T073234Z-1217302.
+        FunRearMineWorld mines;
+        OriginalVehicleState owner{};
+        owner.pos_x = 5.482646469201176;
+        owner.pos_y = -2.4392135366797447;
+        owner.contact_state = GroundContactState::on_ground;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState equipment{};
+        equipment.rear_remaining = 2U;
+        const auto first = mines.step(owner, params, equipment, 0, true);
+        check(first.charge_consumed && first.mine_created && equipment.rear_remaining == 1U &&
+              mines.mines().size() == 1U && mines.mines()[0].lifetime == 0x3fffffff &&
+              std::abs(mines.mines()[0].x - 5.482646465F) < 0.000001F &&
+              std::abs(mines.mines()[0].y - (-2.439213514F)) < 0.000001F &&
+              !mines.mines()[0].owner_separated,
+              "rear mine first prepared placement matches original state");
+        for (int tick = 505; tick <= 521; ++tick)
+            (void)mines.step(owner, params, equipment, 0, false);
+        check(mines.mines().size() == 1U && equipment.rear_remaining == 1U,
+              "held input without a new sampled edge does not repeat placement");
+        const auto second = mines.step(owner, params, equipment, 0, true);
+        check(second.mine_created && equipment.rear_remaining == 0U && mines.mines().size() == 2U &&
+              mines.mines()[0].lifetime == 1073741805 &&
+              mines.mines()[1].lifetime == 1073741823,
+              "second rear action matches original charge and object lifetimes");
+        check(!mines.step(owner, params, equipment, 0, true).charge_consumed,
+              "empty rear slot cannot create another mine");
+        owner.pos_x += 0.2;
+        (void)mines.step(owner, params, equipment, 0, false);
+        check(mines.mines()[0].owner_separated && mines.mines()[1].owner_separated,
+              "owner separation arms both mines");
+        owner.pos_x -= 0.2;
+        const auto contact = mines.step(owner, params, equipment, 0, false);
+        check(contact.owner_contacts == 2U && mines.mines().empty(),
+              "owner return reports contact after separation");
+        mines.reset();
+        equipment.rear_remaining = 1U;
+        owner.contact_state = GroundContactState::airborne;
+        check(!mines.step(owner, params, equipment, 0, true).charge_consumed,
+              "airborne driver cannot drop a mine");
+        owner.contact_state = GroundContactState::on_ground;
+        const auto full = mines.step(owner, params, equipment, 0, true, false);
+        check(full.charge_consumed && !full.mine_created && equipment.rear_remaining == 0U,
+              "charge consumption precedes a failed object allocation");
+    }
     {
         FunModeSession keep_sounds({FunMode::keep_flag, FunLimitKind::score, 10, 1});
         keep_sounds.flag_acquired(0U);

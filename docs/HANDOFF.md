@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- A prepared original rear-mine trace records two charge-consuming placements and sound requests. A portable placement and owner-separation model has bounded native tests but is not connected to gameplay; contact effects and other rear equipment remain open. See [rear-mine evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#standard-rear-mine-prepared-placement-and-bounded-portable-model).
+
 - The Fun status strip now shows installed front-weapon icons and remaining ammunition for all three slots. One original prepared Disruptor frame and one native frame match all 384 RGB565 pixels in the icon/count regions; a native Missile/Ammo Up fixture verifies the replenished count. Rear/special indicators and other original states remain open. See [weapon HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#front-weapon-status-strip).
 
 - Protection blocks now request positional sound 416. A prepared original Disruptor self-hit logs one request at the block position; a native prepared Laser smoke verifies the request. Natural hits, environmental audio and audible mixing remain unverified. See [protection audio evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#protection-block-sound).

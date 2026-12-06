@@ -379,6 +379,17 @@ press then exercises the original trigger and projectile manager. This does
 not verify garage purchase or naturally obtained ammunition; projectile
 snapshots at ticks 504 and 510 capture all six slots.
 
+`rear` (mask `0x80`) sends the original default left-Alt rear-weapon key;
+this research input is not yet represented by native replay buttons.
+`FUN_PREPARE_REAR=N` for N=1..5 prepares rear ID N-1 with two charges before
+tick 499; actual trigger and object creation remain original. It records
+`fun_rear_objects.bin` at ticks 498–560: each 19,216-byte little-endian row
+has four u32 values (tick, rear ID, ammunition, latch), followed by the full
+600-entry, 32-byte object pool. `FUN_PREPARE_REAR_CONTACT=1` also moves the
+car 0.20 units from the first active type-0 object at tick 525 and back to it
+at tick 540; the shim does not change the object, health or attribution.
+Both are explicit prepared experiments, not natural gameplay.
+
 `FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and
 interval -1 before tick 499; the original executes the scripted fire.
 

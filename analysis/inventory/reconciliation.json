@@ -952,6 +952,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
     ]
@@ -1354,6 +1355,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
@@ -1366,6 +1368,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
     ]
@@ -6494,8 +6497,8 @@
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-41 ID-3 shot's zero-velocity launch input and matched projectile samples at ticks 504\u2013510",
-     "implementation_status": "ANALYZED",
-     "limitations": "The output scalar is inferred from the captured vehicle fields and resulting ID-3 projectile record, not logged directly. An ID-8 stationary launch now also matches both native slots at ticks 504\u2013510; other action records, impacts and damage attribution remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The output scalar is inferred from the captured vehicle fields and resulting ID-3 projectile record, not logged directly. An ID-8 stationary launch now also matches both native slots at ticks 504\u2013510; other action records, mine contact and gameplay integration, impacts and damage attribution remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp"
@@ -7119,13 +7122,13 @@
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE` against original runtime",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for two prepared type-0 mine placements; no flag constructor comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native keeps objective state outside the original object manager; object lifecycle and collision runtime are not compared.",
+     "limitations": "Native keeps objective state outside the original object manager; mine gameplay integration, allocation, contact and flag-object lifecycle remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Creates the logical type-11 flag object at the selected world position.",
+     "responsibility": "Creates world objects including the type-11 flag and type-0 mine.",
      "row_index": 81,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -7156,7 +7159,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for target-guided natural world-41 CTF and Keep pickups, prepared Keep contact including one same-update destruction, and prepared world-41 Ammo Up restoration",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Other object kinds, participant counts, and inactive-object edge cases remain unverified. The prepared Keep contact and Ammo Up restoration use controlled setup; the natural runs do not establish all dispatch paths.",
+     "limitations": "Mine owner return has no original runtime comparison; other object kinds, participant counts, and inactive-object edge cases remain unverified. The prepared Keep contact and Ammo Up restoration use controlled setup; the natural runs do not establish all dispatch paths.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
