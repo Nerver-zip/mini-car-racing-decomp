@@ -2080,6 +2080,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
     std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::HudSprite> fun_armor_banner;
+    std::optional<formats::HudSprite> fun_attack_bonus_banner;
+    std::optional<formats::HudSprite> fun_combo_x_sprite;
     std::optional<formats::Bm15SpriteBank> lamp_sprite_bank;
     try {
         fire_sprite_bank_data = read_resource(
@@ -2127,6 +2129,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             read_resource(dat_file, index, 234U, 4096U, "Ammo up banner"));
         fun_armor_banner = formats::decode_hud_sprite(
             read_resource(dat_file, index, 239U, 4096U, "Armor up banner"));
+        fun_attack_bonus_banner = formats::decode_hud_sprite(
+            read_resource(dat_file, index, 236U, 4096U, "Attack bonus banner"));
+        fun_combo_x_sprite = formats::decode_hud_sprite(
+            read_resource(dat_file, index, 224U, 4096U, "Fun combo x glyph"));
     } catch (const std::exception& error) {
         std::cerr << "fun_ammo_banner=unavailable " << error.what() << '\n';
     }
@@ -2182,7 +2188,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 20U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U};
+    constexpr std::array<std::size_t, 23U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U};
     std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
@@ -2229,12 +2235,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 audio::AudioMixer::Parameters parameters;
                 // Countdown, green and finish requests carry no coordinates.
                 const bool positional = id == audio::SoundId::barrier ||
-                    id == audio::SoundId::destruction ||
+                    id == audio::SoundId::destruction || id == audio::SoundId::jumpjet ||
                     id == audio::SoundId::oil || id == audio::SoundId::glue ||
                     id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup ||
                     id == audio::SoundId::pickup_spawn || id == audio::SoundId::shield_block ||
                     id == audio::SoundId::mine_drop || id == audio::SoundId::mine_explode ||
-                    id == audio::SoundId::oil_drop || id == audio::SoundId::glue_drop;
+                    id == audio::SoundId::oil_drop || id == audio::SoundId::glue_drop ||
+                    id == audio::SoundId::empty_weapon;
                 parameters.gain = audio::original_race_voice_gain(
                     level.value_or(audio::original_queued_level(options.master_volume)),
                     options.master_volume, positional);
@@ -2249,7 +2256,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         }
     };
     audio::RaceAudioControls loop_controls;
-    std::array<int, 2U> loop_slots{-1, -1}; // engine, skid
+    std::array<int, 4U> loop_slots{-1, -1, -1, -1}; // engine, skid, nitro, emp
     std::ofstream loop_log;
     if (const char* path = std::getenv("MCR_AUDIO_LOOP_LOG"); path && *path) {
         loop_log.open(path);
@@ -2264,21 +2271,24 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             state.ctrl_throttle_target, nominal_speed, state.slip_ratio,
             base, state.car_active,
             state.contact_state != simulation::GroundContactState::airborne,
-            state.booster_timer > 0});
+            state.booster_timer > 0, state.emp.mask != 0U});
         if (loop_log) loop_log << (state.tick ? state.tick - 1U : 0U) << ','
             << output.engine_active << ',' << output.engine_frequency << ','
             << static_cast<unsigned>(output.engine_volume) << ',' << output.skid_active << ','
             << static_cast<unsigned>(output.skid_volume) << ',' << state.slip_ratio << ','
             << (state.contact_state != simulation::GroundContactState::airborne) << '\n';
         if (!sound_backend || !sound_backend->available()) return;
-        const std::array<bool, 2U> active{output.engine_active, output.skid_active};
-        const std::array<float, 2U> gain{
+        const std::array<bool, 4U> active{
+            output.engine_active, output.skid_active, output.nitro_active, output.emp_active};
+        const std::array<float, 4U> gain{
             audio::original_race_voice_gain(output.engine_volume,
                                             options.master_volume, true),
             audio::original_race_voice_gain(output.skid_volume,
-                                            options.master_volume, true)};
-        const std::array<float, 2U> pitch{output.engine_frequency / 22050.0F, 1.0F};
-        const std::array<std::size_t, 2U> clip_indices{5U, 4U};
+                                            options.master_volume, true),
+            audio::original_race_voice_gain(255U, options.master_volume, true),
+            audio::original_race_voice_gain(255U, options.master_volume, true)};
+        const std::array<float, 4U> pitch{output.engine_frequency / 22050.0F, 1.0F, 1.0F, 1.0F};
+        const std::array<std::size_t, 4U> clip_indices{5U, 4U, 20U, 21U};
         for (std::size_t i = 0; i < loop_slots.size(); ++i) {
             if (!active[i]) {
                 if (loop_slots[i] >= 0) sound_backend->stop(loop_slots[i]);
@@ -2535,8 +2545,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::vector<simulation::FunInitialPickup> fun_refill_items;
         std::vector<simulation::FunProjectileMotion> fun_projectile_shots;
         std::vector<simulation::FunRearMineWorld::Mine> fun_rear_mines;
-        int fun_ammo_banner_ticks = 0;
-        bool fun_armor_banner_active = false;
+        render::FunBannerState fun_banners{};
         bool fun_flag_placement_failed{};
         bool fun_flag_carried{};
         bool fun_capture_mode{};
@@ -4328,13 +4337,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     if (fun_hud_remaining_centis)
                         render::hud_draw_timer(full_frame_pixels, 640U, 480U, 500, 44,
                             *fun_hud_remaining_centis, hud_small_digits, hud_colon);
-                    const auto& pickup_banner = fun_armor_banner_active
-                        ? fun_armor_banner : fun_ammo_banner;
-                    if (fun_ammo_banner_ticks > 0 && pickup_banner) {
-                        const long x = (640L - static_cast<long>(pickup_banner->width)) / 2;
-                        render::hud_draw_sprite(full_frame_pixels, 640U, 480U, x, 40,
-                                                *pickup_banner, 255, 168, 0);
-                    }
+                    const render::FunBannerSprites banner_sprites{
+                        fun_attack_bonus_banner, fun_combo_x_sprite,
+                        fun_armor_banner, fun_ammo_banner, hud_small_digits};
+                    render::hud_draw_fun_banners(
+                        full_frame_pixels, 640U, 480U, banner_sprites, fun_banners);
                     upload_height = 480U;
                     upload_pixels = &full_frame_pixels;
                 }
@@ -4854,16 +4861,21 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     fun_hud_ammo[i] = equipment.front[i].remaining;
                 fun_hud_rear_ammo = equipment.rear_remaining;
                 fun_hud_extra_ammo = equipment.extra_remaining;
+                if (fun_banners.attack_bonus_ticks > 0) {
+                    --fun_banners.attack_bonus_ticks;
+                    if (fun_banners.attack_bonus_ticks == 0) fun_banners.attack_bonus_combo = 0;
+                }
+                if (fun_banners.armor_up_ticks > 0) --fun_banners.armor_up_ticks;
+                if (fun_banners.ammo_up_ticks > 0) --fun_banners.ammo_up_ticks;
                 if (collected) {
                     const auto armor = world.armor_collected();
                     for (std::size_t i = 0; i < armor; ++i)
                         play_sound(audio::SoundId::armor_pickup, fun_audio_tick);
                     for (std::size_t i = armor; i < collected; ++i)
                         play_sound(audio::SoundId::ammo_pickup, fun_audio_tick);
-                    fun_armor_banner_active = armor != 0U;
-                    fun_ammo_banner_ticks = 180;
+                    if (armor > 0U) fun_banners.armor_up_ticks = 180;
+                    if (collected > armor) fun_banners.ammo_up_ticks = 180;
                 }
-                else if (fun_ammo_banner_ticks > 0) --fun_ammo_banner_ticks;
                 for (const auto& pickup : spawned)
                     play_sound(audio::SoundId::pickup_spawn, fun_audio_tick, std::nullopt,
                                std::array{pickup.position.x, pickup.position.y});
@@ -4879,6 +4891,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             original_callbacks.on_fun_jumpjet = [&](const simulation::OriginalVehicleState& state) {
                 play_sound(audio::SoundId::jumpjet, state.tick ? state.tick - 1U : 0U,
+                           std::nullopt, std::array{static_cast<float>(state.pos_x),
+                                                    static_cast<float>(state.pos_y)});
+            };
+            original_callbacks.on_fun_empty_weapon = [&](const simulation::OriginalVehicleState& state) {
+                play_sound(audio::SoundId::empty_weapon, fun_audio_tick,
                            std::nullopt, std::array{static_cast<float>(state.pos_x),
                                                     static_cast<float>(state.pos_y)});
             };
@@ -4904,9 +4921,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_projectile_shots.clear();
                 fun_rear_mines.clear();
                 loop_controls.reset();
-                fun_ammo_banner_ticks = 0;
-                fun_armor_banner_active = false;
-                loop_slots = {-1, -1};
+                fun_banners = {};
+                loop_slots = {-1, -1, -1, -1};
                 if (sound_backend) sound_backend->clear();
                 placed = {};
                 collision_sparks.clear();

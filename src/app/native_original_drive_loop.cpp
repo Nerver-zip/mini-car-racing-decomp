@@ -917,6 +917,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     }
                     if (fun_session->finished()) held = false;
                     const bool pressed = fun_rear_sampler.step(fun_session->ticks(), held);
+                    if (pressed && state.car_active && !fun_session->finished() &&
+                        state.emp.mask == 0U && options.fun_rear_weapon_id >= 0 &&
+                        fun_equipment->rear_remaining <= 0 &&
+                        callbacks.on_fun_empty_weapon) {
+                        callbacks.on_fun_empty_weapon(state);
+                    }
                     const auto update = fun_rear_mines->step(state, context.parameters,
                         *fun_equipment, options.fun_rear_weapon_id, pressed);
                     expired_clusters = update.cluster_expirations;
@@ -962,6 +968,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         state.pos_y = shot.y;
                     }
                     const auto prior_ammo = fun_equipment->front[0].remaining;
+                    if (state.car_active && !fun_session->finished() &&
+                        state.emp.mask == 0U && callbacks.on_fun_empty_weapon) {
+                        for (std::size_t i = 0; i < pressed.size(); ++i) {
+                            if (pressed[i] && options.fun_front_weapon_ids[i] >= 0 &&
+                                fun_equipment->front[i].remaining <= 0) {
+                                callbacks.on_fun_empty_weapon(state);
+                            }
+                        }
+                    }
                     fun_projectiles->update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
                                        held, pressed);
                     for (const auto& position : expired_clusters)

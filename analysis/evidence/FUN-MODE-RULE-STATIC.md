@@ -2746,3 +2746,73 @@ implement these rules. Headless `time-trial-hud` unit tests pass, and native
 `mcr-fun-frontend-smoke.py` captures on world 41 (`capture-track-0.png`,
 `keep-track-0.png`) confirm the 9-pixel blue `x` minimap marker and `PTS: 0` /
 `PTS: 0.0` layout. Multiplayer rank layouts and other HUD states remain open.
+
+## Fun HUD banner stack (`FUN_0043d5a0` / `FUN_0040eb50` / `FUN_0043fdd0`)
+
+Static disassembly of `FUN_0043d5a0` (`0x43d5a0..0x43dc4f`), `FUN_0040eb50`
+(`0x40eb50..0x40ecd4`), and `FUN_0043fdd0` (`0x43fdd0..0x43fe41`) on canonical
+`AsphaltDuell.exe` (`75df2508...`) establishes the Fun event-banner stack:
+
+1. **Color interpolation (`FUN_0043fdd0`):** each active banner's 180-tick
+   (`1.5 * nominal_hz`) timer blends `0xffb000` (amber-orange) toward `0xffffff`
+   (white) using `alpha = clamp((timer * 255) / 180, 0, 255)` before converting
+   to RGB565 via `FUN_0043ecc0`.
+2. **Vertical stacking (`0x43d5a0..0x43dc4f`):** banners draw centered
+   horizontally at `x = (640 - width) / 2` starting at `y = 40`, advancing
+   `y_offset` by `sprite_height + 2` after each active banner up to the `219`
+   (`0xdb`) vertical cap:
+   - `Attack Bonus!` (`DAT 236`, `hud+0x2bc`): when combo count `> 1`, draws
+     the clamped digit `2..9` at `(320, base_y + y_offset)` and `x` (`DAT 224`,
+     `hud+0x2a0`) at `(320 - x_width, base_y + y_offset + 4)`, advancing
+     `y_offset` by `digit_height + 2`.
+   - `Armor up!` (`DAT 239`, `hud+0x2d0`) and `Ammo up!` (`DAT 234`,
+     `hud+0x2b8`) follow in fixed slot order so simultaneous pickups stack
+     rather than overwrite.
+
+Native `hud_lerp_banner_color` and `hud_draw_fun_banners` in
+`include/mcr/render/time_trial_hud.hpp` (wired in `src/app/native_race_viewer.cpp`)
+reconstruct this stack; `time-trial-hud` unit tests and world-41 repair/ammo
+frontend smokes pass.
+
+## Natural garage-purchased Nitro, looping Nitro/EMP audio, and empty-weapon click (`414`)
+
+Static disassembly of `FUN_0040c160` (`0x40c160..0x40c279`), `FUN_0040c280`
+(`0x40c280..0x40c41e`), and `FUN_0040b100` (`0x40b100..0x40b222`) plus isolated
+zero-injection Wine Capture `20261206T223935Z-2183425` (`mcr12-natural-nitro-empty`,
+Model 3 with Fun starting money, garage-purchased ID-4 Laser and Nitro, profile
+restored to `f3e2723dd2...`) establish:
+
+1. **Empty-weapon click (`DAT 414` / `0x19e`):** firing an empty slot logs
+   `tick=450 call=0x0040b12e id=414 result=28` in `audio_events.txt` (SHA-256
+   `9a901875ff77cd3e6583eef70717c5b512cf0d120ac5e3dfae95e164de37651a`) at the
+   car's XY coordinates.
+2. **Nitro (`DAT 380`) and EMP (`DAT 415`) looping voices:** `FUN_0040c160`
+   allocates looping channels `+0xa78` (`380`) and `+0xa7c` (`415`);
+   `FUN_0040c280` starts `380` while `car_active && booster_timer > 0` and `415`
+   while `car_active && emp_jammed`. In `audio_loops.txt` (SHA-256
+   `4b77111895f532b543021502ac815b3003e6663d5bd1b6ef28e343c8182f7a54`), slot 2
+   (`id=380`) transitions from inactive (`flags=0x00000001`) at tick `503` to
+   active (`flags=0x00000020 gain=255 pan=0 hz=22050 loop=1`) for ticks
+   `504..539` after natural Nitro activation (`fun_extra.bin` SHA-256
+   `2a89308c02a6ee665393e1a7011a90974129f004721197af54c8d1cd3eacc095`).
+
+Native `SoundId::nitro_loop`/`empty_weapon`/`emp_loop` (`include/mcr/audio/sound_event.hpp`),
+`RaceAudioControls::step` (`src/audio/race_audio_controls.cpp`), `on_fun_empty_weapon`
+(`src/app/native_original_drive_loop.cpp`), and 4-slot `loop_slots`
+(`src/app/native_race_viewer.cpp`) implement this behavior; `audio-clip` tests
+pass.
+
+## World-43 Keep the Flag and uninterrupted `>13` periodic awards
+
+Isolated zero-injection Wine run `mcr12-keep-world43-uninterrupted` (canonical
+`75df2508...`, profile restored to `f3e2723dd2...`) selected Keep the Flag on
+Fun track index 2 (`course_id = 43`, 2-minute limit `time_cfg = 7200`), drove
+target-guided to natural pickup at tick `547` (`carrier: -1 -> 0`,
+`score: 0 -> 1`, `counter: 239`), and held the flag uninterrupted through `15`
+periodic awards to `score = 16` (`PTS: 1.6` in `orig-keep-world43-pts15.png`,
+SHA-256 `37bd9960e97d845143e10e2dbdb069722211b79720def273540f2460411ad9ed`) at
+ticks `787, 1028, 1269, 1510, 1751, 1992, 2233, 2474, 2715, 2956, 3197, 3438, 3679, 3920, 4161`
+(first interval `240` ticks after pickup, followed by fourteen exact `241`-tick
+intervals). Trace SHA-256s: `fun_lifecycle.bin`
+`13803d75a50467873758ee9482b294fb34076824f2865bf0ec1989cf62048901`, `fun_state.bin`
+`6da2698d4df900fa9bf5eb7bc9aafd1435dd4f875d8a7c9060bf07d40d724564`.

@@ -109,9 +109,14 @@ int main() {
     input.throttle_target = 1.0F;
     loops = controls.step(input);
     assert(!loops.skid_active && loops.engine_frequency == 33478);
+    assert(!loops.nitro_active && !loops.emp_active);
+    input.boosted = true;
+    input.emp_jammed = true;
+    loops = controls.step(input);
+    assert(loops.nitro_active && loops.emp_active);
     input.active = false;
     loops = controls.step(input);
-    assert(!loops.engine_active && !loops.skid_active);
+    assert(!loops.engine_active && !loops.skid_active && !loops.nitro_active && !loops.emp_active);
     params.priority = 2;
     assert(mixer.play(tone, params) == 0);
     mixer.clear();

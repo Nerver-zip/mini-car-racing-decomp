@@ -984,29 +984,37 @@ multi-player result screens remain unverified. See
 [natural duel evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-missile-kill-and-respawn).
 
 
-## Fun Mode HUD layout boundary
+## Fun Mode HUD layout, banners, and audio boundary
 
 Static disassembly (`0x43c0d8..0x43c0df`, `0x43d340..0x43d447`,
-`0x43e4c0..0x43e6ab`) and original post-HUD captures (`frame_full_000000.ppm`
-world-41 CTF tick 0 and `frame_full_000800.ppm` world-41 Keep tick 800) confirm
-the 9-pixel 5x5 blue `x` minimap flag marker, Keep the Flag `PTS: X.Y` decimal
-formatting (DAT `225` at `+14y`), 1-player minutes-limit timer at `(500, 44)`,
-and absence of Time Trial countdown lamps at tick 0. Native `time-trial-hud`
-unit tests and world-41 Capture/Keep frontend captures verify the layout;
+`0x43d5a0..0x43dc4f`, `0x43e4c0..0x43e6ab`, `0x43fdd0..0x43fe41`,
+`0x40c160..0x40c41e`, `0x40b100..0x40b222`) and original captures (`frame_full_000000.ppm`
+world-41 CTF tick 0, `frame_full_000800.ppm` world-41 Keep tick 800, and
+`20261206T223935Z-2183425` Model 3 Nitro/empty Laser) confirm the 9-pixel 5x5
+blue `x` minimap flag marker, Keep `PTS: X.Y` decimal formatting (DAT `225` at
+`+14y`), 1-player minutes-limit timer at `(500, 44)`, absence of Time Trial
+countdown lamps at tick 0, stacked event banners (`Attack Bonus!` DAT `236` +
+combo `x`, `Armor up!` DAT `239`, `Ammo up!` DAT `234`, `0xffb000 -> 0xffffff`),
+empty-weapon click `414`, and Nitro/EMP loops `380`/`415`. Native `time-trial-hud`,
+`audio-clip`, and world-41 Capture/Keep/repair/ammo frontend captures pass;
 multiplayer HUD layouts and timed-HUD pixel-exact full-frame diffs remain
 unverified. See
 [Fun HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#fun-mode-hud-layout-keep-decimal-score-and-minimap-flag-marker).
 
 
-## Fun Flag RNG repeated-session and CTF Pause/Cancel boundary
+## Fun Flag RNG repeated-session, Countdown Esc, and World-43 Keep boundary
 
 Two world-41 CTF launches (`20261206T211747Z-2084631`, `20261206T212313Z-2091750`)
 verify `0x4191a7` (`timeGetTime()` -> `0x44ebf0`) produces distinct seeds and
 initial flag XYZ on fresh launches, and consecutive Match 1 -> Cancel -> Match 2
-advances `0x46f1ec` without re-seeding. The consecutive run also confirms CTF
-Pause -> Cancel race -> Race results -> Overall Rating -> Fun tracks; a native
-consecutive-session test (`Deathmatch -> CTF -> Keep -> Restart`) verifies zero
-stale state. Countdown/carried-flag Esc and multi-participant cancellation
-remain unverified. See
+advances `0x46f1ec` without re-seeding. Runs `20261206T212313Z-2091750` and
+`20261206T223221Z-2175561` confirm both active-play and pre-green countdown
+(`293` ticks) `Esc` -> Pause -> Cancel race -> Race results -> Overall Rating ->
+Fun tracks. Zero-injection World-43 Keep run `mcr12-keep-world43-uninterrupted`
+confirms natural pickup (`tick 547`) and `15` uninterrupted periodic awards to
+`PTS: 1.6` at exact `241`-tick intervals. A native consecutive-session test
+(`Deathmatch -> CTF -> Keep -> Restart`) verifies zero stale state.
+Carried-flag destruction Esc, worlds 44–51 runtime samples, and multi-participant
+cancellation remain unverified. See
 [candidate evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md#repeated-launches-and-consecutive-matches)
 and [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#capture-the-flag-pause-and-cancellation).

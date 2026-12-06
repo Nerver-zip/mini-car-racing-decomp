@@ -450,6 +450,61 @@ int main() {
         CHECK(keep_frame[20U * 640U + 568U] == 0xffffU);
     }
 
+    // Fun banner color lerp (FUN_0043fdd0) and vertical stacking (FUN_0043d5a0).
+    {
+        const auto c_max = hud_lerp_banner_color(180, 180);
+        CHECK(c_max.r == 254U && c_max.g == 175U && c_max.b == 0U);
+        const auto c_min = hud_lerp_banner_color(1, 180);
+        CHECK(c_min.r == 254U && c_min.g == 253U && c_min.b == 253U);
+        const auto c_mid = hud_lerp_banner_color(90, 180);
+        CHECK(c_mid.r == 254U && c_mid.g == 214U && c_mid.b == 127U);
+
+        FunBannerSprites banners;
+        banners.attack_bonus = mcr::formats::HudSprite{40U, 20U, std::vector<std::uint8_t>(40U * 20U, 8U)};
+        banners.combo_x = mcr::formats::HudSprite{10U, 10U, std::vector<std::uint8_t>(10U * 10U, 8U)};
+        banners.armor_up = mcr::formats::HudSprite{40U, 20U, std::vector<std::uint8_t>(40U * 20U, 8U)};
+        banners.ammo_up = mcr::formats::HudSprite{40U, 20U, std::vector<std::uint8_t>(40U * 20U, 8U)};
+        for (std::size_t d = 0U; d < 10U; ++d) {
+            banners.small_digits[d] = mcr::formats::HudSprite{10U, 14U, std::vector<std::uint8_t>(10U * 14U, 8U)};
+        }
+
+        // Armor Up + Ammo Up stack at y=40 and y=62 (40 + 20 + 2).
+        std::vector<std::uint16_t> stack_frame(640U * 300U, 0U);
+        FunBannerState stack_state{};
+        stack_state.armor_up_ticks = 180;
+        stack_state.ammo_up_ticks = 180;
+        hud_draw_fun_banners(stack_frame, 640U, 300U, banners, stack_state);
+        CHECK(stack_frame[40U * 640U + 300U] != 0U);
+        CHECK(stack_frame[60U * 640U + 300U] == 0U);
+        CHECK(stack_frame[62U * 640U + 300U] != 0U);
+
+        // Attack Bonus alone (combo=1) draws no combo digit/x; combo=15 clamps to 9.
+        std::vector<std::uint16_t> combo_frame(640U * 300U, 0U);
+        FunBannerState single_state{};
+        single_state.attack_bonus_ticks = 180;
+        single_state.attack_bonus_combo = 1;
+        hud_draw_fun_banners(combo_frame, 640U, 300U, banners, single_state);
+        CHECK(combo_frame[40U * 640U + 300U] != 0U);
+        CHECK(combo_frame[62U * 640U + 320U] == 0U);
+
+        std::fill(combo_frame.begin(), combo_frame.end(), 0U);
+        single_state.attack_bonus_combo = 15;
+        single_state.armor_up_ticks = 180;
+        hud_draw_fun_banners(combo_frame, 640U, 300U, banners, single_state);
+        CHECK(combo_frame[62U * 640U + 320U] != 0U);  // clamped '9' at (320, 62)
+        CHECK(combo_frame[66U * 640U + 310U] != 0U);  // 'x' at (310, 66)
+        // Armor Up follows at 40 + 22 + 16 = 78.
+        CHECK(combo_frame[78U * 640U + 300U] != 0U);
+
+        // Vertical cap (y_offset + h + 2 <= 219): tall 220px banner is skipped.
+        banners.ammo_up = mcr::formats::HudSprite{40U, 220U, std::vector<std::uint8_t>(40U * 220U, 8U)};
+        std::vector<std::uint16_t> cap_frame(640U * 300U, 0U);
+        FunBannerState cap_state{};
+        cap_state.ammo_up_ticks = 180;
+        hud_draw_fun_banners(cap_frame, 640U, 300U, banners, cap_state);
+        CHECK(cap_frame[40U * 640U + 300U] == 0U);
+    }
+
     if (failures) return EXIT_FAILURE;
     std::cout << "time_trial_hud_test passed\n";
 }

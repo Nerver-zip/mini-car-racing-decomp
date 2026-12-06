@@ -31,11 +31,31 @@ Keep the PR in Draft and do not merge.
 
 - The Fun HUD now implements x86-verified Keep the Flag `PTS: X.Y` decimal
   scoring (`0x43e5e3..0x43e6a2`, DAT `225` at `+14y`), the 9-pixel 5x5 blue `x`
-  minimap flag marker (`0x43d340..0x43d447`, `0x001b`/`0x001f`), and the
-  1-player minutes-limit timer position `(500, 44)` (`0x43c0d8..0x43c0df`).
-  `time-trial-hud` unit tests and world-41 Capture/Keep frontend captures pass;
-  multiplayer HUD layouts remain open. See
+  minimap flag marker (`0x43d340..0x43d447`, `0x001b`/`0x001f`), the 1-player
+  minutes-limit timer position `(500, 44)` (`0x43c0d8..0x43c0df`), and the
+  `FUN_0043d5a0` / `FUN_0043fdd0` stacked banner pipeline (`Attack Bonus!` DAT
+  `236` + combo `2..9` `x` DAT `224`, `Armor up!` DAT `239`, `Ammo up!` DAT
+  `234`, 180-tick `0xffb000 -> 0xffffff` fade, `219`-pixel cap).
+  `time-trial-hud` unit tests and world-41 Capture/Keep/repair/ammo frontend
+  captures pass; multiplayer HUD layouts remain open. See
   [Fun HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#fun-mode-hud-layout-keep-decimal-score-and-minimap-flag-marker).
+
+- Isolated zero-injection Wine captures also close three further Fun gaps:
+  (1) **Countdown Escape** (`20261206T223221Z-2175561`, `293` pre-green ticks):
+  Escape during countdown opens the 2-button **Pause** dialog and **Cancel
+  race** routes through **Race results** -> **Overall Rating** -> **Fun
+  tracks** (`orig-countdown-esc.png`), matching native; (2) **Natural garage
+  Nitro & empty-weapon click** (`20261206T223935Z-2183425`, Model 3): firing
+  an empty Laser logs `id=414` at `0x40b12e` and activating bought Nitro logs
+  loop `380` (`flags=0x00000020 gain=255 hz=22050`) for ticks `504..539`
+  (native Nitro `380`, EMP `415`, and empty-weapon `414` implemented and
+  `audio-clip` tested); (3) **World-43 Keep `15` uninterrupted periodic
+  awards** (`mcr12-keep-world43-uninterrupted`, `course_id=43`): natural pickup
+  at tick `547` followed by 15 uninterrupted periodic awards to `score=16`
+  (`PTS: 1.6`, exact `241`-tick cadence). Remaining worlds 44–51, multiplayer HUD/ties,
+  and moving-target multi-weapon combat remain open. See
+  [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#countdown-escape-and-cancellation)
+  and [Fun evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#world-43-keep-the-flag-and-uninterrupted-13-periodic-awards).
 
 - A natural two-participant original Deathmatch run (`20261206T204933Z-2050161`,
   zero state injection, `FUN_DUEL_POSE_TRACE=1`) purchased ID-3 Missiles in the

@@ -294,9 +294,19 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         raise RuntimeError(f"{name}: objective audio could not initialize: {output[-3000:]}")
                     if name == "capture" and (len(capture_sounds) != 1 or periodic_sounds):
                         raise RuntimeError(f"{name}: capture sound sequence mismatch: {audio}")
-                    if name == "keep" and (capture_sounds or len(periodic_sounds) !=
-                                           (0 if fatal_flag_fixture else 1)):
-                        raise RuntimeError(f"{name}: periodic sound sequence mismatch: {audio}")
+                    if name == "keep":
+                        if fatal_flag_fixture:
+                            if capture_sounds or periodic_sounds:
+                                raise RuntimeError(f"{name}: periodic sound sequence mismatch: {audio}")
+                        else:
+                            periodic_ticks = [
+                                int(m.group(1))
+                                for m in re.finditer(r"^(\d+),424,424$", audio, re.MULTILINE)
+                            ]
+                            if capture_sounds or not (1 <= len(periodic_ticks) <= 2):
+                                raise RuntimeError(f"{name}: periodic sound sequence mismatch: {audio}")
+                            if len(periodic_ticks) == 2 and periodic_ticks[1] - periodic_ticks[0] not in (240, 241):
+                                raise RuntimeError(f"{name}: periodic sound cadence mismatch: {audio}")
                 if (repair_fixture or ammo_pickup_fixture) and (
                         "audio unavailable:" in output or "audio resource 419:" in output or
                         "audio resource 420:" in output or "audio resource 423:" in output):

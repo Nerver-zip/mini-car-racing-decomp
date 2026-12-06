@@ -285,6 +285,95 @@ inline void hud_draw_fun_score(
     draw_digit(score % 10, pen_x, base_y);
 }
 
+struct HudBannerRgb {
+    std::uint8_t r{};
+    std::uint8_t g{};
+    std::uint8_t b{};
+};
+
+// FUN_0043fdd0(0xffb000, 0xffffff, alpha): interpolates from white (alpha=0)
+// to amber-orange (255, 176, 0) as timer_ticks approaches max_ticks (180).
+[[nodiscard]] constexpr HudBannerRgb hud_lerp_banner_color(
+    int timer_ticks, int max_ticks = 180) noexcept {
+    if (max_ticks <= 0) return {255U, 255U, 255U};
+    const int alpha = std::clamp((timer_ticks * 255) / max_ticks, 0, 255);
+    const int inv = 255 - alpha;
+    return {
+        static_cast<std::uint8_t>((255 * alpha + 255 * inv) >> 8),
+        static_cast<std::uint8_t>((176 * alpha + 255 * inv) >> 8),
+        static_cast<std::uint8_t>((0 * alpha + 255 * inv) >> 8),
+    };
+}
+
+struct FunBannerSprites {
+    std::optional<formats::HudSprite> attack_bonus;  // DAT 236
+    std::optional<formats::HudSprite> combo_x;       // DAT 224 (`x`)
+    std::optional<formats::HudSprite> armor_up;      // DAT 239
+    std::optional<formats::HudSprite> ammo_up;       // DAT 234
+    std::array<std::optional<formats::HudSprite>, 10U> small_digits;
+};
+
+struct FunBannerState {
+    int attack_bonus_ticks{};
+    int attack_bonus_combo{};
+    int armor_up_ticks{};
+    int ammo_up_ticks{};
+    int max_ticks{180};
+};
+
+// FUN_0043d5a0 (0x43d5a0..0x43dc4f): draws stacked Fun event banners centered
+// at x=320 starting at y=40, advancing y_offset by (sprite_height + 2) up to
+// the 219px (0xdb) vertical cap.
+inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
+                                 std::size_t width, std::size_t height,
+                                 const FunBannerSprites& sprites,
+                                 const FunBannerState& state) {
+    constexpr long kBaseY = 40L;
+    constexpr long kMaxYOffset = 219L;  // 0xdb
+    long y_offset = 0L;
+
+    const auto draw_centered = [&](const formats::HudSprite& sprite,
+                                   int timer_ticks) -> bool {
+        const long sprite_h = static_cast<long>(sprite.height);
+        if (y_offset + sprite_h + 2L > kMaxYOffset) return false;
+        const auto color = hud_lerp_banner_color(timer_ticks, state.max_ticks);
+        const long x = (static_cast<long>(width) - static_cast<long>(sprite.width)) / 2L;
+        hud_draw_sprite(pixels, width, height, x, kBaseY + y_offset, sprite,
+                        color.r, color.g, color.b);
+        y_offset += sprite_h + 2L;
+        return true;
+    };
+
+    if (state.attack_bonus_ticks > 0 && sprites.attack_bonus &&
+        draw_centered(*sprites.attack_bonus, state.attack_bonus_ticks)) {
+        if (state.attack_bonus_combo > 1) {
+            const int combo = std::clamp(state.attack_bonus_combo, 2, 9);
+            const auto& digit = sprites.small_digits[static_cast<std::size_t>(combo)];
+            const auto color = hud_lerp_banner_color(
+                state.attack_bonus_ticks, state.max_ticks);
+            if (digit) {
+                hud_draw_sprite(pixels, width, height, 320L, kBaseY + y_offset,
+                                *digit, color.r, color.g, color.b);
+            }
+            if (sprites.combo_x) {
+                const long x_pos = 320L - static_cast<long>(sprites.combo_x->width);
+                hud_draw_sprite(pixels, width, height, x_pos,
+                                kBaseY + y_offset + 4L, *sprites.combo_x,
+                                color.r, color.g, color.b);
+            }
+            if (digit) {
+                y_offset += static_cast<long>(digit->height) + 2L;
+            }
+        }
+    }
+    if (state.armor_up_ticks > 0 && sprites.armor_up) {
+        draw_centered(*sprites.armor_up, state.armor_up_ticks);
+    }
+    if (state.ammo_up_ticks > 0 && sprites.ammo_up) {
+        draw_centered(*sprites.ammo_up, state.ammo_up_ticks);
+    }
+}
+
 // Status strip background: DAT 227, copied to rows 460..479. Zero palette
 // entries are transparent (0x43e8ac).
 inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,

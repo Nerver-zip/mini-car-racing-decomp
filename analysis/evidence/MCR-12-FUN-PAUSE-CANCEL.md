@@ -86,5 +86,17 @@ race** -> **Race results** (`results.png`, SHA-256
 `a22a913812e97430fed9b5f17468d576421d9158855b764c606e26128b1e0b7a`), and clicked
 **Ok** -> **Fun tracks** selector (`selector.png`, SHA-256
 `caf2bd9057a1b89d572d8ee7d121588b140570708c119abc30a8c12acc64327f`), then
-re-launched Match 2 cleanly. Countdown Esc, carrier-destruction Esc, and
-multiplayer cancellation remain unverified.
+re-launched Match 2 cleanly.
+
+## Countdown Escape and cancellation
+
+Isolated world-41 CTF run `20261206T223221Z-2175561` (`mcr12-countdown-esc`,
+canonical `75df2508...`, zero state injection, profile restored to
+`f3e2723dd2...`) pressed Escape during the pre-green countdown (`293` telemetry
+records, `0` post-green sim ticks). `orig-countdown-esc.png` (SHA-256
+`ab76bd4da73c079d7904dd429e6717f52c4bd3cb8f887d35043a3fafb7769d0f`) confirms
+the two-button **Pause** dialog (**Cancel race**, **Ok**) opens during countdown
+and freezes simulation; clicking **Cancel race** routes cleanly through
+**Race results** (`1. race`, `Player`, `0`) -> **Overall Rating** -> **Fun
+tracks**, matching native `native_original_drive_loop.cpp`. Carrier-destruction
+Esc and multiplayer cancellation remain unverified.

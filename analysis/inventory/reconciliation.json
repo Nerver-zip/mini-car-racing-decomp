@@ -958,6 +958,16 @@
     ]
    },
    {
+    "address": "0x0040b100",
+    "function_id": "fn_0040aef0",
+    "function_name": "FUN_0040aef0",
+    "gap_start": null,
+    "mapping": "contained_in_recognized_function",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    ]
+   },
+   {
     "address": "0x0040b460",
     "function_id": "fn_0040b460",
     "function_name": "FUN_0040b460",
@@ -1031,12 +1041,23 @@
     ]
    },
    {
+    "address": "0x0040c160",
+    "function_id": "fn_0040c150",
+    "function_name": "FUN_0040c150",
+    "gap_start": null,
+    "mapping": "contained_in_recognized_function",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    ]
+   },
+   {
     "address": "0x0040c280",
     "function_id": "fn_0040c280",
     "function_name": "FUN_0040c280",
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
     ]
@@ -3879,6 +3900,16 @@
     ]
    },
    {
+    "address": "0x0043d5a0",
+    "function_id": "fn_0043d5a0",
+    "function_name": "FUN_0043d5a0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    ]
+   },
+   {
     "address": "0x0043dc50",
     "function_id": "fn_0043dc50",
     "function_name": "FUN_0043dc50",
@@ -3960,6 +3991,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
     ]
    },
@@ -4075,6 +4107,16 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+    ]
+   },
+   {
+    "address": "0x0043fdd0",
+    "function_id": "fn_0043fdd0",
+    "function_name": "FUN_0043fdd0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
     ]
    },
    {
@@ -5203,11 +5245,11 @@
    }
   ],
   "mapping_counts": {
-   "contained_in_recognized_function": 9,
-   "one_to_one": 397,
+   "contained_in_recognized_function": 11,
+   "one_to_one": 399,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 411
+  "unique_addresses": 415
  },
  "evidence_only_addresses": [
   {
