@@ -1179,11 +1179,11 @@
   },
   "fn_0040f900": {
    "binary_understanding": "analyzed",
-   "rationale": "Active world-object/vehicle iteration and its contact-to-dispatch call sequence documented in the natural CTF evidence. The mine owner-contact gate is statically traced; its return contact is not runtime-verified."
+   "rationale": "Active world-object/vehicle iteration and its contact-to-dispatch call sequence documented in natural CTF evidence; one prepared owner mine return confirms the separation gate and removal."
   },
   "fn_0040fcd0": {
    "binary_understanding": "analyzed",
-   "rationale": "Flag and Ammo Up interaction branches documented from the pinned executable and bounded world-41 runtime observations."
+   "rationale": "Flag and Ammo Up interaction branches documented from the pinned executable and bounded world-41 runtime observations. A prepared owner return confirms mine damage 30 and removal; other mine effects remain bounded."
   },
   "fn_0040d190": {
    "binary_understanding": "analyzed",

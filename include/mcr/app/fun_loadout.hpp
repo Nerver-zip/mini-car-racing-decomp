@@ -27,7 +27,8 @@ fun_front_weapon_ids(const VehicleLoadout& loadout) noexcept {
 }
 
 // The selected front item stores a display cell; the original uses a weapon
-// ID. Special cell 1 is Active armor, which provides one protection charge.
+// ID. Standard rear mine definition 0 supplies one charge per level.
+// Special cell 1 is Active armor, which provides one protection charge.
 [[nodiscard]] inline simulation::FunRefillState
 fun_front_refill_state(const VehicleLoadout& loadout) noexcept {
     simulation::FunRefillState state{};
@@ -38,6 +39,11 @@ fun_front_refill_state(const VehicleLoadout& loadout) noexcept {
         const auto id = frontend_weapon_order[item.cell];
         state.front[i].factor = item.level;
         state.front[i].multiplier = fun_front_capacity_per_level[id];
+    }
+    if (loadout.back.cell == 0U && loadout.back.level > 0U &&
+        loadout.back.level <= garage_maximum_level) {
+        state.rear_factor = loadout.back.level;
+        state.rear_multiplier = 1U;
     }
     if (loadout.special.cell == 1U && loadout.special.level > 0U)
         state.special_capacity = 1U;

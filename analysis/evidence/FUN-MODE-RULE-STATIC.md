@@ -1980,11 +1980,46 @@ hash checks were restored/verified after exit.
 contact model, with native tests for the two captured samples. The supplied
 input is already an action edge. It is **not wired into gameplay**. The x86
 owner-contact path at `FUN_0040f900` (RVA `0xf900`) records a state after an
-owner no-contact result and ignores initial owner contact; the native test of
-returning to a separated mine is static-derived, not an original-runtime
-comparison. Contact dispatch at `FUN_0040fcd0` (RVA `0xfcd0`) includes damage
-and effects that are not implemented here; other participants, pool allocation,
-contact side effects, audio, visual presentation and the remaining rear items
-are also open. An attempted original return after moving two units went outside
+owner no-contact result and ignores initial owner contact; a later prepared original return is compared with the native test below. Contact dispatch at `FUN_0040fcd0` (RVA `0xfcd0`) applies the bounded
+owner damage and vertical impulse described below; other participants, pool
+allocation, contact side effects, audio integration, visual presentation and
+the remaining rear items are open. An attempted original return after moving two units went outside
 the track and destroyed the vehicle before return; two later attempts ended
 before the race. None verifies mine damage or owner return.
+
+### Prepared original owner return and standard mine capacity
+
+In headless run `20261206T080103Z-1258959`, the isolation smoke passed. The
+shim prepared ID 0 and two charges at tick 499, moved the owner 0.20 units
+from the newly placed object at tick 525, and returned it to the object's
+float XYZ at tick 540. This is a prepared contact, not a natural driving run.
+Object slot 19 had owner-immunity byte `+0x16 = 0` at tick 524, `1` at
+525 and 539, and was inactive at 540. Health was 60 through tick 539 and 30
+at tick 540; sound request 409 was logged at tick 540. At tick 541 the sampled
+Z was 0.004375 after the impact. The original action and health path were not
+replaced by the instrumentation. The wrapper exited 0 and restored the saved
+profile. `fun_rear_objects.bin`, `telemetry.bin` and `audio_events.txt` in
+`analysis/raw/qa-harness/mcr12-rear-contact-driven/qa-io/` have SHA-256
+`7f2546e3181c2250cfeeaa6f35ce54479ec2bcbaed4cf2c77250403b9c07361b`,
+`7e2fa7ceb659bd45c979acb68157a795ef6c3a6d5ca33d2a201fadaa001246cd` and
+`6771eaf63b8458a75ba193f59a121f447a92275013b467823ae66434d17928c3`.
+
+For the pinned binary, `0x40fcff..0x40fd55` calls damage 30, then on
+acceptance calls `FUN_0040d190` (RVA `0xd190`) with `0.55f`; if health is
+nonnegative, `0x40fe84..0x40fe94` calls the radial impulse helper with `1.0f`.
+A blocked hit branches directly to object removal at `0x40fee1`. The portable
+owner-contact model now applies these branches; its regression matches the
+prepared health and removal samples. Vertical velocity `0.55f` and blocked
+contact behavior are statically supported and native-tested but were not
+directly recorded in this original run. Sound 409, effects, attribution
+integration and the full collision side effects are not yet wired.
+
+The Fun initializer at `0x422c39..0x422c57` selects the definition's `+8`
+field and passes the selected ID, saved level and field to `FUN_0040cf30`
+(RVA `0xcf30`), which stores the level and multiplier at car `+0x95c/+0x960`.
+Type-0 initialization at `0x40f093` sets definition `+8` to 1. The native
+loadout mapping now initializes the standard mine's ammunition to its level
+and the existing refill helper restores that count. This capacity mapping is
+static-derived and native-tested; the prepared capture injected two charges
+and does not verify garage-to-race initialization. No values are inferred for
+other rear items. The mine model is not yet connected to the gameplay loop.

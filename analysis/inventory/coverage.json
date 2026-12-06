@@ -620,10 +620,10 @@
    "verified": 7
   },
   "collision": {
-   "functions": 25,
-   "game_logic": 25,
-   "implemented": 23,
-   "verified": 19
+   "functions": 26,
+   "game_logic": 26,
+   "implemented": 24,
+   "verified": 20
   },
   "hud": {
    "functions": 31,
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "b15f1c0214dabac73042077d555a19de40d850fbcf7f16a008d2627b3e638234",
-    "manual_review": "d9958b97086667fca371c3f24dd8a024a04ccb69566691a3cc4557c7ce802ab0"
+    "function_map": "cd03e6472a5715a4f13100fe33f1c7e11f05be83ef3963e29966cad1516f537a",
+    "manual_review": "f1bd5fa50cb929b45b37308a4398807d0c0bac677c2fffaacd455371ae540dfc"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

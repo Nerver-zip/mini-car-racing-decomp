@@ -70,6 +70,43 @@ int main() {
               "charge consumption precedes a failed object allocation");
     }
     {
+        // Prepared original self-contact run 20261206T080103Z-1258959.
+        FunRearMineWorld mines;
+        OriginalVehicleState owner{};
+        owner.pos_x = 5.482646469201176;
+        owner.pos_y = -2.4392135366797447;
+        owner.current_health = 60;
+        owner.contact_state = GroundContactState::on_ground;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState equipment{};
+        equipment.rear_remaining = 1U;
+        (void)mines.step(owner, params, equipment, 0, true);
+        owner.pos_x = static_cast<double>(mines.mines()[0].x) + 0.2;
+        owner.pos_y = mines.mines()[0].y;
+        (void)mines.step(owner, params, equipment, 0, false);
+        owner.pos_x = mines.mines()[0].x;
+        const auto hit = mines.step(owner, params, equipment, 0, false);
+        check(hit.owner_contacts == 1U && hit.owner_hits == 1U &&
+              owner.current_health == 30 && mines.mines().empty() &&
+              std::abs(owner.vel_z - static_cast<double>(0.55F)) < 1e-7,
+              "prepared owner return damages and removes standard mine");
+        owner.current_health = 60;
+        owner.vel_z = 0.0;
+        equipment.rear_remaining = 1U;
+        equipment.special_remaining = 1U;
+        (void)mines.step(owner, params, equipment, 0, true);
+        owner.pos_x += 0.2;
+        (void)mines.step(owner, params, equipment, 0, false);
+        owner.pos_x = mines.mines()[0].x;
+        const auto blocked = mines.step(owner, params, equipment, 0, false);
+        check(blocked.owner_contacts == 1U && blocked.owner_hits == 0U &&
+              blocked.blocked_contacts == 1U && owner.current_health == 60 &&
+              equipment.special_remaining == 0U && mines.mines().empty(),
+              "protection consumes the mine without applying damage");
+    }
+    {
         FunModeSession keep_sounds({FunMode::keep_flag, FunLimitKind::score, 10, 1});
         keep_sounds.flag_acquired(0U);
         check(keep_sounds.take_score_events().empty(), "Keep pickup is not a periodic score event");
@@ -880,12 +917,21 @@ int main() {
     mcr::app::VehicleLoadout equipped{};
     equipped.front[0] = {0U, 1U}; // Laser, original ID 4.
     equipped.front[1] = {1U, 3U}; // Original ID 0.
+    equipped.back = {0U, 3U}; // Standard mine, three charges.
     equipped.special = {1U, 1U}; // Active armor.
     const auto equipment = mcr::app::fun_front_refill_state(equipped);
     check(equipment.front[0].factor == 1U && equipment.front[0].multiplier == 1U &&
           equipment.front[0].remaining == 1U && equipment.front[1].remaining == 30U &&
-          equipment.front[2].remaining == 0U && equipment.special_capacity == 1U &&
+          equipment.front[2].remaining == 0U && equipment.rear_remaining == 3U &&
+          equipment.special_capacity == 1U &&
           equipment.special_remaining == 1U, "loadout maps front ammunition and Active armor");
+    auto depleted = equipment;
+    depleted.rear_remaining = 0U;
+    refill_fun_equipment(depleted);
+    check(depleted.rear_remaining == 3U, "Ammo Up restores standard mine charges");
+    equipped.back = {1U, 3U};
+    check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 0U,
+          "unreconstructed rear equipment does not receive speculative ammunition");
     mcr::app::VehicleLoadout swarmer_loadout{};
     swarmer_loadout.front[0] = {6U, 1U}; // Seventh garage cell, original ID 5.
     const auto swarmer_ids = mcr::app::fun_front_weapon_ids(swarmer_loadout);

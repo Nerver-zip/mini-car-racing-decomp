@@ -2448,6 +2448,7 @@
    "qualified_name": "FUN_0040fcd0",
    "region": "game_code",
    "subsystem_tags": [
+    "collision",
     "vehicle_data"
    ],
    "unresolved_indirect_sites": 1
@@ -27999,7 +28000,7 @@
  "subsystem_tag_counts": {
   "audio": 38,
   "camera": 11,
-  "collision": 25,
+  "collision": 26,
   "hud": 31,
   "input": 15,
   "menus": 30,

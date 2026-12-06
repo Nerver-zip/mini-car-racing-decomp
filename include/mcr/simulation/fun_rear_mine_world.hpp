@@ -1,18 +1,20 @@
 #pragma once
 
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <cmath>
 #include <vector>
 
 namespace mcr::simulation {
 
 // Bounded standard-mine placement and owner-separation path from FUN_0040aef0,
-// FUN_0040f630 and FUN_0040f900. Contact effects and the shared object-pool
-// eviction policy are intentionally left to the caller.
+// FUN_0040f630, FUN_0040f900 and FUN_0040fcd0. Only the owner's contact is
+// represented; the shared object-pool eviction policy is left to the caller.
 class FunRearMineWorld {
 public:
     struct Mine {
@@ -26,6 +28,8 @@ public:
         bool charge_consumed{};
         bool mine_created{};
         std::size_t owner_contacts{};
+        std::size_t owner_hits{};
+        std::size_t blocked_contacts{};
     };
 
     void reset() noexcept { mines_.clear(); }
@@ -53,6 +57,21 @@ public:
             if (!contact) it->owner_separated = true;
             if (contact && it->owner_separated) {
                 ++result.owner_contacts;
+                if (apply_fun_projectile_damage(owner, equipment, 30)) {
+                    ++result.owner_hits;
+                    record_fun_damage_penalty(owner, 0U, 0U);
+                    const float sine = static_cast<float>(std::sin(owner.pitch));
+                    const float forward_speed = static_cast<float>(
+                        owner.forward_x * owner.vel_x + owner.forward_y * owner.vel_y);
+                    const float vertical_component = forward_speed * sine;
+                    owner.vel_z = static_cast<double>(vertical_component) +
+                                  static_cast<double>(0.55F);
+                    if (owner.current_health >= 0) {
+                        apply_fun_impact_impulse(owner, {it->x, it->y, it->z}, 1.0F);
+                    }
+                } else {
+                    ++result.blocked_contacts;
+                }
                 it = mines_.erase(it);
                 continue;
             }

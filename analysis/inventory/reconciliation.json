@@ -1100,6 +1100,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
@@ -1125,6 +1126,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
@@ -7159,7 +7161,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for target-guided natural world-41 CTF and Keep pickups, prepared Keep contact including one same-update destruction, and prepared world-41 Ammo Up restoration",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Mine owner return has no original runtime comparison; other object kinds, participant counts, and inactive-object edge cases remain unverified. The prepared Keep contact and Ammo Up restoration use controlled setup; the natural runs do not establish all dispatch paths.",
+     "limitations": "One prepared owner return matches native damage and object removal; other object kinds, participant counts, and inactive-object edge cases remain unverified. The prepared Keep contact and Ammo Up restoration use controlled setup; the natural runs do not establish all dispatch paths.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
@@ -7222,15 +7224,15 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF and Keep pickup outcomes, one prepared Keep contact, and prepared definition-10 Ammo Up restoration on world 41",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF and Keep pickup outcomes, one prepared Keep contact, prepared definition-10 Ammo Up restoration, and one prepared owner mine hit on world 41",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
+     "limitations": "The mine path is not connected to gameplay; its protection and impulse are static-derived. The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Dispatches object interactions. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
+     "responsibility": "Dispatches object interactions, including type-0 mine damage. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
      "row_index": 214,
      "section": "Vehicle input and update (MCR-09)"
     }
