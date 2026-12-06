@@ -32,6 +32,7 @@ struct FrontendRaceRecord {
     // standalone arrows/WASD mapping.
     std::array<std::uint16_t, 4U> drive_scancodes{};
     std::array<std::uint16_t, 3U> fun_front_scancodes{};
+    std::uint16_t fun_rear_scancode{};
 };
 
 // Run the reconstructed race viewer in-process. Options use the same spelling

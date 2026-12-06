@@ -381,6 +381,8 @@ snapshots at ticks 504 and 510 capture all six slots.
 
 `rear` (mask `0x80`) sends the original default left-Alt rear-weapon key;
 this research input is not yet represented by native replay buttons.
+The separate native frontend smoke input script uses mask `0x200` for its
+rear-weapon action; these masks belong to different input formats.
 `FUN_PREPARE_REAR=N` for N=1..5 prepares rear ID N-1 with two charges before
 tick 499; actual trigger and object creation remain original. It records
 `fun_rear_objects.bin` at ticks 498–560: each 19,216-byte little-endian row

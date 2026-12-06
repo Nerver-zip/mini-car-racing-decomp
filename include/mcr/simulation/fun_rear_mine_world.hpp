@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cmath>
+#include <array>
 #include <vector>
 
 namespace mcr::simulation {
@@ -30,6 +31,7 @@ public:
         std::size_t owner_contacts{};
         std::size_t owner_hits{};
         std::size_t blocked_contacts{};
+        std::vector<std::array<float, 2U>> impact_positions;
     };
 
     void reset() noexcept { mines_.clear(); }
@@ -41,7 +43,7 @@ public:
                 FunRefillState& equipment, std::int32_t rear_id, bool pressed,
                 bool object_slot_available = true) {
         Update result{};
-        if (pressed && owner.contact_state != GroundContactState::airborne &&
+        if (pressed && owner.car_active && owner.contact_state != GroundContactState::airborne &&
             rear_id == 0 && equipment.rear_remaining > 0U) {
             --equipment.rear_remaining;
             result.charge_consumed = true;
@@ -59,6 +61,7 @@ public:
                 ++result.owner_contacts;
                 if (apply_fun_projectile_damage(owner, equipment, 30)) {
                     ++result.owner_hits;
+                    result.impact_positions.push_back({it->x, it->y});
                     record_fun_damage_penalty(owner, 0U, 0U);
                     const float sine = static_cast<float>(std::sin(owner.pitch));
                     const float forward_speed = static_cast<float>(

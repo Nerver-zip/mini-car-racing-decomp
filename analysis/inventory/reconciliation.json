@@ -6500,7 +6500,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-41 ID-3 shot's zero-velocity launch input and matched projectile samples at ticks 504\u2013510",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The output scalar is inferred from the captured vehicle fields and resulting ID-3 projectile record, not logged directly. An ID-8 stationary launch now also matches both native slots at ticks 504\u2013510; other action records, mine contact and gameplay integration, impacts and damage attribution remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "The output scalar is inferred from the captured vehicle fields and resulting ID-3 projectile record, not logged directly. An ID-8 stationary launch now also matches both native slots at ticks 504\u2013510; other action records, natural/opponent mine contact, impacts and broader damage attribution remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp"
@@ -7127,7 +7127,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for two prepared type-0 mine placements; no flag constructor comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native keeps objective state outside the original object manager; mine gameplay integration, allocation, contact and flag-object lifecycle remain unverified.",
+     "limitations": "Native keeps objective state outside the original object manager; mine allocation, natural/opponent contact and flag-object lifecycle remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Creates world objects including the type-11 flag and type-0 mine.",
@@ -7226,7 +7226,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF and Keep pickup outcomes, one prepared Keep contact, prepared definition-10 Ammo Up restoration, and one prepared owner mine hit on world 41",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The mine path is not connected to gameplay; its protection and impulse are static-derived. The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
+     "limitations": "The mine path is integrated for the owner; its protection and impulse are static-derived. The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",

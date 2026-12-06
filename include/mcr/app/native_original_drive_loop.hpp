@@ -7,6 +7,7 @@
 #include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -70,6 +71,8 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
                        std::size_t, std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
+    std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
+                       const simulation::OriginalVehicleState&)> on_fun_rear_mines;
     std::function<NativeDriveFinishChoice()> on_fun_finish;
     std::function<void()> on_reset;
     // QA only (MCR_QA_RACE_CAPTURE_TICKS, with a scripted input): called with
@@ -109,6 +112,8 @@ struct NativeOriginalDriveLoopOptions {
     // standalone arrows/WASD mapping.
     std::array<std::uint16_t, 4U> drive_scancodes{};
     std::array<std::uint16_t, 3U> fun_front_scancodes{};
+    std::uint16_t fun_rear_scancode{};
+    std::int32_t fun_rear_weapon_id{-1};
     std::array<std::int32_t, 3U> fun_front_weapon_ids{-1, -1, -1};
     float fun_model_half_extent{};
 };

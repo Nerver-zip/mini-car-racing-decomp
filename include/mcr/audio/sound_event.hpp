@@ -9,6 +9,8 @@ enum class SoundId : std::uint16_t {
     finish = 363,
     destruction = 364,
     barrier = 368,
+    mine_drop = 408,
+    mine_explode = 409,
     oil = 411,
     glue = 413,
     shield_block = 416,

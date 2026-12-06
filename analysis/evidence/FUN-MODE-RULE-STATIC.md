@@ -1978,12 +1978,11 @@ hash checks were restored/verified after exit.
 
 `FunRearMineWorld` implements an isolated portable placement, age and owner
 contact model, with native tests for the two captured samples. The supplied
-input is already an action edge. It is **not wired into gameplay**. The x86
+input is already an action edge. It is wired into the native Fun drive loop. The x86
 owner-contact path at `FUN_0040f900` (RVA `0xf900`) records a state after an
 owner no-contact result and ignores initial owner contact; a later prepared original return is compared with the native test below. Contact dispatch at `FUN_0040fcd0` (RVA `0xfcd0`) applies the bounded
 owner damage and vertical impulse described below; other participants, pool
-allocation, contact side effects, audio integration, visual presentation and
-the remaining rear items are open. An attempted original return after moving two units went outside
+allocation, contact side effects, presentation and the remaining rear items are open. An attempted original return after moving two units went outside
 the track and destroyed the vehicle before return; two later attempts ended
 before the race. None verifies mine damage or owner return.
 
@@ -2011,8 +2010,7 @@ A blocked hit branches directly to object removal at `0x40fee1`. The portable
 owner-contact model now applies these branches; its regression matches the
 prepared health and removal samples. Vertical velocity `0.55f` and blocked
 contact behavior are statically supported and native-tested but were not
-directly recorded in this original run. Sound 409, effects, attribution
-integration and the full collision side effects are not yet wired.
+directly recorded in this original run. The drive loop forwards accepted self hits to its existing attribution path and requests sounds 408/409; collision side effects and explosion presentation remain open.
 
 The Fun initializer at `0x422c39..0x422c57` selects the definition's `+8`
 field and passes the selected ID, saved level and field to `FUN_0040cf30`
@@ -2022,4 +2020,33 @@ loadout mapping now initializes the standard mine's ammunition to its level
 and the existing refill helper restores that count. This capacity mapping is
 static-derived and native-tested; the prepared capture injected two charges
 and does not verify garage-to-race initialization. No values are inferred for
-other rear items. The mine model is not yet connected to the gameplay loop.
+other rear items.
+
+### Native standard-mine integration
+
+The native frontend now forwards the selected pilot's rear-weapon SDL binding
+and the installed standard-mine ID to the Fun drive loop. One charge per level
+is initialized from the garage and restored by Ammo Up. The loop consumes the
+input edge, updates the mine model, forwards accepted self-hits to the existing
+Fun attribution logic, and requests positional sound resources 408 and 409.
+A temporary red 3-by-3 projected marker represents each mine; it is not the
+original model. Reset clears the model and input latch.
+
+The native, synthetic-profile frontend smoke buys a standard mine on model 2,
+uses a scripted rear edge at tick 400, then prepares a 0.20-unit owner
+separation and return at ticks 425 and 440. It observes charge 1 to 0, one
+placed mine, 80 to 50 health on return, removal, and sound requests 408 and
+409. The preparation is intentionally artificial. Run with canonical local
+assets and an isolated X server:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --mine-fixture
+```
+
+The original capture above used a prepared slot and a different vehicle; the
+native smoke validates the integrated path, not an identical input/pose replay.
+Physical key sampling timing, natural driving and contact, opponent hits,
+shared pool saturation/eviction, empty-ammo sound 414, effect and original-model
+presentation, and the other four rear items remain unverified or unimplemented. The native QA
+script mask `0x200` denotes rear input; the original shim's separate `0x80`
+mask has a different namespace.

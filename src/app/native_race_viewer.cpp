@@ -2182,8 +2182,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 15U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U};
-    std::array<std::optional<audio::AudioClip>, 15U> sound_clips;
+    constexpr std::array<std::size_t, 17U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U};
+    std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -2232,7 +2232,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     id == audio::SoundId::destruction ||
                     id == audio::SoundId::oil || id == audio::SoundId::glue ||
                     id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup ||
-                    id == audio::SoundId::pickup_spawn || id == audio::SoundId::shield_block;
+                    id == audio::SoundId::pickup_spawn || id == audio::SoundId::shield_block ||
+                    id == audio::SoundId::mine_drop || id == audio::SoundId::mine_explode;
                 parameters.gain = audio::original_race_voice_gain(
                     level.value_or(audio::original_queued_level(options.master_volume)),
                     options.master_volume, positional);
@@ -2515,6 +2516,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
         std::vector<simulation::FunInitialPickup> fun_refill_items;
         std::vector<simulation::FunProjectileMotion> fun_projectile_shots;
+        std::vector<simulation::FunRearMineWorld::Mine> fun_rear_mines;
         int fun_ammo_banner_ticks = 0;
         bool fun_armor_banner_active = false;
         bool fun_flag_placement_failed{};
@@ -4122,6 +4124,21 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                     }
                 }
+                // Temporary projected marker until the original mine model is decoded.
+                for (const auto& mine : fun_rear_mines) {
+                    const auto projected = render::project_original_race_world_point(
+                        {mine.x, mine.y, mine.z}, original_camera_matrix, course_camera_offsets());
+                    if (!projected) continue;
+                    const int px = (*projected)[0] - course.camera[0];
+                    const int py = (*projected)[1] - course.camera[1];
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx) {
+                            const int x = px + dx, y = py + dy;
+                            if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
+                                y < static_cast<int>(course.raster.height))
+                                composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] = 0xf800U;
+                        }
+                }
                 // Full 640x480 presentation: the original renders the race
                 // scene into the top 640x460 viewport and the HUD (including
                 // the 20-px bottom status strip) into the 640x480 surface.
@@ -4823,8 +4840,19 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_projectile_shots.clear();
                 for (const auto& shot : shots) fun_projectile_shots.push_back(shot.motion);
             };
+            original_callbacks.on_fun_rear_mines = [&](const simulation::FunRearMineWorld& world,
+                const simulation::FunRearMineWorld::Update& update,
+                const simulation::OriginalVehicleState& car) {
+                fun_rear_mines = world.mines();
+                if (update.mine_created)
+                    play_sound(audio::SoundId::mine_drop, fun_audio_tick, std::nullopt,
+                               std::array{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
+                for (const auto& position : update.impact_positions)
+                    play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, position);
+            };
             original_callbacks.on_reset = [&] {
                 fun_projectile_shots.clear();
+                fun_rear_mines.clear();
                 loop_controls.reset();
                 fun_ammo_banner_ticks = 0;
                 fun_armor_banner_active = false;
@@ -5224,8 +5252,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             if (frontend_record != nullptr) {
                 drive_options.drive_scancodes = frontend_record->drive_scancodes;
                 drive_options.fun_front_scancodes = frontend_record->fun_front_scancodes;
-                if (frontend_record->fun_loadout)
+                drive_options.fun_rear_scancode = frontend_record->fun_rear_scancode;
+                if (frontend_record->fun_loadout) {
                     drive_options.fun_front_weapon_ids = fun_front_weapon_ids(*frontend_record->fun_loadout);
+                    const auto back = frontend_record->fun_loadout->back;
+                    if (back.cell == 0U && back.level > 0U && back.level <= app::garage_maximum_level)
+                        drive_options.fun_rear_weapon_id = 0;
+                }
                 drive_options.fun_model_half_extent =
                     simulation::original_model_start_half_extent(vehicle.payload);
             }

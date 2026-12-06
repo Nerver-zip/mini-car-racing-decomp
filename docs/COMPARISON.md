@@ -884,3 +884,13 @@ observed cases; do not generalize them to ties, other damage causes, later
 natural Keep cycles, other worlds, or unobserved exit paths.
 Further work must compare combat, multi-participant results, pause, quit and
 frontend cleanup.
+
+## Standard rear mine integration boundary
+
+A prepared original run and an isolated portable fixture both show a standard
+mine removed on owner return with 30 damage. A separate native synthetic-profile
+smoke buys the mine, fires and prepares the same separation/return pattern; it
+checks ammunition, health, removal and sound requests. Different vehicle and
+setup mean this is not a full trajectory comparison. Natural contacts,
+opponents, original presentation, shared object allocation and precise input
+sampling remain open; the native marker is recorded as D-18.

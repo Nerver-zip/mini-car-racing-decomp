@@ -1189,7 +1189,7 @@
     "include/mcr/simulation/fun_front_projectile_world.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; this portable model is not integrated and mine contacts are not runtime-verified.",
+   "fidelity_scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; the native Fun loop now uses the model; one prepared owner return confirms damage and removal, while natural/opponent contacts remain unverified.",
    "id": "fn_0040aef0",
    "implementation": "partial",
    "known_divergences": [],
