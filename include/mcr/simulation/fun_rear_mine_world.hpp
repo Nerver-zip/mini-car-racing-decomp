@@ -28,7 +28,7 @@ private:
     bool sampled_held_{};
 };
 
-// Bounded standard-mine/oil/glue/EMP placement and owner-separation path from FUN_0040aef0,
+// Bounded standard-mine/oil/glue/EMP/cluster placement and owner-separation path from FUN_0040aef0,
 // FUN_0040f630, FUN_0040f900 and FUN_0040fcd0. Only the owner's contact is
 // represented; the shared object-pool eviction policy is left to the caller.
 class FunRearMineWorld {
@@ -50,6 +50,7 @@ public:
         std::vector<std::array<float, 2U>> impact_positions;
         std::vector<std::array<float, 2U>> oil_contact_positions;
         std::vector<std::array<float, 2U>> glue_contact_positions;
+        std::vector<std::array<float, 3U>> cluster_expirations;
     };
 
     void reset() noexcept { mines_.clear(); }
@@ -63,13 +64,18 @@ public:
         Update result{};
         if (pressed && owner.car_active && owner.emp.mask == 0U &&
             owner.contact_state != GroundContactState::airborne &&
-            rear_id >= 0 && rear_id <= 3 && equipment.rear_remaining > 0U) {
+            rear_id >= 0 && rear_id <= 4 && equipment.rear_remaining > 0U) {
             --equipment.rear_remaining;
             result.charge_consumed = true;
             if (object_slot_available && mines_.size() < 600U) {
                 mines_.push_back({static_cast<float>(owner.pos_x), static_cast<float>(owner.pos_y),
                                   static_cast<float>(owner.pos_z)});
                 mines_.back().definition = rear_id;
+                if (rear_id == 4) {
+                    mines_.back().lifetime = 108;
+                    // FUN_0040f630 adds the descriptor's vertical offset.
+                    mines_.back().z += 0.01F;
+                }
                 result.mine_created = true;
             }
         }
@@ -116,7 +122,7 @@ public:
                     it = mines_.erase(it);
                     continue;
                 }
-                if (apply_fun_projectile_damage(owner, equipment, 30)) {
+                if (apply_fun_projectile_damage(owner, equipment, it->definition == 4 ? 40 : 30)) {
                     ++result.owner_hits;
                     result.impact_positions.push_back({it->x, it->y});
                     record_fun_damage_penalty(owner, 0U, 0U);
@@ -136,7 +142,11 @@ public:
                 continue;
             }
             --it->lifetime;
-            if (it->lifetime < 0) it = mines_.erase(it);
+            if (it->lifetime < 0) {
+                if (it->definition == 4)
+                    result.cluster_expirations.push_back({it->x, it->y, it->z});
+                it = mines_.erase(it);
+            }
             else ++it;
         }
         return result;

@@ -2605,7 +2605,8 @@ static char __fastcall hook_loop_step(void* coord) {
     /* Bounded projectile-manager snapshots at two research ticks. */
     if (g_fun_trace && g_in_race && coord) {
         uint32_t tick = rd_u32(cptr, OFF_COORD_TICK);
-        if (tick == 504U || tick == 510U || tick == 600U || tick == 700U || tick == 1000U) {
+        if (tick == 504U || tick == 510U || tick == 600U || tick == 612U ||
+            tick == 613U || tick == 700U || tick == 1000U) {
             char path[128];
             char* end = append_str(path, QA_IO_DIR "\\fun_projectile_");
             end = append_u32(end, tick);
@@ -2623,7 +2624,7 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Prepared rear-fire research: full object pool and rear count per update. */
     if (g_fun_rear_trace && g_fun_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= 560U) {
+        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= 640U) {
         static HANDLE rear_file = INVALID_HANDLE_VALUE;
         if (rear_file == INVALID_HANDLE_VALUE)
             rear_file = CreateFileA(QA_IO_DIR "\\fun_rear_objects.bin", GENERIC_WRITE,
@@ -2676,8 +2677,8 @@ static char __fastcall hook_loop_step(void* coord) {
                                    FILE_ATTRIBUTE_NORMAL, 0);
             if (f != INVALID_HANDLE_VALUE) {
                 DWORD written = 0;
-                if (WriteFile(f, cptr + 0x2dd4cU, 9U * 56U, &written, 0) &&
-                    written == 9U * 56U) weapon_table_written = 1;
+                if (WriteFile(f, cptr + 0x2dd4cU, 10U * 56U, &written, 0) &&
+                    written == 10U * 56U) weapon_table_written = 1;
                 CloseHandle(f);
             }
         }

@@ -85,6 +85,87 @@ int main() {
               "charge consumption precedes a failed object allocation");
     }
     {
+        // Prepared original cluster-mine owner contact, 20261206T134842Z-1577076.
+        FunRearMineWorld world;
+        OriginalVehicleState owner{};
+        owner.pos_x = 5.482646469201176;
+        owner.pos_y = -2.4392135366797447;
+        owner.current_health = 60;
+        owner.contact_state = GroundContactState::on_ground;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState equipment{};
+        equipment.rear_remaining = 2U;
+        const auto placed = world.step(owner, params, equipment, 4, true);
+        check(placed.mine_created && equipment.rear_remaining == 1U &&
+              world.mines()[0].lifetime == 107 && world.mines()[0].z == 0.01F,
+              "cluster placement starts the original 108-update countdown");
+        for (int tick = 505; tick <= 524; ++tick)
+            (void)world.step(owner, params, equipment, 4, false);
+        owner.pos_x = static_cast<double>(world.mines()[0].x) + 0.2;
+        owner.pos_y = world.mines()[0].y;
+        for (int tick = 525; tick <= 539; ++tick)
+            (void)world.step(owner, params, equipment, 4, false);
+        owner.pos_x = world.mines()[0].x;
+        const auto hit = world.step(owner, params, equipment, 4, false);
+        check(hit.owner_hits == 1U && owner.current_health == 20 && world.mines().empty() &&
+              hit.cluster_expirations.empty(),
+              "cluster owner contact applies 40 damage without splitting");
+        equipment.rear_remaining = 1U;
+        (void)world.step(owner, params, equipment, 4, true);
+        for (int tick = 505; tick <= 611; ++tick)
+            (void)world.step(owner, params, equipment, 4, false);
+        check(world.mines().size() == 1U && world.mines()[0].lifetime == 0,
+              "cluster remains active through tick 611");
+        const auto expired = world.step(owner, params, equipment, 4, false);
+        check(world.mines().empty() && expired.cluster_expirations.size() == 1U,
+              "cluster expiration occurs at tick 612");
+        const auto course = CourseCollisionWorld::flat_plane(20.0F);
+        FunFrontProjectileWorld projectiles(course);
+        projectiles.reset({-1, -1, -1});
+        projectiles.spawn_cluster(expired.cluster_expirations[0]);
+        const auto shots = projectiles.shots();
+        check(shots.size() == 8U && shots[0].lifetime == 360 &&
+              shots[0].weapon_id == 9 && shots[0].motion.speed == 0.2F &&
+              std::abs(shots[0].motion.direction.x - 1.0F) < 1e-7F &&
+              std::abs(shots[1].motion.direction.x - 0.70710683F) < 1e-7F &&
+              std::abs(shots[2].motion.direction.x - 7.54979e-8F) < 1e-7F &&
+              std::abs(shots[6].motion.direction.y + 1.0F) < 1e-7F,
+              "cluster emits eight radial ID-9 projectiles at the captured initial speed");
+        constexpr std::array<std::array<float, 2U>, 8U> captured_directions{{
+            {1.0F, 0.0F}, {0.707106829F, 0.707106769F},
+            {7.54979013e-8F, 1.0F}, {-0.707106709F, 0.707106888F},
+            {-1.0F, 1.50995803e-7F}, {-0.707106888F, -0.70710665F},
+            {-2.26493697e-7F, -1.0F}, {0.70710659F, -0.707106948F}}};
+        for (std::size_t i = 0; i < shots.size(); ++i) {
+            check(std::abs(shots[i].motion.direction.x - captured_directions[i][0]) < 1e-7F &&
+                  std::abs(shots[i].motion.direction.y - captured_directions[i][1]) < 1e-7F &&
+                  shots[i].motion.speed == 0.2F && shots[i].lifetime == 360,
+                  "cluster direction, speed and lifetime match the original slot at tick 612");
+        }
+        const auto initial_x = shots[0].motion.position.x;
+        owner.pos_x = -10.0;
+        owner.pos_y = -10.0;
+        projectiles.update(owner, params, 0.09F, equipment,
+                           {false, false, false}, {false, false, false});
+        check(projectiles.shots().size() == 8U && projectiles.shots()[0].lifetime == 359 &&
+              std::abs(projectiles.shots()[0].motion.position.x -
+                       (initial_x + 0.2F / 120.0F)) < 1e-6F,
+              "cluster projectiles first advance on the next update");
+        constexpr std::array<std::array<float, 2U>, 8U> captured_xy{{
+            {5.48431301F, -2.43921351F}, {5.48382521F, -2.43803501F},
+            {5.48264647F, -2.43754673F}, {5.48146772F, -2.43803501F},
+            {5.48097992F, -2.43921351F}, {5.48146772F, -2.44039202F},
+            {5.48264647F, -2.44088030F}, {5.48382521F, -2.44039202F}}};
+        for (std::size_t i = 0; i < projectiles.shots().size(); ++i) {
+            check(std::abs(projectiles.shots()[i].motion.position.x - captured_xy[i][0]) < 1e-6F &&
+                  std::abs(projectiles.shots()[i].motion.position.y - captured_xy[i][1]) < 1e-6F &&
+                  projectiles.shots()[i].lifetime == 359,
+                  "cluster first-step XY and lifetime match the original slot at tick 613");
+        }
+    }
+    {
         // Prepared original EMP-mine run 20261206T133326Z-1559580.
         FunRearMineWorld world;
         OriginalVehicleState owner{};
@@ -1081,8 +1162,8 @@ int main() {
     check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 3U,
           "loadout maps EMP mine charges");
     equipped.back = {4U, 3U};
-    check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 0U,
-          "unreconstructed rear equipment does not receive speculative ammunition");
+    check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 3U,
+          "loadout maps cluster mine charges");
     {
         const auto course = CourseCollisionWorld::from_triangles(
             {{-10, -10, 0}, {10, -10, 0}, {0, 10, 0}},

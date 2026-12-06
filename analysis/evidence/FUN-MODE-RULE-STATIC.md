@@ -2214,3 +2214,64 @@ state across electronics expiry, exact effect presentation and shared-pool
 behavior remain unverified. Native rendering uses a temporary magenta marker;
 the no-sound `-1` original request is not forwarded as an audio event. The
 cluster mine remains unimplemented.
+
+### Rear cluster mine: prepared contact and timed split
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0040f060` (RVA `0xf060`) defines rear ID 4 as interaction kind 2,
+lifetime input `0.9f`, one charge per level, radius zero and sounds 408/409.
+`FUN_0040f630` at `0x40f7b6..0x40f7ea` converts its lifetime to 108 updates.
+The kind-2 branch of `FUN_0040fcd0` (`0x40fe2c..0x40fedc`) applies 40
+damage and marks the object inactive. `FUN_0040f900` (`0x40fa62..0x40fa75`)
+decrements lifetime and calls `FUN_004101c0` (RVA `0x101c0`) on expiration.
+The latter (`0x4101cb..0x410269`) requires lifetime exactly -1, requests sound
+409 and calls `FUN_00411390` eight times with projectile ID 9 and directions
+`cos(i*a), sin(i*a)` for `i=0..7`, where the PE float at `0x45c5c0` is
+`0x1.921fb4p-1f`. The projectile pass precedes the object pass at
+`0x4204e1..0x4204ec`.
+
+In isolated run `20261206T134842Z-1577076`, the shim prepared rear ID 4 and
+two charges, then moved the owner away at tick 525 and back at 540. The
+original created slot 19 at tick 504 with lifetime 107, Z 0.01 while car Z was 0, and one remaining
+charge. The constructor applies its descriptor Z offset at `0x40f889..0x40f89f`. On the prepared return, health fell 60 to 20, source changed -1 to 0,
+the slot became inactive with lifetime -2, sound 409 was requested, and no
+split occurred. This is a prepared contact, not natural driving. Ignored
+`fun_rear_objects.bin`, `fun_emp.bin` and `audio_events.txt` hashes are
+`5fd9aab294ba894621bc3c77b89d56136b10c83e1d0d2fe9959246d408d822e6`,
+`b01cff19ceae1da475ae0deda074428bff019aace25fee518310238f951c881b` and
+`6771eaf63b8458a75ba193f59a121f447a92275013b467823ae66434d17928c3`.
+
+In isolated run `20261206T135237Z-1582052`, the same prepared rear input
+was used without moving the owner. Slot 19 reached lifetime 0 at tick 611
+and -1 at 612; sound 409 and eight ID-9 shots appeared at 612. They had
+speed 0.2 and lifetime 360; at 613 they had advanced one step and lifetime
+was 359. The 56-byte ID-9 definition records damage 20, speed 0.2, reflection,
+vehicle-hit removal and 3-second lifetime. Both runs passed private display
+isolation, exited 0, restored the profile and retained canonical EXE/DAT hashes.
+Ignored capture hashes: `fun_rear_objects.bin`
+`9c725b2e05ea9b3516ebbb5733bee34e3e1e393b5167e19016050ca0eff5cddb`;
+`fun_projectile_612.bin`
+`02577b8ad44a31900a518c5cc3e143f053803309bd737c9b1e722760b07cb24a`;
+`fun_projectile_613.bin`
+`810f455571c5adccc0b2c138b454bd6dc8d3fd4d194524b9c7d947166cb698b3`;
+`fun_weapon_defs.bin`
+`14f177b10b5399e95c3d1c903e087712533db6723db1e0573b176e68d3bc163c`.
+Reproduce with `analysis/raw/qa-harness/mcr12-rear-cluster-driven/probe.py`
+and `analysis/raw/qa-harness/mcr12-rear-cluster-expiry/probe.py`, using the
+local canonical media and the isolated runner; these scripts and traces are
+ignored local artifacts.
+
+The native model supports prepared placement, owner contact and timed eight-shot
+spawn after the current projectile pass. Portable tests check the contact,
+expiry tick, all eight initial directions and speeds, and their next-step XY and lifetimes. This is a
+bounded comparison, not proof of full trajectories or natural gameplay.
+The synthetic-profile native garage/race fixture buys the cluster mine on a
+compatible model and checks the timed split and sounds 408/409:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --cluster-fixture
+```
+
+Opponent contact, fragment hit and bounce outcomes, shared pool exhaustion,
+x87 edge cases and original models/effects remain unverified.

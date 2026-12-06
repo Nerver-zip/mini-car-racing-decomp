@@ -1424,6 +1424,16 @@
     ]
    },
    {
+    "address": "0x004101c0",
+    "function_id": "fn_004101c0",
+    "function_name": "FUN_004101c0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    ]
+   },
+   {
     "address": "0x004102a0",
     "function_id": "fn_004102a0",
     "function_name": "FUN_004102a0",
@@ -5151,10 +5161,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 7,
-   "one_to_one": 394,
+   "one_to_one": 395,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 406
+  "unique_addresses": 407
  },
  "evidence_only_addresses": [
   {
@@ -5224,8 +5234,8 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 223,
- "function_map_unique_addresses": 243,
+ "function_map_rows": 224,
+ "function_map_unique_addresses": 244,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
   {
@@ -6721,7 +6731,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the `FUN_00408230` matrix; keeps previous and current XY.",
-     "row_index": 222,
+     "row_index": 223,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6751,7 +6761,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Swept probe-vs-checkpoint segment test; kind 2 sets `+0xad1`, advances laps `+0xac4`; kind 1 advances `+0xad4` in order; stores last segment `+0xaf8/+0xafc`.",
-     "row_index": 220,
+     "row_index": 221,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6882,7 +6892,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, electronics mask and protection, and raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
-     "row_index": 216,
+     "row_index": 217,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7068,7 +7078,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Tests the carrier's two previous/current XY probe segments against the selected Capture line; the coordinator calls it before carrier-loss handling.",
-     "row_index": 221,
+     "row_index": 222,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7102,7 +7112,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Protection blocks damage strictly between 15 and 1000, requests positional sound 416 and consumes one charge.",
-     "row_index": 215,
+     "row_index": 216,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7126,12 +7136,12 @@
       "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared type-0 mine, type-1 oil, type-2 glue and type-3 EMP placements; no flag constructor comparison",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared type-0 mine, type-1 oil, type-2 glue, type-3 EMP and type-4 cluster placements; no flag constructor comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Native keeps objective state outside the original object manager; mine allocation, natural/opponent contact and flag-object lifecycle remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue and type-3 EMP mine.",
+     "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine.",
      "row_index": 81,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -7225,15 +7235,43 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF and Keep pickup outcomes, one prepared Keep contact, prepared definition-10 Ammo Up restoration, one prepared owner mine hit, one prepared oil contact one prepared glue contact and one prepared EMP-mine hit on world 41",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF and Keep pickup outcomes, one prepared Keep contact, prepared definition-10 Ammo Up restoration, one prepared owner mine hit, one prepared oil contact one prepared glue contact and one prepared EMP-mine hit and one prepared cluster contact on world 41",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The mine, oil, glue and EMP-mine paths are integrated for the owner; mine protection and impulse are static-derived; oil contact with other hazards remains unverified. The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
+     "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the owner; mine protection and impulse are static-derived; oil contact with other hazards remains unverified. The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue and type-3 EMP. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
+     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
+     "row_index": 215,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x000101c0",
+   "entry_va": "0x004101c0",
+   "function_id": "fn_004101c0",
+   "name": "FUN_004101c0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x004101c0",
+     "evidence_codes": [
+      "FM"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for one prepared expiry: all eight initial directions, speed and lifetime, and first-update XY/lifetime samples",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Natural and opponent interactions, projectile impacts and bounce, x87 precision, shared-pool allocation and effect presentation remain unverified. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-cluster-mine-prepared-contact-and-timed-split).",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "On cluster-mine expiration, requests sound and creates eight radial ID-9 projectiles.",
      "row_index": 214,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7265,7 +7303,7 @@
       "tests/destruction_effect_test.cpp"
      ],
      "responsibility": "Integrates the destruction-particle ring: `pos += vel/[mgr+0x1a94]`, `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular velocity.",
-     "row_index": 218,
+     "row_index": 219,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7296,7 +7334,7 @@
       "tests/destruction_effect_test.cpp"
      ],
      "responsibility": "Destruction burst spawn: sets the per-driver emit flag, emits `[mgr+0x1a60+driver*4]` (14) particles into the 26-slot ring at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
-     "row_index": 217,
+     "row_index": 218,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7326,7 +7364,7 @@
       "include/mcr/render/destruction_effect.hpp"
      ],
      "responsibility": "Particle ground kill: queries the terrain height at the particle XY (`FUN_0044cf80`), subtracts `0.1f` (`0x45c3a8`, the same constant as `kRespawnSegmentMin`) and clears the particle when its z is below that height.",
-     "row_index": 219,
+     "row_index": 220,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -13944,8 +13982,8 @@
   "tests/vehicle_render_data_test.cpp": true,
   "tests/vehicle_resource_map_test.cpp": true
  },
- "recognized_addresses": 239,
- "recognized_function_links": 239,
+ "recognized_addresses": 240,
+ "recognized_function_links": 240,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",

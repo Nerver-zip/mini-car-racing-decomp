@@ -41,7 +41,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -56,7 +56,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     env.update({"MCR_FRONTEND_STATE_LOG": str(state_log), "MCR_QA_RACE_BOX_LOG": "1",
                 "MCR_QA_INPUT_SCRIPT": str(script), "MCR_QA_FUN_TELEMETRY": "1",
                 "MCR_QA_RACE_CAPTURE_DIR": str(directory),
-                "MCR_QA_RACE_CAPTURE_TICKS": ("1:380,1:480,1:540,1:720" if repair_fixture or ammo_pickup_fixture
+                "MCR_QA_RACE_CAPTURE_TICKS": ("1:380,1:480,1:540,1:720" if repair_fixture or ammo_pickup_fixture or cluster_fixture
                                                else "1:380,1:480,1:720")})
     if laser_physical or mine_physical:
         env["MCR_QA_INPUT_PACED"] = "1"
@@ -72,7 +72,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     if fixture_active or repair_fixture or ammo_pickup_fixture or armor_fixture or mine_fixture:
         env["MCR_AUDIO"] = "1"
         env["MCR_AUDIO_EVENT_LOG"] = str(directory / "pickup-audio.csv")
-    if mine_fixture:
+    if mine_fixture and not cluster_fixture:
         env["MCR_QA_FUN_REAR_CONTACT"] = "1"
     if armor_fixture:
         env["MCR_QA_FUN_SHIELD_HIT"] = "1"
@@ -129,9 +129,12 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
             if emp_mine_fixture:
                 for _ in range(4):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
+            if cluster_fixture:
+                for _ in range(3):
+                    checkpoint("click", "vehicle_selector", x=530, y=372)
             if glue_fixture:
                 checkpoint("click", "vehicle_selector", x=530, y=372)
-            if mine_fixture and not oil_fixture and not glue_fixture and not emp_mine_fixture:
+            if mine_fixture and not oil_fixture and not glue_fixture and not emp_mine_fixture and not cluster_fixture:
                 for _ in range(2):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if disruptor_fixture:
@@ -164,6 +167,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     weapon_x = 197
                 elif emp_mine_fixture:
                     weapon_x = 274
+                elif cluster_fixture:
+                    weapon_x = 318
                 checkpoint("click", "championship_garage", x=weapon_x, y=395)
                 if armor_fixture:
                     checkpoint("click", "championship_garage", x=572, y=357)
@@ -186,7 +191,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 scenario.wait_race_frame(frames[1], process, timeout=timeout)
                 if fixture_active and name == "keep":
                     scenario.wait_race_frame(keep_frame, process, timeout=timeout)
-                if repair_fixture or ammo_pickup_fixture:
+                if repair_fixture or ammo_pickup_fixture or cluster_fixture:
                     scenario.wait_race_frame(repair_frame, process, timeout=timeout)
                 if not objective_fixture and not weapon_fixture and frames[0].read_bytes() == frames[1].read_bytes():
                     raise RuntimeError(f"{name} track {track}: race frames did not change")
@@ -302,7 +307,11 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             len(re.findall(r"^\d+,416,416$", audio, re.MULTILINE)) != 1):
                         raise RuntimeError(f"{name}: shield sound request mismatch: {audio}")
                 if mine_fixture:
-                    if emp_mine_fixture:
+                    if cluster_fixture:
+                        if ("fun_qa_rear tick=402 ammo=0 mines=1 contacts=0" not in session_output or
+                                "fun_qa_cluster tick=510 projectiles=8" not in session_output):
+                            raise RuntimeError(f"{name}: cluster expiry failed: {session_output[-3000:]}")
+                    elif emp_mine_fixture:
                         drop = re.search(r"fun_qa_rear tick=402 ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
                         hit = re.search(r"fun_qa_rear tick=440 ammo=0 mines=0 contacts=1 health=(\d+) recovery=0 glue=0 emp=(\d+)", session_output)
                         if not drop or not hit or int(drop.group(1)) - int(hit.group(1)) != 10 or int(hit.group(2)) == 0:
@@ -423,6 +432,8 @@ def main():
                         help="exercise bound left-Control in the isolated display")
     parser.add_argument("--emp-mine-fixture", action="store_true",
                         help="buy an EMP mine and prepare a bounded owner return")
+    parser.add_argument("--cluster-fixture", action="store_true",
+                        help="buy a cluster mine and observe its timed split")
     parser.add_argument("--glue-fixture", action="store_true",
                         help="buy glue and prepare a bounded owner return")
     parser.add_argument("--oil-fixture", action="store_true",
@@ -446,6 +457,10 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.cluster_fixture:
+        if args.mode != "capture" or args.track_count != 1:
+            raise RuntimeError("--cluster-fixture requires --mode capture --track-count 1")
+        args.mine_fixture = True
     if args.emp_mine_fixture:
         if args.mode != "capture" or args.track_count != 1:
             raise RuntimeError("--emp-mine-fixture requires --mode capture --track-count 1")
@@ -567,7 +582,7 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

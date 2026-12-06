@@ -364,7 +364,9 @@ run instrumented even when no game-state preparation is enabled.
 
 With `FUN_TRACE=1`, `fun_refill.bin` contains bounded post-update snapshots,
 `fun_object_pool.bin` captures the initialized object pool, and
-`fun_weapon_defs.bin` captures initialized front-weapon definitions. The
+`fun_weapon_defs.bin` captures ten initialized 56-byte weapon definitions,
+including the cluster fragment at ID 9. Full projectile-manager snapshots
+also include ticks 612 and 613 for the prepared cluster-expiry experiment. The
 projectile trace records tick, active count, and two 48-byte projectile slots
 for ticks 500–650. The projectile-edge call hook records tick, slot, face count,
 the dword at slot `+0x2c` before and after that call, and position words at ticks
@@ -385,7 +387,7 @@ The separate native frontend smoke input script uses mask `0x200` for its
 rear-weapon action; these masks belong to different input formats.
 `FUN_PREPARE_REAR=N` for N=1..5 prepares rear ID N-1 with two charges before
 tick 499; actual trigger and object creation remain original. It records
-`fun_rear_objects.bin` at ticks 498–560: each 19,216-byte little-endian row
+`fun_rear_objects.bin` at ticks 498–640: each 19,216-byte little-endian row
 has four u32 values (tick, rear ID, ammunition, latch), followed by the full
 600-entry, 32-byte object pool. `FUN_PREPARE_REAR_CONTACT=1` also moves the
 car 0.20 units from the first active object of the prepared ID at tick 525 and back to it

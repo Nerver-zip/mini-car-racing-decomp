@@ -87,6 +87,22 @@ public:
         }
     }
 
+    // FUN_004101c0 calls the projectile constructor eight times when a
+    // cluster mine expires. The object pass follows the projectile pass, so
+    // callers publish these shots only after the current update has completed.
+    void spawn_cluster(const std::array<float, 3U>& position) {
+        constexpr float angle_step = 0x1.921fb4p-1F;
+        for (int i = 0; i < 8 && shots_.size() < 500U; ++i) {
+            const double angle = static_cast<double>(i) * static_cast<double>(angle_step);
+            const FunProjectileMotion motion{
+                {position[0], position[1], position[2]},
+                {static_cast<float>(std::cos(angle)),
+                 static_cast<float>(std::sin(angle)), 0.0F}, 0.2F};
+            shots_.push_back({motion, 360, 0, 0.0F, 6U, 20, true, true, 0U,
+                              0.2F, 0.0F, 9, 0.0F});
+        }
+    }
+
     void update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
                 float half_extent, FunRefillState& equipment, const std::array<bool, 3U>& held,
                 const std::array<bool, 3U>& pressed,
@@ -211,7 +227,8 @@ public:
                 shot.ground_height = ground.height;
                 if (ground.layer) shot.layer = *ground.layer;
                 const bool follows_ground = shot.weapon_id == 1 || shot.weapon_id == 3 ||
-                    shot.weapon_id == 5 || shot.weapon_id == 6 || shot.weapon_id == 7;
+                    shot.weapon_id == 5 || shot.weapon_id == 6 || shot.weapon_id == 7 ||
+                    shot.weapon_id == 9;
                 if (ground.layer && follows_ground) {
                     // FUN_00412190: after the face query, ground-following
                     // projectiles approach ground + 0.03 at 0.4 * speed per

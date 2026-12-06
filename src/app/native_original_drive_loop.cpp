@@ -807,6 +807,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             if (fun_session) {
+                std::vector<std::array<float, 3U>> expired_clusters;
                 if (state.fun_self_source_this_tick)
                     fun_combat->observe_self_source(0U);
                 if (fun_rear_mines && fun_equipment) {
@@ -828,6 +829,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const bool pressed = fun_rear_sampler.step(fun_session->ticks(), held);
                     const auto update = fun_rear_mines->step(state, context.parameters,
                         *fun_equipment, options.fun_rear_weapon_id, pressed);
+                    expired_clusters = update.cluster_expirations;
                     if (update.owner_hits) fun_combat->observe_self_source(0U);
                     if (qa_fun_telemetry && (update.charge_consumed || update.owner_contacts))
                         std::cout << "fun_qa_rear tick=" << fun_session->ticks()
@@ -864,6 +866,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const auto prior_ammo = fun_equipment->front[0].remaining;
                     fun_projectiles->update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
                                        held, pressed);
+                    for (const auto& position : expired_clusters)
+                        fun_projectiles->spawn_cluster(position);
+                    if (qa_fun_telemetry && !expired_clusters.empty())
+                        std::cout << "fun_qa_cluster tick=" << fun_session->ticks()
+                                  << " projectiles=" << fun_projectiles->shots().size() << std::endl;
                     if (qa_fun_telemetry && prior_ammo != fun_equipment->front[0].remaining)
                         std::cout << "fun_qa_fire tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->front[0].remaining

@@ -4848,11 +4848,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 const simulation::OriginalVehicleState& car) {
                 fun_rear_mines = world.mines();
                 if (update.mine_created)
-                    play_sound((world.mines().back().definition == 0 || world.mines().back().definition == 3) ? audio::SoundId::mine_drop :
+                    play_sound((world.mines().back().definition == 0 || world.mines().back().definition >= 3) ? audio::SoundId::mine_drop :
                                world.mines().back().definition == 1 ? audio::SoundId::oil_drop : audio::SoundId::glue_drop, fun_audio_tick, std::nullopt,
                                std::array{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
                 for (const auto& position : update.impact_positions)
                     play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, position);
+                for (const auto& position : update.cluster_expirations)
+                    play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt,
+                               std::array{position[0], position[1]});
                 for (const auto& position : update.oil_contact_positions)
                     play_sound(audio::SoundId::oil, fun_audio_tick, std::nullopt, position);
                 for (const auto& position : update.glue_contact_positions)
@@ -5264,7 +5267,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 if (frontend_record->fun_loadout) {
                     drive_options.fun_front_weapon_ids = fun_front_weapon_ids(*frontend_record->fun_loadout);
                     const auto back = frontend_record->fun_loadout->back;
-                    if (back.cell <= 3U && back.level > 0U && back.level <= app::garage_maximum_level)
+                    if (back.cell <= 4U && back.level > 0U && back.level <= app::garage_maximum_level)
                         drive_options.fun_rear_weapon_id = back.cell;
                 }
                 drive_options.fun_model_half_extent =
