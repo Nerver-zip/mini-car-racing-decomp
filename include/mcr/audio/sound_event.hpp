@@ -14,7 +14,9 @@ enum class SoundId : std::uint16_t {
     ammo_pickup = 419,
     armor_pickup = 420,
     record_celebration = 422,
+    flag_capture = 422,
     pickup_spawn = 423,
+    keep_periodic = 424,
 };
 struct SoundEvent {
     SoundId id{};

@@ -68,8 +68,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_QA_FUN_FATAL_FLAG_FIXTURE"] = "1"
     else:
         env.pop("MCR_QA_FUN_FATAL_FLAG_FIXTURE", None)
-    if repair_fixture or ammo_pickup_fixture:
+    if fixture_active or repair_fixture or ammo_pickup_fixture:
         env["MCR_AUDIO"] = "1"
+        env["MCR_AUDIO_EVENT_LOG"] = str(directory / "pickup-audio.csv")
     if repair_fixture:
         env["MCR_QA_FUN_REPAIR_FIXTURE"] = "1"
         env["MCR_AUDIO_EVENT_LOG"] = str(directory / "pickup-audio.csv")
@@ -230,6 +231,17 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             raise RuntimeError(
                                 f"{name} track {track}: pickup/periodic scoring failed: "
                                 f"events={events} poses={carried_scores}")
+                    audio = (directory / "pickup-audio.csv").read_text()
+                    capture_sounds = re.findall(r"^\d+,422,422$", audio, re.MULTILINE)
+                    periodic_sounds = re.findall(r"^\d+,424,424$", audio, re.MULTILINE)
+                    if any(problem in output for problem in (
+                            "audio unavailable:", "audio resource 422:", "audio resource 424:")):
+                        raise RuntimeError(f"{name}: objective audio could not initialize: {output[-3000:]}")
+                    if name == "capture" and (len(capture_sounds) != 1 or periodic_sounds):
+                        raise RuntimeError(f"{name}: capture sound sequence mismatch: {audio}")
+                    if name == "keep" and (capture_sounds or len(periodic_sounds) !=
+                                           (0 if fatal_flag_fixture else 1)):
+                        raise RuntimeError(f"{name}: periodic sound sequence mismatch: {audio}")
                 if (repair_fixture or ammo_pickup_fixture) and (
                         "audio unavailable:" in output or "audio resource 419:" in output or
                         "audio resource 420:" in output or "audio resource 423:" in output):

@@ -2182,8 +2182,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 13U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U};
-    std::array<std::optional<audio::AudioClip>, 13U> sound_clips;
+    constexpr std::array<std::size_t, 14U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U};
+    std::array<std::optional<audio::AudioClip>, 14U> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -4745,6 +4745,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             auto original_context = make_original_context();
             app::NativeOriginalDriveLoopCallbacks original_callbacks;
+            original_callbacks.on_fun_score_event = [&](simulation::FunScoreEvent event, std::uint64_t tick) {
+                play_sound(event == simulation::FunScoreEvent::capture
+                               ? audio::SoundId::flag_capture
+                               : audio::SoundId::keep_periodic, tick);
+            };
             original_callbacks.on_fun_session = [&](const simulation::FunModeSession& fun) {
                 fun_hud_score = fun.score(0);
                 fun_audio_tick = fun.ticks();

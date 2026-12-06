@@ -65,6 +65,7 @@ struct NativeOriginalDriveLoopCallbacks {
     // every completed step so renderers can mirror lamp/HUD state.
     std::function<void(const simulation::TimeTrialSession&)> on_session;
     std::function<void(const simulation::FunModeSession&)> on_fun_session;
+    std::function<void(simulation::FunScoreEvent, std::uint64_t)> on_fun_score_event;
     std::function<void(const simulation::FunFlagWorld&)> on_fun_world;
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
                        std::size_t, std::span<const simulation::FunRefillPlacement>)> on_fun_refill;

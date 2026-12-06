@@ -17,6 +17,8 @@ struct FunModeSessionConfig {
     std::size_t participants{1};
 };
 
+enum class FunScoreEvent { capture, keep_periodic };
+
 // Deterministic mode state. The caller owns world simulation, contact checks,
 // pause and rendering. Event methods accept events already validated by those
 // systems; they do not create participants, combat or fabricated pickups.
@@ -41,6 +43,7 @@ public:
     void flag_lost();
     // The original Keep update decrements/awards before processing carrier loss.
     void flag_lost_after_carrier_update();
+    [[nodiscard]] std::vector<FunScoreEvent> take_score_events();
 
     [[nodiscard]] FunMode mode() const noexcept { return config_.mode; }
     [[nodiscard]] FunLimitKind limit_kind() const noexcept { return config_.limit_kind; }
@@ -63,11 +66,13 @@ public:
     [[nodiscard]] std::uint64_t ticks() const noexcept { return ticks_; }
 
 private:
+    void update_carrier_score();
     FunModeSessionConfig config_;
     FunModeScore score_;
     FunModeLimit limit_;
     std::vector<int> score_scratch_;
     std::vector<int> combat_matrix_;
+    std::vector<FunScoreEvent> score_events_;
     std::uint64_t ticks_{};
     std::uint32_t finish_runout_remaining_{};
     int countdown_stage_{};

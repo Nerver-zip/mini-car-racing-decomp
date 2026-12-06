@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 namespace mcr::simulation {
 
@@ -14,6 +15,7 @@ FunModeSession::FunModeSession(FunModeSessionConfig config)
 void FunModeSession::reset() {
     score_.reset();
     std::fill(combat_matrix_.begin(), combat_matrix_.end(), 0);
+    score_events_.clear();
     limit_.reset();
     ticks_ = 0;
     finish_runout_remaining_ = 0U;
@@ -33,7 +35,7 @@ void FunModeSession::tick() {
     if (ticks_ == 120) countdown_stage_ = 1;
     else if (ticks_ == 240) countdown_stage_ = 2;
     else if (ticks_ == 360) countdown_stage_ = 3;
-    score_.carrier_update();
+    update_carrier_score();
     for (std::size_t i = 0; i < config_.participants; ++i) {
         score_scratch_[i] = score_.score(i);
     }
@@ -65,16 +67,33 @@ void FunModeSession::flag_acquired(std::size_t participant) {
     if (!finished()) score_.flag_acquired(participant);
 }
 void FunModeSession::flag_captured(std::size_t participant) {
-    if (!finished()) score_.flag_captured(participant);
+    if (!finished()) {
+        const auto before = score_.score(participant);
+        score_.flag_captured(participant);
+        if (score_.score(participant) > before)
+            score_events_.push_back(FunScoreEvent::capture);
+    }
 }
 void FunModeSession::flag_lost() {
     if (!finished()) score_.flag_lost();
 }
 void FunModeSession::flag_lost_after_carrier_update() {
     if (!finished()) {
-        score_.carrier_update();
+        update_carrier_score();
         score_.flag_lost();
     }
+}
+
+void FunModeSession::update_carrier_score() {
+    const auto carrier = score_.carrier();
+    const int before = carrier ? score_.score(*carrier) : 0;
+    score_.carrier_update();
+    if (carrier && config_.mode == FunMode::keep_flag && score_.score(*carrier) > before)
+        score_events_.push_back(FunScoreEvent::keep_periodic);
+}
+
+std::vector<FunScoreEvent> FunModeSession::take_score_events() {
+    return std::exchange(score_events_, {});
 }
 
 }  // namespace mcr::simulation

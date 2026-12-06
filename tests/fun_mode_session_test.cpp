@@ -20,6 +20,32 @@ int main() {
     const auto check = [&](bool ok, const char* label) {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
+    {
+        FunModeSession keep_sounds({FunMode::keep_flag, FunLimitKind::score, 10, 1});
+        keep_sounds.flag_acquired(0U);
+        check(keep_sounds.take_score_events().empty(), "Keep pickup is not a periodic score event");
+        for (int i = 0; i < 240; ++i) keep_sounds.tick();
+        check(keep_sounds.take_score_events().empty(), "Keep zero counter has no periodic event yet");
+        keep_sounds.tick();
+        const auto periodic = keep_sounds.take_score_events();
+        check(periodic.size() == 1 && periodic[0] == FunScoreEvent::keep_periodic &&
+              keep_sounds.take_score_events().empty(), "Keep periodic event is emitted once");
+        for (int i = 0; i < 240; ++i) keep_sounds.tick();
+        keep_sounds.flag_lost_after_carrier_update();
+        const auto loss = keep_sounds.take_score_events();
+        check(loss.size() == 1 && loss[0] == FunScoreEvent::keep_periodic,
+              "Keep periodic event is retained when loss follows the award");
+        keep_sounds.reset();
+        check(keep_sounds.take_score_events().empty(), "reset clears pending score events");
+
+        FunModeSession capture_sounds({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        capture_sounds.flag_acquired(0U);
+        capture_sounds.flag_captured(0U);
+        capture_sounds.flag_captured(0U);
+        const auto capture = capture_sounds.take_score_events();
+        check(capture.size() == 1 && capture[0] == FunScoreEvent::capture,
+              "only a successful capture emits a capture event");
+    }
     // Static x86 counter semantics: expiry happens on the update after zero.
     FunEmpState emp;
     check(emp.activate(1U, 360) && !emp.activate(2U, 360), "EMP activation reports only first active bit");

@@ -9120,9 +9120,9 @@
       "analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, target-guided natural world-41 Keep pickup/thirteen periodic points, one further periodic award from a prepared score-14 baseline, and one natural plus one prepared Keep loss/replacement sequence, with the prepared carrier/score/counter timing now replayed natively, a prepared pre-green solo self-destruction matrix update, and one prepared Keep contact followed by same-update destruction",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, target-guided natural world-41 Keep pickup/thirteen periodic points, one further periodic award from a prepared score-14 baseline, and one natural plus one prepared Keep loss/replacement sequence, with the prepared carrier/score/counter timing now replayed natively, a prepared pre-green solo self-destruction matrix update, one prepared Keep contact followed by same-update destruction, and a prepared Keep periodic sound request 424",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. The natural loss trace observes a 120-update respawn in this one world; uninterrupted natural awards after the thirteenth, other loss causes/worlds, finish guards and pause remain unverified.",
+     "limitations": "Capture score sound 422 is statically supported and tested natively only; audio playback parity is unverified. The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. The natural loss trace observes a 120-update respawn in this one world; uninterrupted natural awards after the thirteenth, other loss causes/worlds, finish guards and pause remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",

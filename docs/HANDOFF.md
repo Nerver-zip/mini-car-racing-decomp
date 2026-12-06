@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Flag scoring requests sound 422 for Capture and 424 for periodic Keep. One prepared original Keep run records 424 on its scoring tick; Capture is supported by pinned instructions and native fixtures only. Audible parity and intermediate ordering remain open. See [score sound evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#flag-score-sound-requests).
+
 - A prepared canonical world-41 replay follows a natural destroyed Keep car through all 119 inactive updates and its first post-activation physics step. XY/velocity match within `1e-6` and health exactly while inactive; respawn XY/Z/yaw/pitch match within `1e-6`. Original wheel anchors and edge identity were not traced, and other worlds and vehicle fields remain open. See [Keep collision evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md#natural-respawn-position-sample).
 - A carried Keep flag now remains with the inactive vehicle for the request update and is replaced on the following update, matching carrier/score/counter samples from one prepared original trace. A separate natural trace observes the same loss timing; damage and respawn-pose parity remain open. See [loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - Capture crossing is evaluated before carrier loss with pre-destruction probe samples, as supported by x86 ordering. A native fixture checks the simultaneous inactive-car boundary; no original runtime capture of that boundary exists. See [Capture ordering](../analysis/evidence/FUN-MODE-RULE-STATIC.md#capture-crossing-and-destruction-ordering-static).

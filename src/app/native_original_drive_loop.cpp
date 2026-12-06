@@ -890,6 +890,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
                 }
                 fun_session->tick();
+                for (const auto event : fun_session->take_score_events()) {
+                    if (callbacks.on_fun_score_event)
+                        callbacks.on_fun_score_event(event, fun_session->ticks() - 1U);
+                }
                 if (qa_fun_fatal_flag && fun_session->ticks() >= 370U &&
                     fun_session->ticks() <= 371U)
                     std::cout << "fun_qa_fatal tick=" << fun_session->ticks()

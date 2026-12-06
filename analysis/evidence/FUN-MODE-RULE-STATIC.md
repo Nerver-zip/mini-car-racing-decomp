@@ -619,6 +619,50 @@ snapshot already contains the first counter decrement. This confirms the
 observed cadence after a prepared contact, not a naturally driven pickup or
 the behavior of carrier loss, pausing, and completion.
 
+## Flag score sound requests
+
+For the canonical executable hash above, x86 in `FUN_004201b0` (RVA
+`0x201b0`) calls score event 3 and then requests global sound resource 422
+at VA `0x4208ea..0x420905` after a successful Capture crossing, before flag
+replacement. The periodic Keep award calls score event 3 and requests resource
+424 at `0x420943..0x42097e`, then resets the counter. The initial Keep pickup
+award at `0x4207f6..0x420820` does not make that 424 request. REA/Ghidra
+12.2 output `ev_4c48aa1a77cb52e4f5a9bf7d31dc893c04e76e26bf523e1eabeb5c8cd6216d02`
+corroborates the paths; the x86 instructions are authoritative.
+
+In isolated original run `20261206T025648Z-963740`, a synthetic profile and
+`FUN_PREPARE_PICKUP=1` placed car 0 at the flag on tick 500; the original
+performed the pickup and scoring. `FUN_PREPARE_KEEP_CARRIER_DESTRUCTION=1`
+then prepared destruction after score 2. Lifecycle telemetry records score 1,
+carrier 0 and counter 239 at tick 500, then score 2 and counter 240 at tick
+740. `AUDIO_TRACE=1` records `tick=740 call=0x0042097e id=424 result=19`;
+there is no 424 request at pickup. Audio-events SHA-256 is
+`0271c69553776ee20ff1505eceaf1e81ed2511130d000979025e8f7d51c4214a`;
+lifecycle SHA-256 is
+`bd06341774c07d9c5fbd9db998f1b8cd3e9a325f692d20ba9053568a0025afe1`.
+The local ignored probe and configuration are under
+`analysis/raw/qa-harness/mcr12-score-sound-keep-driven/`; the isolated runner
+was driven through its `drive.cmd` after its headless isolation smoke passed.
+After capture, the wrapper timed out waiting for the runner to exit; its
+cleanup restored the profile, and no Wine or Xvfb process remained. This
+observation is a prepared single-player request, not an audible-output match.
+
+Native `FunModeSession` queues score events; the drive loop forwards them to
+the viewer, which requests 422 for Capture and 424 for periodic Keep. Native
+unit tests cover the periodic boundary, loss, capture and reset. These prepared
+frontend fixtures check the resource requests with dummy audio:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --objective-fixture --track-count 1
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode keep --objective-fixture --track-count 1
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode keep --fatal-flag-fixture --track-count 1
+```
+
+The original Capture sound call has static support but no audio trace. Native
+callbacks run after the session update, so intermediate ordering against flag
+replacement is not established. Audible timing, volume, mixing, and other
+score or multiplayer situations remain unverified.
+
 ## Replenishment lead from original object dispatch
 
 Static instructions of the pinned executable identify a concrete candidate
