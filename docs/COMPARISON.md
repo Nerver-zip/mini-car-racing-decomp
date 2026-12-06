@@ -969,3 +969,16 @@ Jumpjet charge, then restore it from zero to one through a position-prepared
 Ammo Up contact. Both request sound IDs 366, 419 and 423; the original runner
 returned 1 after deliberate shutdown. Natural pickup, other extras and
 audible mixing remain unverified. See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration).
+
+
+## Natural two-participant Deathmatch Missile boundary
+
+One isolated two-participant original Deathmatch run
+(`20261206T204933Z-2050161`) with zero state injection purchased ID-3 Missiles
+in the garage and destroyed a stationary second participant in two keyboard-aimed
+shots (`60 -> 20 -> -20`, `source = 0`, `score[0] = 0 -> 1`, 120-update respawn).
+A native deterministic fixture replays both launch poses/velocities and target
+poses on flat geometry, matching damage, attribution, scoring, combat matrix
+`[0][1] = 1`, and 120-update respawn. Moving targets, other weapons, and
+multi-player result screens remain unverified. See
+[natural duel evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-missile-kill-and-respawn).

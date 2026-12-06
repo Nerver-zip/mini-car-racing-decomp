@@ -18,6 +18,17 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- A natural two-participant original Deathmatch run (`20261206T204933Z-2050161`,
+  zero state injection, `FUN_DUEL_POSE_TRACE=1`) purchased ID-3 Missiles in the
+  garage and hit a stationary second participant twice via keyboard driving:
+  health `60 -> 20` (`source = 0`, tick 569), then `20 -> -20` (`active = 0`,
+  `score[0] = 1`, tick 581), with respawn 120 updates later (tick 701,
+  `health = 60`). A deterministic native regression in
+  `tests/fun_mode_session_test.cpp` replays both shots, attribution, scoring,
+  combat matrix `[0][1] = 1`, and 120-update respawn. Other weapons, moving
+  targets, and multi-player results remain open. See
+  [natural duel evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-missile-kill-and-respawn).
+
 - A purchased Jumpjet charge is consumed and restored by a prepared Ammo Up contact in one original and one native Capture session; both request sounds 366, 419 and 423. The contact was position-prepared, and the original runner returned 1 on deliberate shutdown after capture. Other extras and natural collection remain open. See [Jumpjet refill evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration).
 
 - Fun races now use the selected garage motor, tire and armor levels instead of Time Trial defaults. An original bought-car capture and native garage smoke agree on the one-level motor/tire/armor setup, one Jumpjet charge and its HUD region; a prepared stock-car Nitro replay matches twelve XY/velocity samples through a barrier collision and reactivation. A second original/native run matches fourteen samples of upgraded-car acceleration, purchased Jumpjet use and post-landing motion. Other levels, models and trajectories remain open. See [purchased setup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#original-purchased-upgrades-and-jumpjet-startup) and [Nitro motion evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#nitro-trajectory-and-fun-garage-upgrade-levels).

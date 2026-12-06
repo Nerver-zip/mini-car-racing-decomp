@@ -1474,5 +1474,96 @@ int main() {
               observed.pos_z == static_cast<double>(0.2F),
               "sampled Keep respawn preserves observed XY and applies static lift");
     }
+    {
+        // Natural two-participant Deathmatch Missile kill from isolated original
+        // run 20261206T204933Z-2050161 (world 41, zero state injection):
+        // Shot #1 at t=558 hits P1 at t=569 (hp 60 -> 20, source 0);
+        // Shot #2 at t=576 hits P1 at t=581 (hp 20 -> -20, active 0, score 0 -> 1);
+        // P1 respawns 120 updates later at t=701 (hp 60, active 1).
+        const auto flat_world = CourseCollisionWorld::from_triangles(
+            {{3.0, -4.0, 0.0}, {7.0, -4.0, 0.0}, {7.0, 0.0, 0.0}, {3.0, 0.0, 0.0}},
+            {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
+             {{0, 2, 3}, {0, -1, -1}, 0, 0, 0, 0, 0}});
+        FunFrontProjectileWorld duel_proj(flat_world);
+        duel_proj.reset({3, -1, -1});
+        FunModeSession duel_session({FunMode::deathmatch, FunLimitKind::score, 10, 2});
+        FunCombatAttribution duel_attr(2U);
+        OriginalVehicleParameters p_params = OriginalVehicleParameters::from_model_index(0U, 0U, 0U, 0U);
+        OriginalVehicleState p0{};
+        p0.car_active = true;
+        p0.max_health = p0.current_health = 60;
+        p0.pos_x = 5.277206556;
+        p0.pos_y = -2.642268910;
+        p0.yaw = 2.793570763;
+        p0.forward_x = -0.940049164;
+        p0.forward_y = 0.341038956;
+        p0.speed = 1.784020066;
+        p0.vel_x = p0.forward_x * p0.speed;
+        p0.vel_y = p0.forward_y * p0.speed;
+        OriginalVehicleState p1{};
+        p1.car_active = true;
+        p1.max_health = p1.current_health = 60;
+        p1.face_id = 0;
+        p1.pos_x = 4.852646355;
+        p1.pos_y = -2.439213537;
+        p1.yaw = 1.570796327;
+        p1.forward_x = -2.0510342851735343e-10;
+        p1.forward_y = 1.0;
+        FunVehicleLifecycle p1_lifecycle(p1, flat_world);
+        p1_lifecycle.post_step(p1);
+        FunRefillState p0_ammo{};
+        p0_ammo.front[0] = {2U, 1U, 2U};
+        FunRefillState p1_ammo{};
+        const float model0_extent = 0.0892138705F;
+        std::array targets{FunFrontProjectileWorld::Target{&p1, &p_params, &p1_ammo, 1U}};
+        for (int step = 0; step < 12; ++step) {
+            duel_proj.update(
+                p0, p_params, model0_extent, p0_ammo, {step == 0, false, false},
+                {step == 0, false, false}, targets);
+            duel_attr.observe(duel_proj.hits());
+            if (step == 0) {
+                check(p0_ammo.front[0].remaining == 1U && duel_proj.shots().size() == 1U &&
+                      std::abs(duel_proj.shots()[0].motion.speed - 2.8673534F) < 0.001F,
+                      "natural duel shot #1 launches with expected Missile speed");
+            }
+            if (duel_proj.shots().empty()) break;
+        }
+        check(p1.current_health == 20 && p1.car_active && duel_attr.source(1U) == 0U &&
+              duel_session.score(0) == 0,
+              "natural duel shot #1 reduces P1 health 60 -> 20 with source 0");
+        p0.pos_x = 5.056843133;
+        p0.pos_y = -2.563407366;
+        p0.yaw = 2.748893572;
+        p0.forward_x = -0.923879533;
+        p0.forward_y = 0.382683432;
+        p0.speed = 1.401652336;
+        p0.vel_x = p0.forward_x * p0.speed;
+        p0.vel_y = p0.forward_y * p0.speed;
+        p1.pos_x = 4.843250703;
+        p1.pos_y = -2.399091452;
+        // Advance past weapon cooldown before shot #2.
+        for (int cd = 0; cd < 8; ++cd) {
+            duel_proj.update(p0, p_params, model0_extent, p0_ammo,
+                             {false, false, false}, {false, false, false}, targets);
+        }
+        for (int step = 0; step < 8; ++step) {
+            duel_proj.update(
+                p0, p_params, model0_extent, p0_ammo, {step == 0, false, false},
+                {step == 0, false, false}, targets);
+            duel_attr.observe(duel_proj.hits());
+            if (p1.current_health <= 0) break;
+        }
+        p1_lifecycle.post_step(p1);
+        duel_attr.destroyed(1U, duel_session, true);
+        check(p1.current_health == -20 && !p1.car_active && p1.respawn_timer == 120 &&
+              duel_attr.source(1U) == 0U && duel_session.score(0) == 1 &&
+              duel_session.combat_result(0, 1) == 1,
+              "natural duel shot #2 destroys P1 (-20 HP), attributes source 0, and scores 1");
+        for (int i = 0; i < 119; ++i)
+            check(!p1_lifecycle.pre_step(p1), "natural duel victim waits 120 updates before respawn");
+        check(p1_lifecycle.pre_step(p1) && p1.car_active && p1.current_health == 60 &&
+              p1.pos_z == static_cast<double>(0.2F),
+              "natural duel victim respawns at update 120 with full health");
+    }
     return failures == 0 ? 0 : 1;
 }

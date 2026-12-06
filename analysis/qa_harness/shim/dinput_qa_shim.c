@@ -473,6 +473,7 @@ static uint32_t g_fun_shield_trace = 0U;
 static uint32_t g_fun_emp_trace = 0U;
 static uint32_t g_fun_penalty_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
+static uint32_t g_fun_duel_pose_trace = 0U;
 static uint32_t g_fun_finish_trace = 0U;
 static uint32_t g_audio_trace = 0U;
 static uint32_t g_frontend_audio_trace = 0U;
@@ -787,6 +788,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_extra_trace = g_fun_prepare_extra;
     } else if (c_streq(key, "FUN_EXTRA_TRACE")) {
         g_fun_extra_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_DUEL_POSE_TRACE")) {
+        g_fun_duel_pose_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
         g_fun_prepare_swarmer = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_DISRUPTOR")) {
@@ -2567,6 +2570,33 @@ static char __fastcall hook_loop_step(void* coord) {
                 rd_u32(source, 0xaf4U), target[0x795U]};
             DWORD written = 0;
             WriteFile(finish_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    /* Opt-in, read-only two-player state for natural combat exploration.
+     * Every row is one tick and participant, with double fields as raw words.
+     * Do not infer a hit merely from proximity or this pose trace. */
+    if (g_fun_duel_pose_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U &&
+        rd_u32(cptr, OFF_COORD_TICK) <= 4000U) {
+        static HANDLE pose_file = INVALID_HANDLE_VALUE;
+        if (pose_file == INVALID_HANDLE_VALUE)
+            pose_file = CreateFileA(QA_IO_DIR "\\fun_duel_pose.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (pose_file != INVALID_HANDLE_VALUE) {
+            for (uint32_t i = 0U; i < 2U; ++i) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0 + i * 0xbb8U;
+                const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
+                    rd_u32(car, OFF_CAR_POS_X), rd_u32(car, OFF_CAR_POS_X + 4U),
+                    rd_u32(car, OFF_CAR_POS_Y), rd_u32(car, OFF_CAR_POS_Y + 4U),
+                    rd_u32(car, OFF_CAR_POS_Z), rd_u32(car, OFF_CAR_POS_Z + 4U),
+                    rd_u32(car, OFF_CAR_FWD_X), rd_u32(car, OFF_CAR_FWD_X + 4U),
+                    rd_u32(car, OFF_CAR_FWD_Y), rd_u32(car, OFF_CAR_FWD_Y + 4U),
+                    rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0xaf4U),
+                    rd_u32(car, 0xa0cU), car[0x795U]};
+                DWORD written = 0;
+                WriteFile(pose_file, row, sizeof(row), &written, 0);
+            }
         }
     }
 

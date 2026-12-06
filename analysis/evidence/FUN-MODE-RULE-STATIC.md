@@ -2670,3 +2670,45 @@ audio mixing remain open. Reproduce the native fixture with canonical assets:
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 248 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --extra-ammo-fixture --timeout 180
 ```
+
+
+## Natural two-participant Deathmatch Missile kill and respawn
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`, isolated
+interactive run `20261206T204933Z-2050161` launched two local synthetic
+profiles (`Alpha`, driver slot 0, and a stationary second participant) in
+Deathmatch on world 41 with zero state injection (`FUN_DUEL_POSE_TRACE=1`,
+read-only). Player 0 legitimately purchased three ID-3 Missile rounds in the
+original garage and steered via keyboard inputs (`up/down/left/right/front1`)
+after countdown:
+
+- Tick 558: Missile #1 launched from `(5.277207, -2.642269)` with speed
+  `2.86735` and direction `(-0.94005, 0.34104, 0)`.
+- Tick 569: Missile #1 struck stationary Player 1 at `(4.852646, -2.439214)`,
+  reducing health `60 -> 20` and setting damage attribution `source = 0`
+  (`score[0] = 0`, `active = 1`).
+- Tick 576: Missile #2 launched from `(5.056843, -2.563407)` with speed
+  `2.48499` and direction `(-0.92388, 0.38268, 0)`.
+- Tick 581: Missile #2 struck Player 1, reducing health `20 -> -20`, clearing
+  `active` to `0`, preserving `source = 0`, and incrementing attacker `score[0]`
+  from `0` to `1`.
+- Tick 701 (`581 + 120`): Player 1 respawned with `active = 1`, `health = 60`,
+  `source = -1`, and `z = 0.199792`.
+
+The runner exited cleanly with status 0 and restored `AsphaltDuell.ini` to
+SHA-256 `f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`.
+Trace SHA-256s under `analysis/raw/qa-harness/mcr12-natural-duel-interactive/qa-io/`:
+`fun_duel_pose.bin` `1825033f2768beca36042bc391ab1d616049465386f5d318909663c892b95191`,
+`fun_projectile_trace.bin` `cb439ecca8d7cef037223df4c316b7f8b22ea30fc6cea2beec078daaaf8d11e9`,
+`fun_state.bin` `1356b565827b3c8a382aa3402ab8471b0e5f51853fb43e12c8af024ed3411b7d`.
+
+A deterministic native regression in `tests/fun_mode_session_test.cpp`
+(`fun-mode-session`) replays both captured launch poses/velocities and target
+poses on flat geometry with `FunFrontProjectileWorld`, `FunCombatAttribution`,
+`FunModeSession`, and `FunVehicleLifecycle`, verifying Missile #1 launch speed,
+`60 -> 20` health with `source = 0`, Missile #2 lethal hit (`20 -> -20`),
+`score[0] = 1`, `combat_result(0, 1) = 1`, and the 120-update respawn (`health = 60`,
+`pos_z = 0.2F`). Other weapons, moving targets, natural multi-player results,
+and non-flat terrain remain open.
