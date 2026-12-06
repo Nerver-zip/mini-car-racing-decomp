@@ -876,6 +876,21 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         std::cout << "fun_qa_jumpjet tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->extra_remaining
                                   << " vel_z=" << std::setprecision(17) << state.vel_z << std::endl;
+                    if (qa_fun_telemetry && std::getenv("MCR_QA_FUN_UPGRADED_MOTION_TRACE") &&
+                        (fun_session->ticks() == 498U || fun_session->ticks() == 500U ||
+                         fun_session->ticks() == 503U || fun_session->ticks() == 504U ||
+                         fun_session->ticks() == 505U || fun_session->ticks() == 510U ||
+                         fun_session->ticks() == 516U || fun_session->ticks() == 522U ||
+                         fun_session->ticks() == 540U || fun_session->ticks() == 560U ||
+                         fun_session->ticks() == 580U || fun_session->ticks() == 600U ||
+                         fun_session->ticks() == 650U || fun_session->ticks() == 680U))
+                        std::cout << "fun_qa_upgraded_motion tick=" << fun_session->ticks()
+                                  << " x=" << std::setprecision(17) << state.pos_x
+                                  << " y=" << state.pos_y << " z=" << state.pos_z
+                                  << " vx=" << state.vel_x << " vy=" << state.vel_y
+                                  << " vz=" << state.vel_z << " pitch=" << state.pitch
+                                  << " air=" << static_cast<unsigned>(state.airborne_flag)
+                                  << " ammo=" << fun_equipment->extra_remaining << std::endl;
                     if (qa_fun_telemetry && std::getenv("MCR_QA_FUN_JUMPJET_TRACE") &&
                         (fun_session->ticks() == 403U || fun_session->ticks() == 408U ||
                          fun_session->ticks() == 420U || fun_session->ticks() == 438U))

@@ -409,6 +409,8 @@ current/previous action masks, EMP mask, health and six raw double values
 (position XY, velocity XY and forward XY), then three raw doubles (position Z,
 velocity Z and pitch) and the ground-contact byte as a word. Input and physics remain original;
 this prepared loadout does not validate a garage purchase.
+`FUN_EXTRA_TRACE=1` enables the same trace without preparing or changing the
+loadout; use it to observe items purchased through the original garage.
 
 `FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and
 interval -1 before tick 499; the original executes the scripted fire.

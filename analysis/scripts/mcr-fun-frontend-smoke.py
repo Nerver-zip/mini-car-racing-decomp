@@ -41,14 +41,15 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False, nitro_fixture=False, jumpjet_fixture=False, nitro_motion_fixture=False, upgrade_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False, nitro_fixture=False, jumpjet_fixture=False, nitro_motion_fixture=False, upgrade_fixture=False, upgraded_motion_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
     profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", 0]], "players": [0]}))
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
-    script.write_text("360 600 0\n" if timed_finish_fixture else
+    script.write_text("400 700 1\n500 510 1024\n" if upgraded_motion_fixture else
+                      "360 600 0\n" if timed_finish_fixture else
                       "400 410 1024\n420 430 1024\n600 610 1024\n" if jumpjet_fixture or nitro_motion_fixture else
                       "400 410 1024\n420 430 1024\n" if nitro_fixture else
                       "400 410 512\n" if mine_fixture else
@@ -71,11 +72,13 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_QA_FUN_FATAL_FLAG_FIXTURE"] = "1"
     else:
         env.pop("MCR_QA_FUN_FATAL_FLAG_FIXTURE", None)
-    if fixture_active or repair_fixture or ammo_pickup_fixture or armor_fixture or mine_fixture or jumpjet_fixture:
+    if fixture_active or repair_fixture or ammo_pickup_fixture or armor_fixture or mine_fixture or jumpjet_fixture or upgraded_motion_fixture:
         env["MCR_AUDIO"] = "1"
         env["MCR_AUDIO_EVENT_LOG"] = str(directory / "pickup-audio.csv")
     if jumpjet_fixture:
         env["MCR_QA_FUN_JUMPJET_TRACE"] = "1"
+    if upgraded_motion_fixture:
+        env["MCR_QA_FUN_UPGRADED_MOTION_TRACE"] = "1"
     if nitro_motion_fixture:
         env["MCR_QA_FUN_NITRO_PREPARED"] = "1"
     if mine_fixture and not cluster_fixture:
@@ -209,7 +212,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if mine_physical:
                     smoke.send_input(smoke.KEY_HELPER, "Alt_L", "320", "240", "--hold-ms", "300", environment=env)
                 scenario.wait_race_frame(frames[1], process, timeout=timeout)
-                if (fixture_active and name == "keep") or cluster_hit_fixture or nitro_motion_fixture or jumpjet_fixture:
+                if (fixture_active and name == "keep") or cluster_hit_fixture or nitro_motion_fixture or jumpjet_fixture or upgraded_motion_fixture:
                     scenario.wait_race_frame(keep_frame, process, timeout=timeout)
                 if repair_fixture or ammo_pickup_fixture or cluster_fixture:
                     scenario.wait_race_frame(repair_frame, process, timeout=timeout)
@@ -321,6 +324,37 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     raise RuntimeError(f"{name} track {track}: no observed movement under scripted input: {poses[-5:]}")
                 if upgrade_fixture and "fun_qa_vehicle_setup motor=1 tires=1 armor=1" not in session_output:
                     raise RuntimeError(f"{name}: purchased garage upgrades not applied: {session_output[-3000:]}")
+                if upgraded_motion_fixture:
+                    events = re.findall(r"fun_qa_jumpjet tick=(\d+) ammo=(\d+) vel_z=([0-9.eE+-]+)", session_output)
+                    if len(events) != 1 or events[0][:2] != ("504", "0"):
+                        raise RuntimeError(f"{name}: bought Jumpjet activation mismatch: {events}")
+                    audio = (directory / "pickup-audio.csv").read_text()
+                    if ("audio unavailable:" in session_output or "audio resource 366:" in session_output or
+                            len(re.findall(r"^\d+,366,366$", audio, re.MULTILINE)) != 1):
+                        raise RuntimeError(f"{name}: bought Jumpjet sound request mismatch: {audio}")
+                    rows = re.findall(r"fun_qa_upgraded_motion tick=(\d+) x=([0-9.eE+-]+) y=([0-9.eE+-]+) z=([0-9.eE+-]+) vx=([0-9.eE+-]+) vy=([0-9.eE+-]+) vz=([0-9.eE+-]+) pitch=([0-9.eE+-]+) air=(\d+) ammo=(\d+)", session_output)
+                    motion = {int(row[0]): (*map(float, row[1:8]), int(row[8]), int(row[9])) for row in rows}
+                    # Original purchased-car CTF run 20261206T192409Z-1945049.
+                    original = {
+                        498: (5.482646468944402, -1.1872736174200291, 0.0, -4.3230638139529124e-10, 2.107748195729034, 0.0, 0.0, 0, 1),
+                        500: (5.482646468937193, -1.1521258078595389, 0.0, -4.3260929099485344e-10, 2.109225058411203, 0.0, 0.0, 0, 1),
+                        503: (5.482646468926371, -1.099363367138766, 0.0, -4.3299199496779793e-10, 2.1110909656547383, 0.0, 0.0, 0, 1),
+                        504: (5.482646468922762, -1.0817664359193804, 0.0, -4.3310291093760625e-10, 2.1116317463262764, 0.8799999952316284, 0.0, 0, 0),
+                        505: (5.482646468919166, -1.0642326867589609, 0.007124999951985148, -4.315478481078395e-10, 2.10404989925035, 0.8549999942382177, -0.003926990553736687, 1, 0),
+                        510: (5.4826464689014545, -0.9778816426190989, 0.03962499958773455, -4.2089268058171273e-10, 2.052099682702774, 0.7299999892711642, -0.02356194332242012, 1, 0),
+                        516: (5.482646468880748, -0.8769237301234492, 0.07174999887744588, -4.0950234372027263e-10, 1.9965650827022847, 0.5799999833106999, -0.04712388664484024, 1, 0),
+                        522: (5.482646468860573, -0.7785602044847024, 0.096374997869134, -3.9935681230122227e-10, 1.9470996423028233, 0.4299999773502355, -0.07068582996726036, 1, 0),
+                        540: (5.482646468802748, -0.4966278080612734, 0.12524999305605897, -3.740938510661968e-10, 1.8239278288541372, -0.02000004053115805, -0.14137165993452072, 1, 0),
+                        560: (5.482646468742478, -0.20277308207274874, 0.07816665122906381, -3.5074701992542503e-10, 1.7100982780292644, -0.5200000603993731, -0.21991147100925446, 1, 0),
+                        580: (5.337277473245252, -0.12923189142954808, 0.009182501503427884, -0.33081953975202, 0.16281784680723374, 0.12115002758503078, -0.02356194332242012, 1, 0),
+                        600: (5.282928633415419, -0.10216176844869065, 0.0001715241273268969, -0.3129783516226054, 0.16175154955239296, -0.04588342293097597, -0.019634952768683434, 1, 0),
+                        650: (5.135144206329847, 0.13828361443876275, 0.0, -0.7710731625556946, 0.5101925134658813, 0.0, 0.0, 0, 0),
+                        680: (4.95856141913033, 0.32493894859837574, 0.0, -0.7111151814460754, 0.7109125852584839, 0.0, 0.0, 0, 0),
+                    }
+                    if any(t not in motion or motion[t][7:] != sample[7:] or
+                           max(abs(a - b) for a, b in zip(motion[t][:7], sample[:7])) > 3e-6
+                           for t, sample in original.items()):
+                        raise RuntimeError(f"{name}: upgraded-car trajectory mismatch: {motion}")
                 if upgrade_fixture:
                     setup = re.search(r"fun_qa_vehicle_setup motor=1 tires=1 armor=1 base=([0-9.eE+-]+) power=([0-9.eE+-]+) max_health=(\d+)", session_output)
                     if (not setup or abs(float(setup.group(1)) - 9.409500122070312) > 1e-6 or
@@ -574,6 +608,8 @@ def main():
                         help="use a physical left-Alt press for the standard-mine fixture")
     parser.add_argument("--mine-fixture", action="store_true",
                         help="buy a standard mine and prepare a bounded owner return")
+    parser.add_argument("--upgraded-motion-fixture", action="store_true",
+                        help="compare motion of a bought upgraded car and Jumpjet")
     parser.add_argument("--upgrade-fixture", action="store_true",
                         help="buy motor, tires and armor and verify the race receives their levels")
     parser.add_argument("--nitro-motion-fixture", action="store_true",
@@ -599,6 +635,8 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.upgraded_motion_fixture:
+        args.upgrade_fixture = True
     if args.upgrade_fixture and (args.mode != "capture" or args.track_count != 1):
         raise RuntimeError("--upgrade-fixture requires --mode capture --track-count 1")
     if args.nitro_motion_fixture and (args.mode != "capture" or args.track_count != 1):
@@ -738,7 +776,7 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture, nitro_fixture=args.nitro_fixture, jumpjet_fixture=args.jumpjet_fixture, nitro_motion_fixture=args.nitro_motion_fixture, upgrade_fixture=args.upgrade_fixture)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture, nitro_fixture=args.nitro_fixture, jumpjet_fixture=args.jumpjet_fixture, nitro_motion_fixture=args.nitro_motion_fixture, upgrade_fixture=args.upgrade_fixture, upgraded_motion_fixture=args.upgraded_motion_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

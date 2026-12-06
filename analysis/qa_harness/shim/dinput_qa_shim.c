@@ -785,6 +785,8 @@ static void parse_config_line(const char* key, const char* val) {
     } else if (c_streq(key, "FUN_PREPARE_EXTRA")) {
         g_fun_prepare_extra = parse_u32(val, 0);
         g_fun_extra_trace = g_fun_prepare_extra;
+    } else if (c_streq(key, "FUN_EXTRA_TRACE")) {
+        g_fun_extra_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
         g_fun_prepare_swarmer = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_DISRUPTOR")) {

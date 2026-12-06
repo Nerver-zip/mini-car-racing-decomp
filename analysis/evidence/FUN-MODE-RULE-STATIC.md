@@ -2507,8 +2507,8 @@ the original tick-849 rectangle in all 384 RGB565 pixels; SHA-256
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --jumpjet-fixture
 ```
 
-**Limits:** other purchase levels and purchased-item activation, moving or
-sloped activation, full landing trajectory, other cars and tracks, EMP boundary,
+**Limits:** other purchase levels, sloped activation, other cars and tracks,
+EMP boundary,
 particle effects, sound mixing and full-frame presentation remain open.
 
 
@@ -2552,7 +2552,7 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --upgrade-fixture
 ```
 
-Other upgrade levels and models, upgraded-car driving trajectories, other
+Other upgrade levels and models, further upgraded-car trajectories, other
 profiles, natural Nitro acquisition, audio and visual effects remain open.
 
 
@@ -2583,9 +2583,48 @@ icon/count rectangle agrees with the original purchased-item frame in all
 `b5a1859e37189705652d111d92e1493ed7a15b82521c8b0e4de4c39a2ef548f0`).
 The two runs use different Fun modes; this is a bounded setup and HUD
 comparison, not proof of equivalent driving or effect activation. Higher
-upgrade levels, other models, Nitro purchase and use of the purchased
-Jumpjet in the original remain unverified.
+upgrade levels, other models and Nitro purchase remain unverified; a separate
+purchased-Jumpjet motion run is documented below.
 
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 246 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --upgrade-fixture --timeout 180
 ```
+
+
+## Purchased upgraded car and moving Jumpjet comparison
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+isolated original run `20261206T192409Z-1945049` selected Capture the Flag,
+world 41 and the first car. A synthetic profile bought one motor, one tire,
+one armor and one Jumpjet level through the original garage. Unlike the
+prepared Jumpjet probe, `FUN_EXTRA_TRACE=1` only observes the equipment
+fields and does not alter the loadout. Scripted input held Up at ticks
+400–699 and pressed the purchased extra at 500–509. At tick 504 the original
+consumed its only charge, set vertical velocity to `0.8799999952316284`
+and requested sound 366; the trace then follows airborne motion, a barrier
+contact and the eventual grounded state. The runner exited 0 and restored
+the saved profile. The local
+`analysis/raw/qa-harness/mcr12-upgraded-moving/qa-io/fun_extra.bin` SHA-256
+is `afd8dbcf411654cd00fe01f9e70509950f27bbc5afcb9a3d8782e9a5761ec7f1`.
+
+A native synthetic-profile fixture buys the same items on the same car and
+track, and supplies the same tick-indexed Up and extra inputs. Its Capture
+the Flag session uses a score limit; the original used a one-minute limit,
+which did not expire during this sample. At ticks 498, 500, 503, 504, 505,
+510, 516, 522, 540, 560, 580, 600, 650 and 680, XYZ position, XYZ velocity
+and pitch differ by less than `1.5e-6` per component in this run; sampled
+airborne state and remaining charge agree exactly. The native fixture checks
+those components with `3e-6` tolerance, checks the tick-504 consumption and
+one sound-366 request, and compares the pre-activation count-one HUD region.
+This covers selected samples of acceleration, takeoff, early and late descent,
+contact and post-landing movement; it is not a continuous trace comparison.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 247 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --upgraded-motion-fixture --timeout 180
+```
+
+Other upgrade combinations, cars, tracks, steering, sloped activation,
+simultaneous pickups and the original particle/audio presentation remain
+unverified. The exact barrier identity and all intervening frames were not
+compared.

@@ -935,7 +935,7 @@ A prepared original world-41 run confirms two grounded Jumpjet activations,
 an airborne rejection and sound request 366. A separate native garage run
 matches both activation/charge samples, the immediate vertical velocity and
 four airborne height/velocity samples within `1e-5`, plus all 384 pixels of the count-one HUD region.
-Other purchase levels and purchased-item activation, moving/sloped activation, the full landing, other cars and
+Other purchase levels, sloped activation, continuous landing, other cars and
 tracks, particles and audible mixing remain unverified. See
 [Jumpjet evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-jumpjet-activation-and-vertical-motion).
 
@@ -947,5 +947,16 @@ within `1e-7` on twelve sampled XY/planar-velocity vectors through a barrier
 impact and second Nitro activation; timer and charges agree exactly. The
 comparison exposed and corrected use of Time Trial upgrade defaults in Fun
 races. A native garage fixture checks a 1/1/1 motor/tire/armor purchase and
-its resulting setup; a separate original bought-car capture now matches those level-one attributes and a Jumpjet charge/HUD, while other levels and upgraded-car motion remain unverified.
+its resulting setup; a separate original bought-car capture now matches those level-one attributes and a Jumpjet charge/HUD, while other levels and further upgraded-car motion remain unverified.
 See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#nitro-trajectory-and-fun-garage-upgrade-levels).
+
+
+## Purchased moving Jumpjet boundary
+
+One original and one native Capture the Flag run buy identical level-one
+motor, tire, armor and Jumpjet upgrades. Fourteen sampled XYZ position,
+velocity and pitch states from acceleration through purchased-item use and
+post-landing movement match within `3e-6` per component; sampled airborne state
+and remaining charge agree exactly. Their match-limit configurations differ,
+and the limit did not expire. Other cars, tracks, upgrades, continuous landing
+and presentation remain open. See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-upgraded-car-and-moving-jumpjet-comparison).
