@@ -871,7 +871,10 @@ int main(int argc, char** argv) {
                 }
             }
             if (car.current_health != (shield ? 40 : 20) ||
-                equipment.special_remaining != 0U || !lasers.shots().empty()) {
+                equipment.special_remaining != 0U || !lasers.shots().empty() ||
+                car.fun_shield_block_position.has_value() != shield ||
+                (shield && (std::abs((*car.fun_shield_block_position)[0] - 5.482646255F) > 0.00001F ||
+                            std::abs((*car.fun_shield_block_position)[1] - (-1.490000429F)) > 0.00001F))) {
                 std::cerr << "FAIL: original prepared Laser self-hit" << std::endl;
                 return 1;
             }

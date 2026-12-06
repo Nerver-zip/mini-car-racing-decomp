@@ -68,9 +68,13 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_QA_FUN_FATAL_FLAG_FIXTURE"] = "1"
     else:
         env.pop("MCR_QA_FUN_FATAL_FLAG_FIXTURE", None)
-    if fixture_active or repair_fixture or ammo_pickup_fixture:
+    if fixture_active or repair_fixture or ammo_pickup_fixture or armor_fixture:
         env["MCR_AUDIO"] = "1"
         env["MCR_AUDIO_EVENT_LOG"] = str(directory / "pickup-audio.csv")
+    if armor_fixture:
+        env["MCR_QA_FUN_SHIELD_HIT"] = "1"
+    else:
+        env.pop("MCR_QA_FUN_SHIELD_HIT", None)
     if repair_fixture:
         env["MCR_QA_FUN_REPAIR_FIXTURE"] = "1"
         env["MCR_AUDIO_EVENT_LOG"] = str(directory / "pickup-audio.csv")
@@ -271,6 +275,11 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     raise RuntimeError(f"{name} track {track}: no observed movement under scripted input: {poses[-5:]}")
                 if armor_fixture and "fun_qa_equipment weapon0=4 ammo=1 protection=1" not in session_output:
                     raise RuntimeError(f"{name} track {track}: purchased Active armor not initialized")
+                if armor_fixture:
+                    audio = (directory / "pickup-audio.csv").read_text()
+                    if ("audio unavailable:" in session_output or "audio resource 416:" in session_output or
+                            len(re.findall(r"^\d+,416,416$", audio, re.MULTILINE)) != 1):
+                        raise RuntimeError(f"{name}: shield sound request mismatch: {audio}")
                 if weapon_fixture:
                     if swarmer_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=6"

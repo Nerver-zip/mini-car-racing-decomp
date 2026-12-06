@@ -86,6 +86,53 @@ instruction order; that boundary has no original runtime capture. Natural
 fatal collisions, other vehicles and modes, detailed geometry and ordering
 between other contact types remain unverified.
 
+## Protection-block sound
+
+For the canonical executable hash above, `FUN_0040ef00` (RVA `0xef00`)
+checks protection byte `+0xb8c` and signed damage bounds `15 < damage < 1000`
+at VA `0x40ef03..0x40ef1b`. If protected, `0x40ef1d..0x40ef4c` narrows the
+vehicle XY doubles to float and requests positional sound resource 416 via
+`FUN_00443e10`; it clears protection and returns zero at `0x40ef51..0x40ef5b`.
+In `FUN_004117c0` (RVA `0x117c0`), `0x41197f..0x411986` skips the applied-hit
+handler on zero, but `0x4119af..0x4119d2` still records the participant hit
+mask and applies the weapon's expiry rule. REA/Ghidra 12.2 dossier
+`ev_f9bc45c42fcd63a433313b3a6e506f810af1c722546d6e1e64a6d86a9602198a`
+corroborates the projectile path; the x86 instructions govern this conclusion.
+
+In isolated original run `20261206T033759Z-1013846`, the shim prepared an
+ID-8 slot and one round, moved the owner into the two projectiles, and set
+protection to 1 before tick 520. The original fired and processed the hits.
+Its `AUDIO_TRACE=1` logged one request `tick=520 call=0x0040ef4c id=416
+result=17` at XY `(5.482646465, -2.062221766)`. The post-step health changed
+from 60 to 40 and source -1 to 0: this is the aggregate result of two shots,
+not an individual hit trace. The audio log SHA-256 is
+`1a5a6bda53ec7a65d61380d67e2ad81cd75d9960ef5387166ee6e02bbbf5f173`;
+the state log is
+`c224739139c22c1bf5070b617469c9470e1c4236de3ba0d56964c4fa8d0b5fa0`;
+the shim is `ff592164e9645e723a3518b6afa699543c4ad1925e92a1fc53fe2e47e1860d0b`.
+Headless smoke passed, the runner exited 0, media hashes matched before and
+after and the profile was restored. The ignored config and trace are in
+`analysis/raw/qa-harness/mcr12-shield-audio/`; reproduce using the headless
+route in the shared destruction section, with `MODE=batch`, `FUN_TRACE=1`,
+`AUDIO_TRACE=1`, `FUN_PREPARE_DISRUPTOR=1`,
+`FUN_PREPARE_PROJECTILE_HIT=2`, `ALLOW_FALSE_START=1`, `MAX_SIM_TICKS=650`,
+`MAX_TOTAL_STEPS=3000`, `EXIT_ON_DONE=1`, and `KEY=500:620:0x40`.
+
+Native damage handling records the blocked vehicle's XY at the point of the
+block, including the existing environmental damage paths, and the race viewer
+requests positional resource 416 after the update. The original's intermediate
+ordering and environmental sound request have not been compared at runtime.
+The following native smoke buys Laser and protection, prepares a self-contact,
+and verifies one resource request with a dummy audio device:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --armor-fixture --track-count 1
+```
+
+This validates a prepared native request, not audible mixing, attenuation or a
+natural opponent hit. The environmental block fixture tests event creation but
+not original environmental contact or audio playback.
+
 ## Capture crossing and destruction ordering (static)
 
 The canonical executable hash and image base are given above. In
@@ -154,7 +201,7 @@ byte and applies the `FUN_0040ef00` bounds (`15 < damage < 1000`) to these
 environmental paths. A native type-2 hazard fixture checks that a protected
 20-damage contact consumes the charge, preserves health and an existing latch,
 and still starts the hazard cooldown. This is instruction-supported native
-coverage, not an original environmental-protection capture; the shield sound,
+coverage, not an original environmental-protection capture; the environmental shield sound timing,
 other damage writers and the native finish guard remain open. Full dataflow and
 runtime parity are unverified.
 

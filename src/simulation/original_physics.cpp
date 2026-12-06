@@ -1150,6 +1150,8 @@ static void original_barrier_pass(
     const auto self_damage = [&](std::int32_t amount) {
         if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
             *fun_protection = 0U;
+            state.fun_shield_block_position = std::array<float, 2U>{
+                static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
             return;
         }
         state.current_health = std::bit_cast<std::int32_t>(
@@ -1346,6 +1348,7 @@ bool step_inactive_original_barriers(
         !std::isfinite(state.pos_z) || !std::isfinite(state.vel_x) ||
         !std::isfinite(state.vel_y)) return false;
     state.fun_self_source_this_tick = false;
+    state.fun_shield_block_position.reset();
     state.barrier_collided_this_tick = false;
     state.barrier_sound_this_tick = false;
     state.collision_spark_this_tick = false;
@@ -1385,12 +1388,15 @@ bool step_original_vehicle(
     }
 
     state.fun_self_source_this_tick = false;
+    state.fun_shield_block_position.reset();
 
     // FUN_0040ef00 consumes one protection charge for damage in (15, 1000).
     // A blocked hit leaves health and the self-damage latch untouched.
     const auto self_damage = [&](std::int32_t amount) {
         if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
             *fun_protection = 0U;
+            state.fun_shield_block_position = std::array<float, 2U>{
+                static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
             return;
         }
         state.current_health = std::bit_cast<std::int32_t>(

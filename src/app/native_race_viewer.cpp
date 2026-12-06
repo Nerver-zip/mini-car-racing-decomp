@@ -2182,8 +2182,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 14U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U};
-    std::array<std::optional<audio::AudioClip>, 14U> sound_clips;
+    constexpr std::array<std::size_t, 15U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U};
+    std::array<std::optional<audio::AudioClip>, 15U> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -2232,7 +2232,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     id == audio::SoundId::destruction ||
                     id == audio::SoundId::oil || id == audio::SoundId::glue ||
                     id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup ||
-                    id == audio::SoundId::pickup_spawn;
+                    id == audio::SoundId::pickup_spawn || id == audio::SoundId::shield_block;
                 parameters.gain = audio::original_race_voice_gain(
                     level.value_or(audio::original_queued_level(options.master_volume)),
                     options.master_volume, positional);
@@ -4847,6 +4847,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     }
                     update_collision_sparks(state);
                     update_audio_loops(state, orig_params.nominal_speed);
+                    if (state.fun_shield_block_position)
+                        play_sound(audio::SoundId::shield_block, state.tick ? state.tick - 1U : 0U,
+                                   std::nullopt, state.fun_shield_block_position);
                     if (state.barrier_sound_this_tick)
                         play_sound(audio::SoundId::barrier, state.tick ? state.tick - 1U : 0U,
                                    state.barrier_sound_level);

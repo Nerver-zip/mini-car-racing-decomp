@@ -343,22 +343,28 @@ int main() {
     }
     OriginalVehicleState protected_car{};
     protected_car.current_health = 60;
+    protected_car.pos_x = 1.25; protected_car.pos_y = -2.5;
     protected_car.fun_self_damage_penalty = true;
     FunRefillState armor{};
     armor.special_remaining = 1U;
     check(!apply_fun_projectile_damage(protected_car, armor, 20) &&
           protected_car.current_health == 60 && armor.special_remaining == 0U &&
-          protected_car.fun_self_damage_penalty,
-          "active protection blocks qualifying damage once");
+          protected_car.fun_self_damage_penalty && protected_car.fun_shield_block_position &&
+          (*protected_car.fun_shield_block_position)[0] == 1.25F &&
+          (*protected_car.fun_shield_block_position)[1] == -2.5F,
+          "active protection blocks qualifying damage once and records its sound position");
+    protected_car.fun_shield_block_position.reset();
     check(apply_fun_projectile_damage(protected_car, armor, 20) &&
-          protected_car.current_health == 40,
-          "subsequent projectile damage reduces health");
+          protected_car.current_health == 40 && !protected_car.fun_shield_block_position,
+          "subsequent projectile damage reduces health without a shield event");
     armor.special_remaining = 1U;
     check(apply_fun_projectile_damage(protected_car, armor, 15) &&
-          protected_car.current_health == 25 && armor.special_remaining == 1U,
+          protected_car.current_health == 25 && armor.special_remaining == 1U &&
+          !protected_car.fun_shield_block_position,
           "damage at lower threshold does not consume protection");
     check(apply_fun_projectile_damage(protected_car, armor, 1000) &&
-          protected_car.current_health == -975 && armor.special_remaining == 1U,
+          protected_car.current_health == -975 && armor.special_remaining == 1U &&
+          !protected_car.fun_shield_block_position,
           "damage at upper threshold does not consume protection");
     OriginalVehicleState target{};
     OriginalVehicleParameters target_params{};

@@ -419,6 +419,8 @@ struct OriginalVehicleState {
     bool fun_self_damage_penalty{};
     // Transient notification: physics wrote this participant as damage source.
     bool fun_self_source_this_tick{};
+    // Position of a blocked Fun damage request during this update.
+    std::optional<std::array<float, 2U>> fun_shield_block_position;
     bool car_active{true};
     std::int32_t respawn_timer{};
     std::int32_t booster_timer{};

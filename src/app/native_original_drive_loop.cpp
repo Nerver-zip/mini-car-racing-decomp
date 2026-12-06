@@ -806,6 +806,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         }
                     }
                     if (fun_session->finished()) { held.fill(false); pressed.fill(false); }
+                    // QA-only prepared self-hit after a purchased Laser shot.
+                    if (std::getenv("MCR_QA_FUN_SHIELD_HIT") && fun_session->ticks() == 416U &&
+                        !fun_projectiles->shots().empty()) {
+                        const auto shot = fun_projectiles->shots().front().motion.position;
+                        state.pos_x = static_cast<double>(shot.x) + 0.03;
+                        state.pos_y = static_cast<double>(shot.y) + 0.06;
+                    }
                     const auto prior_ammo = fun_equipment->front[0].remaining;
                     fun_projectiles->update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
                                        held, pressed);

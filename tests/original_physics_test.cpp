@@ -1196,7 +1196,11 @@ void test_offroad_themes_and_fatal_abyss() {
         }
         assert(protection == 0U && protected_car.current_health == 1 &&
                protected_car.fun_self_damage_penalty && protected_car.hazard_cooldown > 0 &&
-               !protected_car.fun_self_source_this_tick);
+               !protected_car.fun_self_source_this_tick &&
+               protected_car.fun_shield_block_position.has_value());
+        assert(step_original_vehicle(protected_car, {0.0F, 0.0F, 0U}, params,
+                                     damage_world, nullptr, nullptr, false, &protection));
+        assert(!protected_car.fun_shield_block_position.has_value());
 
         auto lethal_car = canonical_a1_initial_state();
         lethal_car.pos_x = 0.0;

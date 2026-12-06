@@ -41,6 +41,8 @@ inline void apply_fun_impact_impulse(
     OriginalVehicleState& car, FunRefillState& equipment, std::int32_t damage) noexcept {
     if (equipment.special_remaining != 0U && damage > 15 && damage < 1000) {
         equipment.special_remaining = 0U;
+        car.fun_shield_block_position = std::array<float, 2U>{
+            static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)};
         return false;
     }
     const auto health = std::bit_cast<std::uint32_t>(car.current_health);
