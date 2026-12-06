@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "7d02f3a6c1c16b39876986dfa4136d58816962fdac7a258b42f91a31b7396cfc",
-    "manual_review": "49db081b943b23dfadae61e963f772cee4d6b23b1d8217050108404bf704da10"
+    "function_map": "cdb06e948ad2a091663b7a9d4bd90923378bc21d4ddae56195c50a463999ed78",
+    "manual_review": "912b7be5c264376d1800249797faaa9e1c57100c829a7c32b71803b8a40057da"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

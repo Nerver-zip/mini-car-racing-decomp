@@ -85,6 +85,48 @@ int main() {
               "charge consumption precedes a failed object allocation");
     }
     {
+        // Prepared original EMP-mine run 20261206T133326Z-1559580.
+        FunRearMineWorld world;
+        OriginalVehicleState owner{};
+        owner.pos_x = 5.482646469201176;
+        owner.pos_y = -2.4392135366797447;
+        owner.forward_x = -2.0510342851735343e-10;
+        owner.forward_y = 1.0;
+        owner.current_health = 60;
+        owner.contact_state = GroundContactState::on_ground;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState equipment{};
+        equipment.rear_remaining = 2U;
+        const auto placed = world.step(owner, params, equipment, 3, true);
+        check(placed.mine_created && equipment.rear_remaining == 1U &&
+              world.mines()[0].lifetime == 1073741823,
+              "prepared EMP mine placement matches original");
+        owner.pos_x = static_cast<double>(world.mines()[0].x) + 0.2;
+        owner.pos_y = world.mines()[0].y;
+        (void)world.step(owner, params, equipment, 3, false);
+        owner.pos_x = world.mines()[0].x;
+        const auto hit = world.step(owner, params, equipment, 3, false);
+        check(hit.owner_hits == 1U && owner.current_health == 50 && world.mines().empty() &&
+              owner.emp.mask == 1U && owner.emp.remaining[0] == 360,
+              "prepared EMP mine return matches health, removal and electronics");
+        check(!world.step(owner, params, equipment, 3, true).charge_consumed &&
+              equipment.rear_remaining == 1U, "EMP effect suppresses rear actions");
+        owner.emp = {};
+        owner.current_health = 60;
+        equipment.rear_remaining = 1U;
+        equipment.special_remaining = 1U;
+        (void)world.step(owner, params, equipment, 3, true);
+        owner.pos_x += 0.2;
+        (void)world.step(owner, params, equipment, 3, false);
+        owner.pos_x = world.mines()[0].x;
+        (void)world.step(owner, params, equipment, 3, false);
+        check(owner.current_health == 50 && equipment.special_remaining == 0U &&
+              owner.emp.mask == 0U && owner.fun_shield_block_position.has_value(),
+              "EMP mine damage precedes electronics protection");
+    }
+    {
         // Prepared original glue run 20261206T085226Z-1329163.
         FunRearMineWorld world;
         OriginalVehicleState owner{};
@@ -1036,8 +1078,26 @@ int main() {
     check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 3U,
           "loadout maps glue charges");
     equipped.back = {3U, 3U};
+    check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 3U,
+          "loadout maps EMP mine charges");
+    equipped.back = {4U, 3U};
     check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 0U,
           "unreconstructed rear equipment does not receive speculative ammunition");
+    {
+        const auto course = CourseCollisionWorld::from_triangles(
+            {{-10, -10, 0}, {10, -10, 0}, {0, 10, 0}},
+            {{{0, 1, 2}, {-1, -1, -1}, 0, 0, 0, 0, 0}});
+        FunFrontProjectileWorld weapons(course);
+        weapons.reset({4, -1, -1});
+        OriginalVehicleState owner{};
+        owner.emp.mask = 1U;
+        OriginalVehicleParameters params{};
+        FunRefillState ammo{};
+        ammo.front[0] = {1U, 1U, 1U};
+        weapons.update(owner, params, 0.09F, ammo, {true, false, false}, {true, false, false});
+        check(ammo.front[0].remaining == 1U && weapons.shots().empty(),
+              "active EMP suppresses front actions");
+    }
     mcr::app::VehicleLoadout swarmer_loadout{};
     swarmer_loadout.front[0] = {6U, 1U}; // Seventh garage cell, original ID 5.
     const auto swarmer_ids = mcr::app::fun_front_weapon_ids(swarmer_loadout);

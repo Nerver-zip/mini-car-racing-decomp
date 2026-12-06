@@ -2125,7 +2125,7 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 python3 analysis/scripts/mcr-fun-fronten
 
 Natural contact, other participants, full skid/control trajectories, shared
 allocation and interactions with environmental hazards remain unverified. The
-viewer uses a temporary gray marker, not the original oil sprite. The two remaining rear items are not implemented.
+viewer uses a temporary gray marker, not the original oil sprite. Only the cluster mine remains unimplemented.
 
 ### Rear glue placement and prepared owner contact
 
@@ -2170,5 +2170,47 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scr
 
 Natural/opponent contact, moving grip trajectories, simultaneous environmental
 hazards, shared object-pool behavior and original appearance remain open. A
-temporary green projected marker is used; EMP mine and cluster mine are not
-implemented.
+temporary green projected marker is used; The cluster mine is not implemented.
+
+### Rear EMP mine placement and prepared owner contact
+
+On the canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0040f060` (RVA `0xf060`) initializes rear definition 3 with kind 1,
+one charge per level, radius `0.01f`, placement sound 408 and impact sound
+ID -1. The kind-1 branch in `FUN_0040fcd0` (RVA `0xfcd0`,
+`0x40fef2..0x40ffcb`) applies 10 damage, invokes `FUN_0040e5a0` for the
+electronics effect and removes the object. `FUN_0040e5a0` checks protection
+at `0x40e612..0x40e663`. `FUN_0040aef0` returns without producing actions
+while electronics mask `+0xa1c` is nonzero (`0x40af28..0x40af40`).
+
+In isolated original run `20261206T133326Z-1559580`, the shim prepared rear ID
+3 and two charges at tick 499. A scripted press created slot 19 at tick 504,
+reduced charges to one and requested sound 408. The shim moved the owner 0.20
+units away at 525 and returned it at 540. At 540 the object was inactive,
+health changed 60 to 50, source changed -1 to 0, electronics mask changed
+0 to 1 and slot-0 counter became 360; it was 359 at 541. The original passed
+sound ID -1 on impact. This was a prepared owner contact, not natural driving.
+The isolated runner exited 0 and restored the profile. Ignored captures under
+`analysis/raw/qa-harness/mcr12-rear-emp-driven/qa-io/` have SHA-256:
+`fun_rear_objects.bin` `76df41bc4a0f61412da8456f3d30f925a4b739a41741d8f1af4b1681aae6c7f6`,
+`fun_emp.bin` `d45695e7dbb4dc22a81a5e98470e8ac99c61b9348a4579c2a16b6b3e905b1618`,
+`audio_events.txt` `0d0087c9a65211afce350d27bdfbd89a8cabed7d8c33d9c9c40af6b3814cc6aa`,
+and `telemetry.bin` `94f9b284106e1b2318f0d70edc592ea2561eab3db5e8497b0d3e3e93d14978d0`.
+
+The native rear world and loadout now support ID 3. Its prepared owner test
+matches damage, removal, mask and counter, and native-only tests cover the
+protection branch and suppression of front and rear actions during EMP. The
+frontend fixture buys the EMP mine and prepares owner separation and return;
+its vehicle/setup differs from the original and it is not a trajectory replay.
+Run with canonical local assets and a private display:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --emp-mine-fixture
+```
+
+Natural/opponent contact, the protected original EMP-mine hit, action-edge
+state across electronics expiry, exact effect presentation and shared-pool
+behavior remain unverified. Native rendering uses a temporary magenta marker;
+the no-sound `-1` original request is not forwarded as an audio event. The
+cluster mine remains unimplemented.

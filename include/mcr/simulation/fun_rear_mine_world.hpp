@@ -28,7 +28,7 @@ private:
     bool sampled_held_{};
 };
 
-// Bounded standard-mine/oil/glue placement and owner-separation path from FUN_0040aef0,
+// Bounded standard-mine/oil/glue/EMP placement and owner-separation path from FUN_0040aef0,
 // FUN_0040f630, FUN_0040f900 and FUN_0040fcd0. Only the owner's contact is
 // represented; the shared object-pool eviction policy is left to the caller.
 class FunRearMineWorld {
@@ -61,8 +61,9 @@ public:
                 FunRefillState& equipment, std::int32_t rear_id, bool pressed,
                 bool object_slot_available = true) {
         Update result{};
-        if (pressed && owner.car_active && owner.contact_state != GroundContactState::airborne &&
-            (rear_id == 0 || rear_id == 1 || rear_id == 2) && equipment.rear_remaining > 0U) {
+        if (pressed && owner.car_active && owner.emp.mask == 0U &&
+            owner.contact_state != GroundContactState::airborne &&
+            rear_id >= 0 && rear_id <= 3 && equipment.rear_remaining > 0U) {
             --equipment.rear_remaining;
             result.charge_consumed = true;
             if (object_slot_available && mines_.size() < 600U) {
@@ -75,7 +76,8 @@ public:
         const auto recovery_before_objects = owner.recovery_timer;
         for (auto it = mines_.begin(); it != mines_.end();) {
             const bool contact = original_object_contact(owner, params, it->x, it->y, it->z,
-                                                         it->definition == 0 ? static_cast<double>(0.01F) : 0.0);
+                                                         (it->definition == 0 || it->definition == 3)
+                                                             ? static_cast<double>(0.01F) : 0.0);
             if (!contact) it->owner_separated = true;
             if (contact && it->owner_separated) {
                 ++result.owner_contacts;
@@ -95,6 +97,23 @@ public:
                     --it->lifetime;
                     if (it->lifetime < 0) it = mines_.erase(it);
                     else ++it;
+                    continue;
+                }
+                if (it->definition == 3) {
+                    if (apply_fun_projectile_damage(owner, equipment, 10)) {
+                        ++result.owner_hits;
+                        record_fun_damage_penalty(owner, 0U, 0U);
+                        if (equipment.special_remaining != 0U) {
+                            equipment.special_remaining = 0U;
+                            owner.fun_shield_block_position = std::array<float, 2U>{
+                                static_cast<float>(owner.pos_x), static_cast<float>(owner.pos_y)};
+                        } else if (const auto effect = fun_emp_effect_index(owner.forward_x, owner.vel_y)) {
+                            (void)owner.emp.activate(*effect, 360);
+                        }
+                    } else {
+                        ++result.blocked_contacts;
+                    }
+                    it = mines_.erase(it);
                     continue;
                 }
                 if (apply_fun_projectile_damage(owner, equipment, 30)) {

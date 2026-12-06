@@ -92,7 +92,9 @@ public:
                 const std::array<bool, 3U>& pressed,
                 std::span<const Target> extra_targets = {}) {
         hits_.clear();
-        if (car.car_active) {
+        // FUN_0040aef0 returns before producing any action while +0xa1c
+        // contains an active EMP effect.
+        if (car.car_active && car.emp.mask == 0U) {
             for (std::size_t i = 0; i < triggers_.size(); ++i) {
                 const auto weapon_id = triggers_[i].weapon_id;
                 if (weapon_id < 0) continue;

@@ -1135,7 +1135,7 @@
  "understanding_overrides": {
   "fn_0040aef0": {
    "binary_understanding": "analyzed",
-   "rationale": "The firing-record scalar and bounded rear-action placement are traced from the pinned instructions; other action-record behavior remains outside this reconstruction. Rising-edge computation and previous-button publication are documented from the pinned instructions and two prepared rear-input samples."
+   "rationale": "The firing-record scalar and bounded rear-action placement are traced from the pinned instructions; other action-record behavior remains outside this reconstruction. Rising-edge computation and previous-button publication are documented from the pinned instructions and two prepared rear-input samples. The nonzero electronics-mask action guard is implemented for front and rear paths."
   },
   "fn_00411390": {
    "binary_understanding": "analyzed",
@@ -1183,7 +1183,7 @@
   },
   "fn_0040fcd0": {
    "binary_understanding": "analyzed",
-   "rationale": "Flag and Ammo Up interaction branches documented from the pinned executable and bounded world-41 runtime observations. A prepared owner return confirms mine damage 30 and removal; other mine effects remain bounded. Prepared oil contact confirms recovery refresh, persistence and one initial sound. Prepared glue contact confirms current/previous flag, persistence and initial sound."
+   "rationale": "Flag and Ammo Up interaction branches documented from the pinned executable and bounded world-41 runtime observations. A prepared owner return confirms mine damage 30 and removal; other mine effects remain bounded. Prepared oil contact confirms recovery refresh, persistence and one initial sound. Prepared glue contact confirms current/previous flag, persistence and initial sound. Prepared EMP-mine contact confirms damage, removal and electronics activation."
   },
   "fn_0040d190": {
    "binary_understanding": "analyzed",

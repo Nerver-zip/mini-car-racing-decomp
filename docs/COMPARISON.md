@@ -910,3 +910,10 @@ object, leave health unchanged and set the current glue flag; native tests
 cover the previous-contact sound gate. The original trace and a separate
 native frontend smoke request sounds 412 and 413. Natural driving, complete
 grip trajectories, other participants and original presentation remain open.
+
+## Rear EMP mine comparison boundary
+
+One prepared original owner hit and a native portable fixture both produce
+10 damage, object removal and electronics mask 1/counter 360. A separate
+frontend fixture exercises purchase and a prepared return. Original protection,
+opponent hits, expiry-edge behavior and effects remain unverified.

@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Rear EMP mine now has a bounded native path. A prepared original owner hit confirmed 10 damage, removal and electronics mask 1/counter 360; native fixtures cover that outcome, protection and action suppression. Natural/opponent hits, expiry-edge behavior and original presentation remain open. See [EMP-mine evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-emp-mine-placement-and-prepared-owner-contact).
+
 - Rear glue now has a bounded native path: a prepared original owner return activated the glue flag, retained the object and requested sounds 412/413; portable and synthetic-profile frontend fixtures cover that case. Natural/opponent contact, moving grip and original appearance remain open. See [glue evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-glue-placement-and-prepared-owner-contact).
 
 - Rear oil now has a bounded native path: a prepared original owner contact held recovery at 180 without consuming the oil, and native unit plus garage/race tests cover this sequence and sounds 410/411. Natural/opponent contact and original oil presentation remain open. See [oil evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-oil-placement-and-prepared-owner-contact).
