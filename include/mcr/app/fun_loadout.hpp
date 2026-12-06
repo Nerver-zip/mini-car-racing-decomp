@@ -27,7 +27,7 @@ fun_front_weapon_ids(const VehicleLoadout& loadout) noexcept {
 }
 
 // The selected front item stores a display cell; the original uses a weapon
-// ID. Standard mine and oil definitions 0/1 supply one charge per level.
+// ID. Standard mine, oil and glue definitions 0/1/2 supply one charge per level.
 // Special cell 1 is Active armor, which provides one protection charge.
 [[nodiscard]] inline simulation::FunRefillState
 fun_front_refill_state(const VehicleLoadout& loadout) noexcept {
@@ -40,7 +40,7 @@ fun_front_refill_state(const VehicleLoadout& loadout) noexcept {
         state.front[i].factor = item.level;
         state.front[i].multiplier = fun_front_capacity_per_level[id];
     }
-    if (loadout.back.cell <= 1U && loadout.back.level > 0U &&
+    if (loadout.back.cell <= 2U && loadout.back.level > 0U &&
         loadout.back.level <= garage_maximum_level) {
         state.rear_factor = loadout.back.level;
         state.rear_multiplier = 1U;

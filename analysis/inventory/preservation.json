@@ -1785,7 +1785,7 @@
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Creates world objects including the type-11 flag, type-0 mine and type-1 oil.",
+   "fidelity_scope": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil and type-2 glue.",
    "id": "fn_0040f630",
    "implementation": "partial",
    "known_divergences": [],

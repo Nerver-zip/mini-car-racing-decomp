@@ -85,6 +85,43 @@ int main() {
               "charge consumption precedes a failed object allocation");
     }
     {
+        // Prepared original glue run 20261206T085226Z-1329163.
+        FunRearMineWorld world;
+        OriginalVehicleState owner{};
+        owner.pos_x = 5.482646469201176;
+        owner.pos_y = -2.4392135366797447;
+        owner.current_health = 60;
+        owner.contact_state = GroundContactState::on_ground;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        FunRefillState equipment{};
+        equipment.rear_remaining = 1U;
+        const auto placed = world.step(owner, params, equipment, 2, true);
+        check(placed.mine_created && equipment.rear_remaining == 0U &&
+              world.mines().size() == 1U && world.mines()[0].definition == 2 &&
+              world.mines()[0].lifetime == 1073741823,
+              "glue action creates one persistent object");
+        for (int tick = 505; tick <= 524; ++tick)
+            (void)world.step(owner, params, equipment, 2, false);
+        owner.pos_x = static_cast<double>(world.mines()[0].x) + 0.2;
+        owner.pos_y = world.mines()[0].y;
+        (void)world.step(owner, params, equipment, 2, false);
+        for (int tick = 526; tick <= 539; ++tick)
+            (void)world.step(owner, params, equipment, 2, false);
+        owner.pos_x = world.mines()[0].x;
+        const auto hit = world.step(owner, params, equipment, 2, false);
+        check(hit.owner_contacts == 1U && hit.glue_contact_positions.size() == 1U &&
+              owner.glue_active && owner.current_health == 60 && world.mines().size() == 1U &&
+              world.mines()[0].lifetime == 1073741787,
+              "glue contact sets flag without damage or consumption");
+        owner.glue_prev = owner.glue_active;
+        owner.glue_active = false;
+        const auto overlap = world.step(owner, params, equipment, 2, false);
+        check(owner.glue_active && overlap.glue_contact_positions.empty(),
+              "continuous glue contact does not repeat sound");
+    }
+    {
         // Prepared original oil run 20261206T083600Z-1306852.
         FunRearMineWorld world;
         OriginalVehicleState owner{};
@@ -996,6 +1033,9 @@ int main() {
     check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 3U,
           "loadout maps oil charges");
     equipped.back = {2U, 3U};
+    check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 3U,
+          "loadout maps glue charges");
+    equipped.back = {3U, 3U};
     check(mcr::app::fun_front_refill_state(equipped).rear_remaining == 0U,
           "unreconstructed rear equipment does not receive speculative ammunition");
     mcr::app::VehicleLoadout swarmer_loadout{};

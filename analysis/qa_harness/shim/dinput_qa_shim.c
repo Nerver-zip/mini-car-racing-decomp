@@ -2636,6 +2636,19 @@ static char __fastcall hook_loop_step(void* coord) {
             WriteFile(rear_file, head, sizeof(head), &written, 0);
             WriteFile(rear_file, cptr + 0x3b70cU + 0x348U, 600U * 32U, &written, 0);
         }
+        {
+            static HANDLE contact_file = INVALID_HANDLE_VALUE;
+            if (contact_file == INVALID_HANDLE_VALUE)
+                contact_file = CreateFileA(QA_IO_DIR "\\fun_rear_contact.bin", GENERIC_WRITE,
+                                           FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (contact_file != INVALID_HANDLE_VALUE) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0;
+                const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), car[0x7a6U],
+                                        car[0x7a7U], rd_u32(car, 0x878U)};
+                DWORD written = 0;
+                WriteFile(contact_file, row, sizeof(row), &written, 0);
+            }
+        }
     }
 
     /* Raw active-object pool snapshot, once at race entry. */

@@ -902,3 +902,11 @@ rear oil, leave health unchanged and set recovery to 180; original and native
 frontend tests request sounds 410 and 411 in their respective prepared runs.
 They do not compare the same complete driving trajectory, concurrent hazard
 interactions or original oil rendering. The native marker is D-18.
+
+## Rear glue comparison boundary
+
+A prepared original owner return and a native fixture both retain the glue
+object, leave health unchanged and set the current glue flag; native tests
+cover the previous-contact sound gate. The original trace and a separate
+native frontend smoke request sounds 412 and 413. Natural driving, complete
+grip trajectories, other participants and original presentation remain open.

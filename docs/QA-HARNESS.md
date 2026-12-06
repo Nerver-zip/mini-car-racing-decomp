@@ -390,6 +390,8 @@ has four u32 values (tick, rear ID, ammunition, latch), followed by the full
 600-entry, 32-byte object pool. `FUN_PREPARE_REAR_CONTACT=1` also moves the
 car 0.20 units from the first active object of the prepared ID at tick 525 and back to it
 at tick 540; the shim does not change the object, health or attribution.
+`fun_rear_contact.bin` contains four u32 values per tick: tick, glue current,
+glue previous, and the recovery counter.
 Both are explicit prepared experiments, not natural gameplay.
 
 `FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and

@@ -2047,7 +2047,8 @@ The original capture above used a prepared slot and a different vehicle; the
 native smoke validates the integrated path, not an identical input/pose replay.
 Exact physical input timing, natural driving and contact, opponent hits,
 shared pool saturation/eviction, empty-ammo sound 414, effect and original-model
-presentation, and the other four rear items remain unverified or unimplemented. The native QA
+presentation remain unverified. Oil and glue integration is recorded below;
+other rear items remain unimplemented. The native QA
 script mask `0x200` denotes rear input; the original shim's separate `0x80`
 mask has a different namespace.
 
@@ -2124,5 +2125,50 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 python3 analysis/scripts/mcr-fun-fronten
 
 Natural contact, other participants, full skid/control trajectories, shared
 allocation and interactions with environmental hazards remain unverified. The
-viewer uses a temporary gray marker, not the original oil sprite. The
-three remaining rear items are not implemented.
+viewer uses a temporary gray marker, not the original oil sprite. The two remaining rear items are not implemented.
+
+### Rear glue placement and prepared owner contact
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0040f060` (RVA `0xf060`, `0x40f105..0x40f13e`) initializes definition
+2 with interaction kind 11, one charge per level, zero contact radius and
+sounds 412/413. `FUN_0040fcd0` (RVA `0xfcd0`, `0x40fda1..0x40fdd0`)
+sets vehicle byte `+0x7a6` and requests sound only if previous byte `+0x7a7`
+is clear; it retains the object. At `0x409542..0x40955a`, the vehicle step
+publishes the previous glue byte. Existing vehicle dynamics use the glue flag
+in the instruction-derived grip path.
+
+In isolated original run `20261206T085226Z-1329163`, the shim prepared rear
+ID 2 and two charges at tick 499. One scripted press created object slot 26
+at tick 504, reduced charges to one and requested sound 412. The shim moved
+the owner 0.20 units away at tick 525 and returned it at 540. The object
+owner-separation byte changed 0 to 1 at 525. At tick 540 the glue bytes were
+current=1, previous=0, health remained 60, object lifetime was 1073741787 and
+sound 413 was requested. At 541–550 both glue bytes remained 1, health stayed
+60 and the object remained; no second 413 request was logged. This is prepared
+contact, not natural driving. The runner exited 0 and restored the profile.
+The ignored compact captures under `analysis/raw/qa-harness/mcr12-rear-glue-driven2/qa-io/`
+have SHA-256: `fun_rear_objects.bin`
+`95b6ccd45ceee15792084917f67be9418287d8ac7313df423d8c6cbd5afb51d8`,
+`fun_rear_contact.bin` `da068bb5fbbc537f8eaa8f55909a80d7439a562eb0ffb47c6bf62dea5a57b360`,
+`telemetry.bin` `774c4d13363993b69b1773f7e48d4200ba7b779182e2cbf56c829e6e19dcd963`,
+and `audio_events.txt` `f230090a096e21d82dea765f81c5ba6527ab987bb42cee13df727a050f432a3a`.
+A prior attempt terminated before race entry; its saved profile was restored
+and checked before the successful run.
+
+The native rear-object world and loadout now support definition 2. A portable
+fixture matches placement, lifetime, first and continuing contact state and
+health; a separate synthetic-profile frontend fixture buys glue, prepares an
+owner return, and checks flag, persistent object and sounds 412/413. The native
+fixture uses a different vehicle and is not a trajectory replay. Run with
+canonical assets and a private display:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --glue-fixture
+```
+
+Natural/opponent contact, moving grip trajectories, simultaneous environmental
+hazards, shared object-pool behavior and original appearance remain open. A
+temporary green projected marker is used; EMP mine and cluster mine are not
+implemented.

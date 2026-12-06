@@ -13,6 +13,7 @@ enum class SoundId : std::uint16_t {
     mine_explode = 409,
     oil_drop = 410,
     oil = 411,
+    glue_drop = 412,
     glue = 413,
     shield_block = 416,
     ammo_pickup = 419,

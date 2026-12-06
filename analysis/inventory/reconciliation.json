@@ -7126,12 +7126,12 @@
       "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared type-0 mine and type-1 oil placements; no flag constructor comparison",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared type-0 mine, type-1 oil and type-2 glue placements; no flag constructor comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Native keeps objective state outside the original object manager; mine allocation, natural/opponent contact and flag-object lifecycle remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Creates world objects including the type-11 flag, type-0 mine and type-1 oil.",
+     "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil and type-2 glue.",
      "row_index": 81,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -7225,15 +7225,15 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF and Keep pickup outcomes, one prepared Keep contact, prepared definition-10 Ammo Up restoration, one prepared owner mine hit, and one prepared oil contact on world 41",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF and Keep pickup outcomes, one prepared Keep contact, prepared definition-10 Ammo Up restoration, one prepared owner mine hit, one prepared oil contact and one prepared glue contact on world 41",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The mine and oil paths are integrated for the owner; mine protection and impulse are static-derived; oil contact with other hazards remains unverified. The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
+     "limitations": "The mine, oil and glue paths are integrated for the owner; mine protection and impulse are static-derived; oil contact with other hazards remains unverified. The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
+     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
      "row_index": 214,
      "section": "Vehicle input and update (MCR-09)"
     }

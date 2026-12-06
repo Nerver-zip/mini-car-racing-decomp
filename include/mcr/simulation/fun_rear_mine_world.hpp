@@ -28,7 +28,7 @@ private:
     bool sampled_held_{};
 };
 
-// Bounded standard-mine/oil placement and owner-separation path from FUN_0040aef0,
+// Bounded standard-mine/oil/glue placement and owner-separation path from FUN_0040aef0,
 // FUN_0040f630, FUN_0040f900 and FUN_0040fcd0. Only the owner's contact is
 // represented; the shared object-pool eviction policy is left to the caller.
 class FunRearMineWorld {
@@ -49,6 +49,7 @@ public:
         std::size_t blocked_contacts{};
         std::vector<std::array<float, 2U>> impact_positions;
         std::vector<std::array<float, 2U>> oil_contact_positions;
+        std::vector<std::array<float, 2U>> glue_contact_positions;
     };
 
     void reset() noexcept { mines_.clear(); }
@@ -61,7 +62,7 @@ public:
                 bool object_slot_available = true) {
         Update result{};
         if (pressed && owner.car_active && owner.contact_state != GroundContactState::airborne &&
-            (rear_id == 0 || rear_id == 1) && equipment.rear_remaining > 0U) {
+            (rear_id == 0 || rear_id == 1 || rear_id == 2) && equipment.rear_remaining > 0U) {
             --equipment.rear_remaining;
             result.charge_consumed = true;
             if (object_slot_available && mines_.size() < 600U) {
@@ -82,6 +83,15 @@ public:
                     if (recovery_before_objects == 0)
                         result.oil_contact_positions.push_back({it->x, it->y});
                     owner.recovery_timer = 3 * static_cast<std::int32_t>(kOriginalIntegrationDivisor) / 2;
+                    --it->lifetime;
+                    if (it->lifetime < 0) it = mines_.erase(it);
+                    else ++it;
+                    continue;
+                }
+                if (it->definition == 2) {
+                    if (!owner.glue_prev)
+                        result.glue_contact_positions.push_back({it->x, it->y});
+                    owner.glue_active = true;
                     --it->lifetime;
                     if (it->lifetime < 0) it = mines_.erase(it);
                     else ++it;

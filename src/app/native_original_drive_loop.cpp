@@ -835,7 +835,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " mines=" << fun_rear_mines->mines().size()
                                   << " contacts=" << update.owner_contacts
                                   << " health=" << state.current_health
-                                  << " recovery=" << state.recovery_timer << std::endl;
+                                  << " recovery=" << state.recovery_timer
+                                  << " glue=" << state.glue_active << std::endl;
                     if (callbacks.on_fun_rear_mines)
                         callbacks.on_fun_rear_mines(*fun_rear_mines, update, state);
                 }
