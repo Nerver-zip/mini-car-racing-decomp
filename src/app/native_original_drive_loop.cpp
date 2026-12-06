@@ -707,14 +707,18 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     throw std::runtime_error("original physics rejected a fixed step");
                 }
             } else {
-                // Destroyed driver (+0x795 == 0): physics, contact and skid
-                // emission are skipped, while global FUN_00413220 still ages
-                // already-emitted trails; coasting/explosion motion is not
-                // reconstructed (see MCR-10-RACE-LIFECYCLE.md).
+                // Destroyed driver (+0x795 == 0): dynamics and ground contact
+                // are skipped; the coordinator still checks road barriers.
+                // Global FUN_00413220 also ages already-emitted trails.
                 smoke_pool.step_lifetimes(1);
                 state.collision_spark_this_tick = false;
                 state.barrier_sound_this_tick = false;
                 state.hazard_sound_count = 0U;
+                if (fun_lifecycle && !simulation::step_inactive_original_barriers(
+                        state, context.parameters, context.collision_world,
+                        fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
+                    throw std::runtime_error("inactive barrier pass rejected state");
+                }
                 ++state.tick;
             }
             if (session) {
@@ -787,7 +791,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             if (fun_session) {
-                if (run_physics && state.fun_self_source_this_tick)
+                if (state.fun_self_source_this_tick)
                     fun_combat->observe_self_source(0U);
                 if (fun_projectiles && fun_equipment) {
                     auto held = fun_fire_held;

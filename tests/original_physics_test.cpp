@@ -1135,6 +1135,25 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(cooldown_car.barrier_collided_this_tick);
         assert(!cooldown_car.collision_spark_this_tick);
         assert(!cooldown_car.barrier_sound_this_tick);
+
+        // The coordinator still calls FUN_00409650 on inactive cars. This
+        // synthetic wall fixture checks the isolated barrier pass without
+        // claiming a match with the natural Keep trace's unidentified edge.
+        auto inactive_car = wall_car;
+        inactive_car.car_active = false;
+        inactive_car.pos_x = 0.05;
+        inactive_car.pos_y = 0.0;
+        inactive_car.pos_z = inactive_car.ground_z = 0.0;
+        inactive_car.vel_x = -2.0;
+        inactive_car.vel_y = 0.0;
+        inactive_car.speed = 2.0;
+        inactive_car.current_health = -5;
+        for (auto& anchor : inactive_car.wheel_positions) anchor = {0.05, 0.0, 0.0};
+        const auto inactive_tick = inactive_car.tick;
+        assert(step_inactive_original_barriers(inactive_car, params, wall_world));
+        assert(inactive_car.barrier_collided_this_tick && inactive_car.pos_x != 0.05);
+        assert(!inactive_car.car_active && inactive_car.tick == inactive_tick);
+        assert(inactive_car.current_health <= -5);
     }
 
     // Course hazard records (FUN_0040fcd0 kinds 10 and 12; verified against original

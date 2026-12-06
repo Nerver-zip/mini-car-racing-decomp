@@ -103,6 +103,44 @@ int main(int argc, char** argv) {
             return 1;
         }
         const auto world = mcr::simulation::CourseCollisionWorld::from_course_payload(*course);
+        if (resource == 41U) {
+            // Natural Keep run 20261204T033223Z-2684979: replay the first
+            // three inactive collision samples, starting from tick 4367.
+            // Original wheel anchors were not traced; coincident anchors at the
+            // recorded pose select the relevant world-41 face candidates here.
+            mcr::simulation::OriginalVehicleState dead{};
+            dead.car_active = false;
+            dead.pos_x = -1.3378244014159721; dead.pos_y = 1.4435441673772615;
+            dead.vel_x = 0.21457532048225403; dead.vel_y = -0.9938141107559204;
+            dead.forward_x = 0.43514404954226005; dead.forward_y = 0.9003608477427054;
+            dead.yaw = 13.686968679667679; dead.speed = 1.965768814086914;
+            dead.face_id = 6; dead.current_health = -5;
+            for (auto& anchor : dead.wheel_positions) anchor = {dead.pos_x, dead.pos_y, 0.0};
+            mcr::simulation::OriginalVehicleParameters p{};
+            p.bounding_radius = 0.0452568382F; p.aspect_scale = 0.5072847605F;
+            p.nominal_speed = 2.2477452754974365F;
+            struct Expected { double x, y, vx, vy; int health; };
+            constexpr std::array<Expected, 3> observed{{
+                {-1.3382062185294623, 1.4410348190331437,
+                 0.4954497516155243, 0.8761666417121887, -5},
+                {-1.3383877769334633, 1.4398415959073088,
+                 0.11103623360395432, -0.5142691135406494, -7},
+                {-1.3384741138959573, 1.439274178701373,
+                 0.2563802897930145, 0.45339012145996094, -7},
+            }};
+            for (const auto& expected : observed) {
+                if (!mcr::simulation::step_inactive_original_barriers(dead, p, world) ||
+                    !dead.barrier_collided_this_tick || dead.car_active ||
+                    std::abs(dead.pos_x - expected.x) > 1e-6 ||
+                    std::abs(dead.pos_y - expected.y) > 1e-6 ||
+                    std::abs(dead.vel_x - expected.vx) > 1e-6 ||
+                    std::abs(dead.vel_y - expected.vy) > 1e-6 ||
+                    dead.current_health != expected.health) {
+                    std::cerr << "FAIL: natural world-41 inactive barrier sample\n";
+                    return 1;
+                }
+            }
+        }
         std::vector<std::uint32_t> expected_cell, actual_cell;
         const float grid_extent = course->world_half_extent();
         const float grid_cell_size = course->face_grid_cell_size();

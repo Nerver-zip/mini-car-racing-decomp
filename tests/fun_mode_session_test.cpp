@@ -913,5 +913,26 @@ int main() {
     for (int i = 0; i < 120; ++i) (void)lifecycle.pre_step(car);
     check(car.car_active && car.pos_x == 2 && car.pos_y == 0 &&
           car.pos_z == static_cast<double>(0.2F), "lost face respawns at reachable edge midpoint");
+    {
+        // Natural original Keep run 20261204T033223Z-2684979. The trace
+        // reports the same XY and face 6 at inactive tick 4486 and the
+        // active tick 4487; Z at 4487 already includes a physics update.
+        OriginalVehicleState observed;
+        observed.pos_x = -1.3385523914709043;
+        observed.pos_y = 1.4387597289789884;
+        observed.pos_z = 0.0;
+        observed.face_id = 6;
+        observed.car_active = false;
+        observed.respawn_timer = 1;
+        observed.max_health = 60;
+        observed.current_health = -7;
+        FunVehicleLifecycle sampled_lifecycle(observed, world);
+        check(sampled_lifecycle.pre_step(observed) && observed.car_active &&
+              observed.current_health == 60 && observed.face_id == 6 &&
+              observed.pos_x == -1.3385523914709043 &&
+              observed.pos_y == 1.4387597289789884 &&
+              observed.pos_z == static_cast<double>(0.2F),
+              "sampled Keep respawn preserves observed XY and applies static lift");
+    }
     return failures == 0 ? 0 : 1;
 }

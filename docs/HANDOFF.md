@@ -18,6 +18,8 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Fun vehicles now continue the original barrier collision pass while inactive. A prepared canonical world-41 replay matches three original inactive XY/velocity/health samples within `1e-6` for position and velocity; the original edge and wheel anchors were not traced. Full destruction-to-respawn parity remains open. See [Keep collision evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md#natural-respawn-position-sample).
+- One natural original Keep respawn preserves the prior inactive sample’s XY and face 6. A prepared native activation fixture matches XY and health from that sample; original Z is sampled after physics and full pose remains open. See [respawn position evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md#natural-respawn-position-sample).
 - A carried Keep flag now remains with the inactive vehicle for the request update and is replaced on the following update, matching carrier/score/counter samples from one prepared original trace. A separate natural trace observes the same loss timing; damage and respawn-pose parity remain open. See [loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
 - Capture crossing is evaluated before carrier loss with pre-destruction probe samples, as supported by x86 ordering. A native fixture checks the simultaneous inactive-car boundary; no original runtime capture of that boundary exists. See [Capture ordering](../analysis/evidence/FUN-MODE-RULE-STATIC.md#capture-crossing-and-destruction-ordering-static).
 - A prepared original Keep contact and destruction in one update retains the pickup point, then loses the flag on the next update. Native contact staging and a bounded fixture reproduce carrier, score, active state and counter; natural fatal hits and other modes remain unverified. See [same-update evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-flag-contact-and-destruction-in-the-same-update).
@@ -206,13 +208,9 @@ original Missile pickup path remains unobserved.
 
 ## Validation
 
-- The dev configure/build passed. CTest was run in groups after complete runs
-  received signal 143. Enabled tests passed across those groups; the optional
-  projection capture was skipped. The renderer smoke failed during Xvfb cleanup
-  in the parallel group and passed when rerun alone. Canonical local MSD passed.
-- The core configure/build passed. Enabled cases passed across groups; the
-  `msd-local-asset` test is disabled in this preset, and the optional
-  projection capture was skipped.
+- The dev and core configure/build and CTest suites passed locally. The
+  optional projection capture was skipped in both; the core preset disables
+  the MSD asset test, which passed in dev.
 - Python unit tests ran 208 tests with two skips; all 19 preservation-audit
   unit tests passed. Documentation validation, the regenerated preservation audit
   (`--check`) and `git diff --check` pass.

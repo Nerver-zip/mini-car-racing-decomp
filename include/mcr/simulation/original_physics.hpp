@@ -543,6 +543,12 @@ transform_original_vehicle_contact_anchors(
 [[nodiscard]] std::int16_t original_smoke_initial_lifetime(
     std::uint8_t kind, std::int32_t life_pct) noexcept;
 
+// The coordinator still tests road barriers for an inactive Fun vehicle,
+// using the last active wheel anchors; this does not run vehicle dynamics.
+bool step_inactive_original_barriers(
+    OriginalVehicleState& state, const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world, std::uint8_t* fun_protection = nullptr) noexcept;
+
 // Executes one 120 Hz tick following the FUN_004201b0 sequence:
 // 1. FUN_00408590 dynamics (ICR full-grip vs 1.3x sliding, slope drive, drag, gravity)
 // 2. FUN_0040a0a0 3D ground contact, slope pitch/roll, takeoff & landing

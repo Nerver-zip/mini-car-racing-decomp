@@ -131,6 +131,63 @@ pre-state and pose through native `FunFlagWorld`, then compares the draw,
 post-state, candidate record, published XYZ, carrier clear and score
 preservation. It does not replay the original driving or damage sequence.
 
+## Natural respawn position sample
+
+The same target-guided world-41 run's v2 `telemetry.bin` (SHA-256
+`b033a0b9bbbaec13605b418f4103f77219df65863b5e6dfd33d6ebbe4571485a`)
+records vehicle `+0xb64` as face 6. At tick 4486, the car is inactive,
+health -7, XYZ `(-1.3385523914709043, 1.4387597289789884, 0)`; at tick
+4487 it is active, health 60, face 6, and XYZ
+`(-1.3385523914709043, 1.4387597289789884, 0.1997916696386205)`.
+The XY is unchanged across these samples. The snapshot is post-update, so
+its Z already includes the physics step and is not the activation helper's
+raw lift. Earlier during inactivity, XY changed from tick 4367 to 4368. The native
+previously froze that motion; the bounded barrier replay below now reproduces
+three of those updates, but not the full destruction-to-respawn trajectory.
+
+The coordinator calls `FUN_00409650` (RVA `0x9650`) for each participant
+at `0x420344` without an active-car guard. The barrier routine has no
+`+0x795` read in its `0x409650..0x409ee0` body and can update XY at
+`0x409b9f..0x409ba5` and apply damage at `0x409d15`. In contrast,
+`FUN_0040a0a0` checks `+0x795` at `0x40a0aa..0x40a0b6` and returns for an
+inactive car. Native Fun now calls the extracted barrier pass when inactive,
+using retained wheel-anchor positions; it still skips vehicle dynamics and
+ground contact. Its active-car path uses the same extracted code.
+
+A canonical world-41 asset fixture initializes native state from the original
+tick 4367: XY `(-1.3378244014159721, 1.4435441673772615)`, planar velocity
+`(0.21457532048225403, -0.9938141107559204)`, health -5 and recorded nominal
+speed `2.2477452754974365`. It replays the barrier pass three times. The
+native XY and planar velocity agree to `1e-6` with original ticks 4368–4370,
+and health matches -5, -7, -7. Original wheel anchors and the called edge
+were not recorded; the fixture puts coincident anchors at the sampled pose,
+which select candidates sufficient for these three results. Thus the result
+strongly supports, but does not directly trace, the barrier explanation. It
+is a prepared state comparison, not a full driving, destruction, respawn,
+rendering or sound comparison. Other surfaces, multiple participants and the
+complete inactive interval remain unverified.
+
+On the pinned executable, `FUN_0040ab00` (RVA `0xab00`) reaches the
+in-place branch at `0x40acd1..0x40acd7` only when `+0xaf8` is null and
+`+0xb64` is nonnegative. It adds the double constant at `0x45c4d0` at
+`0x40ada4..0x40adca`; that value is `0.20000000298023224`. The trace does
+not expose `+0xaf8` or the intermediate pre-physics activation state, so it
+does not independently prove which branch produced the observed XY.
+
+REA/Ghidra 12.2 independently analyzed the activation function on the
+same executable (`TMPDIR=/var/tmp`, evidence ID
+`ev_a8f6e8c8774b6b302428c28afea0aa9f7d3a2dfc73443fa043c5d213fc087f64`;
+local ignored JSON `analysis/raw/rea/mcr12-respawn-40ab00.json`). Its
+pseudocode is a hypothesis; the branch and constant above are checked against
+the x86 instructions, and the telemetry is separate runtime evidence.
+
+A native unit fixture starts from the observed tick-4486 position and face,
+with a prepared one-update timer and health, and checks that activation
+preserves XY and restores health. It checks the lift against the pinned
+instruction, not against the post-physics original Z. The fixture uses a
+synthetic course and does not compare the full route, orientation, velocity,
+post-activation physics or other face branches.
+
 ## Native implementation and test
 
 `FunFlagWorld` now models the carrier-effect request separately from the

@@ -21,6 +21,14 @@ comments, evidence notes and PR text:
 
 Only (4), established at the level stated, justifies a fidelity claim.
 
+One target-guided natural Keep trace provides an inactive-to-active respawn
+sample with unchanged XY and restored health. A prepared native lifecycle
+fixture reproduces those fields from the sampled pose. A separate canonical
+world-41 replay matches three inactive barrier position, velocity and health
+samples with prepared approximate anchors. The full inactive trajectory and
+the original post-physics respawn Z remain unverified. See
+[Keep carrier loss and respawn](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md#natural-respawn-position-sample).
+
 ## Verification levels
 
 Claim the highest level actually reached, name the cases compared, and say
