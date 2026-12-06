@@ -283,6 +283,27 @@ inline void hud_draw_fun_front_equipment(
     }
 }
 
+// FUN_0043dc50: DAT 231 rear ID frame and DAT 229 remaining-count
+// frame on the 640x480 one-player strip; ID -1 suppresses both.
+inline void hud_draw_fun_rear_equipment(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
+    std::int32_t id, std::uint32_t remaining) {
+    if (id < 0 || pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
+    const auto& icon = icons.frames[static_cast<std::size_t>(id) % icons.frames.size()];
+    const auto& amount = amounts[remaining % amounts.size()];
+    const auto copy = [&](std::span<const std::uint16_t> source,
+                          std::size_t source_width, std::size_t source_height,
+                          std::size_t x_origin) {
+        if (source.size() != source_width * source_height) return;
+        for (std::size_t y = 0; y < source_height && 462U + y < height; ++y)
+            for (std::size_t x = 0; x < source_width && x_origin + x < width; ++x)
+                pixels[(462U + y) * width + x_origin + x] = source[y * source_width + x];
+    };
+    copy(icon.pixels, icon.width, icon.height, 90U);
+    copy(amount.pixels, amount.width, amount.height, 106U);
+}
+
 // Draws a `mm:ss:cc` timer using the original small digits and colon sprites.
 // `centis` is the value converted with the original `ticks * 100 / 120`.
 inline void hud_draw_timer(std::vector<std::uint16_t>& pixels, std::size_t width,

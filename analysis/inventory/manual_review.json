@@ -1125,7 +1125,7 @@
   },
   "fn_0043dc50": {
    "fidelity": "verified_bounded",
-   "scope": "Original and native frames match the first ID-8 weapon icon and empty-ammo regions in one prepared single-player sample. Native implements three front slots and the x86 machine-gun count grouping; rear/special indicators, timing, other states and resolutions remain unverified.",
+   "scope": "Original and native frames match one prepared ID-8 front icon/count and one prepared standard-mine rear icon/count. Five original rear IDs match their DAT icon frames. Native implements front and rear indicators; extra-equipment, timing, rear refill presentation and other resolutions remain unverified.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"

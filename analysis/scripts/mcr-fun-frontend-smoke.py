@@ -41,7 +41,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -172,6 +172,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 elif cluster_fixture:
                     weapon_x = 318
                 checkpoint("click", "championship_garage", x=weapon_x, y=395)
+                if rear_hud_fixture:
+                    checkpoint("click", "championship_garage", x=weapon_x, y=395)
                 if armor_fixture:
                     checkpoint("click", "championship_garage", x=572, y=357)
                     checkpoint("click", "championship_garage", x=120, y=402)
@@ -334,8 +336,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         if not drop or not hit or drop.group(1) != hit.group(1):
                             raise RuntimeError(f"{name}: oil drop/contact failed: {session_output[-3000:]}")
                     else:
-                        drop = re.search(r"fun_qa_rear tick=(\d+) ammo=0 mines=1 contacts=0 health=(\d+)", session_output)
-                        hit = re.search(r"fun_qa_rear tick=440 ammo=0 mines=0 contacts=1 health=(\d+)", session_output)
+                        rear_ammo = 1 if rear_hud_fixture else 0
+                        drop = re.search(rf"fun_qa_rear tick=(\d+) ammo={rear_ammo} mines=1 contacts=0 health=(\d+)", session_output)
+                        hit = re.search(rf"fun_qa_rear tick=440 ammo={rear_ammo} mines=0 contacts=1 health=(\d+)", session_output)
                         if not drop or (not mine_physical and
                                 (not hit or int(drop.group(2)) - int(hit.group(1)) != 30 or
                                  int(drop.group(1)) != 402)):
@@ -366,6 +369,17 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         raise RuntimeError(f"{name} track {track}: machine-gun repeat cadence failed")
                 selected_frame = (repair_frame if repair_fixture or ammo_pickup_fixture else
                                   keep_frame if fixture_active and name == "keep" else frames[1])
+                if rear_hud_fixture:
+                    # Original prepared standard-mine run 20261206T080103Z-1258959:
+                    # DAT 231 icon 0 and DAT 229 count 1 at (90,462), RGB565.
+                    with Image.open(selected_frame) as image:
+                        rgb = image.convert("RGB").crop((90, 462, 114, 478)).tobytes()
+                    pixels = bytearray()
+                    for i in range(0, len(rgb), 3):
+                        value = ((rgb[i] >> 3) << 11) | ((rgb[i + 1] >> 2) << 5) | (rgb[i + 2] >> 3)
+                        pixels.extend(value.to_bytes(2, "little"))
+                    if hashlib.sha256(pixels).hexdigest() != "f327186ebd7fa49283873a0c91e8a2c64c1d32b6b972dfb124c6f77bce0f5756":
+                        raise RuntimeError(f"{name}: rear HUD differs from the original captured icon/count region")
                 keep_capture = name == "keep" and track == 0
                 if capture_output is not None and (track == track_count - 1 or keep_capture):
                     capture_output.mkdir(parents=True, exist_ok=True)
@@ -453,6 +467,8 @@ def main():
                         help="use a physical left-Alt press for the standard-mine fixture")
     parser.add_argument("--mine-fixture", action="store_true",
                         help="buy a standard mine and prepare a bounded owner return")
+    parser.add_argument("--rear-hud-fixture", action="store_true",
+                        help="buy two standard mine charges, fire one and capture the rear HUD")
     parser.add_argument("--laser-fixture", action="store_true",
                         help="buy a Laser and exercise scripted front-slot firing")
     parser.add_argument("--finish-fixture", action="store_true",
@@ -468,6 +484,10 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.rear_hud_fixture:
+        if args.mode != "capture" or args.track_count != 1:
+            raise RuntimeError("--rear-hud-fixture requires --mode capture --track-count 1")
+        args.mine_fixture = True
     if args.cluster_hit_fixture:
         args.cluster_fixture = True
     if args.cluster_fixture:
@@ -595,7 +615,7 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

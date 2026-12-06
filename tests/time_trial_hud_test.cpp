@@ -116,6 +116,18 @@ int main() {
                                  {8, 0, -1}, {0U, 11U, 4U});
     CHECK(equipment_frame[462U * 640U + 2U] == 108U);
     CHECK(equipment_frame[462U * 640U + 18U] == 200U);
+
+    mcr::formats::TextureBank rear_icons;
+    for (std::uint16_t i = 0; i < 5U; ++i)
+        rear_icons.frames.push_back({0U, 1U, 1U, {static_cast<std::uint16_t>(300U + i)}});
+    hud_draw_fun_rear_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, 3, 1U);
+    CHECK(equipment_frame[462U * 640U + 90U] == 303U);
+    CHECK(equipment_frame[462U * 640U + 106U] == 201U);
+    hud_draw_fun_rear_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, 4, 0U);
+    CHECK(equipment_frame[462U * 640U + 90U] == 304U);
+    CHECK(equipment_frame[462U * 640U + 106U] == 200U);
+    hud_draw_fun_rear_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, -1, 4U);
+    CHECK(equipment_frame[462U * 640U + 90U] == 304U);
     CHECK(equipment_frame[462U * 640U + 28U] == 100U);
     CHECK(equipment_frame[462U * 640U + 44U] == 202U);
     CHECK(equipment_frame[462U * 640U + 54U] == 7U);

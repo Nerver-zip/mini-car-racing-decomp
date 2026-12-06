@@ -2370,3 +2370,56 @@ portable asset regression is `fun-objective-candidates-local-asset`, which
 skips clearly when the canonical DAT is absent. The original edge identity,
 other fragment trajectories, repeated reflections, simultaneous impact,
 other worlds, natural placement and full 3D collision behavior remain open.
+
+## Rear-weapon status strip
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0043dc50` (RVA `0x3dc50`) reads rear ID `+0x958` and remaining charges
+`+0x964` at `0x43dddc..0x43de10`; ID -1 suppresses the slot. At
+`0x43dff0..0x43e058` it draws the rear-ID frame from the bank at HUD `+0x2e0`
+and the charge frame from `+0x2d4`. The initialization at
+`0x43b2d9..0x43b33a` associates `+0x2e0` with DAT 231, while `+0x2d4` is
+DAT 229. The drawing offsets and 640-pixel pitch place their origins at
+`(90,462)` and `(106,462)` for the one-player 640x480 strip. DAT 231 has five
+16x16 RGB565 frames and DAT 229 has six 8x16 count frames. The frame selector
+`FUN_0043fda0` (RVA `0x3fda0`) clamps negative indices and wraps by frame
+count. REA/Ghidra 12.2 dossier
+`ev_00670d75dcab48bc0fb0b5e7f72a3d3d378be433e043e25a3f62c019de8bdaa0`
+was treated as a hypothesis and checked against the x86 instructions.
+
+Five isolated original runs prepared two charges of rear IDs 0–4 and fired
+one. At post-HUD tick 649, their icon crops each match the corresponding DAT
+231 frame in all 256 RGB565 pixels, and their count crops match DAT 229 frame
+1 in all 128 pixels. The respective full-frame SHA-256 values are:
+
+| Rear ID | Original run | Full post-HUD PPM SHA-256 |
+| ---: | --- | --- |
+| 0 | `20261206T080103Z-1258959` | `c3ebf97933ae4e79c26973f5eb8d9681e9177ac4d1b713beeda78c8625d35bab` |
+| 1 | `20261206T083600Z-1306852` | `48bf46d4cb4ab8099a87719e0951256870ee7b7ff5ad26c6c34b94a745d99b67` |
+| 2 | `20261206T085226Z-1329163` | `bc267872d957a896fb078bf69c72dfa6fdd80bcb881b3b3df5a1fd6da9cf016f` |
+| 3 | `20261206T133326Z-1559580` | `45e633bdf67169f8a679c1ebb5fe4b68b2212c20ff516528e60e67f007305e01` |
+| 4 | `20261206T134842Z-1577076` | `a3ded548e30ddd1a1441ebfe07c58da1032051d2fac7a27fadc46f10147eeec9` |
+
+The native Fun renderer now draws the installed rear ID and live remaining
+charges, including updates after firing and Ammo Up. A synthetic-profile
+frontend fixture buys two standard-mine levels, fires one and compares its
+24x16 HUD region to the first original capture: all 384 pixels match as
+RGB565; the cropped byte-stream SHA-256 is
+`f327186ebd7fa49283873a0c91e8a2c64c1d32b6b972dfb124c6f77bce0f5756`.
+The native full PNG SHA-256 is
+`7937990b87eb2f7dcd41b3a7ed1d80d668c5dec45c686a5808b6e353605bcd70`.
+The original slot/charges were prepared and the two captures use different
+cars and gameplay; only the indicated icon/count rectangle is compared.
+The native synthetic unit tests also cover zero charges and an empty rear slot.
+Reproduce the native integration check with canonical local assets:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --rear-hud-fixture
+```
+
+The original `+0x970/+0x978` extra-equipment indicator uses DAT 232 and is a
+separate path; it is not the Active armor byte `+0xb8c`. Extra equipment and
+its live count are not yet reconstructed. Original redraw timing, zero-count
+rear frames, live rear Ammo Up presentation, split-screen/other resolutions,
+and full-frame HUD parity remain unverified.

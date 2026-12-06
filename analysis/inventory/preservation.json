@@ -8947,7 +8947,7 @@
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Original and native frames match the first ID-8 weapon icon and empty-ammo regions in one prepared single-player sample. Native implements three front slots and the x86 machine-gun count grouping; rear/special indicators, timing, other states and resolutions remain unverified.",
+   "fidelity_scope": "Original and native frames match one prepared ID-8 front icon/count and one prepared standard-mine rear icon/count. Five original rear IDs match their DAT icon frames. Native implements front and rear indicators; extra-equipment, timing, rear refill presentation and other resolutions remain unverified.",
    "id": "fn_0043dc50",
    "implementation": "partial",
    "known_divergences": [],
