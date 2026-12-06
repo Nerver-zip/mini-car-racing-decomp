@@ -18,7 +18,7 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
-- Rear cluster mine has a bounded native path: prepared original runs establish 40 damage on mine contact, an eight-projectile timed split, and one 20-damage fragment self-hit with sound 409. Native world-41 replay matches the first two fragment trajectories at five samples through tick 649 and the prepared hit; other fragments, natural/opponent interactions, bounce, simultaneous removals and original presentation remain open. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#cluster-fragment-trajectory-and-prepared-owner-impact).
+- Rear cluster mine has a bounded native path: prepared original runs establish 40 damage on mine contact, an eight-projectile timed split, and one 20-damage fragment self-hit with sound 409. Native world-41 replay matches the first two fragment trajectories at five samples through tick 649 and the prepared hit; three prepared world-41 fragment reflections also match sampled positions, directions and lifetimes; other worlds, repeated reflections, natural/opponent interactions, simultaneous removals and original presentation remain open. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#cluster-fragment-trajectory-and-prepared-owner-impact).
 
 - Rear EMP mine now has a bounded native path. A prepared original owner hit confirmed 10 damage, removal and electronics mask 1/counter 360; native fixtures cover that outcome, protection and action suppression. Natural/opponent hits, expiry-edge behavior and original presentation remain open. See [EMP-mine evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-emp-mine-placement-and-prepared-owner-contact).
 

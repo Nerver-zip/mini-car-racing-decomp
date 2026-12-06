@@ -398,6 +398,10 @@ Both are explicit prepared experiments, not natural gameplay.
 `FUN_PREPARE_CLUSTER_HIT=1` additionally moves the owner 0.06 units ahead of
 the first ID-9 fragment at tick 660, only if its owner immunity has expired.
 It changes no projectile fields and does not represent natural driving.
+`FUN_PREPARE_CLUSTER_EDGE=1` instead changes the already-created cluster
+mine's Y to -0.34 at tick 505 on world 41, preserving X and lifetime; it
+captures eight projectile slots at ticks 612–720 and logs original edge-call
+direction changes. This prepared object location is not natural gameplay.
 
 `FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and
 interval -1 before tick 499; the original executes the scripted fire.

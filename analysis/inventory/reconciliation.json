@@ -1632,6 +1632,7 @@
     "mentions": [
      "analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md",
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md"
@@ -7629,7 +7630,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for original Laser edge removal at world-41 ticks 545/547 and one ID-3 tick-570 expiry; its captured post-call XYZ is inferred to be the edge contact, and native canonical-world replay matches tick and XY",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The original face/edge identity is not logged; native Z matches through the tick before impact, but exact 3D contact state remains open. A pre/post hook observes one original Plasma direction change inside this routine at tick 560; native world-41 samples match. A later trace records nine original candidate faces; native selects face 89 edge 1 among them, while original edge identity, repeated reflection and vehicle impact/damage remain open.",
+     "limitations": "The original face/edge identity is not logged; native Z matches through the tick before impact, but exact 3D contact state remains open. A pre/post hook observes one original Plasma direction change inside this routine at tick 560; native world-41 samples match. A later trace records nine original candidate faces; native selects face 89 edge 1 among them, while original edge identity, repeated reflection and vehicle impact/damage remain open. In a prepared cluster position, three ID-9 reflections match native XYZ, directions and lifetimes at 15 sampled states through tick 719; their original edge identities remain unknown.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp"

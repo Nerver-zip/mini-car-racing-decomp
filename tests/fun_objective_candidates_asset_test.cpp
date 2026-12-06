@@ -558,6 +558,67 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
+        // Original cluster edge probe 20261206T141950Z-1619237: the shim
+        // moved the already-created mine to Y=-0.34; the original handled
+        // expiry, all eight shots and edge collisions on canonical world 41.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState owner{};
+            owner.pos_x = 5.482646469201176;
+            owner.pos_y = -2.4392135366797447;
+            owner.forward_x = -2.0510342851735343e-10;
+            owner.forward_y = 1.0;
+            owner.current_health = 60;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            FunRefillState equipment{};
+            FunFrontProjectileWorld fragments(world);
+            fragments.reset({-1, -1, -1});
+            fragments.spawn_cluster({5.482646465F, -0.34F, 0.01F});
+            struct Sample { int tick, slot; float x, y, dx, dy; };
+            constexpr std::array<Sample, 15U> samples{{
+                {648, 1, 5.52508116F, -0.297573894F, 0.707106829F, 0.707106769F},
+                {649, 1, 5.52348709F, -0.298060447F, -0.956440926F, -0.291925997F},
+                {650, 1, 5.52189302F, -0.298547000F, -0.956440926F, -0.291925997F},
+                {653, 0, 5.55097485F, -0.340000004F, 1.0F, 0.0F},
+                {654, 0, 5.55019188F, -0.341471225F, -0.469883025F, -0.882728636F},
+                {655, 0, 5.54940891F, -0.342942446F, -0.469883025F, -0.882728636F},
+                {680, 2, 5.48264647F, -0.226666778F, 7.54979013e-8F, 1.0F},
+                {681, 2, 5.48117542F, -0.225883633F, -0.882728696F, 0.469882965F},
+                {682, 2, 5.47970438F, -0.225100487F, -0.882728696F, 0.469882965F},
+                {700, 0, 5.51417542F, -0.409147412F, -0.469883025F, -0.882728636F},
+                {700, 1, 5.44218969F, -0.322874635F, -0.956440926F, -0.291925997F},
+                {700, 2, 5.45322561F, -0.211003870F, -0.882728696F, 0.469882965F},
+                {719, 0, 5.49929905F, -0.437100619F, -0.469883025F, -0.882728636F},
+                {719, 1, 5.41190243F, -0.332119137F, -0.956440926F, -0.291925997F},
+                {719, 2, 5.42527580F, -0.196124107F, -0.882728696F, 0.469882965F},
+            }};
+            for (int tick = 613; tick <= 719; ++tick) {
+                fragments.update(owner, params, 0.0892138705F, equipment,
+                                 {false, false, false}, {false, false, false});
+                if (fragments.shots().size() != 8U) {
+                    std::cerr << "FAIL: cluster edge projectile count tick=" << tick << '\n';
+                    return 1;
+                }
+                for (const auto& sample : samples) {
+                    if (sample.tick != tick) continue;
+                    const auto& shot = fragments.shots()[sample.slot];
+                    if (std::abs(shot.motion.position.x - sample.x) > 0.00001F ||
+                        std::abs(shot.motion.position.y - sample.y) > 0.00001F ||
+                        std::abs(shot.motion.position.z - 0.03F) > 0.000001F ||
+                        std::abs(shot.motion.direction.x - sample.dx) > 0.00001F ||
+                        std::abs(shot.motion.direction.y - sample.dy) > 0.00001F ||
+                        shot.lifetime != 360 - (tick - 612)) {
+                        std::cerr << "FAIL: cluster edge tick=" << tick << " slot=" << sample.slot
+                                  << " pos=" << shot.motion.position.x << ',' << shot.motion.position.y
+                                  << ',' << shot.motion.position.z << " dir=" << shot.motion.direction.x
+                                  << ',' << shot.motion.direction.y << " life=" << shot.lifetime << '\n';
+                        return 1;
+                    }
+                }
+            }
+        }
         // Prepared original ID-3 self-impact, run 20261206T032112Z-993654.
         // Replay the shot against canonical world 41 before relocating the owner.
         if (resource == 41) {

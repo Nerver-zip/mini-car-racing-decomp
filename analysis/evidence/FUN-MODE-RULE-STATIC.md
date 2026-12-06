@@ -2323,3 +2323,50 @@ Reproduce the synthetic native integration check with canonical local assets:
 ```sh
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 241 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --cluster-hit-fixture
 ```
+
+### Cluster fragment reflection at three prepared world-41 contacts
+
+On the canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+REA's retained Ghidra 12.2 dossier for `FUN_00412ad0` (RVA `0x12ad0`,
+Evidence `ev_9432b759fab51df6a5073df5a6b35919ba37048a542fe7f1eea1612a0faca91b`)
+suggests the reflecting path rewinds XY, reflects across the selected edge
+and advances one full step. This interpretation was checked against the pinned
+x86 and the earlier Plasma evidence in [FUN-PLASMA-EDGE](FUN-PLASMA-EDGE.md).
+The runtime probe below observes the direction changes inside that routine; it
+does not identify which original face or edge was selected.
+
+In isolated run `20261206T141950Z-1619237`, the shim prepared rear ID 4 and,
+at tick 505, moved the already-created mine's Y to `-0.34f` near a world-41
+boundary. X and lifetime remained unchanged; this is an injected mine position,
+not natural driving. The original expired the mine at tick 612 and spawned
+eight ID-9 projectiles. A pre/post hook on `FUN_00412ad0` records three changes:
+
+| Tick | Slot | Direction before | Direction after |
+| ---: | ---: | --- | --- |
+| 649 | 1 | `(0.707106829, 0.707106769)` | `(-0.956440926, -0.291925997)` |
+| 654 | 0 | `(1, 0)` | `(-0.469883025, -0.882728636)` |
+| 681 | 2 | `(0.0000000755, 1)` | `(-0.882728696, 0.469882965)` |
+
+The native canonical-world replay matches XYZ, XY direction and lifetime for
+those three slots at the tick before, at and after each change, and again at
+ticks 700 and 719 (15 slot/tick samples; XY and direction tolerance `1e-5`, Z
+`1e-6`). All eight shots remained active through the sampled interval. No
+original sound request was logged on the three reflection ticks. The private
+Xvfb isolation smoke passed; an initial scripted route stopped at car selection,
+and a later private-display click sequence entered the race. The runner exited
+0, restored the profile and verified canonical EXE/DAT hashes. The shim hash was
+`7d54b64b72f9fd3b4f16d098654e14d5d97f5dc4baacf634c1aa4afe118fcc39`.
+Ignored capture SHA-256 values: `fun_cluster_trace.bin`
+`8b2713ce337d0f07bff1831286bea83ccc70d74037b9f7a551f41d0756a6581c`,
+`fun_cluster_edges.bin`
+`65d29c4d77aaab6365400bd452dfd499e9994fc35db0988aa1ec7c3584f44394`, and
+`fun_rear_objects.bin`
+`59f5bbd4b068b6d9dc0af89f085f00b37ecc1135004580ab523e659e6a444f03`.
+
+The local ignored runner is `analysis/raw/qa-harness/mcr12-cluster-edge/probe.py`;
+it uses `FUN_PREPARE_CLUSTER_EDGE=1` and the isolated original runner. The
+portable asset regression is `fun-objective-candidates-local-asset`, which
+skips clearly when the canonical DAT is absent. The original edge identity,
+other fragment trajectories, repeated reflections, simultaneous impact,
+other worlds, natural placement and full 3D collision behavior remain open.

@@ -449,6 +449,8 @@ static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_cluster_hit = 0U;
+static uint32_t g_fun_prepare_cluster_edge = 0U;
+static uint32_t g_fun_cluster_edge_trace = 0U;
 static uint32_t g_fun_prepare_swarmer = 0U;
 static uint32_t g_fun_prepare_rear = 0U;
 static uint32_t g_fun_rear_trace = 0U;
@@ -770,6 +772,9 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_projectile_hit = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_CLUSTER_HIT")) {
         g_fun_prepare_cluster_hit = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_CLUSTER_EDGE")) {
+        g_fun_prepare_cluster_edge = parse_u32(val, 0);
+        g_fun_cluster_edge_trace = g_fun_prepare_cluster_edge;
     } else if (c_streq(key, "FUN_PREPARE_REAR_CONTACT")) {
         g_fun_prepare_rear_contact = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REAR")) {
@@ -1460,7 +1465,8 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
     if (index >= 0 && index < 500) {
         const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
         before = rd_u32(rec, 44U);
-        if (g_fun_trace && tick >= 559U && tick <= 561U) {
+        if (g_fun_trace && ((tick >= 559U && tick <= 561U) ||
+            (g_fun_cluster_edge_trace && tick >= 612U && tick <= 720U))) {
             for (uint32_t i = 0; i < 6U; ++i) pre_motion[i] = rd_u32(rec, i * 4U);
         }
     }
@@ -1488,6 +1494,23 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
         }
     }
     ((fn_projectile_edges_t)(uintptr_t)0x00412ad0U)(manager, faces, count, vertices, index);
+    if (g_fun_cluster_edge_trace && g_fun_trace && tick >= 612U && tick <= 720U &&
+        index >= 0 && index < 500) {
+        const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
+        if (rd_u32(rec, 12U) != pre_motion[3] || rd_u32(rec, 16U) != pre_motion[4] ||
+            rd_u32(rec, 20U) != pre_motion[5]) {
+            uint32_t row[15] = {tick, (uint32_t)index, (uint32_t)count};
+            for (uint32_t i = 0; i < 6U; ++i) {
+                row[3U + i] = pre_motion[i];
+                row[9U + i] = rd_u32(rec, i * 4U);
+            }
+            static HANDLE f = INVALID_HANDLE_VALUE;
+            if (f == INVALID_HANDLE_VALUE)
+                f = CreateFileA(QA_IO_DIR "\\fun_cluster_edges.bin", GENERIC_WRITE,
+                                FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) { DWORD written = 0; WriteFile(f, row, sizeof(row), &written, 0); }
+        }
+    }
     if (g_fun_trace && tick >= 559U && tick <= 561U && index >= 0 && index < 500) {
         const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
         uint32_t row[15] = {tick, (uint32_t)index, (uint32_t)count};
@@ -2146,6 +2169,21 @@ static char __fastcall hook_loop_step(void* coord) {
         g_fun_prepare_rear = 0U;
         write_log_line("INFO FUN_PREPARE_REAR prepared rear id and two charges");
     }
+    /* Prepared edge probe: move the active cluster along Y only, retaining
+     * the original X-indexed object bucket and the original lifetime. */
+    if (g_fun_prepare_cluster_edge && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 505U) {
+        uint8_t* objects = (uint8_t*)coord + 0x3b70cU + 0x348U;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            uint8_t* obj = objects + i * 32U;
+            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == 4) {
+                *(float*)(obj + 4U) = -0.34f;
+                write_log_line("INFO FUN_PREPARE_CLUSTER_EDGE moved mine Y near world-41 boundary");
+                break;
+            }
+        }
+        g_fun_prepare_cluster_edge = 0U;
+    }
     if (g_fun_prepare_swarmer && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
         uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
@@ -2622,7 +2660,23 @@ static char __fastcall hook_loop_step(void* coord) {
         }
     }
 
-    /* Bounded projectile-manager snapshots at two research ticks. */
+    /* Prepared cluster edge run: bounded full eight-shot samples. */
+    if (g_fun_cluster_edge_trace && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 612U && rd_u32(cptr, OFF_COORD_TICK) <= 720U) {
+        static HANDLE f = INVALID_HANDLE_VALUE;
+        if (f == INVALID_HANDLE_VALUE)
+            f = CreateFileA(QA_IO_DIR "\\fun_cluster_trace.bin", GENERIC_WRITE,
+                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (f != INVALID_HANDLE_VALUE) {
+            const uint8_t* mgr = cptr + 0x2dd4cU;
+            const uint32_t head[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(mgr, 0x60b8U)};
+            DWORD written = 0;
+            WriteFile(f, head, sizeof(head), &written, 0);
+            WriteFile(f, mgr + 0x2f8U, 8U * 48U, &written, 0);
+        }
+    }
+
+    /* Bounded projectile-manager snapshots at research ticks. */
     if (g_fun_trace && g_in_race && coord) {
         uint32_t tick = rd_u32(cptr, OFF_COORD_TICK);
         if (tick == 504U || tick == 510U || tick == 600U || tick == 612U ||
