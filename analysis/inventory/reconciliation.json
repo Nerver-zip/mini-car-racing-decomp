@@ -7078,7 +7078,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact restoring front slot 0 from 0 to 1",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Static assignments are reproduced; a purchased original Jumpjet starts with ID 0 and capacity/remaining 1, but its refill call is not isolated and other additional fields remain unverified. Weapon behavior is also in MCR-12 acceptance; this row covers reload only.",
+     "limitations": "Static assignments are reproduced; a purchased original Jumpjet charge is consumed and restored by prepared Ammo Up contact; other additional fields and natural contact remain unverified. See [Jumpjet refill evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration). Weapon behavior is also in MCR-12 acceptance; this row covers reload only.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_refill.hpp",

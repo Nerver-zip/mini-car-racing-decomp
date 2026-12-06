@@ -960,3 +960,12 @@ post-landing movement match within `3e-6` per component; sampled airborne state
 and remaining charge agree exactly. Their match-limit configurations differ,
 and the limit did not expire. Other cars, tracks, upgrades, continuous landing
 and presentation remain open. See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-upgraded-car-and-moving-jumpjet-comparison).
+
+
+## Purchased Jumpjet Ammo Up boundary
+
+One original and one native Capture session consume a purchased level-one
+Jumpjet charge, then restore it from zero to one through a position-prepared
+Ammo Up contact. Both request sound IDs 366, 419 and 423; the original runner
+returned 1 after deliberate shutdown. Natural pickup, other extras and
+audible mixing remain unverified. See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration).

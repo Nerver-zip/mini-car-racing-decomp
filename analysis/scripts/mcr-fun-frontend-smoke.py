@@ -41,7 +41,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False, nitro_fixture=False, jumpjet_fixture=False, nitro_motion_fixture=False, upgrade_fixture=False, upgraded_motion_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False, nitro_fixture=False, jumpjet_fixture=False, nitro_motion_fixture=False, upgrade_fixture=False, upgraded_motion_fixture=False, extra_ammo_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
@@ -79,6 +79,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_QA_FUN_JUMPJET_TRACE"] = "1"
     if upgraded_motion_fixture:
         env["MCR_QA_FUN_UPGRADED_MOTION_TRACE"] = "1"
+    if extra_ammo_fixture:
+        env["MCR_QA_FUN_EXTRA_AMMO_PICKUP_FIXTURE"] = "1"
     if nitro_motion_fixture:
         env["MCR_QA_FUN_NITRO_PREPARED"] = "1"
     if mine_fixture and not cluster_fixture:
@@ -351,10 +353,19 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         650: (5.135144206329847, 0.13828361443876275, 0.0, -0.7710731625556946, 0.5101925134658813, 0.0, 0.0, 0, 0),
                         680: (4.95856141913033, 0.32493894859837574, 0.0, -0.7111151814460754, 0.7109125852584839, 0.0, 0.0, 0, 0),
                     }
+                    if extra_ammo_fixture:
+                        original.pop(680)  # the prepared pickup moves the car after tick 650
                     if any(t not in motion or motion[t][7:] != sample[7:] or
                            max(abs(a - b) for a, b in zip(motion[t][:7], sample[:7])) > 3e-6
                            for t, sample in original.items()):
                         raise RuntimeError(f"{name}: upgraded-car trajectory mismatch: {motion}")
+                if extra_ammo_fixture:
+                    audio = (directory / "pickup-audio.csv").read_text()
+                    if ("fun_qa_extra_ammo_contact before=0 capacity=1" not in session_output or
+                            "fun_qa_extra_ammo after=1" not in session_output or
+                            not re.search(r"^\d+,419,419$", audio, re.MULTILINE) or
+                            not re.search(r"^\d+,423,423$", audio, re.MULTILINE)):
+                        raise RuntimeError(f"{name}: purchased Jumpjet was not refilled: {session_output[-3000:]} {audio}")
                 if upgrade_fixture:
                     setup = re.search(r"fun_qa_vehicle_setup motor=1 tires=1 armor=1 base=([0-9.eE+-]+) power=([0-9.eE+-]+) max_health=(\d+)", session_output)
                     if (not setup or abs(float(setup.group(1)) - 9.409500122070312) > 1e-6 or
@@ -608,6 +619,8 @@ def main():
                         help="use a physical left-Alt press for the standard-mine fixture")
     parser.add_argument("--mine-fixture", action="store_true",
                         help="buy a standard mine and prepare a bounded owner return")
+    parser.add_argument("--extra-ammo-fixture", action="store_true",
+                        help="buy and use Jumpjet, then prepare Ammo Up contact")
     parser.add_argument("--upgraded-motion-fixture", action="store_true",
                         help="compare motion of a bought upgraded car and Jumpjet")
     parser.add_argument("--upgrade-fixture", action="store_true",
@@ -635,6 +648,8 @@ def main():
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
                         help="number of tracks to run from the first selection (default: 11)")
     args = parser.parse_args()
+    if args.extra_ammo_fixture:
+        args.upgraded_motion_fixture = True
     if args.upgraded_motion_fixture:
         args.upgrade_fixture = True
     if args.upgrade_fixture and (args.mode != "capture" or args.track_count != 1):
@@ -776,7 +791,7 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture, nitro_fixture=args.nitro_fixture, jumpjet_fixture=args.jumpjet_fixture, nitro_motion_fixture=args.nitro_motion_fixture, upgrade_fixture=args.upgrade_fixture, upgraded_motion_fixture=args.upgraded_motion_fixture)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture, nitro_fixture=args.nitro_fixture, jumpjet_fixture=args.jumpjet_fixture, nitro_motion_fixture=args.nitro_motion_fixture, upgrade_fixture=args.upgrade_fixture, upgraded_motion_fixture=args.upgraded_motion_fixture, extra_ammo_fixture=args.extra_ammo_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

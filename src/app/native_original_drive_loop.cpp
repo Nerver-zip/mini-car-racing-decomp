@@ -991,7 +991,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         fun_session->ticks() == 499U;
                     const bool qa_ammo = std::getenv("MCR_QA_FUN_AMMO_PICKUP_FIXTURE") &&
                         fun_session->ticks() == 499U;
-                    if (qa_repair || qa_ammo) {
+                    const bool qa_extra_ammo = std::getenv("MCR_QA_FUN_EXTRA_AMMO_PICKUP_FIXTURE") &&
+                        fun_session->ticks() == 650U;
+                    if (qa_repair || qa_ammo || qa_extra_ammo) {
                         const auto& objects = fun_refill->objects();
                         const auto item = std::find_if(objects.begin(), objects.end(),
                             [qa_repair](const auto& obj) { return obj.definition == (qa_repair ? 9U : 10U); });
@@ -1001,6 +1003,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             if (qa_repair) {
                                 state.current_health = 20;
                                 std::cout << "fun_qa_repair_prepared before=20" << std::endl;
+                            } else if (qa_extra_ammo) {
+                                std::cout << "fun_qa_extra_ammo_contact before="
+                                          << fun_equipment->extra_remaining << " capacity="
+                                          << fun_equipment->extra_capacity << std::endl;
                             } else {
                                 // Keep the purchased loadout and the ammo
                                 // produced by firing intact. The smoke fixture
@@ -1019,6 +1025,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " max=" << state.max_health << std::endl;
                     if (qa_ammo && collected_pickups.ammo)
                         std::cout << "fun_qa_ammo after=" << fun_equipment->front[0].remaining << std::endl;
+                    if (qa_extra_ammo && collected_pickups.ammo)
+                        std::cout << "fun_qa_extra_ammo after=" << fun_equipment->extra_remaining << std::endl;
                 }
                 if (options.fun_world) {
                     const std::array vehicles{simulation::FunFlagVehicle{

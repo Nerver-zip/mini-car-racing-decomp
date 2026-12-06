@@ -2628,3 +2628,45 @@ Other upgrade combinations, cars, tracks, steering, sloped activation,
 simultaneous pickups and the original particle/audio presentation remain
 unverified. The exact barrier identity and all intervening frames were not
 compared.
+
+
+## Purchased Jumpjet Ammo Up restoration
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+isolated Capture world-41 run `20261206T195602Z-1983091` bought level-one
+motor, tires, armor and Jumpjet in the original garage. Scripted Up at ticks
+400–699 and extra input at 500–509 consumed the actual purchased charge at
+tick 504. The read-only `FUN_EXTRA_TRACE` records extra ID/capacity/remaining
+`0/1/1` at 503, `0/1/0` at 504 and 649, and `0/1/1` at 650–652.
+`FUN_PREPARE_REFILL=3` moved only the car XYZ to a live definition-10 object
+before the tick-650 update; the original contact and reload path supplied the
+change. Sound requests 366, 419 and 423 were recorded at ticks 504, 650 and
+650 respectively. The source was the pinned reload path `FUN_0040ed20`
+(RVA `0xed20`, capacity load/store at `0x40ed41` and `0x40ed5a`); contact dispatch is
+`FUN_0040fcd0` (RVA `0xfcd0`).
+
+The local `qa-io/fun_extra.bin` SHA-256 is
+`c148ace34600d1b68f270eafb450e396295802e9e56d2af95a63de24cda9cb06`;
+`qa-io/audio_events.txt` SHA-256 is
+`a5879dbade8dad21b7078cd03cde7f351d36af1de96d5038b84e413099f25ef7`
+under `analysis/raw/qa-harness/mcr12-purchased-jumpjet-refill/`. The menu
+automation was recovered on the isolated display after an initial timing
+delay. After the relevant samples were captured, a deliberate isolated Wine
+shutdown returned runner status 1; the profile was restored with SHA-256
+`f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e`.
+The nonzero runner status limits the run; the trace is not evidence of a
+normal finish or unattended successful automation.
+
+The native synthetic-profile frontend buys the same upgrades, applies the
+same inputs and prepares only car XYZ at a live Ammo Up on update 650. It
+checks the purchased extra capacity, charge `1 -> 0 -> 1`, and sound requests
+366, 419 and 423; it also compares thirteen prior motion samples to the
+previous original run within `3e-6`. The original and native use different
+limit settings that do not expire during this interval. The original contact
+was prepared, so natural traversal, other extras, simultaneous pickups and
+audio mixing remain open. Reproduce the native fixture with canonical assets:
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n 248 env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --extra-ammo-fixture --timeout 180
+```
