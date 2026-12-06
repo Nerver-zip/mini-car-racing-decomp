@@ -46,9 +46,13 @@ or opponent hit.
 A native attempt to compare Y velocity on the synthetic no-face flat course
 produced approximately 0.352937: its shot remained at Z 0.04 before impact,
 whereas the original world-41 shot was at Z 0.03. These are different contact
-geometries, so the difference is not proof of an engine divergence. A
-canonical-world impact replay or matched call-time positions are still needed
-to compare impulse and other post-hit fields.
+geometries, so the difference is not proof of an engine divergence. A canonical world-41 native replay now reproduces the sampled pre-impact
+projectile XYZ (within `1e-5` XY and `1e-6` Z), relocates the car with the
+same offset and matches post-impact Y velocity within `1e-5`, along with
+health, source and shot removal. This is one prepared case; full XYZ velocity,
+call-time pose and other post-hit fields are not compared. Reproduce with
+`cmake --build --preset dev --target mcr_fun_objective_candidates_asset_tests`
+and `ctest --preset dev -R ^fun-objective-candidates-local-asset$ --output-on-failure`.
 
 `fun_state.bin` SHA-256:
 `3ac42821400a908073fa15f0f348142a120987f48d872a8b59d4f6a32b23037e`;

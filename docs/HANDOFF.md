@@ -18,7 +18,7 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
-- A prepared original Missile self-impact changes health 60 to 20, attributes source 0 and removes the shot; a native fixture matches those fields. Impact velocity differs in a synthetic no-face fixture with different projectile height, so canonical-geometry impulse parity remains open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md#prepared-original-self-impact).
+- A prepared original Missile self-impact changes health 60 to 20, attributes source 0 and removes the shot; a native fixture matches those fields. A prepared canonical-world replay matches pre-impact projectile XYZ and post-impact Y velocity within `1e-5`; other velocity components and natural impacts remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md#prepared-original-self-impact).
 
 - A prepared original Disruptor self-impact reduces health 60 to 20 and leaves both projectiles active with their participant mask set; a native fixture matches the bounded outcome. Opponent hits, repeat original intersections and audible/visual effects remain open. See [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md#prepared-original-self-impact).
 

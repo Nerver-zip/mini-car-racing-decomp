@@ -834,7 +834,7 @@ The static dispatch and resource mapping are documented in
   `FUN_004128f0`. A canonical world-41 replay matches the contact tick and XY,
   and the integrated projectile path now matches original Z through tick 569.
   Exact contact state, the selected face/edge,
-  natural and opponent impacts remain open; a separate prepared self-impact matches health, source and removal, but not full impulse parity.
+  natural and opponent impacts remain open; a separate prepared self-impact matches health, source, removal and Y velocity on canonical geometry; other impulse components remain open.
 - **PREPARED comparisons, combat and finish:** original and native tests cover
   selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
   prepared original duel exercised credited destruction; a bounded native

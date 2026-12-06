@@ -474,6 +474,53 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
+        // Prepared original ID-3 self-impact, run 20261206T032112Z-993654.
+        // Replay the shot against canonical world 41 before relocating the owner.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            OriginalVehicleState owner{};
+            owner.pos_x = 5.482646469201176;
+            owner.pos_y = -2.4392135366797447;
+            owner.yaw = 1.5707963705062866;
+            owner.forward_x = std::cos(owner.yaw);
+            owner.forward_y = std::sin(owner.yaw);
+            owner.current_health = 60;
+            OriginalVehicleParameters params{};
+            params.bounding_radius = 0.0452568382F;
+            params.aspect_scale = 0.5072847605F;
+            FunRefillState ammo{};
+            ammo.front[0] = {1U, 1U, 1U};
+            FunFrontProjectileWorld missile(world);
+            missile.reset({3, -1, -1});
+            for (int tick = 504; tick <= 519; ++tick)
+                missile.update(owner, params, 0.0892138705F, ammo,
+                               {true, false, false}, {tick == 504, false, false});
+            if (missile.shots().size() != 1U) {
+                std::cerr << "FAIL: prepared Missile missing before impact\n";
+                return 1;
+            }
+            const auto previous = missile.shots()[0].motion.position;
+            if (std::abs(previous.x - 5.482646465F) > 0.00001F ||
+                std::abs(previous.y - (-2.122221708F)) > 0.00001F ||
+                std::abs(previous.z - 0.03F) > 0.000001F) {
+                std::cerr << "FAIL: prepared Missile pre-impact XYZ mismatch\n";
+                return 1;
+            }
+            owner.pos_x = static_cast<double>(previous.x);
+            owner.pos_y = static_cast<double>(previous.y) + 0.06;
+            missile.update(owner, params, 0.0892138705F, ammo,
+                           {true, false, false}, {false, false, false});
+            FunCombatAttribution attribution(1U);
+            attribution.observe(missile.hits());
+            if (owner.current_health != 20 || missile.hits().size() != 1U ||
+                attribution.source(0U) != 0U || !missile.shots().empty() ||
+                std::abs(owner.vel_y - 0.39949778725014623) > 0.00001) {
+                std::cerr << "FAIL: prepared canonical Missile impact health=" << owner.current_health
+                          << " hits=" << missile.hits().size() << " shots=" << missile.shots().size()
+                          << " previous_z=" << previous.z << " vel_y=" << owner.vel_y << '\n';
+                return 1;
+            }
+        }
         // Original Laser edge hook: 20261203T141642Z-1513263, ticks 545/547.
         if (resource == 41) {
             for (const auto& shot : std::array<std::array<float, 4>, 2>{{
