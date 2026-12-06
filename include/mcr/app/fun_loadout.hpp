@@ -3,6 +3,7 @@
 #include "mcr/app/frontend_garage.hpp"
 #include "mcr/app/frontend_vehicle_tables.hpp"
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <array>
 #include <cstddef>
@@ -13,6 +14,15 @@ namespace mcr::app {
 // Original FUN_00410860 definitions, record +0x20, indexed by weapon ID.
 inline constexpr std::array<std::uint32_t, 9U> fun_front_capacity_per_level{
     10U, 1U, 1U, 1U, 1U, 1U, 1U, 1U, 1U};
+
+// Map the Fun garage levels to FUN_0040d440's upgrade arithmetic. The exact
+// original upgraded-car runtime mapping remains unverified; the default
+// from_model_index levels belong to the separate Time Trial setup.
+[[nodiscard]] inline simulation::OriginalVehicleParameters
+fun_vehicle_parameters(std::size_t model, const VehicleLoadout& loadout) noexcept {
+    return simulation::OriginalVehicleParameters::from_model_index(
+        model, loadout.motor, loadout.tires, loadout.armor);
+}
 
 [[nodiscard]] inline std::array<std::int32_t, 3U>
 fun_front_weapon_ids(const VehicleLoadout& loadout) noexcept {

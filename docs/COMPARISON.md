@@ -925,7 +925,7 @@ on charge counts and timer samples for activations at ticks 504 and 702, with
 a rejected activation at tick 522 during the first boost. A separate native
 garage fixture matches the original count-one Nitro HUD rectangle at all 384
 RGB565 pixels. The compared original charges were injected; garage purchase,
-boost trajectory, other cars and tracks, EMP boundaries, sound and effects
+other boost trajectories, cars and tracks, EMP boundaries, sound and effects
 remain unverified. See [Nitro evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-nitro-activation-and-status-strip).
 
 
@@ -938,3 +938,14 @@ four airborne height/velocity samples within `1e-5`, plus all 384 pixels of the 
 Original purchase, moving/sloped activation, the full landing, other cars and
 tracks, particles and audible mixing remain unverified. See
 [Jumpjet evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-jumpjet-activation-and-vertical-motion).
+
+
+## Nitro motion and Fun upgrade boundary
+
+A prepared stock-car world-41 original and a QA-prepared native run agree
+within `1e-7` on twelve sampled XY/planar-velocity vectors through a barrier
+impact and second Nitro activation; timer and charges agree exactly. The
+comparison exposed and corrected use of Time Trial upgrade defaults in Fun
+races. A native garage fixture checks a 1/1/1 motor/tire/armor purchase and
+its resulting setup; original upgraded-car runtime behavior remains unverified.
+See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#nitro-trajectory-and-fun-garage-upgrade-levels).

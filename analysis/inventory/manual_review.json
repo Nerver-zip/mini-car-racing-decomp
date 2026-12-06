@@ -737,16 +737,17 @@
   },
   "fn_00408590": {
    "fidelity": "runtime_observational",
-   "scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); course-24 reverse-phase drift and the c4-bounce post-death window remain open.",
+   "scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories, course-24 reverse-phase drift and the c4-bounce post-death window remain open.",
    "evidence": [
     "docs/COMPARISON.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
-    "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md"
+    "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
    ]
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; original edge identity and other cases remain unverified.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
@@ -972,9 +973,10 @@
   },
   "fn_0040d440": {
    "fidelity": "verified_bounded",
-   "scope": "35-course start-grid matrix; position correction matches within 4.95e-9.",
+   "scope": "35-course start-grid matrix; position correction matches within 4.95e-9. Original stock Fun attributes and a native upgraded garage setup are bounded observations; original upgraded setup remains unverified.",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-DATA.md"
+    "analysis/evidence/MCR-10-START-GRID-DATA.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
    ]
   },
   "fn_0044edf0": {

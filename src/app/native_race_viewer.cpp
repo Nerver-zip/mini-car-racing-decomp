@@ -2408,8 +2408,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
 
         simulation::CourseCollisionWorld collision_world =
             simulation::CourseCollisionWorld::from_course_payload(course.payload);
-        simulation::OriginalVehicleParameters orig_params =
-            simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+        const auto make_vehicle_parameters = [&] {
+            return frontend_record && frontend_record->fun_session && frontend_record->fun_loadout
+                ? fun_vehicle_parameters(vehicle.model, *frontend_record->fun_loadout)
+                : simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+        };
+        simulation::OriginalVehicleParameters orig_params = make_vehicle_parameters();
         (void)simulation::apply_original_model_collision_ellipse(
             orig_params, vehicle.payload);
         float original_camera_center =
@@ -2652,8 +2656,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 throw std::runtime_error(
                     "native driving requires mode-1 body and wheel data");
             }
-            orig_params =
-                simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+            orig_params = make_vehicle_parameters();
             if (!simulation::apply_original_model_collision_ellipse(
                     orig_params, vehicle.payload)) {
                 throw std::runtime_error(
@@ -4642,8 +4645,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             }
             if (reload_vehicle) {
                 replace_vehicle();
-                orig_params = simulation::OriginalVehicleParameters::from_model_index(
-                    vehicle.model);
+                orig_params = make_vehicle_parameters();
                 (void)simulation::apply_original_model_collision_ellipse(
                     orig_params, vehicle.payload);
                 original_camera_center =

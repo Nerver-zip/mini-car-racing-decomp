@@ -259,6 +259,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     simulation::FunRearActionSampler fun_rear_sampler;
     bool fun_extra_held = false;
     simulation::FunRearActionSampler fun_extra_sampler;
+    // QA-only counterpart of the prepared original Nitro loadout: the first
+    // car normally cannot mount Nitro, but is needed for a like-for-like trace.
+    const bool qa_prepared_nitro = fun_session && std::getenv("MCR_QA_FUN_NITRO_PREPARED");
     const auto reset_fun_refill = [&] {
         if (!fun_refill || !options.fun_equipment) return;
         // The original seeds from GetTickCount and advances once. A QA-only
@@ -270,6 +273,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             fun_refill_rng = static_cast<std::uint32_t>(std::strtoul(seed, nullptr, 0));
         (void)simulation::next_fun_objective_random(fun_refill_rng);
         fun_equipment = *options.fun_equipment;
+        if (qa_prepared_nitro) {
+            fun_equipment->extra_capacity = 3U;
+            fun_equipment->extra_remaining = 3U;
+        }
         if (std::getenv("MCR_QA_FUN_TELEMETRY") != nullptr)
             std::cout << "fun_qa_equipment weapon0=" << options.fun_front_weapon_ids[0]
                       << " ammo=" << fun_equipment->front[0].remaining
@@ -287,6 +294,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         fun_refill.emplace(context.collision_world);
         reset_fun_refill();
     }
+    if (fun_session && std::getenv("MCR_QA_FUN_TELEMETRY"))
+        std::cout << "fun_qa_vehicle_setup motor=" << context.parameters.engine_upgrade_level
+                  << " tires=" << context.parameters.tire_upgrade_level
+                  << " armor=" << context.parameters.armor_upgrade_level
+                  << " base=" << context.parameters.base_accel
+                  << " power=" << context.parameters.top_speed
+                  << " max_health=" << context.parameters.max_health << std::endl;
     std::optional<simulation::TimeTrialSession> session;
     if (options.time_trial) session.emplace(*options.time_trial);
     std::optional<simulation::OriginalVehicleReplayResult> expected_playback;
@@ -831,14 +845,32 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (fun_session->finished()) held = false;
                     const bool pressed = fun_extra_sampler.step(fun_session->ticks(), held);
                     const bool jumpjet = simulation::activate_fun_jumpjet(
-                        state, *fun_equipment, options.fun_extra_id, pressed);
+                        state, *fun_equipment, qa_prepared_nitro ? 1 : options.fun_extra_id, pressed);
                     const bool nitro = simulation::activate_fun_nitro(
-                        state, *fun_equipment, options.fun_extra_id, pressed);
+                        state, *fun_equipment, qa_prepared_nitro ? 1 : options.fun_extra_id, pressed);
                     if (jumpjet && callbacks.on_fun_jumpjet) callbacks.on_fun_jumpjet(state);
                     if (nitro && qa_fun_telemetry)
                         std::cout << "fun_qa_nitro tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->extra_remaining
                                   << " timer=" << state.booster_timer << std::endl;
+                    if (qa_prepared_nitro && qa_fun_telemetry &&
+                        (fun_session->ticks() == 402U || fun_session->ticks() == 403U ||
+                         fun_session->ticks() == 408U || fun_session->ticks() == 414U ||
+                         fun_session->ticks() == 420U || fun_session->ticks() == 438U ||
+                         fun_session->ticks() == 462U || fun_session->ticks() == 498U ||
+                         fun_session->ticks() == 548U || fun_session->ticks() == 570U ||
+                         (fun_session->ticks() >= 571U && fun_session->ticks() <= 580U) ||
+                         fun_session->ticks() == 590U || fun_session->ticks() == 599U ||
+                         fun_session->ticks() == 600U))
+                        std::cout << "fun_qa_nitro_motion tick=" << fun_session->ticks()
+                                  << " x=" << std::setprecision(17) << state.pos_x
+                                  << " y=" << state.pos_y << " vx=" << state.vel_x
+                                  << " vy=" << state.vel_y << " timer=" << state.booster_timer
+                                  << " ammo=" << fun_equipment->extra_remaining
+                                  << " grip=" << static_cast<unsigned>(state.grip_state)
+                                  << " slip=" << state.slip_ratio
+                                  << " lat=" << state.lat_accel
+                                  << " maxlat=" << context.parameters.max_lat_accel << std::endl;
                     if (jumpjet && qa_fun_telemetry)
                         std::cout << "fun_qa_jumpjet tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->extra_remaining

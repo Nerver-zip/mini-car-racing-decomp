@@ -2462,7 +2462,7 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts
 ```
 
 **Limits:** original garage purchase, natural extra pickup, EMP and airborne
-boundaries, other cars and tracks, boost trajectory/precision and normal
+boundaries, other cars and tracks, moving starts, broader boost precision and normal
 audible/visual effects have not been compared. Jumpjets have a separate bounded comparison below. HUD zero count, refill
 redraw and other resolutions remain unverified.
 
@@ -2510,3 +2510,46 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts
 **Limits:** original garage purchase, moving or sloped activation, full
 landing trajectory, other cars and tracks, EMP boundary,
 particle effects, sound mixing and full-frame presentation remain open.
+
+
+## Nitro trajectory and Fun garage upgrade levels
+
+On canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0040d440` (RVA `0xd440`, `0x40d633..0x40d696`) adds 20 health
+per armor level, applies engine scaling to power and acceleration, and tire
+scaling to acceleration. The setup caller pushes participant descriptor values
+at `0x420055..0x420065`; their relationship to the native profile/garage
+levels is inferred from the existing frontend mapping, not proven by an
+original upgraded-car runtime capture.
+
+The prepared Nitro run `20261206T145849Z-1675683`, world 41, first car, had
+original power `+0x848=5.0`, acceleration `+0x868=9.0` and maximum health
+`+0x904=60` in `fun_launch_car.bin` at tick 504. A first native comparison
+matched through tick 675 but diverged after the tick-676 barrier impact: at
+original tick 702 the native X velocity was `-0.5418085547` versus original
+`-0.5739478935`. The native setup used Time Trial defaults engine 2/tire 2
+and acceleration `9.8376321793`, despite an empty Fun garage loadout. This
+was an implementation error, not evidence of a different original rule.
+
+Fun setup now uses the selected garage motor, tire and armor levels, including
+when rebuilding the drive context; Time Trial keeps its own defaults. A
+synthetic-profile frontend smoke buys one level of each and verifies that
+the race receives motor/tire/armor 1/1/1, acceleration about 9.4095, power
+about 5.85 and maximum health 80. This checks the native path only. A
+separate QA-only fixture prepares Nitro ID 1 with three charges on the first
+car, matching the original injected loadout. Twelve original/native XY
+position and planar velocity samples, aligned with original tick = native
+tick + 102, match within `1e-7` in four-dimensional distance at ticks
+504, 505, 510, 516, 522, 540, 564, 600, 650, 672, 673 and 702. These
+include impulse start/end, a barrier collision, and the second activation;
+charge and timer samples match exactly. This is not a continuous tick-by-tick
+comparison and does not prove behavior on other cars, tracks or upgrade levels.
+
+```sh
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --nitro-motion-fixture
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a env TMPDIR=/var/tmp python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1 --upgrade-fixture
+```
+
+Original upgraded-car purchase and racing, other profiles, natural Nitro
+acquisition, other trajectories, audio and visual effects remain open.

@@ -1064,6 +1064,7 @@
    "entry_rva": "0x00008590",
    "entry_va": "0x00408590",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
     "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
@@ -1077,7 +1078,7 @@
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); course-24 reverse-phase drift and the c4-bounce post-death window remain open.",
+   "fidelity_scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories, course-24 reverse-phase drift and the c4-bounce post-death window remain open.",
    "id": "fn_00408590",
    "implementation": "partial",
    "known_divergences": [
@@ -1103,7 +1104,7 @@
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; original edge identity and other cases remain unverified.",
+   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified.",
    "id": "fn_00409650",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1497,13 +1498,14 @@
    "entry_rva": "0x0000d440",
    "entry_va": "0x0040d440",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9.",
+   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. Original stock Fun attributes and a native upgraded garage setup are bounded observations; original upgraded setup remains unverified.",
    "id": "fn_0040d440",
    "implementation": "partial",
    "known_divergences": [],

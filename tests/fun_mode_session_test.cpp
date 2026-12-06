@@ -23,6 +23,20 @@ int main() {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
     {
+        mcr::app::VehicleLoadout loadout{};
+        const auto stock = mcr::app::fun_vehicle_parameters(0U, loadout);
+        const auto expected = OriginalVehicleParameters::from_model_index(0U, 0, 0, 0);
+        check(stock.base_accel == expected.base_accel && stock.top_speed == expected.top_speed &&
+              stock.max_health == expected.max_health, "Fun stock car uses zero garage upgrades");
+        loadout.motor = 1U; loadout.tires = 2U; loadout.armor = 3U;
+        const auto upgraded = mcr::app::fun_vehicle_parameters(0U, loadout);
+        const auto upgraded_expected = OriginalVehicleParameters::from_model_index(0U, 1, 2, 3);
+        check(upgraded.base_accel == upgraded_expected.base_accel &&
+              upgraded.top_speed == upgraded_expected.top_speed &&
+              upgraded.max_health == upgraded_expected.max_health,
+              "Fun car uses selected garage upgrade levels");
+    }
+    {
         OriginalVehicleState car{};
         car.car_active = true;
         car.forward_x = 1.0;
