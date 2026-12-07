@@ -976,6 +976,7 @@
     "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
     "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md",
     "src/simulation/original_physics.cpp"
    ],
@@ -1534,30 +1535,38 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000d850",
    "entry_va": "0x0040d850",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+    "include/mcr/simulation/vehicle_collision.hpp",
+    "src/simulation/vehicle_collision.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Collision helper: recomputes the four corners `+0x810..+0x82c` from the pose `+0x6f8/+0x700` (double, stored as float), the cos/sin heading `+0x750/+0x758` and the extents `+0x800..+0x80c`, and the AABB `+0x830..+0x83c`; clears the dirty latch `+0x840`.",
    "id": "fn_0040d850",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040d850",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000d9b0",
    "entry_va": "0x0040d9b0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+    "include/mcr/simulation/vehicle_collision.hpp",
+    "src/simulation/vehicle_collision.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Pairwise car-to-car collision called once per ordered pair from `FUN_004201b0` at `0x4202bd`. Gates on alive flags, dirty geometry, AABB overlap, a crossing edge pair (`s,t` in [0,1]) and `abs(dz) < 0.05`. Splits the depth vector, replaces the victims' velocities, adds a spin term to yaw, clears grip, and calls `FUN_0040ef00(trunc(10*J+0.5), other +0xaa4)` on each victim. The other car's source flag `+0xb08` triples the clamped impulse and skips the `-0.3` offset.",
    "id": "fn_0040d9b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040d9b0",
    "primary_category": "game_logic"
   },
@@ -1748,6 +1757,7 @@
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
     "src/simulation/original_physics.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
@@ -3701,6 +3711,7 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
+    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
     "docs/COMPARISON.md",
     "include/mcr/render/time_trial_hud.hpp",
     "src/simulation/fun_mode_session.cpp"
@@ -3940,7 +3951,8 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
    ],
    "fidelity": "verified_indirect",
    "fidelity_scope": "One original Fun race after buying level-one motor, tires, armor and Jumpjet has the expected runtime attributes and extra charge; the setup call itself was not traced and other branches remain unverified.",

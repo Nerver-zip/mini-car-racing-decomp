@@ -230,11 +230,15 @@ struct OriginalModelScaledBounds {
 [[nodiscard]] float compute_nominal_speed(
     double top_speed, double k_drag, double k_roll,
     float mass_scale, float gravity_scale) noexcept {
-    // Matches 0x40d6ae..0x40d772: 400-tick straight-line simulation on
-    // sin(0.3490658700466156) slope, multiplied by 1.05f.
-    constexpr double kSlopeSin = 0.34202015403399137; // sin(0.3490658700466156)
+    // Matches 0x40d6ae..0x40d772 of the SHA-256-pinned AsphaltDuell.exe:
+    // fsin(0.3490658700466156) is stored with `fstp DWORD` at 0x40d6bf, so the
+    // slope factor is the float 0x3eaf1d44 (0.3420201539993286), not the
+    // unrounded double sine. Products run as (slope*mass)*gravity, then a
+    // 400-tick straight-line simulation (divisor 120, 0x407ca0 setter), and the
+    // result is multiplied by 1.05f. Evidence: MCR-13-UPGRADE-FORMULAS.md.
+    constexpr float kOriginalSlopeSine = std::bit_cast<float>(0x3eaf1d44U);
     const double accel_term =
-        (kSlopeSin * static_cast<double>(mass_scale) *
+        (static_cast<double>(kOriginalSlopeSine) * static_cast<double>(mass_scale) *
              static_cast<double>(gravity_scale) +
          top_speed) /
         static_cast<double>(kOriginalIntegrationDivisor);

@@ -320,7 +320,7 @@
     "collision",
     "physics"
    ],
-   "rationale": "Pairwise car-car collision called from FUN_004201b0; not reconstructed."
+   "rationale": "Pairwise car-car collision called from FUN_004201b0 at 0x4202bd. Decoded statically and ported standalone (src/simulation/vehicle_collision.cpp); not wired into the race loop; no runtime capture. See analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md."
   },
   "fn_0040c840": {
    "primary_category": "game_logic",

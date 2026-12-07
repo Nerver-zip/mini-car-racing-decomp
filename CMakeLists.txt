@@ -45,11 +45,13 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/fun_mode_session.cpp
   src/simulation/fun_flag_world.cpp
   src/simulation/fun_objective_candidates.cpp
+  src/simulation/combat_scenario.cpp
   src/simulation/course_segment_crossing.cpp
   src/simulation/ghost_track.cpp
   src/simulation/original_vehicle_replay.cpp
   src/simulation/vehicle_attributes.cpp
   src/simulation/vehicle_simulation.cpp
+  src/simulation/vehicle_collision.cpp
   src/simulation/vehicle_replay.cpp
   src/simulation/vehicle_replay_codec.cpp
 )
@@ -260,6 +262,19 @@ if(MCR_BUILD_TESTS)
     add_test(NAME original-physics
       COMMAND mcr_original_physics_tests)
 
+    add_executable(mcr_original_upgrade_formula_tests
+      tests/original_upgrade_formula_test.cpp)
+    target_link_libraries(mcr_original_upgrade_formula_tests
+      PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_upgrade_formula_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_upgrade_formula_tests
+        PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME original-upgrade-formula
+      COMMAND mcr_original_upgrade_formula_tests)
+
     add_executable(mcr_course_minimap_tests tests/course_minimap_test.cpp)
     target_link_libraries(mcr_course_minimap_tests PRIVATE mcr_core)
     if(MSVC)
@@ -386,6 +401,15 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME fun-qa-stationary-participant COMMAND mcr_fun_qa_stationary_participant_tests)
 
+    add_executable(mcr_combat_scenario_tests tests/combat_scenario_test.cpp)
+    target_link_libraries(mcr_combat_scenario_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_scenario_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_scenario_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-scenario COMMAND mcr_combat_scenario_tests)
+
     add_executable(mcr_original_object_contact_tests tests/original_object_contact_test.cpp)
     target_link_libraries(mcr_original_object_contact_tests PRIVATE mcr_vehicle_simulation)
     if(MSVC)
@@ -403,6 +427,15 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_fun_flag_world_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME fun-flag-world COMMAND mcr_fun_flag_world_tests)
+
+    add_executable(mcr_vehicle_collision_tests tests/vehicle_collision_test.cpp)
+    target_link_libraries(mcr_vehicle_collision_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_collision_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_collision_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-collision COMMAND mcr_vehicle_collision_tests)
 
     add_executable(mcr_fun_mode_score_tests tests/fun_mode_score_test.cpp)
     target_link_libraries(mcr_fun_mode_score_tests PRIVATE mcr_vehicle_simulation)

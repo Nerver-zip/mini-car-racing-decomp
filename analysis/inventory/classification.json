@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 663,
+  "high": 664,
   "low": 150,
-  "medium": 546
+  "medium": 545
  },
  "functions": [
   {
@@ -2029,27 +2029,29 @@
   {
    "body_size": 348,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x0000d850",
    "entry_va": "0x0040d850",
    "id": "fn_0040d850",
    "incoming_code_refs": 2,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040d850",
    "outgoing_code_refs": 10,
    "primary_category": "game_logic",
    "qualified_name": "FUN_0040d850",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "collision"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
    "body_size": 2766,
    "classification_basis": [
-    "Pairwise car-car collision called from FUN_004201b0; not reconstructed."
+    "Pairwise car-car collision called from FUN_004201b0 at 0x4202bd. Decoded statically and ported standalone (src/simulation/vehicle_collision.cpp); not wired into the race loop; no runtime capture. See analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md."
    ],
    "classification_confidence": "high",
    "classification_rule": "R-MANUAL",
@@ -2057,7 +2059,7 @@
    "entry_va": "0x0040d9b0",
    "id": "fn_0040d9b0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040d9b0",
    "outgoing_code_refs": 68,
    "primary_category": "game_logic",
@@ -28011,12 +28013,12 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 246,
+ "mapped_function_count": 248,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 39,
   "camera": 11,
-  "collision": 26,
+  "collision": 27,
   "hud": 33,
   "input": 15,
   "menus": 30,

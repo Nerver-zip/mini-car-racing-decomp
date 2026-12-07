@@ -64,4 +64,12 @@ fun_front_refill_state(const VehicleLoadout& loadout) noexcept {
     return state;
 }
 
+// Garage special cell 0 is Ram-Booster (the saved special value 0; cell 1 is
+// Active armor). The flag is an input to the native car-to-car collision
+// (VehicleCollisionBody::ram_booster). That the original stores this cell in
+// vehicle +0xb08 is not verified; see MCR-13-CAR-COLLISION-RAM-BOOSTER.md.
+[[nodiscard]] inline bool fun_ram_booster_equipped(const VehicleLoadout& loadout) noexcept {
+    return loadout.special.cell == 0U && loadout.special.level > 0U;
+}
+
 } // namespace mcr::app
