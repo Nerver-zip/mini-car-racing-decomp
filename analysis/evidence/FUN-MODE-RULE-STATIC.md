@@ -2930,3 +2930,83 @@ keyboard-aimed trigger pulls:
 - `tests/fun_mode_session_test.cpp` replays both Level-3 ID-4 Laser shots,
   `60 -> 20 -> -20`, `source = 0`, `score[0] = 1`, `combat_result(0, 1) = 1`, and
   120-update respawn.
+
+## MCR-13 static follow-up: Keep HUD, gameplay RNG consumers, standings ties (2026-12-07)
+
+Provenance: canonical `AsphaltDuell.exe` (SHA-256 `75df2508...`) opened in REA
+(Ghidra 12.2). Instruction reads only; no Wine or native run. Observed = read
+from the listing; inferred = derived from it.
+
+**Keep HUD denominator (D-22, observed).** `FUN_0043e4c0` (`0x43e4c0..0x43e6ac`)
+draws the Keep score only: hundreds digit when `score >= 100` (`0x43e515`), the
+tens digit `(score % 100) / 10` in the Keep branch without leading-zero
+suppression (`0x43e56b`), the dot sprite, and the ones digit `score % 10`. It
+draws no limit, slash or second number. Its only caller is `FUN_0043c390`
+(e.g. `0x43ca82`, `0x43cd25`, `0x43d0a9`). `FUN_0043e270` (`0x43c542`,
+`0x43c596`, fed by `[this+0x368]`) divides by 100 and 60 and draws a colon
+time, so it is the timer, not a limit. The native `hud_draw_fun_score` matches
+this layout. The native `" / N"` text (`src/app/native_race_viewer.cpp`,
+`fun_hud_text`) is drawn only inside the `MCR_DEBUG_FUN_HUD` branch, so the
+shipping pixel HUD has no denominator. D-22 is resolved on this basis.
+
+**Gameplay LCG consumers (`FUN_0044ec20`, state `0x46f1ec`; observed).** The
+state word is referenced only at `0x44ec15`, `0x44ec20` and `0x44ec49`. Direct
+callers and draw counts:
+
+| Caller | Sites | Draws | Native counterpart |
+| --- | --- | --- | --- |
+| `FUN_00421920` initial pool | `0x421b78..0x421bd3` (4) | refill attempts | `initial_fun_pickups` |
+| `FUN_00422e00` refill placement | `0x422e56..0x422eb1` (4) | 4 per attempt, max 10 | `place_fun_refill` (4 per attempt, max 10) |
+| `FUN_00423060` flag placement | `0x42308d` | 1 per attempt, max 20 | `FunFlagWorld::place` (1 per attempt, max 20) |
+| `FUN_00419000` coordinator | `0x419254` | start-slot loop | not on Fun path (below) |
+| `FUN_00419580` selector | `0x41986a`, `0x41a48d` | frontend slot draws | not on Fun path (below) |
+| `FUN_0041b4a0` participant setup | 5 via thunk `0x41c120` (`0x41b797`, `0x41b867`, `0x41b978`, `0x41bb62`, `0x41bc52`) | conditional | not on Fun path (below) |
+
+Gating on the coordinator selector `[this+0x3034]` (inferred from the branch
+compares): `0x419254` runs only for value 6 (`0x419239`); `FUN_0041c220` (and
+therefore `FUN_0041b4a0`) only for value 2 (`0x41930a`); the `FUN_0041bfa0`
+call in the coordinator is skipped for 3, 7, 8 and 9 (`0x4192b9..0x4192cb`).
+In `FUN_00419580`, the `0x41986a` draw and the `0x4198c7` call sit behind a
+check that skips values 3, 7, 8 and 9 (`0x41981f..0x41983d`); the `0x41a48d`
+draw and `0x41a4ee` call sit behind `0x41a408..0x41a42c`, which skips the same
+set; the `0x41a119` call is reached only for values 1 and 5 (`0x419f3a..0x419f44`).
+Inferred result: the Fun selectors 7 to 9 consume no participant or selector
+draws, so the native consumer set (initial pool, refill, flag placement and
+per-tick replacement) is complete for the Fun path.
+
+**Cosmetic stream (observed).** `FUN_0044fcb0` is a separate CRT-style LCG
+(`s = s * 214013 + 2531011` on word `0x470c4c`, output `(s >> 16) & 0x7fff`).
+Its callers are the spark `FUN_00409650`, the burst `FUN_00410460`, skid
+`FUN_0040b460` and the per-tick routine `FUN_004201b0` (`0x420d0c`). It shares no
+state with `0x46f1ec`, so it cannot change flag or pickup placement.
+
+**Counts between pickup and capture (inferred).** The +6 and +13 counts fit the
+retry loops above: one flag-attempt draw each, and four draws per refill
+attempt. This is not an extra consumer. Per-event parity is not established by a
+trace.
+
+**Seed source (observed call, name not re-resolved).** The seed call at
+`0x41917c` is `CALL dword ptr [0x0045c088]`, executed only when frontend byte
+`[this+0x3024]` is zero (`0x41918b`). The earlier trace note identifies this
+import as `GetTickCount`, and D-17 is corrected to say so. This pass did not
+resolve the import name (`find_xrefs_to_name` returned `name_not_found`).
+
+**Standings sort (observed, re-verified).** In `FUN_004201b0`, the key array
+holds negated scores in the order given by the previous-rank table
+`[this+0x41018]` (`0x420735..0x420766`). Each rank position is rewritten at
+`0x420a88`. The exchange loop at `0x420a06..0x420a5a` swaps the key and its
+participant index only when `key[k] > key[j]` (`0x420a16` `JLE` skip), which
+confirms the strict-greater reading. The loop is an exchange sort, not a stable
+sort. With three participants of scores 1, 1, 2 in previous order A, B, C, the
+original yields C, B, A. The native `stable_sort` in `FunModeSession::standings`
+yields C, A, B. Two participants never swap equal keys, so the previous-position order is kept. The initial value of
+`[this+0x41018]` is not established, so the tie rule is Open (D-23).
+
+**Cancel while carrying (partly observed).** The earlier Keep possession run
+kept one point through Race results and Overall Rating (see the
+[pause and cancellation note](MCR-12-FUN-PAUSE-CANCEL.md)). Deathmatch shows zero.
+Native `NativeDrivePauseChoice::cancel_race`
+(`src/app/native_original_drive_loop.cpp:678`) only sets `race_cancelled`
+and stops. It changes neither the score nor the carrier. The original cancel
+handler and its carrier state after Cancel were not traced statically in this
+pass. Unverified.

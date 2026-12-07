@@ -243,6 +243,38 @@ finish was not reached on this route. Flag placement differs by run, and no
 RNG-trace comparison was made. This is not a comparison of the native vehicle
 trajectory.
 
+## Natural Keep pickup and periodic award on worlds 46 and 49 (2026-12-07)
+
+Question: does the wall-aware controller reach a natural Keep pickup on two
+further worlds of different size (46: 1,162 faces; 49: 236 faces), and does the
+first periodic award keep the 240-update interval seen on world 44?
+
+- Binary, DAT, ISO and shim as in the Score-limit CTF section of
+  [MCR-12-FUN-NATURAL-PICKUP.md](MCR-12-FUN-NATURAL-PICKUP.md): executable
+  `75df2508...`, shim `2954d8bd...`. The runner's isolated smoke passed before
+  each launch; the profile was restored by hash after both runs.
+- Controller: `fun_ctf_route_driver.py --mode keep --awards 2 --max-tick 4500`,
+  unchanged. Start events read `score_limit 10` (slider value 1 times ten), so
+  the limit was not reached. Placement check as in the CTF section (per-update
+  `fun_state.bin` rows, native index from the recorded state).
+
+| Run (runner id) | Start flag XYZ (RNG calls, count, face; index) | Pickup update (score, counter, health) | Periodic award (update, score, counter) | Interval |
+| --- | --- | --- | --- | ---: |
+| `mcr12-keep-w46-r1` `20261207T103516Z-2993834` | (-2.8125, 7.03125, 0) (85, 619, 2; 600), native match | 2686 (1, 239, 15) | 2926 (2, 240) | 240 |
+| `mcr12-keep-w49-r1` `20261207T103844Z-2997452` | (2.34375, -6.09375, 0) (65, 349, 189; 48), native match | 654 (1, 239, 57) | 894 (2, 240) | 240 |
+
+Observed: the pickup point and the carrier appear on the same update with the
+counter at 239, as on world 44. The first periodic award comes 240 updates after
+the pickup, and the counter is reset to 240 on that update. The RNG call counter
+does not change between pickup and award in either run. This matches the native
+counter rule cited in the world-44 section.
+
+Limits: the driver's Keep stop rule counts the pickup point as the first award,
+so `--awards 2` ended after one periodic award in each run. The second award
+(interval 241 in world 44) is therefore not observed here. The runs are
+one-carrier, neutral-after-pickup sessions. World 46 picked up the flag at health
+15. No native trajectory or RNG-trace comparison was made.
+
 ## Static REA evidence
 
 Static analysis of the same pinned executable, recorded in

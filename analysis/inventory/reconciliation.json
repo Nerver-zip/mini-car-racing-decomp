@@ -872,6 +872,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
@@ -975,6 +976,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FRONTEND-RACE-BOXES.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
@@ -2265,6 +2267,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
@@ -2279,6 +2282,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
@@ -2376,6 +2380,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
     ]
@@ -2397,6 +2402,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
     ]
@@ -2419,6 +2425,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
@@ -2697,6 +2704,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
     ]
    },
@@ -3929,6 +3937,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
     ]
    },

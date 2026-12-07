@@ -319,3 +319,84 @@ Limits: one run per world except world 51 (two runs); the car is not compared wi
 a native trajectory; the RNG-trace comparison (`FUN_RNG_TRACE`) was not run, so
 the replacement candidates were not checked against the native selection for
 these worlds.
+
+## Score-limit CTF captures on worlds 43 and 46-49; world 50 blocked (2026-12-07)
+
+Question: does the wall-aware controller reach a natural CTF pickup and capture
+with the Score limit on worlds 43 and 46-50, and does native candidate selection
+reproduce each recorded placement?
+
+- Binary and inputs: executable SHA-256 `75df2508...`, DAT `0ee5d9ef...`, ISO
+  `13eec494...`, QA shim DLL `2954d8bd...`. The isolated smoke passed before the
+  first launch (`20261207T101301Z-2964201`); the runner executes it before each
+  game and stops otherwise, and every run launched. After each run the repository
+  and mounted executable and DAT hashes matched, and the profile was restored by
+  hash (`PROFILE_RESTORED True` in all ten runs).
+- Route: the unchanged controller (`fun_ctf_route_driver.py`, `--captures 1
+  --max-tick 6900`) with the Minutes click `(199,225)` replaced by the Score radio
+  `(199,193)` and the slider click `(245,299)` in the Keep route's order. The
+  wrapper is local and not committed (`analysis/raw/qa-harness/mcr12-score-tools-20261207/ctf_score_wrapper.py`).
+  Every start event reads `score_limit 1` and `configured_time 0`: the CTF slider
+  default stores its value times one (the late-score note), so the first capture
+  ends the match.
+- Placement check (`verify_rows.py` in the same folder): derived from every
+  update of `fun_state.bin`, not the driver's 6-tick samples, which can lag an
+  event by up to six ticks. The driver tick is given in brackets. The native
+  selection uses `index = (((state >> 16) & 0x7fff) * count) / 32767`, with the
+  recorded word 21 as state, word 20 as the count, and the copy of
+  `fun_candidate_probe.cpp` in that folder that also prints Z (the repository
+  probe prints X and Y only).
+
+| Run (runner id) | World | Start flag XYZ (RNG calls, count, face; index) | Pickup update (health) | Capture update | Replacement XYZ (face; index; RNG calls) |
+| --- | ---: | --- | ---: | ---: | --- |
+| `w43-r1` `20261207T101330Z-2964838` | 43 | (-8.90625, -0.9375, 0) (205, 760, 793; 356) | 2388 (53) [2388] | 3890 [3894] | (-8.4375, -0.46875, 0) (984; 377; 217 to 218) |
+| `w46-r1` `20261207T101756Z-2973505` | 46 | (1.875, 6.09375, 0) (157, 619, 7; 580) | 1239 (49) [1242] | 1686 [1686] | (-1.40625, -5.15625, 0) (822; 73; 161 to 162) |
+| `w47-r1` `20261207T102056Z-2977650` | 47 | (-1.875, 0.46875, 0) (297, 847, 230; 432) | 1911 (60) [1914] | 3146 [3150] | (-1.40625, 3.28125, 0) (2; 577; 305 to 306) |
+| `w48-r1` `20261207T102421Z-2981681` | 48 | (1.40625, 0, 0) (177, 645, 165; 324) | 739 (60) [744] | 1272 [1272] | (-6.09375, -0.46875, 0) (112; 278; 177 to 178) |
+| `w49-r1` `20261207T102705Z-2985372` | 49 | (0.46875, -7.5, 0) (65, 349, 171; 11) | 1723 (57) [1728] | 2317 [2322] | (-2.34375, -0.9375, 0) (95; 151; 65 to 66) |
+| `w50-r1` `20261207T103015Z-2988953` | 50 | (0.46875, 6.5625, 0) (193, 567, 329; 546) | 1380 (50) [1380] | none | none |
+| `w50-r2` `20261207T104146Z-3000999` | 50 | (3.28125, 4.21875, 0) (273, 567, 7; 429) | 3781 (60) [3786] | none | none |
+| `w50-r3` `20261207T104631Z-3005762` | 50 | (3.28125, 5.15625, 0) (233, 567, 144; 481) | 1472 (56) [1476] | none | none |
+
+Observed (per-update rows):
+
+- Worlds 43, 46, 47, 48 and 49: pickup, then capture with the score going 0 to 1
+  and the carrier clearing on the same update, as in worlds 42, 44, 45 and 51.
+  Each capture advanced the RNG counter by exactly one, and the recorded state
+  equals one LCG step of the previous row (`state * 214013 + 2531011`).
+- Native check: every recorded placement reproduces. The five replacements and
+  the five world-43/46-49 starts (faces and XYZ within 1e-6) match the probe
+  output at the index above, and the candidate counts equal word 20. No
+  discrepancy was found.
+- Other draws: in some runs the counter rose by four (not by a placement) while
+  the flag did not move: w43 at ticks 1255 and 1872 before the pickup and at
+  2938 while carrying; w46 at 1393; w47 at 2075 and 2469; w50 at 837, 2403,
+  6568 (r1), 2027, 5281 (r2) and 1879 (r3). Worlds 48 and 49 had none. Their call
+  sites are not identified (inferred: other draws on the shared generator). A
+  native RNG-order comparison would have to include them.
+- Finish: w43, w47 and w49 show `finished 1` on the last recorded row, one step
+  after the capture; w46 and w48 stopped on the capture update, so no finish row
+  exists.
+  No native score-limit comparison was made.
+
+World 50 (blocked after three attempts):
+
+- Attempts differ in the flag placement and in the controller's `LOOKAHEAD`
+  constant: r1 0.5 (the repository value), r2 0.25, r3 1.0. The variants are set
+  in-process by `ctf_la_wrapper.py`; the controller source is unchanged. Each
+  attempt picked up the flag but none captured before the 6900-tick cap.
+- Observed: after pickup each run returned to the same stall zone. The car stopped
+  near (-1.4, 2.1), was recovered repeatedly (20, 32 and 15 recoveries, each at
+  less than 0.08 units displacement in 60 ticks), and later replanned from face 80
+  near (-1.4, 6.5).
+- Offline planner check (no Wine): from (-1.4, 2.1) the face path crosses face 2
+  at the edge y = 1.375 (no barrier flag, flat vertices), enters a stepped corridor
+  between x = -2.375 and -0.375, and reaches the capture midpoint (-1.375, 0.375).
+  The dump gives no reason for the stop at y = 2.1.
+- Inferred: a physical obstacle absent from the face dump, or a controller limit.
+  Unverified. The world-50 capture and replacement remain unobserved.
+
+Limits: one run per world except world 50 (three) and world 51 (two); the Score
+route and the replacement check are the only changes from the Minutes runs; no
+native trajectory comparison; no `FUN_RNG_TRACE` run, so the other draws are not
+attributed.

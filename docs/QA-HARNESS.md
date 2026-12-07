@@ -662,6 +662,7 @@ c++ -std=c++20 -O1 -Iinclude -o /tmp/course_graph_dump \
 mkdir -p analysis/raw/qa-harness/course-graph
 /tmp/course_graph_dump /mnt/asphalt/datfile.dat 44 > analysis/raw/qa-harness/course-graph/course44.txt
 /tmp/course_graph_dump /mnt/asphalt/datfile.dat 51 > analysis/raw/qa-harness/course-graph/course51.txt
+# Other worlds (42, 43, 45-50) use the same command with their resource number.
 # 3. Offline planner checks (no Wine).
 python3 -m unittest analysis/qa_harness/test_fun_course_route.py
 ```
@@ -675,6 +676,21 @@ The isolated smoke test must pass first (`run-mcr03-wine.sh --smoke-only`);
 the runner executes it before the game starts. The session writes `events.jsonl`
 (start, route, pickup, score, carrier_lost, recovery, done) and
 `route_summary.csv` (every 60 ticks) under `analysis/raw/qa-harness/<run-dir>/`.
+
+Score-limit CTF (MCR-12, 2026-12-07): the repository CTF route stores the Minutes
+limit. A Score-limit CTF run needs the Score radio `(199,193)` in place of the
+Minutes click `(199,225)`, with the slider click `(245,299)` after it, in the
+Keep route's order. The repository driver has no such option; the runs used an
+uncommitted wrapper that imports it unchanged. At the default slider the stored
+score limit is the slider value times one, so the first capture ends the match.
+Evidence: [NATURAL-PICKUP](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md),
+Score-limit section.
+
+Two cautions for placement checks. Read `fun_state.bin` on every update rather than
+the driver's 6-tick samples, which can lag an event by up to six ticks.
+`analysis/qa_harness/fun_candidate_probe.cpp` prints X and Y only, so an XYZ check
+needs a local copy that also prints Z. `--mode keep --awards N` counts the pickup
+point as the first award, so `--awards 2` stops after one periodic award.
 
 Planner facts (`fun_course_route.py`, observed in the dumps): worlds 44 and 51
 each have one layer, one connected face component, and no cross-layer
