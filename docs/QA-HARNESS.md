@@ -999,29 +999,78 @@ and the static table in `include/mcr/app/frontend_vehicle_tables.hpp`):
   restored afterwards). A separate profile pollution affected the upgrade runs
   (see the Purchased-upgrade section).
 
-Route change, not yet run in game: `fun_purchase_contact_run.py --model N`
-(`build_route` in `fun_duel_run.py`) steps P0's selector with `>` (528,368) N times
-before `Buy car`, with the same 3 s spacing the upgrade route uses. The unit tests
-check the schedule and the availability table. The next EMP pilot would be
-`--buy weapon:6 --model 4` (Van, 27000; money is 160000 under Fun options high).
-A fourth pilot on this path needs a new decision, because the three-pilot rule
-applies.
+Route change (run in game 2026-12-07, see the round-2 section below): `fun_purchase_contact_run.py --model N`
+(`build_route` in `fun_duel_run.py`) steps P0's selector with `>` (528,368) N times before
+`Buy car`, with the same 3 s spacing the upgrade route uses.
 
-Blockers:
+Round-1 blockers, status after round 2: the EMP-Missile purchase and its native comparison are
+resolved (`mcr13-emp-m4-a`). Mine contact on a second driver is still not captured (round 2 did
+not run a mine pilot).
 
-1. **Mine contact on a second driver is not captured.** The native contact test is
-   mesh-based, so the mine must be dropped on P1's lane. The one run that reached the
-   race (`mcr13-mine-buy-b`) dropped it 0.56 units off P1's lane, and P0 cannot shift
-   that far laterally with the short steer used. The mine path is exhausted (three game
-   pilots).
-2. **EMP-Missile purchase is not captured, and the EMP path has no pilots left.**
-   Pilot 3 (`mcr13-emp-buy-c`) explains the failure: P0's default Micro cannot mount
-   weapon 6, so the garage refused the purchase. The `--model 4|5|6` route option is
-   the proposed fix, implemented with unit tests but not run in game. Running it is a
-   fourth pilot on this path and needs an explicit decision.
-3. **Native comparison** for the purchased EMP and mine contacts therefore cannot be
-   done; no native fix was made on these paths. The prepared two-car EMP hit above
-   (`mcr13-standoff-emp-d`) is still the only EMP-Missile opponent evidence, and it has
-   no native replay.
-4. **Swarmer, Disruptor and Homing (part C) were not run.** They depend on the same
-   purchase route; the model table above gives the car for each.
+### Garage-purchase pilots, round 2 (MCR-13, 2026-12-07)
+
+Setup, all runs: `fun_purchase_contact_run.py --buy weapon:N --model M --pose-um
+5482646,-2439214,0,3141593,-1000000,0 --pose-tick 499 --p0-key 500:506:0x40 --end-tick 900`.
+P0 buys through the garage and is placed at the prepared standoff pose of `mcr13-standoff-emp-d`
+(facing P1); P1 is parked at its grid pose. The prepared pose is an initial condition only. The
+clean prefix profile (`4cf7647c...`) was checked before each run and restored by hash after.
+The per-path limit was reset, so each path had up to three new pilots.
+
+| Run | Weapon (ID), model | Outcome |
+| --- | --- | --- |
+| `mcr13-emp-m4-a` | EMP-Missile (6), Van (4) | Captured. Race entered, runner exit 0, 175 s. P1 60 to 50 at tick 529 (damage 10); EMP flag at 529, counter 360, cleared after 889 (mask 0 at 890). P0 ammunition 1 to 0 at tick 504. |
+| `mcr13-swarmer-m4-a` | Swarmer (5), Van | No race. Runner timeout at 636 s (Wine 124) with all 20 clicks on stable windows; the shim logged no race entry. Cause not identified. No captures. |
+| `mcr13-swarmer-m4-b` | Swarmer (5), Van; `--d27-probe`; captures at 104, 115, 140, 170, 210 s | Captured. P1 60 to 20 at tick 535 (two hits), 20 to -60 at tick 536 (four hits). The shim session finished cleanly; Wine then exited 1, so the manifest reads `runner_failed` (the same teardown condition as `mcr13-emp-buy-c`). |
+| `mcr13-disruptor-m3-a` | Disruptor (8), Pickup (3) | Captured. Two projectiles hit P1 at tick 529 (60 to 20); no further change to tick 909. |
+| `mcr13-homing-m4-a` | Homing (1), Van | Captured. One hit on P1 at tick 536 (60 to 20). |
+
+Native comparison. `analysis/qa_harness/fun_pair_replay.cpp` runs `CombatScenario` with two real
+DAT models: P0 starts at the pilot's pose at tick 0 (exact double words from `fun_duel_pose.bin`),
+the front key acts at the 6-tick poll tick 504, and P1 is parked at its tick-0 pose. The upgrade
+levels are 0/0/0, which the purchase profile has (`CombatScenario`'s default of 2/2/0 changes the
+post-hit velocity by up to 0.029). Build and run (from the repository root):
+
+```sh
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr13/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp \
+    build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+python3 -I analysis/qa_harness/fun_pair_compare.py analysis/raw/qa-harness/RUN \
+    --native-bin /tmp/mcr13/fun_pair_replay --model0 4 --weapon 6 --rounds 1 --model1 0 \
+    --fire-tick 504 --hold-until 506 --end-tick 900
+```
+
+It writes `pair_compare.json` and `native_pair_replay.csv` into the run directory. Results:
+
+- EMP-Missile: P1 health, EMP mask, six EMP counters and velocity identical on 403 ticks
+  (vx within 1.3e-16; x identical); P0 ammunition identical; missile slot 0 within 4.9e-9.
+- Disruptor: P1 health, velocity and position identical; the persisting shots within 4.9e-9.
+- Homing (parked P1): P1 health, velocity and position identical; the homing slot within 4.7e-9.
+- Swarmer: ammunition identical; six slots within 2.4e-7 through tick 534. From tick 535 the
+  original registers two hits and four more at 536, and the native registers six at 535 (D-29).
+- P0 y differs before tick 499 by design: the native car starts at the prepared pose.
+- P1 is model 0 (Micro): health 60 is armor 3 times 20. Model 1 (Kleinwagen, same armor) moves
+  the EMP hit to tick 528, so model 0 is the one that matches.
+
+Regression: `tests/fun_emp_missile_pair_asset_test.cpp` (ctest `fun-emp-missile-pair-local-asset`)
+checks the EMP-Missile rows above (health, EMP flag and counter, ammunition, slot x, velocity).
+It skips with status 77 when the canonical DAT is absent.
+
+D-27 probe (`FUN_D27_PROBE=1`, shim `fun_d27_edge.bin`; purchase runner `--d27-probe`). Each
+Swarmer slot reads stored ground `+0x314 = 0` and `+0x318 = 0` at its first edge pass (tick 504),
+and `+0x314` stays 0 through tick 536. The 20 prepared runs and the purchase runs all have car
+ground 0, so the native seed (`car.ground_z`) and the stored value coincide in every observed
+run. The question stays open; a conclusive probe needs a pose with nonzero car ground and a
+wall within 0.05 of the first advance, or a reused slot. No native change was made.
+
+Not run in round 2:
+
+- **Homing against a moving P1** (`FUN_P1_INPUT_SCRIPT`): needs the native replay to drive P1
+  from its recorded keys. Not attempted.
+- **Mine contact on P1**: not attempted. The mine drop must land inside P1's ellipse, which needs
+  a P0 pose behind P1 facing away. No pilot was run on the mine path in round 2.
+- **Swarmer volley timing (D-29)**: the cause needs a per-shot probe in the hit routine for ticks
+  535 and 536.
+
+Tools added in round 2: `fun_pair_replay.cpp` (native two-car replay, probe-only environment
+variables documented in its header), `fun_pair_compare.py` (runs the replay and compares the
+original `fun_duel_emp.bin`, `fun_duel_pose.bin`, `fun_proj_state.bin` and `fun_refill.bin`),
+and the `--d27-probe` option of `fun_purchase_contact_run.py`.

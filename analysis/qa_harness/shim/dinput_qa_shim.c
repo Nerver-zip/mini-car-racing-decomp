@@ -490,6 +490,11 @@ static uint32_t g_fun_proj_state_from = 0U;
 static uint32_t g_fun_proj_state_rows = 0U;
 static uint32_t g_fun_proj_edge_rows = 0U;
 static uint32_t g_fun_proj_ground_rows = 0U;
+/* MCR-13 D-27 probe (read-only, FUN_D27_PROBE=1 with FUN_TRACE and the state window):
+ * the stored ground +0x314 and the neighbouring spawn-written words of every slot as
+ * the edge gate (0x4118a2) reads them, before the original call. */
+static uint32_t g_fun_d27_probe = 0U;
+static uint32_t g_fun_d27_rows = 0U;
 static uint32_t g_fun_homing_target_probe = 0U;
 /* MCR-13 D2 probe: records the face-table float base+0x300+48*face at the
  * containing-face height call (0x41225f -> FUN_00412430) inside FUN_00412190. */
@@ -905,6 +910,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_proj_state_end = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PROJ_STATE_FROM")) {
         g_fun_proj_state_from = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_D27_PROBE")) {
+        g_fun_d27_probe = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_HOMING")) {
         g_fun_prepare_homing = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_HOMING_TARGET_XY")) {
@@ -1623,6 +1630,30 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
         if (g_fun_trace && ((tick >= 559U && tick <= 561U) ||
             (g_fun_cluster_edge_trace && tick >= 612U && tick <= 720U))) {
             for (uint32_t i = 0; i < 6U; ++i) pre_motion[i] = rd_u32(rec, i * 4U);
+        }
+    }
+    /* MCR-13 D-27 probe: the slot's stored ground (+0x314 = rec+0x1c), the
+     * spawn-written +0x318 word (rec+0x20) and the slot position, read at the
+     * call site before FUN_00412ad0 runs. Rows (36 bytes, u32): tick, slot,
+     * count, ground bits, +0x318, lifetime before, x, y, z bits. The shim changes
+     * no state. */
+    if (g_fun_d27_probe && g_fun_trace && index >= 0 && index < 500 &&
+        tick >= (g_fun_proj_state_from ? g_fun_proj_state_from
+                                       : (g_fun_pose_tick ? g_fun_pose_tick : 499U)) &&
+        tick <= g_fun_proj_state_end && g_fun_d27_rows < 8000U) {
+        const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
+        const uint32_t row[9] = {tick, (uint32_t)index, (uint32_t)count,
+                                 rd_u32(rec, 0x1cU), rd_u32(rec, 0x20U),
+                                 (uint32_t)life_before, rd_u32(rec, 0U),
+                                 rd_u32(rec, 4U), rd_u32(rec, 8U)};
+        static HANDLE d27_file = INVALID_HANDLE_VALUE;
+        if (d27_file == INVALID_HANDLE_VALUE)
+            d27_file = CreateFileA(QA_IO_DIR "\\fun_d27_edge.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (d27_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(d27_file, row, sizeof(row), &written, 0);
+            ++g_fun_d27_rows;
         }
     }
     /* Capture the existing candidate records, not a claim about which edge

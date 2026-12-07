@@ -142,6 +142,9 @@ def main() -> int:
     ap.add_argument("--pose-tick", type=int, default=499, help="race tick of the pose preparation")
     ap.add_argument("--capture-at", type=int, action="append", default=[], metavar="SECONDS",
                     help="runner root-window screenshot at this second (menu diagnosis)")
+    ap.add_argument("--d27-probe", action="store_true",
+                    help="shim FUN_D27_PROBE=1: log the stored ground (+0x314) of each projectile "
+                         "slot at the edge gate (fun_d27_edge.bin); read-only")
     ap.add_argument("--iso", default="/mnt/asphalt")
     args = ap.parse_args()
 
@@ -177,6 +180,8 @@ def main() -> int:
         "FUN_TRACE=1", "FUN_DUEL_POSE_TRACE=1", "FUN_COLLISION_TRACE=1", "FUN_DUEL_EMP_TRACE=1",
         "FUN_PROJ_STATE_FROM=480", f"FUN_PROJ_STATE_TRACE={args.end_tick}",
     ]
+    if args.d27_probe:
+        lines += ["FUN_D27_PROBE=1"]
     lines += [f"KEY={s}:{e}:{m:#04x}" for s, e, m in p0_spans]
     pose_values: list[int] | None = None
     if args.pose_um:
@@ -229,6 +234,7 @@ def main() -> int:
             "tick": args.pose_tick, "p0_pose_um_x_y_z_yaw_fx_fy": pose_values,
             "weapon_round": "none (the garage purchase is the only weapon source)"},
         "capture_at_seconds": args.capture_at,
+        "d27_probe": args.d27_probe,
         "route": [list(step) for step in route],
         "p0_keys": [list(s) for s in p0_spans],
         "p1_mode": "scripted" if p1_spans else "parked",
@@ -264,7 +270,7 @@ def main() -> int:
         manifest["race_entered"] = "hook_init_step race entered" in text
         manifest["outputs"] = {}
         for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_collision_calls.bin",
-                     "fun_proj_state.bin", "telemetry.bin"):
+                     "fun_proj_state.bin", "fun_d27_edge.bin", "telemetry.bin"):
             path = qa_io / name
             if path.is_file():
                 manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}

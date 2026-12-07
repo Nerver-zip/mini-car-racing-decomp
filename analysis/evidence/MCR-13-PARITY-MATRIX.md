@@ -83,14 +83,14 @@ Native: `include/mcr/simulation/fun_front_projectile_world.hpp`,
 | ID | Weapon | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Standard MG | `FUN_00411390`, `FUN_00411b40`, `FUN_004117c0` (inventory: table row, 24-tick cadence) | 24-tick cadence; 6 damage per hit (hosted and CombatScenario tests); 10 rounds per level | `combat-scenario`, `fun-participant-combat`, `fun-session-lifecycle` | static (cadence) | verified (bounded: cadence only) | Flight, impact and multi-target behavior not checked against the Original. |
-| 1 | Homing | Nearest forward target, ID hard-coded in the routine (static) | Homes on the nearest forward participant; scan covers IDs 1-7 only (inventory blocker 3) | `fun-mode-session`, `fun-projectile-owner` | static + one injected 3-target run | partial | Target selection is inferred from static reading. No natural multi-vehicle capture. Scan range must be widened for 8+ participants. |
+| 1 | Homing | Nearest forward target, ID hard-coded in the routine (static) | Homes on the nearest forward participant; scan covers IDs 1-7 only (inventory blocker 3) | `fun-mode-session`, `fun-projectile-owner` | static + one injected 3-target run Round 2: garage-bought Homing (`mcr13-homing-m4-a`, Van P0, parked P1) hits P1 once at tick 536 (60 to 20); native two-car replay matches P1 and the homing trajectory (slots within 4.7e-9). | partial | Target selection is inferred from static reading. No natural multi-vehicle capture. Scan range must be widened for 8+ participants. Moving-target homing (P1 scripted) not run. |
 | 2 | Plasma | Reflection and no-ground-follow, ID hard-coded (static) | Reflects; does not follow ground | `fun-mode-session` (definition); terrain runs in `MCR-13-TERRAIN-SLOPE-MATRIX.md` | static + prepared experiment | partial | Slope and wall behavior is guessed (GOAL section 6 open). Terrain discrepancy D1 (edge-gate height operand) is still open. No vehicle-hit capture. |
 | 3 | Missile | Acceleration 10, cap 7.5 (`FUN-MISSILE-ACCELERATION`) | Accelerating projectile; 40 damage; protection blocks it | `combat-scenario` (non-owner kill; protected non-owner shot), `fun-participant-combat` (hosted protected Missile) | direct observation (natural 2-player kill) + prepared | verified (bounded) | Slope behavior not checked. The protected-shot cases are native checks against the recorded damage rules. |
 | 4 | Laser | Two shots, spread 0.06, world-41 edge removal (`FUN-LASER`) | Two-shot spread; removed at course edge | `fun-mode-session`, `combat-cues` (fire 398, hit 399) | direct observation (natural 2-player kill) + prepared | verified (bounded) | Laser impact on slopes not checked. |
-| 5 | Swarmer | Six-shot fan (static; two sample ticks) | Six-shot fan (`fun-mode-session` checks the definition's projectile count) | `fun-mode-session` | prepared experiment (2 ticks) | partial | No fire cue (D-25). Slope and multi-vehicle behavior not checked. |
-| 6 | EMP-Missile | Damage 10 and EMP 360 (`fun_emp_effect_index`, static) | Damage 10; EMP effect applied to an unprotected car; protection absorbs the EMP effect (health still drops by 10) | `fun-participant-combat` (EMP unprotected and protected, hosted), `fun-projectile-owner` | prepared experiment (self-hit; two-car prepared hit `mcr13-standoff-emp-d`, observed) + native-only (hosted) | partial | One prepared self-hit only. Natural EMP contact cue not established (D-25). The hosted EMP test is native-only. The two-car prepared hit (P1 60 to 50, EMP 360 at tick 531) has no native replay. A garage-bought EMP-Missile hit is not captured: three pilots (`mcr13-emp-buy-a/b/c`) on this path; `-c` showed the purchase refused on model 0, which cannot mount weapon 6. A model 4, 5 or 6 route (`--model`) is implemented but not run in game. |
+| 5 | Swarmer | Six-shot fan (static; two sample ticks) | Six-shot fan (`fun-mode-session` checks the definition's projectile count) | `fun-mode-session` | prepared experiment (2 ticks); garage-bought Swarmer volley on a parked Van opponent (`mcr13-swarmer-m4-b`, observed; native two-car replay matches slots through tick 534) | partial | Original: two hits at tick 535 and four at tick 536; native registers all six at 535 (D-29). No fire cue (D-25). Slope and moving-target behavior not checked. |
+| 6 | EMP-Missile | Damage 10 and EMP 360 (`fun_emp_effect_index`, static) | Damage 10; EMP effect applied to an unprotected car; protection absorbs the EMP effect (health still drops by 10) | `fun-participant-combat` (EMP unprotected and protected, hosted), `fun-projectile-owner` `fun-emp-missile-pair-local-asset` (new, round 2) | prepared experiment (self-hit); two-car prepared hit (`mcr13-standoff-emp-d`); garage-bought two-car hit on a parked Micro from a Van (`mcr13-emp-m4-a`, observed; native two-car replay `fun_pair_replay` matches P1 health, EMP mask and counters, velocity on 403 ticks, missile slots within 4.9e-9; regression `fun-emp-missile-pair-local-asset`) | verified (bounded, parked opponent) | Natural moving-target EMP contact not captured. Protected two-car EMP not captured. Native default upgrade levels are 2/2/0; the purchase profile has none (levels 0/0/0 used). EMP cue (D-25). |
 | 7 | Quantumtorpedo | Acceleration 5, reflects, follows ground (static + one launch) | Ground-following reflecting shot | `fun-projectile-original-trace-local-asset` (D5 float drift resolved) | prepared experiment (one launch + one self-hit) | partial | Trajectory on slopes never checked against the Original. Plasma-vs-Quantumtorpedo slope behavior is open in GOAL section 6. |
-| 8 | Disruptor | Persists; per-shot hit mask (`FUN-DISRUPTOR-PERSISTENCE`) | Persists after a hit; one projectile carries hit bits for aligned targets | `combat-scenario` (aligned targets: Disruptor hits both; one persisting projectile carries both hit bits) | prepared experiment | partial | No natural multi-vehicle hit. Penetration of a second vehicle is native-only. |
+| 8 | Disruptor | Persists; per-shot hit mask (`FUN-DISRUPTOR-PERSISTENCE`) | Persists after a hit; one projectile carries hit bits for aligned targets | `combat-scenario` (aligned targets: Disruptor hits both; one persisting projectile carries both hit bits) | prepared experiment; garage-bought two-car hit on a parked Micro opponent from a Pickup (`mcr13-disruptor-m3-a`, observed; native two-car replay matches P1 health, velocity, position, and the persisting shots within 4.9e-9) | verified (bounded, parked opponent) | No natural multi-vehicle hit. Penetration of a moving second vehicle not captured. |
 | 9 | Cluster fragment | Eight shots, reflects (prepared owner hit, three reflections) | Eight fragments on clustermine expiry; reflect; attributed to the deployer | `fun-rear-contact` (natural expiry reports the deployer; hit-consumed cluster makes none), `fun-projectile-owner` | prepared experiment | partial | Fragment ground offset closed (D3). Natural fragment spawn not captured. Pool eviction at a full pool is open. No hosted-cluster test exists. |
 
 ## 2. Rear items (`FunRearMineWorld`, IDs 0-4)
@@ -300,3 +300,49 @@ treat hosted fixtures as parity.
 - Capacity/ammo formulas are static-verified (`MCR-13-EQUIPMENT-CAPACITY.md`): front `level x capacity` (10 for MG, 1 otherwise), rear `level x 1`, extras raw level, one Active-armor charge; the earlier 'extrapolated' wording is obsolete. Armor Up latch `+0xa14` consumer is presentation-only (modelled in `fun_low_health_latch.hpp`, not wired into the drive loop). Rear-pool eviction is recovered in `fun_rear_pool.hpp` but not integrated into `FunRearMineWorld`.
 - Late fixture finding: in the earlier two-car captures P1 was not stationary (shared shim keyboard state); see the correction in `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`. Mine/oil/glue/EMP-mine, Disruptor, Swarmer and moving Homing opponent contacts remain uncaptured. EMP-Missile: pilots A-C gave no hit (A did not reach the race; B and C put P0 off the drivable surface); see the last bullet. Geometry blocker documented in `docs/QA-HARNESS.md`.
 - **EMP-Missile hit on a parked opponent (observed, prepared initial condition; `mcr13-standoff-emp-d`).** `fun_standoff_run.py --weapon 6` places P0 on its grid cell facing P1 (0.63 units away) and holds the front key at ticks 500..506; P1 is parked. P1 health falls 60 to 50 at tick 531, with damage source 0. The EMP flag (`fun_duel_emp.bin` +0xa1c) reads 1 and the EMP counter (+0xa20) starts at 360 at tick 531 and falls by one per tick (51 at tick 840). The projectile reached P1 after moving 0.6 units west. **Not compared with native:** the harness has no two-car EMP replay. The close range makes this a contact test, not a standoff. Damage 10 and EMP 360 are the static values of `fun_emp_effect_index`; this run observes them. The counter reaches 0 at tick 891 and the flag clears at tick 892, observed in the same run.
+
+### Round 2 garage-bought pilots and two-car native replay (2026-12-07)
+
+Setup: `fun_purchase_contact_run.py --buy weapon:N --model M` with the prepared standoff
+pose of `mcr13-standoff-emp-d` (P0 at 5.482646, -2.439214 facing -X; P1 parked at its grid
+pose, 4.852646, -2.439214) and the front-1 key held 500..506. The shim samples the key on the
+6-tick poll, so the shot is created at tick 504 in every run. Each run starts from the clean
+prefix profile (`4cf7647c...`, checked before and restored by hash after).
+
+- **Observed, EMP-Missile (`mcr13-emp-m4-a`, Van P0).** P1 (Micro) 60 to 50 at tick 529, damage
+  10, source 0. EMP flag set at 529 with counter 360, cleared after tick 889. P0 ammunition 1 to 0
+  at 504. The garage purchase is the only weapon source (no round is prepared).
+- **Observed, Disruptor (`mcr13-disruptor-m3-a`, Pickup P0).** Two projectiles hit P1 together at
+  tick 529 (60 to 20); no further change to tick 909.
+- **Observed, Swarmer (`mcr13-swarmer-m4-b`, Van P0, D-27 probe on).** P1 60 to 20 at tick 535
+  (two hits), 20 to -60 at tick 536 (four hits). Recorded as D-29.
+- **Failed route, not a game result.** `mcr13-swarmer-m4-a`: the runner timed out at 636 s with
+  all 20 clicks delivered to stable windows and no race entry (no captures). The shim session of
+  `mcr13-swarmer-m4-b` finished cleanly, and Wine then exited 1 (manifest `runner_failed`).
+- **Native comparison.** `analysis/qa_harness/fun_pair_replay.cpp` runs `CombatScenario` with two
+  real DAT models: P0 starts at the pose at tick 0 (exact double bits from the pilot's pose
+  trace), fire at the poll tick 504, P1 parked at its tick-0 pose. P1's yaw is inferred from its
+  forward vector (+Y). The upgrade levels are 0/0/0: the purchase profile has no upgrades, and the
+  `CombatScenario` default of 2/2/0 changes the post-hit velocity by up to 0.029. `fun_pair_compare.py`
+  runs the replay and compares the trace. Results:
+  - EMP-Missile: P1 health, EMP mask, six counters and velocity identical on 403 ticks (vx within
+    1.3e-16; x identical); P0 ammunition identical; missile slot 0 within 4.9e-9.
+  - Disruptor: P1 health, velocity and position identical; persisting shots within 4.9e-9.
+  - Swarmer: ammunition identical; six slots within 2.4e-7 through tick 534; from 535 the native
+    registers six hits where the original registers two (D-29).
+- **Observed, Homing (`mcr13-homing-m4-a`, Van P0, parked P1).** One hit on P1 at tick 536
+  (60 to 20, one 40-damage hit). Native two-car replay: P1 health, velocity and position identical;
+  P0 ammunition identical; the homing slot matches within 4.7e-9 (steering toward P1).
+- **P1 model identity.** Model 0 (Micro) is inferred from health 60 (armor 3 times 20). Model 1
+  (Kleinwagen, the same armor) moves the EMP hit to tick 528, so model 0 is the one that matches.
+- **Native contact ellipse.** The Van's launch snapshot (`fun_launch_car.bin`) is not P1's ellipse;
+  P1 (model 0) has radius 0.0452568, aspect 0.5072848 and wheel 0.0166375 in `CombatScenario`.
+- **D-27 (first-pass stored ground).** The Swarmer probe (`FUN_D27_PROBE`, `fun_d27_edge.bin`) reads
+  `+0x314 = 0` and `+0x318 = 0` for all six fresh slots at their first edge pass (tick 504), and
+  `+0x314` stays 0 through tick 536. The 20 prepared runs and the purchase runs all have car
+  ground 0, so the seed (`car.ground_z`) and the stored value coincide everywhere observed. Still
+  open; it needs a nonzero car ground or a reused slot.
+
+Regression: `tests/fun_emp_missile_pair_asset_test.cpp` (ctest `fun-emp-missile-pair-local-asset`)
+checks the EMP-Missile rows above (health, EMP flag and counter, ammunition, slot x, velocity).
+Native-only; skips with status 77 when the DAT is absent.

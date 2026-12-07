@@ -103,6 +103,21 @@ spawn sets `ground_height = car.ground_z` (`fun_front_projectile_world.hpp`, the
 query. They can disagree only when the first advance crosses a boundary edge within 0.05
 of the stored ground. This is a static finding; the stale value is not observed.
 
+Runtime probe (2026-12-07, `FUN_D27_PROBE=1`, the shim reads the slot record at the call
+site `0x4118a2`; rows in `fun_d27_edge.bin`). In `mcr13-swarmer-m4-b`, six fresh Swarmer slots
+(tick 504) read `+0x314 = 0` and `+0x318 = 0` on their first edge pass, and `+0x314` stays 0
+through tick 536. Every prepared run and purchase run on file has car ground `0`
+(`fun_proj_state.bin` `ground_z`), so the native seed (`car.ground_z`) and the stored value
+agree in every observed run. The static question is therefore not separated yet. Two
+conditions would separate them: a pose with nonzero car ground and a wall within 0.05 of
+the first advance, or a slot reused after an earlier occupant (carry-over). No native change
+was made. D-27 stays open.
+
+The same probe shows that the Swarmer rows (non-follower, `follows_ground` false) keep
+`+0x314 = 0` for their whole life on this flat grid. The static reading of when the ground
+routine stores `+0x314` (only for follower rows, or for every row with a ground layer) is
+unresolved for the same reason: a flat grid cannot distinguish a stored 0 from no store.
+
 ## 2. Native wall-hit matrix (`tests/fun_terrain_edge_asset_test.cpp`)
 
 The test loads worlds 40-43 from the canonical DAT (skips with status 77 when it is
@@ -166,7 +181,7 @@ These are **native-test** results. The Original was not run on these geometries.
 
 | ID | Where | Static reading | Native | Status |
 | --- | --- | --- | --- | --- |
-| D-27 | First object pass of a new shot, edge gate | Reads a stale `+0x314` (no write at spawn, section 1.1) | Uses `car.ground_z` at spawn | **Open.** Only matters when the first advance crosses a boundary within 0.05 of the stored ground. Not observed. |
+| D-27 | First object pass of a new shot, edge gate | Reads a stale `+0x314` (no write at spawn, section 1.1); probe: 0 on six fresh slots, flat ground in every run | Uses `car.ground_z` at spawn (0 in every run so far) | **Open.** Only matters when the car ground is nonzero or a slot is reused. Not separated by the runs on file. |
 | D-28 | Edge gate and finder arithmetic | Gate subtraction in extended; edge fraction `t` in extended times a float `inv`; reverse fraction stored as float; expiry position `cur - rev*step*dir` | Float subtraction and division for `edge_fraction`, `reverse_fraction`, and the hit position (`current.z + rev*(prev.z - cur.z)`) | **Open, ulp-level.** Could change which edge a vertex-exact shot selects, or the last bit of the expiry position. Not probed. |
 
 No other native-versus-static outcome difference was found in the matrix above. The

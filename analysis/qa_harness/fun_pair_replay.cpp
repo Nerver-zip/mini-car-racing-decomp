@@ -1,0 +1,265 @@
+// MCR-13 native replay of a two-car front-weapon run (QA aid; not in ctest).
+//
+// Counterpart of the purchase and prepared-standoff pilots (fun_purchase_contact_run.py,
+// fun_standoff_run.py). Builds the world-N course from the read-only canonical DAT and
+// runs CombatScenario with two real vehicle models:
+//   participant 0: MODEL0, one front weapon WEAPON in slot 0 with ROUNDS rounds,
+//                  placed at P0_POSE at tick 0 (the original shim places it at POSE_TICK),
+//                  front key held FIRE_TICK..HOLD_UNTIL (script index = tick);
+//   participant 1: MODEL1, parked at P1_POSE with a neutral script and no equipment.
+// Pose values are signed micro-units or exact double bit patterns (0x...), as in
+// fun_proj_native_replay.cpp. Vehicle upgrade levels are the production defaults
+// (engine 2, tire 2, armor 0), as in production_participant.
+//
+// Output (stdout, CSV). One row per participant per tick, then one row per live shot:
+//   kind=p,tick,id,active,health,protection,emp_mask,emp0..emp5,x,y,vx,vy,ammo
+//   kind=s,tick,id,slot,x,y,z,dx,dy,dz,speed,ground,weapon,layer,lifetime,hit_mask
+// Build (dev libraries; no game assets needed to build):
+//   c++ -std=c++20 -O1 -Iinclude -o /tmp/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp
+//       build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+// Usage (one line): DAT WORLD MODEL0 WEAPON ROUNDS P0_POSE(6) MODEL1 P1_POSE(6)
+//       FIRE_TICK HOLD_UNTIL END_TICK HALF_EXTENT_BITS
+//   P_POSE = X Y Z YAW FX FY ; HALF_EXTENT_BITS = float bits of the model half extent.
+//
+// Probe-only environment (unset means none; the compare script sets FUN_PAIR_LEVELS):
+//   FUN_PAIR_LEVELS=engine,tire,armor   upgrade levels of both cars (default 2,2,0 from
+//       production_participant; the purchase profiles use 0,0,0).
+//   FUN_PAIR_P1_VEL=vx,vy, FUN_PAIR_P1_GRIP=0|1, FUN_PAIR_P1_EMP=mask   P1 start state
+//       (used to probe the post-impact decay without a projectile).
+//   FUN_PAIR_PRINT_PARAMS=1   print P1's contact ellipse and start state, then the run.
+//
+// Limits: P1 is a parked participant with the same physics as the original car on a
+// neutral script; it is not a replay of the original P1 input. Prepared poses are
+// applied at tick 0, so the native car is at rest from the start.
+
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/formats/datfile_index.hpp"
+#include "mcr/simulation/combat_scenario.hpp"
+
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <stdexcept>
+#include <variant>
+#include <vector>
+
+using namespace mcr::simulation;
+
+namespace {
+
+double micro(const char* text) {
+    if (text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
+        const auto bits = static_cast<std::uint64_t>(std::strtoull(text, nullptr, 16));
+        double value = 0.0;
+        std::memcpy(&value, &bits, sizeof(value));
+        return value;
+    }
+    return static_cast<double>(std::strtoll(text, nullptr, 10)) / 1000000.0;
+}
+
+float float_from_bits(std::uint32_t bits) {
+    float value = 0.0F;
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+struct Pose {
+    double x, y, z, yaw, fx, fy;
+};
+
+// Reads one model payload from the DAT and returns the decoded view. The bytes
+// must outlive the view, so the caller keeps `storage` alive.
+std::optional<mcr::formats::AsphaltDuellMeshPayloadView> load_model(
+    std::ifstream& file, const mcr::formats::DatfileIndex& index, std::size_t model_index,
+    std::vector<std::byte>& storage) {
+    const auto resource = mcr::formats::asphalt_duell_vehicle_model_resource_id(model_index, 8);
+    if (!resource) return std::nullopt;
+    const auto extent = index.entry(*resource);
+    if (!extent || extent->length > mcr::formats::asphalt_duell_mesh_max_payload_size) return std::nullopt;
+    storage.assign(extent->length, std::byte{});
+    file.clear();
+    file.seekg(extent->offset);
+    if (!file.read(reinterpret_cast<char*>(storage.data()), storage.size())) return std::nullopt;
+    const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(storage);
+    const auto* view = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&decoded);
+    if (!view) return std::nullopt;
+    return *view;
+}
+
+CombatParticipantSpec make_participant(std::uint8_t id, std::size_t model_index,
+                                       const mcr::formats::AsphaltDuellMeshPayloadView& view,
+                                       const Pose& pose) {
+    auto spec = production_participant(id, model_index, view);
+    spec.initial.pos_x = pose.x;
+    spec.initial.pos_y = pose.y;
+    spec.initial.pos_z = pose.z;
+    spec.initial.ground_z = pose.z;
+    spec.initial.yaw = pose.yaw;
+    spec.initial.forward_x = pose.fx;
+    spec.initial.forward_y = pose.fy;
+    spec.initial.car_active = true;
+    return spec;
+}
+
+Pose read_pose(char** argv, int first) {
+    return Pose{micro(argv[first]), micro(argv[first + 1]), micro(argv[first + 2]),
+                micro(argv[first + 3]), micro(argv[first + 4]), micro(argv[first + 5])};
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 23) {
+        std::cerr << "usage: fun_pair_replay DAT WORLD MODEL0 WEAPON ROUNDS X Y Z YAW FX FY "
+                     "MODEL1 X Y Z YAW FX FY FIRE_TICK HOLD_UNTIL END_TICK HALF_EXTENT_BITS\n";
+        return 2;
+    }
+    const char* dat_path = argv[1];
+    const auto resource = static_cast<std::size_t>(std::strtoul(argv[2], nullptr, 10));
+    const auto model0 = static_cast<std::size_t>(std::strtoul(argv[3], nullptr, 10));
+    const auto weapon = static_cast<std::int32_t>(std::strtol(argv[4], nullptr, 10));
+    const auto rounds = static_cast<std::uint32_t>(std::strtoul(argv[5], nullptr, 10));
+    const Pose pose0 = read_pose(argv, 6);
+    const auto model1 = static_cast<std::size_t>(std::strtoul(argv[12], nullptr, 10));
+    const Pose pose1 = read_pose(argv, 13);
+    const auto fire_tick = static_cast<std::uint64_t>(std::strtoull(argv[19], nullptr, 10));
+    const auto hold_until = static_cast<std::uint64_t>(std::strtoull(argv[20], nullptr, 10));
+    const auto end_tick = static_cast<std::uint64_t>(std::strtoull(argv[21], nullptr, 10));
+    const float half_extent = float_from_bits(
+        static_cast<std::uint32_t>(std::strtoul(argv[22], nullptr, 10)));
+
+    std::ifstream file(dat_path, std::ios::binary);
+    std::array<std::byte, mcr::formats::datfile_index_size> raw{};
+    if (!file.read(reinterpret_cast<char*>(raw.data()), raw.size())) {
+        std::cerr << "FAIL: DAT index read\n";
+        return 1;
+    }
+    const auto parsed = mcr::formats::parse_datfile_index(raw, 475009693U);
+    const auto* index = std::get_if<mcr::formats::DatfileIndex>(&parsed);
+    if (!index) {
+        std::cerr << "FAIL: DAT index parse\n";
+        return 1;
+    }
+    const auto extent = index->entry(resource);
+    if (!extent || extent->length > mcr::formats::asphalt_duell_course_max_payload_size) {
+        std::cerr << "FAIL: course extent " << resource << '\n';
+        return 1;
+    }
+    std::vector<std::byte> course_bytes(extent->length);
+    file.clear();
+    file.seekg(extent->offset);
+    if (!file.read(reinterpret_cast<char*>(course_bytes.data()), course_bytes.size())) {
+        std::cerr << "FAIL: course read " << resource << '\n';
+        return 1;
+    }
+    const auto decoded = mcr::formats::decode_asphalt_duell_course_payload(course_bytes);
+    const auto* course = std::get_if<mcr::formats::AsphaltDuellCoursePayloadView>(&decoded);
+    if (!course || !course->has_face_grid) {
+        std::cerr << "FAIL: course decode " << resource << '\n';
+        return 1;
+    }
+    const auto world_course = CourseCollisionWorld::from_course_payload(*course);
+
+    std::vector<std::byte> storage0, storage1;
+    const auto view0 = load_model(file, *index, model0, storage0);
+    const auto view1 = load_model(file, *index, model1, storage1);
+    if (!view0 || !view1) {
+        std::cerr << "FAIL: vehicle model payload\n";
+        return 1;
+    }
+
+    CombatScenarioConfig config;
+    auto p0 = make_participant(0, model0, *view0, pose0);
+    // Probe-only: FUN_PAIR_LEVELS=engine,tire,armor applies to both cars (unset = defaults).
+    int levels[3] = {p0.engine_upgrade_level, p0.tire_upgrade_level, p0.armor_upgrade_level};
+    if (const char* text = std::getenv("FUN_PAIR_LEVELS")) {
+        if (std::sscanf(text, "%d,%d,%d", &levels[0], &levels[1], &levels[2]) != 3) {
+            std::cerr << "FAIL: FUN_PAIR_LEVELS needs engine,tire,armor\n";
+            return 1;
+        }
+    }
+    p0.front_weapon_ids = {weapon, -1, -1};
+    p0.muzzle_half_extent = half_extent;
+    p0.equipment.front[0] = {1U, rounds, rounds};
+    p0.script.assign(end_tick + 1U, CombatScriptInput{});
+    for (std::uint64_t t = fire_tick; t <= hold_until && t <= end_tick; ++t)
+        p0.script[t].fire_held[0] = true;
+    auto p1 = make_participant(1, model1, *view1, pose1);
+    p1.script.assign(end_tick + 1U, CombatScriptInput{});
+    for (auto* spec : {&p0, &p1}) {
+        spec->engine_upgrade_level = levels[0];
+        spec->tire_upgrade_level = levels[1];
+        spec->armor_upgrade_level = levels[2];
+        // Health follows the armor level exactly as production_participant does.
+        const auto params = OriginalVehicleParameters::from_model_index(
+            spec->model_index, levels[0], levels[1], levels[2]);
+        spec->initial.max_health = params.max_health;
+        spec->initial.current_health = params.max_health;
+    }
+    // Probe-only overrides (unset means none): P1 start velocity "vx,vy" in units per
+    // tick-state (the original planar velocity), grip state 0/1, and an EMP mask.
+    if (const char* text = std::getenv("FUN_PAIR_P1_VEL")) {
+        if (std::sscanf(text, "%lf,%lf", &p1.initial.vel_x, &p1.initial.vel_y) != 2) {
+            std::cerr << "FAIL: FUN_PAIR_P1_VEL needs vx,vy\n";
+            return 1;
+        }
+    }
+    if (const char* text = std::getenv("FUN_PAIR_P1_GRIP")) p1.initial.grip_state = std::atoi(text) ? 1U : 0U;
+    if (const char* text = std::getenv("FUN_PAIR_P1_EMP")) {
+        p1.initial.emp.mask = static_cast<std::uint32_t>(std::strtoul(text, nullptr, 0));
+        for (auto& counter : p1.initial.emp.remaining) counter = 360;
+    }
+    config.participants = {p0, p1};
+
+    CombatScenario scenario(world_course, config);
+    if (std::getenv("FUN_PAIR_PRINT_PARAMS")) {
+        // Probe-only: the native P1 contact parameters and the start state.
+        const auto& params = scenario.params(1U);
+        const auto& car = scenario.car(1U);
+        std::printf("params1 radius=%.17g aspect=%.17g wheel=%.17g roll=%.17g pitch=%.17g yaw=%.17g z=%.17g\n",
+                    static_cast<double>(params.bounding_radius), static_cast<double>(params.aspect_scale),
+                    static_cast<double>(params.wheel_radius), car.roll, car.pitch, car.yaw, car.pos_z);
+    }
+    std::printf("kind,tick,id,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p\n");
+    for (std::uint64_t t = 0; t <= end_tick; ++t) {
+        const auto& record = scenario.step();
+        for (const auto& sample : record.participants) {
+            const auto& car = scenario.car(sample.id);
+            const auto& remaining = car.emp.remaining;
+            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u\n",
+                        static_cast<unsigned long long>(record.tick), sample.id,
+                        sample.active ? 1 : 0, sample.health, sample.protection,
+                        sample.emp_mask, remaining[0], remaining[1], remaining[2],
+                        remaining[3], remaining[4], remaining[5],
+                        sample.position[0], sample.position[1], sample.velocity[0],
+                        sample.velocity[1], scenario.equipment(sample.id).front[0].remaining);
+        }
+        for (std::uint8_t id = 0; id < 2; ++id) {
+            std::size_t slot = 0;
+            for (const auto& shot : scenario.shots(id)) {
+                if (slot >= 8U) break;
+                std::printf("s,%llu,%u,%zu,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%d\n",
+                            static_cast<unsigned long long>(record.tick), id, slot,
+                            static_cast<double>(shot.motion.position.x),
+                            static_cast<double>(shot.motion.position.y),
+                            static_cast<double>(shot.motion.position.z),
+                            static_cast<double>(shot.motion.direction.x),
+                            static_cast<double>(shot.motion.direction.y),
+                            static_cast<double>(shot.motion.direction.z),
+                            static_cast<double>(shot.motion.speed),
+                            static_cast<double>(shot.ground_height),
+                            static_cast<int>(shot.weapon_id), static_cast<int>(shot.layer),
+                            static_cast<int>(shot.lifetime), static_cast<int>(shot.hit_participant_mask));
+                ++slot;
+            }
+        }
+    }
+    return 0;
+}

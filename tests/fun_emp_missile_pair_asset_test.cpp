@@ -1,0 +1,257 @@
+// MCR-13 two-car EMP-Missile regression on the canonical course (world 41).
+//
+// Observed reference: the garage-purchase pilot mcr13-emp-m4-a (Fun Deathmatch,
+// 2026-12-07). P0 bought EMP-Missile on the Van (model 4) with a prepared pose facing
+// a parked P1 (Micro, model 0); the original fired on the 6-tick poll at tick 504.
+// The constants below are the observed rows of that run (not the raw capture):
+//   * P0 ammunition 1 -> 0 at tick 504; the missile is at x 5.337374687 at tick 504
+//     and x 4.912374973 at tick 528 (slot 0);
+//   * P1 loses 10 health at tick 529 (60 -> 50), source 0;
+//   * the EMP flag (+0xa1c) is set at 529 with counter 360 (+0xa20) and is cleared
+//     after tick 889 (mask 0 at 890);
+//   * P1 planar vx is -0.355348354878 at tick 530 and -0.338957334655 at 531 (the
+//     post-impact decay, native with zero upgrade levels as in the purchase profile).
+// The test runs CombatScenario with the same initial conditions and checks those rows.
+// It is native-only evidence against the observed rows; the original is not run.
+// The canonical DAT (argv[1]) is required; the test exits with status 77 when absent.
+
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/formats/datfile_index.hpp"
+#include "mcr/simulation/combat_scenario.hpp"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+using namespace mcr::simulation;
+
+namespace {
+
+constexpr std::uint32_t dat_size = 475009693U;
+constexpr std::size_t course_world = 41U;
+constexpr std::size_t model_p0 = 4U;  // Transporter (Van), EMP-Missile on models 4-6
+constexpr std::size_t model_p1 = 0U;  // Micro, health 60 at armor level 0
+constexpr std::uint64_t fire_tick = 504U;  // key 500 acts at the 6-tick poll
+constexpr std::uint64_t hold_until = 506U;
+constexpr std::uint64_t end_tick = 900U;
+constexpr std::uint32_t emp_duration = 360U;
+
+// Upgrade levels (engine, tire, armor) of both cars: none bought in the purchase profile.
+constexpr int upgrade_engine = 0;
+constexpr int upgrade_tire = 0;
+constexpr int upgrade_armor = 0;
+
+bool load_bytes(std::ifstream& file, std::size_t offset, std::vector<std::byte>& out) {
+    file.clear();
+    file.seekg(static_cast<std::streamoff>(offset));
+    return static_cast<bool>(file.read(reinterpret_cast<char*>(out.data()),
+                                       static_cast<std::streamsize>(out.size())));
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << "FAIL: expected canonical DAT path\n";
+        return 1;
+    }
+    const std::filesystem::path path(argv[1]);
+    std::error_code error;
+    if (!std::filesystem::exists(path, error) && !error) {
+        std::cout << "SKIP: canonical DAT is absent\n";
+        return 77;
+    }
+    if (error || std::filesystem::file_size(path, error) != dat_size || error) {
+        std::cerr << "FAIL: incorrect DAT size or unreadable path\n";
+        return 1;
+    }
+    int failures = 0;
+    const auto check = [&](bool ok, const std::string& label) {
+        if (!ok) {
+            std::cerr << "FAIL: " << label << "\n";
+            ++failures;
+        }
+    };
+
+    std::ifstream file(path, std::ios::binary);
+    std::array<std::byte, mcr::formats::datfile_index_size> raw{};
+    if (!file.read(reinterpret_cast<char*>(raw.data()), raw.size())) {
+        std::cerr << "FAIL: DAT index read\n";
+        return 1;
+    }
+    const auto parsed = mcr::formats::parse_datfile_index(raw, dat_size);
+    const auto* index = std::get_if<mcr::formats::DatfileIndex>(&parsed);
+    if (!index) {
+        std::cerr << "FAIL: DAT index parse\n";
+        return 1;
+    }
+    const auto course_extent = index->entry(course_world);
+    if (!course_extent ||
+        course_extent->length > mcr::formats::asphalt_duell_course_max_payload_size) {
+        std::cerr << "FAIL: course extent\n";
+        return 1;
+    }
+    std::vector<std::byte> course_bytes(course_extent->length);
+    check(load_bytes(file, course_extent->offset, course_bytes), "course read");
+    const auto decoded_course = mcr::formats::decode_asphalt_duell_course_payload(course_bytes);
+    const auto* course_view =
+        std::get_if<mcr::formats::AsphaltDuellCoursePayloadView>(&decoded_course);
+    if (!course_view || !course_view->has_face_grid) {
+        std::cerr << "FAIL: course decode\n";
+        return 1;
+    }
+    const auto course = CourseCollisionWorld::from_course_payload(*course_view);
+
+    const auto load_model = [&](std::size_t model_index, std::vector<std::byte>& storage)
+        -> std::optional<mcr::formats::AsphaltDuellMeshPayloadView> {
+        const auto resource = mcr::formats::asphalt_duell_vehicle_model_resource_id(model_index, 8);
+        if (!resource) return std::nullopt;
+        const auto extent = index->entry(*resource);
+        if (!extent || extent->length > mcr::formats::asphalt_duell_mesh_max_payload_size)
+            return std::nullopt;
+        storage.assign(extent->length, std::byte{});
+        if (!load_bytes(file, extent->offset, storage)) return std::nullopt;
+        const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(storage);
+        const auto* view = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&decoded);
+        if (!view) return std::nullopt;
+        return *view;
+    };
+    std::vector<std::byte> storage0;
+    std::vector<std::byte> storage1;
+    const auto view0 = load_model(model_p0, storage0);
+    const auto view1 = load_model(model_p1, storage1);
+    if (!view0 || !view1) {
+        std::cerr << "FAIL: vehicle model payload\n";
+        return 1;
+    }
+
+    // Initial state from the pilot's pose trace (exact double bit patterns).
+    const auto from_bits = [](std::uint64_t bits) {
+        double value = 0.0;
+        std::memcpy(&value, &bits, sizeof(value));
+        return value;
+    };
+    const double p0_pos_x = from_bits(0x4015ee3ac0c62e4dULL);
+    const double p0_pos_y = from_bits(0xc0038382a12f9011ULL);
+    const double p0_fx = from_bits(0xbff0000000000000ULL);  // -1.0, prepared facing P1
+    const double p0_fy = from_bits(0xbdfc306f72d00000ULL);
+    const double p1_pos_x = from_bits(0x4013691c2042fee5ULL);
+    const double p1_pos_y = from_bits(0xc003838263000000ULL);
+    const double p1_fx = from_bits(0xbdec306f72d00000ULL);
+    const double p1_fy = from_bits(0x3ff0000000000000ULL);
+
+    // Half extent of the Van's muzzle (fun_launch_car snapshot of the pilot).
+    constexpr std::uint32_t half_extent_bits = 1040941908U;
+    float half_extent = 0.0F;
+    std::memcpy(&half_extent, &half_extent_bits, sizeof(half_extent));
+
+    CombatParticipantSpec p0 = production_participant(0, model_p0, *view0);
+    p0.engine_upgrade_level = upgrade_engine;
+    p0.tire_upgrade_level = upgrade_tire;
+    p0.armor_upgrade_level = upgrade_armor;
+    p0.initial.pos_x = p0_pos_x;
+    p0.initial.pos_y = p0_pos_y;
+    p0.initial.pos_z = 0.0;
+    p0.initial.ground_z = 0.0;
+    p0.initial.yaw = 3.141593;  // pose yaw, micro-units as in the pilot manifest
+    p0.initial.forward_x = p0_fx;
+    p0.initial.forward_y = p0_fy;
+    p0.initial.car_active = true;
+    p0.front_weapon_ids = {6, -1, -1};
+    p0.muzzle_half_extent = half_extent;
+    p0.equipment.front[0] = {1U, 1U, 1U};  // one round bought in the garage
+    p0.script.assign(end_tick + 1U, CombatScriptInput{});
+    for (std::uint64_t t = fire_tick; t <= hold_until; ++t) p0.script[t].fire_held[0] = true;
+
+    CombatParticipantSpec p1 = production_participant(1, model_p1, *view1);
+    p1.engine_upgrade_level = upgrade_engine;
+    p1.tire_upgrade_level = upgrade_tire;
+    p1.armor_upgrade_level = upgrade_armor;
+    p1.initial.pos_x = p1_pos_x;
+    p1.initial.pos_y = p1_pos_y;
+    p1.initial.pos_z = 0.0;
+    p1.initial.ground_z = 0.0;
+    p1.initial.yaw = 1.570796;  // inferred from the forward vector (+Y)
+    p1.initial.forward_x = p1_fx;
+    p1.initial.forward_y = p1_fy;
+    p1.initial.car_active = true;
+    p1.script.assign(end_tick + 1U, CombatScriptInput{});
+
+    CombatScenarioConfig config;
+    config.participants = {p0, p1};
+    CombatScenario scenario(course, config);
+
+    bool p1_hit_seen = false;
+    std::uint64_t p1_hit_tick = 0U;
+    std::int32_t p1_health_before = -1;
+    std::int32_t p1_health_after = -1;
+    std::optional<std::uint64_t> emp_first;
+    std::uint32_t emp_counter_first = 0U;
+    std::optional<std::uint64_t> emp_last_set;
+    std::optional<std::uint64_t> emp_clear;
+    std::optional<double> shot_x_504;
+    std::optional<double> shot_x_528;
+    std::optional<double> p1_vx_530;
+    std::optional<double> p1_vx_531;
+    std::optional<std::uint32_t> ammo_at_504;
+    std::int32_t p1_health_prev = 60;
+
+    for (std::uint64_t t = 0; t <= end_tick; ++t) {
+        const auto& record = scenario.step();
+        const auto& p1_sample = record.participants[1];
+        if (!p1_hit_seen && p1_sample.health != p1_health_prev) {
+            p1_hit_seen = true;
+            p1_hit_tick = record.tick;
+            p1_health_before = p1_health_prev;
+            p1_health_after = p1_sample.health;
+        }
+        p1_health_prev = p1_sample.health;
+        if (p1_sample.emp_mask != 0U && !emp_first) {
+            emp_first = record.tick;
+            emp_counter_first = scenario.car(1U).emp.remaining[0];
+        }
+        if (p1_sample.emp_mask != 0U) emp_last_set = record.tick;
+        if (p1_sample.emp_mask == 0U && emp_first && !emp_clear && record.tick > *emp_first)
+            emp_clear = record.tick;
+        if (record.tick == 504U) {
+            ammo_at_504 = scenario.equipment(0U).front[0].remaining;
+            for (const auto& shot : scenario.shots(0U))
+                if (!shot_x_504) shot_x_504 = shot.motion.position.x;
+        }
+        if (record.tick == 528U)
+            for (const auto& shot : scenario.shots(0U))
+                if (!shot_x_528) shot_x_528 = shot.motion.position.x;
+        if (record.tick == 530U) p1_vx_530 = p1_sample.velocity[0];
+        if (record.tick == 531U) p1_vx_531 = p1_sample.velocity[0];
+    }
+
+    check(p1_hit_seen && p1_hit_tick == 529U, "P1 first health change is at tick 529");
+    check(p1_health_before == 60 && p1_health_after == 50, "P1 health 60 -> 50 (damage 10)");
+    check(emp_first && *emp_first == 529U, "P1 EMP flag is first set at tick 529");
+    check(emp_counter_first == emp_duration, "EMP counter is 360 when set");
+    check(emp_last_set && *emp_last_set == 889U, "EMP flag is last set at tick 889");
+    check(emp_clear && *emp_clear == 890U, "EMP flag is cleared at tick 890 (360 ticks)");
+    check(ammo_at_504 && *ammo_at_504 == 0U, "P0 ammunition is 0 after the tick-504 shot");
+    check(shot_x_504 && std::fabs(*shot_x_504 - 5.337374687194824) < 1e-6,
+          "missile slot 0 x at tick 504 matches the observed 5.337374687");
+    check(shot_x_528 && std::fabs(*shot_x_528 - 4.912374973297119) < 1e-6,
+          "missile slot 0 x at tick 528 matches the observed 4.912374973");
+    check(p1_vx_530 && std::fabs(*p1_vx_530 - (-0.355348354878)) < 1e-9,
+          "P1 vx at tick 530 matches the observed -0.355348354878");
+    check(p1_vx_531 && std::fabs(*p1_vx_531 - (-0.338957334655)) < 1e-9,
+          "P1 vx at tick 531 matches the observed -0.338957334655");
+
+    if (failures == 0) std::cout << "PASS: fun_emp_missile_pair_asset\n";
+    return failures == 0 ? 0 : 1;
+}

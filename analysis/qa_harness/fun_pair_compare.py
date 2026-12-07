@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Compare a two-car purchase or standoff pilot with the native two-car replay (MCR-13).
+
+Original rows (PE32 shim, read-only):
+  qa-io/fun_duel_emp.bin   88-byte rows per tick and participant: 14 u32 (tick, who,
+                           health, source, a0c, EMP mask, six EMP counters, glue, alive)
+                           then 4 float64 (planar vx, vy, position x, y).
+  qa-io/fun_duel_pose.bin  64-byte rows: tick, who, pos x/y/z, forward x/y (float64),
+                           health, source, a0c, alive.
+  qa-io/fun_proj_state.bin 472-byte rows (decoded by fun_proj_compare.parse_proj_state).
+  qa-io/fun_refill.bin     60-byte rows; word 1 is P0 front slot 0 factor, word 3 its
+                           remaining ammunition.
+
+Native side: analysis/qa_harness/fun_pair_replay (CombatScenario, two real models).
+The pose and fire parameters come from the run manifest and the pose trace: P0 is set
+to the prepared pose, P1 to its tick-0 pose; the P1 yaw is inferred from its forward
+vector (the pose trace has no yaw).
+
+Usage:
+  python3 -I analysis/qa_harness/fun_pair_compare.py RUN_DIR --native-bin /tmp/mcr13/fun_pair_replay \
+      --model0 4 --weapon 6 --rounds 1 --model1 0 --fire-tick 504 --hold-until 506 \
+      [--end-tick 900] [--dat extracted/asphalt-duell/datfile.dat] [--world 41]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from fun_proj_compare import half_extent_bits, parse_proj_state  # noqa: E402
+
+ROOT = HERE.parents[1]
+EMP_ROW = struct.Struct("<14I4d")
+POSE_ROW = struct.Struct("<II5diiiI")
+REFILL_ROW = struct.Struct("<15I")
+INT_FIELDS = ("health", "emp_mask", "emp0", "emp1", "emp2", "emp3", "emp4", "emp5")
+DBL_FIELDS = ("vx", "vy", "x", "y")
+# Native CSV columns for 'p' rows (kind, tick, id, active, health, protection, emp_mask,
+# emp0..emp5, x, y, vx, vy, ammo) and 's' rows (kind, tick, id, slot, x, y, z, dx, dy,
+# dz, speed, ground, weapon, layer, lifetime, hit_mask).
+P_COLS = {"health": 4, "emp_mask": 6, "emp0": 7, "emp1": 8, "emp2": 9, "emp3": 10,
+          "emp4": 11, "emp5": 12, "x": 13, "y": 14, "vx": 15, "vy": 16, "ammo": 17}
+S_COLS = {"x": 4, "y": 5, "z": 6, "dx": 7, "dy": 8, "dz": 9, "speed": 10, "ground": 11}
+
+
+def read_emp(path: Path) -> dict[tuple[int, int], dict]:
+    data = path.read_bytes()
+    out = {}
+    for off in range(0, len(data) - EMP_ROW.size + 1, EMP_ROW.size):
+        v = EMP_ROW.unpack_from(data, off)
+        rec = dict(zip(("tick", "who", "health", "source", "a0c", "emp_mask", "emp0", "emp1",
+                        "emp2", "emp3", "emp4", "emp5", "glue", "alive"), v[:14]))
+        rec.update(dict(zip(DBL_FIELDS, v[14:])))
+        # The shim stores health as an unsigned word; a destroyed car reads as negative.
+        rec["health"] = rec["health"] - (1 << 32) if rec["health"] >= (1 << 31) else rec["health"]
+        out[(rec["tick"], rec["who"])] = rec
+    return out
+
+
+def read_pose(path: Path) -> dict[tuple[int, int], tuple]:
+    data = path.read_bytes()
+    return {(POSE_ROW.unpack_from(data, o)[0], POSE_ROW.unpack_from(data, o)[1]):
+            POSE_ROW.unpack_from(data, o) for o in range(0, len(data), POSE_ROW.size)}
+
+
+def read_native(text: str) -> tuple[dict, dict]:
+    players: dict[tuple[int, int], dict] = {}
+    shots: dict[tuple[int, int, int], dict] = {}
+    for line in text.splitlines():
+        f = line.split(",")
+        if f[0] == "p":
+            tick, who = int(f[1]), int(f[2])
+            players[(tick, who)] = {k: float(f[i]) for k, i in P_COLS.items()}
+        elif f[0] == "s":
+            tick, who, slot = int(f[1]), int(f[2]), int(f[3])
+            shots[(tick, who, slot)] = {k: float(f[i]) for k, i in S_COLS.items()}
+    return players, shots
+
+
+def first_diff(rows: list[tuple[int, float, float]], tol: float):
+    for tick, a, b in rows:
+        if abs(a - b) > tol:
+            return tick
+    return None
+
+
+def compare_players(emp: dict, native: dict, ticks: range, who_list=(0, 1)) -> dict:
+    report = {}
+    for who in who_list:
+        per_field: dict[str, dict] = {}
+        for field in INT_FIELDS + DBL_FIELDS:
+            rows = []
+            for t in ticks:
+                o = emp.get((t, who))
+                n = native.get((t, who))
+                if o is None or n is None:
+                    continue
+                rows.append((t, float(o[field]), n[field]))
+            if not rows:
+                continue
+            tol = 0.0 if field in INT_FIELDS else 1e-6
+            worst = max(rows, key=lambda r: abs(r[1] - r[2]))
+            per_field[field] = {"rows": len(rows), "first_diff_tick": first_diff(rows, tol),
+                                "max_abs_diff": abs(worst[1] - worst[2])}
+        report[f"p{who}"] = per_field
+    return report
+
+
+def compare_shots(orig: dict, native: dict, ticks: range, tol: float) -> dict:
+    worst = 0.0
+    first = None
+    count_mismatch = None
+    for t in ticks:
+        slots = orig.get(t, {}).get("slots", [])
+        mine = sorted((k[2], v) for k, v in native.items() if k[0] == t and k[1] == 0)
+        if len(slots) != len(mine):
+            if count_mismatch is None:
+                count_mismatch = (t, len(slots), len(mine))
+            continue
+        for s, (_, n) in zip(slots, mine):
+            for field in S_COLS:
+                d = abs(s[field] - n[field])
+                worst = max(worst, d)
+                if d > tol and first is None:
+                    first = (t, field)
+    return {"max_abs_diff": worst, "first_field_mismatch": first,
+            "first_count_mismatch": count_mismatch, "tolerance": tol}
+
+
+def compare_ammo(refill_path: Path, native: dict, ticks: range) -> dict:
+    data = refill_path.read_bytes()
+    orig = {}
+    for off in range(0, len(data) - REFILL_ROW.size + 1, REFILL_ROW.size):
+        v = REFILL_ROW.unpack_from(data, off)
+        orig[v[0]] = v[3]
+    rows = [(t, float(orig[t]), native[(t, 0)]["ammo"]) for t in ticks
+            if t in orig and (t, 0) in native]
+    return {"rows": len(rows), "first_diff_tick": first_diff(rows, 0.0)}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run_dir", type=Path)
+    ap.add_argument("--native-bin", type=Path, required=True)
+    ap.add_argument("--model0", type=int, required=True)
+    ap.add_argument("--weapon", type=int, required=True)
+    ap.add_argument("--rounds", type=int, default=1)
+    ap.add_argument("--model1", type=int, default=0)
+    ap.add_argument("--fire-tick", type=int, required=True,
+                    help="first poll-aligned fire tick (the 6-tick poll: ceil(key/6)*6)")
+    ap.add_argument("--hold-until", type=int, required=True)
+    ap.add_argument("--end-tick", type=int, default=900)
+    ap.add_argument("--world", type=int, default=41)
+    ap.add_argument("--dat", type=Path, default=ROOT / "extracted/asphalt-duell/datfile.dat")
+    ap.add_argument("--tolerance", type=float, default=2e-5)
+    ap.add_argument("--levels", default="0,0,0",
+                    help="engine,tire,armor upgrade levels of both cars (default 0,0,0: the "
+                         "purchase profiles have no upgrades bought)")
+    args = ap.parse_args()
+
+    qa = args.run_dir / "qa-io"
+    manifest = json.loads((args.run_dir / "manifest.json").read_text(encoding="utf-8"))
+    prepared = manifest.get("prepared_pose")
+    if not prepared:
+        raise SystemExit("manifest has no prepared P0 pose (pose_um) for the native start")
+    pose_tick = prepared["tick"]
+    pose = read_pose(qa / "fun_duel_pose.bin")
+    p0_row = pose[(pose_tick, 0)]  # tick, who, x, y, z, fx, fy (float64 words), ...
+    p1_row = pose[(0, 1)]
+    # The native yaw is micro-units; the P0 yaw is the prepared value, the P1 yaw is
+    # inferred from its forward vector (the pose trace records no yaw).
+    yaw0_um = prepared["p0_pose_um_x_y_z_yaw_fx_fy"][3]
+    fx1, fy1 = p1_row[5], p1_row[6]
+    yaw1_um = round(math.atan2(fy1, fx1) * 1e6)
+    half_bits = half_extent_bits((qa / "fun_launch_car.bin").read_bytes())
+
+    def dbl_hex(v: float) -> str:
+        return "0x%016x" % struct.unpack("<Q", struct.pack("<d", v))[0]
+
+    cmd = [str(args.native_bin), str(args.dat), str(args.world), str(args.model0),
+           str(args.weapon), str(args.rounds),
+           dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), str(yaw0_um),
+           dbl_hex(p0_row[5]), dbl_hex(p0_row[6]),
+           str(args.model1),
+           dbl_hex(p1_row[2]), dbl_hex(p1_row[3]), dbl_hex(p1_row[4]), str(yaw1_um),
+           dbl_hex(fx1), dbl_hex(fy1),
+           str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    env["FUN_PAIR_LEVELS"] = args.levels
+    native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
+    if native.returncode != 0:
+        raise SystemExit(f"native replay failed: {native.stderr.strip()}")
+    (args.run_dir / "native_pair_replay.csv").write_text(native.stdout, encoding="utf-8")
+    nat_players, nat_shots = read_native(native.stdout)
+
+    emp = read_emp(qa / "fun_duel_emp.bin")
+    ticks = range(args.fire_tick - 6, args.end_tick + 1)
+    summary = {
+        "run": manifest.get("run"),
+        "native_command": cmd,
+        "native_levels": args.levels,
+        "players": compare_players(emp, nat_players, ticks),
+        "p0_ammo": compare_ammo(qa / "fun_refill.bin", nat_players, ticks),
+    }
+    proj_path = qa / "fun_proj_state.bin"
+    if proj_path.is_file():
+        orig_proj = parse_proj_state(proj_path.read_bytes())
+        summary["projectiles"] = compare_shots(orig_proj, nat_shots, ticks, args.tolerance)
+    (args.run_dir / "pair_compare.json").write_text(json.dumps(summary, indent=2) + "\n",
+                                                    encoding="utf-8")
+    print(json.dumps(summary, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
