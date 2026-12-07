@@ -786,7 +786,8 @@ if(MCR_BUILD_TESTS)
       set_tests_properties(datfile-index-local-asset msd-local-asset frontend-image-local-asset
         record-chain-local-asset
         mesh-payload-local-asset native-race-projection-local-capture
-        course-candidate-local-asset fun-objective-candidates-local-asset original-differential-local-asset
+        course-candidate-local-asset fun-objective-candidates-local-asset fun-capture-zone-local-asset
+        original-differential-local-asset
         destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)
       # Decoding all 3,650 intro frames takes about a minute and exercises the
