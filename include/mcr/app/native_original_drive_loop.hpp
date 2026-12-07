@@ -75,7 +75,9 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
                        std::size_t, std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
-    // Hits of hosted extra participants (index into options.extra_front_participants). Never called by default.
+    // Hits made by the shots of hosted extra participants (index into
+    // options.extra_front_participants). Called after each step that produced
+    // hits; never called in a default session (no hosted participants).
     std::function<void(std::size_t, std::span<const simulation::FunFrontProjectileWorld::Hit>)>
         on_extra_front_hits;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
@@ -119,8 +121,11 @@ struct NativeOriginalDriveLoopOptions {
     std::optional<simulation::FunModeSessionConfig> fun_session;
     std::optional<simulation::FunRefillState> fun_equipment;
     std::optional<simulation::FunFlagWorld> fun_world;
-    // Extra participants whose front worlds the loop hosts (MCR-13). Empty keeps the
-    // session unchanged; see simulation::FunExtraFrontHost for the limits.
+    // Extra participants the loop hosts (MCR-13): fixed-pose shooters, rear deployers
+    // and targets that trade damage with the local car through the production
+    // combat code. Requires a Fun session with equipment; their IDs follow the owner
+    // and the QA participants (simulation::validate_extra_front_layout). Empty
+    // (the default) keeps the session unchanged. See simulation::FunExtraFrontHost.
     std::vector<simulation::FunExtraFrontSpec> extra_front_participants{};
     // Owned by the caller for the whole process. The drive loop seeds it only
     // on the first Fun launch and then continues the stream. Null uses a

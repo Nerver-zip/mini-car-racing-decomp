@@ -235,6 +235,409 @@ void test_host_validation() {
     check(!rejects({make(1U, -1, 0.0F)}), "a non-shooting hosted car needs no muzzle extent");
 }
 
+// Two-way hosted participants (MCR-13). The local car is participant 0 and is passed
+// to the host as an external target, exactly as the drive loop does. Fixture
+// placements are fixed; the only scripted inputs are the fire and rear levels.
+
+FunExtraFrontSpec hosted_spec(std::uint8_t id, double x, double y, FunRefillState equipment) {
+    FunExtraFrontSpec spec;
+    spec.id = id;
+    spec.params = fixture_params();
+    spec.car = car_at(x, y, 0.0);
+    spec.car.max_health = 80;
+    spec.car.current_health = 80;
+    spec.muzzle_half_extent = 0.09F;
+    spec.equipment = equipment;
+    return spec;
+}
+
+OriginalVehicleState local_car(double x, double y) {
+    OriginalVehicleState car = car_at(x, y, 0.0);
+    car.max_health = 80;
+    car.current_health = 80;
+    return car;
+}
+
+FunRefillState protection(std::uint32_t rounds) {
+    FunRefillState state = ammo(rounds);
+    state.special_remaining = 1U;
+    return state;
+}
+
+FunModeSessionConfig duel(std::size_t participants) {
+    FunModeSessionConfig config;
+    config.participants = participants;
+    return config;
+}
+
+// Runs the hosted host against the local car for `ticks` updates and returns the
+// local hits (victim 0). Attribution follows the drive loop: unblocked hits only.
+std::size_t run_hosted_against_local(FunExtraFrontHost& host, OriginalVehicleState& local,
+                                     const OriginalVehicleParameters& params, FunRefillState& local_eq,
+                                     FunCombatAttribution& combat, std::size_t ticks,
+                                     std::size_t& blocked_hits) {
+    std::size_t hits = 0U;
+    for (std::size_t tick = 0; tick < ticks; ++tick) {
+        std::vector<FunFrontProjectileWorld::Target> external{{&local, &params, &local_eq, 0U}};
+        host.step(external);
+        for (const auto& hit : host.hits(0U)) {
+            if (hit.victim != 0U) continue;
+            ++hits;
+            if (hit.blocked) ++blocked_hits;
+        }
+        combat.observe(host.hits(0U));
+    }
+    return hits;
+}
+
+void test_default_session_is_unchanged() {
+    // The layout check accepts only the owner-plus-QA-plus-hosted numbering.
+    const std::vector<FunExtraFrontSpec> none;
+    bool layout_ok = true;
+    try {
+        validate_extra_front_layout(none, 0U, 1U);
+        validate_extra_front_layout(none, 3U, 4U);
+    } catch (const std::invalid_argument&) {
+        layout_ok = false;
+    }
+    check(layout_ok, "default layout (no hosted, no QA) is accepted");
+    auto rejects_layout = [&](std::span<const FunExtraFrontSpec> specs, std::size_t qa, std::size_t participants) {
+        try {
+            validate_extra_front_layout(specs, qa, participants);
+        } catch (const std::invalid_argument&) {
+            return true;
+        }
+        return false;
+    };
+    check(rejects_layout(none, 0U, 2U), "participant count without hosted specs is rejected");
+    FunExtraFrontSpec hosted = hosted_spec(1U, 0.0, 0.0, ammo(0U));
+    std::vector<FunExtraFrontSpec> one{hosted};
+    check(!rejects_layout(one, 0U, 2U), "one hosted participant follows the owner");
+    check(rejects_layout(one, 1U, 3U), "hosted id may not reuse a QA participant id");
+    check(rejects_layout(one, 0U, 3U), "participant count must match the hosted count");
+
+    // An empty host is inert: no targets, no rear objects, no clusters, no destruction.
+    const auto course = ground_course(40.0F);
+    FunExtraFrontHost host(course, {});
+    FunCombatAttribution combat(2U);
+    FunModeSession session(duel(2U));
+    std::vector<FunFrontProjectileWorld::Target> targets;
+    host.append_targets(targets);
+    std::vector<RearContactTarget> rear_targets;
+    host.append_rear_targets(rear_targets);
+    FunRearMineWorld rear;
+    FunRearMineWorld::Update update{};
+    host.deploy_rear(rear, update);
+    check(targets.empty() && rear_targets.empty() && rear.mines().empty() &&
+              !update.charge_consumed && !update.mine_created,
+          "empty host adds no targets, rear objects or charges");
+    check(host.pre_step(combat) == 0U && host.post_step(session, combat) == 0U,
+          "empty host has no respawn and no destruction");
+    check(!host.queue_cluster(1U, {0.0F, 0.0F, 0.0F}), "empty host does not own a cluster deployer");
+    check(!host.hosts(1U) && !host.hosts(0U), "empty host hosts no id");
+    host.step();
+    check(host.updates() == 1U && session.combat_result(0U, 1U) == 0, "empty host steps without credit");
+}
+
+void test_hosted_shot_damages_local_and_credits_shooter() {
+    const auto course = ground_course(40.0F);
+    const auto params = fixture_params();
+
+    // Phase 1: unprotected local car, 60 ticks of held machinegun fire (24-tick
+    // cadence). Each unblocked hit removes 6 health and attributes the car to the shooter.
+    {
+        auto local = local_car(2.0, 5.0);
+        auto local_eq = ammo(0U);
+        auto shooter = hosted_spec(1U, 0.0, 5.0, ammo(20U));
+        shooter.front_weapon_ids = {0, -1, -1};
+        // Held machinegun fire follows the 24-tick cadence. A round needs about 25 ticks
+        // to cover the 2 m gap, so 120 ticks let the rounds land.
+        shooter.fire_script.assign(60U, std::array<bool, 3U>{true, false, false});
+        FunExtraFrontHost host(course, {shooter});
+        FunCombatAttribution combat(2U);
+        std::size_t blocked = 0U;
+        const auto hits = run_hosted_against_local(host, local, params, local_eq, combat, 120U, blocked);
+        check(hits >= 2U, "hosted machinegun hits the local car");
+        check(local.current_health == 80 - 6 * static_cast<std::int32_t>(hits),
+              "hosted hits remove the production damage from the local car");
+        check(blocked == 0U && combat.source(0U) == std::optional<std::size_t>{1U},
+              "local car is attributed to the hosted shooter");
+    }
+
+    // Phase 2: a lethal hit. The owner's lifecycle destroys the car and the shooter is
+    // credited through the same destroyed() call the drive loop makes.
+    {
+        auto local = local_car(2.0, 5.0);
+        local.current_health = 5;
+        auto local_eq = ammo(0U);
+        auto shooter = hosted_spec(1U, 0.0, 5.0, ammo(20U));
+        shooter.front_weapon_ids = {0, -1, -1};
+        shooter.fire_script.assign(200U, std::array<bool, 3U>{true, false, false});
+        FunExtraFrontHost host(course, {shooter});
+        FunCombatAttribution combat(2U);
+        FunModeSession session(duel(2U));
+        FunVehicleLifecycle lifecycle(local, course);
+        bool destroyed = false;
+        std::size_t hits_after_death = 0U;
+        for (std::size_t tick = 0; tick < 200U; ++tick) {
+            std::vector<FunFrontProjectileWorld::Target> external{{&local, &params, &local_eq, 0U}};
+            host.step(external);
+            combat.observe(host.hits(0U));
+            lifecycle.post_step(local, &local_eq.special_remaining);
+            if (!local.car_active && !destroyed) {
+                destroyed = true;
+                combat.destroyed(0U, session, !local.finish_lock);
+            } else if (destroyed) {
+                for (const auto& hit : host.hits(0U)) hits_after_death += hit.victim == 0U;
+            }
+        }
+        check(destroyed && local.respawn_timer == 120, "lethal hosted hit destroys the local car");
+        check(session.combat_result(1U, 0U) == 1 && session.score(1U) == 1,
+              "hosted shooter is credited with the local kill");
+        check(session.combat_result(0U, 0U) == 0 && session.score(0U) == 0,
+              "the local car is not credited for its own kill");
+        check(hits_after_death == 0U, "an inactive local car takes no further hosted hits");
+    }
+}
+
+void test_hosted_protection_and_emp_on_local() {
+    const auto course = ground_course(40.0F);
+    const auto params = fixture_params();
+
+    // Protection blocks a 40-damage Missile once, spends the charge and attributes nothing.
+    {
+        auto local = local_car(2.0, 5.0);
+        auto local_eq = protection(0U);
+        auto shooter = hosted_spec(1U, 0.0, 5.0, ammo(1U));
+        shooter.front_weapon_ids = {3, -1, -1};
+        shooter.fire_script = {std::array<bool, 3U>{true, false, false}};
+        FunExtraFrontHost host(course, {shooter});
+        FunCombatAttribution combat(2U);
+        std::size_t blocked = 0U;
+        const auto hits = run_hosted_against_local(host, local, params, local_eq, combat, 240U, blocked);
+        check(hits == 1U && blocked == 1U, "protected local car: the Missile hit is blocked");
+        check(local.current_health == 80 && local_eq.special_remaining == 0U,
+              "protected local car keeps health and spends the protection charge");
+        check(!combat.source(0U).has_value(), "a blocked hosted hit does not attribute the local car");
+    }
+
+    // EMP-Missile on an unprotected car: 10 damage and the EMP effect, as the owner's shot.
+    {
+        auto local = local_car(2.0, 5.0);
+        auto local_eq = ammo(0U);
+        auto shooter = hosted_spec(1U, 0.0, 5.0, ammo(1U));
+        shooter.front_weapon_ids = {6, -1, -1};
+        shooter.fire_script = {std::array<bool, 3U>{true, false, false}};
+        FunExtraFrontHost host(course, {shooter});
+        FunCombatAttribution combat(2U);
+        std::size_t blocked = 0U;
+        const auto hits = run_hosted_against_local(host, local, params, local_eq, combat, 240U, blocked);
+        check(hits == 1U && local.current_health == 70, "hosted EMP-Missile deals 10 to the local car");
+        // The fixture must reach a valid EMP effect index, so the mask check is not vacuous.
+        check(fun_emp_effect_index(local.forward_x, local.vel_y).has_value(),
+              "hosted EMP fixture resolves a production EMP effect index");
+        check(local.emp.mask != 0U,
+              "hosted EMP-Missile sets the local car's EMP mask (production effect)");
+        check(combat.source(0U) == std::optional<std::size_t>{1U}, "hosted EMP hit is attributed to the shooter");
+    }
+
+    // Protection absorbs the EMP-Missile's electronics effect (the damage still applies).
+    {
+        auto local = local_car(2.0, 5.0);
+        auto local_eq = protection(0U);
+        auto shooter = hosted_spec(1U, 0.0, 5.0, ammo(1U));
+        shooter.front_weapon_ids = {6, -1, -1};
+        shooter.fire_script = {std::array<bool, 3U>{true, false, false}};
+        FunExtraFrontHost host(course, {shooter});
+        FunCombatAttribution combat(2U);
+        std::size_t blocked = 0U;
+        const auto hits = run_hosted_against_local(host, local, params, local_eq, combat, 240U, blocked);
+        check(hits == 1U && local.current_health == 70 && local.emp.mask == 0U && local_eq.special_remaining == 0U,
+              "protected local car takes the EMP-Missile damage but no EMP effect");
+    }
+}
+
+void test_hosted_rear_mine_damages_local() {
+    const auto course = ground_course(40.0F);
+    const auto params = fixture_params();
+
+    // One pressed standard-mine use by hosted participant 1, placed on the local car.
+    // The deployer is not in contact with its own object, so the hit is the local car's.
+    auto run_once = [&](OriginalVehicleState& local, FunRefillState& local_eq, FunExtraFrontHost& host,
+                        FunCombatAttribution& combat, FunRearMineWorld& rear) {
+        FunRearMineWorld::Update update{};
+        (void)rear.deploy(local, local_eq, 0U, -1, false);
+        host.deploy_rear(rear, update);
+        std::vector<RearContactTarget> rear_targets;
+        rear_targets.push_back({0U, local, params, local_eq});
+        host.append_rear_targets(rear_targets);
+        rear.contact_pass(rear_targets, update);
+        for (const auto& contact : update.contacts)
+            if (contact.damage_applied) combat.observe_attacker(contact.victim, contact.deployer);
+        return update;
+    };
+    auto mine_host = [&](FunRefillState shooter_equipment) {
+        auto shooter = hosted_spec(1U, 0.0, 5.0, shooter_equipment);
+        shooter.rear_weapon_id = 0;
+        shooter.rear_script = {true};
+        return shooter;
+    };
+    FunRefillState mine_charge = ammo(0U);
+    mine_charge.rear_remaining = 1U;
+
+    // Unprotected: 30 damage, consumed object, attribution to the hosted deployer.
+    {
+        auto local = local_car(0.0, 5.0);
+        auto local_eq = ammo(0U);
+        FunExtraFrontHost host(course, {mine_host(mine_charge)});
+        FunCombatAttribution combat(2U);
+        FunRearMineWorld rear;
+        const auto update = run_once(local, local_eq, host, combat, rear);
+        bool local_contact = false;
+        for (const auto& contact : update.contacts)
+            local_contact = local_contact || (contact.victim == 0U && contact.deployer == 1U && contact.damage_applied);
+        check(local_contact, "hosted mine: the local car is contacted by the hosted deployer's object");
+        check(local.current_health == 50, "hosted mine deals 30 to the local car");
+        check(rear.mines().empty(), "hosted mine is consumed by the local car's hit");
+        check(combat.source(0U) == std::optional<std::size_t>{1U}, "hosted mine attributes the local car");
+        check(host.car(0U).current_health == 80, "the deployer is not hit by its own object");
+    }
+
+    // Protected: the mine is blocked, the charge is spent, nothing attributes.
+    {
+        auto local = local_car(0.0, 5.0);
+        auto local_eq = protection(0U);
+        FunExtraFrontHost host(course, {mine_host(mine_charge)});
+        FunCombatAttribution combat(2U);
+        FunRearMineWorld rear;
+        (void)run_once(local, local_eq, host, combat, rear);
+        check(local.current_health == 80 && local_eq.special_remaining == 0U && rear.mines().empty(),
+              "protected local car blocks the hosted mine and spends the charge");
+        check(!combat.source(0U).has_value(), "a blocked hosted mine does not attribute the local car");
+    }
+
+    // Kill credit: 20 health, 30 damage, destruction credited to the hosted deployer.
+    {
+        auto local = local_car(0.0, 5.0);
+        local.current_health = 20;
+        auto local_eq = ammo(0U);
+        FunExtraFrontHost host(course, {mine_host(mine_charge)});
+        FunCombatAttribution combat(2U);
+        FunRearMineWorld rear;
+        FunModeSession session(duel(2U));
+        FunVehicleLifecycle lifecycle(local, course);
+        (void)run_once(local, local_eq, host, combat, rear);
+        lifecycle.post_step(local, &local_eq.special_remaining);
+        check(!local.car_active, "hosted mine destroys the local car at 20 health");
+        combat.destroyed(0U, session, !local.finish_lock);
+        check(session.combat_result(1U, 0U) == 1 && session.score(1U) == 1,
+              "hosted mine kill is credited to the hosted deployer");
+    }
+}
+
+void test_local_shot_hits_hosted_and_credits_owner() {
+    // Two-way in the other direction: the local shots test hosted cars, and the
+    // hosted car's destruction and 120-update respawn follow the owner's rules.
+    const auto course = ground_course(40.0F);
+    const auto params = fixture_params();
+    auto target = hosted_spec(1U, 2.0, 5.0, ammo(0U));
+    target.car.current_health = 5;
+    FunExtraFrontHost host(course, {target});
+    FunCombatAttribution combat(2U);
+    FunModeSession session(duel(2U));
+
+    OriginalVehicleState owner = car_at(0.0, 5.0, 0.0);
+    owner.max_health = 80;
+    owner.current_health = 80;
+    FunRefillState owner_eq = ammo(20U);
+    FunParticipantFrontCombat owner_front(course);
+    owner_front.reset({0, -1, -1}, 0U);
+
+    bool destroyed = false;
+    std::size_t hits_on_target = 0U;
+    for (std::size_t tick = 0; tick < 60U && !destroyed; ++tick) {
+        const std::array<bool, 3U> held{true, false, false};
+        std::vector<FunFrontProjectileWorld::Target> targets;
+        host.append_targets(targets);
+        owner_front.update_scripted(owner, params, 0.09F, owner_eq, held, targets);
+        for (const auto& hit : owner_front.world().hits()) hits_on_target += hit.victim == 1U;
+        combat.observe(owner_front.world().hits());
+        if (host.post_step(session, combat) > 0U) destroyed = true;
+    }
+    check(hits_on_target == 1U && destroyed, "a local shot destroys the hosted car at 5 health");
+    check(!host.car(0U).car_active && session.combat_result(0U, 1U) == 1 && session.score(0U) == 1,
+          "the owner is credited with the hosted kill");
+    check(combat.source(1U) == std::optional<std::size_t>{0U}, "the hosted car is attributed to the owner");
+
+    // Respawn: 120 pre-steps, then the hosted car is back at full health and clears its attribution.
+    std::size_t respawned_at = 0U;
+    for (std::size_t step = 1; step <= 120U; ++step) {
+        if (host.pre_step(combat) > 0U) {
+            respawned_at = step;
+            break;
+        }
+    }
+    check(respawned_at == 120U && host.car(0U).car_active && host.car(0U).current_health == 80,
+          "hosted car respawns 120 updates after its destruction at full health");
+    check(!combat.source(1U).has_value(), "respawn clears the hosted car's attribution");
+}
+
+// The hosted pipeline (host shots against the local car) reproduces the hits and
+// ammunition of the production CombatScenario for the same fixture. Both sides use
+// the same model ellipse; the scenario also steps the stationary cars (zero input),
+// so the comparison is on hits and health loss, not on the car pose.
+void test_host_matches_combat_scenario() {
+    const auto course = ground_course(40.0F);
+    const auto params = fixture_params();
+    std::array<std::byte, 64U> encoded{};
+    const auto model = combat_test::make_combat_test_model(encoded);
+
+    // CombatScenario reference: owner (id 0) stationary, shooter (id 1) firing the MG.
+    auto owner_spec = production_participant(0U, 2U, model);
+    owner_spec.initial = local_car(2.0, 5.0);
+    owner_spec.initial.max_health = owner_spec.initial.current_health = 80;
+    owner_spec.muzzle_half_extent = 0.09F;
+    auto shooter_spec = production_participant(1U, 2U, model);
+    shooter_spec.initial = car_at(0.0, 5.0, 0.0);
+    shooter_spec.initial.fun_self_index = 1;
+    shooter_spec.initial.max_health = shooter_spec.initial.current_health = 80;
+    shooter_spec.muzzle_half_extent = 0.09F;
+    shooter_spec.front_weapon_ids = {0, -1, -1};
+    shooter_spec.equipment = ammo(20U);
+    shooter_spec.script.assign(120U, CombatScriptInput{});
+    for (std::size_t t = 0; t < 60U; ++t) shooter_spec.script[t].fire_held[0] = true;
+    CombatScenarioConfig cfg;
+    cfg.participants = {owner_spec, shooter_spec};
+    CombatScenario reference(course, cfg);
+    reference.run_until({}, 120U);
+
+    // Hosted pipeline with the same fixture.
+    auto local = local_car(2.0, 5.0);
+    auto local_eq = ammo(0U);
+    auto shooter = hosted_spec(1U, 0.0, 5.0, ammo(20U));
+    shooter.front_weapon_ids = {0, -1, -1};
+    shooter.fire_script.assign(60U, std::array<bool, 3U>{true, false, false});
+    FunExtraFrontHost host(course, {shooter});
+    FunCombatAttribution combat(2U);
+    std::size_t blocked = 0U;
+    const auto hosted_hits = run_hosted_against_local(host, local, params, local_eq, combat, 120U, blocked);
+
+    std::size_t reference_hits = 0U;
+    for (const auto& hit : reference.hits_received(0U)) reference_hits += hit.victim == 0U;
+    const auto reference_loss = owner_spec.initial.current_health - reference.car(0U).current_health;
+    check(reference_hits >= 2U && hosted_hits == reference_hits,
+          "hosted shots hit the local car as many times as the production scenario");
+    check(local.current_health == 80 - 6 * static_cast<std::int32_t>(hosted_hits) &&
+              reference_loss == 6 * static_cast<std::int32_t>(reference_hits),
+          "hosted and production health loss agree (6 per unprotected machinegun hit)");
+    check(reference.attribution().source(0U) == combat.source(0U) &&
+              combat.source(0U) == std::optional<std::size_t>{1U},
+          "hosted and production attribution of the owner agree");
+    check(reference.equipment(1U).front[0].remaining < 20U &&
+              host.equipment(0U).front[0].remaining == reference.equipment(1U).front[0].remaining,
+          "hosted and production shooter ammunition agree (both fire from the same trigger)");
+}
+
 } // namespace
 
 int main() {
@@ -243,6 +646,12 @@ int main() {
     test_host_is_empty_by_default();
     test_host_matches_direct_and_reports_hits();
     test_host_validation();
+    test_default_session_is_unchanged();
+    test_hosted_shot_damages_local_and_credits_shooter();
+    test_hosted_protection_and_emp_on_local();
+    test_hosted_rear_mine_damages_local();
+    test_local_shot_hits_hosted_and_credits_owner();
+    test_host_matches_combat_scenario();
     if (failures != 0) {
         std::cerr << failures << " fun participant combat check(s) failed\n";
         return 1;

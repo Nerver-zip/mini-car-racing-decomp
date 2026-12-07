@@ -485,6 +485,14 @@ static uint32_t g_fun_face_trace = 0U;
 static uint32_t g_fun_face_rows = 0U;
 static int      g_fun_face_in_window = 0;
 static uint32_t g_fun_face_index = 0U;
+/* MCR-13 collision probe (research only): FUN_COLLISION_TRACE=1 records the car
+ * bodies around each FUN_0040d9b0 call. FUN_PREPARE_RAM_BOOSTER=<participant>
+ * sets that car's Ram-Booster source byte (+0xb08) once, at the first update whose
+ * tick is at least FUN_PREPARE_RAM_TICK (default 500). Prepared state only. */
+static uint32_t g_fun_collision_trace = 0U;
+static uint32_t g_fun_collision_rows = 0U;
+static uint32_t g_fun_prepare_ram_booster = 0xFFFFFFFFU;
+static uint32_t g_fun_prepare_ram_tick = 500U;
 /* FUN_HOMING_TARGET_XY=x1,y1,x2,y2,x3,y3 (micro-units) replaces the fixture XY of the
  * homing probe; the default positions are used when absent. */
 static uint32_t g_fun_homing_xy_valid = 0U;
@@ -873,6 +881,12 @@ static void parse_config_line(const char* key, const char* val) {
         parse_homing_xy(val);
     } else if (c_streq(key, "FUN_FACE_TRACE")) {
         g_fun_face_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_COLLISION_TRACE")) {
+        g_fun_collision_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_RAM_BOOSTER")) {
+        g_fun_prepare_ram_booster = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_RAM_TICK")) {
+        g_fun_prepare_ram_tick = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_HOMING_TARGET_PROBE")) {
         g_fun_homing_target_probe = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REFILL")) {
@@ -1738,6 +1752,66 @@ static float __fastcall hook_face_height(void* manager, uint32_t unused, void* a
     return height;
 }
 
+/* MCR-13 collision probe (research only, FUN_COLLISION_TRACE=1). Call-through at
+ * 0x4202bd, the call to the car-to-car routine FUN_0040d9b0 made by FUN_004201b0
+ * for an ordered pair: `first` (car i) is in ECX and `second` (car j) is the stack
+ * argument. For pairs whose centres are closer than 3.0 units (up to 1200 rows),
+ * the hook copies 0x418 bytes of each car from +0x6f8 before and after the original
+ * call. Row layout: 16-byte header (tick, car i, car j, reserved), then car i
+ * before, car j before, car i after, car j after. The original call and its
+ * result are unchanged. Offsets inside a block are car offset minus 0x6f8. */
+#define COLLISION_BODY_BASE 0x006F8U
+#define COLLISION_BODY_LEN  0x00418U
+#define COLLISION_CAR_STRIDE 0x00BB8U
+typedef void (__fastcall *fn_vehicle_collision_t)(void*, uint32_t, void*);
+
+static void __fastcall hook_vehicle_collision(void* first, uint32_t unused, void* second) {
+    const uint8_t* a = (const uint8_t*)first;
+    const uint8_t* b = (const uint8_t*)second;
+    const uint8_t* cars = g_race_coord ? g_race_coord + OFF_COORD_CAR0 : 0;
+    int record = 0;
+    uint32_t tick = 0U;
+    uint32_t index_i = 0U;
+    uint32_t index_j = 0U;
+    /* Static buffers: a 4 KB stack frame would need __chkstk, which the
+     * freestanding DLL does not link. The hook is not reentrant. */
+    static uint8_t before_i[COLLISION_BODY_LEN];
+    static uint8_t before_j[COLLISION_BODY_LEN];
+    static uint8_t after_i[COLLISION_BODY_LEN];
+    static uint8_t after_j[COLLISION_BODY_LEN];
+    if (g_fun_collision_trace && g_fun_collision_rows < 1200U && cars && a >= cars && b >= cars) {
+        index_i = (uint32_t)((a - cars) / COLLISION_CAR_STRIDE);
+        index_j = (uint32_t)((b - cars) / COLLISION_CAR_STRIDE);
+        const double dx = rd_f64(a, OFF_CAR_POS_X) - rd_f64(b, OFF_CAR_POS_X);
+        const double dy = rd_f64(a, OFF_CAR_POS_Y) - rd_f64(b, OFF_CAR_POS_Y);
+        record = (dx * dx + dy * dy) < 9.0;
+        tick = rd_u32(g_race_coord, OFF_COORD_TICK);
+    }
+    if (record) {
+        memcpy(before_i, a + COLLISION_BODY_BASE, COLLISION_BODY_LEN);
+        memcpy(before_j, b + COLLISION_BODY_BASE, COLLISION_BODY_LEN);
+    }
+    ((fn_vehicle_collision_t)(uintptr_t)0x0040D9B0U)(first, unused, second);
+    if (record) {
+        memcpy(after_i, a + COLLISION_BODY_BASE, COLLISION_BODY_LEN);
+        memcpy(after_j, b + COLLISION_BODY_BASE, COLLISION_BODY_LEN);
+        const uint32_t header[4] = {tick, index_i, index_j, 0U};
+        static HANDLE collision_file = INVALID_HANDLE_VALUE;
+        if (collision_file == INVALID_HANDLE_VALUE)
+            collision_file = CreateFileA(QA_IO_DIR "\\fun_collision_calls.bin", GENERIC_WRITE,
+                                         FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (collision_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(collision_file, header, sizeof(header), &written, 0);
+            WriteFile(collision_file, before_i, sizeof(before_i), &written, 0);
+            WriteFile(collision_file, before_j, sizeof(before_j), &written, 0);
+            WriteFile(collision_file, after_i, sizeof(after_i), &written, 0);
+            WriteFile(collision_file, after_j, sizeof(after_j), &written, 0);
+            ++g_fun_collision_rows;
+        }
+    }
+}
+
 typedef struct HookSite {
     const char* name;
     uint32_t    call_va;
@@ -1758,6 +1832,7 @@ static const HookSite g_hook_sites[] = {
     { "fun_rng_item2", 0x00422E94U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_rng_item3", 0x00422EB1U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_edges", 0x004118A2U, 0x00412AD0U, (void*)hook_projectile_edges },
+    { "vehicle_collision", 0x004202BDU, 0x0040D9B0U, (void*)hook_vehicle_collision },
     { "fun_ground", 0x004118C5U, 0x00412190U, (void*)hook_projectile_ground },
     { "fun_face_height", 0x0041225FU, 0x00412430U, (void*)hook_face_height },
     { "fun_homing", 0x004117FFU, 0x00411B40U, (void*)hook_homing_probe },
@@ -1843,6 +1918,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
         if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
+        if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
@@ -1881,6 +1957,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
         if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
+        if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
@@ -2596,6 +2673,23 @@ static char __fastcall hook_loop_step(void* coord) {
             else
                 write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT injected car XY into own projectile path");
         }
+    }
+
+    /* Research-only prepared state (MCR-13): set the Ram-Booster source byte
+     * (+0xb08) of one participant once, at the first update at or after
+     * FUN_PREPARE_RAM_TICK. FUN_0040d9b0 reads it only as the other car's source
+     * flag; no other field is written. */
+    if (g_fun_prepare_ram_booster != 0xFFFFFFFFU && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= g_fun_prepare_ram_tick) {
+        if (g_fun_prepare_ram_booster < rd_u32(cptr, OFF_COORD_PARTICIPANTS)) {
+            uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0 +
+                (size_t)g_fun_prepare_ram_booster * COLLISION_CAR_STRIDE;
+            car[0xb08U] = 1U;
+            write_log_line("INFO FUN_PREPARE_RAM_BOOSTER set source flag +0xb08 (prepared state)");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_RAM_BOOSTER participant out of range");
+        }
+        g_fun_prepare_ram_booster = 0xFFFFFFFFU;
     }
 
     /* Prepared owner return after the first fragment's immunity has elapsed.

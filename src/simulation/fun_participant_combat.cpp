@@ -5,10 +5,22 @@
 
 namespace mcr::simulation {
 
+void validate_extra_front_layout(std::span<const FunExtraFrontSpec> specs,
+                                 std::size_t qa_count, std::size_t participants) {
+    if (participants != 1U + qa_count + specs.size())
+        throw std::invalid_argument("extra front layout: participant count must be 1 + qa + hosted");
+    for (const auto& spec : specs) {
+        if (spec.id <= qa_count || spec.id >= participants)
+            throw std::invalid_argument(
+                "extra front layout: hosted ids must follow the owner and the QA participants");
+    }
+}
+
 FunExtraFrontHost::Hosted::Hosted(const CourseCollisionWorld& course, FunExtraFrontSpec source)
     : spec(std::move(source)),
       car(spec.car),
       equipment(spec.equipment),
+      lifecycle(spec.car, course),
       front(course) {
     front.reset(spec.front_weapon_ids, spec.id);
 }
@@ -32,19 +44,75 @@ FunExtraFrontHost::FunExtraFrontHost(const CourseCollisionWorld& course,
         }
         if (any_front && !(spec.muzzle_half_extent > 0.0F))
             throw std::invalid_argument("extra front host: muzzle_half_extent must be set for shooters");
+        if (spec.rear_weapon_id < -1 || spec.rear_weapon_id > 4)
+            throw std::invalid_argument("extra front host: rear weapon id must be -1 or 0..4");
     }
     hosted_.reserve(specs.size());
     for (auto& spec : specs) hosted_.emplace_back(course, std::move(spec));
 }
 
-void FunExtraFrontHost::step(std::span<const FunFrontProjectileWorld::Target> local_targets) {
+bool FunExtraFrontHost::hosts(std::uint8_t id) const noexcept {
+    for (const auto& hosted : hosted_)
+        if (hosted.spec.id == id) return true;
+    return false;
+}
+
+std::size_t FunExtraFrontHost::pre_step(FunCombatAttribution& combat) {
+    std::size_t respawned = 0U;
+    for (auto& hosted : hosted_) {
+        const bool was_active = hosted.car.car_active;
+        (void)hosted.lifecycle.pre_step(hosted.car);
+        if (!was_active && hosted.car.car_active) {
+            combat.clear(hosted.spec.id);
+            ++respawned;
+        }
+    }
+    return respawned;
+}
+
+void FunExtraFrontHost::append_targets(std::vector<FunFrontProjectileWorld::Target>& out) {
+    for (auto& hosted : hosted_) {
+        if (hosted.car.car_active)
+            out.push_back({&hosted.car, &hosted.spec.params, &hosted.equipment, hosted.spec.id});
+    }
+}
+
+void FunExtraFrontHost::deploy_rear(FunRearMineWorld& rear, FunRearMineWorld::Update& update) {
+    for (auto& hosted : hosted_) {
+        if (hosted.spec.rear_weapon_id < 0) continue;
+        const bool held = inputs_enabled_ && updates_ < hosted.spec.rear_script.size() &&
+                          hosted.spec.rear_script[static_cast<std::size_t>(updates_)];
+        const bool pressed = hosted.rear_sampler.step(updates_, held);
+        const auto deployed = rear.deploy(hosted.car, hosted.equipment, hosted.spec.id,
+                                          hosted.spec.rear_weapon_id, pressed);
+        update.charge_consumed = update.charge_consumed || deployed.charge_consumed;
+        update.mine_created = update.mine_created || deployed.mine_created;
+    }
+}
+
+void FunExtraFrontHost::append_rear_targets(std::vector<RearContactTarget>& out) {
+    for (auto& hosted : hosted_)
+        out.push_back({hosted.spec.id, hosted.car, hosted.spec.params, hosted.equipment});
+}
+
+bool FunExtraFrontHost::queue_cluster(std::uint8_t deployer, const std::array<float, 3U>& position) {
+    for (auto& hosted : hosted_) {
+        if (hosted.spec.id != deployer) continue;
+        hosted.pending_clusters.push_back(position);
+        return true;
+    }
+    return false;
+}
+
+void FunExtraFrontHost::step(std::span<const FunFrontProjectileWorld::Target> external_targets) {
     for (std::size_t i = 0; i < hosted_.size(); ++i) {
         auto& shooter = hosted_[i];
         std::array<bool, 3U> held{};
-        if (updates_ < shooter.spec.fire_script.size())
+        if (inputs_enabled_ && updates_ < shooter.spec.fire_script.size())
             held = shooter.spec.fire_script[static_cast<std::size_t>(updates_)];
 
-        std::vector<FunFrontProjectileWorld::Target> targets(local_targets.begin(), local_targets.end());
+        std::vector<FunFrontProjectileWorld::Target> targets(external_targets.begin(),
+                                                             external_targets.end());
         for (std::size_t j = 0; j < hosted_.size(); ++j) {
             if (j == i) continue;
             auto& other = hosted_[j];
@@ -54,8 +122,27 @@ void FunExtraFrontHost::step(std::span<const FunFrontProjectileWorld::Target> lo
         shooter.front.update_scripted(shooter.car, shooter.spec.params,
                                       shooter.spec.muzzle_half_extent, shooter.equipment, held,
                                       targets);
+        for (const auto& position : shooter.pending_clusters)
+            shooter.front.world().spawn_cluster(position, shooter.spec.id);
+        shooter.pending_clusters.clear();
     }
     ++updates_;
+}
+
+std::size_t FunExtraFrontHost::post_step(FunModeSession& session, FunCombatAttribution& combat) {
+    std::size_t destroyed = 0U;
+    for (auto& hosted : hosted_) {
+        const bool was_active = hosted.car.car_active;
+        hosted.lifecycle.post_step(hosted.car, &hosted.equipment.special_remaining);
+        if (was_active && !hosted.car.car_active) {
+            // Same guard as the owner's FunCombatAttribution::destroyed call in
+            // CombatScenario: only the finish lock blocks the credit.
+            combat.destroyed(hosted.spec.id, session, !hosted.car.finish_lock);
+            ++destroyed;
+        }
+        if (session.finished()) hosted.car.finish_lock = true;
+    }
+    return destroyed;
 }
 
 const FunExtraFrontSpec& FunExtraFrontHost::spec(std::size_t index) const {

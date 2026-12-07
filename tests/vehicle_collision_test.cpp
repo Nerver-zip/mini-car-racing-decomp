@@ -7,6 +7,7 @@
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/vehicle_collision.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -123,12 +124,15 @@ void test_height_gate() {
 }
 
 // Head-on approach along the axis with a small lateral offset to avoid
-// degenerate edge crossings. Hand-derived values (yaw 0, mass 2, e = 0.45):
-//   normal n = (0.99846, 0.05547), c = -0.99846, so x = -1 and e = 0.45;
+// degenerate edge crossings. Hand-derived values (yaw 0, mass 2):
+//   normal n = (0.99846, 0.05547), c = -0.99846, so x = c and
+//   e = 0.95 + 0.5 * c = 0.45077 (the earlier two-value step gave 0.45; see the
+//   captured contact test below);
 //   each victim's impulse before the clamp is about 2.70, so it clamps to 1.5
 //   and damage = trunc(10 * 1.5 + 0.5) = 15 each way;
 //   with the first car flagged as Ram-Booster the second car takes 45;
-//   velocities after the contact: first (2.7638, -0.2492), second (7.2362, 0.2492).
+//   velocities after the contact: first (5 - 4.96926 e, -0.55386 e) =
+//   (2.7600, -0.2497), second (7.2400, 0.2497).
 void test_head_on_contact() {
     auto a = unit_box(0.0, 0.0, 10.0, 0.0, 1);
     auto b = unit_box(0.9, 0.05, 0.0, 0.0, 2);
@@ -151,10 +155,10 @@ void test_head_on_contact() {
           "position split is symmetric about the original centres");
     check(a.pos_x * out.normal[0] + a.pos_y * out.normal[1] < 0.0,
           "first car moves against the normal");
-    check(near(a.vel_x, 2.7638, 0.001) && near(a.vel_y, -0.2492, 0.001),
-          "first car rebounds with restitution 0.45 (hand value 5 - 2.2362, -0.2492)");
-    check(near(b.vel_x, 7.2362, 0.001) && near(b.vel_y, 0.2492, 0.001),
-          "second car is pushed forward (hand value 5 + 2.2362, 0.2492)");
+    check(near(a.vel_x, 2.7600, 0.0005) && near(a.vel_y, -0.2497, 0.0005),
+          "first car rebounds with restitution 0.95 + 0.5c = 0.45077 (hand value 5 - 4.96926e, -0.55386e)");
+    check(near(b.vel_x, 7.2400, 0.0005) && near(b.vel_y, 0.2497, 0.0005),
+          "second car is pushed forward (hand value 5 + 4.96926e, 0.55386e)");
     check(a.yaw == 0.0 && b.yaw == 0.0, "no spin for a purely normal approach");
     check(!a.grip && !b.grip && a.geometry_dirty && b.geometry_dirty,
           "victims lose grip and need a refresh");
@@ -162,6 +166,62 @@ void test_head_on_contact() {
               out.effect->intensity == 369 && out.effect->x == static_cast<float>(a.pos_x) &&
               out.effect->y == static_cast<float>(a.pos_y),
           "spark uses event 0x170 at the first car, intensity trunc(1.45 * 255)");
+}
+
+// Captured original contact (MCR-13 run fun-duel-contact-b, tick 468, no prepared
+// state; analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md). Inputs are the
+// pre-call bytes of the two cars; the expectations are the original post-call bytes
+// and the health drops (first car 60 -> 56, second car 50 -> 48). The original
+// restitution fits 0.95 + 0.5c with c = -0.729268, i.e. e = 0.585366.
+void test_captured_original_contact() {
+    const std::array<float, 4> extents{-0.04513867571949959F, 0.04537500441074371F,
+                                       -0.08921387046575546F, 0.08921387046575546F};
+    VehicleCollisionBody a;
+    a.pos_x = 5.584540348734546;
+    a.pos_y = -3.2034472452095004;
+    a.pos_z = -0.00020833334161175622;
+    a.vel_x = 0.40556607153485974;
+    a.vel_y = -0.32072848243061386;
+    a.yaw = 2.472476331087196;
+    a.cos_yaw = -0.7843701111147462;
+    a.sin_yaw = 0.6202930990989991;
+    a.extents = extents;
+    a.nominal_mass = 2.2477452754974365F;
+    a.participant = 1;
+    a.grip = true;
+    a.geometry_dirty = true;
+
+    VehicleCollisionBody b;
+    b.pos_x = 5.696297225103147;
+    b.pos_y = -3.116316586711312;
+    b.pos_z = -0.00020833334161175622;
+    b.vel_x = -1.4708374081441478;
+    b.vel_y = -0.1488619798432248;
+    b.yaw = 3.3225677811068484;
+    b.cos_yaw = -0.9836686483968774;
+    b.sin_yaw = -0.17998886121385516;
+    b.extents = extents;
+    b.nominal_mass = 2.2477452754974365F;
+    b.participant = 0;
+    b.grip = false;
+    b.geometry_dirty = true;
+
+    const auto out = resolve_vehicle_collision(a, b);
+    check(out.contact && out.damage_count == 2U, "captured contact charges both cars");
+    check(out.damage[0].victim == 0U && out.damage[0].amount == 4 && out.damage[0].cause == 0,
+          "captured first car takes 4 from participant 0 (health 60 -> 56)");
+    check(out.damage[1].victim == 1U && out.damage[1].amount == 2 && out.damage[1].cause == 1,
+          "captured second car takes 2 from participant 1 (health 50 -> 48)");
+    check(near(a.vel_x, -0.6178003326058388, 1e-5) && near(a.vel_y, -0.779669776558876, 1e-5),
+          "captured first-car velocity matches the original (restitution 0.585366)");
+    check(near(b.vel_x, -0.4474710375070572, 1e-5) && near(b.vel_y, 0.3100792020559311, 1e-5),
+          "captured second-car velocity matches the original");
+    check(near(a.pos_x, 5.582190957154918, 1e-5) && near(a.pos_y, -3.2052789358739036, 1e-5),
+          "captured first-car position split matches the original");
+    check(near(b.pos_x, 5.698646616682775, 1e-5) && near(b.pos_y, -3.1144848960469087, 1e-5),
+          "captured second-car position split matches the original");
+    check(near(a.yaw, 2.456752096804226, 1e-6) && near(b.yaw, 3.3605215900105425, 1e-6),
+          "captured spin terms match the original yaw");
 }
 
 void test_ram_booster_source_flag() {
@@ -235,6 +295,7 @@ int main() {
     test_dirty_latch_and_separation();
     test_height_gate();
     test_head_on_contact();
+    test_captured_original_contact();
     test_ram_booster_source_flag();
     test_stationary_overlap();
     test_protection_interaction();

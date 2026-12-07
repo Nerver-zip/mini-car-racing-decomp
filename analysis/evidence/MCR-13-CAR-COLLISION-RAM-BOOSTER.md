@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 car-to-car collision and Ram-Booster evidence"
-summary: "Static x86 reconstruction of the pairwise car collision FUN_0040d9b0 and its geometry helper FUN_0040d850, the damage and impulse formulas, the Ram-Booster source flag and the observed writers of its special fields. The Fun setup writer is found but its input is never observed as cell 0 or 1. Standalone native port with deterministic tests; no runtime parity claim."
+summary: "Static x86 reconstruction of the pairwise car collision FUN_0040d9b0 and its geometry helper FUN_0040d850, the damage and impulse formulas, the Ram-Booster source flag and the observed writers of its special fields. The Fun setup writer is found but its input is never observed as cell 0 or 1. Native port with deterministic tests; runtime parity for one natural two-car contact pair (two contacts, both matched; restitution corrected to 0.95 + 0.5c), Ram-Booster branch checked with a prepared flag only."
 category: evidence
 status: current
 tags:
@@ -92,8 +92,11 @@ Victim update, per victim `k` (observed; first car `k = 0`, second `k = 1`):
    `rel_y*u_x − rel_x*u_y` and `along` is the radius-normalised dot of the
    victim's heading with its offset from the centroid. **The spin changes yaw
    only**; the code does not store `+0x750`/`+0x758` in this routine.
-4. Restitution: `c = (rel·N_v)/|rel|`. `e = 0.95 + 0.5 * x`, where `x = −1`
-   when `c <= 0` (NaN included) and `x = 0` otherwise. This gives 0.45 or 0.95.
+4. Restitution: `c = (rel·N_v)/|rel|`. `e = 0.95 + 0.5 * x`. The static reading
+   said `x = −1` for `c <= 0` and `x = 0` otherwise (0.45 or 0.95). **Runtime
+   correction (2026-12-07):** the original's fitted `e` equals `0.95 + 0.5c` for
+   `c < 0` (see [Runtime capture](#runtime-capture-two-driver-deathmatch-2026-12-07)).
+   `x = 0` for `c > 0` remains the static reading and is not exercised by any capture.
 5. Grip cleared (`+0x8b4 = 0`).
 6. Velocity: `dv` is built from `jn = (−a−b)*e` and the tangential term; the
    new velocity is `avg + dv` in double.
@@ -263,6 +266,54 @@ at `0x422c51`, `add eax,0xbb8` at `0x422c8a`), so the flags are `[eax+0x194]`
   and agree with the implementation.
 - Build and ctest results are recorded in the final report, not here.
 
+## Runtime capture: two-driver Deathmatch (2026-12-07)
+
+Labels: **observed** = read from the original's runtime bytes; **prepared** =
+state established before the contact by a research-only shim switch; **inferred**
+= derived from the observed values.
+
+- **Fixture (observed route, zero damage injection).** `analysis/qa_harness/fun_duel_run.py`
+  seeds two synthetic drivers (`Alpha` participant 0, `Bravo` participant 1), enters
+  split-screen Deathmatch on world 41 through the original menus and starts the
+  race. Participant 1 gets no input. Participant 0 is steered toward it by the
+  heading controller of `fun_ctf_route_driver.py`, so the contact is a natural drive
+  into a parked car. Reproduction: [QA-HARNESS two-driver section](../../docs/QA-HARNESS.md#two-driver-deathmatch-car-contact-mcr-13).
+  Canonical `AsphaltDuell.exe` `75df2508...`, DAT `0ee5d9ef...`.
+- **Runs.** `fun-duel-contact-b` (no prepared state) and `fun-duel-contact-ram0`
+  (prepared: participant 0's `+0xb08 = 1` from tick 300, shim
+  `FUN_PREPARE_RAM_BOOSTER`). Both contact at tick 468 and again at tick 497.
+  `fun_collision_calls.bin` SHA-256 prefixes `d164f6b4` and `2444b93e`;
+  `fun_duel_pose.bin` `3d77dedc` and `5974c760`. Ignored local captures under
+  `analysis/raw/qa-harness/`.
+- **Observed health and damage.** Contact b, tick 468: participant 1 `60 -> 56`
+  (damage 4, cause 0), participant 0 `50 -> 48` (damage 2, cause 1). Tick 497:
+  participant 1 `56 -> 50` (damage 6 in the original and in the native port; run b). Native `resolve_vehicle_collision` damage amounts equal the
+  health drops in every contact row (4/2 and 6/0 for b).
+- **Observed positions, yaw and grip.** Post-call `pos`, `yaw` and grip of both
+  cars match the native port within `2.2e-8` in every contact row of both runs.
+- **Observed velocity mismatch and its cause.** The first native version gave
+  velocities `(-0.5981, -0.6537)` where the original gave `(-0.6178, -0.7797)` for
+  the first car (second car the opposite error). Fitting the original's
+  velocity change as `e * D` (D = the `e = 1` form of the impulse term) gives
+  `e = 0.585366` for both victims with residual about `1e-8`. The native code used
+  the static two-value step (`e = 0.45` for `c <= 0`). **Fix:** `x = c` for `c < 0`
+  (`e = 0.95 + 0.5c`, `c = -0.729268` at tick 468). `c > 0` keeps `x = 0`
+  (inferred from the static reading). NaN keeps `x = -1` (unobserved).
+- **Observed Ram-Booster branch (prepared state).** With participant 0's source
+  flag set, the victim-zero damage at tick 468 is `22` (original health `60 -> 38`)
+  and the native port gives `22`. The tick-497 contact gives `6` in both. This
+  confirms the tripled, un-offset impulse path through `FUN_0040ef00`. It does
+  **not** test whether the garage ever sets the flag: that remains open item 1.
+- **Not captured.** Spark (`FUN_00443e10`), other masses, speeds and angles, and
+  the separate `c > 0` branch. The collision probe records only pairs within 3
+  units, and this pair approached head-on from one direction.
+- **Shim.** `FUN_COLLISION_TRACE=1` (call-through at `0x4202bd`, `FUN_0040d9b0`),
+  `FUN_PREPARE_RAM_BOOSTER` / `FUN_PREPARE_RAM_TICK` (research only). Both are gated
+  and absent from normal runs. Native comparison: `analysis/qa_harness/collision_compare.py`
+  with `collision_native_replay.cpp`. Tests: `captured-original-contact` regression in
+  `tests/vehicle_collision_test.cpp` (tick 468 inputs and original outputs); head-on
+  expectations updated to `e = 0.45077` (velocities `(2.7600, -0.2497)` and `(7.2400, 0.2497)`).
+
 ## Open unknowns
 
 1. **The Fun setup writes `+0xb08`/`+0xb09` only when row `R(i)+0x14` is 0 or 1,
@@ -274,10 +325,11 @@ at `0x422c51`, `add eax,0xbb8` at `0x422c8a`), so the flags are `[eax+0x194]`
    copy-back `0x41af84`, selector 1/5/6 copy-in `0x41af25`, rows 2 and up of the
    Fun input, and the count `[input+0]`) are not fully traced.
 3. x87 precision is approximated; results are not bit-exact.
-4. No runtime capture of a car-to-car contact, damage amount or spark. Session 3
-   (2026-12-07) did not drive one: a two-driver Deathmatch needs a synthetic second
-   driver profile, and no such profile fixture exists in the tree or the Wine prefix.
-   The shim's pose preparation writes car 0 only. Blocked, not attempted further.
+4. Runtime contact: **resolved for one pair and two contacts** (see the runtime
+   section). Still open: spark (the original's `FUN_00443e10`/`FUN_00443fc0` event
+   was not compared), other speeds, angles and masses, the `c > 0` branch, the
+   victim-zero spin, and whether the garage cell ever sets `+0xb08` (open item 1).
+   The Ram-Booster effect was verified only with a prepared `+0xb08` flag.
 5. The spin changes yaw only. Whether the original updates `+0x750`/`+0x758`
    elsewhere is not checked here.
 6. A victim at zero radius from the centroid divides by zero in the spin term.

@@ -606,6 +606,59 @@ int main() {
         }
     }
 
+    {
+        // Non-owner shooter against participant 0 (the role a hosted shooter plays against
+        // the local car in the drive loop). One Missile (40 damage) kills a 30-health car
+        // and the kill is credited to the shooter, not to the victim.
+        auto shooter = car(1, 0.0, 0.0, 0.0, 80);
+        shooter.front_weapon_ids = {3, -1, -1};
+        shooter.equipment.front[0] = slot(1U);
+        shooter.script = script(1U);
+        fire(shooter.script, 0U, 1U);
+        auto victim = car(0, 3.0, 0.0, 0.0, 30);
+        CombatScenarioConfig cfg;
+        cfg.participants = {victim, shooter};
+        CombatScenario sc(course, cfg);
+        sc.run_until({}, 200U);
+        bool destroyed_credited = false;
+        std::optional<std::uint8_t> destroyed_source;
+        bool seen_destroyed = false;
+        for (const auto& record : sc.telemetry())
+            for (const auto& e : record.events)
+                if (e.kind == CombatEventKind::destroyed && e.participant == 0U && !seen_destroyed) {
+                    seen_destroyed = true;
+                    destroyed_credited = e.credited;
+                    destroyed_source = e.source;
+                }
+        check(seen_destroyed && destroyed_credited && destroyed_source == std::optional<std::uint8_t>{1U},
+              "non-owner kill: destruction of participant 0 is attributed to participant 1 and credited");
+        check(sc.session().combat_result(1U, 0U) == 1 && sc.session().score(1U) == 1 &&
+                  sc.session().score(0U) == 0,
+              "non-owner kill: session credits participant 1 only");
+    }
+    {
+        // The same non-owner Missile against a protected participant 0: the charge absorbs
+        // the hit, health is kept, and a blocked hit attributes nothing.
+        auto shooter = car(1, 0.0, 0.0, 0.0, 80);
+        shooter.front_weapon_ids = {3, -1, -1};
+        shooter.equipment.front[0] = slot(1U);
+        shooter.script = script(1U);
+        fire(shooter.script, 0U, 1U);
+        auto victim = car(0, 3.0, 0.0, 0.0, 80);
+        victim.equipment.special_remaining = 1U;
+        CombatScenarioConfig cfg;
+        cfg.participants = {victim, shooter};
+        CombatScenario sc(course, cfg);
+        sc.run_until({}, 200U);
+        const auto& received = sc.hits_received(0U);
+        check(received.size() == 1U && received[0].blocked && received[0].attacker == 1U,
+              "protected non-owner shot: one blocked hit from participant 1");
+        check(sc.car(0U).current_health == 80 && sc.equipment(0U).special_remaining == 0U,
+              "protected non-owner shot: health kept and the charge is spent");
+        check(!sc.attribution().source(0U).has_value(),
+              "protected non-owner shot: a blocked hit does not attribute participant 0");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " combat scenario check(s) failed\n";
         return 1;

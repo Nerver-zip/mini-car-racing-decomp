@@ -16,23 +16,31 @@ tags:
 human as participant 0 through the owner-aware code that `CombatScenario`
 uses: front shots carry the owner, rear objects are deployed by it and tested
 against every active participant, and attribution records each unblocked cause.
-QA fixtures (IDs 1..7) remain targets only and never shoot, deploy or steer.
-The 33-selection Fun smoke matrix passes on the base and changed binaries, and
-their gameplay logs match apart from wall-clock perf and harness timing lines.
+QA fixtures (IDs 1..7) remain stationary targets only and never shoot, deploy
+or steer. Hosted extra participants (`FunExtraFrontHost`, opt-in through
+`NativeOriginalDriveLoopOptions::extra_front_participants`, empty by default)
+are two-way: their shots and rear objects damage the local car through the
+production path, with kill credit, protection and EMP; the local car's shots
+credit them the same way. They are fixed-pose and scripted (no AI). Their
+tests are `fun-participant-combat` and `combat-scenario`. Hosted participants
+are native-only fixtures and add no Original evidence. The drive-loop wiring
+is build-checked and code-reviewed only, because the loop needs an SDL window.
 The garage Ram-Booster is carried into vehicle state as
-`fun_ram_booster_source` (`fun_apply_ram_booster`). Only the car-to-car routine
-reads it, and solo play never calls that routine because no other car moves.
-Garage-to-gameplay transfer for all eight models is covered by
-`fun-garage-transfer`. Multi-session isolation, exhaustion and refill,
-protection followed by destruction, and no-fixture defaults are covered by
-`fun-session-lifecycle`. Multiplayer or AI must step `resolve_vehicle_collision`
-per ordered pair, as `CombatScenario` does. The original's `+0xb08` writer is
-`FUN_004229f0`, but the garage special it reads was only observed as -1, so the
-Ram-Booster effect in a multi-car race is unverified. Open: owner-immunity
-timing (D4) and remaining slope geometries (GOAL section 6),
-natural multi-vehicle captures for Disruptor, EMP-Missile, Swarmer and Homing,
-the rear and extra charge model for items beyond the standard mine (one charge
-per level is extrapolated), full-pool eviction, and collision spark. The
+`fun_ram_booster_source`; only the car-to-car routine reads it, and solo play
+never calls that routine. Garage-to-gameplay transfer for all eight models is
+covered by `fun-garage-transfer`; isolation, exhaustion, refill and protection
+by `fun-session-lifecycle`.
+The per-item status for every GOAL section 18 row is in the
+[MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md). No row is
+fully verified, and the matrix lists the unmet GOAL section 22 items. Main open
+items: terrain geometries beyond worlds 42/43 (Plasma/Quantumtorpedo/Missile and
+six more weapons match prepared-pose captures there; edge-height operand D1 not
+probed); one natural two-car contact pair (restitution fitted to it) and a
+prepared Ram-Booster flag run match native; natural multi-vehicle captures for Disruptor, EMP-Missile, Swarmer and Homing;
+the Ram-Booster effect in a multi-car race; the rear and extra charge model
+beyond the standard mine; full-pool eviction; collision spark; the Armor Up
+pickup (no regression test); the low-health latch (D4); and upgrade effects on
+driving beyond six purchased-state runs to tick 504. The
 `native-race-projection-local-capture` test is skipped without a local raw
 capture. Details: [MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md)
 and [Ram-Booster evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md).
@@ -382,12 +390,16 @@ original Missile pickup path remains unobserved.
 
 ## Validation
 
-- The dev and core configure/build and CTest suites passed locally. The
-  optional projection capture was skipped in both; the core preset disables
-  the MSD asset test, which passed in dev.
-- Python unit tests ran 208 tests with two skips; all 19 preservation-audit
-  unit tests passed. Documentation validation, the regenerated preservation audit
-  (`--check`) and `git diff --check` pass.
+- On 2026-12-07, after the hosted-combat change, the dev and core presets
+  configured, built and passed headless CTest with `DISPLAY` and
+  `WAYLAND_DISPLAY` unset and the four Xvfb-backed tests excluded. Dev: 93
+  tests, 92 passed, 1 skipped (`native-race-projection-local-capture`, asset-gated).
+  Core: 100% passed out of 90 counted tests; `msd-local-asset` is disabled in
+  that preset. `check_docs.py` passes. `mcr_preservation_audit.py` was
+  regenerated (it now indexes the parity matrix in `reconciliation.json`) and
+  `--check` passes. No GUI or Wine run was made in this pass.
+- Python unit tests were not re-run in this pass. The last recorded run was
+  208 tests with two skips.
 - The targeted native Plasma smoke bought and fired ID 2 on world 41. The full
   33-session frontend matrix passed at commit `086e12e`: Deathmatch, Capture
   and Keep on DAT worlds 41-51. The later Disruptor change adds instrumentation and a prepared impact regression;

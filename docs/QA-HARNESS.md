@@ -800,3 +800,69 @@ the carrier gate, the Score-limit capture on world 50 passed
 Evidence and unresolved limits: [NATURAL-PICKUP](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md),
 world-50 section. Run with the Score wrapper as in the Score-limit section above, adding
 `--lane-hold`. The wrapper is not committed.
+
+## Two-driver Deathmatch car contact (MCR-13)
+
+`analysis/qa_harness/fun_duel_run.py` builds a two-driver original Deathmatch
+fixture on world 41 and steers participant 0 into a stationary participant 1.
+It needs the canonical executable, DAT and the built `dinput.dll` (`build_shim.py`),
+and the read-only ISO at `/mnt/asphalt`. Steps:
+
+1. Build the shim with the collision probe and the native replay tool:
+
+   ```sh
+   python3 analysis/qa_harness/build_shim.py
+   c++ -std=c++20 -O1 -Wall -Wextra -Iinclude -o analysis/raw/qa-harness/bin/collision_native_replay \
+       analysis/qa_harness/collision_native_replay.cpp \
+       build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+   ```
+
+2. Run the fixture. The script seeds the isolated prefix profile with two
+   synthetic drivers, `Alpha` (participant 0, emblem 0) and `Bravo` (participant
+   1, emblem 4), and sets players `[0, 1, -1, -1]`. It then follows the menu route
+   (`ROUTE` in the script): multiplayer entry, split-screen Ok, Fun options,
+   Deathmatch radio at `(319, 96)`, then each driver's vehicle selector and
+   championship menu, the course selector and the start click. Participant 0
+   is steered with 6-tick STEP commands toward participant 1 by the heading-error
+   controller from `fun_ctf_route_driver.py`. The prefix profile is backed up
+   first and restored by hash afterwards. Run it with the environment unset:
+
+   ```sh
+   env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER \
+     python3 analysis/qa_harness/fun_duel_run.py --name RUN --timeout 900
+   ```
+
+   Options: `--ram-booster P --ram-tick T` (prepared state, see below),
+   `--diagnose --capture-at S ...` (menu route with root-window captures and no
+   stepping, for route debugging), `--start-timeout`.
+
+3. Compare the captured contacts with the native port:
+
+   ```sh
+   python3 analysis/qa_harness/collision_compare.py analysis/raw/qa-harness/RUN \
+     --json analysis/raw/qa-harness/RUN/collision_compare.json
+   ```
+
+The shim writes `qa-io/fun_collision_calls.bin` only with `FUN_COLLISION_TRACE=1`
+(set by the script). Each row covers one ordered pair closer than 3 units: tick,
+car indices, then the 0x418-byte car blocks from `+0x6f8` before and after
+`FUN_0040d9b0`. `FUN_PREPARE_RAM_BOOSTER=P` and `FUN_PREPARE_RAM_TICK=T` set
+participant P's source byte `+0xb08` once, at the first update at or after T. That
+is research-only prepared state, not observed in any original race.
+
+Route note: the menu sequence is timing-sensitive. A first attempt with 4-second
+gaps stalled on the second driver's `Choose your car` screen when the `Buy car`
+click at 87 s landed early. The current route uses 6-second gaps from 76 s. The
+diagnostic captures showed the race entered at tick 0 (`STATE=PAUSED`,
+course 41) with both participants in `fun_duel_pose.bin`.
+
+Results (2026-12-07): both runs contact at ticks 468 and 497; damage amounts,
+positions, yaw and grip match `resolve_vehicle_collision` within 2.2e-8 after the
+restitution fix. The prepared Ram-Booster run gives damage 22 at tick 468, matched.
+Evidence: [MCR-13 car collision](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md#runtime-capture-two-driver-deathmatch-2026-12-07).
+Mine, oil, glue, EMP-mine, Disruptor, EMP-Missile, Swarmer and Homing contacts
+with a second driver were not captured: they need P0 garage purchases and a
+second participant placed in the projectile path, which this fixture does not do.
+
+Not in the repository: the prefix profile, the canonical media and the captures.
+The synthetic profile contains only the two fixture names.
