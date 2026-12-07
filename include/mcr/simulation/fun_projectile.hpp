@@ -129,6 +129,12 @@ struct FunWeaponMuzzle {
 // be between 0 and 0.05 above the vehicle plane, then the swept XY segment
 // must cross the model ellipse. Impact-vector output and x87 rounding remain
 // separate from this predicate.
+//
+// The lateral term is asymmetric in the original (D-29): FUN_0040a680 divides the
+// previous point's lateral term by 1.3 (0x40a78f..0x40a7a7) but not the current
+// point's (0x40a7f3..0x40a805). Probe-verified on all 392 predicate calls of the
+// Swarmer volley (`mcr13-swarmer-m4-c`, FUN_CONTACT_PROBE); a symmetric divide
+// accepts four edge shots at tick 535 that the original rejects.
 [[nodiscard]] inline bool original_projectile_vehicle_contact(
     const OriginalVehicleState& car, const OriginalVehicleParameters& params,
     const formats::AsphaltDuellCoursePoint& previous,
@@ -141,13 +147,15 @@ struct FunWeaponMuzzle {
     const double vertical = (current.x - car.pos_x) * up_x +
         (current.y - car.pos_y) * up_y + (current.z - car.pos_z) * cr * cp;
     if (vertical < 0.0 || vertical > 0.05) return false;
-    const auto transform = [&](const formats::AsphaltDuellCoursePoint& point) {
+    const auto transform = [&](const formats::AsphaltDuellCoursePoint& point,
+                               bool divide_lateral) {
         const double dx = point.x - car.pos_x, dy = point.y - car.pos_y;
+        const double lateral = dx * car.forward_y - dy * car.forward_x;
         return std::array<double, 2U>{
             (dx * car.forward_x + dy * car.forward_y) * params.aspect_scale,
-            (dx * car.forward_y - dy * car.forward_x) / 1.3F};
+            divide_lateral ? lateral / 1.3F : lateral};
     };
-    const auto a = transform(previous), b = transform(current);
+    const auto a = transform(previous, true), b = transform(current, false);
     const double vx = b[0] - a[0], vy = b[1] - a[1];
     const double length_squared = vx * vx + vy * vy;
     const double t = length_squared > 0.0

@@ -195,6 +195,10 @@ def main() -> int:
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     env["FUN_PAIR_LEVELS"] = args.levels
+    # Scripted P1 spans of the pilot (manifest p1_keys: [start, end, mask]); parked runs have none.
+    p1_keys = manifest.get("p1_keys") or []
+    if p1_keys:
+        env["FUN_PAIR_P1_KEYS"] = ",".join(f"{s}:{e}:{m}" for s, e, m in p1_keys)
     native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
     if native.returncode != 0:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")

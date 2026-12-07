@@ -27,6 +27,7 @@
 //   FUN_PAIR_P1_VEL=vx,vy, FUN_PAIR_P1_GRIP=0|1, FUN_PAIR_P1_EMP=mask   P1 start state
 //       (used to probe the post-impact decay without a projectile).
 //   FUN_PAIR_PRINT_PARAMS=1   print P1's contact ellipse and start state, then the run.
+//   FUN_PAIR_P1_KEYS=START:END:MASK[,...]   script P1 with shim key masks (see main).
 //
 // Limits: P1 is a parked participant with the same physics as the original car on a
 // neutral script; it is not a replay of the original P1 input. Prepared poses are
@@ -193,6 +194,33 @@ int main(int argc, char** argv) {
         p0.script[t].fire_held[0] = true;
     auto p1 = make_participant(1, model1, *view1, pose1);
     p1.script.assign(end_tick + 1U, CombatScriptInput{});
+    // FUN_PAIR_P1_KEYS=START:END:MASK[,...] scripts participant 1 with the shim's QA key
+    // masks (0x01 up, 0x02 down, 0x04 left, 0x08 right; the P1KEY channel). Inclusive
+    // tick spans; an absent variable keeps P1 neutral (parked).
+    if (const char* text = std::getenv("FUN_PAIR_P1_KEYS")) {
+        const char* cursor = text;
+        while (*cursor) {
+            char* end = nullptr;
+            const auto start = std::strtoull(cursor, &end, 10);
+            if (end == cursor || *end != ':') return 2;
+            cursor = end + 1;
+            const auto last = std::strtoull(cursor, &end, 10);
+            if (end == cursor || *end != ':') return 2;
+            cursor = end + 1;
+            const auto mask = std::strtoul(cursor, &end, 0);
+            if (end == cursor) return 2;
+            cursor = end;
+            for (auto t = start; t <= last && t <= end_tick; ++t) {
+                auto& input = p1.script[t].vehicle;
+                if (mask & 0x01U) input.throttle = 1.0F;
+                if (mask & 0x02U) input.throttle = -1.0F;
+                if (mask & 0x04U) input.steering = -1.0F;
+                if (mask & 0x08U) input.steering = 1.0F;
+            }
+            if (*cursor == ',') ++cursor;
+            else if (*cursor != '\0') return 2;
+        }
+    }
     for (auto* spec : {&p0, &p1}) {
         spec->engine_upgrade_level = levels[0];
         spec->tire_upgrade_level = levels[1];

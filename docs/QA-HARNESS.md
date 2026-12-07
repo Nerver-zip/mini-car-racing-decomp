@@ -1045,7 +1045,13 @@ It writes `pair_compare.json` and `native_pair_replay.csv` into the run director
 - Disruptor: P1 health, velocity and position identical; the persisting shots within 4.9e-9.
 - Homing (parked P1): P1 health, velocity and position identical; the homing slot within 4.7e-9.
 - Swarmer: ammunition identical; six slots within 2.4e-7 through tick 534. From tick 535 the
-  original registers two hits and four more at 536, and the native registers six at 535 (D-29).
+  original registers two hits and four more at 536. The native registers the same two hits
+  after the D-29 predicate fix (the lateral-term asymmetry in `FUN_0040a680`); the
+  `mcr13-swarmer-m4-c` two-car replay matches all 403 ticks.
+- Predicate probe (`FUN_CONTACT_PROBE=1`, read-only, `fun_contact_pred.bin`): records each call
+  to `FUN_0040a680` at the owner-contact call site 0x4118f8 with its inputs and result. The
+  mcr13-swarmer-m4-c run has 392 rows. Vehicle identity is taken from health (100 = P0,
+  60 = P1); the probe's vehicle index reads -1 and is a known limitation.
 - P0 y differs before tick 499 by design: the native car starts at the prepared pose.
 - P1 is model 0 (Micro): health 60 is armor 3 times 20. Model 1 (Kleinwagen, same armor) moves
   the EMP hit to tick 528, so model 0 is the one that matches.

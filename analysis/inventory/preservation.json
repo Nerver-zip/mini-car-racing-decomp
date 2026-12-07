@@ -1160,7 +1160,7 @@
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Owner-contact predicate called by `FUN_004117c0` (`0x4118f8`). True when the shot is in the vertical band `0 <= dot(shot - car, up) <= 0.05` and the previous-to-current segment comes within the car's ellipse in mapped planar coordinates (forward scaled by the aspect, lateral divided by 1.3). A true result leaves the owner immunity byte unchanged; a false result decrements it while it is above zero.",
+   "fidelity_scope": "Owner-contact predicate called by `FUN_004117c0` (`0x4118f8`). True when the shot is in the vertical band `0 <= dot(shot - car, up) <= 0.05` and the previous-to-current segment comes within the car's ellipse in mapped planar coordinates (forward scaled by the aspect; the previous point's lateral term divided by 1.3 and the current point's left undivided, `0x40a78f..0x40a7a7` vs `0x40a7f3..0x40a805`). A true result leaves the owner immunity byte unchanged; a false result decrements it while it is above zero.",
    "id": "fn_0040a680",
    "implementation": "partial",
    "known_divergences": [],

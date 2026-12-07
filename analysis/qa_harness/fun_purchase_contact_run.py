@@ -145,6 +145,10 @@ def main() -> int:
     ap.add_argument("--d27-probe", action="store_true",
                     help="shim FUN_D27_PROBE=1: log the stored ground (+0x314) of each projectile "
                          "slot at the edge gate (fun_d27_edge.bin); read-only")
+    ap.add_argument("--contact-probe", action="store_true",
+                    help="shim FUN_CONTACT_PROBE=1: log every owner-contact predicate call "
+                         "FUN_0040a680 (vehicle, result, shot prev/cur, car ellipse fields) to "
+                         "fun_contact_pred.bin; read-only")
     ap.add_argument("--iso", default="/mnt/asphalt")
     args = ap.parse_args()
 
@@ -182,6 +186,8 @@ def main() -> int:
     ]
     if args.d27_probe:
         lines += ["FUN_D27_PROBE=1"]
+    if args.contact_probe:
+        lines += ["FUN_CONTACT_PROBE=1"]
     lines += [f"KEY={s}:{e}:{m:#04x}" for s, e, m in p0_spans]
     pose_values: list[int] | None = None
     if args.pose_um:
@@ -235,6 +241,7 @@ def main() -> int:
             "weapon_round": "none (the garage purchase is the only weapon source)"},
         "capture_at_seconds": args.capture_at,
         "d27_probe": args.d27_probe,
+        "contact_probe": args.contact_probe,
         "route": [list(step) for step in route],
         "p0_keys": [list(s) for s in p0_spans],
         "p1_mode": "scripted" if p1_spans else "parked",
@@ -270,7 +277,8 @@ def main() -> int:
         manifest["race_entered"] = "hook_init_step race entered" in text
         manifest["outputs"] = {}
         for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_collision_calls.bin",
-                     "fun_proj_state.bin", "fun_d27_edge.bin", "telemetry.bin"):
+                     "fun_proj_state.bin", "fun_d27_edge.bin", "fun_contact_pred.bin",
+                     "telemetry.bin"):
             path = qa_io / name
             if path.is_file():
                 manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}

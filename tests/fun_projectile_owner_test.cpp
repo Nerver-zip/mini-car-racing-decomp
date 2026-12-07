@@ -203,6 +203,49 @@ int main() {
               "cluster fragments accept an explicit owner");
     }
 
+    // D-29 (MCR-13): owner-contact predicate outcomes of the original Swarmer volley on
+    // P1 (parked Micro, ellipse 0.0452568382 x 0.5072847605). Values are the
+    // per-call predicate inputs and results of run mcr13-swarmer-m4-c
+    // (FUN_CONTACT_PROBE, FUN_0040a680 at 0x4118f8). The original accepts slots 2 and 3
+    // at tick 535 and slots 0, 1, 4 and 5 only at tick 536, after P1 moves. A symmetric
+    // lateral divide accepts all four edge shots at tick 535.
+    {
+        OriginalVehicleState target{};
+        target.car_active = true;
+        target.pos_x = 4.8526463547602576;
+        target.pos_y = -2.4392135366797447;
+        target.pos_z = 0.0;
+        target.forward_x = -2.0510342851735343e-10;
+        target.forward_y = 1.0;
+        OriginalVehicleParameters params{};
+        params.bounding_radius = 0.0452568382F;
+        params.aspect_scale = 0.5072847605F;
+        struct ProbeCall {
+            int tick;
+            float px, py, cx, cy;
+            double car_x;
+            double car_y;
+            bool hit;
+        };
+        const std::array<ProbeCall, 8> calls{{
+            {535, 4.91798449F, -2.4820559F, 4.89863634F, -2.48399067F, 4.8526463547602576, -2.4392135366797447, false},
+            {535, 4.91661978F, -2.46500111F, 4.89721012F, -2.46616578F, 4.8526463547602576, -2.4392135366797447, false},
+            {535, 4.91593361F, -2.44782329F, 4.89649296F, -2.44821215F, 4.8526463547602576, -2.4392135366797447, true},
+            {535, 4.91593361F, -2.4306047F, 4.89649296F, -2.43021584F, 4.8526463547602576, -2.4392135366797447, true},
+            {535, 4.91661978F, -2.41342688F, 4.89721012F, -2.4122622F, 4.8526463547602576, -2.4392135366797447, false},
+            {535, 4.91798449F, -2.39637232F, 4.89863634F, -2.39443755F, 4.8526463547602576, -2.4392135366797447, false},
+            {536, 4.89863634F, -2.48399067F, 4.87894297F, -2.48596001F, 4.8500690835213653, -2.4392135081164912, true},
+            {536, 4.89721012F, -2.46616578F, 4.8774538F, -2.4673512F, 4.8500690835213653, -2.4392135081164912, true},
+        }};
+        for (const auto& call : calls) {
+            target.pos_x = call.car_x;
+            target.pos_y = call.car_y;
+            const bool hit = original_projectile_vehicle_contact(
+                target, params, {call.px, call.py, 0.03F}, {call.cx, call.cy, 0.03F});
+            check(hit == call.hit, "owner-contact predicate matches the original Swarmer volley");
+        }
+    }
+
     if (failures != 0) {
         std::cerr << failures << " projectile owner check(s) failed\n";
         return 1;

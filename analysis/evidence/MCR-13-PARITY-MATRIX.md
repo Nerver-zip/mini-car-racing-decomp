@@ -329,7 +329,20 @@ prefix profile (`4cf7647c...`, checked before and restored by hash after).
     1.3e-16; x identical); P0 ammunition identical; missile slot 0 within 4.9e-9.
   - Disruptor: P1 health, velocity and position identical; persisting shots within 4.9e-9.
   - Swarmer: ammunition identical; six slots within 2.4e-7 through tick 534; from 535 the native
-    registers six hits where the original registers two (D-29).
+    registers the original's two hits after the D-29 predicate fix (`mcr13-swarmer-m4-c`,
+    403 ticks, `fun_pair_compare.py --weapon 5`). The D-27 claim is unchanged and still open.
+- **Observed, Homing moving P1 (`mcr13-homing-p1mov-a`, Van P0, P1 Micro throttle 500..560).**
+  P1 drives +Y from y -2.439 to 0.111 in the original, so scripted P1 movement is verified (the
+  earlier `mcr13-p1key-up-b` run left no manifest or pose trace). The homing slot steers from
+  heading 0.001 to 0.324 and follows P1, but it passes about 0.14 units to the side, so neither
+  run registers a hit. Native replay with `FUN_PAIR_P1_KEYS`: P1 health, emp mask and vy identical
+  on 403 ticks; the projectile agrees within 3.0e-8; P1 x and vx differ by at most 4.1e-6 from
+  tick 537 (residual, not explained). The hit path against a moving P1 is not observed.
+- **Not established, standard mine (`mcr13-mine-lane-a`, P0 defense:1 at lane centre).** P1 drives
+  into P0 at tick 596 (car-car damage only). The run has no rear-deploy or mine-contact event in
+  its summary, so mine placement and contact are unverified. The mine path already has four
+  pilot directories (`mcr13-mine-buy-a/b/c`, `-c-smokefail`) before this run, which exceeds the
+  three-pilot limit; no further mine pilots were run.
 - **Observed, Homing (`mcr13-homing-m4-a`, Van P0, parked P1).** One hit on P1 at tick 536
   (60 to 20, one 40-damage hit). Native two-car replay: P1 health, velocity and position identical;
   P0 ammunition identical; the homing slot matches within 4.7e-9 (steering toward P1).

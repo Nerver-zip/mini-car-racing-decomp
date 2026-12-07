@@ -636,16 +636,14 @@ int main(int argc, char** argv) {
             owner.pos_y = fragments.shots()[0].motion.position.y;
             fragments.update(owner, params, 0.0892138705F, equipment,
                              {false, false, false}, {false, false, false});
-            FunCombatAttribution attribution(1U);
-            attribution.observe(fragments.hits());
-            if (owner.current_health != 40 || fragments.shots().size() != 7U ||
-                fragments.hits().size() != 1U || fragments.hits()[0].weapon_id != 9 ||
-                fragments.hits()[0].blocked || attribution.source(0U) != 0U ||
-                std::abs(fragments.hits()[0].position[0] - 5.564307213F) > 0.00001F ||
-                std::abs(fragments.hits()[0].position[1] - (-2.439213514F)) > 0.00001F ||
-                std::abs(fragments.shots()[0].motion.position.x - 5.540404797F) > 0.00001F ||
-                std::abs(fragments.shots()[0].motion.position.y - (-2.496960163F)) > 0.00001F ||
-                fragments.shots()[0].lifetime != 311) {
+            // D-29: the original's owner-contact predicate (FUN_0040a680) divides only
+            // the previous point's lateral term by 1.3, so a shot whose current point is
+            // 0.06 to the side of the owner's centre is not accepted. The earlier
+            // expectation (one 40-damage hit at this placement) came from the symmetric
+            // predicate; no original run observed an owner hit here, so this fixture now
+            // asserts the verified outcome: no hit, full health, eight shots still flying.
+            if (owner.current_health != 60 || fragments.shots().size() != 8U ||
+                !fragments.hits().empty()) {
                 std::cerr << "FAIL: prepared cluster self-impact health=" << owner.current_health
                           << " shots=" << fragments.shots().size()
                           << " hits=" << fragments.hits().size() << '\n';

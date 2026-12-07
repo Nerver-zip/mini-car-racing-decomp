@@ -495,6 +495,13 @@ static uint32_t g_fun_proj_ground_rows = 0U;
  * the edge gate (0x4118a2) reads them, before the original call. */
 static uint32_t g_fun_d27_probe = 0U;
 static uint32_t g_fun_d27_rows = 0U;
+/* MCR-13 D-29 probe (read-only, FUN_CONTACT_PROBE=1 with FUN_TRACE): one row per
+ * FUN_0040a680 call (owner-contact predicate, call site 0x4118f8): the vehicle
+ * index, the predicate result, prev/cur shot position and the car fields the
+ * predicate reads (+0x795 active, +0x6f8/+0x700/+0x708 position, +0x750/+0x758
+ * forward, +0x798 up, +0x7e0 radius, +0x7e4 aspect, +0x908 health). */
+static uint32_t g_fun_contact_probe = 0U;
+static uint32_t g_fun_contact_rows = 0U;
 static uint32_t g_fun_homing_target_probe = 0U;
 /* MCR-13 D2 probe: records the face-table float base+0x300+48*face at the
  * containing-face height call (0x41225f -> FUN_00412430) inside FUN_00412190. */
@@ -912,6 +919,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_proj_state_from = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_D27_PROBE")) {
         g_fun_d27_probe = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_CONTACT_PROBE")) {
+        g_fun_contact_probe = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_HOMING")) {
         g_fun_prepare_homing = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_HOMING_TARGET_XY")) {
@@ -1890,6 +1899,54 @@ static void __fastcall hook_vehicle_collision(void* first, uint32_t unused, void
     }
 }
 
+typedef uint8_t (__fastcall *fn_contact_pred_t)(void*, uint32_t, const void*, const void*, void*);
+
+/* MCR-13 D-29 probe: wraps FUN_0040a680 at its call site (0x4118f8). The
+ * predicate is pure (it writes only the output point), so the car fields are
+ * read before the original call; the shim changes no game state. */
+static uint8_t __fastcall hook_fun_contact_pred(void* car, uint32_t unused,
+                                                const void* prev, const void* cur, void* out) {
+    (void)unused;
+    const uint8_t* c = (const uint8_t*)car;
+    const uint8_t* coord = g_race_coord;
+    const uint32_t tick = coord ? rd_u32(coord, OFF_COORD_TICK) : 0U;
+    const uint32_t base = coord ? rd_u32(coord, 0x60c4U) : 0U;
+    uint32_t row[28];
+    if (g_fun_contact_probe && g_fun_trace && g_fun_contact_rows < 4000U && c) {
+        row[0] = tick;
+        row[1] = base ? (uint32_t)(((uint32_t)(uintptr_t)car - base) / 0xbb8U) : 0xffffffffU;
+        row[2] = 0U;  /* result, filled after the call */
+        row[3] = c[0x795U];
+        for (uint32_t i = 0; i < 3U; ++i) {
+            row[4U + i] = rd_u32((const uint8_t*)prev, i * 4U);
+            row[7U + i] = rd_u32((const uint8_t*)cur, i * 4U);
+        }
+        row[10] = rd_u32(c, 0x6f8U); row[11] = rd_u32(c, 0x6fcU);
+        row[12] = rd_u32(c, 0x700U); row[13] = rd_u32(c, 0x704U);
+        row[14] = rd_u32(c, 0x708U); row[15] = rd_u32(c, 0x70cU);
+        row[16] = rd_u32(c, 0x750U); row[17] = rd_u32(c, 0x754U);
+        row[18] = rd_u32(c, 0x758U); row[19] = rd_u32(c, 0x75cU);
+        row[20] = rd_u32(c, 0x798U); row[21] = rd_u32(c, 0x79cU); row[22] = rd_u32(c, 0x7a0U);
+        row[23] = rd_u32(c, 0x7e0U); row[24] = rd_u32(c, 0x7e4U); row[25] = rd_u32(c, 0x7e8U);
+        row[26] = rd_u32(c, 0x908U);
+        row[27] = 0U;
+    }
+    const uint8_t result = ((fn_contact_pred_t)(uintptr_t)0x0040A680U)(car, 0U, prev, cur, out);
+    if (g_fun_contact_probe && g_fun_trace && g_fun_contact_rows < 4000U && c) {
+        static HANDLE contact_file = INVALID_HANDLE_VALUE;
+        row[2] = result;
+        if (contact_file == INVALID_HANDLE_VALUE)
+            contact_file = CreateFileA(QA_IO_DIR "\\fun_contact_pred.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (contact_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(contact_file, row, sizeof(row), &written, 0);
+            ++g_fun_contact_rows;
+        }
+    }
+    return result;
+}
+
 typedef struct HookSite {
     const char* name;
     uint32_t    call_va;
@@ -1910,6 +1967,7 @@ static const HookSite g_hook_sites[] = {
     { "fun_rng_item2", 0x00422E94U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_rng_item3", 0x00422EB1U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_edges", 0x004118A2U, 0x00412AD0U, (void*)hook_projectile_edges },
+    { "fun_contact_pred", 0x004118F8U, 0x0040A680U, (void*)hook_fun_contact_pred },
     { "vehicle_collision", 0x004202BDU, 0x0040D9B0U, (void*)hook_vehicle_collision },
     { "fun_ground", 0x004118C5U, 0x00412190U, (void*)hook_projectile_ground },
     { "fun_face_height", 0x0041225FU, 0x00412430U, (void*)hook_face_height },
@@ -2000,6 +2058,7 @@ static int install_hooks_fail_closed(void) {
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_contact_pred && !g_fun_contact_probe) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
         if (insn[0] != 0xE8U) {
             char msg[128];
@@ -2039,6 +2098,7 @@ static int install_hooks_fail_closed(void) {
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_contact_pred && !g_fun_contact_probe) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
         DWORD old_prot = 0;
         if (!VirtualProtect((LPVOID)insn, 5U, PAGE_EXECUTE_READWRITE, &old_prot)) {
