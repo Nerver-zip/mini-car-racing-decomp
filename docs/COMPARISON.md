@@ -1018,3 +1018,20 @@ Carried-flag destruction Esc, worlds 44–51 runtime samples, and multi-particip
 cancellation remain unverified. See
 [candidate evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md#repeated-launches-and-consecutive-matches)
 and [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#capture-the-flag-pause-and-cancellation).
+
+
+## Natural drive-over Ammo Up and 2P Deathmatch Laser boundaries
+
+Isolated zero-injection Wine capture `mcr12-natural-ammo-up` (world-41 CTF,
+Model 0 Micro) fires naturally equipped `weapon0_id = 1` (`1 -> 0` at tick
+`372`) and collects `defn = 10` (`Ammo Up`) slot `13` by driving over it
+(`0 -> 1` at tick `552`), logging `audio_events.txt` `id=419`/`id=423` and
+rendering the `Ammo up!` HUD banner (`orig-natural-ammo-up.png`). Isolated
+zero-injection 2P Deathmatch capture `20261207T010353Z-2318028` buys Level-3
+ID-4 Laser and destroys stationary P1 in two aligned shots (`60 -> 20 -> -20`
+at ticks `564`/`577`, `source = 0`, `score[0] = 1`, `id=398`/`399`/`364` audio,
+`Attack Bonus!` split-screen frame `orig-2p-dm-laser-kill.png`), with respawn
+at tick `697` (`120` updates later). `tests/fun_mode_session_test.cpp` replays
+this Laser kill and respawn deterministically. Moving targets, natural 2P
+EMP/ID-8 multi-hit, and multi-player result screens remain unverified. See
+[natural Ammo Up & Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-drive-over-ammo-up-collection-zero-state-injection).

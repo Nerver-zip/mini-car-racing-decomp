@@ -2816,3 +2816,70 @@ ticks `787, 1028, 1269, 1510, 1751, 1992, 2233, 2474, 2715, 2956, 3197, 3438, 36
 intervals). Trace SHA-256s: `fun_lifecycle.bin`
 `13803d75a50467873758ee9482b294fb34076824f2865bf0ec1989cf62048901`, `fun_state.bin`
 `6da2698d4df900fa9bf5eb7bc9aafd1435dd4f875d8a7c9060bf07d40d724564`.
+
+## Rear-object `DAT 357` BM15 sprite banks (`FUN_0040f060` / `0x424cb0`)
+
+Static disassembly of `FUN_0040f060` (`0x40f44f..0x40f496`) and the `DAT 357`
+effect loader (`0x424cb0..0x424dd4`) on canonical `AsphaltDuell.exe`
+(`75df2508...`) maps the five rear-equipment definitions (`0..4`) to effect IDs
+`{40, 50, 51, 41, 42}` inside `DAT 357`:
+
+- Definition `0` (Standard mine, effect `40`): offset `73313`, `10` frames,
+  frame 0 `24x12` at anchor `(-11, -7)`.
+- Definition `1` (Oil, effect `50`): offset `85703`, `10` frames, frame 0 `40x15`
+  at anchor `(-15, -6)`.
+- Definition `2` (Glue, effect `51`): offset `94356`, `10` frames, frame 0
+  `40x15` at anchor `(-16, -6)`.
+- Definition `3` (EMP mine, effect `41`): offset `79005`, `10` frames, frame 0
+  `24x12` at anchor `(-11, -7)`.
+- Definition `4` (Cluster mine, effect `42`): offset `84697`, `1` frame, `22x14`
+  at anchor `(-11, -2)`.
+
+`src/app/native_race_viewer.cpp` now loads and alpha-composites these five
+`BM15` banks via `composite_bm15_sprite` (keeping the 3x3 marker only as a
+fallback when `DAT 357` is absent), and `tests/asphalt_duell_bm15_test.cpp`
+verifies all five banks against canonical `datfile.dat`.
+
+## Natural drive-over `Ammo Up` collection (zero state injection)
+
+Isolated zero-injection Wine run `mcr12-natural-ammo-up` (canonical
+`75df2508...`, profile restored to `f3e2723dd2...`) entered world-41 CTF
+(`course_id = 41`, Model 0 Micro) with naturally equipped front slot 0
+(`weapon0_id = 1`, `weapon0_level = 1`, `weapon0_ammo = 1` at tick `360`),
+fired once (`mask = 0x40`) to deplete `weapon0_ammo: 1 -> 0` by tick `372`,
+and then drove target-guided over active `fun_object_pool.bin` `defn = 10`
+(`Ammo Up`) slot `13` at `(4.548, -0.165, 0.010)`.
+
+- `fun_refill.bin` (`22200461a6bf821a40d30d9ac411e515baf94bb7d0c0db42ab85f668b4ae4d23`)
+  transitions `weapon0_ammo: 0 -> 1` naturally at tick `552` (no
+  `FUN_PREPARE_*` injection).
+- `fun_object_pool.bin` SHA-256:
+  `972d799edeef49adebca4b0ad23d76f9b14f0d21a4fe11dc3367b974f30450e3`.
+- `audio_events.txt` records `tick=188 call=0x004100f5 id=419` (Ammo Up pickup)
+  and `tick=188 call=0x00423047 id=423` (replacement pickup spawn).
+- Post-collection `frame_full_000204.ppm` (`orig-natural-ammo-up.png`, SHA-256
+  `8100bc6143d3edd26cc3b196d45ac4ae7bbcb5f82590102a06a03cd070ae7778`) shows the
+  orange `Ammo up!` HUD banner and the refilled bottom-left weapon icon.
+
+## Natural two-participant Deathmatch ID-4 Laser kill and respawn
+
+Isolated zero-injection two-participant Wine run `20261207T010353Z-2318028`
+(`mcr12-natural-laser-duel/run_laser_duel.py`, canonical `75df2508...`, profile
+restored to `f3e2723dd2...`) purchased Level-3 ID-4 Laser in the garage on
+world-41 Deathmatch and destroyed the stationary second participant in two
+keyboard-aimed trigger pulls:
+
+- `fun_duel_pose.bin` (`0fed5eb04ec8c7458196b2c2da3bf4354bdbabb571c2b4cf6f3b5d5fd4759065`)
+  records `P1_TRANSITIONS: [(0, (60, 1, -1)), (564, (20, 1, 0)), (577, (-20, 0, 0)), (697, (60, 1, -1))]`:
+  shot #1 (`t = 552`) drops P1 `60 -> 20` (`source = 0`), shot #2 (`t = 570`)
+  drops P1 `20 -> -20` (`active = 0`, `score[0] = 1`), and P1 respawns at
+  `t = 697` (`697 - 577 = 120` updates later, `health = 60`, `active = 1`).
+- `audio_events.txt` logs Laser fire `id=398` (`0x004117ab` at ticks `558`,
+  `576`), twin Laser beam hits `id=399` x2 (`0x004126d4` at ticks `564`, `577`),
+  and destruction explosion `id=364` (`0x0040d3d5` at tick `577`).
+- Split-screen `frame_full_000588.ppm` (`orig-2p-dm-laser-kill.png`, SHA-256
+  `51244723783805e5e8d029804f98ddbbd5fbdab768c3c55af8917debd885f6c1`) shows P0's
+  `1 ST` / `Attack Bonus!` / `PTS: 1` HUD and P1's destruction fireball.
+- `tests/fun_mode_session_test.cpp` replays both Level-3 ID-4 Laser shots,
+  `60 -> 20 -> -20`, `source = 0`, `score[0] = 1`, `combat_result(0, 1) = 1`, and
+  120-update respawn.

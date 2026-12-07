@@ -1278,10 +1278,13 @@
    "entry_rva": "0x0000c150",
    "entry_va": "0x0040c150",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "src/app/native_race_viewer.cpp",
+    "src/audio/race_audio_controls.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Initializes persistent vehicle audio records; updates engine, skid and other loops from driver state.",
+   "fidelity_scope": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
    "id": "fn_0040c150",
    "implementation": "partial",
    "known_divergences": [],
@@ -1294,8 +1297,11 @@
    "entry_rva": "0x0000c280",
    "entry_va": "0x0040c280",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+    "src/app/native_race_viewer.cpp",
+    "src/audio/race_audio_controls.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Course-3 model-7 and course-4 model-2 engine and skid queue activity, frequency and volume match 1134 and 1398 original snapshots respectively; other loop channels and audible mixing remain unverified.",
@@ -1656,10 +1662,13 @@
    "entry_va": "0x0040eb50",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "src/simulation/fun_mode_limit.cpp",
+    "src/simulation/fun_mode_score.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Updates per-driver counters and timers; switch state -1 with parameter 2 queues sound key `0x1a6` at `0x40ebed`.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Updates per-driver event/bonus counters (`+0x980`, `+0x9a4`, `+0x9c8`) and scores (`+0xaf4`) for Attack Bonus (`2`, queueing positional sound `0x1a6` = `422` at `0x40ebed`), elimination, and self-penalty paths.",
    "id": "fn_0040eb50",
    "implementation": "partial",
    "known_divergences": [],
@@ -1766,16 +1775,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000f060",
    "entry_va": "0x0040f060",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "src/app/native_race_viewer.cpp",
+    "tests/asphalt_duell_bm15_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`.",
    "id": "fn_0040f060",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040f060",
    "primary_category": "game_logic"
   },
@@ -8929,16 +8942,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003d5a0",
    "entry_va": "0x0043d5a0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "tests/time_trial_hud_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Draws vertically stacked Fun event banners (`Attack Bonus!` `DAT 236` + combo `2..9` `x` `DAT 224`, `Armor up!` `DAT 239`, `Ammo up!` `DAT 234`) from `y=40` up to `y<=219` (`0xdb`).",
    "id": "fn_0043d5a0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043d5a0",
    "primary_category": "game_logic"
   },
@@ -8990,16 +9007,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003e4c0",
    "entry_va": "0x0043e4c0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "src/app/native_race_viewer.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Draws Fun `PTS:` label (`DAT 241`) and score digits, formatting Keep the Flag as `X.Y` with decimal dot `DAT 225` at `base_y + 14` (`0x43e5e3..0x43e6a2`).",
    "id": "fn_0043e4c0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043e4c0",
    "primary_category": "game_logic"
   },
@@ -9314,16 +9335,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003fdd0",
    "entry_va": "0x0043fdd0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "tests/time_trial_hud_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Interpolates 24-bit RGB banner tint from `0xffb000` (amber-orange) toward `0xffffff` (white) over the 180-tick banner timer.",
    "id": "fn_0043fdd0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043fdd0",
    "primary_category": "game_logic"
   },

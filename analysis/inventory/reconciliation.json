@@ -5319,8 +5319,8 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 226,
- "function_map_unique_addresses": 246,
+ "function_map_rows": 230,
+ "function_map_unique_addresses": 250,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
   {
@@ -6746,18 +6746,23 @@
     {
      "address": "0x0040c150",
      "evidence_codes": [
-      "R10Q"
+      "R10Q",
+      "FM"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-10-START-GRID-QA.md"
+      "analysis/evidence/MCR-10-START-GRID-QA.md",
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded course-3 engine/skid queue parameters, not original playback",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for course-3/4 engine/skid queue parameters and natural world-41 Nitro loop `380` (`20261206T223935Z-2183425`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Engine resource 370 and skid resource 365 match 1,134 course-3 and 1,398 course-4 queue snapshots; remaining channels and original spatial mixing are open. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).",
+     "limitations": "Engine `370`, skid `365`, and Nitro `380` (`flags=0x00000020 gain=255 hz=22050`) match original loop traces; `EMP` `415` loop is static-verified and unit-tested; spatial mixing and `417` remain open. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md) and [Fun evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md).",
      "mapping": "one_to_one",
-     "native_paths": [],
-     "responsibility": "Initializes persistent vehicle audio records; updates engine, skid and other loops from driver state.",
+     "native_paths": [
+      "src/audio/race_audio_controls.cpp",
+      "src/app/native_race_viewer.cpp"
+     ],
+     "responsibility": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
      "row_index": 196,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -6774,18 +6779,23 @@
     {
      "address": "0x0040c280",
      "evidence_codes": [
-      "R10Q"
+      "R10Q",
+      "FM"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-10-START-GRID-QA.md"
+      "analysis/evidence/MCR-10-START-GRID-QA.md",
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded course-3 engine/skid queue parameters, not original playback",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for course-3/4 engine/skid queue parameters and natural world-41 Nitro loop `380` (`20261206T223935Z-2183425`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Engine resource 370 and skid resource 365 match 1,134 course-3 and 1,398 course-4 queue snapshots; remaining channels and original spatial mixing are open. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md).",
+     "limitations": "Engine `370`, skid `365`, and Nitro `380` (`flags=0x00000020 gain=255 hz=22050`) match original loop traces; `EMP` `415` loop is static-verified and unit-tested; spatial mixing and `417` remain open. See [race audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md) and [Fun evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md).",
      "mapping": "one_to_one",
-     "native_paths": [],
-     "responsibility": "Initializes persistent vehicle audio records; updates engine, skid and other loops from driver state.",
+     "native_paths": [
+      "src/audio/race_audio_controls.cpp",
+      "src/app/native_race_viewer.cpp"
+     ],
+     "responsibility": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
      "row_index": 196,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7119,13 +7129,17 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md",
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "NONE against original runtime; static event semantics modeled",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for credited Deathmatch elimination, Keep pickup/periodic scoring, and Attack Bonus banner cadence",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Semantic role remains unresolved. The separate coordinator call at `0x420d66` produced four key-422 requests in the one-lap capture; native does not emit them. See [audio evidence](../analysis/evidence/MCR-11-2-RACE-AUDIO.md). Portable tests cover credited Deathmatch eliminations, the conditional penalty, Capture scoring, Keep pickup and its 241-update interval. Natural Deathmatch scoring needs excluded combat or another participant.",
+     "limitations": "Natural 2P Missile duel (`20261206T204933Z-2050161`) and world-41/43 Keep runs confirm scoring; exact `FUN_0040eb50` multi-kill combo award timing and audio parity remain open.",
      "mapping": "one_to_one",
-     "native_paths": [],
-     "responsibility": "Updates per-driver counters and timers; switch state -1 with parameter 2 queues sound key `0x1a6` at `0x40ebed`.",
+     "native_paths": [
+      "src/simulation/fun_mode_score.cpp",
+      "src/simulation/fun_mode_limit.cpp",
+      "include/mcr/render/time_trial_hud.hpp"
+     ],
+     "responsibility": "Updates per-driver event/bonus counters (`+0x980`, `+0x9a4`, `+0x9c8`) and scores (`+0xaf4`) for Attack Bonus (`2`, queueing positional sound `0x1a6` = `422` at `0x40ebed`), elimination, and self-penalty paths.",
      "row_index": 187,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7148,9 +7162,9 @@
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact restoring front slot 0 from 0 to 1",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact and natural drive-over `Ammo Up` (`mcr12-natural-ammo-up`, `weapon0_ammo: 0 -> 1` at tick `552`)",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Static assignments are reproduced; a purchased original Jumpjet charge is consumed and restored by prepared Ammo Up contact; other additional fields and natural contact remain unverified. See [Jumpjet refill evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration). Weapon behavior is also in MCR-12 acceptance; this row covers reload only.",
+     "limitations": "Static assignments are reproduced; a purchased original Jumpjet charge is consumed and restored by prepared Ammo Up contact, and naturally equipped `weapon0_id=1` is consumed and restored by natural drive-over `Ammo Up` (`id=419`/`id=423`); other additional fields remain unverified. See [Jumpjet refill evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration) and [natural Ammo Up evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-drive-over-ammo-up-collection-zero-state-injection). Weapon behavior is also in MCR-12 acceptance; this row covers reload only.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_refill.hpp",
@@ -7227,6 +7241,37 @@
    ]
   },
   {
+   "entry_rva": "0x0000f060",
+   "entry_va": "0x0040f060",
+   "function_id": "fn_0040f060",
+   "name": "FUN_0040f060",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0040f060",
+     "evidence_codes": [
+      "FM"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for all 5 rear-object and 2 pickup `BM15` banks against canonical `datfile.dat`",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Decodes and composites all 7 `BM15` banks; depth-sorted occlusion with world geometry remains open.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "src/app/native_race_viewer.cpp",
+      "tests/asphalt_duell_bm15_test.cpp"
+     ],
+     "responsibility": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`.",
+     "row_index": 226,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
    "entry_rva": "0x0000f630",
    "entry_va": "0x0040f630",
    "function_id": "fn_0040f630",
@@ -7279,9 +7324,9 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for target-guided natural world-41 CTF and Keep pickups, prepared Keep contact including one same-update destruction, and prepared world-41 Ammo Up restoration",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for target-guided natural world-41/43 CTF and Keep pickups, natural world-41 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), and prepared Keep contact including same-update destruction",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One prepared owner return matches native damage and object removal; other object kinds, participant counts, and inactive-object edge cases remain unverified. The prepared Keep contact and Ammo Up restoration use controlled setup; the natural runs do not establish all dispatch paths.",
+     "limitations": "One prepared owner return matches native damage and object removal; other object kinds, participant counts, and inactive-object edge cases remain unverified. The natural runs verify flag and `Ammo Up` dispatch outcomes; not all dispatch kinds are naturally captured.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
@@ -7344,9 +7389,9 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF and Keep pickup outcomes, one prepared Keep contact, prepared definition-10 Ammo Up restoration, one prepared owner mine hit, one prepared oil contact one prepared glue contact and one prepared EMP-mine hit and one prepared cluster contact on world 41",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, one prepared EMP-mine hit, and one prepared cluster contact on world 41",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the owner; mine protection and impulse are static-derived; oil contact with other hazards remains unverified. The natural runs verify carrier/score outcomes but not every dispatch kind or all flag-state consumers. The prepared Keep contact used car XYZ; Ammo Up contact and restoration were separately prepared and compared.",
+     "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the owner; mine protection and impulse are static-derived; oil contact with other hazards remains unverified. Natural runs verify flag and `Ammo Up` outcomes (`id=419`/`423`), while rear-hazard contacts use prepared runs.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
@@ -7531,9 +7576,9 @@
       "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser, ID-0 machine-gun and one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 launch and one direction change have four matched world-41 samples; ID-8 stationary launch matches both slots at ticks 504\u2013510; one prepared ID-5 launch matches all six slots at ticks 504 and 510, one prepared ID-5 self-hit matches aggregate damage and projectile removal, and one prepared ID-7 launch matches five XY/direction/speed/lifetime samples through a direction change, and one prepared self-hit matches health, source and removal",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser (including natural 2P Deathmatch kill `20261207T010353Z-2318028`), ID-0 machine-gun, and ID-3 Missile (including natural 2P kill `20261206T204933Z-2050161`) plus one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 launch and one direction change have four matched world-41 samples; ID-8 stationary launch matches both slots at ticks 504\u2013510; one prepared ID-5 launch matches all six slots at ticks 504 and 510, one prepared ID-5 self-hit matches aggregate damage and projectile removal, and one prepared ID-7 launch matches five XY/direction/speed/lifetime samples through a direction change, and one prepared self-hit matches health, source and removal",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native paths support IDs 0\u20138; ID 1 has statically supported targeting and one prepared solo launch comparison; ID 6 has one original prepared self-hit: damage 10, bit 1 and a 360-to-zero-to-clear sequence match bounded native state tests; one prepared protected self-hit also shows damage 10, protection consumption and no mask; exact selection-call inputs and natural hits remain unverified. ID-3 edge-contact tick and XY now match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510 plus one prepared self-impact; natural and opponent impacts remain uncaptured. Z, selected edge, vehicle impact/damage, unknown row fields, other spread states, homing definitions, natural and opponent ID-5 impacts, ID-7 natural/opponent impact, Z and edge identity, other IDs and broader Plasma launch behavior remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "Native paths support IDs 0\u20138; ID 1 has statically supported targeting and one prepared solo launch comparison; ID 6 has one original prepared self-hit: damage 10, bit 1 and a 360-to-zero-to-clear sequence match bounded native state tests; one prepared protected self-hit also shows damage 10, protection consumption and no mask; natural 2P EMP/ID-8 multi-hit and moving-target combat remain unverified. ID-3 edge-contact tick and XY match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510 plus one prepared self-impact; natural and opponent ID-8 impacts remain uncaptured. Z, selected edge, unknown row fields, other spread states, homing definitions, natural and opponent ID-5 impacts, ID-7 natural/opponent impact, Z and edge identity, other IDs and broader Plasma launch behavior remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md), [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md), and [natural Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-id-4-laser-kill-and-respawn).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
@@ -10869,6 +10914,37 @@
    ]
   },
   {
+   "entry_rva": "0x0003d5a0",
+   "entry_va": "0x0043d5a0",
+   "function_id": "fn_0043d5a0",
+   "name": "FUN_0043d5a0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0043d5a0",
+     "evidence_codes": [
+      "FM"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` against x86 disassembly and world-41 repair/ammo frontend captures",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Solo banner layout matches original captures; multiplayer split-screen banner coordinates remain open.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/render/time_trial_hud.hpp",
+      "tests/time_trial_hud_test.cpp"
+     ],
+     "responsibility": "Draws vertically stacked Fun event banners (`Attack Bonus!` `DAT 236` + combo `2..9` `x` `DAT 224`, `Armor up!` `DAT 239`, `Ammo up!` `DAT 234`) from `y=40` up to `y<=219` (`0xdb`).",
+     "row_index": 227,
+     "section": "Vehicle input and update (MCR-09)"
+    }
+   ]
+  },
+  {
    "entry_rva": "0x0003dc50",
    "entry_va": "0x0043dc50",
    "function_id": "fn_0043dc50",
@@ -10917,6 +10993,37 @@
      "responsibility": "Draws a `mm:ss:cc` time from a centisecond value using the small digit table and DAT 223 colon (digit advance 13, colon advance 8).",
      "row_index": 153,
      "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x0003e4c0",
+   "entry_va": "0x0043e4c0",
+   "function_id": "fn_0043e4c0",
+   "name": "FUN_0043e4c0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0043e4c0",
+     "evidence_codes": [
+      "FM"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` against world-41/43 Keep frames and `time-trial-hud` tests",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Multiplayer per-viewport score positions remain open.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/render/time_trial_hud.hpp",
+      "src/app/native_race_viewer.cpp"
+     ],
+     "responsibility": "Draws Fun `PTS:` label (`DAT 241`) and score digits, formatting Keep the Flag as `X.Y` with decimal dot `DAT 225` at `base_y + 14` (`0x43e5e3..0x43e6a2`).",
+     "row_index": 228,
+     "section": "Vehicle input and update (MCR-09)"
     }
    ]
   },
@@ -11201,6 +11308,37 @@
      "responsibility": "Garage timer slot advances the focused control's frame counter; the garage draw routine shows each item bank at counter modulo frame count.",
      "row_index": 51,
      "section": "Archive and resources (MCR-01 to MCR-03)"
+    }
+   ]
+  },
+  {
+   "entry_rva": "0x0003fdd0",
+   "entry_va": "0x0043fdd0",
+   "function_id": "fn_0043fdd0",
+   "name": "FUN_0043fdd0",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x0043fdd0",
+     "evidence_codes": [
+      "FM"
+     ],
+     "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+     ],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` against x86 disassembly",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Exact integer channel blend verified by unit tests.",
+     "mapping": "one_to_one",
+     "native_paths": [
+      "include/mcr/render/time_trial_hud.hpp",
+      "tests/time_trial_hud_test.cpp"
+     ],
+     "responsibility": "Interpolates 24-bit RGB banner tint from `0xffb000` (amber-orange) toward `0xffffff` (white) over the 180-tick banner timer.",
+     "row_index": 229,
+     "section": "Vehicle input and update (MCR-09)"
     }
    ]
   },
@@ -13215,10 +13353,14 @@
    "fn_00417830"
   ],
   "include/mcr/render/time_trial_hud.hpp": [
+   "fn_0040eb50",
    "fn_004201b0",
    "fn_004215c0",
    "fn_0043c390",
-   "fn_0043f760"
+   "fn_0043d5a0",
+   "fn_0043e4c0",
+   "fn_0043f760",
+   "fn_0043fdd0"
   ],
   "include/mcr/simulation/fun_front_projectile_world.hpp": [
    "fn_0040aef0",
@@ -13265,7 +13407,10 @@
    "fn_00401120",
    "fn_00401410",
    "fn_0040b460",
+   "fn_0040c150",
+   "fn_0040c280",
    "fn_0040e6c0",
+   "fn_0040f060",
    "fn_004106e0",
    "fn_00413450",
    "fn_00413700",
@@ -13282,7 +13427,12 @@
    "fn_00422290",
    "fn_00423590",
    "fn_00423c50",
-   "fn_00424a70"
+   "fn_00424a70",
+   "fn_0043e4c0"
+  ],
+  "src/audio/race_audio_controls.cpp": [
+   "fn_0040c150",
+   "fn_0040c280"
   ],
   "src/formats/asphalt_duell_tile_pattern.cpp": [
    "fn_00406b20",
@@ -13440,6 +13590,10 @@
    "fn_00413060",
    "fn_00413320"
   ],
+  "tests/time_trial_hud_test.cpp": [
+   "fn_0043d5a0",
+   "fn_0043fdd0"
+  ],
   "tests/vehicle_attributes_test.cpp": [
    "fn_0044edf0",
    "fn_0044fc20"
@@ -13552,10 +13706,14 @@
    "fn_00423910"
   ],
   "include/mcr/render/time_trial_hud.hpp": [
+   "fn_0040eb50",
    "fn_004201b0",
    "fn_004215c0",
    "fn_0043c390",
-   "fn_0043f760"
+   "fn_0043d5a0",
+   "fn_0043e4c0",
+   "fn_0043f760",
+   "fn_0043fdd0"
   ],
   "include/mcr/simulation/fun_damage.hpp": [
    "fn_0040d1f0"
@@ -13617,7 +13775,10 @@
    "fn_00401120",
    "fn_00401410",
    "fn_0040b460",
+   "fn_0040c150",
+   "fn_0040c280",
    "fn_0040e6c0",
+   "fn_0040f060",
    "fn_004106e0",
    "fn_00413450",
    "fn_00413700",
@@ -13634,13 +13795,18 @@
    "fn_00422290",
    "fn_00423590",
    "fn_00423c50",
-   "fn_00424a70"
+   "fn_00424a70",
+   "fn_0043e4c0"
   ],
   "src/app/native_track_viewer.cpp": [
    "fn_0044bd80"
   ],
   "src/app/native_vehicle_preview.cpp": [
    "fn_004176d0"
+  ],
+  "src/audio/race_audio_controls.cpp": [
+   "fn_0040c150",
+   "fn_0040c280"
   ],
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": [
    "fn_00401410"
@@ -13762,6 +13928,12 @@
    "fn_0040f900",
    "fn_0040fcd0"
   ],
+  "src/simulation/fun_mode_limit.cpp": [
+   "fn_0040eb50"
+  ],
+  "src/simulation/fun_mode_score.cpp": [
+   "fn_0040eb50"
+  ],
   "src/simulation/fun_mode_session.cpp": [
    "fn_004201b0"
   ],
@@ -13811,6 +13983,9 @@
   "src/simulation/vehicle_attributes.cpp": [
    "fn_0044edf0",
    "fn_0044fc20"
+  ],
+  "tests/asphalt_duell_bm15_test.cpp": [
+   "fn_0040f060"
   ],
   "tests/asphalt_duell_destruction_mesh_test.cpp": [
    "fn_004153d0"
@@ -13900,6 +14075,10 @@
   "tests/scene_state_test.cpp": [
    "fn_00423910"
   ],
+  "tests/time_trial_hud_test.cpp": [
+   "fn_0043d5a0",
+   "fn_0043fdd0"
+  ],
   "tests/vehicle_attributes_test.cpp": [
    "fn_0044edf0",
    "fn_0044fc20"
@@ -13945,7 +14124,7 @@
   "include/mcr/render/native_visibility_runs.hpp": 1,
   "include/mcr/render/orbit_camera.hpp": 1,
   "include/mcr/render/scene_state.hpp": 1,
-  "include/mcr/render/time_trial_hud.hpp": 4,
+  "include/mcr/render/time_trial_hud.hpp": 8,
   "include/mcr/simulation/fun_damage.hpp": 1,
   "include/mcr/simulation/fun_front_projectile_world.hpp": 6,
   "include/mcr/simulation/fun_initial_pickups.hpp": 2,
@@ -13959,9 +14138,10 @@
   "src/app/frontend_navigation.cpp": 1,
   "src/app/native_frontend.cpp": 1,
   "src/app/native_original_drive_loop.cpp": 2,
-  "src/app/native_race_viewer.cpp": 20,
+  "src/app/native_race_viewer.cpp": 23,
   "src/app/native_track_viewer.cpp": 1,
   "src/app/native_vehicle_preview.cpp": 1,
+  "src/audio/race_audio_controls.cpp": 1,
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": 1,
   "src/formats/asphalt_duell_course.cpp": 1,
   "src/formats/asphalt_duell_destruction_mesh.cpp": 1,
@@ -13984,6 +14164,8 @@
   "src/render/scene_state.cpp": 1,
   "src/render/vehicle_mesh.cpp": 5,
   "src/simulation/fun_flag_world.cpp": 2,
+  "src/simulation/fun_mode_limit.cpp": 1,
+  "src/simulation/fun_mode_score.cpp": 1,
   "src/simulation/fun_mode_session.cpp": 1,
   "src/simulation/fun_objective_candidates.cpp": 1,
   "src/simulation/ghost_track.cpp": 1,
@@ -13992,6 +14174,7 @@
   "src/simulation/original_vehicle_replay.cpp": 1,
   "src/simulation/time_trial_session.cpp": 2,
   "src/simulation/vehicle_attributes.cpp": 2,
+  "tests/asphalt_duell_bm15_test.cpp": 1,
   "tests/asphalt_duell_destruction_mesh_test.cpp": 1,
   "tests/course_payload_asset_test.cpp": 1,
   "tests/course_payload_test.cpp": 1,
@@ -14015,6 +14198,7 @@
   "tests/record_chain_test.cpp": 1,
   "tests/resource139_test.cpp": 1,
   "tests/scene_state_test.cpp": 1,
+  "tests/time_trial_hud_test.cpp": 2,
   "tests/vehicle_attributes_test.cpp": 2,
   "tests/vehicle_render_data_test.cpp": 11,
   "tests/vehicle_resource_map_test.cpp": 1
@@ -14059,6 +14243,7 @@
   "src/app/native_race_viewer.cpp": true,
   "src/app/native_track_viewer.cpp": true,
   "src/app/native_vehicle_preview.cpp": true,
+  "src/audio/race_audio_controls.cpp": true,
   "src/formats/asphalt_duell_bm15_sprite_bank.cpp": true,
   "src/formats/asphalt_duell_course.cpp": true,
   "src/formats/asphalt_duell_destruction_mesh.cpp": true,
@@ -14081,6 +14266,8 @@
   "src/render/scene_state.cpp": true,
   "src/render/vehicle_mesh.cpp": true,
   "src/simulation/fun_flag_world.cpp": true,
+  "src/simulation/fun_mode_limit.cpp": true,
+  "src/simulation/fun_mode_score.cpp": true,
   "src/simulation/fun_mode_session.cpp": true,
   "src/simulation/fun_objective_candidates.cpp": true,
   "src/simulation/ghost_track.cpp": true,
@@ -14089,6 +14276,7 @@
   "src/simulation/original_vehicle_replay.cpp": true,
   "src/simulation/time_trial_session.cpp": true,
   "src/simulation/vehicle_attributes.cpp": true,
+  "tests/asphalt_duell_bm15_test.cpp": true,
   "tests/asphalt_duell_destruction_mesh_test.cpp": true,
   "tests/course_payload_asset_test.cpp": true,
   "tests/course_payload_test.cpp": true,
@@ -14112,12 +14300,13 @@
   "tests/record_chain_test.cpp": true,
   "tests/resource139_test.cpp": true,
   "tests/scene_state_test.cpp": true,
+  "tests/time_trial_hud_test.cpp": true,
   "tests/vehicle_attributes_test.cpp": true,
   "tests/vehicle_render_data_test.cpp": true,
   "tests/vehicle_resource_map_test.cpp": true
  },
- "recognized_addresses": 242,
- "recognized_function_links": 242,
+ "recognized_addresses": 246,
+ "recognized_function_links": 246,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",

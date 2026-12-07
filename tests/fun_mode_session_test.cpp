@@ -1566,6 +1566,81 @@ int main() {
               "natural duel victim respawns at update 120 with full health");
     }
     {
+        // Natural 2P Deathmatch ID-4 Laser kill regression (Capture #5, run 20261207T010353Z-2318028):
+        // Level-3 Laser fires twin 20-damage parallel beams per trigger pull; two aligned shots
+        // step P1 health 60 -> 20 -> -20, credit P0 score 1 and combat[0][1]=1, and respawn in 120 updates.
+        const auto flat_world = CourseCollisionWorld::from_triangles(
+            {{3.0, -4.0, 0.0}, {7.0, -4.0, 0.0}, {7.0, 0.0, 0.0}, {3.0, 0.0, 0.0}},
+            {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
+             {{0, 2, 3}, {0, -1, -1}, 0, 0, 0, 0, 0}});
+        const auto p_params = OriginalVehicleParameters::from_model_index(0U, 0U, 0U, 0U);
+        const float model0_extent = 0.09F;
+        OriginalVehicleState p0{};
+        p0.car_active = true;
+        p0.pos_x = 5.360;
+        p0.pos_y = -2.677;
+        p0.pos_z = 0.0;
+        p0.forward_x = -0.906;
+        p0.forward_y = 0.423;
+        p0.yaw = std::atan2(p0.forward_y, p0.forward_x);
+        OriginalVehicleState p1{};
+        p1.car_active = true;
+        p1.max_health = p1.current_health = 60;
+        p1.face_id = 0;
+        p1.pos_x = 4.853;
+        p1.pos_y = -2.439;
+        p1.pos_z = 0.0;
+        p1.forward_x = 0.0;
+        p1.forward_y = 1.0;
+        p1.yaw = std::atan2(p1.forward_y, p1.forward_x);
+
+        FunModeSession duel_session({FunMode::deathmatch, FunLimitKind::score, 5, 2});
+        FunCombatAttribution duel_attr(2U);
+        FunVehicleLifecycle p1_lifecycle(p1, flat_world);
+        FunFrontProjectileWorld duel_proj(flat_world);
+        duel_proj.reset({4, -1, -1});
+        FunRefillState p0_ammo{};
+        p0_ammo.front[0] = {3U, 1U, 3U};
+        FunRefillState p1_ammo{};
+        std::array targets{FunFrontProjectileWorld::Target{&p1, &p_params, &p1_ammo, 1U}};
+
+        duel_attr.clear(1U);
+        // Trigger pull #1: twin 20-damage beams step P1 60 -> 20 HP.
+        for (int step = 0; step < 18 && p1.current_health > 20; ++step) {
+            duel_proj.update(
+                p0, p_params, model0_extent, p0_ammo, {step == 0, false, false},
+                {step == 0, false, false}, targets);
+            duel_attr.observe(duel_proj.hits());
+        }
+        check(p1.current_health == 20 && p1.car_active && duel_attr.source(1U) == 0U &&
+              p0_ammo.front[0].remaining == 2U,
+              "natural Laser shot #1 steps P1 health 60 -> 20 and consumes 1 round");
+
+        // Advance past weapon cooldown (matches 18-tick interval in original capture).
+        for (int cd = 0; cd < 18; ++cd) {
+            duel_proj.update(p0, p_params, model0_extent, p0_ammo,
+                             {false, false, false}, {false, false, false}, targets);
+        }
+        // Trigger pull #2: twin 20-damage beams step P1 20 -> -20 HP and trigger destruction.
+        for (int step = 0; step < 18 && p1.current_health >= 0; ++step) {
+            duel_proj.update(
+                p0, p_params, model0_extent, p0_ammo, {step == 0, false, false},
+                {step == 0, false, false}, targets);
+            duel_attr.observe(duel_proj.hits());
+        }
+        p1_lifecycle.post_step(p1);
+        duel_attr.destroyed(1U, duel_session, true);
+        check(p1.current_health == -20 && !p1.car_active && p1.respawn_timer == 120 &&
+              duel_attr.source(1U) == 0U && duel_session.score(0) == 1 &&
+              duel_session.combat_result(0, 1) == 1 && p0_ammo.front[0].remaining == 1U,
+              "natural Laser shot #2 destroys P1 (-20 HP), attributes source 0, and scores 1");
+        for (int i = 0; i < 119; ++i)
+            check(!p1_lifecycle.pre_step(p1), "natural Laser victim waits 120 updates before respawn");
+        check(p1_lifecycle.pre_step(p1) && p1.car_active && p1.current_health == 60 &&
+              p1.pos_z == static_cast<double>(0.2F),
+              "natural Laser victim respawns at update 120 with full health");
+    }
+    {
         // Consecutive-session and mode-switch cleanup: Deathmatch -> CTF -> Keep -> Restart
         // must leave zero stale score, combat matrix, carrier, projectile, rear mine, or attribution state.
         const auto flat_world = CourseCollisionWorld::from_triangles(

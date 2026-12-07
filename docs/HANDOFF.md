@@ -57,6 +57,24 @@ Keep the PR in Draft and do not merge.
   [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#countdown-escape-and-cancellation)
   and [Fun evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#world-43-keep-the-flag-and-uninterrupted-13-periodic-awards).
 
+- Two additional isolated zero-injection Wine captures close the natural
+  `Ammo Up` drive-over and 2P ID-4 Laser combat gaps:
+  (4) **Natural drive-over `Ammo Up`** (`mcr12-natural-ammo-up`, world-41 CTF,
+  Model 0 Micro): naturally equipped `weapon0_id = 1` fires (`1 -> 0` at tick
+  `372`), then drives over active `defn = 10` slot `13` at tick `552`
+  (`weapon0_ammo: 0 -> 1`, `audio_events.txt` `id=419`/`id=423`, `Ammo up!`
+  banner in `orig-natural-ammo-up.png`);
+  (5) **Natural 2P Deathmatch ID-4 Laser kill** (`20261207T010353Z-2318028`,
+  world-41 Deathmatch): Level-3 ID-4 Laser destroys P1 in two aligned trigger
+  pulls (`60 -> 20` at tick `564`, `20 -> -20` at tick `577`, `source = 0`,
+  `score[0] = 1`, exact `120`-tick respawn at tick `697`, `id=398`/`399`/`364`
+  audio, `Attack Bonus!` split-screen frame `orig-2p-dm-laser-kill.png`), with
+  a matching deterministic regression in `tests/fun_mode_session_test.cpp`.
+  Narrow open items remain: natural 2P/multiplayer EMP slowdown, natural
+  weapon-ID-8 multi-hit persistence, non-default multi-level garage upgrade
+  matrices, and worlds `44–51` runtime samples. See
+  [natural Ammo Up & Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-drive-over-ammo-up-collection-zero-state-injection).
+
 - A natural two-participant original Deathmatch run (`20261206T204933Z-2050161`,
   zero state injection, `FUN_DUEL_POSE_TRACE=1`) purchased ID-3 Missiles in the
   garage and hit a stationary second participant twice via keyboard driving:
@@ -64,8 +82,8 @@ Keep the PR in Draft and do not merge.
   `score[0] = 1`, tick 581), with respawn 120 updates later (tick 701,
   `health = 60`). A deterministic native regression in
   `tests/fun_mode_session_test.cpp` replays both shots, attribution, scoring,
-  combat matrix `[0][1] = 1`, and 120-update respawn. Other weapons, moving
-  targets, and multi-player results remain open. See
+  combat matrix `[0][1] = 1`, and 120-update respawn. Moving targets, additional
+  weapons, and multi-player result screens remain open. See
   [natural duel evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-missile-kill-and-respawn).
 
 - A purchased Jumpjet charge is consumed and restored by a prepared Ammo Up contact in one original and one native Capture session; both request sounds 366, 419 and 423. The contact was position-prepared, and the original runner returned 1 on deliberate shutdown after capture. Other extras and natural collection remain open. See [Jumpjet refill evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration).

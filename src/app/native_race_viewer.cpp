@@ -2078,6 +2078,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
+    std::array<std::optional<formats::Bm15SpriteBank>, 5U> rear_object_sprite_banks;
     std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::HudSprite> fun_armor_banner;
     std::optional<formats::HudSprite> fun_attack_bonus_banner;
@@ -2116,6 +2117,37 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 bank && bank->frame_count == 1U && bank->frames[0].width == 28U &&
                 bank->frames[0].height == 15U && bank->frames[0].x_offset == -14 &&
                 bank->frames[0].y_offset == -10) refill_sprite_bank = *bank;
+        }
+        // FUN_0040f060 (0x40f44f..0x40f496) rear-object DAT 357 effect banks:
+        // 0=mine (40), 1=oil (50), 2=glue (51), 3=emp (41), 4=cluster (42).
+        struct RearBankSpec {
+            std::size_t offset;
+            std::uint16_t frames;
+            std::uint16_t width;
+            std::uint16_t height;
+            std::int16_t x_offset;
+            std::int16_t y_offset;
+        };
+        constexpr std::array<RearBankSpec, 5U> kRearBankSpecs{{
+            {73313U, 10U, 24U, 12U, -11, -7},
+            {85703U, 10U, 40U, 15U, -15, -6},
+            {94356U, 10U, 40U, 15U, -16, -6},
+            {79005U, 10U, 24U, 12U, -11, -7},
+            {84697U, 1U, 22U, 14U, -11, -2},
+        }};
+        for (std::size_t i = 0U; i < kRearBankSpecs.size(); ++i) {
+            const auto& spec = kRearBankSpecs[i];
+            if (fire_sprite_bank_data.size() <= spec.offset) continue;
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(spec.offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == spec.frames && !bank->frames.empty() &&
+                bank->frames[0].width == spec.width &&
+                bank->frames[0].height == spec.height &&
+                bank->frames[0].x_offset == spec.x_offset &&
+                bank->frames[0].y_offset == spec.y_offset) {
+                rear_object_sprite_banks[i] = *bank;
+            }
         }
         lamp_sprite_bank = formats::find_bm15_lamp_bank(fire_sprite_bank_data);
         if (!fire_sprite_bank) {
@@ -4102,18 +4134,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     }
                 }
                 {
-                    for (const auto& item : fun_refill_items) {
-                        const auto* bank = item.definition == 9U
-                            ? (armor_sprite_bank ? &*armor_sprite_bank : nullptr)
-                            : (refill_sprite_bank ? &*refill_sprite_bank : nullptr);
-                        if (!bank || bank->frames.empty()) continue;
-                        const auto& p = item.placement.position;
-                        const std::array<double, 3U> position{p.x, p.y,
-                            p.z + (item.definition == 10U ? 0.01F : 0.0F)};
-                    const auto projected = render::project_original_race_world_point(
-                        position, original_camera_matrix, course_camera_offsets());
-                    if (projected) {
-                        const auto& sprite = bank->frames.front();
+                    const auto composite_bm15_sprite = [&](
+                        const formats::Bm15SpriteBank& bank, std::size_t frame_index,
+                        float wx, float wy, float wz) {
+                        if (bank.frames.empty()) return;
+                        const auto& sprite = bank.frames[frame_index % bank.frames.size()];
+                        const auto projected = render::project_original_race_world_point(
+                            {wx, wy, wz}, original_camera_matrix, course_camera_offsets());
+                        if (!projected) return;
                         const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
                         const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
                         for (int y = 0; y < sprite.height; ++y) {
@@ -4127,8 +4155,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 const unsigned alpha = (pixel & 1U) ? packed & 15U : packed >> 4U;
                                 if (!alpha) continue;
                                 const auto index = std::to_integer<std::size_t>(sprite.color_indices[pixel]);
-                                if (index >= bank->palette.size()) continue;
-                                const auto src = bank->palette[index];
+                                if (index >= bank.palette.size()) continue;
+                                const auto src = bank.palette[index];
                                 auto& dst = composited_raster_pixels[static_cast<std::size_t>(py) * course.raster.width + px];
                                 if (alpha >= 8U) { dst = src; continue; }
                                 const unsigned inv = 8U - alpha;
@@ -4137,43 +4165,66 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                     (((src & 31U) * alpha + (dst & 31U) * inv) >> 3U));
                             }
                         }
+                    };
+                    for (const auto& item : fun_refill_items) {
+                        const auto* bank = item.definition == 9U
+                            ? (armor_sprite_bank ? &*armor_sprite_bank : nullptr)
+                            : (refill_sprite_bank ? &*refill_sprite_bank : nullptr);
+                        if (!bank) continue;
+                        const auto& p = item.placement.position;
+                        composite_bm15_sprite(
+                            *bank, 0U, p.x, p.y,
+                            p.z + (item.definition == 10U ? 0.01F : 0.0F));
                     }
-                    }
-                }
-                // Temporary projected marker: original shot models and
-                // their colors remain unresolved in this compositor.
-                for (const auto& shot : fun_projectile_shots) {
-                    const auto projected = render::project_original_race_world_point(
-                        {shot.position.x, shot.position.y, shot.position.z},
-                        original_camera_matrix, course_camera_offsets());
-                    if (!projected) continue;
-                    const int px = (*projected)[0] - course.camera[0];
-                    const int py = (*projected)[1] - course.camera[1];
-                    for (int dy = -1; dy <= 1; ++dy) {
-                        for (int dx = -1; dx <= 1; ++dx) {
-                            const int x = px + dx, y = py + dy;
-                            if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
-                                y < static_cast<int>(course.raster.height))
-                                composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] = 0xffffU;
+                    // Temporary projected marker: original shot models and
+                    // their colors remain unresolved in this compositor.
+                    for (const auto& shot : fun_projectile_shots) {
+                        const auto projected = render::project_original_race_world_point(
+                            {shot.position.x, shot.position.y, shot.position.z},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!projected) continue;
+                        const int px = (*projected)[0] - course.camera[0];
+                        const int py = (*projected)[1] - course.camera[1];
+                        for (int dy = -1; dy <= 1; ++dy) {
+                            for (int dx = -1; dx <= 1; ++dx) {
+                                const int x = px + dx, y = py + dy;
+                                if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
+                                    y < static_cast<int>(course.raster.height))
+                                    composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] = 0xffffU;
+                            }
                         }
                     }
-                }
-                // Temporary projected marker until the original mine model is decoded.
-                for (const auto& mine : fun_rear_mines) {
-                    const auto projected = render::project_original_race_world_point(
-                        {mine.x, mine.y, mine.z}, original_camera_matrix, course_camera_offsets());
-                    if (!projected) continue;
-                    const int px = (*projected)[0] - course.camera[0];
-                    const int py = (*projected)[1] - course.camera[1];
-                    for (int dy = -1; dy <= 1; ++dy)
-                        for (int dx = -1; dx <= 1; ++dx) {
-                            const int x = px + dx, y = py + dy;
-                            if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
-                                y < static_cast<int>(course.raster.height))
-                                composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] =
-                                    mine.definition == 0 ? 0xf800U : mine.definition == 1 ? 0x4208U :
-                                    mine.definition == 2 ? 0x07e0U : 0xf81fU;
+                    // Rear objects use the decoded DAT 357 BM15 banks when available
+                    // (0=mine, 1=oil, 2=glue, 3=EMP mine, 4=cluster mine), falling
+                    // back to a 3x3 marker only when DAT 357 is unavailable.
+                    for (std::size_t mine_idx = 0U; mine_idx < fun_rear_mines.size(); ++mine_idx) {
+                        const auto& mine = fun_rear_mines[mine_idx];
+                        if (mine.definition >= 0 &&
+                            static_cast<std::size_t>(mine.definition) < rear_object_sprite_banks.size() &&
+                            rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)]) {
+                            const auto& bank = *rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)];
+                            const std::size_t frame =
+                                (mine.definition == 1U || mine.definition == 2U)
+                                    ? (mine_idx % bank.frame_count)
+                                    : (mine.definition == 4U ? 0U : (fun_audio_tick / 6U) % bank.frame_count);
+                            composite_bm15_sprite(bank, frame, mine.x, mine.y, mine.z);
+                            continue;
                         }
+                        const auto projected = render::project_original_race_world_point(
+                            {mine.x, mine.y, mine.z}, original_camera_matrix, course_camera_offsets());
+                        if (!projected) continue;
+                        const int px = (*projected)[0] - course.camera[0];
+                        const int py = (*projected)[1] - course.camera[1];
+                        for (int dy = -1; dy <= 1; ++dy)
+                            for (int dx = -1; dx <= 1; ++dx) {
+                                const int x = px + dx, y = py + dy;
+                                if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
+                                    y < static_cast<int>(course.raster.height))
+                                    composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] =
+                                        mine.definition == 0 ? 0xf800U : mine.definition == 1 ? 0x4208U :
+                                        mine.definition == 2 ? 0x07e0U : 0xf81fU;
+                            }
+                    }
                 }
                 // Full 640x480 presentation: the original renders the race
                 // scene into the top 640x460 viewport and the HUD (including

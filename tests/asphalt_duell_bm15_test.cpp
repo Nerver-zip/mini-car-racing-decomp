@@ -144,6 +144,35 @@ bool validate_real_dat(const char* path) {
     ok &= spark && spark->frames.size() == 10U &&
           spark->frames[0].width == 12U && spark->frames[0].height == 9U &&
           spark->frames[1].x_offset == -6 && spark->frames[1].y_offset == -9;
+
+    // Rear-object DAT 357 BM15 banks (FUN_0040f060: mine, oil, glue, emp, cluster).
+    struct RearBankExpect {
+        std::size_t offset;
+        std::uint16_t frames;
+        std::uint16_t width;
+        std::uint16_t height;
+        std::int16_t x_offset;
+        std::int16_t y_offset;
+    };
+    constexpr std::array<RearBankExpect, 5U> kRearBanks{{
+        {73313U, 10U, 24U, 12U, -11, -7},
+        {85703U, 10U, 40U, 15U, -15, -6},
+        {94356U, 10U, 40U, 15U, -16, -6},
+        {79005U, 10U, 24U, 12U, -11, -7},
+        {84697U, 1U, 22U, 14U, -11, -2},
+    }};
+    for (const auto& exp : kRearBanks) {
+        if (resource.size() <= exp.offset) return false;
+        const auto parsed = parse_bm15_sprite_bank(
+            std::span<const std::byte>{resource}.subspan(exp.offset));
+        const auto* rear = std::get_if<Bm15SpriteBank>(&parsed);
+        ok &= rear != nullptr && rear->frame_count == exp.frames &&
+              rear->frames.size() == exp.frames &&
+              rear->frames[0].width == exp.width &&
+              rear->frames[0].height == exp.height &&
+              rear->frames[0].x_offset == exp.x_offset &&
+              rear->frames[0].y_offset == exp.y_offset;
+    }
     return ok;
 }
 
