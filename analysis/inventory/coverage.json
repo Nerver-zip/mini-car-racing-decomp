@@ -668,10 +668,10 @@
    "verified": 29
   },
   "race_lifecycle": {
-   "functions": 18,
-   "game_logic": 18,
-   "implemented": 16,
-   "verified": 14
+   "functions": 19,
+   "game_logic": 19,
+   "implemented": 17,
+   "verified": 15
   },
   "rendering": {
    "functions": 107,
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "9ce59fd94ecc825b1c6fdaf355c89c2ab1ead07d5d02107251b90a1504470af3",
+    "function_map": "36e371d625e9e93fcb64212da8102a208255fb73d9f2ddf7f3dd2d170a24ed91",
     "manual_review": "1e863acc3615ff75de7e973e41a745d27b60e3ea1a5b1fb09afd7ffc03d7bf20"
    },
    "inventory": {

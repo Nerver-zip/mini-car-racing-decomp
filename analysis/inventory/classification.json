@@ -1621,7 +1621,8 @@
    "subsystem_tags": [
     "collision",
     "particles",
-    "physics"
+    "physics",
+    "race_lifecycle"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -28045,7 +28046,7 @@
   "particles": 16,
   "persistence": 43,
   "physics": 34,
-  "race_lifecycle": 18,
+  "race_lifecycle": 19,
   "rendering": 107,
   "resources": 50,
   "startup": 52,

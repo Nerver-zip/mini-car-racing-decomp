@@ -1,7 +1,8 @@
 #pragma once
 
-#include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_damage.hpp"
+#include "mcr/simulation/fun_rear_pool.hpp"
+#include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -9,6 +10,7 @@
 #include <cstdint>
 #include <cmath>
 #include <array>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -30,10 +32,11 @@ private:
 };
 
 // Shared object-pool capacity: FUN_0040f630 scans 0x258 (600) records of 0x20
-// bytes. The original's full-pool eviction (kind 1/2, then kind 11 records,
-// FUN_0040f668..0x40f75b) is not modelled: a full pool rejects creation after
-// the charge is consumed. See MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md.
-inline constexpr std::size_t kFunRearPoolCapacity = 600U;
+// bytes. Slot choice follows FunRearObjectPool (MCR-13-REAR-POOL-LIMITS.md):
+// first free slot in index order, else evict the first oil/glue, else the first
+// object that is not kind 11, else refuse. Native rear kinds are 0..4, so only
+// a kind 11 object can make a refusal; none is created here (see section 8).
+inline constexpr std::size_t kFunRearPoolCapacity = FunRearObjectPool::capacity;
 
 // One active participant tested by the rear object pass. The references are
 // not owned; the caller keeps the vehicle and equipment alive for the call.
@@ -61,10 +64,12 @@ struct RearContactTarget {
 //   eight fragments only on natural expiry (lifetime reaching -1 at 0x4101c0);
 //   a cluster consumed by a hit creates none.
 //
-// Not modelled: the original's full-pool eviction, the object-bucket broadphase
-// (the native pass tests all objects and all targets), intra-tick object order
-// (creation order here, bucket order in the original), and the sound/spark
-// events.
+// Slot allocation and full-pool eviction follow FUN_0040f630 through
+// FunRearObjectPool (index-order scans; bucket lists are membership only, so
+// bucket order cannot change the chosen slot). Not modelled: the object-bucket
+// broadphase (the native pass tests all objects and all targets), intra-tick
+// object order (creation order here, bucket order in the original), the
+// definition table at +0x1cc, and the sound/spark events.
 class FunRearMineWorld {
 public:
     struct Mine {
@@ -76,6 +81,8 @@ public:
         std::int32_t definition{};
         // Deploying participant (+0x14). Owner-only callers keep the default 0.
         std::uint8_t deployer{};
+        // Pool slot (record index 0..599) of this object.
+        std::size_t slot{};
     };
     // One eligible contact between an object and a participant.
     struct Contact {
@@ -87,6 +94,12 @@ public:
     struct Update {
         bool charge_consumed{};
         bool mine_created{};
+        // A full pool evicted an existing object to make room (pass 1 or 2).
+        // The evicted object has no effect (no contact, no expiry hook).
+        bool object_evicted{};
+        // The pool was full and every object was protected: nothing created.
+        // Unreachable with the native rear kinds 0..4 (see header note).
+        bool pool_refused{};
         // Contacts where the victim is the deployer (the historic owner counts).
         std::size_t owner_contacts{};
         std::size_t owner_hits{};
@@ -104,13 +117,21 @@ public:
         std::vector<std::uint8_t> cluster_deployers;
     };
 
-    void reset() noexcept { mines_.clear(); }
+    void reset() noexcept {
+        mines_.clear();
+        pool_.clear();
+    }
     [[nodiscard]] const std::vector<Mine>& mines() const noexcept { return mines_; }
 
     // Placement (FUN_0040aef0 -> FUN_0040f630). A pressed use requires an
     // active, grounded, unjammed deployer with a rear charge. The charge is
-    // consumed even when the object cannot be created (full pool or
-    // `object_slot_available` false).
+    // consumed even when the object cannot be created (`object_slot_available`
+    // false, or a refused allocation).
+    //
+    // With a free slot the object takes the lowest free index. With a full pool
+    // the pool evicts the lowest-index oil/glue, then the lowest-index object
+    // that is not kind 11 (MCR-13-REAR-POOL-LIMITS.md). An evicted object is
+    // removed without contact or cluster expiry.
     Update deploy(const OriginalVehicleState& owner, FunRefillState& equipment,
                   std::uint8_t deployer, std::int32_t rear_id, bool pressed,
                   bool object_slot_available = true) {
@@ -120,7 +141,7 @@ public:
             rear_id >= 0 && rear_id <= 4 && equipment.rear_remaining > 0U) {
             --equipment.rear_remaining;
             result.charge_consumed = true;
-            if (object_slot_available && mines_.size() < kFunRearPoolCapacity) {
+            if (object_slot_available) {
                 Mine mine{};
                 mine.x = static_cast<float>(owner.pos_x);
                 mine.y = static_cast<float>(owner.pos_y);
@@ -132,6 +153,17 @@ public:
                     // FUN_0040f630 adds the descriptor's vertical offset.
                     mine.z += 0.01F;
                 }
+                const auto allocation = pool_.allocate(FunRearObjectPool::Placement{
+                    static_cast<std::uint16_t>(rear_id), mine.x, mine.y, mine.z, mine.lifetime});
+                if (!allocation) {
+                    result.pool_refused = true;
+                    return result;
+                }
+                if (allocation->evicted) {
+                    erase_slot(*allocation->evicted);
+                    result.object_evicted = true;
+                }
+                mine.slot = allocation->slot;
                 mines_.push_back(mine);
                 result.mine_created = true;
             }
@@ -154,7 +186,7 @@ public:
                     ++it;
                     continue;
                 }
-                if (dispatch(*it, target, recovery_before, result)) it = mines_.erase(it);
+                if (dispatch(*it, target, recovery_before, result)) it = erase_mine(it);
                 else ++it;
             }
         }
@@ -165,7 +197,7 @@ public:
                     result.cluster_expirations.push_back({it->x, it->y, it->z});
                     result.cluster_deployers.push_back(it->deployer);
                 }
-                it = mines_.erase(it);
+                it = erase_mine(it);
             } else {
                 ++it;
             }
@@ -186,6 +218,23 @@ public:
     }
 
 private:
+    // Consumed or expired object: free its pool slot (unlink and timer -1 in the
+    // original) and remove it from the creation-ordered list.
+    std::vector<Mine>::iterator erase_mine(std::vector<Mine>::iterator it) {
+        pool_.release(it->slot);
+        return mines_.erase(it);
+    }
+
+    // Evicted object: the pool already reassigned its slot to the new object.
+    void erase_slot(std::size_t slot) {
+        for (auto it = mines_.begin(); it != mines_.end(); ++it) {
+            if (it->slot == slot) {
+                mines_.erase(it);
+                return;
+            }
+        }
+    }
+
     // FUN_0040cf60 radius term: mines (0, 3) use 0.01, the others 0.
     [[nodiscard]] static double contact_radius(std::int32_t definition) noexcept {
         return (definition == 0 || definition == 3) ? static_cast<double>(0.01F) : 0.0;
@@ -254,7 +303,8 @@ private:
         }
     }
 
-    std::vector<Mine> mines_;
+    std::vector<Mine> mines_;  // creation order; slots are in pool_
+    FunRearObjectPool pool_;
 };
 
 } // namespace mcr::simulation

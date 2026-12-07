@@ -93,6 +93,28 @@ def build_clicks(model: int, motor: int, tires: int, armor: int, gap: int = 3) -
     return clicks
 
 
+def build_time_trial_clicks(model: int, gap: int = 4) -> list[tuple[int, int, int]]:
+    """Time Trial setup with zero purchased levels (no garage path in Time Trial).
+
+    Route from frontend-time-trial-cycles.json: intro skip, Player, driver picker,
+    single-player setup with choice 2 (Time Trial), vehicle selector with the
+    next-car button (530,373) once per model step, then course 0 and start.
+    """
+    if not 0 <= model <= 7:
+        raise ValueError("model must be 0..7")
+    clicks: list[tuple[int, int, int]] = [(35, 320, 240), (48, 80, 110), (61, 95, 398),
+                                          (68, 530, 410), (72, 440, 449)]
+    t = 72
+    for _ in range(model):
+        t += gap
+        clicks.append((t, 530, 373))
+    t += gap
+    clicks.append((t, 440, 431))  # course selector (course 0)
+    t += gap
+    clicks.append((t, 443, 449))  # start race
+    return clicks
+
+
 def decode_upgrade_car(data: bytes) -> dict:
     if len(data) != CAR_LEN:
         raise ValueError(f"fun_upgrade_car.bin has {len(data)} bytes, expected {CAR_LEN}")
@@ -131,7 +153,11 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=420)
     ap.add_argument("--gap", type=int, default=3,
                     help="seconds between garage purchase clicks (default 3)")
+    ap.add_argument("--time-trial", action="store_true",
+                    help="Time Trial route with zero levels (no garage in Time Trial)")
     args = ap.parse_args()
+    if args.time_trial and (args.motor or args.tires or args.armor):
+        raise SystemExit("--time-trial has no garage: levels must be 0/0/0")
 
     session = RUN_ROOT / args.name
     if session.exists():
@@ -145,7 +171,10 @@ def main() -> int:
         f"MAX_SIM_TICKS={args.max_tick}\n",
         encoding="ascii",
     )
-    clicks = build_clicks(args.model, args.motor, args.tires, args.armor, args.gap)
+    if args.time_trial:
+        clicks = build_time_trial_clicks(args.model, max(args.gap, 4))
+    else:
+        clicks = build_clicks(args.model, args.motor, args.tires, args.armor, args.gap)
     start_sec = clicks[-1][0]
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
     env["MCR03_TIMEOUT_SECONDS"] = str(max(args.timeout, start_sec + 120))
@@ -174,6 +203,7 @@ def main() -> int:
         "profile_sha_before": before_hash,
         "shim_dll_sha256": sha256(ROOT / "analysis/raw/qa-harness/bin/dinput.dll"),
         "exe_sha256": sha256(ROOT / "original/asphalt-duell/AsphaltDuell.exe"),
+        "mode": "time_trial" if args.time_trial else "ctf_garage",
         "status": "running",
     }
     started = time.time()

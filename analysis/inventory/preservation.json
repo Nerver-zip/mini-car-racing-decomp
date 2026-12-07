@@ -1824,7 +1824,7 @@
     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine. Static recovery: Allocation: first free slot (`+0x10 < 0`), else pass 1 evicts the first kind 1/2 object, else pass 2 evicts the first non-11 object, else refuses. 600 slots. See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md`.",
+   "fidelity_scope": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine. Static recovery: Allocation: first free slot (`+0x10 < 0`), else pass 1 evicts the first kind 1/2 object, else pass 2 evicts the first non-11 object, else refuses. 600 slots. Both scans run in index order; bucket chains are membership tests only (D-26 resolved). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` sections 7\u20138.",
    "id": "fn_0040f630",
    "implementation": "partial",
    "known_divergences": [],

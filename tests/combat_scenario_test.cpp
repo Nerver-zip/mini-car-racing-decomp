@@ -659,6 +659,22 @@ int main() {
               "protected non-owner shot: a blocked hit does not attribute participant 0");
     }
 
+    {
+        // Original +0xa14 low-health latch, state only: set at the end of a tick when
+        // health is below 30; a car at 80 health stays clear. Default config has no
+        // effect on the other state.
+        auto low = car(0, 0.0, 0.0, 0.0, 20);
+        auto healthy = car(1, 10.0, 0.0, 0.0, 80);
+        CombatScenarioConfig cfg;
+        cfg.participants = {low, healthy};
+        CombatScenario sc(course, cfg);
+        sc.run_until({}, 2U);
+        check(sc.low_health_latched(0U) && !sc.low_health_latched(1U),
+              "low-health latch: set below 30 health and clear at 80");
+        check(sc.car(0U).current_health == 20 && sc.car(0U).car_active,
+              "low-health latch: the latch does not change health or activity");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " combat scenario check(s) failed\n";
         return 1;

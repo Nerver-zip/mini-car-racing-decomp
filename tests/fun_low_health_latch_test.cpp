@@ -3,6 +3,7 @@
 // pickup branch 0x410034..0x410081. Deterministic.
 
 #include "mcr/simulation/fun_low_health_latch.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
 
 #include <cstdio>
 
@@ -73,6 +74,62 @@ void test_armor_up_pickup_restores_and_clears() {
     check(car.current_health == 60 && !latch.latched(), "Armor Up at near-full health restores fully");
 }
 
+// Armor Up through FunRefillWorld::collect. The definition-9 object is created with
+// replace() (the only definition-9 producer besides the initial pool), then the car is
+// placed on it. Returns the health after collection.
+struct ArmorFixture {
+    mcr::simulation::CourseCollisionWorld course = mcr::simulation::CourseCollisionWorld::from_triangles(
+        {{0, 0, 0}, {2, 0, 0}, {0, 2, 0}}, {{{0, 1, 2}, {-1, -1, -1}, 0, 0, 7, 0, 0}});
+};
+
+void test_armor_up_collect_with_latch() {
+    using mcr::simulation::FunRefillState;
+    using mcr::simulation::FunRefillWorld;
+    using mcr::simulation::OriginalVehicleParameters;
+    ArmorFixture fx;
+    FunRefillWorld world(fx.course);
+    std::uint32_t rng = 7U;
+    world.initialize(0U, {}, rng);
+    OriginalVehicleState placer;
+    (void)world.replace(placer, FunRefillWorld::Collected{1U, 0U}, rng);
+    check(world.objects().size() == 1U && world.objects()[0].definition == 9U,
+          "fixture: one definition-9 (Armor Up) object");
+    const auto p = world.objects()[0].placement.position;
+
+    // Latched car (health 12 < 30), standing on the pickup.
+    FunLowHealthLatch latch;
+    latch.tick(12, true);
+    OriginalVehicleState car;
+    car.pos_x = p.x;
+    car.pos_y = p.y;
+    car.pos_z = p.z;
+    car.max_health = 80;
+    car.current_health = 12;
+    OriginalVehicleParameters params;
+    FunRefillState equipment{};
+    const auto collected = world.collect(car, params, equipment, &latch);
+    check(collected.armor == 1U && collected.ammo == 0U && world.objects().empty(),
+          "collect takes the Armor Up object on contact");
+    check(car.current_health == car.max_health, "collect with latch restores health to the maximum");
+    check(!latch.latched(), "collect with latch clears the low-health latch");
+
+    // Without a latch the pickup still restores health (default sessions unchanged).
+    FunRefillWorld plain(fx.course);
+    std::uint32_t rng2 = 7U;
+    plain.initialize(0U, {}, rng2);
+    (void)plain.replace(placer, FunRefillWorld::Collected{1U, 0U}, rng2);
+    const auto q = plain.objects()[0].placement.position;
+    OriginalVehicleState plain_car;
+    plain_car.pos_x = q.x;
+    plain_car.pos_y = q.y;
+    plain_car.pos_z = q.z;
+    plain_car.max_health = 80;
+    plain_car.current_health = 12;
+    FunRefillState plain_equipment{};
+    (void)plain.collect(plain_car, params, plain_equipment);
+    check(plain_car.current_health == 80, "collect without a latch still restores health");
+}
+
 } // namespace
 
 int main() {
@@ -81,6 +138,7 @@ int main() {
     test_dead_car_refresh_quirk();
     test_respawn_clear();
     test_armor_up_pickup_restores_and_clears();
+    test_armor_up_collect_with_latch();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 rear-object pool: allocation, eviction and lifetime (static)"
-summary: "Recovered semantics of the 600-slot world-object pool (FUN_0040f630 allocate, FUN_0040f900 per-tick update): free-slot order, the two eviction passes and their kind rules, the refusal when full, expiry, and the native helper fun_rear_pool.hpp with its test plan. Not yet integrated into FunRearMineWorld."
+summary: "Recovered semantics of the 600-slot world-object pool (FUN_0040f630 allocate, FUN_0040f900 per-tick update): index-order free-slot and eviction scans (bucket lists are membership only, so D-26 is resolved), the kind rules, refusal, expiry, and the integration into FunRearMineWorld with its tests. One unproven fuse-path edge remains."
 category: evidence
 status: current
 tags:
@@ -19,9 +19,8 @@ Source: static x86 reading (`objdump -d -M intel`) of the pinned
 not analyse the binary (see MCR-13-EQUIPMENT-CAPACITY.md, section header).
 Status vocabulary follows that note.
 
-Scope: this recovers the pool only. The native `FunRearMineWorld` file is being
-edited elsewhere, so the helper lives in `include/mcr/simulation/fun_rear_pool.hpp`
-and is not yet used by the race.
+Scope: the pool and its integration into `FunRearMineWorld` (section 7). Section 8
+resolves the bucket-order question (D-26).
 
 ## 1. Layout (observed)
 
@@ -122,65 +121,117 @@ mapped to a named object here. Their meaning is **unverified**.
 
 ## 5. Limits
 
-- Capacity: 600 objects. A full pool refuses a create unless a kind 1/2 or a
-  non-11 object exists to evict.
-- Kind-specific rules: pass 1 evicts oil and glue before anything else. The flag
-  (11) is never evicted by pass 2.
+- Capacity: 600 records (`cmp ebx,0x258`, `0x40f65a`, `0x40f6c1`). Creation
+  takes a free slot first. A full pool evicts (section 2) and refuses only when
+  every record is kind 11.
+- Kind-specific rules: pass 1 evicts oil and glue before anything else. The
+  kind 11 flag is never evicted by pass 2.
+- Eviction is silent: it unlinks and reuses the slot, and does not run the kind
+  4 expiry hook (`0x4101c0` is reached only from the lifetime pass, `0x40fa75`).
+  An evicted cluster therefore creates no fragments.
 - Mine counts: each vehicle's remaining rear charges (`rear_remaining`, the
   refill slot) bound deployment. The decrement at deploy time was not traced
-  and is not part of this pool.
-- Shared object limits: the only global limits are the 600 slots and the
-  high-water mark. No per-kind count cap appears in the allocator.
+  and is not part of this pool. The native model consumes the charge before the
+  allocation attempt, as before this change.
+- High-water mark `[this+0x57c0]` is raised to the slot used (`0x40f770`). Not
+  modelled; it is not read by the native race.
 
 ## 6. Native helper and tests
 
 `include/mcr/simulation/fun_rear_pool.hpp` implements `FunRearObjectPool`:
 
-- `allocate(Placement)`: free slot in index order, then pass 1 (kinds 1 and 2),
-  then pass 2 (any kind except 11), else `nullopt`.
+- `allocate(Placement)`: first free slot in index order, then pass 1 (kinds 1 and 2),
+  then pass 2 (any kind except 11), else `nullopt`. The result names the evicted slot.
+- `release(slot)`: frees a slot whose object was consumed or expired (the native
+  equivalent of unlink plus timer `-1`).
 - `tick(on_expire)`: decrements active timers. A negative result calls the
   expiry hook, which receives the slot and kind, then frees the slot.
+- `clear()`.
 - Timer convention: a timer of `n` survives `n` ticks and expires on tick `n+1`
   (native `dec; jns`).
 
-Not modelled: the definition table at `+0x1cc`, the fuse counters, and the
-kind-4 hook body. The spatial buckets are replaced by index order. The
-equivalence holds if every linked object sits in the bucket of its position,
-which the allocation and update code maintains. That invariant is **inferred**.
+Tests: `fun-rear-pool` (`tests/fun_rear_pool_test.cpp`, six checks on the pool
+alone) and `fun-rear-contact` (`tests/fun_rear_contact_test.cpp`), which now
+covers the pool through the real world: 600 deploys fill slots 0..599 in order;
+the 601st evicts slot 0; a pass 1 sequence evicts glue (slot 9) then oil (slot
+407) before any kind 0; a cluster evicted by pass 2 creates no fragments; a
+consumed object frees slot 0 for reuse and the next full-pool deploy evicts it
+again; natural cluster expiry (tick 109) frees its slot; and the
+`object_slot_available=false` override consumes the charge without an object.
 
-### Test plan (`tests/fun_rear_pool_test.cpp`, registered as `fun-rear-pool`)
+Run history (earlier session): the first build of `fun-rear-pool` failed 4 checks,
+because the test assumed a timer of 1 expires after one tick. The native
+convention (negative after decrement) is kept and the test uses timer 0. This is a
+regression of the recovered rule, not a test-first demonstration. The 2026-12-07
+integration session ran the dev and core suites (display tests excluded).
 
-1. Capacity is 600; filling an empty pool uses slots 0..599 in order without
-   eviction.
-2. A timer of 0 expires on the first tick, and the freed slot is reused before
-   any eviction.
-3. Pass 1: with one kind 2 object at slot 407 and kind 0 elsewhere, a create
-   on a full pool evicts slot 407.
-4. Pass 2: with kind 11 everywhere except slot 599 (kind 0), a create evicts 599.
-5. All-11 pool refuses the create and leaves the pool unchanged.
-6. The expiry hook receives slot and kind before the slot is freed.
+Refusal is not reachable through `FunRearMineWorld::deploy` with native rear
+kinds 0..4. The pool test covers refusal with kind 11 objects, and
+`pool_refused` is reported if that state ever occurs.
 
-Run history: the first build compiled, and the first run failed 4 checks. The
-cause was the test's timer convention (a timer of 1 was assumed to expire after
-one tick). The native code expires when the timer goes negative, so the test was
-changed to use timer 0. No header change was needed, and all six tests then
-passed. The test is therefore a regression of the recovered rule, not a
-test-first demonstration.
+## 7. Integration (done)
 
-## 7. Integration (not done)
+`FunRearMineWorld` keeps its creation-ordered `mines_` list (so contact order is
+unchanged) and a `FunRearObjectPool` for slot occupancy. Each `Mine` records its
+`slot`.
 
-When `FunRearMineWorld` is free to edit, its object storage should move to
-`FunRearObjectPool`, with the kind-to-definition mapping above. Until then this
-note and the helper record the semantics only. The current race
-(`FunRearMineWorld`) keeps its existing storage and is not verified against the
-600-slot limit.
+- `deploy`: `allocate`; an evicted object is removed from `mines_` (`erase_slot`),
+  and `Update::object_evicted` is set. `Update::pool_refused` covers a refusal.
+- Consumption (`dispatch` returns true) and natural expiry release the slot
+  (`erase_mine`). `reset` clears the pool.
+- Full-pool behaviour changes. Not-full behaviour is bit-identical: slot order is
+  only recorded, and no existing expectation changed except the old 601st-deploy
+  refusal check, which now expects eviction (section 6).
 
-## 8. Unproven
+## 8. D-26: bucket order versus index order (resolved)
 
-- The exact success return of `FUN_0040f630` (only the caller test is seen).
-- Meaning of `[this+0x57b0]` and the random byte draw order.
-- The definition table fields `+0x1c8`, `+0x1d4` and `+0x1d0` for each kind.
-- Callers that pass def 6, 7, 8 and 12.
-- The contact test `FUN_0040cf60` and its vertical bounds, which are documented in
-  FUNCTION_MAP but not re-derived here.
-- The bucket equivalence in section 6 (inferred from the code).
+Static reading of `objdump -d -M intel` on the pinned image (SHA-256 above).
+
+- Free-slot scan, `0x40f645..0x40f65a`: index order over records, `+0x10 < 0`.
+- Pass 1, `0x40f668..0x40f6e8`: an index-order loop over the 600 records
+  (`edi += 0x20`, `ebp` 0..0x257). A record of kind 1 or 2 (`cmp ax,1`, `cmp ax,2`)
+  is a candidate. Its bucket is computed from its own x, `(x+K)*c/(2K)`, through
+  `call 0x451f30`, and the code walks that bucket's chain at `this+0x57d8+4*b`
+  to test whether the record is linked. The first linked candidate in index order
+  is evicted (`0x40f6cb..0x40f6dd`: unlink, `+0x10 = -1`, slot reused).
+- Pass 2, `0x40f6ea..0x40f740`: the same index-order loop. The candidate is any
+  record whose kind is not 11 (`cmp word [edi+0xc],0xb`), with the same
+  membership test.
+- Creation, `0x40f8b7..0x40f8c9`: the record is linked at the head of the chain of
+  bucket `b(x)`. `+0x1c` holds the next pointer.
+- Expiry, `0x40fa62..0x40fa7d`: a negative timer unlinks the record.
+
+Conclusion (inferred from the code, not run): the bucket chains never choose the
+slot. They answer only "is this record linked?", and a linked record is one
+with `+0x10 >= 0`. So index order is exact, and the port uses index order
+without buckets. D-26 is resolved for allocation and eviction; the native
+deviation that remains is the bucket index itself (contact order, section 9).
+
+Known exception, unproven: the fuse path at `0x40fa82..0x40fae0`. When the
+fuse counter `+0x18` reloads and the definition flag `+0x1d4` says expire, the
+code sets the timer to `-1` (`0x40facc`) and walks on without unlinking. The
+record stays in its chain until its next lifetime visit (`0x40fa7d`). If a
+slot is reallocated in that window, the record could be linked into a second
+chain. The path needs the fuse marker (`+0xe` bit 0, set at `0x40f81b`) and a
+definition whose count `+0x1c4` equals 1. The definition-table builder
+(around `0x40f2c0..0x40f460`) was only partly mapped, so its fuse fields are
+not decoded and reachability for kinds 0..4 is unverified.
+
+## 9. Unproven
+
+1. The exact success return of `FUN_0040f630` (only the caller test is seen).
+2. Meaning of `[this+0x57b0]` and the random byte draw order.
+3. The definition-table fields `+0x1c8`, `+0x1d4` and `+0x1d0` per kind, and
+   whether the fuse path of section 8 is reachable for kinds 0..4.
+4. Callers that pass def 6, 7, 8 and 12. They are not native rear kinds, so
+   the native pool omits them. Pickups (defs 9 and 10) are a separate list
+   natively; their presence in this pool was not traced.
+5. A producer of kind 11 (the protected flag). None was found, so the native
+   refusal path is unreachable through the world.
+6. Bucket-order contact dispatch: the original collects objects per bucket window
+   (`FUN_0040f900`, `0x4083f0`) and processes them in that order. The native pass
+   uses creation order. This affects only same-tick contacts with two objects.
+7. The contact test `FUN_0040cf60` and its vertical bounds, which are documented in
+   FUNCTION_MAP but not re-derived here.
+8. The timer and fuse semantics for the expiry hook, which are not modelled
+   beyond the kind 4 cluster.

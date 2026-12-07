@@ -3,6 +3,7 @@
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_extra.hpp"
+#include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_qa_stationary_participants.hpp"
 
 #include "mcr/simulation/vehicle_simulation.hpp"
@@ -313,6 +314,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     if (fun_session) fun_combat.emplace(fun_config.participants);
     std::optional<simulation::FunRefillWorld> fun_refill;
     std::optional<simulation::FunRefillState> fun_equipment;
+    // Original +0xa14 low-health latch of the local car. State only: the
+    // presentation consumer (FUN_0040b460) is not modelled. Armor Up clears it.
+    std::optional<simulation::FunLowHealthLatch> fun_low_health;
     // Process-level stream from the caller (or loop-local for standalone runs).
     // Only the first Fun launch seeds it; setup, restarts and mode switches
     // continue the same state, as the original's coordinator does.
@@ -397,6 +401,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     };
     if (fun_session && options.fun_equipment) {
         fun_refill.emplace(context.collision_world);
+        fun_low_health.emplace();
         reset_fun_refill();
     }
     if (fun_session && std::getenv("MCR_QA_FUN_TELEMETRY"))
@@ -557,6 +562,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             fun_combat->reset();
             if (qa_participants) qa_participants->reset();
             reset_fun_refill();
+            if (fun_low_health) fun_low_health->clear();
             if (options.fun_world) {
                 options.fun_world->reset();
                 if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
@@ -1238,7 +1244,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             }
                         }
                     }
-                    collected_pickups = fun_refill->collect(state, context.parameters, *fun_equipment);
+                    collected_pickups = fun_refill->collect(state, context.parameters, *fun_equipment,
+                                                            fun_low_health ? &*fun_low_health : nullptr);
                     if (qa_repair && fun_refill->armor_collected())
                         std::cout << "fun_qa_repair after=" << state.current_health
                                   << " max=" << state.max_health << std::endl;
@@ -1254,6 +1261,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 const bool was_active = state.car_active;
                 fun_lifecycle->post_step(
                     state, fun_equipment ? &fun_equipment->special_remaining : nullptr);
+                // Latch evaluated after destruction. The original evaluates it in
+                // FUN_0040b460; the exact position in the tick is unverified. A
+                // destroyed car is latched again in the same evaluation (see the latch header).
+                if (fun_low_health) fun_low_health->tick(state.current_health, state.car_active);
                 if (was_active && !state.car_active) {
                     if (state.fun_self_damage_penalty) {
                         fun_session->flagged_destruction_penalty(kLocalParticipant);

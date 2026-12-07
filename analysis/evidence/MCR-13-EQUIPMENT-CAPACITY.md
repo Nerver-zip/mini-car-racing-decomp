@@ -111,14 +111,14 @@ record to `id = -1, factor = 0, multiplier = -1, remaining = 0`, the rear to
 `-1` and `0`, the extra to `id = -1, capacity = 0` (`0x407fb0`, `0x407fb6`),
 and `+0xb09 = 0`. It also sets the latch `+0xa14 = 0` (`0x4080ae`).
 
-A second routine, around `0x4227fe..0x422878` (not yet placed in a named
-function), calls `FUN_00410860` and `FUN_0040f060`, then loops over
+A second routine, inside `FUN_00422290` at `0x4227fe..0x422878` (selector 3, the
+Time Trial one-car setup; see section 4), calls `FUN_00410860` and `FUN_0040f060`, then loops over
 participants calling the front setter with `id = -1, level = 0`, the rear setter
 with `-1`, sets the extra to `-1 / 0` (`0x42286e`, `0x422878`), and sets
-**`+0xb08 = 1` for every participant** (`0x42287e`). That last write is the
-only static writer of the Ram-Booster flag outside the garage copy. Which path
-reaches this routine, and why it sets the flag for empty loadouts, is
-**unverified**.
+**`+0xb08 = 1` for every participant** (`0x42287e`). Its count is `[+0x40ffc]`, set
+to 1 at `0x4222eb`. Selector 3 is the only caller path (`0x41af88..0x41af94`).
+The stored flag is unconditional for the single Time Trial car and has no effect
+without a collision partner.
 
 ## 2. Ammo Up refill per slot (observed, native comparison)
 
@@ -205,17 +205,58 @@ countdown `+0x2f0` and, when it goes negative, writes a 26-entry ring at
 modelled for fidelity and tested, and it is not yet driven by the live drive
 loop (see section 6).
 
-## 4. Garage Ram-Booster gate (observed writer, open semantics)
+## 4. Garage special cell and the Ram-Booster flag (corrected 2026-12-07)
 
-`FUN_004229f0` writes `+0xb08 = 1` when the special cell is 0 (`0x422201`). It
-does not read a special level byte. The native `fun_ram_booster_equipped`
-additionally requires `level > 0`.
+**Correction.** Earlier text (and MCR-13-CAR-COLLISION-RAM-BOOSTER.md before this
+session) read the garage special cell at `0x33b8+0x6c*k` and reported that every
+writer stored `-1`. Both points were wrong. The field is at **row `+0x1c`**, and
+the static writers store `0` there.
 
-What the original encodes for an empty special slot is **unverified**. If
-empty is cell 0 with level 0, the original would enable Ram-Booster on an empty
-slot, which is implausible. More likely the garage stores a non-zero cell for
-empty. This needs the garage writer. The same question applies to
-`+0xb09` for Active armor.
+Layout (observed):
+
+- Garage state block: `this+0x33a0`, 8 rows of `0x6c` bytes (`0xd8` dwords, copied
+  by `rep movs` at `0x41af25`/`0x41af84`). Row `k` begins at `0x33a0+0x6c*k`.
+- Field check: `FUN_0041bfa0` writes its extra raw level to `+0x4c`
+  (`0x41bfe4`, `[ebp+0x33ec]`), and `FUN_004229f0` reads the extra raw level at
+  `R+0x4c` (`[ebx+0xc]` with `ebx = R+0x40`, `0x422c60`). Both agree on the base.
+- `FUN_004229f0` loop (`0x422bed`, `add ebx,0x40`): `ebx = R+0x40`. The special
+  cell is `[ebx-0x24]` = `R+0x1c` (`0x422c6b`). Test `0`: `+0xb08 = 1` at
+  `0x422c72`. Test `1`: `+0xb09 = cl` at `0x422c80`. Other values: no write.
+  The same pattern is in `FUN_00421f10` at `0x422201`/`0x42220f`.
+- `R+0x18` (`0x33b8`) is the field that holds `-1` in both writers below. The
+  earlier "always -1" reading came from that offset.
+
+Writers of `R+0x1c` found in the binary (observed):
+
+| Site | Function | Stores | Gate |
+| --- | --- | --- | --- |
+| `0x41c01b` | `FUN_0041bfa0` (row initializer) | `0` | called from the coordinator only for selectors other than 3, 7, 8, 9 (`0x4192b9..0x4192cb` skips them; the calls are `0x4192b2`, `0x4192e9`) |
+| `0x41a68a` | reset loop in `FUN_00419580` | `0` for rows `k >= [ebp+0x304c]` | selector gating not traced |
+| a garage purchase | not located | not located | unknown |
+
+Readers: `FUN_004229f0` (Fun copy, selectors 7/8/9) and `FUN_00421f10` (selectors
+1/5/6). Selector 3 does not read the rows: it uses the one-car reset in
+`FUN_00422290`.
+
+Consequences (inferred from these writers):
+
+- For a Fun row, `+0xb08` is set whenever `R+0x1c == 0`, with no level check. The
+  native `fun_ram_booster_equipped` also requires `level > 0`, which the original
+  does not. The native rule is therefore stricter than the binary.
+- The original's empty encoding for a Fun row is **unresolved**. A row that is
+  zero-initialised and never written has `R+0x1c == 0`, which would set Ram-Booster
+  for that car. The static evidence does not exclude this. The coordinator skips
+  `FUN_0041bfa0` for the Fun selectors, so the usual `0` writer does not run for
+  them. Whether any other writer leaves a Fun row at `0` is unknown.
+- Ram-Booster in a Fun race is therefore **neither proven nor excluded** by the
+  static evidence. No code was changed for it. The blocker is the garage install
+  writer (or the zero state of Fun rows).
+
+Next static step: locate the garage install routine (the purchase click on the
+Special slot, `FRONTEND-GARAGE-ROUTES.md`), which writes the special cell through
+a computed row pointer, and decode the Fun row initialisation (the frontend
+object's zeroing). A runtime check of `+0xb08` in one Fun race with no Special
+purchase would settle the default.
 
 ## 5. Changes made in this branch
 
@@ -229,19 +270,27 @@ empty. This needs the garage writer. The same question applies to
   and `fun_armor_up_pickup`.
 - `include/mcr/simulation/fun_refill_world.hpp`: `collect` and `update` take an
   optional latch (default null, behaviour unchanged without it).
+- `src/app/native_original_drive_loop.cpp`: a `FunLowHealthLatch` is created with
+  the Fun refill world, cleared on restart, passed to `collect`, and ticked after
+  destruction each tick. Default sessions have no latch.
+- `include/mcr/simulation/combat_scenario.hpp`, `src/simulation/combat_scenario.cpp`:
+  each participant has a latch ticked at the end of `step`, with
+  `low_health_latched(id)`.
 - `include/mcr/simulation/fun_rear_pool.hpp` (new): pool semantics, see
   `MCR-13-REAR-POOL-LIMITS.md`.
 - Tests: `fun-low-health-latch`, `fun-rear-pool` (registered in `CMakeLists.txt`).
 
 ## 6. Unproven and open items
 
-1. The live drive loop does not yet call `FunLowHealthLatch::tick`. Wiring it
-   is a presentation change, so it was left for the owner of the drive loop.
-2. The Armor Up test covers `fun_armor_up_pickup` directly. A test through
-   `FunRefillWorld::collect` needs a course fixture and was not added.
-3. Empty special/extra slot encoding in the garage (section 4).
-4. The reset routine at `0x4227fe..0x422878` that sets `+0xb08 = 1` for every
-   participant: its caller and purpose.
+1. The latch is wired into the drive loop and CombatScenario as state. Its
+   consumer `FUN_0040b460` is not modelled, so the tick position inside the
+   original tick is unverified.
+2. The Armor Up test through `FunRefillWorld::collect` with the latch is in
+   `tests/fun_low_health_latch_test.cpp`. The fixture is a synthetic triangle
+   course, not a captured course.
+3. Empty special/extra slot encoding in the garage (section 4): open.
+4. The reset in `FUN_00422290` (`0x42287e`) sets `+0xb08 = 1` for the one-car
+   Time Trial path. Its effect is nil without a collision partner.
 5. Whether pickup contacts (Ammo Up, Armor Up) are skipped for destroyed cars.
 6. Replacement-object RNG order after an Ammo Up or Armor Up pickup.
 7. The Ram-Booster flag's effect in the Fun race (see

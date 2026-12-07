@@ -28,6 +28,7 @@
 
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_participant_combat.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
@@ -267,6 +268,9 @@ public:
     [[nodiscard]] const OriginalVehicleState& car(std::uint8_t id) const;
     [[nodiscard]] const OriginalVehicleParameters& params(std::uint8_t id) const;
     [[nodiscard]] const FunRefillState& equipment(std::uint8_t id) const;
+    // Original +0xa14 low-health latch (set below 30 health, cleared by Armor Up
+    // or death). State only: no gameplay effect in the original.
+    [[nodiscard]] bool low_health_latched(std::uint8_t id) const;
     [[nodiscard]] std::span<const FunFrontProjectileWorld::Shot> shots(std::uint8_t id) const;
     // Live rear objects deployed by `id` (the pool is shared by all participants).
     [[nodiscard]] std::vector<FunRearMineWorld::Mine> rear_objects(std::uint8_t id) const;
@@ -291,6 +295,7 @@ private:
         OriginalVehicleParameters params;
         OriginalVehicleState car;
         FunRefillState equipment;
+        FunLowHealthLatch low_health;
         FunVehicleLifecycle lifecycle;
         FunParticipantFrontCombat front;
         FunRearActionSampler rear_sampler;

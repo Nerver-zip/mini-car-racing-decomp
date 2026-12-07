@@ -243,6 +243,7 @@ CombatScenario::Participant& CombatScenario::at(std::uint8_t id) {
 const OriginalVehicleState& CombatScenario::car(std::uint8_t id) const { return at(id).car; }
 const OriginalVehicleParameters& CombatScenario::params(std::uint8_t id) const { return at(id).params; }
 const FunRefillState& CombatScenario::equipment(std::uint8_t id) const { return at(id).equipment; }
+bool CombatScenario::low_health_latched(std::uint8_t id) const { return at(id).low_health.latched(); }
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {
     return at(id).front.world().shots();
 }
@@ -473,6 +474,8 @@ const CombatTickRecord& CombatScenario::step() {
             record.events.push_back(event);
         }
         if (session_.finished()) p.car.finish_lock = true;
+        // Original +0xa14 latch, state only (consumer FUN_0040b460 not modelled).
+        p.low_health.tick(p.car.current_health, p.car.car_active);
     }
 
     // 6. Mode session tick, then end-of-tick observations.

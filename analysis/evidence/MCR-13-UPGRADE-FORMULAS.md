@@ -207,10 +207,44 @@ through `analysis/qa_harness/upgrade_native_dump.cpp`.
 | `mcr13-upgrade-m0-555` | 0 | 5/5/5 | `4025ecaa7b2d5dbb` | `4133e145` | 160 | `4035a30e` | all six equal |
 | `mcr13-upgrade-m0-235` | 0 | 2/3/5 | `401b60c479f3b650` | `41419ac7` | 160 | `401d8a15` | all six equal |
 | `mcr13-upgrade-m2-523` | 2 | 5/2/3 | `400dd139d445cddd` | `40abd921` | 140 | `40720cb4` | all six equal |
+| `mcr13-upgrade-m1-412` | 1 | 4/1/2 | `400d884f33b197be` | `40b4ce69` | 100 | `404630ed` | all six equal |
+| `mcr13-upgrade-m3-143` | 3 | 1/4/3 | `400ee353dd4fdf40` | `41ca55f8` | 160 | `402c8319` | all six equal |
+| `mcr13-upgrade-m5-324` | 5 | 3/2/4 | `40166c2e2c189f17` | `4114a857` | 160 | `406762f5` | all six equal |
+| `mcr13-upgrade-m7-531` | 7 | 5/3/1 | `4020a9a045a073a4` | `41041bb8` | 100 | `408f08df` | all six equal |
 
 Drag `+0x850` and roll `+0x858` (double) also equal native in every run. The
-1/1/1 row reproduces the captured anchor. The six rows are asset-free regression
-values in `tests/original_upgrade_formula_test.cpp` (`test_runtime_rows`).
+1/1/1 row reproduces the captured anchor. The asset-free regression values are in
+`tests/original_upgrade_formula_test.cpp` (`test_runtime_rows`, 12 rows: the ten
+rows above and the two Time Trial rows below).
+
+Level 4 is now covered for each category (motor 4 on model 1, tire 4 on model 3,
+armor 4 on model 5), and models 1, 3, 5 and 7 are covered with distinct levels.
+
+### Time Trial (2026-12-07)
+
+`fun_upgrade_runtime.py --time-trial --model M` drives the Time Trial route
+(intro skip, Player, driver picker, single-player setup choice 2, vehicle
+selector, course 0, start) with no garage clicks. The Time Trial selector shows
+no garage price (`---`, [FRONTEND-GARAGE-ROUTES.md](FRONTEND-GARAGE-ROUTES.md)),
+so no purchase is possible there. Observed (run `shim.log` race entered,
+`fun_state` race type 1, course 0):
+
+| Run | Requested model | Observed car (fields matched to native `from_model_index`) | Status |
+| --- | --- | --- | --- |
+| `mcr13-upgrade-tt-m3` | 3 | model 3, engine 2, tire 2, armor 0 (`top 401211c956590c17`, `accel 41635bd0`, health 100, nominal `40342349`; drag and roll equal) | matched; all six equal to native `(3,2,2,0)` |
+| `mcr13-upgrade-tt-m5` | 5 | matched native model 4 at `(4,2,2,0)` on all six fields; the vehicle selector stepped one car fewer than requested in that run | matched, mislabeled step count |
+| `mcr13-upgrade-tt-m5b` | 5 | no race entered before the runner timeout (5 s click gap) | `no_snapshot`, not used |
+
+A zero-level native row does not match the Time Trial snapshot (for example model 3
+native `(3,0,0,0)` top `400a666660000000`). The Time Trial car therefore carries
+**engine 2 and tire 2 with armor 0**. **Observed:** that loadout in two Time Trial
+runs with the same restored profile. **Unverified:** whether it is a fixed Time
+Trial loadout or the profile's stored car state, because the profile was the same
+in every run and the profile content was not decoded.
+
+Process notes: the Time Trial route is timing-sensitive. A 5-second click gap
+stalled before the race in `mcr13-upgrade-tt-m5b`; the 4-second gap used by the
+captured runs succeeded.
 
 Observed (runtime) consequences:
 
@@ -270,10 +304,12 @@ python3 analysis/scripts/mcr13_upgrade_vectors.py > /tmp/mcr13-golden.txt
 
 ## Limits and open questions
 
-- Runtime coverage is six purchased-state runs (Fun CTF, world 41, one tick-504
-  snapshot each): levels 1/1/1, 2/2/2, 3/3/3, 5/5/5, 2/3/5 on model 0 and 5/2/3 on
-  model 2. Not covered: levels 4, the other six models, Time Trial, other worlds,
-  the Ram-Booster/Jumpjet ladders, and any trajectory beyond tick 504.
+- Runtime coverage is ten purchased-state Fun CTF runs (world 41, one tick-504
+  snapshot each): models 0, 1, 2, 3, 5 and 7 with distinct engine, tire and armor
+  levels, including level 4 in each category. Two Time Trial snapshots (zero purchases)
+  show the stored loadout 2/2/0. Not covered: models 4 and 6 at purchased levels,
+  Time Trial with purchased levels (no garage), other worlds, the
+  Ram-Booster/Jumpjet ladders, and any trajectory beyond tick 504.
 - The stack imbalance at the second call site (item 2) remains open. The fourth
   argument stored at `+0xac0` reads `1` in every run (see Runtime parity above).
 - The caller-to-garage mapping (item 3) is confirmed at runtime for distinct

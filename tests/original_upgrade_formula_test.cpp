@@ -315,13 +315,19 @@ struct RuntimeRow {
     std::uint32_t nominal_bits; // +0xaa8 float
 };
 
-constexpr std::array<RuntimeRow, 6> kRuntimeRows{{
+constexpr std::array<RuntimeRow, 12> kRuntimeRows{{
     {0U, 1, 1, 1, 0x4017666658000000ULL, 0x41168d50U, 80, 0x401678b2U},
     {0U, 2, 2, 2, 0x401b60c479f3b650ULL, 0x411d66f1U, 100, 0x401d8a15U},
     {0U, 3, 3, 3, 0x40200420faed03ecULL, 0x4124905eU, 120, 0x402513b7U},
     {0U, 5, 5, 5, 0x4025ecaa7b2d5dbbULL, 0x4133e145U, 160, 0x4035a30eU},
     {0U, 2, 3, 5, 0x401b60c479f3b650ULL, 0x41419ac7U, 160, 0x401d8a15U},
     {2U, 5, 2, 3, 0x400dd139d445cdddULL, 0x40abd921U, 140, 0x40720cb4U},
+    {1U, 4, 1, 2, 0x400d884f33b197beULL, 0x40b4ce69U, 100, 0x404630edU},
+    {3U, 1, 4, 3, 0x400ee353dd4fdf40ULL, 0x41ca55f8U, 160, 0x402c8319U},
+    {5U, 3, 2, 4, 0x40166c2e2c189f17ULL, 0x4114a857U, 160, 0x406762f5U},
+    {7U, 5, 3, 1, 0x4020a9a045a073a4ULL, 0x41041bb8U, 100, 0x408f08dfU},
+    {3U, 2, 2, 0, 0x401211c956590c17ULL, 0x41635bd0U, 100, 0x40342349U},  // Time Trial loadout (observed)
+    {4U, 2, 2, 0, 0x40106d42af923a30ULL, 0x4151de99U, 100, 0x403ec3a8U},  // Time Trial loadout (observed)
 }};
 
 void test_runtime_rows() {
@@ -354,6 +360,6 @@ int main() {
         std::cerr << "mcr_original_upgrade_formula_tests: " << g_failures << " failures\n";
         return 1;
     }
-    std::cout << "original_upgrade_formula_test passed (144 golden rows, 1728 grid combinations, 6 runtime rows)\n";
+    std::cout << "original_upgrade_formula_test passed (144 golden rows, 1728 grid combinations, 12 runtime rows)\n";
     return 0;
 }

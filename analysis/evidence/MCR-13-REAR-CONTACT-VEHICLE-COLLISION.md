@@ -139,11 +139,13 @@ Arguments: object (first), participant index (second). The car is
 3. Not found: search for a **kind 11** record in the same way (`0x40f6f2..0x40f740`).
 4. Not found: return failure (`0x40f75b..0x40f769`).
 
-- **Unverified:** what kind 1, 2 and 11 mean for the rear items. The native
-  `definition` values 0..4 are not proven equal to the original's record kinds.
-  The native pool rejects creation at capacity after the charge is consumed.
-- **Unverified:** the order of the search (the first kind-1/2 record in index
-  order, then kind 11) and whether the eviction hits rear objects at all.
+- **Resolved (2026-12-07, MCR-13-REAR-POOL-LIMITS.md section 8):** both passes scan
+  the records in index order. The bucket chain is only a membership test, so the
+  chosen slot is the first eligible record by index. The native pool does this
+  (`FunRearObjectPool`, integrated into `FunRearMineWorld`), and a full pool evicts
+  instead of refusing.
+- **Unverified:** that kinds 1 and 2 are oil and glue in the original's record
+  kinds (inherited from FUNCTION_MAP), and the meaning of kind 11 (no producer found).
 
 ## Call order in `FUN_004201b0` (observed)
 
@@ -163,8 +165,8 @@ participants, then front shots, destruction and cluster spawns.
 ## Native implementation
 
 - `include/mcr/simulation/fun_rear_mine_world.hpp`: `FunRearMineWorld` now has
-  `deploy()` (placement, charge consumption, pool cap of
-  `kFunRearPoolCapacity = 600`), `contact_pass()` (every target, deployer latch,
+  `deploy()` (placement, charge consumption, the 600-slot
+  `FunRearObjectPool` with index-order eviction, `kFunRearPoolCapacity = 600`), `contact_pass()` (every target, deployer latch,
   non-deployer contact, damage cause and attribution to the deployer, per-kind
   effects on the touched car, lifetime and cluster expiry) and the owner-only
   `step()` wrapper. `step()` is equal to `deploy()` followed by `contact_pass()` for
@@ -205,7 +207,7 @@ Ram-Booster is not added as a bonus. The only effect on a victim comes from
 
 | Target | Source | Checks |
 | --- | --- | --- |
-| `mcr_fun_rear_contact_tests` (`fun-rear-contact`) | `tests/fun_rear_contact_test.cpp` | Non-deployer hit without latch, attribution, consumption; deployer latch before and after separation; oil and glue on a non-deployer with the deployer gated; EMP on a non-deployer and under protection; mine blocked by protection; target order; natural cluster expiry credited to the deployer (tick 109); hit-consumed cluster creates no fragments; 600-record shared cap. |
+| `mcr_fun_rear_contact_tests` (`fun-rear-contact`) | `tests/fun_rear_contact_test.cpp` | Full-pool eviction through the world (600 deploys; pass 1 glue then oil by index; pass 2 lowest index; cluster eviction without fragments; consumption and expiry freeing a slot for reuse; the `object_slot_available` override). Non-deployer hit without latch, attribution, consumption; deployer latch before and after separation; oil and glue on a non-deployer with the deployer gated; EMP on a non-deployer and under protection; mine blocked by protection; target order; natural cluster expiry credited to the deployer (tick 109); hit-consumed cluster creates no fragments; 600-record shared cap. |
 | `mcr_combat_scenario_tests` (`combat-scenario`) | `tests/combat_scenario_test.cpp` (extended) | Mine vs a moving non-owner (30 damage, deployer untouched, attribution); oil and glue on a car driving through (recovery 180 and glue flag, object persists); EMP mine vs a moving non-owner; protected non-owner on a mine; cluster fragments vs a protected non-owner (the first fragment is blocked and spends the charge). |
 | `mcr_combat_vehicle_collision_tests` (`combat-vehicle-collision`) | `tests/combat_vehicle_collision_test.cpp` (new) | Default off (no events, no damage); head-on at 0.4, 0.8 and 1.2 with and without the source flag (boosted victim damage is higher and non-decreasing, the flagged car's own damage unchanged); stationary target; stationary overlap (zero amounts reported); Active armor blocks a boosted request in (15, 45] and lets a plain one through; attribution; validation of mass and extents. |
 
@@ -219,8 +221,9 @@ Existing owner-only tests are unchanged: `fun-mode-session` (the owner-only
    (2026-12-07) did not run these: the non-owner contact needs a second driver
    (same blocker as the car-collision note), and the Ram-Booster flag is still
    unreachable in the observed Fun setup.
-2. **Eviction:** the full-pool search order and the meaning of kinds 1, 2 and 11
-   for rear records are unverified. The native pool rejects creation instead.
+2. **Eviction:** the search order is resolved (index order; see the pool note). The
+   meaning of kind 11 and its producer remain unverified, so the native refusal
+   path is unreachable through the world.
 3. **Broadphase:** the bucket helper `0x4083f0` and the bucket range were not
    decoded. The native pass tests all objects, which matches the original only if
    the broadphase never excludes a true contact.

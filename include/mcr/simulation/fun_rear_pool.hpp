@@ -16,10 +16,16 @@ namespace mcr::simulation {
 //   definition kind is 1 or 2. If none, pass 2 evicts the first active object
 //   whose kind is not 11 (0xb). If neither exists, nothing is created.
 //
-// The original runs both passes over spatial buckets (64 lists keyed by object
-// X). Every object is linked in the bucket of its own position, so the scan in
-// index order selects the same victim. This equivalence is inferred from the
-// code, not separately observed.
+// Both eviction passes scan the 600 records in index order (0x40f668 and
+// 0x40f6ea). The spatial bucket list is used only as a membership test: a
+// candidate is taken when it is linked in the bucket of its own X
+// (0x40f6ab..0x40f6cb, 0x40f71d..0x40f744). Bucket order never changes which
+// slot is chosen. Creation links the record at the head of its bucket
+// (0x40f8bc..0x40f8c9); expiry and eviction unlink it (0x40fa7d, 0x40f6cb,
+// 0x40f744). So "linked" equals "active" in the full-pool state, and index
+// order is exact. Evicting a victim does not run the kind 4 expiry hook.
+// (Known exception, unproven: the fuse path at 0x40facc sets the timer to -1
+// without unlinking; see MCR-13-REAR-POOL-LIMITS.md, section 8.)
 //
 // Not modelled: the per-definition table at +0x1cc (28-byte records, fuse and
 // pulse counters at +0x17/+0x18, expiry flags at +0x1d4) and the expiry hook
@@ -77,6 +83,14 @@ public:
             }
         }
     }
+
+    // Frees a slot whose object was consumed or expired by the caller (the
+    // original unlinks it and sets the timer to -1 at the same point).
+    void release(std::size_t slot) noexcept {
+        if (slot < capacity) slots_[slot].timer = -1;
+    }
+
+    void clear() noexcept { slots_ = {}; }
 
     [[nodiscard]] bool is_active(std::size_t slot) const noexcept {
         return slot < capacity && slots_[slot].timer >= 0;

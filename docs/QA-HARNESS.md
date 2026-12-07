@@ -710,6 +710,11 @@ with `from_model_index` through `analysis/qa_harness/upgrade_native_dump.cpp`
 These are purchased-state runs: the purchases and driving are the original game's,
 but the route, the level clicks and the snapshot are QA instrumentation.
 
+`--time-trial --model M` (levels must be 0/0/0) runs the Time Trial route instead.
+Time Trial has no garage purchase, and its observed loadout is engine 2, tire 2,
+armor 0; see the MCR-13 evidence note. The 4-second click gap is the minimum used;
+a 5-second gap stalled before the race in one run.
+
 ## Wall-aware route driver for natural CTF (MCR-12)
 
 `analysis/qa_harness/fun_ctf_route_driver.py` drives a natural one-player CTF
@@ -887,4 +892,58 @@ Limit found: the grid start leaves participant 0 about 0.63 units from participa
 with a barrier about 0.5 units to the east. Neither a reverse back-off (hit the
 barrier in `fun-contact-emp-b`) nor a forward arc (`fun-contact-emp-d`) reached a
 standoff distance, so no projectile reached participant 1 in four pilots. The
-projectile contacts listed above remain uncaptured.
+projectile contacts listed above remain uncaptured by the interactive driver.
+
+### Prepared standoff and per-driver input (MCR-13, 2026-12-07)
+
+`analysis/qa_harness/fun_standoff_run.py` runs the same two-driver route in batch
+mode. It places P0 with `FUN_PREPARE_POSE` (car 0 only) at an initial pose, gives
+it one round of a front weapon in slot 1 (`FUN_PREPARE_POSE_WEAPON`) and holds the
+scripted front-1 key. Those are initial conditions only; the shim writes no damage,
+health, score or projectile field, and the manifest is labelled as prepared.
+
+The shim has a per-driver input key, `P1KEY=START:END:0xMASK` (batch only). It uses
+the same `QA_KEY_*` masks as `KEY` and sends them as the keys driver 1's seeded
+bindings read (W/A/S/D, Z front 1, X rear). Driver 0 keeps the arrows, so the two
+drivers can be steered independently. With no `P1KEY` span driver 1 is parked.
+The shim and runner were rebuilt with this key; the `P1KEY` path is recorded in
+the evidence note below.
+
+Observed results (world 41, Deathmatch fixture):
+
+- **EMP-Missile hit on an opponent (`mcr13-standoff-emp-d`, observed with prepared
+  initial condition).** P0 at its own grid cell (5.482646, -2.439214) facing
+  -X, with weapon ID 6 prepared at tick 499 and the front key held 500..506.
+  The missile flew west and P1 (parked at 4.852646, -2.439214) lost 10 health at
+  tick 531 (60 to 50), with damage source 0 recorded. `fun_duel_emp.bin` then shows
+  the EMP flag (+0xa1c) set to 1 and the EMP counter (+0xa20) at 360 at tick 531,
+  decreasing by one per tick (291 at tick 600, 51 at tick 840, 0 at tick 891, flag
+  cleared at tick 892). The P1 x velocity is damped by the EMP. Not yet compared
+  with a native replay.
+- **P1 scripted input (`mcr13-p1key-left-a`, `mcr13-p1key-up-b`).** See the
+  per-driver input status below.
+
+Blockers and failed pilots (recorded per the three-pilot rule; no further pilots
+were run on these paths):
+
+1. **Standoff geometry.** The grid platform is isolated. P0 placed 6 units behind P1
+   (`mcr13-standoff-emp-b`, pose y=-8.44) was destroyed at the pose tick (health -1,
+   source 0). P0 placed 6 units ahead of P1 facing back (`mcr13-standoff-emp-c`,
+   y=+3.56) sank from z=0 starting at tick 499 and was destroyed at tick 531 (z
+   -0.117), so it was off the drivable surface. The only on-track standoff was the
+   close shot from the grid cell (distance 0.63), which is a contact-range test, not
+   a standoff. `mcr13-standoff-emp-a` did not reach the race (menu timing, runner
+   timeout), so it is not evidence.
+2. **Per-driver input.** The P1KEY channel is implemented (shim rebuilt). The first
+   P1 pilot (`mcr13-p1key-left-a`, steer-only 500..520) left P1 at its grid pose
+   and heading (fx/fy unchanged), so the steer alone had no visible effect on a
+   stationary car. The throttle-plus-steer pilot (`mcr13-p1key-up-b`, 0x05 over
+   500..540) is the test of whether driver 1 responds to scripted throttle; its
+   result is recorded in the MCR-13 evidence note. Driver 1 scripting is therefore
+   **unverified beyond the no-movement check** until that run shows a pose change.
+3. **Not captured:** Swarmer, Disruptor persistence on an opponent, standard, oil,
+   glue and EMP mines contacted by P1, and Homing against a moving P1. The
+   standoff geometry above blocks them, and P1 scripted movement is unverified.
+4. **Native comparison:** the two-car EMP hit has no native replay in the harness
+   (`CombatScenario`/`FunFrontProjectileWorld` do not replay two cars against a
+   prepared pose). That comparison is open.

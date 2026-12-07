@@ -2454,6 +2454,7 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "formats/ASPHALT-DUELL-VISIBILITY-MAP.md"
     ]
    },
@@ -2493,6 +2494,7 @@
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "formats/ASPHALT-DUELL-PROFILE.md"
     ]
    },
@@ -2570,7 +2572,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
     ]
    },
    {
@@ -2918,6 +2921,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
     ]
    },
@@ -2939,6 +2943,7 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-UPGRADE-FORMULAS.md",
      "formats/ASPHALT-DUELL-PROFILE.md"
     ]
@@ -6554,7 +6559,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for static attribute mapping; `NONE` against full initialization",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Applies `FUN_0040d440` Quick Race engine/tire upgrade scaling (`1.17^2`, `0.85^2`). For row 0 the first-update gate calls `FUN_0040ab00`, clearing planar velocity before `FUN_00408590`; its conditional XYZ rewrite and setup-field alias effects remain unresolved. It zeroes `+0xb08`, `+0xb09` and `+0xb8c` at `0x4080ba..0x4080c6` (R13C). The Fun setup sets `+0xb08`/`+0xb09` after this reset, in `FUN_004229f0` at `0x422c72`/`0x422c80`, and the row special it tests is `-1` in every writer found (R13C). Native start contact-state assignments are not verified against original runtime. The model-record scope is documented by the MCR-04 row for the same address; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
+     "limitations": "Applies `FUN_0040d440` Quick Race engine/tire upgrade scaling (`1.17^2`, `0.85^2`). For row 0 the first-update gate calls `FUN_0040ab00`, clearing planar velocity before `FUN_00408590`; its conditional XYZ rewrite and setup-field alias effects remain unresolved. It zeroes `+0xb08`, `+0xb09` and `+0xb8c` at `0x4080ba..0x4080c6` (R13C). The Fun setup sets `+0xb08`/`+0xb09` after this reset, in `FUN_004229f0` at `0x422c72`/`0x422c80`, and the row special it tests is `R+0x1c`, which the static writers store as `0` (R13C, corrected 2026-12-07). Native start contact-state assignments are not verified against original runtime. The model-record scope is documented by the MCR-04 row for the same address; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -6899,7 +6904,7 @@
       "src/render/native_visibility_runs.cpp",
       "src/app/native_race_viewer.cpp"
      ],
-     "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`). Static recovery: Also the low-health latch: set when `health < 30` (`0x40b7f8`), cleared when dead (`0x40b7d7`, then re-set if health < 30). The latched branch at `0x40b6a5` drives the `+0x2f0`/`+0x2ec` presentation only (`FunLowHealthLatch`).",
+     "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`). Static recovery: Also the low-health latch: set when `health < 30` (`0x40b7f8`), cleared when dead (`0x40b7d7`, then re-set if health < 30). The latched branch at `0x40b6a5` drives the `+0x2f0`/`+0x2ec` presentation only (`FunLowHealthLatch`). The latch state is ticked after destruction in the Fun drive loop and at the end of `CombatScenario::step` (state only; no consumer).",
      "row_index": 202,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7672,10 +7677,10 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared type-0 mine, type-1 oil, type-2 glue, type-3 EMP and type-4 cluster placements; no flag constructor comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native keeps objective state outside the original object manager; mine allocation, natural/opponent contact and flag-object lifecycle remain unverified. Creation zeroes the deployer latch (`+0x16`, `0x40f7a6`) and the 600-record pool has an unmodelled full-pool eviction (kind 1/2, then kind 11 records, `0x40f668..0x40f75b`); the native pool rejects creation at capacity. See [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
+     "limitations": "Native keeps objective state outside the original object manager; mine allocation, natural/opponent contact and flag-object lifecycle remain unverified. Creation zeroes the deployer latch (`+0x16`, `0x40f7a6`). The 600-record pool evicts when full (pass 1 kinds 1/2, then pass 2 non-11, `0x40f668..0x40f75b`), integrated in `FunRearObjectPool` and `FunRearMineWorld`; refusal needs kind 11 objects, which have no native producer. See [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine. Static recovery: Allocation: first free slot (`+0x10 < 0`), else pass 1 evicts the first kind 1/2 object, else pass 2 evicts the first non-11 object, else refuses. 600 slots. See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md`.",
+     "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine. Static recovery: Allocation: first free slot (`+0x10 < 0`), else pass 1 evicts the first kind 1/2 object, else pass 2 evicts the first non-11 object, else refuses. 600 slots. Both scans run in index order; bucket chains are membership tests only (D-26 resolved). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` sections 7\u20138.",
      "row_index": 81,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -7781,7 +7786,7 @@
       "src/simulation/fun_flag_world.cpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3.",
+     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`; with the latch passed to `FunRefillWorld::collect`, tested in `fun-low-health-latch`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3.",
      "row_index": 222,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -10075,7 +10080,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the post-race box and both buttons; `NONE` against full initialization",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The C2/resource-11 trace hit VA `0x4224bd` and observed descriptor dword 1, count 1, map[0]=0 and flags[0]=1. The route targeted Zeitfahren, associating that mode with selector 3; the event ID/result was not sampled. The trace stopped before post-seed pose and first update. Post-race evidence: [frontend finish note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md); profile writes are not reconstructed. Its row loop at `0x422201`/`0x42220f` applies the same special 0/1 rule as the Fun setup, and the unconditional stores at `0x422492` and `0x42287e` set `+0xb08 = 1` for its single car (no collision partner; R13C).",
+     "limitations": "The C2/resource-11 trace hit VA `0x4224bd` and observed descriptor dword 1, count 1, map[0]=0 and flags[0]=1. The route targeted Zeitfahren, associating that mode with selector 3; the event ID/result was not sampled. The trace stopped before post-seed pose and first update. Post-race evidence: [frontend finish note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md); profile writes are not reconstructed. The special 0/1 rule at `0x422201`/`0x42220f` is in `FUN_00421f10` (selectors 1/5/6), not in this routine. The unconditional stores at `0x422492` and `0x42287e` set `+0xb08 = 1` for its single car (no collision partner; R13C, corrected 2026-12-07).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
@@ -10111,7 +10116,7 @@
      "fidelity_status": "INDIRECT",
      "fidelity_text": "`VERIFIED_INDIRECT` for purchased Jumpjet ID/capacity and one-level upgrade attributes in one Fun race; direct setup-call trace remains absent",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture. Native setup models one human, score/minute limits, flags and respawn. Full participant setup, winner/tie outcomes, RNG state, and original event flow remain unreconstructed or unverified. It stores `+0xb08 = 1` for row special 0 (`0x422c72`) and `+0xb09 = 1` for special 1 (`0x422c80`) in the loop `0x422bf4\u20130x422ca3`, and copies `+0xb09` to `+0xb8c` through `FUN_0040ed20` (`0x422d19`). The row special is read at `R(i)+0x14`, which equals the coordinator's `[0x33b8+0x6c*i]`; every writer of that field found in the image stores `-1`, so the garage cell is not observed reaching it (R13C).",
+     "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture. Native setup models one human, score/minute limits, flags and respawn. Full participant setup, winner/tie outcomes, RNG state, and original event flow remain unreconstructed or unverified. It stores `+0xb08 = 1` for row special 0 (`0x422c72`) and `+0xb09 = 1` for special 1 (`0x422c80`) in the loop `0x422bed\u20130x422ca3`, and copies `+0xb09` to `+0xb8c` through `FUN_0040ed20` (`0x422d19`). The row special is `R+0x1c` (coordinator block `0x33a0+0x6c*i`, field `0x33bc+0x6c*i`; an earlier `R+0x14` reading was wrong). The two static writers found (`FUN_0041bfa0` at `0x41c01b` and the reset loop in `FUN_00419580` at `0x41a68a`) store `0`, which sets Ram-Booster for that row. Whether a purchased or default Fun row holds `0` is unresolved (R13C; `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 4).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`. Static recovery: Per-participant garage-to-vehicle copy (stride `0x6c`): front ID/level, rear cell/level, extra cell/raw level, special cell (`+0xb08` for cell 0, `+0xb09` for cell 1). The `call 0x41fce0` in this routine is at `0x422244`; the `0x422cb8` address above was not re-checked.",

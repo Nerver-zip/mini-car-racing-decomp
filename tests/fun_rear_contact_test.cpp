@@ -279,19 +279,132 @@ int main() {
         check(fragments == 0U, "cluster: a hit-consumed cluster creates no fragments");
     }
     {
-        // Shared pool: 600 records are created; the 601st charge is consumed but
-        // no record is added.
+        // Full pool through the real world: 600 objects take slots 0..599 in order.
+        // The 601st has no free slot and no oil/glue, so pass 2 evicts slot 0 (the
+        // first object that is not kind 11). The charge is consumed for each deploy.
         FunRearMineWorld world;
         OriginalVehicleState owner = vehicle_at(0.0, 0.0);
         FunRefillState eq{};
         eq.rear_remaining = 601U;
         std::size_t created = 0U;
-        for (std::size_t i = 0U; i < 601U; ++i) {
-            if (world.deploy(owner, eq, static_cast<std::uint8_t>(i % 2U), 0, true).mine_created) ++created;
+        std::size_t evictions = 0U;
+        for (std::size_t i = 0U; i < 600U; ++i) {
+            const auto r = world.deploy(owner, eq, static_cast<std::uint8_t>(i % 2U), 0, true);
+            if (r.mine_created && r.object_evicted) ++evictions;
+            if (r.mine_created) ++created;
         }
-        check(created == kFunRearPoolCapacity && world.mines().size() == kFunRearPoolCapacity &&
-                  eq.rear_remaining == 0U,
-              "pool: capacity 600 is shared; the overflow charge is consumed without a record");
+        check(created == 600U && evictions == 0U && world.mines().size() == kFunRearPoolCapacity,
+              "pool: the first 600 deploys fill free slots without eviction");
+        const auto overflow = world.deploy(owner, eq, 1U, 0, true);
+        check(overflow.mine_created && overflow.object_evicted && !overflow.pool_refused &&
+                  world.mines().size() == kFunRearPoolCapacity && eq.rear_remaining == 0U,
+              "pool: a full pool evicts one object and still creates the new one");
+        bool slot_zero_is_new = false;
+        for (const auto& m : world.mines()) slot_zero_is_new |= (m.slot == 0U && m.deployer == 1U);
+        check(slot_zero_is_new && world.mines().back().slot == 0U,
+              "pool: pass 2 evicts the lowest-index object (slot 0) and the new object takes it");
+    }
+    {
+        // Pass 1 by index: glue at slot 9 and oil at slot 407 are evicted before any
+        // kind 0 object, lowest index first; slot 0 (kind 0) goes only after both.
+        FunRearMineWorld world;
+        OriginalVehicleState owner = vehicle_at(0.0, 0.0);
+        FunRefillState eq{};
+        eq.rear_remaining = 603U;
+        for (std::size_t i = 0U; i < 600U; ++i) {
+            std::int32_t id = 0;
+            if (i == 9U) id = 2;
+            if (i == 407U) id = 1;
+            (void)world.deploy(owner, eq, 0U, id, true);
+        }
+        const auto first = world.deploy(owner, eq, 0U, 0, true);
+        const auto second = world.deploy(owner, eq, 0U, 0, true);
+        const auto third = world.deploy(owner, eq, 0U, 0, true);
+        bool oil_or_glue_left = false;
+        bool slot_one_untouched = false;
+        for (const auto& m : world.mines()) {
+            oil_or_glue_left |= (m.definition == 1 || m.definition == 2);
+            slot_one_untouched |= (m.slot == 1U && m.definition == 0);
+        }
+        check(first.object_evicted && second.object_evicted && third.object_evicted,
+              "pass 1: each full-pool deploy evicts");
+        check(!oil_or_glue_left, "pass 1: the glue (slot 9) and the oil (slot 407) are both evicted");
+        check(slot_one_untouched && world.mines().size() == kFunRearPoolCapacity,
+              "pass 1 then pass 2: slot 1 survives while slot 0 is the pass 2 victim");
+    }
+    {
+        // A cluster evicted by pass 2 creates no fragments (no expiry hook).
+        FunRearMineWorld world;
+        OriginalVehicleState owner = vehicle_at(0.0, 0.0);
+        FunRefillState eq{};
+        eq.rear_remaining = 601U;
+        (void)world.deploy(owner, eq, 0U, 4, true);  // slot 0, the cluster
+        for (std::size_t i = 1U; i < 600U; ++i) (void)world.deploy(owner, eq, 0U, 0, true);
+        const auto evicted = world.deploy(owner, eq, 0U, 0, true);
+        FunRearMineWorld::Update tick{};
+        std::vector<RearContactTarget> none;
+        world.contact_pass(none, tick);
+        check(evicted.object_evicted && tick.cluster_expirations.empty(),
+              "eviction of a cluster creates no fragments");
+    }
+    {
+        // A consumed object frees its slot: the next deploy takes slot 0 without
+        // eviction, and the one after evicts it again (index order).
+        FunRearMineWorld world;
+        FunRefillState eq{};
+        eq.rear_remaining = 602U;
+        for (std::size_t i = 0U; i < 600U; ++i) {
+            OriginalVehicleState owner = vehicle_at(100.0 * static_cast<double>(i), 0.0);
+            (void)world.deploy(owner, eq, 0U, 0, true);
+        }
+        OriginalVehicleState victim = vehicle_at(0.0, 0.0);
+        FunRefillState victim_eq{};
+        std::vector<RearContactTarget> targets{target(1U, victim, victim_eq, params)};
+        FunRearMineWorld::Update hit{};
+        world.contact_pass(targets, hit);
+        check(hit.other_hits == 1U && world.mines().size() == 599U,
+              "consumption: the touched object is removed (slot 0)");
+        OriginalVehicleState far_owner = vehicle_at(-500.0, 0.0);
+        const auto reuse = world.deploy(far_owner, eq, 0U, 0, true);
+        check(reuse.mine_created && !reuse.object_evicted && world.mines().back().slot == 0U,
+              "consumption: the freed slot is reused before any eviction");
+        const auto again = world.deploy(far_owner, eq, 0U, 0, true);
+        check(again.object_evicted && world.mines().back().slot == 0U,
+              "consumption: the next full-pool deploy evicts the lowest index again");
+    }
+    {
+        // Natural cluster expiry (tick 109) frees slot 0 and spawns its fragments.
+        FunRearMineWorld world;
+        OriginalVehicleState owner = vehicle_at(0.0, 0.0);
+        FunRefillState eq{};
+        eq.rear_remaining = 601U;
+        (void)world.deploy(owner, eq, 0U, 4, true);
+        for (std::size_t i = 1U; i < 600U; ++i) (void)world.deploy(owner, eq, 0U, 0, true);
+        std::size_t fragments = 0U;
+        std::vector<RearContactTarget> none;
+        for (int t = 0; t < 109; ++t) {
+            FunRearMineWorld::Update tick{};
+            world.contact_pass(none, tick);
+            fragments += tick.cluster_expirations.size();
+        }
+        check(fragments == 1U && world.mines().size() == 599U,
+              "expiry: the cluster expires on tick 109 and leaves 599 objects");
+        const auto reuse = world.deploy(owner, eq, 0U, 0, true);
+        check(reuse.mine_created && !reuse.object_evicted && world.mines().back().slot == 0U,
+              "expiry: the expired slot is reused before any eviction");
+    }
+    {
+        // Refusal is not reachable through deploy with native kinds 0..4 (kind 11 has no
+        // producer here), so the object_slot_available override is the only way to
+        // skip creation. The charge is still consumed.
+        FunRearMineWorld world;
+        OriginalVehicleState owner = vehicle_at(0.0, 0.0);
+        FunRefillState eq{};
+        eq.rear_remaining = 1U;
+        const auto skipped = world.deploy(owner, eq, 0U, 0, true, false);
+        check(skipped.charge_consumed && !skipped.mine_created && !skipped.object_evicted &&
+                  world.mines().empty() && eq.rear_remaining == 0U,
+              "override: object_slot_available=false consumes the charge without an object");
     }
 
     if (failures != 0) {

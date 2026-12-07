@@ -25,11 +25,15 @@ function. It is not called by the native race loop. The Fun setup
 to the vehicle bytes: value 0 sets `+0xb08` (Ram-Booster source) and value 1
 sets `+0xb09` (Active armor charge source), at `0x422c72` and `0x422c80`. The
 earlier bracket search missed them because they are written through a computed
-pointer (vehicle `+0x974`). The value it tests, however, is always `-1` in every
-writer of that field found in the image, so **the garage cell is not observed
-reaching the vehicle in the Fun setup**. Ram-Booster and Active armor are
-therefore implemented natively but unverified as gameplay paths. Time Trial
-(`FUN_00422290`) stores `+0xb08 = 1` unconditionally for its single car.
+pointer (vehicle `+0x974`). The tested value is the garage row's special cell at
+`R+0x1c` (corrected 2026-12-07; the earlier `0x33b8` reading was `R+0x18`). The
+two static writers of that cell, `FUN_0041bfa0` (`0x41c01b`) and the reset loop
+in `FUN_00419580` (`0x41a68a`), store `0`, which is cell 0 (Ram-Booster). So the
+Fun copy would set `+0xb08` for such a row. Whether a Fun row holds `0` without a
+purchase is **unresolved**; see MCR-13-EQUIPMENT-CAPACITY.md section 4. Ram-Booster
+and Active armor are therefore implemented natively and unverified as gameplay
+paths. Time Trial (`FUN_00422290`, selector 3) stores `+0xb08 = 1`
+unconditionally for its single car.
 
 Session 2 (static only, objdump; REA `open_binary` succeeded and the hash
 matched, `procedure_assembly` returned `provider_unavailable` from the Ghidra
@@ -194,20 +198,22 @@ at `0x422c51`, `add eax,0xbb8` at `0x422c8a`), so the flags are `[eax+0x194]`
   `0x4190f5` and the `+0x33a8` reset at `0x419124` write other fields. No
   store of `0` or `1` to `0x33b8+0x6c*k` was found by displacement search or by
   scanning `lea`-based pointers into `0x33a4–0x33c4` for the next 60 instructions.
-- **Inferred:** with the observed writers, the row special is always `-1`, so
-  neither branch at `0x422c72` or `0x422c80` runs. Garage cell 0 is **not
-  passively** setting Ram-Booster in the observed Fun setup. Active armor is
-  likewise not set through this path.
+- **Inferred (corrected):** the row special is `R+0x1c`. The static writers store
+  `0` there (`0x41c01b`, `0x41a68a`), so `0x422c72` runs for such a row, and
+  `0x422c80` runs for a `1`. Whether a purchased or default Fun row reaches
+  either value is not established. Earlier text said "always `-1`"; that was the
+  wrong field (`R+0x18`), which both writers set to `-1`.
 - **Unverified:** rep-movs copy-back (`0x41af84`) and the selector 1/5/6 copy-in
   (`0x41af25`, source output of `FUN_00421f10` at `[esp+0x428]`) also write the
   block. They were not traced for row `+0x18`, and the Fun path does not call
   `0x41af25`. Rows 2 and up, and the count `[input+0]`, were not traced. A
   computed-pointer writer not reached by the scans would change the conclusion.
 - **Time Trial (observed stores, inferred execution):** `0x422492` and `0x42287e`
-  set `+0xb08 = 1` unconditionally in count-1 loops. The row-conditional writers
-  at `0x422201`/`0x42220f` read input `+0x1c` (a `108`-byte block row 0 copy at
-  `0x41ae9d`), whose layout was not fully traced. With one car there is no
-  collision, so the Time Trial flag has no observable effect.
+  set `+0xb08 = 1` unconditionally in count-1 loops of `FUN_00422290`, which is
+  selector 3 (`FUN_0041ac40` jump table, value 3 at `0x41af88`). The row-conditional
+  writer at `0x422201`/`0x42220f` is in `FUN_00421f10` (selectors 1/5/6) and reads
+  `R+0x1c`. With one car there is no collision, so the Time Trial flag has no
+  observable effect.
 - **Purchased-item premise:** `FUN-MODE-RULE-STATIC.md` states that the purchased
   Active armor run **did not record** the protection byte. The `+0xb09` value
   and the charge of 1 are therefore not observed in any run. They come from the
@@ -345,3 +351,23 @@ state established before the contact by a research-only shim switch; **inferred*
 ## Correction (late fixture finding)
 
 The shim gives every local driver the same keyboard state. In `fun-duel-contact-b` and `fun-duel-contact-ram0` participant 1 therefore moved in lockstep with participant 0 once P0 drove, so it was **not** stationary. The measured collisions (health, velocity, damage source before/after) and the fitted restitution remain valid as observed contacts, but the geometry description 'steers into a parked participant' is wrong. With P1 bindings isolated (W/A/S/D/Z/X, `fun-contact-emp-c`) P1 stays at its grid pose.
+
+## Observed: Ram-Booster and Active-armor flags in original runs (tick 504)
+
+Source: the `fun_upgrade_car.bin` snapshots (`FUN_UPGRADE_TRACE`, car bytes
+`0x700..0xb0f`) of the ten original Fun runs in `analysis/raw/qa-harness/mcr13-upgrade-*`
+(models 0, 1, 2, 3, 5, 7, several motor/tire/armor levels, no special purchased)
+and the two Time Trial runs (`mcr13-upgrade-tt-m3`, `-tt-m5`).
+
+| Setup | `+0xb08` (Ram-Booster) | `+0xb09` (Active armor) |
+| --- | --- | --- |
+| Fun, no special purchased (10 runs) | 0 | 0 |
+| Time Trial (2 runs) | 1 | 0 |
+
+- **Observed:** an unpurchased Fun car does not have Ram-Booster set, so the
+  worry that a default `+0x1c = 0` row enables it on every Fun car did not occur
+  in these runs. The Time Trial value 1 matches the static unconditional store in
+  `FUN_00422290`.
+- **Still unverified:** the effect of an actually purchased Ram-Booster or
+  Active-armor special in a Fun race (no capture buys a special), so the garage
+  install writer and `fun_ram_booster_equipped`'s `level > 0` check remain open.

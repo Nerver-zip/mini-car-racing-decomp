@@ -58,6 +58,12 @@ typedef char* LPSTR;
 #define DIK_LEFT   0xCBU
 #define DIK_RIGHT  0xCDU
 #define DIK_DOWN   0xD0U
+/* Driver 1 seeded bindings (fun_duel_run.py P1_ISOLATED_BINDINGS). */
+#define DIK_A      0x1EU
+#define DIK_S      0x1FU
+#define DIK_D      0x20U
+#define DIK_Z      0x2CU
+#define DIK_X      0x2DU
 
 /* Canonical AsphaltDuell.exe (75df2508...) VAs verified via objdump. */
 #define VA_GLOBAL_ENGINE_PTR 0x0046F164U
@@ -416,6 +422,12 @@ static uint32_t g_allow_false_start = 0U;
 
 static QaKeySpan g_key_spans[MAX_KEY_SPANS];
 static uint32_t  g_num_key_spans = 0U;
+/* Research-only scripted input for driver 1 (config key P1KEY=start:end:mask,
+ * batch mode). The same QA_KEY_* masks as KEY; they reach the game only as the
+ * keys driver 1's seeded bindings use (W/A/S/D steering, Z front 1, X rear), so
+ * driver 0's arrow input is unaffected. Empty by default: driver 1 is parked. */
+static QaKeySpan g_p1_key_spans[MAX_KEY_SPANS];
+static uint32_t  g_num_p1_key_spans = 0U;
 static uint32_t  g_capture_ticks[MAX_CAPTURE_TICKS];
 static uint32_t  g_num_capture_ticks = 0U;
 
@@ -746,6 +758,16 @@ static uint8_t lookup_batch_mask(uint32_t sim_tick) {
     return mask;
 }
 
+static uint8_t lookup_p1_key_mask(uint32_t sim_tick) {
+    uint8_t mask = 0U;
+    for (uint32_t i = 0; i < g_num_p1_key_spans; ++i) {
+        if (sim_tick >= g_p1_key_spans[i].start_tick && sim_tick < g_p1_key_spans[i].end_tick) {
+            mask |= g_p1_key_spans[i].mask;
+        }
+    }
+    return mask;
+}
+
 static uint8_t current_active_mask(void) {
     if (!g_in_race) return 0U;
     if (g_mode == QA_MODE_INTERACTIVE) {
@@ -932,6 +954,23 @@ static void parse_config_line(const char* key, const char* val) {
                     g_key_spans[g_num_key_spans].end_tick = en;
                     g_key_spans[g_num_key_spans].mask = (uint8_t)(m & 0xFFU);
                     ++g_num_key_spans;
+                }
+            }
+        }
+    } else if (c_streq(key, "P1KEY")) {
+        if (g_num_p1_key_spans < MAX_KEY_SPANS) {
+            const char* p = val;
+            uint32_t st = parse_u32(p, &p);
+            if (*p == ':') {
+                ++p;
+                uint32_t en = parse_u32(p, &p);
+                if (*p == ':') {
+                    ++p;
+                    uint32_t m = parse_u32(p, &p);
+                    g_p1_key_spans[g_num_p1_key_spans].start_tick = st;
+                    g_p1_key_spans[g_num_p1_key_spans].end_tick = en;
+                    g_p1_key_spans[g_num_p1_key_spans].mask = (uint8_t)(m & 0xFFU);
+                    ++g_num_p1_key_spans;
                 }
             }
         }
@@ -3986,6 +4025,18 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
     if (mask & QA_KEY_R)     keys[DIK_R]     = 0x80U;
     if (mask & QA_KEY_FRONT1) keys[DIK_LCONTROL] = 0x80U;
     if (mask & QA_KEY_REAR) keys[DIK_LMENU] = 0x80U;
+
+    /* Driver 1 scripted input (batch P1KEY spans). It uses keys that driver 0
+     * never reads, so the two drivers can be steered independently. */
+    if (g_mode == QA_MODE_BATCH) {
+        uint8_t p1 = lookup_p1_key_mask(g_sim_ticks);
+        if (p1 & QA_KEY_UP)    keys[DIK_W] = 0x80U;
+        if (p1 & QA_KEY_DOWN)  keys[DIK_S] = 0x80U;
+        if (p1 & QA_KEY_LEFT)  keys[DIK_A] = 0x80U;
+        if (p1 & QA_KEY_RIGHT) keys[DIK_D] = 0x80U;
+        if (p1 & QA_KEY_FRONT1) keys[DIK_Z] = 0x80U;
+        if (p1 & QA_KEY_REAR)   keys[DIK_X] = 0x80U;
+    }
     return DI_OK;
 }
 
