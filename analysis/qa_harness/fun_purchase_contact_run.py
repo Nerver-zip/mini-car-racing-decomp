@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import shutil
 import struct
@@ -130,10 +131,17 @@ def main() -> int:
     ap.add_argument("--name", required=True)
     ap.add_argument("--buy", required=True, help="P0 garage item: weapon:N (1..9) or defense:N (1..4)")
     ap.add_argument("--gap", type=int, default=6, help="seconds between garage clicks")
+    ap.add_argument("--model", type=int, default=0,
+                    help="P0 car model 0..7 (weapon 6 needs 4, 5 or 6; default 0 = Micro)")
     ap.add_argument("--p0-key", action="append", default=[], metavar="START:END:0xMASK")
     ap.add_argument("--p1-key", action="append", default=[], metavar="START:END:0xMASK")
     ap.add_argument("--end-tick", type=int, default=900)
     ap.add_argument("--timeout", type=int, default=600, help="hard runner timeout, seconds")
+    ap.add_argument("--pose-um", default="", metavar="X,Y,Z,YAW,FX,FY",
+                    help="prepare P0's pose (micro-units, as fun_standoff_run.py); no weapon round")
+    ap.add_argument("--pose-tick", type=int, default=499, help="race tick of the pose preparation")
+    ap.add_argument("--capture-at", type=int, action="append", default=[], metavar="SECONDS",
+                    help="runner root-window screenshot at this second (menu diagnosis)")
     ap.add_argument("--iso", default="/mnt/asphalt")
     args = ap.parse_args()
 
@@ -141,7 +149,7 @@ def main() -> int:
     if not ((kind == "weapon" and int(number) in WEAPON_CELLS) or
             (kind == "defense" and int(number) in DEFENSE_CELLS)):
         raise SystemExit("--buy must be weapon:N (1..9) or defense:N (1..4)")
-    route = build_route(args.buy, args.gap)
+    route = build_route(args.buy, args.gap, args.model)
     p0_spans = [parse_key_span(s) for s in args.p0_key]
     p1_spans = [parse_key_span(s) for s in args.p1_key]
     if any(s[0] < 500 for s in p0_spans + p1_spans):
@@ -170,6 +178,20 @@ def main() -> int:
         "FUN_PROJ_STATE_FROM=480", f"FUN_PROJ_STATE_TRACE={args.end_tick}",
     ]
     lines += [f"KEY={s}:{e}:{m:#04x}" for s, e, m in p0_spans]
+    pose_values: list[int] | None = None
+    if args.pose_um:
+        pose_values = [int(v) for v in args.pose_um.split(",")]
+        if len(pose_values) != 6:
+            raise SystemExit("--pose-um needs six values: x,y,z,yaw,fx,fy")
+        _, _, _, yaw, fx, fy = (v / 1_000_000 for v in pose_values)
+        if abs(math.hypot(fx, fy) - 1.0) > 2e-6 or abs(fx - math.cos(yaw)) > 2e-6 \
+                or abs(fy - math.sin(yaw)) > 2e-6:
+            raise SystemExit("pose forward vector must equal (cos yaw, sin yaw) within 2e-6")
+        starts = [s for s, _, _ in p0_spans + p1_spans]
+        if starts and args.pose_tick >= min(starts):
+            raise SystemExit("--pose-tick must precede every key span")
+        lines += [f"FUN_PREPARE_POSE_TICK={args.pose_tick}",
+                  "FUN_PREPARE_POSE=" + ",".join(str(v) for v in pose_values)]
     if p1_spans:
         lines += ["FUN_P1_INPUT_SCRIPT=1"]
         lines += [f"P1KEY={s}:{e}:{m:#04x}" for s, e, m in p1_spans]
@@ -190,13 +212,23 @@ def main() -> int:
     cmd = ["bash", str(RUNNER), "--qa-shim-config", str(config), "--qa-io-dir", str(qa_io)]
     for sec, x, y in route:
         cmd += ["--click-after", str(sec), str(x), str(y)]
+    for sec in args.capture_at:
+        cmd += ["--capture-at", str(sec)]
     cmd.append(args.iso)
 
     manifest = {
         "run": args.name,
-        "label": "garage purchase and scripted keys only: no pose, weapon round, health, score "
-                 "or projectile field is prepared or injected",
+        "label": ("garage purchase, scripted keys and prepared P0 pose only: no weapon round, "
+                  "health, score or projectile field is prepared or injected")
+                 if pose_values else
+                 ("garage purchase and scripted keys only: no pose, weapon round, health, score "
+                  "or projectile field is prepared or injected"),
         "purchase": args.buy,
+        "p0_model": args.model,
+        "prepared_pose": None if pose_values is None else {
+            "tick": args.pose_tick, "p0_pose_um_x_y_z_yaw_fx_fy": pose_values,
+            "weapon_round": "none (the garage purchase is the only weapon source)"},
+        "capture_at_seconds": args.capture_at,
         "route": [list(step) for step in route],
         "p0_keys": [list(s) for s in p0_spans],
         "p1_mode": "scripted" if p1_spans else "parked",

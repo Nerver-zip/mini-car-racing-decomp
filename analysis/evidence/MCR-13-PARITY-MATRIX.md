@@ -22,11 +22,15 @@ notes it draws on are listed in the Sources section.
 
 ## Method and limits
 
-- **Runtime capture in this pass is limited to upgrades.** The ten upgrade
-  captures (`mcr13-upgrade-*`) were compared without Wine, and their rows are
-  observed (see the upgrade rows). Garage-bought mine and EMP-Missile contacts
-  on a second driver were attempted under headless Wine (`mcr13-mine-buy-a/b/c`,
-  `mcr13-emp-buy-a`); none produced a contact. Those rows keep their earlier
+- **Runtime capture in this pass is limited to upgrades.** The twelve purchased
+  upgrade captures (`mcr13-upgrade-*`, models 0 to 7 at purchased levels, plus two
+  Time Trial snapshots) were compared with native without further Wine work, and
+  their rows are observed (see the upgrade rows). Garage-bought mine and
+  EMP-Missile contacts on a second driver were attempted under headless Wine
+  (`mcr13-mine-buy-a/b/c`, `mcr13-emp-buy-a/b/c`); none produced a contact. The EMP
+  path reached its three-pilot limit: `-b` stalled on the main menu under host load,
+  and `-c` entered the race but the EMP-Missile purchase was refused because the
+  default car (Micro, model 0) cannot mount weapon 6. Those rows keep their earlier
   status. Details: [QA harness blockers](../../docs/QA-HARNESS.md#garage-purchase-contact-pilots-mcr-13-2026-12-07-blocked).
 - **Test names** were checked against the `add_test` entries in
   `CMakeLists.txt` and the test sources. Check labels quoted below come from
@@ -84,7 +88,7 @@ Native: `include/mcr/simulation/fun_front_projectile_world.hpp`,
 | 3 | Missile | Acceleration 10, cap 7.5 (`FUN-MISSILE-ACCELERATION`) | Accelerating projectile; 40 damage; protection blocks it | `combat-scenario` (non-owner kill; protected non-owner shot), `fun-participant-combat` (hosted protected Missile) | direct observation (natural 2-player kill) + prepared | verified (bounded) | Slope behavior not checked. The protected-shot cases are native checks against the recorded damage rules. |
 | 4 | Laser | Two shots, spread 0.06, world-41 edge removal (`FUN-LASER`) | Two-shot spread; removed at course edge | `fun-mode-session`, `combat-cues` (fire 398, hit 399) | direct observation (natural 2-player kill) + prepared | verified (bounded) | Laser impact on slopes not checked. |
 | 5 | Swarmer | Six-shot fan (static; two sample ticks) | Six-shot fan (`fun-mode-session` checks the definition's projectile count) | `fun-mode-session` | prepared experiment (2 ticks) | partial | No fire cue (D-25). Slope and multi-vehicle behavior not checked. |
-| 6 | EMP-Missile | Damage 10 and EMP 360 (`fun_emp_effect_index`, static) | Damage 10; EMP effect applied to an unprotected car; protection absorbs the EMP effect (health still drops by 10) | `fun-participant-combat` (EMP unprotected and protected, hosted), `fun-projectile-owner` | prepared experiment (self-hit) + native-only (hosted) | partial | One prepared self-hit only. Natural EMP contact cue not established (D-25). The hosted EMP test is native-only. |
+| 6 | EMP-Missile | Damage 10 and EMP 360 (`fun_emp_effect_index`, static) | Damage 10; EMP effect applied to an unprotected car; protection absorbs the EMP effect (health still drops by 10) | `fun-participant-combat` (EMP unprotected and protected, hosted), `fun-projectile-owner` | prepared experiment (self-hit; two-car prepared hit `mcr13-standoff-emp-d`, observed) + native-only (hosted) | partial | One prepared self-hit only. Natural EMP contact cue not established (D-25). The hosted EMP test is native-only. The two-car prepared hit (P1 60 to 50, EMP 360 at tick 531) has no native replay. A garage-bought EMP-Missile hit is not captured: three pilots (`mcr13-emp-buy-a/b/c`) on this path; `-c` showed the purchase refused on model 0, which cannot mount weapon 6. A model 4, 5 or 6 route (`--model`) is implemented but not run in game. |
 | 7 | Quantumtorpedo | Acceleration 5, reflects, follows ground (static + one launch) | Ground-following reflecting shot | `fun-projectile-original-trace-local-asset` (D5 float drift resolved) | prepared experiment (one launch + one self-hit) | partial | Trajectory on slopes never checked against the Original. Plasma-vs-Quantumtorpedo slope behavior is open in GOAL section 6. |
 | 8 | Disruptor | Persists; per-shot hit mask (`FUN-DISRUPTOR-PERSISTENCE`) | Persists after a hit; one projectile carries hit bits for aligned targets | `combat-scenario` (aligned targets: Disruptor hits both; one persisting projectile carries both hit bits) | prepared experiment | partial | No natural multi-vehicle hit. Penetration of a second vehicle is native-only. |
 | 9 | Cluster fragment | Eight shots, reflects (prepared owner hit, three reflections) | Eight fragments on clustermine expiry; reflect; attributed to the deployer | `fun-rear-contact` (natural expiry reports the deployer; hit-consumed cluster makes none), `fun-projectile-owner` | prepared experiment | partial | Fragment ground offset closed (D3). Natural fragment spawn not captured. Pool eviction at a full pool is open. No hosted-cluster test exists. |
@@ -127,9 +131,9 @@ Native: `include/mcr/simulation/original_physics.hpp`,
 
 | Category | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- |
-| Motor (engine) | `FUN_0040d440` arithmetic, instruction-level (static; `MCR-13-UPGRADE-FORMULAS.md`) | Recovered arithmetic for engine, tire and armor levels 0-5; the golden table checks each model, category and level | `original-upgrade-formula` (8 models x 3 categories x levels 0-5, other categories at 0), `fun-upgrade-runtime-unit`, `fun-garage-transfer` | static (formula) + direct observation (ten purchased-state runs, tick 504; two Time Trial snapshots) | partial | Runtime coverage (observed, native bit-identical): levels 1 through 5 in each category; models 0, 1, 2, 3, 5 and 7 at purchased levels; model 4 only in Time Trial at engine 2 / tire 2 / armor 0. Models 4 and 6 at purchased levels and Time Trial with purchased levels are not observed. Driving consequences (acceleration from rest, time to speed, uphill and downhill, turning, collision recovery, nitro interaction) are not measured. |
-| Tires / traction | Same routine (static) | Tire factor on the relevant acceleration parameter, per the same arithmetic | `original-upgrade-formula`, `original-physics` | static + the same ten runs | partial | Tire fidelity beyond one stat factor (grip, steering, drift, braking, oil and glue contact, surface and inclined terrain) not measured. GOAL section 11 warns against reducing this to a single multiplier. |
-| Armor | Same routine (static); `+0xa14` latch | Maximum health step per level (native setup per GOAL section 11) | `original-upgrade-formula`, `fun-damage-effects` | static + the same ten runs | partial | Armor effect on damage absorption, destruction threshold and respawn health not measured beyond the stored value. `+0xa14` clear unmodelled. |
+| Motor (engine) | `FUN_0040d440` arithmetic, instruction-level (static; `MCR-13-UPGRADE-FORMULAS.md`) | Recovered arithmetic for engine, tire and armor levels 0-5; the golden table checks each model, category and level | `original-upgrade-formula` (8 models x 3 categories x levels 0-5, other categories at 0; 14 runtime rows), `fun-upgrade-runtime-unit`, `fun-garage-transfer` | static (formula) + direct observation (twelve purchased-state runs, tick 504; two Time Trial snapshots) | partial | Runtime coverage (observed, native bit-identical): levels 1 through 5 in each category; models 0 to 7 at purchased levels (models 4 and 6 added 2026-12-07 at 2/4/1 and 4/1/3); model 4 also in Time Trial at engine 2 / tire 2 / armor 0. Time Trial has no garage, so it has no purchased levels. Driving consequences (acceleration from rest, time to speed, uphill and downhill, turning, collision recovery, nitro interaction) are not measured. |
+| Tires / traction | Same routine (static) | Tire factor on the relevant acceleration parameter, per the same arithmetic | `original-upgrade-formula`, `original-physics` | static + the same twelve runs | partial | Tire fidelity beyond one stat factor (grip, steering, drift, braking, oil and glue contact, surface and inclined terrain) not measured. GOAL section 11 warns against reducing this to a single multiplier. |
+| Armor | Same routine (static); `+0xa14` latch | Maximum health step per level (native setup per GOAL section 11) | `original-upgrade-formula`, `fun-damage-effects` | static + the same twelve runs | partial | Armor effect on damage absorption, destruction threshold and respawn health not measured beyond the stored value. `+0xa14` clear unmodelled. |
 
 Open items from `MCR-13-UPGRADE-FORMULAS.md`: the theme-5 branch is not
 modelled (unverified for any other course); the second caller's three-push
@@ -163,7 +167,7 @@ the runtime run on model 0 confirms the role mapping for distinct levels.
 | Rear equipment | All 5 | partial | Section 2 |
 | Special equipment | All 4 | partial | Section 3 |
 | Vehicle upgrades | Engine, tires, armor | partial | Section 4 |
-| Vehicle models | All 8 | partial (formula covers all 8; runtime on models 0, 1, 2, 3, 5, 7 at purchased levels and model 4 in Time Trial) | Section 4 |
+| Vehicle models | All 8 | partial (formula covers all 8; runtime on all 8 models at purchased levels, models 4 and 6 added 2026-12-07; model 4 also in Time Trial) | Section 4 |
 | Upgrade levels | 0-5 | partial (formula covers 0-5; runtime levels 1 through 5 in each category) | Section 4 |
 | Projectile targets | None, one, multiple, protected, moving | none, one, protected: verified (bounded). multiple: native-only. moving: **missing** (no Original moving-target capture; hosted cars are fixed-pose) | Sections 1, 6 |
 | Geometry | Flat, slopes, ramps, walls, layered terrain | flat: verified (bounded). slopes and ramps: partial (world 42 and 43 survey; D1 open). walls: partial. layered terrain: **missing** | `MCR-13-TERRAIN-SLOPE-MATRIX.md` |

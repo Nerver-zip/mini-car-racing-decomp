@@ -732,6 +732,14 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_fun_projectile_original_trace_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 
+    add_executable(mcr_fun_terrain_edge_asset_tests tests/fun_terrain_edge_asset_test.cpp)
+    target_link_libraries(mcr_fun_terrain_edge_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_terrain_edge_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_terrain_edge_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
     add_executable(mcr_fun_capture_zone_asset_tests tests/fun_capture_zone_asset_test.cpp)
     target_link_libraries(mcr_fun_capture_zone_asset_tests PRIVATE mcr_vehicle_simulation)
 
@@ -907,6 +915,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME fun-projectile-original-trace-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_projectile_original_trace_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME fun-terrain-edge-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_fun_terrain_edge_asset_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME fun-capture-zone-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_capture_zone_asset_tests>" "${MCR_DAT_ASSET}")
@@ -924,7 +935,7 @@ if(MCR_BUILD_TESTS)
         record-chain-local-asset
         mesh-payload-local-asset native-race-projection-local-capture
         course-candidate-local-asset fun-objective-candidates-local-asset fun-capture-zone-local-asset
-        fun-projectile-original-trace-local-asset
+        fun-projectile-original-trace-local-asset fun-terrain-edge-local-asset
         original-differential-local-asset
         destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)

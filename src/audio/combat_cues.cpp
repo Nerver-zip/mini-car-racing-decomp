@@ -59,25 +59,32 @@ constexpr std::array<CombatCueRow, 24> kCueRows{{
      "FUN_004128f0 call 0x412960 reads manager+0x61a8+4*(7*ID+q); table rows from FUN_00410860 (0x410f1d..0x411092). No native emitter."},
 }};
 
-// FUN_00411390 table, entry k at esp+0x34+4k (k = weapon id). Immediate stores:
-// 0x41139a/0x41139e/0x4113a2/0x4113a6 write 379 to slots -1, 1, 3, 4 (slot 4 is
-// overwritten), 0x4113cf k=0 (0x17f), 0x4113d7 k=2 (0x18b), 0x4113df k=4 (0x18e),
-// 0x4113e7 k=7 (0x191), 0x4113ef k=8 (0x195), 0x4113f7 k=9 (-1). Entries 5 and 6 are
-// never stored. The index is the slot word at +0x910, written from the weapon
-// definition row index by FUN_0040cea0 at 0x4221ba and 0x422c2b (the callers at 0x42246a
-// and 0x422854 pass -1).
+// FUN_00411390 table, entry k at (esp after the four pushes) + 0x34 + 4k, with k = weapon id.
+// The early stores at 0x41139a/0x41139e/0x4113a2/0x4113a6 happen after only two pushes
+// (esp = entry - 0x54), so their offsets map 8 bytes higher: 0x30, 0x38, 0x40, 0x44 are
+// entries 1, 3, 5, 6 (value 379). The later immediate stores are entries 0 (0x17f,
+// 0x4113cf), 2 (0x18b), 4 (0x18e), 7 (0x191), 8 (0x195) and 9 (-1, 0x4113f7). No store between them and the read overwrites entries 5 or 6: the other
+// stack writes in the function are the 3-element spread arrays at +0x1c..+0x30 and
+// +0x0c..+0x18. The read at 0x41179f (`mov 0x38(%esp,%eax,4)` after one push, so table
+// base +0x34) uses eax = arg5, read as `0x70(%esp)` at 0x411797 (the fifth argument slot,
+// entry+0x14, of the `ret 0x1c` routine), which is the weapon id passed by the caller; the cluster caller pushes the literal 9 (0x41023b). The trigger-path source of
+// arg5 is not re-traced here; the chain is the same one proven for IDs 0-4, 7 and 8.
 // Logged: Laser fire 398 (k=4) at 0x4117ab, ticks 558 and 576.
-constexpr std::array<FrontFireRow, 7> kFrontFireRows{{
+constexpr std::array<FrontFireRow, 9> kFrontFireRows{{
     {0, 383, CombatCueStatus::static_table_proven,
      "FUN_00411390 table[0] = 383 (`movl $0x17f`, 0x4113cf)."},
     {1, 379, CombatCueStatus::static_table_proven,
-     "FUN_00411390 table[1] = 379 (`mov %eax`, 0x41139e, eax = 0x17b)."},
+     "FUN_00411390 table[1] = 379 (`mov %eax`, 0x41139a, pre-push frame 0x30 = entry 1)."},
     {2, 395, CombatCueStatus::static_table_proven,
      "FUN_00411390 table[2] = 395 (`movl $0x18b`, 0x4113d7)."},
     {3, 379, CombatCueStatus::static_table_proven,
-     "FUN_00411390 table[3] = 379 (`mov %eax`, 0x4113a2)."},
+     "FUN_00411390 table[3] = 379 (`mov %eax`, 0x41139e, pre-push frame 0x38 = entry 3)."},
     {4, 398, CombatCueStatus::static_table_observed,
      "FUN_00411390 table[4] = 398 (`movl $0x18e`, 0x4113df); Laser fire logged 398 at 0x4117ab (ticks 558, 576)."},
+    {5, 379, CombatCueStatus::static_table_proven,
+     "FUN_00411390 table[5] = 379 (`mov %eax`, 0x4113a2, pre-push frame 0x40 = entry 5); never overwritten. Swarmer fire."},
+    {6, 379, CombatCueStatus::static_table_proven,
+     "FUN_00411390 table[6] = 379 (`mov %eax`, 0x4113a6, pre-push frame 0x44 = entry 6); never overwritten. EMP-Missile fire."},
     {7, 401, CombatCueStatus::static_table_proven,
      "FUN_00411390 table[7] = 401 (`movl $0x191`, 0x4113e7)."},
     {8, 405, CombatCueStatus::static_table_proven,

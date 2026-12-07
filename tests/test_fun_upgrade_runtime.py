@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import struct
 import sys
 import unittest
@@ -10,6 +11,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from analysis.qa_harness.fun_duel_run import build_route  # noqa: E402
 from analysis.qa_harness.fun_upgrade_runtime import (  # noqa: E402
     CAR_BASE,
     CAR_LEN,
@@ -91,6 +93,45 @@ class DecodeUpgradeCarTest(unittest.TestCase):
     def test_rejects_truncated_snapshot(self) -> None:
         with self.assertRaises(ValueError):
             decode_upgrade_car(b"\0" * (CAR_LEN - 1))
+
+
+def _weapon_mountability() -> dict[int, str]:
+    """Per-model weapon string ('1' = mountable) from frontend_vehicle_tables.hpp."""
+    header = (ROOT / "include/mcr/app/frontend_vehicle_tables.hpp").read_text(encoding="utf-8")
+    block = header[header.index("frontend_vehicle_equipment{{"):]
+    block = block[:block.index("}};")]
+    rows = re.findall(r'\{"([01]{9})", "[01]{9}", "[01]{9}"\}', block)
+    assert len(rows) == 8, len(rows)
+    return dict(enumerate(rows))
+
+
+class PurchaseRouteModelTest(unittest.TestCase):
+    def test_default_model_keeps_the_emp_purchase_schedule(self) -> None:
+        route = build_route("weapon:6", 6)
+        self.assertEqual(route[-5:], [(100, 596, 456), (106, 55, 440), (112, 439, 432),
+                                      (118, 55, 440), (124, 443, 449)])
+        self.assertIn((88, 170, 441), route)
+        self.assertIn((94, 384, 402), route)  # weapon cell 6 in the Weapons tab
+        self.assertNotIn((528, 368), [(x, y) for _, x, y in route])
+
+    def test_model_steps_come_before_buy_car(self) -> None:
+        for model in (4, 6):
+            route = build_route("weapon:6", 6, model)
+            steps = [t for t, x, y in route if (x, y) == (528, 368)]
+            self.assertEqual(len(steps), model)
+            buy_car = [t for t, x, y in route if (x, y) == (439, 432)][0]
+            self.assertLess(steps[-1], buy_car)
+            times = [t for t, _, _ in route]
+            self.assertEqual(times, sorted(times))
+            self.assertEqual(len(set(times)), len(times))
+
+    def test_weapon_six_is_mountable_only_on_models_four_five_six(self) -> None:
+        # Weapon ID 6 (EMP-Missile) is cell 6 in the Weapons tab: list position 5
+        # maps to ID frontend_weapon_order[5] == 6.
+        self.assertEqual([4, 0, 3, 2, 8, 6, 5, 1, 7][5], 6)
+        mount = _weapon_mountability()
+        mountable = [m for m in range(8) if mount[m][6] == "1"]
+        self.assertEqual(mountable, [4, 5, 6])
 
 
 if __name__ == "__main__":

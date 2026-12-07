@@ -708,7 +708,11 @@ with `from_model_index` through `analysis/qa_harness/upgrade_native_dump.cpp`
 [MCR-13 upgrade formulas, Runtime parity](../analysis/evidence/MCR-13-UPGRADE-FORMULAS.md#runtime-parity-purchased-levels-2026-12-07).
 
 These are purchased-state runs: the purchases and driving are the original game's,
-but the route, the level clicks and the snapshot are QA instrumentation.
+but the route, the level clicks and the snapshot are QA instrumentation. Models 0 to 7
+are covered at purchased levels (models 4 and 6 added 2026-12-07). The driver expects
+the clean prefix profile: a profile left in the two-driver Deathmatch seed by an
+earlier run sends the single-player route nowhere (no snapshot, runner timeout). Check
+the backup hash in `manifest.json` (`profile_sha_before`) before a run.
 
 `--time-trial --model M` (levels must be 0/0/0) runs the Time Trial route instead.
 Time Trial has no garage purchase, and its observed loadout is engine 2, tire 2,
@@ -884,7 +888,9 @@ health, damage source, EMP mask and counters, glue flag, velocity; `fun_duel_emp
 shim gated, read-only) and `FUN_PROJ_STATE` (projectile slots).
 
 Purchase option: `--buy weapon:N` (list cell 1..9) or `--buy defense:N` (1..4) buys
-for P0 through the garage after setting Fun options money high (click 555,259). The
+for P0 through the garage after setting Fun options money high (click 555,259).
+The purchase driver `fun_purchase_contact_run.py` adds `--model N` (0..7, default 0),
+which steps P0's car first; weapon 6 needs model 4, 5 or 6. The
 `--attack front1|rear` policy coasts and pulses the key once P0 is aligned inside
 `--fire-range`; `--fire-min` opens a standoff first.
 
@@ -968,6 +974,38 @@ Pilots on the mine and EMP-Missile paths (3-pilot limit reached on the mine path
 | `mcr13-mine-buy-c` (attempt 1) | defense:1 | Failed the headless smoke check. Not a game pilot; the failure was caused by starting it during the previous Wine teardown. |
 | `mcr13-mine-buy-c` (attempt 2) | defense:1 | Game launched but no X11 window was found for the first click; `runner_failed` after 241 s. Race not entered. |
 | `mcr13-emp-buy-a` | weapon:6 | Route ran to completion (16 clicks, all on stable windows) but the race was never entered; the runner timed out at 547 s (Wine status 124). No pose, EMP or projectile trace. |
+| `mcr13-emp-buy-b` | weapon:6 | Pilot 2 (standoff pose for P0 at tick 499, EMP key 520:526, P1 parked, screenshots at 79 to 200 s). Every capture shows the main menu, so the Multiplayer click did not register (cause inferred as host load, load average about 18 on 8 cores). No race. Runner exit 0, 379 s. |
+| `mcr13-emp-buy-c` | weapon:6 | Pilot 3 (same initial conditions, host load about 3). The race was entered and ran to tick 809, with the shim log showing the pose applied and no weapon round prepared. The garage captures show the cause: the default car is the Micro (model 0), and the EMP-Missile cell reads **"Not available for this car!"**. Money went from 160000 to 150200 for the Micro itself and stayed there. P0 bought no weapon, so P1 saw no EMP hit (the projectile slots in `fun_proj_state.bin` were not decoded), so no P0 EMP projectile exists (`fun_proj_state.bin`, `fun_duel_emp.bin`: P1 health 60 throughout, no EMP flag). Runner status `runner_failed` (Wine exit 1 after a clean shim session, cause not identified). |
+
+Pilot 3 hit the three-pilot limit on the EMP-Missile path, so no further game
+pilot was run. Parts (C) for Swarmer, Disruptor and Homing were not started.
+
+Diagnosis (observed from the `-c` captures, `analysis/raw/qa-harness/mcr13-emp-buy-c/captures/`
+and the static table in `include/mcr/app/frontend_vehicle_tables.hpp`):
+
+- The route never chose a car that can mount weapon 6. The weapon-availability
+  table gives `1` for weapon ID 6 only on models 4, 5 and 6; models 0 to 3 and 7 are
+  `0`. The route stayed on the default Micro, which only has one front slot.
+- Models that mount the other weapons: Swarmer (ID 5) on 3, 4, 5, 6; Disruptor
+  (ID 8) on 2, 3, 7; Homing (ID 1) on 4, 5, 6, 7. A purchase on the wrong model
+  leaves the money and the slot unchanged, so the failure is silent apart from the
+  "Not available" text.
+- `mcr13-emp-buy-b` stalled at the main menu (observed in every capture from 79 s),
+  before the garage. `-a` has no menu captures; its runner timeout is recorded above.
+  The click schedule matches the working `mcr13-mine-buy-a`, so the stall is
+  consistent with host load (inferred, not measured): the fixed schedule has no
+  menu-state gating, and `-c`, run at lower load with identical clicks, passed the menus.
+- The purchase prefix profile was seeded correctly for `-a/-b/-c` (hash `828fed2a...`,
+  restored afterwards). A separate profile pollution affected the upgrade runs
+  (see the Purchased-upgrade section).
+
+Route change, not yet run in game: `fun_purchase_contact_run.py --model N`
+(`build_route` in `fun_duel_run.py`) steps P0's selector with `>` (528,368) N times
+before `Buy car`, with the same 3 s spacing the upgrade route uses. The unit tests
+check the schedule and the availability table. The next EMP pilot would be
+`--buy weapon:6 --model 4` (Van, 27000; money is 160000 under Fun options high).
+A fourth pilot on this path needs a new decision, because the three-pilot rule
+applies.
 
 Blockers:
 
@@ -976,13 +1014,14 @@ Blockers:
    race (`mcr13-mine-buy-b`) dropped it 0.56 units off P1's lane, and P0 cannot shift
    that far laterally with the short steer used. The mine path is exhausted (three game
    pilots).
-2. **EMP-Missile purchase is not captured.** `mcr13-emp-buy-a` never reached the race,
-   so no hit can be compared. The weapons tab is the documented entry tab
-   (`fun_duel_run.py`), and the route differs from the defense route only by the tab
-   click, so the cause is unexplained. The logs show no launch or menu error and no
-   screenshot was taken during the menus. Two pilots remain on this path; one more
-   identical run would probably repeat the result, so it was not started without a
-   diagnosis.
+2. **EMP-Missile purchase is not captured, and the EMP path has no pilots left.**
+   Pilot 3 (`mcr13-emp-buy-c`) explains the failure: P0's default Micro cannot mount
+   weapon 6, so the garage refused the purchase. The `--model 4|5|6` route option is
+   the proposed fix, implemented with unit tests but not run in game. Running it is a
+   fourth pilot on this path and needs an explicit decision.
 3. **Native comparison** for the purchased EMP and mine contacts therefore cannot be
    done; no native fix was made on these paths. The prepared two-car EMP hit above
-   (`mcr13-standoff-emp-d`) is still the only EMP-Missile opponent evidence.
+   (`mcr13-standoff-emp-d`) is still the only EMP-Missile opponent evidence, and it has
+   no native replay.
+4. **Swarmer, Disruptor and Homing (part C) were not run.** They depend on the same
+   purchase route; the model table above gives the car for each.

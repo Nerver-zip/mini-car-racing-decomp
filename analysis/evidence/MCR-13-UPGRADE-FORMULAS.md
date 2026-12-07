@@ -211,14 +211,29 @@ through `analysis/qa_harness/upgrade_native_dump.cpp`.
 | `mcr13-upgrade-m3-143` | 3 | 1/4/3 | `400ee353dd4fdf40` | `41ca55f8` | 160 | `402c8319` | all six equal |
 | `mcr13-upgrade-m5-324` | 5 | 3/2/4 | `40166c2e2c189f17` | `4114a857` | 160 | `406762f5` | all six equal |
 | `mcr13-upgrade-m7-531` | 7 | 5/3/1 | `4020a9a045a073a4` | `41041bb8` | 100 | `408f08df` | all six equal |
+| `mcr13-upgrade-m4-241` | 4 | 2/4/1 | `40106d42af923a30` | `419ec17d` | 120 | `403ec3a8` | all six equal |
+| `mcr13-upgrade-m6-413` | 6 | 4/1/3 | `401afbe58885e731` | `40e20204` | 140 | `4079721a` | all six equal |
 
 Drag `+0x850` and roll `+0x858` (double) also equal native in every run. The
 1/1/1 row reproduces the captured anchor. The asset-free regression values are in
-`tests/original_upgrade_formula_test.cpp` (`test_runtime_rows`, 12 rows: the ten
+`tests/original_upgrade_formula_test.cpp` (`test_runtime_rows`, 14 rows: the twelve
 rows above and the two Time Trial rows below).
 
 Level 4 is now covered for each category (motor 4 on model 1, tire 4 on model 3,
-armor 4 on model 5), and models 1, 3, 5 and 7 are covered with distinct levels.
+armor 4 on model 5), and models 1 to 7 are covered with distinct levels (models 4
+and 6 added 2026-12-07). Every captured run reads `+0xac0 = 1`, whatever the armor
+level, so that field is not the armor level; the armor effect is visible in max
+health (`20 * units + 20 * armor`), which matches in every row.
+
+Profile note (2026-12-07). The first model 4 attempt
+(`mcr13-upgrade-m4-241-polluted-profile`) started on the two-driver Deathmatch
+profile that an earlier purchase pilot had left in the isolated prefix (its
+backup hash `828fed2a...`). The single-player CTF route did not reach the race
+(runner timeout, no snapshot). The clean prefix profile (`4cf7647c...`, the backup
+used by the model 5 run) was restored by hash and the run repeated with the same
+levels; that repeat is the row above. Inferred, not observed: the drivers back up
+and restore whatever profile they find, so one earlier run must have ended without
+its restore. The run that caused it was not identified.
 
 ### Time Trial (2026-12-07)
 

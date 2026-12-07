@@ -1,0 +1,240 @@
+---
+title: "MCR-13 terrain coverage: static edge-gate decode, native wall matrix and coverage table"
+summary: "Static x86 decode of the edge routine FUN_00412ad0 (height-gate operand, reflection and expiry branches, call order), a native-only wall-hit matrix over real course geometry (worlds 40-43) compared with that reading, the GOAL section 6 terrain coverage table, and the divergences found (first-tick stored ground, ulp-level arithmetic). Native-only; no new Original runtime capture."
+category: evidence
+status: current
+tags:
+  - evidence
+  - fun-modes
+  - projectiles
+  - terrain
+  - coverage
+  - mcr-13
+---
+
+# MCR-13: terrain coverage and edge-gate decode
+
+- Date: 2026-12-07. Static analysis plus one native test over the canonical course
+  geometry. No Wine, Xvfb or Original runtime was started for this note.
+- Pinned executable SHA-256:
+  `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+  (`original/asphalt-duell/AsphaltDuell.exe`). Canonical `datfile.dat` SHA-256
+  `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`
+  (`extracted/asphalt-duell/datfile.dat`).
+- Disassembly: `objdump -d -M intel --start-address=0x412ad0 --stop-address=0x412e50`
+  on the pinned PE (the full `.text` listing is the ignored
+  `analysis/raw/mcr13-combat/text.dis`).
+- Labels follow [MCR-13-TERRAIN-SLOPE-MATRIX.md](MCR-13-TERRAIN-SLOPE-MATRIX.md):
+  **observed** (Original runtime, cited run), **prepared** (Original run with an
+  explicit state preparation), **static** (pinned x86 or course data), **native-test**
+  (native behaviour checked by an asset test, no Original run), **inferred**, **uncovered**.
+
+## 1. Edge routine `FUN_00412ad0`: exact semantics
+
+Entry: `ecx` = manager; stack arguments are `arg1` = face-pointer array, `arg2` = count,
+`arg3` = vertex base, `arg4` = slot index (`ret 0x10`). The slot record is `manager + 48*index`
+with fields at `+0x2f8` (x), `+0x2fc` (y), `+0x300` (z), `+0x304/+0x308/+0x30c` (direction),
+`+0x310` (speed), `+0x314` (stored ground), `+0x320` (weapon ID), `+0x323` (layer),
+`+0x326` (lifetime). The routine runs after the advance (`FUN_00411b40`) and before the
+ground routine `FUN_00412190` (call order at `FUN_004117c0`: `0x4117ff` advance,
+`0x4118a2` edge, `0x4118c5` ground, only while lifetime is non-negative at `0x4118a7`).
+
+Per update:
+
+1. `step = float(speed / rate)`, stored as a float (`0x412aea..0x412b17`). The rate is
+   the manager word `+0x60bc`. `P = -step * dir` is stored as two floats
+   (`0x412b1f..0x412b37`).
+2. For each candidate face whose layer byte `+0x0c` equals the slot layer `+0x323`
+   (`0x412b51..0x412b60`), and for each boundary edge `k` (neighbour word `+0x06+2k < 0`,
+   `0x412b68..0x412b6d`):
+   - `e = b - a` (float stores), `V1 = cross(e, P)` in extended precision. `V1 == 0` skips
+     the edge (`0x412bcb`).
+   - `t_e = cross(cur - a, P) / V1` is tested against `[0, 1]` (`0x412c04..0x412c1d`).
+     The product uses the float `inv = float(1 / V1)` (`0x412bdc..0x412be4`), and the
+     subtraction is extended.
+   - `rev = float(cross(cur - a, e)_neg / V1)` (stored at `[esp+0x18]`, `0x412c42`) is tested
+     against `[0, 1]` (`0x412c46..0x412c62`). The first accepted edge ends the routine.
+3. **Height gate (the D1 operand).** Only the edge-level checks above read floats from the
+   vertex and slot records. The gate reads the **slot Z**, not a face value:
+   - reflect rows (`row+0x04 != 0`), face flag `+0x0d` bit 2 clear: `0x412cd2..0x412cf1`
+     loads `[manager + 0x300 + 48*index]` (slot Z after the advance), subtracts
+     `[slot + 0x314]` (stored ground) in extended precision, and compares with the double
+     `0.05` at `ds:0x45c488`. The reflection happens only if the difference is below 0.05.
+   - non-reflect rows, bit 2 clear: `0x412dc8..0x412de0` is the same test; expiry happens
+     only if the difference is below 0.05.
+   - face bit 2 set (`+0x0d & 2`): the gate is skipped in both branches
+     (`0x412ccd`, `0x412dc6`).
+   - gate closed: the routine returns without reflection or expiry (`je 0x412e43`), and
+     the ground routine still runs for the shot.
+4. **Reflection** (gate open, reflect row): the stored step is undone from XY
+   (`0x412cf7..0x412d07`), the unit edge normal `n = (-e.y, e.x) / |e|` is formed (x in
+   float, y and the reflected components in extended), the XY direction is reflected
+   (`f1 = n.x*d.y - n.y*d.x`, `f2 = -(n.x*d.x + n.y*d.y)`, `d' = (f2*n.x - f1*n.y,
+   f1*n.x + f2*n.y)`), and XY advances one step along `d'` (`0x412d8b..0x412db1`). Z and the
+   vertical direction are not touched.
+5. **Expiry** (non-reflect row, or bit 2 set with reflect row): the slot position is set to
+   the contact point `cur - rev*step*dir` in XYZ (`0x412dcf..0x412e33`), then `FUN_004128f0`
+   is called (`0x412e35`, the terrain-impact sound) and the lifetime is set to `-1`
+   (`0x412e3a`).
+
+**Answer to the D1 question.** The edge gate has no face float. Its operand is the slot's
+own Z after the advance, compared with the slot's stored ground (`+0x314`), against 0.05.
+The face record supplies only vertex indices, neighbour words, layer (`+0x0c`) and flags
+(`+0x0d`). This is the same table entry that the ground routine's expiry compare uses (D2,
+[MCR-13-TERRAIN-SLOPE-MATRIX.md](MCR-13-TERRAIN-SLOPE-MATRIX.md) section 1.1). The native
+gate `p.z - shot.ground_height < 0.05` (`fun_front_projectile_world.hpp`) computes the same
+two values in a different precision (section 4, D-28). **No change to the native gate is
+needed** for the operand; the ulp-level arithmetic is recorded as a deviation, not
+corrected.
+
+### 1.1 Stored ground is not initialised at spawn (divergence candidate D-27)
+
+`FUN_00411390` (the spawn, ret `0x1c`) writes the slot position (`+0x2f8..+0x300`,
+`0x4114dc`, `0x411528`), the direction (`+0x304..+0x30c`), the speed (`+0x310`,
+`0x4115b7`), the lifetime (`0x4116a0`), the layer and ID bytes (`+0x320..+0x324`) and
+`+0x318 = 0`. A search of the function and of `FUN_004117c0` and `FUN_00411b40` finds
+**no write to `+0x314`** before the edge routine. The only writers are the ground routine
+(`0x412270`, `0x412291`, `0x4123f6`).
+
+So on the first object pass the edge gate reads a stale `+0x314`: whatever value the pool
+slot held from its previous occupant (or the manager's initial value). The native
+spawn sets `ground_height = car.ground_z` (`fun_front_projectile_world.hpp`, the
+`shots_.push_back` in `update`). The two agree on every tick after the first ground
+query. They can disagree only when the first advance crosses a boundary edge within 0.05
+of the stored ground. This is a static finding; the stale value is not observed.
+
+## 2. Native wall-hit matrix (`tests/fun_terrain_edge_asset_test.cpp`)
+
+The test loads worlds 40-43 from the canonical DAT (skips with status 77 when it is
+absent). It checks the census against the survey in MCR-13-TERRAIN-SLOPE-MATRIX section 3
+and runs the native `FunFrontProjectileWorld` for each front ID (0-8). The car stands
+0.6 inside the chosen boundary edge, faces it, and fires once. The car is deactivated
+after the shot exists, so no vehicle contact occurs.
+
+Census (pinned; `CENSUS` lines of the test):
+
+| World | Faces | Boundary edges | Sloped boundary (tilt >= 2 deg) | Upper-layer faces | Boundary vertices |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 40 | 2182 | 1708 | 56 | 4 | 1708 |
+| 41 | 404 | 242 | 0 | 0 | 242 |
+| 42 | 1034 | 698 | 144 | 0 | 698 |
+| 43 | 1092 | 846 | 96 | 0 | 846 |
+
+The number of boundary vertices with two or more boundary incidences equals the boundary-edge
+count in every world (the outlines are closed loops), so each boundary vertex is a corner.
+World 40 is the only multi-layer course; its four upper-layer faces each carry a boundary edge.
+
+Wall outcomes. "Gate open" means the muzzle is 0.04 above the car ground (flat or sloped
+wall, z - stored ground = 0.04 < 0.05). "Gate closed" means the car stands 0.5 above
+the ground (muzzle 0.54). Columns are the native observations; all cases match the static reading.
+
+| Scenario (wall) | Rows that reflect (static: `+04`) | Rows that expire on the wall (static) | Result |
+| --- | --- | --- | --- |
+| flat axis wall, world 41 | 2 Plasma, 7 Quantumtorpedo: turn, stay alive | 0, 1, 3, 4, 5, 6, 8: removed at the wall | 9/9 match |
+| oblique flat wall, world 41 (flag 1) | same as above | same as above | 9/9 match |
+| ramp side wall, world 42 (tilt 2.4 deg, flag 0) | same as above | same as above | 9/9 match |
+| steep ramp side wall, world 43 (tilt 11.8 deg, flag 0) | same as above | same as above | 9/9 match |
+| airborne flat wall, world 41 (gate closed) | non-follower rows 0, 2, 4, 8: cross the wall, no turn | follow rows skipped (Z descends over time) | 4/4 match |
+| airborne oblique wall, world 41 | 0, 2, 4, 8: cross, no turn | skipped | 4/4 match |
+| airborne steep ramp wall, world 43 | 0, 2, 4, 8: cross, no turn | skipped | 4/4 match |
+
+Per-family classification (native, gate open):
+
+| ID | Weapon | Ground follower | Reflects from edges | Wall outcome |
+| ---: | --- | --- | --- | --- |
+| 0 | Standard MG | no | no | expire at wall |
+| 1 | Homing | yes | no | expire at wall |
+| 2 | Plasma | no (Z held) | yes | reflect, XY only |
+| 3 | Missile | yes | no | expire at wall |
+| 4 | Laser | no | no | expire at wall |
+| 5 | Swarmer | yes | no | expire at wall |
+| 6 | EMP-Missile | yes | no | expire at wall |
+| 7 | Quantumtorpedo | yes | yes | reflect, XY only |
+| 8 | Disruptor | no | no | expire at wall |
+
+Corners and layers (same test, world 41 and 40):
+
+- Corner: a segment ending exactly on each of the 242 boundary vertices returns an
+  incident boundary edge (242/242).
+- Layer filter (world 40): each of the 1708 boundary edges is probed by a segment crossing
+  it, once with shot layer 0 and once with layer 1 (1708 hits in total). Every returned face
+  has the shot's layer; the four upper-layer boundary edges are returned for layer 1.
+
+These are **native-test** results. The Original was not run on these geometries.
+
+## 3. Divergences from the static reading
+
+| ID | Where | Static reading | Native | Status |
+| --- | --- | --- | --- | --- |
+| D-27 | First object pass of a new shot, edge gate | Reads a stale `+0x314` (no write at spawn, section 1.1) | Uses `car.ground_z` at spawn | **Open.** Only matters when the first advance crosses a boundary within 0.05 of the stored ground. Not observed. |
+| D-28 | Edge gate and finder arithmetic | Gate subtraction in extended; edge fraction `t` in extended times a float `inv`; reverse fraction stored as float; expiry position `cur - rev*step*dir` | Float subtraction and division for `edge_fraction`, `reverse_fraction`, and the hit position (`current.z + rev*(prev.z - cur.z)`) | **Open, ulp-level.** Could change which edge a vertex-exact shot selects, or the last bit of the expiry position. Not probed. |
+
+No other native-versus-static outcome difference was found in the matrix above. The
+earlier D1 entry (edge operand "static, not probed") is now decoded and matches. Two
+further static details that the native does not model:
+
+- The compaction pass `FUN_004125c0` (`0x4125f1`) calls `FUN_004128f0` for a shot whose
+  lifetime has run out only when the weapon ID is 6 (EMP-Missile). The original therefore
+  plays the terrain impact for an EMP-missile lifetime expiry. The native does not emit it.
+  EMP-missile lifetime is 32767 (about 4.5 minutes at 120 Hz), so this is not reachable in
+  normal play.
+- The original decrements lifetime in `FUN_004125c0` after the object pass; the native
+  decrements inside its advance step. Both give one decrement per tick, but the order
+  differs. Not observed to change an outcome.
+
+## 4. GOAL section 6 coverage table
+
+Status values: **observed** (Original run), **prepared** (prepared Original run),
+**static**, **native-test**, **uncovered**. Plans apply to uncovered or partial rows.
+
+| Category | Evidence | Status | Plan for uncovered rows |
+| --- | --- | --- | --- |
+| Flat ground | MCR-13 matrix runs on world 42 approach and world 41 shots | observed (prepared) | none |
+| Gentle ascending slope | World-42 ramp approach, prepared runs ID 0-8 | observed (prepared) | none |
+| Steep ascending slope | World-43 ramp, Quantumtorpedo to plateau Z 0.78 | observed (prepared); native-test (steep wall, 11.8 deg) | probe a prepared Plasma and Missile on the world-43 slope |
+| Descending slope | none in the sampled poses | uncovered | prepared shot fired down the world-43 plateau edge (y about 6.6) |
+| Slope crest | none | uncovered | prepared shot across the world-43 crest between flat and plateau |
+| Slope transition | World-42 flat-to-ramp at x 4.64 | observed (prepared) | none |
+| Ramp | Worlds 42 and 43 | observed (prepared); native-test | none |
+| Banked or tilted surface (lateral) | Survey only: tilted faces exist; no lateral bank sampled | static | prepared shot across a laterally tilted face, found by the census |
+| Vertical wall (axis-aligned) | Worlds 41 and 42 walls; world-41 Laser, Missile and Plasma edge events | observed (runtime, MCR-13 edge notes); native-test (all 9 IDs) | none |
+| Oblique wall | World 41 oblique wall | native-test (all 9 IDs) | prepared Plasma and Quantumtorpedo into the oblique wall |
+| Boundary corner | 242 boundary vertices; corner finder test | native-test | prepared shot aimed into a corner |
+| Triangle edge | Edge hits in every matrix run | observed (world 41), native-test | none |
+| Triangle vertex | Corner test (segment ends on a vertex) | native-test only | prepared shot grazing a shared vertex; compare the selected edge |
+| Bridge | Layer-1 faces (4) in world 40, boundary-edge hits | native-test (layer filter) | prepared shot across a world-40 layer-1 edge |
+| Multiple terrain layers | World 40 layers 0 and 1 | native-test (layer filter) | as bridge |
+| Overpass or underpass | none | static (layer gate decode only) | prepared shot beneath and above a world-40 upper-layer face |
+| Airborne firing | Gate closed, non-follower rows cross the wall | native-test (airborne walls, 4 rows) | prepared airborne shot from the course-4 jump pose (MCR-10 airborne evidence) |
+| Firing downward into terrain | none | uncovered | prepared shot from altitude into a slope |
+| Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2) | observed (prepared, one pose) | second approach direction |
+| Firing near the course boundary | `|p| > world half extent` expiry in native; not in matrix | static (FUN_00411b40), uncovered runtime | prepared shot toward the world edge |
+| Stored-ground first tick (D-27) | none | static candidate | probe the slot at `0x4118a2` on the first object pass, with a wall within 0.1 of the muzzle |
+
+Answer to the GOAL section 6 Plasma-versus-Quantumtorpedo question: unchanged from
+MCR-13-TERRAIN-SLOPE-MATRIX section 4. The native test adds that Plasma reflects from the
+steep world-43 side wall at Z 0.04 (native-test; the Original shot was removed by the
+ground routine one tick earlier in the prepared run).
+
+## 5. Limits
+
+- Native-test results use fixed pose and fire direction. They test the native against the
+  decoded reading, not against the Original.
+- D-27 and D-28 are not probed. A runtime probe needs a prepared shot whose first advance
+  crosses a boundary within 0.05 of the stored ground.
+- Downward and upward firing, descending slopes, crests and near-boundary shots have no
+  runs and no native test.
+
+## 6. Reproduction
+
+```sh
+objdump -d -M intel --start-address=0x412ad0 --stop-address=0x412e50 \
+  original/asphalt-duell/AsphaltDuell.exe
+build/dev/mcr_fun_terrain_edge_asset_tests extracted/asphalt-duell/datfile.dat
+```
+
+## 7. Related
+
+- Sound keys for the same fire and impact events: [MCR-13-COMBAT-PRESENTATION.md](MCR-13-COMBAT-PRESENTATION.md)
+  (resolved this pass: Swarmer and EMP-Missile fire key 379; EMP mine contact silent).
+- Slope and ramp runs: [MCR-13-TERRAIN-SLOPE-MATRIX.md](MCR-13-TERRAIN-SLOPE-MATRIX.md).

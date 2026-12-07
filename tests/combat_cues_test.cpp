@@ -69,21 +69,21 @@ void test_fixed_wiring_matches_static_evidence() {
 
 void test_front_fire_table_policy() {
     const auto rows = audio::front_fire_rows();
-    check(rows.size() == 7U, "seven fire rows (weapon ids 5 and 6 are absent)");
-    check(audio::find_front_fire(5) == nullptr && audio::find_front_fire(6) == nullptr,
-          "fire table has no entries for ids 5 and 6");
+    check(rows.size() == 9U, "nine fire rows (weapon ids 0-8)");
     check(audio::find_front_fire(9) == nullptr, "fire table excludes the fragment id");
     // Index chain proven from x86 (slot word = weapon row); Laser also logged.
     check(same_sound(audio::wired_sound_for(audio::CombatCue::front_fire, 4), 398), "Laser fire 398");
     check(static_cast<std::uint16_t>(audio::SoundId::laser_fire) == 398U, "SoundId::laser_fire is 398");
-    const std::array<std::pair<std::int32_t, std::uint16_t>, 6> proven{{
-        {0, 383}, {1, 379}, {2, 395}, {3, 379}, {7, 401}, {8, 405}}};
+    // Ids 5 and 6 are the pre-push table stores in FUN_00411390 (entries 5 and 6 = 379).
+    const std::array<std::pair<std::int32_t, std::uint16_t>, 9> proven{{
+        {0, 383}, {1, 379}, {2, 395}, {3, 379}, {4, 398}, {5, 379}, {6, 379}, {7, 401}, {8, 405}}};
     for (const auto& [id, key] : proven)
         check(same_sound(audio::wired_sound_for(audio::CombatCue::front_fire, id), key),
               "proven fire row is wired to its table key");
-    check(!audio::wired_sound_for(audio::CombatCue::front_fire, 5).has_value() &&
-              !audio::wired_sound_for(audio::CombatCue::front_fire, 6).has_value(),
-          "fire ids 5 and 6 have no table store and stay silent");
+    check(audio::find_front_fire(5) != nullptr && audio::find_front_fire(6) != nullptr &&
+              audio::find_front_fire(5)->status == audio::CombatCueStatus::static_table_proven &&
+              audio::find_front_fire(6)->status == audio::CombatCueStatus::static_table_proven,
+          "ids 5 and 6 are static_table_proven (Swarmer and EMP-Missile fire)");
     check(!audio::wired_sound_for(audio::CombatCue::front_fire, -1).has_value(), "no weapon, no fire");
 }
 

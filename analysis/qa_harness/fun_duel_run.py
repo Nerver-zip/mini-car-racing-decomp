@@ -117,25 +117,35 @@ def cell_xy(cell: int) -> tuple[int, int]:
     return (54 + 66 * (cell - 1), 402)
 
 
-def build_route(buy: str | None, gap: float) -> list[tuple[float, int, int]]:
+def build_route(buy: str | None, gap: float,
+                model: int = 0) -> list[tuple[float, int, int]]:
     """Menu route. Without a purchase this is the MCR-13 route unchanged.
 
     With a purchase (buy = 'weapon:N' or 'defense:N') the Fun options money is set
     high (frontend route: the default garage has 200 credits) and P0 opens the
     garage from its championship menu, buys the cell, returns to the championship
     menu and continues to participant 1 as before. Times are seconds from runner start.
+
+    `model` (0..7) steps P0's vehicle selector with '>' that many times before
+    'Buy car'. The default Micro (model 0) cannot mount weapon 6 (EMP-Missile), so
+    the EMP route needs model 4, 5 or 6 (frontend_vehicle_tables.hpp).
     """
     if buy is None:
         return list(ROUTE)
     gap = int(gap)  # the runner accepts integer click times only
     if gap < 1:
         raise ValueError("gap must be at least 1 second")
+    if not 0 <= model <= 7:
+        raise ValueError("model must be 0..7")
     head = [step for step in ROUTE if step[0] <= 72]
     head.append(MONEY_HIGH)
     t = 76
     tail: list[tuple[float, int, int]] = [(t, 245, 302)]  # Fun options Ok -> P0 selector
+    for _ in range(model):  # P0 vehicle selector: next car ('>'), as fun_upgrade_runtime.py
+        t += 3
+        tail.append((t, 528, 368))
     t += gap
-    tail.append((t, 439, 432))  # P0 championship menu
+    tail.append((t, 439, 432))  # P0 championship menu (Buy car after a model step)
     t += gap
     tail.append((t, 170, 441))  # garage
     t += gap

@@ -104,8 +104,9 @@ struct FrontImpactRow {
 [[nodiscard]] std::span<const CombatCueRow> combat_cue_rows() noexcept;
 [[nodiscard]] const CombatCueRow* find_combat_cue(CombatCue cue) noexcept;
 
-// Front weapon fire table, indexed by front weapon id. Entries 5 and 6 have no store
-// in FUN_00411390 and are absent; id 9 (fragments) is absent (its table entry is -1).
+// Front weapon fire table, indexed by front weapon id. Entries 5 (Swarmer) and 6
+// (EMP-Missile) hold 379 from the pre-push stores in FUN_00411390 (static_table_proven,
+// see src/audio/combat_cues.cpp); id 9 (fragments) is absent (its table entry is -1).
 [[nodiscard]] std::span<const FrontFireRow> front_fire_rows() noexcept;
 [[nodiscard]] const FrontFireRow* find_front_fire(std::int32_t weapon_id) noexcept;
 

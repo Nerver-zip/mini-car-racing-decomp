@@ -47,8 +47,14 @@ tags:
   base is body offset `+0x34`, so entry `W` is at `+0x34+4W`. Stores are at
   `0x4113cf..0x4113f7` (`0x41139a`, `0x41139e`, `0x4113a2` and `0x4113a6` also
   store 379 in the working slots before entries 0-4 are overwritten).
-  Stored entries are 0, 1, 2, 3, 4, 7 and 8; entries 5 and 6 are never stored, so
-  Swarmer and EMP-missile have no fire key here.
+  Stored entries are 0, 1, 2, 3, 4, 7 and 8 (immediates) and 1, 3, 5, 6 (379, from the
+  first four stores at `0x41139a..0x4113a6`). Those four stores run before `push %esi`
+  and `push %edi`, so their offsets are 8 bytes lower than the later stores: `0x40(%esp)`
+  and `0x44(%esp)` are entries 5 and 6, not 3 and 4 as the earlier reading assumed. No
+  later store overwrites entries 5 or 6, so Swarmer (5) and EMP-missile (6) fire key is
+  379 (static; resolved 2026-12-07). The read at `0x41179f` uses `arg5`, the weapon ID,
+  as its index. See [MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md) for the
+  edge routine that shares this pass.
 - **The fire index is the slot word.** The index read at `0x4117a3` is the slot word
   at `+0x910`, written from the weapon definition row index by `FUN_0040cea0` at
   `0x4221ba` and `0x422c2b` (callers `0x42246a` and `0x422854` pass -1). The chain is
@@ -93,16 +99,16 @@ terrain key (manager+0x61a8 rows, not emitted by the native front world).
 | ID 2 Plasma | 395 (table[2]) | vehicle 396; terrain 397 | fire proven, wired; vehicle impact proven, wired |
 | ID 3 Missile | 379 (table[3]) | vehicle 381; terrain 382 | fire proven, wired; vehicle impact proven, wired |
 | ID 4 Laser | **398** (table[4]) | vehicle **399** (logged twice, `0x4126d4`); terrain 400 | fire **logged** at `0x4117ab` (ticks 558, 576): wired; impact logged and proven, wired |
-| ID 5 Swarmer | none (no store to table[5]) | vehicle 381; terrain 382 | fire unresolved; vehicle impact proven, wired |
-| ID 6 EMP-missile | none (no store to table[6]) | vehicle 396; terrain 397 | fire unresolved; vehicle impact proven, wired |
+| ID 5 Swarmer | 379 (table[5], `0x4113a2` pre-push store) | vehicle 381; terrain 382 | fire proven (static), wired; vehicle impact proven, wired |
+| ID 6 EMP-missile | 379 (table[6], `0x4113a6` pre-push store) | vehicle 396; terrain 397 | fire proven (static), wired; vehicle impact proven, wired |
 | ID 7 Quantum torpedo | 401 (table[7]) | vehicle 403; terrain 397 | fire proven, wired; vehicle impact proven, wired |
 | ID 8 Disruptor | 405 (table[8]) | vehicle 406; terrain 397 | fire proven, wired; vehicle impact proven, wired |
 | ID 9 Cluster fragment | none (spawned by cluster expiry, not by the trigger) | vehicle 409 (logged); terrain 409 | wired (`rear_explode`) |
 | Mine (definition 0) | 408 placement (`+0x14`) | 409 contact (`+0x18`, `0x40f0b3`) | static, logged; wired |
 | Oil (definition 1) | 410 (`0x40f0ec`) | 411 (`0x40f0f7`) | static, logged; wired |
 | Glue (definition 2) | 412 (`0x40f12c`) | 413 (`mov %ebp`, `0x40f137`) | static, logged; wired |
-| EMP mine (row 3, inferred) | placement key is register-held (`0x40f16c`) | contact key register-held (`0x40f173`) | unresolved; the EMP loop 415 is wired (see below) |
-| Cluster mine (row 4, inferred) | placement key unresolved | 409 (`0x40f1b3`) | contact static; wired via `rear_explode` |
+| EMP mine (row 3, inferred row) | 408 (`%esi` = 0x198 from `0x40f073`, unchanged at `0x40f16c`) | **-1** (`%ecx` = 0xffffffff from `0x40f082`, unchanged at `0x40f173`); `FUN_00443e10` returns at `cmp $-1` (`0x443e15`), so silent | placement static and wired (`rear_drop_mine`); contact silent in the original and native (`fun_rear_mine_world.hpp` case 3 pushes no impact position). The EMP loop 415 is wired (see below) |
+| Cluster mine (row 4, inferred row) | 408 (`%esi`, `0x40f1ac`) | 409 (`0x40f1b3`) | placement and contact static; wired via `rear_drop_mine` and `rear_explode` |
 | Ammo Up | 419 contact (row base `0x1c4`, `0x40f3c7`) | 419 logged (`0x4100f5`, tick 188) | wired (`ammo_pickup`) |
 | Armor Up / Repair | 420 contact (row base `0x1a4`, `0x40f383`) | 420 (repair pickup per [FUN-MODE-RULE-STATIC.md](FUN-MODE-RULE-STATIC.md)) | wired (`armor_pickup`) |
 | Nitro | loop 380 (`FUN_0040c150`, `0x40c16f`) | logged 380 | wired (existing loop) |
@@ -122,17 +128,21 @@ immediates were not located in this pass, so they are not re-verified here.
 
 ## Unresolved keys
 
-- Hazard D3 (type-2 hazard hit sound, FUN-DAMAGE note D3): not established in this
-  pass. The definition index of the type-2 hazard object was not traced, so no key is
-  wired.
-- Terrain impact keys (manager+0x61a8 rows, 388-400 and 409): proven from the table
-  builder and read site, but the native front world reports no ground or edge expiry
-  events, so no cue is emitted.
+- Hazard D3 (type-2 hazard hit sound, FUN-DAMAGE note D3): still not established.
+  `FUN_0040e550` (type-2 hazard, kind 12) calls only `FUN_0040ef00` and `FUN_00451f30`; no
+  enqueue call with a hazard key is attributed to it. The table-driven sites `0x420d66`
+  (FUN_004201b0) and `0x40b43a` (FUN_0040aef0) were not matched to it. No key is wired.
+- Terrain impact keys (manager+0x61a8 rows): the key of each single-entry row (IDs 1-9)
+  is proven, but the emitter needs an expiry reason (ground, edge or lifetime) that
+  `FunFrontProjectileWorld` does not expose. `FUN_004125c0` (`0x4125f1`) calls the impact
+  helper for a lifetime expiry of ID 6 only. Not wired; see the blocked proposal in
+  [MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md).
 - Vehicle impact ID 0 (384-387): the variant is drawn from the cosmetic LCG
   (`0x470c4c`), whose draws are shared with other effects and not fully traced. Not
   wired.
-- Fire IDs 0-3, 7, 8 (wired): the index chain is proven, but the slot writer is traced
-  only from `FUN_0040cea0`'s two call sites. Audible playback of these keys is not checked.
+- Fire IDs 0-3 and 5-8 (wired): the index chain is proven, but the slot writer is traced
+  only from `FUN_0040cea0`'s two call sites. IDs 5 and 6 use the same chain, which is not
+  separately logged. Audible playback of these keys is not checked.
 - `0x40aef0` table `372..378` (`0x40b3db..0x40b427`, read at `0x40b42f` from word
   `+0xb58`): the index source and event are not established. Not wired.
 - `FUN_0040c9f0`: `push $0x16a` (`0x40cc9d`, key 362) and a shared call at `0x40cd58`
@@ -140,7 +150,6 @@ immediates were not located in this pass, so they are not re-verified here.
   419 branch not established.
 - Row base `0x124` contact key 418 (`0x40f1f7`) and row base `0x1e4` contact key 421
   (`0x40f404`): roles not established.
-- EMP contact key (row 3, `0x40f16c..0x40f173`): register stores; not established.
 - Key 417 (`FUN_0040c150`, `0x40c25d`, labelled "extra" in the function map): role not established.
 
 ## Cross-check with the catalog
@@ -171,14 +180,18 @@ raw PCM handled by `decode_original_pcm_u8`.
   slot, destruction from the Fun death transition). Gameplay code and
   `FunFrontProjectileWorld` are unchanged.
 - Behaviour: rear, refill and hit cues keep their keys, order and positions.
-  New audible effects: Laser fire (398), front fire for IDs 0-3, 7 and 8 (wired keys
-  383, 379, 395, 379, 401, 405), vehicle impacts for IDs 1-9 except 0 (381, 396, 399,
+  New audible effects: Laser fire (398), front fire for IDs 0-3 and 5-8 (wired keys
+  383, 379, 395, 379, 379, 379, 401, 405), vehicle impacts for IDs 1-9 except 0 (381, 396, 399,
   381, 403, 406, 409), and the Fun destruction cue (364). Only accepted (not blocked)
   vehicle hits emit an impact. Gameplay rules are unchanged. Hosted extra front worlds
   (`FunParticipantFrontCombat`, `FunExtraFrontHost`) are shared with CombatScenario and
   the drive loop; they emit no cues by default.
 
 ## Verification
+
+- 2026-12-07 static pass: `combat-cues` (`mcr_combat_cues_tests`) asserts nine fire rows
+  (IDs 0-8, with 5 and 6 = 379) and the proven-status policy. No runtime playback of 379
+  for Swarmer or EMP-missile has been observed; the key is static.
 
 - `mcr_combat_cues_tests` (`combat-cues`): table coverage, fixed keys against the static
   evidence, fire and impact policy, impact table values against the static evidence,
