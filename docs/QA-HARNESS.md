@@ -627,3 +627,60 @@ checks that the actual pickup restores the round and requests native sound
 event 419. This verifies native firing-to-pickup integration, not original
 runtime parity or naturally driven collection. The repair fixture checks sound
 event 420. These validate event requests, not acoustic equivalence.
+
+## Wall-aware route driver for natural CTF (MCR-12)
+
+`analysis/qa_harness/fun_ctf_route_driver.py` drives a natural one-player CTF
+run on the isolated runner. It reads only `telemetry.bin` and `fun_state.bin`,
+sends 6-tick steering/throttle steps, and never writes game state. The route is
+planned over the drivable face graph of the decoded course, so the car follows
+the corridor instead of heading straight at the objective. The run uses the
+synthetic profile fixture, restored by hash afterwards. `CAPTURE_EVERY=0` and a
+large `RENDER_STRIDE` do not stop the shim from writing one `frames/` and
+`frames_full/` PPM pair per 6-tick step (about 1 GB per 1,000 steps); delete those
+directories after the conclusions are recorded.
+
+Controller parameters (final revision, `fun_ctf_route_driver.py`): lookahead
+0.5 course units along the polyline; steering deadband 0.10 rad; brake-and-reverse
+turn when the heading error exceeds 1.2 rad, ending below 0.5 rad; replan only
+when the car is more than 0.6 units from the polyline or the goal changes; stuck
+recovery when the car moves less than 0.08 units in 60 ticks and the goal is more
+than 0.6 units away. Known limitation: stuck recovery is disabled within 0.6 units
+of the goal, so a car that stops just short of the flag never recovers (observed
+on world 51, see MCR-12 evidence).
+
+Prerequisites (ignored local data):
+
+```sh
+# 1. Build the native dump tool against the existing dev libraries.
+cmake --build --preset dev
+c++ -std=c++20 -O1 -Iinclude -o /tmp/course_graph_dump \
+    analysis/qa_harness/course_graph_dump.cpp \
+    build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+# 2. Dump the courses (read-only DAT) into the ignored graph directory.
+mkdir -p analysis/raw/qa-harness/course-graph
+/tmp/course_graph_dump /mnt/asphalt/datfile.dat 44 > analysis/raw/qa-harness/course-graph/course44.txt
+/tmp/course_graph_dump /mnt/asphalt/datfile.dat 51 > analysis/raw/qa-harness/course-graph/course51.txt
+# 3. Offline planner checks (no Wine).
+python3 -m unittest analysis/qa_harness/test_fun_course_route.py
+```
+
+Run: `python3 analysis/qa_harness/fun_ctf_route_driver.py --world 44 --captures 3 --max-tick 6900 --name <run-dir>`.
+The isolated smoke test must pass first (`run-mcr03-wine.sh --smoke-only`);
+the runner executes it before the game starts. The session writes `events.jsonl`
+(start, route, pickup, score, carrier_lost, recovery, done) and
+`route_summary.csv` (every 60 ticks) under `analysis/raw/qa-harness/<run-dir>/`.
+
+Planner facts (`fun_course_route.py`, observed in the dumps): worlds 44 and 51
+each have one layer, one connected face component, and no cross-layer
+neighbor links. Their face graphs are near-trees (world 44: 450 faces, 448
+barrier edges, 451 undirected links). Waypoints are start, shared-edge
+midpoints along the Dijkstra face path, then goal. Each leg is inside its
+faces by construction and is checked by `validate_route`.
+
+Car-face location uses geometry (point-in-triangle over the faces), not the
+telemetry `ground_face_idx`. In the earlier world-44 and world-51 runs the
+`ground_face_idx` field matched the geometric face in about 6 percent of rows
+(428 of 6901 in world 44). The `current_layer` field equals the geometric face
+in every world-51 row but only about half of the world-44 rows (the rest read
+127). Its semantics are unresolved and it is not used by the controller.

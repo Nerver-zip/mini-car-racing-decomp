@@ -204,3 +204,64 @@ controller does not provide that. Keep-mode pickup on 44/51 and the Keep
 score-limit options mapping were not attempted in this session. Traces are
 under the ignored `analysis/raw/qa-harness/mcr12-ctf-natural-20261207/`
 (about 5.9 GB including frame PPMs).
+
+## Wall-aware route driver: worlds 44 and 51 (2026-12-07)
+
+Question: can a controller that follows a wall-aware route over the decoded face
+graph complete natural CTF pickups and captures on worlds 44 and 51, and do the
+replacement and initial placements match the native candidate selection?
+
+- Binary: executable SHA-256 `75df2508...`, DAT `0ee5d9ef...`, ISO `13eec494...`;
+  isolated smoke passed (`20261207T043050Z-2570508`) before every launch.
+- Controller: `analysis/qa_harness/fun_ctf_route_driver.py` (reads only
+  `telemetry.bin` and `fun_state.bin`; writes no game state). Planner:
+  `fun_course_route.py` over the native course dump (`course_graph_dump.cpp`).
+  Profile: the synthetic fixture, restored by hash after each run.
+- Runner evidence IDs: world 44 final `20261207T044648Z-2589364` (run dir
+  `mcr12-route-w44-r3`), world 51 `20261207T050635Z-2613065`
+  (`mcr12-route-w51-r3`). Earlier revisions: `mcr12-route-w44-r2`
+  (`20261207T044135Z-2582965`, no pickup) and `mcr12-route-w44-r1` (killed,
+  wrong-direction start).
+
+Observed (`fun_state.bin` words 10-12, 15, 19-22; `events.jsonl`):
+
+| Run | Event | Tick | Value |
+| --- | --- | ---: | --- |
+| w44 | start flag | 0 | (4.21875, 0.9375, 0); RNG 1181697769 (calls 209); selected face 298 |
+| w44 | pickup 1 / capture 1 | 2040 / 3384 | score 1; replacement (0.46875, -2.34375, 0), RNG 869792208 (calls 218), face 40 |
+| w44 | pickup 2 / capture 2 | 3834 / 4602 | score 2; replacement (2.8125, 8.4375, 0), RNG 4280380423 (calls 223), face 118 |
+| w44 | pickup 3 / capture 3 | 5772 / 6630 | score 3; replacement (5.625, -6.09375, 0), RNG 441961938 (calls 228), face 433 |
+| w51 | start flag | 0 | (-1.875, 2.34375, 0); RNG 3828788789 (calls 73); selected face 12 |
+| w51 | pickup / capture | 1404 / 2400 | score 1; replacement (-7.03125, 0.46875, 0.43562), RNG 1119392808 (calls 78), face 21 |
+
+Carrier clears on the same update as each score in both worlds. Each capture
+advanced the RNG call counter by exactly one. World 44 meets goal 2: three
+consecutive captures, and the four objective locations (initial and three
+replacements) are pairwise distinct, so no replacement repeated a previous location.
+
+Native check (read-only probe `analysis/qa_harness/fun_candidate_probe.cpp`,
+candidate lists built by `build_fun_objective_candidates`): with
+`v = (state >> 16) & 0x7fff` and `index = v * count / 32767` (the code in
+`fun_objective_candidates.cpp` and `FunFlagWorld::place`), taking `state` as the
+recorded word 21, the native candidate at that index has the recorded selected
+face and the exact recorded XYZ for all six placements: w44 initial (index 281,
+face 298), w44 replacements (206, 507, 105 → faces 40, 118, 433), w51 initial
+(263, face 12), w51 replacement (175, face 21). Candidate counts 511 and 336 match
+word 20. Inferred: word 21 is the state after the placement draw. This is a
+consistency check on six placements, not an RNG-trace comparison; no discrepancy
+was found. The label `0x46f1ec` was not located by me.
+
+World 51 stall (observed, controller defect): after the capture the car reached
+(-7.34, 0.45) on face 283, about 0.31 units from the replacement on face 21, and
+stopped (speed near 0) from about tick 5000 to 6900. The flag is on a ramp face
+(heights 0 to 0.5) adjacent to the flat face 283; the car sat on the far side of
+the shared edge. Stuck recovery is disabled within 0.6 units of the goal, so it
+did not run. Totals: 16 recoveries, 471 turnaround ticks, no second pickup.
+
+Not attempted: goal 3 (Keep pickup on 44 or 51) and goal 4 (Keep options
+mapping). Frames: the shim still writes one PPM pair per step; they were deleted
+after these conclusions were recorded.
+
+Unverified: a native RNG-trace comparison (no `fun_rng_calls` log in these runs);
+car-physics agreement (the driver reads state and does not compare trajectories);
+world 51 second and third captures; world-51 stall recovery.
