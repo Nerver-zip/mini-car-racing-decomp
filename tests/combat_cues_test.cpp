@@ -29,7 +29,7 @@ bool same_sound(std::optional<audio::SoundId> id, std::uint16_t expected) {
 }
 
 void test_table_covers_every_identity() {
-    const auto count = static_cast<std::size_t>(audio::CombatCue::armor_pickup) + 1U;
+    const auto count = static_cast<std::size_t>(audio::CombatCue::terrain_impact) + 1U;
     check(audio::combat_cue_rows().size() == count, "one table row per cue identity");
     for (std::size_t i = 0; i < count; ++i) {
         const auto cue = static_cast<audio::CombatCue>(i);
@@ -60,7 +60,9 @@ void test_fixed_wiring_matches_static_evidence() {
     check(same_sound(audio::wired_sound_for(audio::CombatCue::finish), 363), "finish 363");
 
     // Unresolved or runtime-only identities stay silent.
-    check(!audio::wired_sound_for(audio::CombatCue::front_impact).has_value(), "impact not wired");
+    check(!audio::wired_sound_for(audio::CombatCue::front_impact).has_value(), "impact without a weapon id is silent");
+    check(!audio::wired_sound_for(audio::CombatCue::terrain_impact, 1).has_value(),
+          "terrain impact has no emitter and no wired key");
     check(!audio::wired_sound_for(audio::CombatCue::extra_loop).has_value(), "extra loop not wired");
     check(!audio::wired_sound_for(audio::CombatCue::segment_362).has_value(), "362 not wired");
 }
@@ -71,13 +73,70 @@ void test_front_fire_table_policy() {
     check(audio::find_front_fire(5) == nullptr && audio::find_front_fire(6) == nullptr,
           "fire table has no entries for ids 5 and 6");
     check(audio::find_front_fire(9) == nullptr, "fire table excludes the fragment id");
-    // The Laser (id 4) is the only observed row, so it is the only wired fire cue.
+    // Index chain proven from x86 (slot word = weapon row); Laser also logged.
     check(same_sound(audio::wired_sound_for(audio::CombatCue::front_fire, 4), 398), "Laser fire 398");
     check(static_cast<std::uint16_t>(audio::SoundId::laser_fire) == 398U, "SoundId::laser_fire is 398");
-    for (const auto id : {0, 1, 2, 3, 7, 8})
-        check(!audio::wired_sound_for(audio::CombatCue::front_fire, id).has_value(),
-              "inferred fire rows stay unwired");
+    const std::array<std::pair<std::int32_t, std::uint16_t>, 6> proven{{
+        {0, 383}, {1, 379}, {2, 395}, {3, 379}, {7, 401}, {8, 405}}};
+    for (const auto& [id, key] : proven)
+        check(same_sound(audio::wired_sound_for(audio::CombatCue::front_fire, id), key),
+              "proven fire row is wired to its table key");
+    check(!audio::wired_sound_for(audio::CombatCue::front_fire, 5).has_value() &&
+              !audio::wired_sound_for(audio::CombatCue::front_fire, 6).has_value(),
+          "fire ids 5 and 6 have no table store and stay silent");
     check(!audio::wired_sound_for(audio::CombatCue::front_fire, -1).has_value(), "no weapon, no fire");
+}
+
+void test_impact_tables_match_static_evidence() {
+    // FUN_00410860 rows at manager+0x60e0 (vehicle hits) and +0x61a8 (terrain).
+    const auto impacts = audio::front_impact_rows();
+    const std::array<std::uint16_t, 10> vehicle_keys{384, 381, 396, 381, 399, 381, 396, 403, 406, 409};
+    const std::array<std::uint8_t, 10> vehicle_counts{4, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    check(impacts.size() == 10U, "vehicle impact table has rows 0..9");
+    for (std::size_t id = 0; id < impacts.size(); ++id) {
+        check(impacts[id].weapon_id == static_cast<std::int32_t>(id), "vehicle impact rows are ordered by id");
+        check(impacts[id].sound_id == vehicle_keys[id] && impacts[id].variant_count == vehicle_counts[id],
+              "vehicle impact row matches the stack-built table and count");
+    }
+    const auto terrain = audio::terrain_impact_rows();
+    const std::array<std::uint16_t, 10> terrain_keys{388, 382, 397, 382, 400, 382, 397, 397, 397, 409};
+    const std::array<std::uint8_t, 10> terrain_counts{7, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+    check(terrain.size() == 10U, "terrain impact table has rows 0..9");
+    for (std::size_t id = 0; id < terrain.size(); ++id) {
+        check(terrain[id].sound_id == terrain_keys[id] && terrain[id].variant_count == terrain_counts[id],
+              "terrain impact row matches the stack-built table and count");
+    }
+    // Wiring: single-variant rows play; weapon 0 has several variants and stays silent.
+    check(!audio::wired_sound_for(audio::CombatCue::front_impact, 0).has_value(),
+          "impact id 0 (four variants) is not wired");
+    for (const std::int32_t id : {1, 2, 3, 5, 6, 7, 8})
+        check(same_sound(audio::wired_sound_for(audio::CombatCue::front_impact, id),
+                         impacts[static_cast<std::size_t>(id)].sound_id),
+              "single-variant vehicle impact plays its key");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::front_impact, 4), 399),
+          "Laser vehicle impact 399 (logged)");
+    check(!audio::wired_sound_for(audio::CombatCue::front_impact, 10).has_value(), "no impact row past id 9");
+}
+
+void test_variant_index_emulation() {
+    // FUN_0044fcb0 emits 15-bit values; FUN_00412650 and FUN_004128f0 use the exact
+    // multiply-shift sequence (0x80010003, sar 14, sign fix), not floor(r*n/32768).
+    for (const std::uint32_t count : {1U, 4U, 7U}) {
+        check(audio::front_impact_variant_index(0U, count) == 0U, "variant index is 0 at rand 0");
+        bool bounded = true;
+        for (std::uint32_t r = 0; r <= 32767U; ++r) {
+            const auto index = audio::front_impact_variant_index(r, count);
+            const auto floor_index = (static_cast<std::uint64_t>(r) * count) / 32768U;
+            bounded = bounded && index >= floor_index && index <= floor_index + 1U;
+        }
+        check(bounded, "variant index is floor(r*n/32768) or one above it (original rounding)");
+    }
+    check(audio::front_impact_variant_index(4681U, 7U) == 1U,
+          "rand 4681 with 7 variants selects index 1 (floor would give 0)");
+    check(audio::front_impact_variant_index(32767U, 1U) == 1U,
+          "rand 32767 with 1 variant reads index 1 (the next entry, key 0 for ids 1..9)");
+    check(audio::front_impact_variant_index(32767U, 4U) == 4U,
+          "rand 32767 with 4 variants reads index 4 (the next row's first entry)");
 }
 
 void test_log_is_bounded_and_counts_overflow() {
@@ -152,14 +211,22 @@ void test_projectile_hit_emission() {
     const std::vector<sim::FunFrontProjectileWorld::Hit> hits{
         {0U, 1U, false, false, 9, {2.0F, 3.0F}},  // accepted fragment: explosion
         {0U, 1U, true, false, 9, {4.0F, 5.0F}},   // blocked: silent
-        {0U, 1U, false, false, 4, {6.0F, 7.0F}},  // Laser beam: impact sound unresolved
+        {0U, 1U, false, false, 4, {6.0F, 7.0F}},  // accepted Laser: impact 399
+        {0U, 1U, true, false, 4, {8.0F, 9.0F}},   // blocked Laser: silent
+        {0U, 1U, false, false, 0, {1.0F, 1.0F}},  // accepted MG: impact event, variant key not wired
     };
     sim::emit_projectile_hit_cues(&log, hits, 9U);
-    check(log.events().size() == 1U, "only the accepted fragment hit emits");
-    if (!log.events().empty()) {
+    check(log.events().size() == 3U, "accepted hits emit; blocked hits do not");
+    if (log.events().size() == 3U) {
         check(log.events()[0].cue == audio::CombatCue::rear_explode, "fragment hit is an explosion");
         check(log.events()[0].position[0] == 2.0F && log.events()[0].position[1] == 3.0F,
               "explosion keeps the hit position");
+        check(log.events()[1].cue == audio::CombatCue::front_impact && log.events()[1].weapon_id == 4 &&
+                  same_sound(audio::wired_sound_for(log.events()[1].cue, log.events()[1].weapon_id), 399),
+              "accepted Laser hit is a front impact that plays 399");
+        check(log.events()[2].cue == audio::CombatCue::front_impact && log.events()[2].weapon_id == 0 &&
+                  !audio::wired_sound_for(log.events()[2].cue, log.events()[2].weapon_id).has_value(),
+              "accepted MG hit is a front impact with no wired key");
     }
 }
 
@@ -221,6 +288,8 @@ int main() {
     test_table_covers_every_identity();
     test_fixed_wiring_matches_static_evidence();
     test_front_fire_table_policy();
+    test_impact_tables_match_static_evidence();
+    test_variant_index_emulation();
     test_log_is_bounded_and_counts_overflow();
     test_null_consumer_records_nothing();
     test_rear_emission_order_and_selection();

@@ -182,6 +182,72 @@ existing `nominal_speed` expectations are unchanged.
    (`0x45276d`), which implies double-precision (53-bit) control. The arithmetic
    here assumes that default. **Inferred.**
 
+## Runtime parity: purchased levels (2026-12-07)
+
+Method. `analysis/qa_harness/fun_upgrade_runtime.py` drives canonical
+`AsphaltDuell.exe` (SHA-256 `75df2508...`) on the isolated headless runner (host
+`DISPLAY`/`WAYLAND_DISPLAY` unset, runner Xvfb only). The route is the Fun Capture
+the Flag menu route of `fun_ctf_route_driver.py` with the Fun options money set to
+high, then the vehicle selector (`>` at `528,368` per model step), the
+championship garage (motor `203,193`, tire `184,106`, armor `330,97`; each click
+buys the next level, observed in the original garage ladder route), and the course
+selector. It is a batch run with no driving input, stopped at coordinator tick 520.
+The levels are bought by the original game. The shim writes nothing except a
+read-only snapshot: `FUN_UPGRADE_TRACE=1` (added this session, research-only, off
+by default) writes `fun_upgrade_car.bin`, car bytes `0x700..0xb0f`, at post-update
+tick 504. `analysis/qa_harness/upgrade_runtime_compare.py` compares the snapshot
+with `OriginalVehicleParameters::from_model_index(model, motor, tire, armor)`
+through `analysis/qa_harness/upgrade_native_dump.cpp`.
+
+| Run (manifest in ignored `analysis/raw/qa-harness/<run>/`) | Model | Motor/Tire/Armor | Top `+0x848` | Accel `+0x868` | Max health `+0x904` | Nominal `+0xaa8` | Bits vs native |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `mcr13-upgrade-m0-111-control` | 0 | 1/1/1 | `4017666658000000` | `41168d50` | 80 | `401678b2` | all six equal |
+| `mcr13-upgrade-m0-222` | 0 | 2/2/2 | `401b60c479f3b650` | `411d66f1` | 100 | `401d8a15` | all six equal |
+| `mcr13-upgrade-m0-333-gap4` | 0 | 3/3/3 | `40200420faed03ec` | `4124905e` | 120 | `402513b7` | all six equal |
+| `mcr13-upgrade-m0-555` | 0 | 5/5/5 | `4025ecaa7b2d5dbb` | `4133e145` | 160 | `4035a30e` | all six equal |
+| `mcr13-upgrade-m0-235` | 0 | 2/3/5 | `401b60c479f3b650` | `41419ac7` | 160 | `401d8a15` | all six equal |
+| `mcr13-upgrade-m2-523` | 2 | 5/2/3 | `400dd139d445cddd` | `40abd921` | 140 | `40720cb4` | all six equal |
+
+Drag `+0x850` and roll `+0x858` (double) also equal native in every run. The
+1/1/1 row reproduces the captured anchor. The six rows are asset-free regression
+values in `tests/original_upgrade_formula_test.cpp` (`test_runtime_rows`).
+
+Observed (runtime) consequences:
+
+- **Role mapping at distinct levels is confirmed for motor, tire and armor.** In
+  the 2/3/5 run top speed equals the 2/2/2 value (motor only), max health equals the
+  5-armor value (`20 * (armor_units + 5)`), and acceleration matches the native
+  tire-dependent value. A swap of the arguments would change these values. This
+  closes limitation 3 below for the three categories.
+- **Non-model-0 car.** The model-2 run (5/2/3) matches native model 2 bit-for-bit
+  on every field, including its nominal speed and drag.
+- **`+0xac0` is not the garage armor level.** The snapshot reads `1` in every run,
+  including the 5-armor runs. The fourth stack argument at the call site is
+  therefore not the armor level. The native port does not store this field and the
+  arithmetic is unaffected. **Unresolved mismatch**, recorded in limitation 2.
+- **Solver output `+0x730` reads `0.0` at tick 504** (not compared). The
+  first-update path overwrites the speed slot, as noted above.
+
+Process notes (observed):
+
+- Control run 1 (1/1/1) without the money setting showed 200 credits in the
+  garage, and the purchases failed with "Not enough money!". With the Fun options
+  money set to high the same route captured the 1/1/1 values.
+- The 3/3/3 run with a 3 s garage click gap stalled on the main menu and hit the
+  runner timeout (`analysis/raw/runtime-traces/mcr03/followup/20261207T170204Z-3556137`).
+  The same level set with a 4 s gap captured. Money was not the cause: the price
+  ladders put 3/3/3 at about 34,500 credits. The cause is attributed to input timing.
+  Not proven.
+- Tire upgrades are bought with one click per level for all four tires together.
+
+Reproduce (run from the repository root, with the isolated runner passing its smoke test):
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_upgrade_runtime.py --name mcr13-upgrade-m0-222 --model 0 --motor 2 --tires 2 --armor 2
+python3 analysis/qa_harness/upgrade_runtime_compare.py mcr13-upgrade-m0-222
+```
+
 ## Tests
 
 - `tests/original_upgrade_formula_test.cpp` (new; registered in `CMakeLists.txt`
@@ -204,10 +270,15 @@ python3 analysis/scripts/mcr13_upgrade_vectors.py > /tmp/mcr13-golden.txt
 
 ## Limits and open questions
 
-- No original runtime capture was taken for levels other than 1/1/1, or for
-  models other than model 0. The 1/1/1 capture is the only runtime anchor.
-- The caller-to-garage mapping (item 3) and the stack imbalance at the second
-  call site (item 2) remain open.
+- Runtime coverage is six purchased-state runs (Fun CTF, world 41, one tick-504
+  snapshot each): levels 1/1/1, 2/2/2, 3/3/3, 5/5/5, 2/3/5 on model 0 and 5/2/3 on
+  model 2. Not covered: levels 4, the other six models, Time Trial, other worlds,
+  the Ram-Booster/Jumpjet ladders, and any trajectory beyond tick 504.
+- The stack imbalance at the second call site (item 2) remains open. The fourth
+  argument stored at `+0xac0` reads `1` in every run (see Runtime parity above).
+- The caller-to-garage mapping (item 3) is confirmed at runtime for distinct
+  motor, tire and armor levels (2/3/5 run) on model 0; the descriptor-field
+  reading of the caller remains inferred.
 - The theme-5 branch (item 1) is not modelled.
 - REA disassembly and pseudocode were unavailable; the reading above is from
   `objdump` and manual decoding.

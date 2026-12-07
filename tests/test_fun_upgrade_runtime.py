@@ -1,0 +1,97 @@
+"""Asset-free checks for the MCR-13 purchased-upgrade runtime driver and decoder."""
+
+from __future__ import annotations
+
+import pathlib
+import struct
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from analysis.qa_harness.fun_upgrade_runtime import (  # noqa: E402
+    CAR_BASE,
+    CAR_LEN,
+    build_clicks,
+    decode_upgrade_car,
+)
+
+MOTOR = (203, 193)
+TIRE = (184, 106)
+ARMOR = (330, 97)
+GARAGE = (170, 441)
+GARAGE_EXIT = (596, 456)
+
+
+class BuildClicksTest(unittest.TestCase):
+    def test_schedule_is_increasing_and_ends_with_start(self) -> None:
+        clicks = build_clicks(2, 3, 2, 5)
+        times = [t for t, _, _ in clicks]
+        self.assertEqual(times, sorted(times))
+        self.assertEqual(clicks[-1][1:], (443, 449))
+
+    def test_purchase_counts_and_order(self) -> None:
+        clicks = build_clicks(0, 2, 3, 5, gap=4)
+        xy = [(x, y) for _, x, y in clicks]
+        self.assertEqual(xy.count(MOTOR), 2)
+        self.assertEqual(xy.count(TIRE), 3)
+        self.assertEqual(xy.count(ARMOR), 5)
+        garage_at = xy.index(GARAGE)
+        exit_at = xy.index(GARAGE_EXIT)
+        purchases = [i for i, p in enumerate(xy) if p in (MOTOR, TIRE, ARMOR)]
+        self.assertTrue(all(garage_at < i < exit_at for i in purchases))
+        # Motor levels first, then tires, then armor (the garage column order).
+        first = [p for p in xy[garage_at + 1:exit_at]]
+        self.assertEqual(first[:2], [MOTOR, MOTOR])
+        self.assertEqual(first[2:5], [TIRE, TIRE, TIRE])
+
+    def test_gap_is_applied_to_garage_clicks(self) -> None:
+        clicks = build_clicks(0, 3, 0, 0, gap=4)
+        garage_idx = [i for i, (_, x, y) in enumerate(clicks) if (x, y) == MOTOR]
+        deltas = [clicks[i + 1][0] - clicks[i][0] for i in garage_idx[:-1]]
+        self.assertEqual(deltas, [4, 4])
+
+    def test_model_steps_use_vehicle_selector_next_button(self) -> None:
+        clicks = build_clicks(3, 1, 1, 1)
+        self.assertEqual(sum(1 for _, x, y in clicks if (x, y) == (528, 368)), 3)
+
+    def test_rejects_out_of_range_inputs(self) -> None:
+        with self.assertRaises(ValueError):
+            build_clicks(8, 1, 1, 1)
+        with self.assertRaises(ValueError):
+            build_clicks(0, 6, 1, 1)
+
+
+class DecodeUpgradeCarTest(unittest.TestCase):
+    def _car(self, values: dict[int, bytes]) -> bytes:
+        buf = bytearray(CAR_LEN)
+        for offset, raw in values.items():
+            buf[offset - CAR_BASE:offset - CAR_BASE + len(raw)] = raw
+        return bytes(buf)
+
+    def test_decodes_observed_fields(self) -> None:
+        raw = self._car({
+            0x848: struct.pack("<d", 5.849999785423279),
+            0x868: struct.pack("<f", 9.409500122070312),
+            0x8B8: struct.pack("<i", 120),
+            0x904: struct.pack("<i", 80),
+            0x908: struct.pack("<i", 80),
+            0xAA8: struct.pack("<f", 2.35111665725708),
+            0xAC0: struct.pack("<i", 1),
+        })
+        obs = decode_upgrade_car(raw)
+        self.assertEqual(obs["top_speed_848"], 5.849999785423279)
+        self.assertEqual(obs["accel_868_bits"], 0x41168D50)
+        self.assertEqual(obs["divisor_8b8"], 120)
+        self.assertEqual(obs["max_health_904"], 80)
+        self.assertEqual(obs["nominal_aa8_bits"], 0x401678B2)
+        self.assertEqual(obs["armor_level_ac0"], 1)
+
+    def test_rejects_truncated_snapshot(self) -> None:
+        with self.assertRaises(ValueError):
+            decode_upgrade_car(b"\0" * (CAR_LEN - 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

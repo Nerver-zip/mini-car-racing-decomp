@@ -357,11 +357,13 @@ path produces, and it is the result recorded above.
 
 ## 7. Open items
 
-- Product finding (not changed here): `src/simulation/combat_scenario.cpp` (lines ~127–146,
-  `production_participant` and `CombatScenario::Participant`) builds vehicle parameters with
-  `from_model_index` and no collision ellipse, so its owner-contact predicate uses the
-  fallback circle (0.135 radius, 1.5 stretch). The viewer applies the ellipse
-  (`src/app/native_race_viewer.cpp`).
+- Resolved (2026-12-07): `CombatScenario` previously built vehicle parameters with
+  `from_model_index` and no collision ellipse, so its owner-contact predicate used the
+  fallback circle (0.135 radius, 1.5 stretch). Participants now require a collision
+  ellipse from their model payload (`combat_collision_ellipse`, the same
+  `apply_original_model_collision_ellipse` the viewer uses), and
+  `tests/combat_scenario_test.cpp` covers an offset target that the ellipse misses and
+  the circle hits. The shared front state is in `src/simulation/fun_participant_combat.cpp`.
 - Tilted car: the native `up` vector comes from roll and pitch; the `FUN_0040c850` tilt
   behaviour is not verified. Every prepared run is flat.
 - Contact point in `FUN_00412650`: how the contact anchors are used after the predicate is

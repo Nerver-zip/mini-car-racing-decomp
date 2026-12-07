@@ -20,7 +20,7 @@ namespace mcr::audio {
 
 enum class CombatCue : std::uint8_t {
     front_fire,         // Sound depends on the weapon id; see front_fire_rows().
-    front_impact,       // Beam or projectile contact; id read from a runtime table (unresolved).
+    front_impact,       // Front projectile accepted by a vehicle; see front_impact_rows().
     rear_drop_mine,     // Mine placement (definition 0 or >= 3).
     rear_drop_oil,      // Oil placement (definition 1).
     rear_drop_glue,     // Glue placement (definition 2).
@@ -42,10 +42,11 @@ enum class CombatCue : std::uint8_t {
     pickup_spawn,       // Pickup placed on the course.
     ammo_pickup,        // Ammo Up collected.
     armor_pickup,       // Armor Up / Repair collected.
+    terrain_impact,     // Front projectile ground or wall impact (FUN_004128f0). Table only; no emitter yet.
 };
 
-// Evidence status. Only the first four statuses are wired by default; the rest
-// are kept in the table so that unresolved mappings remain visible.
+// Evidence status. Only the statuses accepted by combat_cue_status_is_wired are
+// played by the native consumers; the rest stay visible in the table.
 enum class CombatCueStatus : std::uint8_t {
     // Literal resource key pushed at a call site inside the routine that owns the event.
     static_call_site,
@@ -53,19 +54,23 @@ enum class CombatCueStatus : std::uint8_t {
     static_loop_record,
     // Literal key in the Fun definition initializer FUN_0040f060; role from the definition.
     static_definition,
-    // Literal table entry of FUN_00411390 with a logged request confirming index = weapon id.
+    // Table entry with a logged request confirming the index-to-key mapping.
     static_table_observed,
-    // Literal table entry whose index-to-weapon mapping is inferred but not logged.
+    // Table entry proven from pinned x86: the immediate store in the table builder and
+    // the index chain in the reader. No logged request for this row.
+    static_table_proven,
+    // Table row with several variants chosen by the cosmetic LCG (FUN_0044fcb0, word 0x470c4c).
+    // The table contents are proven, the per-event choice is not reproducible: not wired.
+    static_table_variant,
+    // Literal table entry whose index-to-weapon mapping is inferred. Not wired.
     static_table_inferred,
-    // Key read from a runtime-filled table; only logged values are known.
-    runtime_table,
     // Call site or table found but the event identity is not established.
     unresolved,
 };
 
 struct CombatCueRow {
     CombatCue cue;
-    std::uint16_t sound_id;  // 0 when the cue has no fixed key (front_fire).
+    std::uint16_t sound_id;  // 0 when the cue has no fixed key (front_fire, front_impact).
     CombatCueStatus status;
     std::string_view evidence;
 };
@@ -77,24 +82,55 @@ struct FrontFireRow {
     std::string_view evidence;
 };
 
+// Per-weapon impact table. `sound_id` is the key of variant 0; `variant_count` is the
+// number of variants the original selects from (1 means the key is deterministic).
+struct FrontImpactRow {
+    std::int32_t weapon_id;
+    std::uint16_t sound_id;
+    std::uint8_t variant_count;
+    CombatCueStatus status;
+    std::string_view evidence;
+};
+
 // Whether a status may be played by the native drive loop.
 [[nodiscard]] constexpr bool combat_cue_status_is_wired(CombatCueStatus status) noexcept {
     return status == CombatCueStatus::static_call_site ||
            status == CombatCueStatus::static_loop_record ||
            status == CombatCueStatus::static_definition ||
-           status == CombatCueStatus::static_table_observed;
+           status == CombatCueStatus::static_table_observed ||
+           status == CombatCueStatus::static_table_proven;
 }
 
 [[nodiscard]] std::span<const CombatCueRow> combat_cue_rows() noexcept;
 [[nodiscard]] const CombatCueRow* find_combat_cue(CombatCue cue) noexcept;
 
-// Front weapon fire table, indexed by front weapon id (0..8). Entries 5 and 6
-// have no store in FUN_00411390 and are absent.
+// Front weapon fire table, indexed by front weapon id. Entries 5 and 6 have no store
+// in FUN_00411390 and are absent; id 9 (fragments) is absent (its table entry is -1).
 [[nodiscard]] std::span<const FrontFireRow> front_fire_rows() noexcept;
 [[nodiscard]] const FrontFireRow* find_front_fire(std::int32_t weapon_id) noexcept;
 
+// Vehicle-hit impact table (FUN_00410860 rows at manager+0x60e0, read by FUN_00412650).
+// Rows 0..9 are the weapon ids; row 0 has four variants.
+[[nodiscard]] std::span<const FrontImpactRow> front_impact_rows() noexcept;
+[[nodiscard]] const FrontImpactRow* find_front_impact(std::int32_t weapon_id) noexcept;
+
+// Ground and wall impact table (FUN_00410860 rows at manager+0x61a8, read by
+// FUN_004128f0). Same layout; row 0 has seven variants. Not emitted by the native
+// consumers: the front world reports no ground-expiry or edge-reflection events.
+[[nodiscard]] std::span<const FrontImpactRow> terrain_impact_rows() noexcept;
+[[nodiscard]] const FrontImpactRow* find_terrain_impact(std::int32_t weapon_id) noexcept;
+
+// Variant index the original selects for a table row with `variant_count` entries,
+// given the 15-bit LCG output (FUN_0044fcb0). Exact emulation of the x86 multiply and
+// shift sequence. The word is zero-initialised and shared with other effects whose
+// draws are not fully traced, so the caller cannot reproduce a given event's index;
+// this is provided for the table tests.
+[[nodiscard]] std::uint32_t front_impact_variant_index(std::uint32_t lcg15,
+                                                       std::uint32_t variant_count) noexcept;
+
 // Resource key to play for a cue, or nullopt when the cue is not wired.
-// For front_fire, pass the weapon id; other cues ignore it.
+// For front_fire and front_impact, pass the weapon id; other cues ignore it.
+// Front impacts with more than one variant (weapon 0) are not wired.
 [[nodiscard]] std::optional<SoundId> wired_sound_for(CombatCue cue,
                                                      std::int32_t weapon_id = -1) noexcept;
 

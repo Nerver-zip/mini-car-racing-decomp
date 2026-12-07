@@ -7,6 +7,9 @@
 
 #include "mcr/simulation/combat_scenario.hpp"
 
+#include "combat_test_model.hpp"
+
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -46,7 +49,9 @@ constexpr float kMuzzleHalfExtent = 0.09F;  // captured QA fixture value
 
 // Fixture vehicle: production defaults with a fixture pose on the ground.
 CombatParticipantSpec car(std::uint8_t id, double x, double y, double yaw, std::int32_t health) {
-    auto spec = production_participant(id, kModel);
+    std::array<std::byte, 64U> encoded{};
+    const auto model = combat_test::make_combat_test_model(encoded);
+    auto spec = production_participant(id, kModel, model);
     spec.initial.pos_x = x;
     spec.initial.pos_y = y;
     spec.initial.pos_z = 0.0;
@@ -278,16 +283,19 @@ int main() {
     {
         // Two shooters crossing: A drives +x from x=-4 and B drives +y from y=-4,
         // both firing forward with the machinegun. The lanes cross near the
-        // origin. The offsets (A at y=+0.10, B at x=+0.10) were chosen by sweeping
-        // lateral offsets: only a narrow band (about +/-0.05 m) yields hits in both
-        // directions, and the pinned run below reproduces them exactly.
-        auto a = car(0, -4.0, 0.10, 0.0, 80);
+        // origin. The offsets (A at y=+0.16, B at x=+0.16) were chosen by sweeping
+        // lateral offsets (-0.20..+0.20 m, 0.01 m steps) against the model ellipse
+        // from combat_collision_ellipse(): hits in both directions for 0.13..0.20 m
+        // on both lanes. The earlier band (about +/-0.05 m, offsets 0.10) belonged to
+        // the fallback circle, which is wider laterally (0.135 * 1.3 against
+        // radius * 1.3 for the model).
+        auto a = car(0, -4.0, 0.16, 0.0, 80);
         a.front_weapon_ids = {0, -1, -1};
         a.equipment.front[0] = slot(40U);
         a.script = script(300U);
         drive(a.script, 0U, 300U, 1.0F);
         fire(a.script, 0U, 300U);
-        auto b = car(1, 0.10, -4.0, std::acos(-1.0) * 0.5, 80);
+        auto b = car(1, 0.16, -4.0, std::acos(-1.0) * 0.5, 80);
         b.front_weapon_ids = {0, -1, -1};
         b.equipment.front[0] = slot(40U);
         b.script = script(300U);
@@ -537,6 +545,65 @@ int main() {
         check(fragment_hits == 1U && blocked_fragment_hits == 1U && sc.car(1U).current_health == 80 &&
                   sc.equipment(1U).special_remaining == 0U,
               "cluster vs protected non-owner: the first fragment is blocked and spends the protection");
+    }
+
+    {
+        // Ellipse versus circle. The model ellipse is narrower than the fallback
+        // circle (lateral half width radius * 1.3 against 0.135 * 1.3). A target
+        // offset between the two is missed with the model ellipse and hit with the
+        // fallback circle. The on-axis control target is hit by both.
+        std::array<std::byte, 64U> encoded{};
+        const auto model = combat_test::make_combat_test_model(encoded);
+        const auto ellipse = combat_collision_ellipse(model);
+        check(ellipse.has_value(), "ellipse: the test model yields a collision ellipse");
+        if (ellipse) {
+            const double ellipse_lateral = 1.3 * static_cast<double>(ellipse->bounding_radius);
+            const double circle_lateral = 1.3 * 0.135;
+            check(ellipse_lateral < circle_lateral, "ellipse: the test model is narrower than the fallback circle");
+            const double between = 0.5 * (ellipse_lateral + circle_lateral);
+            const CombatCollisionEllipse circle{0.135F, 1.5F, ellipse->wheel_radius};
+            const auto target_hits = [&](double y_offset, const CombatCollisionEllipse& shape) {
+                auto shooter = car(0, 0.0, 0.0, 0.0, 80);
+                shooter.front_weapon_ids = {0, -1, -1};
+                shooter.equipment.front[0] = slot(20U);
+                shooter.script = script(240U);
+                fire(shooter.script, 0U, 240U);
+                shooter.collision_ellipse = shape;
+                auto target = car(1, 2.0, y_offset, 0.0, 80);
+                target.collision_ellipse = shape;
+                CombatScenarioConfig cfg;
+                cfg.participants = {shooter, target};
+                CombatScenario sc(course, cfg);
+                sc.run_until({}, 300U);
+                check(sc.params(1U).bounding_radius == shape.bounding_radius &&
+                          sc.params(1U).aspect_scale == shape.aspect_scale &&
+                          sc.params(1U).wheel_radius == shape.wheel_radius,
+                      "ellipse: participant parameters carry the supplied ellipse");
+                return sc.hits_received(1U).size();
+            };
+            check(target_hits(0.0, *ellipse) > 0U, "ellipse: on-axis target is hit with the model ellipse");
+            check(target_hits(between, *ellipse) == 0U,
+                  "ellipse: offset target is missed by the model ellipse");
+            check(target_hits(between, circle) > 0U,
+                  "ellipse: the same offset target is hit by the fallback circle");
+            // Production defaults: the spec built from the payload carries the same ellipse.
+            const auto production = production_participant(0U, kModel, model);
+            check(production.collision_ellipse.has_value() &&
+                      production.collision_ellipse->bounding_radius == ellipse->bounding_radius,
+                  "ellipse: production_participant(model) stores the model ellipse");
+            // Without an ellipse the scenario refuses to run (no silent fallback).
+            CombatParticipantSpec missing = production;
+            missing.collision_ellipse.reset();
+            CombatScenarioConfig bad;
+            bad.participants = {missing};
+            bool rejected = false;
+            try {
+                CombatScenario sc(course, bad);
+            } catch (const std::invalid_argument&) {
+                rejected = true;
+            }
+            check(rejected, "ellipse: a participant without an ellipse is rejected");
+        }
     }
 
     if (failures != 0) {

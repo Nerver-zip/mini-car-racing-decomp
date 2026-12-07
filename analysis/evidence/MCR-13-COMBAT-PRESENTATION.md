@@ -47,6 +47,24 @@ tags:
   base is body offset `+0x34`, so entry `W` is at `+0x34+4W`. Stores are at
   `0x4113cf..0x4113f7` (`0x41139a`, `0x41139e`, `0x4113a2` and `0x4113a6` also
   store 379 in the working slots before entries 0-4 are overwritten).
+  Stored entries are 0, 1, 2, 3, 4, 7 and 8; entries 5 and 6 are never stored, so
+  Swarmer and EMP-missile have no fire key here.
+- **The fire index is the slot word.** The index read at `0x4117a3` is the slot word
+  at `+0x910`, written from the weapon definition row index by `FUN_0040cea0` at
+  `0x4221ba` and `0x422c2b` (callers `0x42246a` and `0x422854` pass -1). The chain is
+  proven for IDs 0, 1, 2, 3, 4, 7 and 8. The slot writer is traced from these two
+  stores only; other writers of `+0x910` were not searched exhaustively.
+- **Impact keys are table-driven.** `FUN_00410860` fills two manager tables: vehicle
+  hit rows at `manager+0x60e0` (16 bytes per weapon id, 4 entries) and terrain rows at
+  `manager+0x61a8` (28 bytes per id, 7 entries). Entries are copied from stack words
+  written with `movl` immediates or register moves. Counts are `manager[0x6180+4*ID]`
+  (vehicle) and `manager[0x62c0+4*ID]` (terrain): 4 and 7 variants for ID 0, one entry
+  for IDs 1-9. The vehicle read is at `0x4126d4` in `FUN_00412650`; the terrain read is
+  at `0x412952`. Both index with `floor(LCG15 * count / 32768)` in the original's
+  x86 arithmetic, emulated exactly by `front_impact_variant_index`. The emulation
+  differs from the plain floor at edge values: LCG15 = 32767 with count 1 gives index
+  1, one past a single-entry row. The original draws one LCG value per impact even for
+  single-entry rows; the native does not, so the shared cosmetic stream differs.
 - **Rear and pickup sounds are definition rows.** `FUN_0040f060` writes 32-byte
   rows whose stack bases step by `0x20`. The placement key is at `+0x14`: it is read
   at `0x40f8e5` in `FUN_0040f630`, which enqueues through `0x40f8f0`. The contact key
@@ -67,16 +85,19 @@ tags:
 
 | Item | Fire / placement key | Impact or contact key | Status |
 | --- | --- | --- | --- |
-| ID 0 Standard machinegun | 383 (`FUN_00411390` table[0]) | runtime table | fire static table, index inferred, not wired |
-| ID 1 Homing missile | 379 (table[1]) | runtime table | fire static table, index inferred, not wired |
-| ID 2 Plasma | 395 (table[2]) | runtime table | fire static table, index inferred, not wired |
-| ID 3 Missile | 379 (table[3]) | runtime table | fire static table, index inferred, not wired |
-| ID 4 Laser | **398** (table[4]) | 399 observed twice (`0x4126d4`, runtime table) | fire **logged** at `0x4117ab` (ticks 558, 576): wired |
-| ID 5 Swarmer | none (no store to table[5]) | runtime table | unresolved |
-| ID 6 EMP-missile | none (no store to table[6]) | EMP contact (unresolved) | unresolved |
-| ID 7 Quantum torpedo | 401 (table[7]) | runtime table | fire static table, index inferred, not wired |
-| ID 8 Disruptor | 405 (table[8]) | runtime table | fire static table, index inferred, not wired |
-| ID 9 Cluster fragment | none (spawned by cluster expiry, not by the trigger) | 409 observed on accepted hits | wired (`rear_explode`) |
+Impact columns give the vehicle-hit key (`FUN_00410860` manager+0x60e0 rows) and the
+terrain key (manager+0x61a8 rows, not emitted by the native front world).
+
+| ID 0 Standard machinegun | 383 (`FUN_00411390` table[0]) | vehicle 384-387 (4 variants); terrain 388-394 (7 variants) | fire proven, wired; vehicle impact variant drawn from the cosmetic LCG, not wired |
+| ID 1 Homing missile | 379 (table[1]) | vehicle 381; terrain 382 | fire proven, wired; vehicle impact proven, wired |
+| ID 2 Plasma | 395 (table[2]) | vehicle 396; terrain 397 | fire proven, wired; vehicle impact proven, wired |
+| ID 3 Missile | 379 (table[3]) | vehicle 381; terrain 382 | fire proven, wired; vehicle impact proven, wired |
+| ID 4 Laser | **398** (table[4]) | vehicle **399** (logged twice, `0x4126d4`); terrain 400 | fire **logged** at `0x4117ab` (ticks 558, 576): wired; impact logged and proven, wired |
+| ID 5 Swarmer | none (no store to table[5]) | vehicle 381; terrain 382 | fire unresolved; vehicle impact proven, wired |
+| ID 6 EMP-missile | none (no store to table[6]) | vehicle 396; terrain 397 | fire unresolved; vehicle impact proven, wired |
+| ID 7 Quantum torpedo | 401 (table[7]) | vehicle 403; terrain 397 | fire proven, wired; vehicle impact proven, wired |
+| ID 8 Disruptor | 405 (table[8]) | vehicle 406; terrain 397 | fire proven, wired; vehicle impact proven, wired |
+| ID 9 Cluster fragment | none (spawned by cluster expiry, not by the trigger) | vehicle 409 (logged); terrain 409 | wired (`rear_explode`) |
 | Mine (definition 0) | 408 placement (`+0x14`) | 409 contact (`+0x18`, `0x40f0b3`) | static, logged; wired |
 | Oil (definition 1) | 410 (`0x40f0ec`) | 411 (`0x40f0f7`) | static, logged; wired |
 | Glue (definition 2) | 412 (`0x40f12c`) | 413 (`mov %ebp`, `0x40f137`) | static, logged; wired |
@@ -101,12 +122,19 @@ immediates were not located in this pass, so they are not re-verified here.
 
 ## Unresolved keys
 
+- Hazard D3 (type-2 hazard hit sound, FUN-DAMAGE note D3): not established in this
+  pass. The definition index of the type-2 hazard object was not traced, so no key is
+  wired.
+- Terrain impact keys (manager+0x61a8 rows, 388-400 and 409): proven from the table
+  builder and read site, but the native front world reports no ground or edge expiry
+  events, so no cue is emitted.
+- Vehicle impact ID 0 (384-387): the variant is drawn from the cosmetic LCG
+  (`0x470c4c`), whose draws are shared with other effects and not fully traced. Not
+  wired.
+- Fire IDs 0-3, 7, 8 (wired): the index chain is proven, but the slot writer is traced
+  only from `FUN_0040cea0`'s two call sites. Audible playback of these keys is not checked.
 - `0x40aef0` table `372..378` (`0x40b3db..0x40b427`, read at `0x40b42f` from word
   `+0xb58`): the index source and event are not established. Not wired.
-- Fire rows 0, 1, 2, 3, 7, 8: the index-to-weapon mapping is inferred from the single
-  logged Laser value (table[4] = 398). Not wired until one more request is logged.
-- Impact keys: `FUN_00412650` reads `esi+0x60e0+4*edx+16*slot` (inferred) at `0x4126d4`;
-  no static fill was found. Laser beam 399 and ID-9 hits 409 come from logs only.
 - `FUN_0040c9f0`: `push $0x16a` (`0x40cc9d`, key 362) and a shared call at `0x40cd58`
   reached with key 363 (finish, `0x40cd1a`) or 419 (`0x40cd4d`). Role of 362 and of the
   419 branch not established.
@@ -125,9 +153,15 @@ raw PCM handled by `decode_original_pcm_u8`.
 ## Portable table and wiring
 
 - Table: `include/mcr/audio/combat_cues.hpp`, `src/audio/combat_cues.cpp`. Keyed by
-  cue identity; each row has a key, status and address evidence. `wired_sound_for`
-  returns a key only for statuses `static_call_site`, `static_loop_record`,
-  `static_definition` or `static_table_observed`. `SoundId::laser_fire = 398` was added.
+  cue identity; each row has a key, status and address evidence. Front fire rows
+  (`kFrontFireRows`) and front impact rows (vehicle and terrain, `kFrontImpactRows`,
+  `kTerrainImpactRows`) carry the same status vocabulary. `wired_sound_for` returns a
+  key only for `static_call_site`, `static_loop_record`, `static_definition`,
+  `static_table_observed` or `static_table_proven`. `static_table_variant` (several
+  variants, cosmetic LCG) and `static_table_inferred` are not wired. Impact keys are
+  wired only for single-entry rows. `SoundId::laser_fire = 398` was added; the viewer
+  preload list also includes the new fire and impact keys 379, 381, 383, 395, 396,
+  399, 401, 403, 405, 406 (and 409 already present).
 - Event list and emitters: `include/mcr/simulation/combat_cues.hpp`,
   `src/simulation/combat_cues.cpp`. A bounded `CombatCueLog` (64 entries, overflow
   counted); emitters are read-only and a null log is the default-off consumer.
@@ -137,15 +171,29 @@ raw PCM handled by `decode_original_pcm_u8`.
   slot, destruction from the Fun death transition). Gameplay code and
   `FunFrontProjectileWorld` are unchanged.
 - Behaviour: rear, refill and hit cues keep their keys, order and positions.
-  New audible effects: Laser fire (398) and the Fun destruction cue (364).
+  New audible effects: Laser fire (398), front fire for IDs 0-3, 7 and 8 (wired keys
+  383, 379, 395, 379, 401, 405), vehicle impacts for IDs 1-9 except 0 (381, 396, 399,
+  381, 403, 406, 409), and the Fun destruction cue (364). Only accepted (not blocked)
+  vehicle hits emit an impact. Gameplay rules are unchanged. Hosted extra front worlds
+  (`FunParticipantFrontCombat`, `FunExtraFrontHost`) are shared with CombatScenario and
+  the drive loop; they emit no cues by default.
 
 ## Verification
 
 - `mcr_combat_cues_tests` (`combat-cues`): table coverage, fixed keys against the static
-  evidence, fire policy, log bounds, null consumer, rear, hit, refill and fire
-  ordering, and positions. Deterministic; no assets.
-- `dev` preset build and `ctest --preset dev`: 93 tests, all passed (one local-asset
-  test skipped because its asset is absent).
+  evidence, fire and impact policy, impact table values against the static evidence,
+  the variant-index emulation at edge values, log bounds, null consumer, rear, hit,
+  refill and fire ordering, and positions. Deterministic; no assets.
+- `mcr_fun_participant_combat_tests` (`fun-participant-combat`): trigger edges, wrapper
+  equivalence with a direct world over 120 ticks, empty host, hosted fire and hits
+  matching a direct run, and spec validation.
+- `dev` preset build (134 steps, no errors) and `ctest --preset dev`: 96 tests; 95 passed
+  and one local-asset test was skipped. `inventory-audit-check` failed once while
+  `FUNCTION_MAP.md` was being edited during the run and passed on rerun after the audit
+  was regenerated. `core` preset: 89 tests, all passed (`msd-local-asset` disabled,
+  `native-race-projection-local-capture` skipped). `check_docs.py` passes;
+  `mcr_preservation_audit.py --check` reports current artifacts.
+- The 33-session Fun smoke matrix was not re-run (no Wine or Xvfb runs in this pass).
 - Not verified: audible playback, timing, loudness and sample decoding of key 398
   against the original; that a shot and a refill in the same tick produce one fire cue
   (the decrement is netted by the refill); the index-to-weapon mapping beyond the one

@@ -298,16 +298,62 @@ void test_captured_purchased_anchor() {
     expect(p.max_health == 80, "captured maximum health", 0, 1, 1, 1);
 }
 
+// MCR-13 runtime rows: the original AsphaltDuell.exe, Capture the Flag on world
+// 41, purchased through the garage (FUN_UPGRADE_TRACE=1 car bytes at coordinator
+// tick 504). Each row holds the values observed at +0x848 (top speed), +0x868
+// (acceleration), +0x904 (max health) and +0xaa8 (nominal speed) for the stated
+// model and purchased levels. Evidence: MCR-13-UPGRADE-FORMULAS.md, "Runtime
+// parity". Asset-free: the values are recorded here, not read from the game.
+struct RuntimeRow {
+    std::size_t model;
+    int engine;
+    int tire;
+    int armor;
+    std::uint64_t top_bits;     // +0x848 double
+    std::uint32_t accel_bits;   // +0x868 float
+    std::int32_t max_health;    // +0x904
+    std::uint32_t nominal_bits; // +0xaa8 float
+};
+
+constexpr std::array<RuntimeRow, 6> kRuntimeRows{{
+    {0U, 1, 1, 1, 0x4017666658000000ULL, 0x41168d50U, 80, 0x401678b2U},
+    {0U, 2, 2, 2, 0x401b60c479f3b650ULL, 0x411d66f1U, 100, 0x401d8a15U},
+    {0U, 3, 3, 3, 0x40200420faed03ecULL, 0x4124905eU, 120, 0x402513b7U},
+    {0U, 5, 5, 5, 0x4025ecaa7b2d5dbbULL, 0x4133e145U, 160, 0x4035a30eU},
+    {0U, 2, 3, 5, 0x401b60c479f3b650ULL, 0x41419ac7U, 160, 0x401d8a15U},
+    {2U, 5, 2, 3, 0x400dd139d445cdddULL, 0x40abd921U, 140, 0x40720cb4U},
+}};
+
+void test_runtime_rows() {
+    for (const auto& row : kRuntimeRows) {
+        const auto p = OriginalVehicleParameters::from_model_index(
+            row.model, row.engine, row.tire, row.armor);
+        const auto model = row.model;
+        const auto engine = row.engine;
+        const auto tire = row.tire;
+        const auto armor = row.armor;
+        expect(std::bit_cast<std::uint64_t>(p.top_speed) == row.top_bits,
+               "runtime top speed", model, engine, tire, armor);
+        expect(std::bit_cast<std::uint32_t>(p.base_accel) == row.accel_bits,
+               "runtime acceleration", model, engine, tire, armor);
+        expect(p.max_health == row.max_health, "runtime maximum health", model,
+               engine, tire, armor);
+        expect(std::bit_cast<std::uint32_t>(p.nominal_speed) == row.nominal_bits,
+               "runtime nominal speed", model, engine, tire, armor);
+    }
+}
+
 } // namespace
 
 int main() {
     test_golden_single_category_rows();
     test_exhaustive_level_grid();
     test_captured_purchased_anchor();
+    test_runtime_rows();
     if (g_failures != 0) {
         std::cerr << "mcr_original_upgrade_formula_tests: " << g_failures << " failures\n";
         return 1;
     }
-    std::cout << "original_upgrade_formula_test passed (144 golden rows, 1728 grid combinations)\n";
+    std::cout << "original_upgrade_formula_test passed (144 golden rows, 1728 grid combinations, 6 runtime rows)\n";
     return 0;
 }

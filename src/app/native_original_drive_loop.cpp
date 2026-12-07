@@ -326,17 +326,23 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     }
     // Attached regardless of fun_equipment so flag placement always draws from the shared stream.
     if (options.fun_world) options.fun_world->use_shared_rng(fun_rng.state());
-    std::optional<simulation::FunFrontProjectileWorld> fun_projectiles;
+    // Front-weapon state of the local car (world, trigger edges), shared with CombatScenario.
+    std::optional<simulation::FunParticipantFrontCombat> fun_front;
     if (fun_session && options.fun_equipment) {
-        fun_projectiles.emplace(context.collision_world);
-        fun_projectiles->reset(options.fun_front_weapon_ids, kLocalParticipant);
+        fun_front.emplace(context.collision_world);
+        fun_front->reset(options.fun_front_weapon_ids, kLocalParticipant);
     }
+    // Extra participants hosted for future multiplayer or AI (MCR-13). Created only
+    // when the caller lists specs; their worlds target hosted cars, not the local car.
+    std::optional<simulation::FunExtraFrontHost> extra_front;
+    if (fun_front && !options.extra_front_participants.empty())
+        extra_front.emplace(context.collision_world, options.extra_front_participants);
     // QA/TEST-ONLY, NOT ORIGINAL: stationary extra participants. They are hit
     // by owner projectiles and go through the same attribution, destruction,
     // respawn, score and limit code as the owner.
     std::optional<simulation::FunQaStationaryParticipants> qa_participants;
     if (qa_stationary_count > 0U) {
-        if (!fun_projectiles) {
+        if (!fun_front) {
             throw std::invalid_argument(
                 "MCR_QA_FUN_CONTROLLED_PARTICIPANT requires Fun equipment");
         }
@@ -347,7 +353,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     }
     std::array<bool, 3U> fun_fire_held{};
     std::array<bool, 3U> fun_fire_pressed{};
-    std::array<bool, 3U> qa_previous_fire{};
     std::optional<simulation::FunRearMineWorld> fun_rear_mines;
     if (fun_session && options.fun_equipment) fun_rear_mines.emplace();
     bool fun_rear_held = false;
@@ -526,14 +531,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         keys.fill(false);
         fun_fire_held.fill(false);
         fun_fire_pressed.fill(false);
-        qa_previous_fire.fill(false);
         fun_rear_held = false;
         fun_rear_sampler.reset();
         fun_extra_held = false;
         fun_extra_sampler.reset();
         if (fun_rear_mines) fun_rear_mines->reset();
-        if (fun_projectiles)
-            fun_projectiles->reset(options.fun_front_weapon_ids, kLocalParticipant);
+        if (fun_front)
+            fun_front->reset(options.fun_front_weapon_ids, kLocalParticipant);
+        if (extra_front) {
+            extra_front.reset();
+            extra_front.emplace(context.collision_world, options.extra_front_participants);
+        }
         applied_input = {};
         if (callbacks.on_reset) callbacks.on_reset();
         if (session) session.emplace(*options.time_trial);
@@ -643,7 +651,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     options.fun_rear_scancode == static_cast<std::uint16_t>(event.key.scancode)) {
                     fun_rear_held = true;
                 }
-                if (fun_projectiles && !event.key.repeat) {
+                if (fun_front && !event.key.repeat) {
                     for (std::size_t i = 0; i < fun_fire_held.size(); ++i) {
                         if (options.fun_front_scancodes[i] != 0U &&
                             options.fun_front_scancodes[i] == static_cast<std::uint16_t>(event.key.scancode)) {
@@ -1077,31 +1085,29 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (callbacks.on_fun_rear_mines)
                         callbacks.on_fun_rear_mines(*fun_rear_mines, update, state);
                 }
-                if (fun_projectiles && fun_equipment) {
+                if (fun_front && fun_equipment) {
                     auto held = fun_fire_held;
                     auto pressed = fun_fire_pressed;
                     if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
                         const unsigned mask = qa_input_races != 0U && qa_race > qa_input_races
                             ? 0U : scripted_mask(qa_script, qa_script_tick - 1U);
-                        for (std::size_t i = 0; i < held.size(); ++i) {
+                        for (std::size_t i = 0; i < held.size(); ++i)
                             held[i] = (mask & (0x40U << i)) != 0U;
-                            pressed[i] = held[i] && !qa_previous_fire[i];
-                            qa_previous_fire[i] = held[i];
-                        }
+                        pressed = fun_front->trigger().advance(held);
                     }
                     if (fun_session->finished()) { held.fill(false); pressed.fill(false); }
                     // QA-only prepared self-hit after a purchased Laser shot.
                     if (std::getenv("MCR_QA_FUN_SHIELD_HIT") && fun_session->ticks() == 416U &&
-                        !fun_projectiles->shots().empty()) {
-                        const auto shot = fun_projectiles->shots().front().motion.position;
+                        !fun_front->world().shots().empty()) {
+                        const auto shot = fun_front->world().shots().front().motion.position;
                         state.pos_x = static_cast<double>(shot.x) + 0.03;
                         state.pos_y = static_cast<double>(shot.y) + 0.06;
                     }
                     if (std::getenv("MCR_QA_FUN_CLUSTER_HIT") && fun_session->ticks() == 630U &&
-                        !fun_projectiles->shots().empty() &&
-                        fun_projectiles->shots()[0].weapon_id == 9 &&
-                        fun_projectiles->shots()[0].owner_immunity == 0U) {
-                        const auto shot = fun_projectiles->shots()[0].motion.position;
+                        !fun_front->world().shots().empty() &&
+                        fun_front->world().shots()[0].weapon_id == 9 &&
+                        fun_front->world().shots()[0].owner_immunity == 0U) {
+                        const auto shot = fun_front->world().shots()[0].motion.position;
                         state.pos_x = static_cast<double>(shot.x) + 0.06;
                         state.pos_y = shot.y;
                     }
@@ -1115,21 +1121,21 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             }
                         }
                     }
-                    fun_projectiles->update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
+                    fun_front->world().update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
                                        held, pressed,
                                        qa_participants
                                            ? qa_participants->targets()
                                            : std::span<const simulation::FunFrontProjectileWorld::Target>{});
                     for (std::size_t i = 0; i < expired_clusters.size(); ++i)
-                        fun_projectiles->spawn_cluster(expired_clusters[i],
+                        fun_front->world().spawn_cluster(expired_clusters[i],
                                                        expired_cluster_deployers[i]);
                     if (qa_fun_telemetry && !expired_clusters.empty())
                         std::cout << "fun_qa_cluster tick=" << fun_session->ticks()
-                                  << " projectiles=" << fun_projectiles->shots().size() << std::endl;
+                                  << " projectiles=" << fun_front->world().shots().size() << std::endl;
                     if (qa_fun_telemetry && prior_front[0].remaining != fun_equipment->front[0].remaining)
                         std::cout << "fun_qa_fire tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->front[0].remaining
-                                  << " projectiles=" << fun_projectiles->shots().size() << std::endl;
+                                  << " projectiles=" << fun_front->world().shots().size() << std::endl;
                     if (callbacks.on_fun_combat_cues) {
                         // Read-only: one fire cue per unit of front ammunition removed this tick.
                         simulation::CombatCueLog fire_cues;
@@ -1138,24 +1144,33 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         if (!fire_cues.events().empty())
                             callbacks.on_fun_combat_cues(fire_cues.events());
                     }
-                    fun_combat->observe(fun_projectiles->hits());
+                    fun_combat->observe(fun_front->world().hits());
                     if (qa_fun_telemetry && qa_participants)
-                        for (const auto& hit : fun_projectiles->hits())
+                        for (const auto& hit : fun_front->world().hits())
                             if (hit.victim > 0U)
                                 std::cout << "fun_qa_participant_hit tick=" << fun_session->ticks()
                                           << " victim=" << static_cast<unsigned>(hit.victim)
                                           << " weapon=" << hit.weapon_id
                                           << " blocked=" << hit.blocked << std::endl;
-                    if (qa_fun_telemetry && !fun_projectiles->hits().empty())
-                        for (const auto& hit : fun_projectiles->hits())
+                    if (qa_fun_telemetry && !fun_front->world().hits().empty())
+                        for (const auto& hit : fun_front->world().hits())
                             if (hit.weapon_id == 9)
                                 std::cout << "fun_qa_cluster_hit tick=" << fun_session->ticks()
                                           << " health=" << state.current_health
                                           << " blocked=" << hit.blocked << std::endl;
                     if (callbacks.on_fun_projectile_hits)
-                        callbacks.on_fun_projectile_hits(fun_projectiles->hits());
+                        callbacks.on_fun_projectile_hits(fun_front->world().hits());
                     fun_fire_pressed.fill(false);
-                    if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_projectiles->shots());
+                    if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_front->world().shots());
+                    if (extra_front) {
+                        extra_front->step();
+                        if (callbacks.on_extra_front_hits) {
+                            for (std::size_t i = 0; i < extra_front->size(); ++i) {
+                                const auto hosted_hits = extra_front->hits(i);
+                                if (!hosted_hits.empty()) callbacks.on_extra_front_hits(i, hosted_hits);
+                            }
+                        }
+                    }
                 }
                 simulation::FunRefillWorld::Collected collected_pickups{};
                 if (fun_refill && fun_equipment) {

@@ -1,17 +1,18 @@
 #include "mcr/audio/combat_cues.hpp"
 
 #include <array>
+#include <cstdint>
 
 namespace mcr::audio {
 namespace {
 
 // Addresses are RVAs in the pinned AsphaltDuell.exe. "push $K" means the key K
 // is the first (last-pushed) argument of the enqueue call `0x443e10`.
-constexpr std::array<CombatCueRow, 23> kCueRows{{
-    {CombatCue::front_fire, 0, CombatCueStatus::static_table_inferred,
-     "FUN_00411390 stack table (body +0x34+4*W), read at 0x4117ab; per-row status below."},
-    {CombatCue::front_impact, 399, CombatCueStatus::runtime_table,
-     "FUN_00412650 call 0x4126d4 reads a runtime table (address esi+0x60e0+4*edx+16*slot, inferred); logged Laser beam hits 399 (x2). Table fill not located."},
+constexpr std::array<CombatCueRow, 24> kCueRows{{
+    {CombatCue::front_fire, 0, CombatCueStatus::static_table_proven,
+     "FUN_00411390 stack table (entry k at esp+0x34+4k), read at 0x4117a3 with index = arg5 = slot word; per-row status below."},
+    {CombatCue::front_impact, 0, CombatCueStatus::static_table_proven,
+     "FUN_00412650 call 0x4126d4 reads manager+0x60e0+16*ID+4*q; table built by FUN_00410860 (0x410ce0..0x4111fb). Per-row status below."},
     {CombatCue::rear_drop_mine, 408, CombatCueStatus::static_definition,
      "FUN_0040f060 definition init `mov $0x198` (0x40f073); placement logged 408 (MCR-13 rear notes)."},
     {CombatCue::rear_drop_oil, 410, CombatCueStatus::static_definition,
@@ -54,23 +55,87 @@ constexpr std::array<CombatCueRow, 23> kCueRows{{
      "FUN_0040f060 `movl $0x1a3` (0x40f3c7); also FUN_0040c9f0 pickup branch (0x40cd4d). Logged 419 at the Ammo Up contact."},
     {CombatCue::armor_pickup, 420, CombatCueStatus::static_definition,
      "FUN_0040f060 `movl $0x1a4` (0x40f383); armor repair pickup."},
+    {CombatCue::terrain_impact, 0, CombatCueStatus::static_table_proven,
+     "FUN_004128f0 call 0x412960 reads manager+0x61a8+4*(7*ID+q); table rows from FUN_00410860 (0x410f1d..0x411092). No native emitter."},
 }};
 
+// FUN_00411390 table, entry k at esp+0x34+4k (k = weapon id). Immediate stores:
+// 0x41139a/0x41139e/0x4113a2/0x4113a6 write 379 to slots -1, 1, 3, 4 (slot 4 is
+// overwritten), 0x4113cf k=0 (0x17f), 0x4113d7 k=2 (0x18b), 0x4113df k=4 (0x18e),
+// 0x4113e7 k=7 (0x191), 0x4113ef k=8 (0x195), 0x4113f7 k=9 (-1). Entries 5 and 6 are
+// never stored. The index is the slot word at +0x910, written from the weapon
+// definition row index by FUN_0040cea0 at 0x4221ba and 0x422c2b (the callers at 0x42246a
+// and 0x422854 pass -1).
+// Logged: Laser fire 398 (k=4) at 0x4117ab, ticks 558 and 576.
 constexpr std::array<FrontFireRow, 7> kFrontFireRows{{
-    {0, 383, CombatCueStatus::static_table_inferred,
-     "FUN_00411390 table[0] (body +0x34) = 383."},
-    {1, 379, CombatCueStatus::static_table_inferred,
-     "FUN_00411390 table[1] (body +0x38) = 379."},
-    {2, 395, CombatCueStatus::static_table_inferred,
-     "FUN_00411390 table[2] (body +0x3c) = 395."},
-    {3, 379, CombatCueStatus::static_table_inferred,
-     "FUN_00411390 table[3] (body +0x40) = 379."},
+    {0, 383, CombatCueStatus::static_table_proven,
+     "FUN_00411390 table[0] = 383 (`movl $0x17f`, 0x4113cf)."},
+    {1, 379, CombatCueStatus::static_table_proven,
+     "FUN_00411390 table[1] = 379 (`mov %eax`, 0x41139e, eax = 0x17b)."},
+    {2, 395, CombatCueStatus::static_table_proven,
+     "FUN_00411390 table[2] = 395 (`movl $0x18b`, 0x4113d7)."},
+    {3, 379, CombatCueStatus::static_table_proven,
+     "FUN_00411390 table[3] = 379 (`mov %eax`, 0x4113a2)."},
     {4, 398, CombatCueStatus::static_table_observed,
-     "FUN_00411390 table[4] (body +0x44) = 398; Laser fire logged 398 at 0x4117ab (ticks 558, 576)."},
-    {7, 401, CombatCueStatus::static_table_inferred,
-     "FUN_00411390 table[7] (body +0x50) = 401."},
-    {8, 405, CombatCueStatus::static_table_inferred,
-     "FUN_00411390 table[8] (body +0x54) = 405."},
+     "FUN_00411390 table[4] = 398 (`movl $0x18e`, 0x4113df); Laser fire logged 398 at 0x4117ab (ticks 558, 576)."},
+    {7, 401, CombatCueStatus::static_table_proven,
+     "FUN_00411390 table[7] = 401 (`movl $0x191`, 0x4113e7)."},
+    {8, 405, CombatCueStatus::static_table_proven,
+     "FUN_00411390 table[8] = 405 (`movl $0x195`, 0x4113ef)."},
+}};
+
+// FUN_00410860 rows at manager+0x60e0 (16 bytes per weapon id, 4 entries), copied from
+// stack words 0x2f8+16*ID (movl stores at 0x410ed8..0x410fe1 and 0x410cfe..0x410d9f).
+// Read at 0x4126d4 with index q = floor(LCG15 * count / 32768), count = manager[0x6180+4*ID]:
+// the count is 4 for id 0 and 1 for ids 1..9 (stack words 0x258..0x27c), so ids 1..9
+// have a single key. Vehicle hits (accepted, FUN_004117c0 -> FUN_00412650).
+constexpr std::array<FrontImpactRow, 10> kFrontImpactRows{{
+    {0, 384, 4, CombatCueStatus::static_table_variant,
+     "Row 0 = 384..387 (stack 0x2f8..0x304); four variants chosen by the cosmetic LCG (0x470c4c)."},
+    {1, 381, 1, CombatCueStatus::static_table_proven,
+     "Row 1 = 381 (stack 0x308, `mov %eax` with eax = 0x17d); count 1."},
+    {2, 396, 1, CombatCueStatus::static_table_proven,
+     "Row 2 = 396 (stack 0x318, `mov %ecx` with ecx = 0x18c); count 1."},
+    {3, 381, 1, CombatCueStatus::static_table_proven,
+     "Row 3 = 381 (stack 0x328); count 1."},
+    {4, 399, 1, CombatCueStatus::static_table_observed,
+     "Row 4 = 399 (`movl $0x18f`, 0x410f04..0x410f0f stack 0x338); Laser beam hits logged 399 at 0x4126d4 (x2)."},
+    {5, 381, 1, CombatCueStatus::static_table_proven,
+     "Row 5 = 381 (stack 0x348); count 1."},
+    {6, 396, 1, CombatCueStatus::static_table_proven,
+     "Row 6 = 396 (stack 0x358); count 1."},
+    {7, 403, 1, CombatCueStatus::static_table_proven,
+     "Row 7 = 403 (`movl $0x193`, stack 0x368); count 1."},
+    {8, 406, 1, CombatCueStatus::static_table_proven,
+     "Row 8 = 406 (`movl $0x196`, stack 0x378); count 1."},
+    {9, 409, 1, CombatCueStatus::static_table_observed,
+     "Row 9 = 409 (`movl $0x199`, stack 0x388); ID-9 hits logged 409; emitted as rear_explode."},
+}};
+
+// FUN_00410860 rows at manager+0x61a8 (28 bytes = 7 entries per weapon id), copied from
+// stack words 0x398+28*ID. Read at 0x412952 with index 7*ID + q, q = floor(LCG15 * count / 32768),
+// count = manager[0x62c0+4*ID]: 7 for id 0 and 1 for ids 1..9 (stack words 0x2a8..0x2cc).
+constexpr std::array<FrontImpactRow, 10> kTerrainImpactRows{{
+    {0, 388, 7, CombatCueStatus::static_table_variant,
+     "Row 0 = 388..394 (stack 0x398..0x3b0); seven variants chosen by the cosmetic LCG (0x470c4c)."},
+    {1, 382, 1, CombatCueStatus::static_table_proven,
+     "Row 1 = 382 (`movl`/`mov` at stack 0x3b4 = 0x17e); count 1."},
+    {2, 397, 1, CombatCueStatus::static_table_proven,
+     "Row 2 = 397 (`movl $0x18d`, stack 0x3d0); count 1."},
+    {3, 382, 1, CombatCueStatus::static_table_proven,
+     "Row 3 = 382 (`movl $0x17e`, stack 0x3ec); count 1."},
+    {4, 400, 1, CombatCueStatus::static_table_proven,
+     "Row 4 = 400 (`movl $0x190`, stack 0x408); count 1."},
+    {5, 382, 1, CombatCueStatus::static_table_proven,
+     "Row 5 = 382 (`movl $0x17e`, stack 0x424); count 1."},
+    {6, 397, 1, CombatCueStatus::static_table_proven,
+     "Row 6 = 397 (`movl $0x18d`, stack 0x440); count 1."},
+    {7, 397, 1, CombatCueStatus::static_table_proven,
+     "Row 7 = 397 (`movl $0x18d`, stack 0x45c); count 1."},
+    {8, 397, 1, CombatCueStatus::static_table_proven,
+     "Row 8 = 397 (`movl $0x18d`, stack 0x478); count 1."},
+    {9, 409, 1, CombatCueStatus::static_table_proven,
+     "Row 9 = 409 (`movl $0x199`, stack 0x494); count 1."},
 }};
 
 } // namespace
@@ -95,10 +160,51 @@ const FrontFireRow* find_front_fire(std::int32_t weapon_id) noexcept {
     return nullptr;
 }
 
+std::span<const FrontImpactRow> front_impact_rows() noexcept {
+    return kFrontImpactRows;
+}
+
+const FrontImpactRow* find_front_impact(std::int32_t weapon_id) noexcept {
+    for (const auto& row : kFrontImpactRows)
+        if (row.weapon_id == weapon_id) return &row;
+    return nullptr;
+}
+
+std::span<const FrontImpactRow> terrain_impact_rows() noexcept {
+    return kTerrainImpactRows;
+}
+
+const FrontImpactRow* find_terrain_impact(std::int32_t weapon_id) noexcept {
+    for (const auto& row : kTerrainImpactRows)
+        if (row.weapon_id == weapon_id) return &row;
+    return nullptr;
+}
+
+std::uint32_t front_impact_variant_index(std::uint32_t lcg15, std::uint32_t variant_count) noexcept {
+    // FUN_0044fcb0 output is 15 bits. Original: ecx = rand * count (32-bit), then
+    // edx:eax = 0x80010003 * ecx (signed), edx = ecx + high(product), edx >>= 14 (sar),
+    // and one is added when the result is negative (sign-fix after sar).
+    const auto x = static_cast<std::int64_t>(lcg15) * static_cast<std::int64_t>(variant_count);
+    const auto multiplier = static_cast<std::int64_t>(static_cast<std::int32_t>(0x80010003U));
+    const auto high = (multiplier * x) >> 32;
+    const auto t = x + high;
+    auto s = t >> 14;
+    if (s < 0) s += 1;
+    return static_cast<std::uint32_t>(s);
+}
+
 std::optional<SoundId> wired_sound_for(CombatCue cue, std::int32_t weapon_id) noexcept {
     if (cue == CombatCue::front_fire) {
         const auto* row = find_front_fire(weapon_id);
         if (!row || !combat_cue_status_is_wired(row->status)) return std::nullopt;
+        return static_cast<SoundId>(row->sound_id);
+    }
+    if (cue == CombatCue::front_impact) {
+        const auto* row = find_front_impact(weapon_id);
+        // Weapon 0 has several variants that the original picks with the shared cosmetic
+        // LCG (0x470c4c), whose draw sequence is not reproduced, so its key is not played.
+        if (!row || row->variant_count != 1U || !combat_cue_status_is_wired(row->status))
+            return std::nullopt;
         return static_cast<SoundId>(row->sound_id);
     }
     const auto* row = find_combat_cue(cue);

@@ -7,6 +7,8 @@
 // protection rule of FUN_0040ef00 (blocked strictly between 15 and 1000).
 
 #include "mcr/simulation/combat_scenario.hpp"
+#include "combat_test_model.hpp"
+#include <array>
 
 #include <cmath>
 #include <cstddef>
@@ -43,7 +45,9 @@ constexpr double kPi = 3.14159265358979323846;
 
 // Fixture car on flat ground. `vx` is the initial planar velocity along +x.
 CombatParticipantSpec car(std::uint8_t id, double x, double yaw, double vx, bool ram_booster) {
-    auto spec = production_participant(id, kModel);
+    std::array<std::byte, 64U> encoded{};
+    const auto model = combat_test::make_combat_test_model(encoded);
+    auto spec = production_participant(id, kModel, model);
     spec.initial.pos_x = x;
     spec.initial.pos_y = 0.0;
     spec.initial.pos_z = 0.0;

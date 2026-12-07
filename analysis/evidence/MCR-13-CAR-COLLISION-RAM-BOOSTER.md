@@ -274,7 +274,10 @@ at `0x422c51`, `add eax,0xbb8` at `0x422c8a`), so the flags are `[eax+0x194]`
    copy-back `0x41af84`, selector 1/5/6 copy-in `0x41af25`, rows 2 and up of the
    Fun input, and the count `[input+0]`) are not fully traced.
 3. x87 precision is approximated; results are not bit-exact.
-4. No runtime capture of a car-to-car contact, damage amount or spark.
+4. No runtime capture of a car-to-car contact, damage amount or spark. Session 3
+   (2026-12-07) did not drive one: a two-driver Deathmatch needs a synthetic second
+   driver profile, and no such profile fixture exists in the tree or the Wine prefix.
+   The shim's pose preparation writes car 0 only. Blocked, not attempted further.
 5. The spin changes yaw only. Whether the original updates `+0x750`/`+0x758`
    elsewhere is not checked here.
 6. A victim at zero radius from the centroid divides by zero in the spin term.

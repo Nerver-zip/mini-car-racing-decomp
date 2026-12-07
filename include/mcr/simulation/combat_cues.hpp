@@ -57,8 +57,11 @@ void emit_rear_cues(CombatCueLog* log, const FunRearMineWorld::Update& update,
                     std::optional<std::int32_t> created_definition,
                     std::array<float, 2U> car_position, std::uint64_t tick) noexcept;
 
-// Accepted ID-9 (cluster fragment) hits are explosions; other hits have no
-// statically resolved sound and are not emitted.
+// Accepted hits: ID 9 (cluster fragment) is an explosion (rear_explode, key 409);
+// IDs 1..8 are front impacts (front_impact, keyed per weapon in the audio table).
+// Blocked hits are silent (the original's impact routine is reached for accepted
+// hits only). Terrain impacts are not emitted: the front world reports no
+// ground-expiry or edge-reflection events.
 void emit_projectile_hit_cues(CombatCueLog* log,
                               std::span<const FunFrontProjectileWorld::Hit> hits,
                               std::uint64_t tick) noexcept;

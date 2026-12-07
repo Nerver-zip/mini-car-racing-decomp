@@ -683,6 +683,33 @@ event 419. This verifies native firing-to-pickup integration, not original
 runtime parity or naturally driven collection. The repair fixture checks sound
 event 420. These validate event requests, not acoustic equivalence.
 
+## Purchased-upgrade runtime runs (MCR-13)
+
+`FUN_UPGRADE_TRACE=1` (research-only, off by default) makes the shim write
+`qa-io/fun_upgrade_car.bin`: car bytes `0x700..0xb0f` (0x410 bytes) at the
+post-update coordinator tick 504. It covers the solver output (`+0x730`), top,
+drag, roll and acceleration (`+0x848..+0x868`), the divisor `+0x8b8`, health
+(`+0x904/+0x908`), nominal speed (`+0xaa8`) and the fourth-argument slot
+(`+0xac0`). The existing `fun_launch_car.bin` ends at `+0xa7f` and does not reach
+these fields. The shim changes no game state.
+
+`analysis/qa_harness/fun_upgrade_runtime.py --name RUN --model M --motor A --tires B --armor C`
+drives the original Fun Capture the Flag route on world 41. It sets the Fun options
+money to high (needed: the default garage has 200 credits and purchases fail with
+"Not enough money!"), selects the car with `>` in the vehicle selector, buys levels
+in the championship garage, and runs a batch to tick 520. Garage clicks are spaced
+by `--gap` seconds (default 3). Four seconds were needed for a 3/3/3 purchase (a
+3-second gap stalled the menus in one run). It backs up and restores the isolated
+prefix profile, and writes a compact `manifest.json` (requested levels, click
+schedule, decoded snapshot, hashes) under the ignored `analysis/raw/qa-harness/RUN`.
+`analysis/qa_harness/upgrade_runtime_compare.py RUN ...` compares the snapshot
+with `from_model_index` through `analysis/qa_harness/upgrade_native_dump.cpp`
+(build against `build/dev` as its header documents). Evidence:
+[MCR-13 upgrade formulas, Runtime parity](../analysis/evidence/MCR-13-UPGRADE-FORMULAS.md#runtime-parity-purchased-levels-2026-12-07).
+
+These are purchased-state runs: the purchases and driving are the original game's,
+but the route, the level clicks and the snapshot are QA instrumentation.
+
 ## Wall-aware route driver for natural CTF (MCR-12)
 
 `analysis/qa_harness/fun_ctf_route_driver.py` drives a natural one-player CTF

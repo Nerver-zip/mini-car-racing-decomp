@@ -12,6 +12,8 @@
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 
+#include "combat_test_model.hpp"
+
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -60,7 +62,9 @@ constexpr std::size_t kModel = 2U;
 constexpr float kMuzzleHalfExtent = 0.09F;
 
 CombatParticipantSpec car(std::uint8_t id, double x, double y, std::int32_t health) {
-    auto spec = production_participant(id, kModel);
+    std::array<std::byte, 64U> encoded{};
+    const auto model = combat_test::make_combat_test_model(encoded);
+    auto spec = production_participant(id, kModel, model);
     spec.initial.pos_x = x;
     spec.initial.pos_y = y;
     spec.initial.pos_z = 0.0;
@@ -128,7 +132,9 @@ void test_defaults_have_no_fixtures() {
     check(spec.collision_mass == 0.0F, "default participant has no collision mass");
     check(spec.collision_extents == std::array<float, 4U>{}, "default participant has no collision extents");
 
-    const auto production = production_participant(0U, kModel);
+    std::array<std::byte, 64U> encoded{};
+    const auto model = combat_test::make_combat_test_model(encoded);
+    const auto production = production_participant(0U, kModel, model);
     check(!production.ram_booster && !production.initial.fun_ram_booster_source,
           "production participant has no Ram-Booster flag");
     check(!OriginalVehicleState{}.fun_ram_booster_source, "default vehicle state has no Ram-Booster flag");

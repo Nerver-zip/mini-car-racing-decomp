@@ -124,7 +124,18 @@ void write_list(std::ostream& out, std::initializer_list<T> values, bool as_doub
 
 } // namespace
 
-CombatParticipantSpec production_participant(std::uint8_t id, std::size_t model_index) {
+std::optional<CombatCollisionEllipse> combat_collision_ellipse(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept {
+    OriginalVehicleParameters params;  // only the three ellipse fields are read
+    if (!apply_original_model_collision_ellipse(params, model)) return std::nullopt;
+    return CombatCollisionEllipse{params.bounding_radius, params.aspect_scale, params.wheel_radius};
+}
+
+CombatParticipantSpec production_participant(std::uint8_t id, std::size_t model_index,
+                                             const formats::AsphaltDuellMeshPayloadView& model) {
+    const auto ellipse = combat_collision_ellipse(model);
+    if (!ellipse)
+        throw std::invalid_argument("combat scenario: model has no recoverable collision ellipse");
     CombatParticipantSpec spec;
     spec.id = id;
     spec.model_index = model_index;
@@ -133,6 +144,7 @@ CombatParticipantSpec production_participant(std::uint8_t id, std::size_t model_
     spec.initial.max_health = params.max_health;
     spec.initial.current_health = params.max_health;
     spec.initial.fun_self_index = static_cast<std::int32_t>(id);  // original +0xaa4
+    spec.collision_ellipse = *ellipse;
     return spec;
 }
 
@@ -146,12 +158,18 @@ CombatScenario::Participant::Participant(const CombatParticipantSpec& source,
       car(source.initial),
       equipment(source.equipment),
       lifecycle(source.initial, course),
-      world(course),
+      front(course),
       rear_sampler() {
+    // build_participants has checked the ellipse. Replace the fallback circle
+    // (0.135 radius, 1.5 stretch) with the participant's model ellipse.
+    const auto& ellipse = *source.collision_ellipse;
+    params.bounding_radius = ellipse.bounding_radius;
+    params.aspect_scale = ellipse.aspect_scale;
+    params.wheel_radius = ellipse.wheel_radius;
     // The caller's Ram-Booster input becomes the vehicle's source flag. Only
     // collision_body() reads it; the physics steps do not.
     if (source.ram_booster) car.fun_ram_booster_source = true;
-    world.reset(source.front_weapon_ids, source.id);
+    front.reset(source.front_weapon_ids, source.id);
 }
 
 std::vector<CombatScenario::Participant> CombatScenario::build_participants(
@@ -182,6 +200,13 @@ std::vector<CombatScenario::Participant> CombatScenario::build_participants(
         }
         if (spec.rear_weapon_id < -1 || spec.rear_weapon_id > kMaxRearWeaponId)
             throw std::invalid_argument("combat scenario: rear weapon id out of range");
+        if (!spec.collision_ellipse)
+            throw std::invalid_argument("combat scenario: collision ellipse is required (see combat_collision_ellipse)");
+        const auto& ellipse = *spec.collision_ellipse;
+        if (!(ellipse.bounding_radius > 0.0F) || !(ellipse.aspect_scale > 0.0F) ||
+            !(ellipse.wheel_radius > 0.0F) || !std::isfinite(ellipse.bounding_radius) ||
+            !std::isfinite(ellipse.aspect_scale) || !std::isfinite(ellipse.wheel_radius))
+            throw std::invalid_argument("combat scenario: collision ellipse values must be finite and positive");
         if (any_front && !(spec.muzzle_half_extent > 0.0F))
             throw std::invalid_argument("combat scenario: muzzle_half_extent must be set for shooters");
         if (vehicle_collisions) {
@@ -219,7 +244,7 @@ const OriginalVehicleState& CombatScenario::car(std::uint8_t id) const { return 
 const OriginalVehicleParameters& CombatScenario::params(std::uint8_t id) const { return at(id).params; }
 const FunRefillState& CombatScenario::equipment(std::uint8_t id) const { return at(id).equipment; }
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {
-    return at(id).world.shots();
+    return at(id).front.world().shots();
 }
 std::vector<FunRearMineWorld::Mine> CombatScenario::rear_objects(std::uint8_t id) const {
     (void)at(id);
@@ -350,15 +375,11 @@ const CombatTickRecord& CombatScenario::step() {
         record.events.push_back(event);
     }
 
-    // 4. Front shots. Each participant's world is owned by its index; its targets
+    // 4. Front shots. Each participant's front state is owned by its index; its targets
     //    are every other active participant, in ascending id order.
     for (auto& p : participants_) {
         const auto& input = input_at(p.spec.script, tick_);
         const std::array<bool, 3U> held = input.fire_held;
-        std::array<bool, 3U> pressed{};
-        for (std::size_t i = 0; i < pressed.size(); ++i)
-            pressed[i] = held[i] && !p.previous_fire_held[i];
-        p.previous_fire_held = held;
 
         std::vector<FunFrontProjectileWorld::Target> targets;
         targets.reserve(participants_.size());
@@ -370,13 +391,13 @@ const CombatTickRecord& CombatScenario::step() {
         std::array<std::uint32_t, 3U> ammo_before{};
         for (std::size_t i = 0; i < ammo_before.size(); ++i)
             ammo_before[i] = p.equipment.front[i].remaining;
-        const std::size_t live_before = p.world.shots().size();
+        const std::size_t live_before = p.front.world().shots().size();
 
-        p.world.update(p.car, p.params, p.spec.muzzle_half_extent, p.equipment, held, pressed,
-                       targets);
-        const std::size_t live_after = p.world.shots().size();
+        p.front.update_scripted(p.car, p.params, p.spec.muzzle_half_extent, p.equipment, held,
+                                targets);
+        const std::size_t live_after = p.front.world().shots().size();
 
-        const auto hits = p.world.hits();
+        const auto hits = p.front.world().hits();
         combat_.observe(hits);
         std::size_t vehicle_hit_removals = 0U;
         for (const auto& hit : hits) {
@@ -432,7 +453,7 @@ const CombatTickRecord& CombatScenario::step() {
         }
 
         // Cluster fragments spawn after this world's update, as in the drive loop.
-        for (const auto& position : p.pending_clusters) p.world.spawn_cluster(position, p.spec.id);
+        for (const auto& position : p.pending_clusters) p.front.world().spawn_cluster(position, p.spec.id);
         p.pending_clusters.clear();
     }
 
@@ -458,7 +479,7 @@ const CombatTickRecord& CombatScenario::step() {
     session_.tick();
     for (const auto& p : participants_) {
         record.participants.push_back(sample_participant(p.spec.id, p.car, p.equipment));
-        const auto shots = p.world.shots();
+        const auto shots = p.front.world().shots();
         for (std::size_t i = 0; i < shots.size(); ++i)
             record.projectiles.push_back(sample_projectile(i, shots[i]));
     }

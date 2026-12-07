@@ -2230,7 +2230,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 24U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U, 398U};
+    // MCR-13 fire keys (379, 383, 395, 401, 405), vehicle-impact keys (381, 396, 399, 403, 406).
+    constexpr std::array<std::size_t, 34U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U, 398U,
+                                                     379U, 383U, 395U, 401U, 405U, 381U, 396U, 399U, 403U, 406U};
     std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");

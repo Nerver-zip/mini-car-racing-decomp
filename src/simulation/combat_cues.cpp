@@ -52,9 +52,16 @@ void emit_projectile_hit_cues(CombatCueLog* log,
                               std::span<const FunFrontProjectileWorld::Hit> hits,
                               std::uint64_t tick) noexcept {
     if (!log) return;
-    for (const auto& hit : hits)
-        if (hit.weapon_id == 9 && !hit.blocked)
+    for (const auto& hit : hits) {
+        // The vehicle-hit impact (FUN_00412650) is reached for accepted hits only.
+        if (hit.blocked) continue;
+        if (hit.weapon_id == 9) {
             append(log, audio::CombatCue::rear_explode, hit.weapon_id, tick, true, hit.position);
+        } else if (hit.weapon_id >= 0 && hit.weapon_id <= 8) {
+            // Weapon 0 is emitted too; its impact key is not wired (several variants).
+            append(log, audio::CombatCue::front_impact, hit.weapon_id, tick, true, hit.position);
+        }
+    }
 }
 
 void emit_refill_cues(CombatCueLog* log, std::size_t armor_collected,

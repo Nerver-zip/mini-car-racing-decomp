@@ -29,6 +29,7 @@
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_participant_combat.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
@@ -61,6 +62,23 @@ struct CombatScriptInput {
     bool rear_held{};
 };
 
+// The model-derived collision ellipse of one participant, as the race viewer
+// sets it with apply_original_model_collision_ellipse: `bounding_radius` is the
+// car record's +0x7e0, `aspect_scale` (+0x7e4) the longitudinal stretch and
+// `wheel_radius` (+0x7e8) the wheel-spin radius. It drives both the owner-contact
+// predicate (FUN_0040a680) and the barrier ellipse. The fixed 0.135/1.5 defaults
+// of OriginalVehicleParameters are not used by the scenario.
+struct CombatCollisionEllipse {
+    float bounding_radius{};
+    float aspect_scale{};
+    float wheel_radius{};
+};
+
+// Ellipse of `model` through the same routine the race viewer uses. Empty when
+// the model has no recoverable ellipse (the routine rejects it).
+[[nodiscard]] std::optional<CombatCollisionEllipse> combat_collision_ellipse(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept;
+
 // Initial condition of one participant. Pose, velocity, health and contact
 // state live in `initial`; protection charges and ammunition in `equipment`
 // (the caller sets remaining values, e.g. via refill_fun_equipment).
@@ -72,6 +90,9 @@ struct CombatParticipantSpec {
     int armor_upgrade_level{0};
     OriginalVehicleState initial{};
     FunRefillState equipment{};
+    // Required. Set by production_participant(id, model_index, model) or by the
+    // caller from combat_collision_ellipse(). Construction throws when absent.
+    std::optional<CombatCollisionEllipse> collision_ellipse{};
     // Weapon table IDs for the three front slots (-1 disables a slot) and the
     // rear equipment ID (-1 disables rear use). Unknown IDs are rejected.
     std::array<std::int32_t, 3U> front_weapon_ids{-1, -1, -1};
@@ -113,10 +134,12 @@ struct CombatScenarioConfig {
 
 // Production defaults for one participant: the original-physics parameters for
 // `model_index` at the default upgrade levels, full health from those
-// parameters, and no weapons. Scripts, placement, equipment and the muzzle
-// extent are supplied by the caller.
-[[nodiscard]] CombatParticipantSpec production_participant(std::uint8_t id,
-                                                           std::size_t model_index);
+// parameters, the collision ellipse of `model` (the payload of that model index),
+// and no weapons. Scripts, placement, equipment and the muzzle extent are
+// supplied by the caller. Throws std::invalid_argument when the model has no
+// recoverable ellipse.
+[[nodiscard]] CombatParticipantSpec production_participant(
+    std::uint8_t id, std::size_t model_index, const formats::AsphaltDuellMeshPayloadView& model);
 
 enum class CombatEventKind : std::uint8_t {
     respawned,       // participant re-entered play (attribution cleared)
@@ -269,9 +292,8 @@ private:
         OriginalVehicleState car;
         FunRefillState equipment;
         FunVehicleLifecycle lifecycle;
-        FunFrontProjectileWorld world;
+        FunParticipantFrontCombat front;
         FunRearActionSampler rear_sampler;
-        std::array<bool, 3U> previous_fire_held{};
         std::vector<std::array<float, 3U>> pending_clusters;
         std::vector<CombatHitSample> hits_dealt;
         std::vector<CombatHitSample> hits_received;

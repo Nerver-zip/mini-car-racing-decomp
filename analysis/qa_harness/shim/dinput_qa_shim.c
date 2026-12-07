@@ -502,6 +502,7 @@ static uint32_t g_fun_penalty_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
 static uint32_t g_fun_duel_pose_trace = 0U;
 static uint32_t g_fun_finish_trace = 0U;
+static uint32_t g_fun_upgrade_trace = 0U;
 static uint32_t g_audio_trace = 0U;
 static uint32_t g_frontend_audio_trace = 0U;
 static int      g_step_frozen = 0;
@@ -886,6 +887,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_fatal_flag_contact = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_TRACE")) {
         g_fun_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_UPGRADE_TRACE")) {
+        g_fun_upgrade_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_EMP_TRACE")) {
         g_fun_emp_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_FINISH_TRACE")) {
@@ -2947,6 +2950,26 @@ static char __fastcall hook_loop_step(void* coord) {
                 WriteFile(f, cptr + OFF_COORD_CAR0 + 0x560U, 0x520U, &written, 0);
                 CloseHandle(f);
                 launch_car_written = 1;
+            }
+        }
+    }
+
+    /* Research-only upgrade-parity snapshot (FUN_UPGRADE_TRACE=1): car bytes
+     * 0x700..0xb0f at the same post-update tick. It covers the solver output
+     * (+0x730), top/drag/roll/accel (+0x848..+0x868), the divisor (+0x8b8),
+     * health (+0x904/+0x908), nominal speed (+0xaa8) and armor level (+0xac0).
+     * It changes no game state. */
+    if (g_fun_upgrade_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 504U) {
+        static int upgrade_car_written = 0;
+        if (!upgrade_car_written) {
+            HANDLE f = CreateFileA(QA_IO_DIR "\\fun_upgrade_car.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                WriteFile(f, cptr + OFF_COORD_CAR0 + 0x700U, 0x410U, &written, 0);
+                CloseHandle(f);
+                upgrade_car_written = 1;
             }
         }
     }

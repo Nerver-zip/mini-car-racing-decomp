@@ -2039,16 +2039,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00010860",
    "entry_va": "0x00410860",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
+    "include/mcr/audio/combat_cues.hpp",
+    "src/audio/combat_cues.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Initializes the front-projectile impact tables in the Fun manager: vehicle-hit rows at `manager+0x60e0` (16 bytes per weapon ID, 4 entries; counts at `manager[0x6180+4*ID]`) and terrain rows at `manager+0x61a8` (28 bytes, 7 entries; counts at `manager[0x62c0+4*ID]`), copied from stack words written with immediates.",
    "id": "fn_00410860",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00410860",
    "primary_category": "game_logic"
   },
@@ -2187,16 +2191,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00012650",
    "entry_va": "0x00412650",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
+    "include/mcr/audio/combat_cues.hpp",
+    "src/simulation/combat_cues.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Vehicle-hit impact for accepted projectile hits: reads the vehicle row of `FUN_00410860` at `0x4126d4` with the LCG-selected index and enqueues the impact key.",
    "id": "fn_00412650",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00412650",
    "primary_category": "game_logic"
   },

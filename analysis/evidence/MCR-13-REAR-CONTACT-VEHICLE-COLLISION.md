@@ -215,7 +215,10 @@ Existing owner-only tests are unchanged: `fun-mode-session` (the owner-only
 ## Limits and open unknowns
 
 1. **Runtime:** no capture of a non-deployer rear contact, a car-to-car contact,
-   a collision damage amount or a spark. All of these are static-derived.
+   a collision damage amount or a spark. All of these are static-derived. Session 3
+   (2026-12-07) did not run these: the non-owner contact needs a second driver
+   (same blocker as the car-collision note), and the Ram-Booster flag is still
+   unreachable in the observed Fun setup.
 2. **Eviction:** the full-pool search order and the meaning of kinds 1, 2 and 11
    for rear records are unverified. The native pool rejects creation instead.
 3. **Broadphase:** the bucket helper `0x4083f0` and the bucket range were not

@@ -9,6 +9,7 @@
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_participant_combat.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 
 #include <SDL3/SDL.h>
@@ -16,6 +17,7 @@
 #include <filesystem>
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace mcr::app {
 
@@ -73,6 +75,9 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
                        std::size_t, std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
+    // Hits of hosted extra participants (index into options.extra_front_participants). Never called by default.
+    std::function<void(std::size_t, std::span<const simulation::FunFrontProjectileWorld::Hit>)>
+        on_extra_front_hits;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
     std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
                        const simulation::OriginalVehicleState&)> on_fun_rear_mines;
@@ -114,6 +119,9 @@ struct NativeOriginalDriveLoopOptions {
     std::optional<simulation::FunModeSessionConfig> fun_session;
     std::optional<simulation::FunRefillState> fun_equipment;
     std::optional<simulation::FunFlagWorld> fun_world;
+    // Extra participants whose front worlds the loop hosts (MCR-13). Empty keeps the
+    // session unchanged; see simulation::FunExtraFrontHost for the limits.
+    std::vector<simulation::FunExtraFrontSpec> extra_front_participants{};
     // Owned by the caller for the whole process. The drive loop seeds it only
     // on the first Fun launch and then continues the stream. Null uses a
     // loop-local state, which suits a single standalone run.

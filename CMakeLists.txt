@@ -48,6 +48,7 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/fun_objective_candidates.cpp
   src/simulation/combat_scenario.cpp
   src/simulation/combat_cues.cpp
+  src/simulation/fun_participant_combat.cpp
   src/simulation/course_segment_crossing.cpp
   src/simulation/ghost_track.cpp
   src/simulation/original_vehicle_replay.cpp
@@ -420,6 +421,15 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_combat_cues_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME combat-cues COMMAND mcr_combat_cues_tests)
+
+    add_executable(mcr_fun_participant_combat_tests tests/fun_participant_combat_test.cpp)
+    target_link_libraries(mcr_fun_participant_combat_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_participant_combat_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_participant_combat_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-participant-combat COMMAND mcr_fun_participant_combat_tests)
 
     add_executable(mcr_original_object_contact_tests tests/original_object_contact_test.cpp)
     target_link_libraries(mcr_original_object_contact_tests PRIVATE mcr_vehicle_simulation)
@@ -949,6 +959,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME qa-harness-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness.py")
+      add_test(NAME fun-upgrade-runtime-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_upgrade_runtime.py")
       add_test(NAME inventory-audit-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/test_mcr_preservation_audit.py")

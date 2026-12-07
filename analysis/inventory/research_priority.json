@@ -1438,6 +1438,25 @@
   },
   {
    "binary_understanding": "analyzed",
+   "body_size": 625,
+   "entry_rva": "0x00012650",
+   "entry_va": "0x00412650",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00412650",
+   "implementation": "not_implemented",
+   "incoming_code_refs": 1,
+   "name": "FUN_00412650",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is analyzed but not implemented",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)"
+   ],
+   "score": 7
+  },
+  {
+   "binary_understanding": "analyzed",
    "body_size": 416,
    "entry_rva": "0x00014140",
    "entry_va": "0x00414140",
@@ -1669,18 +1688,18 @@
    "score": 6
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "body_size": 2859,
    "entry_rva": "0x00010860",
    "entry_va": "0x00410860",
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "function_id": "fn_00410860",
    "implementation": "not_implemented",
    "incoming_code_refs": 4,
    "name": "FUN_00410860",
    "primary_category": "game_logic",
    "reasons": [
-    "uninvestigated function with live callers",
+    "FUNCTION_MAP row is analyzed but not implemented",
     "adjacent to a verified routine",
     "large body (>=500 bytes)"
    ],
@@ -1787,25 +1806,6 @@
    "reasons": [
     "FUNCTION_MAP row is partially implemented",
     "1 unresolved indirect call site(s)"
-   ],
-   "score": 6
-  },
-  {
-   "binary_understanding": "analyzed",
-   "body_size": 1076,
-   "entry_rva": "0x0000fcd0",
-   "entry_va": "0x0040fcd0",
-   "fidelity": "verified_bounded",
-   "function_id": "fn_0040fcd0",
-   "implementation": "partial",
-   "incoming_code_refs": 1,
-   "name": "FUN_0040fcd0",
-   "primary_category": "game_logic",
-   "reasons": [
-    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
-    "adjacent to a verified routine",
-    "1 unresolved indirect call site(s)",
-    "large body (>=500 bytes)"
    ],
    "score": 6
   }

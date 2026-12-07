@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 667,
+  "high": 669,
   "low": 150,
-  "medium": 542
+  "medium": 540
  },
  "functions": [
   {
@@ -2667,21 +2667,27 @@
   {
    "body_size": 2859,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00010860",
    "entry_va": "0x00410860",
    "id": "fn_00410860",
    "incoming_code_refs": 4,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00410860",
    "outgoing_code_refs": 8,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00410860",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "collision",
+    "persistence",
+    "rendering",
+    "startup",
+    "vehicle_data"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -2851,21 +2857,24 @@
   {
    "body_size": 625,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00012650",
    "entry_va": "0x00412650",
    "id": "fn_00412650",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00412650",
    "outgoing_code_refs": 24,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00412650",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "rendering",
+    "vehicle_data"
+   ],
    "unresolved_indirect_sites": 1
   },
   {
@@ -28021,25 +28030,25 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 251,
+ "mapped_function_count": 253,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 41,
   "camera": 11,
-  "collision": 28,
+  "collision": 29,
   "hud": 34,
   "input": 16,
   "menus": 30,
   "networking": 9,
   "particles": 16,
-  "persistence": 42,
+  "persistence": 43,
   "physics": 34,
   "race_lifecycle": 18,
-  "rendering": 105,
+  "rendering": 107,
   "resources": 50,
-  "startup": 51,
+  "startup": 52,
   "timing": 6,
-  "vehicle_data": 27,
+  "vehicle_data": 29,
   "windowing": 23
  },
  "unclassified_count": 150,
