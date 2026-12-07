@@ -103,14 +103,20 @@ public:
     }
 
     // Same order as the owner: respawn runs before physics. A respawned
-    // participant starts with a clean attribution record.
-    void pre_step(FunCombatAttribution& combat) {
+    // participant starts with a clean attribution record. Returns the number
+    // of participants respawned by this update.
+    std::size_t pre_step(FunCombatAttribution& combat) {
+        std::size_t respawned = 0U;
         for (auto& entry : entries_) {
             const bool was_active = entry.car.car_active;
             (void)entry.lifecycle.pre_step(entry.car);
-            if (!was_active && entry.car.car_active) combat.clear(entry.id);
+            if (!was_active && entry.car.car_active) {
+                combat.clear(entry.id);
+                ++respawned;
+            }
         }
         rebuild_targets();
+        return respawned;
     }
 
     // Runs after the owner's hits were observed. Returns the number of

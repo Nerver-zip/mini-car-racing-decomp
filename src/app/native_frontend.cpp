@@ -2745,13 +2745,25 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     for (const auto& standing : record.fun_standings) {
                         const bool is_self = standing.participant == 0U;
                         PostRaceRow row;
-                        row.kills = -standing.self_destructions;
+                        // Original Deathmatch evidence (FUN-MODE-RULE-STATIC, prepared duel): the
+                        // displayed kill total equals the credited kills. Self-destruction
+                        // presentation is not verified and is not shown here.
+                        row.kills = static_cast<std::int32_t>(standing.eliminations);
                         row.total = row.kills;
                         row.rank = static_cast<std::int32_t>(standing.rank);
                         row.points = standing.score;
                         if (is_self && (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") ||
                                         std::getenv("MCR_QA_FUN_TELEMETRY")))
                             std::cout << "fun_qa_result score=" << standing.score
+                                      << " self_destructions=" << standing.self_destructions
+                                      << std::endl;
+                        // QA only: every result row, so multi-participant rank output can be checked.
+                        if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") ||
+                            std::getenv("MCR_QA_FUN_TELEMETRY"))
+                            std::cout << "fun_qa_standing participant=" << standing.participant
+                                      << " rank=" << standing.rank
+                                      << " score=" << standing.score
+                                      << " eliminations=" << standing.eliminations
                                       << " self_destructions=" << standing.self_destructions
                                       << std::endl;
                         row.name = is_self

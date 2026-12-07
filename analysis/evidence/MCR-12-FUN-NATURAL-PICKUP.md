@@ -170,3 +170,37 @@ DAT hashes and exited cleanly. Reproduce the native replay with:
 cmake --build --preset dev --target mcr_fun_flag_world_tests
 ./build/dev/mcr_fun_flag_world_tests
 ```
+
+## Driven CTF attempts on worlds 44 and 51 (2026-12-07)
+
+Question: does a target-guided, state-unmodified driver reach a natural CTF
+pickup and capture on worlds distinct from 41?
+
+- Executable SHA-256 `75df2508...`, DAT `0ee5d9ef...`, ISO `13eec494...`, QA
+  shim `2954d8bd...`, isolated smoke passed (`20261207T040154Z-2530346`).
+  Driver: `analysis/raw/qa-harness/mcr12-ctf-natural-20261207/drive_fun_natural.py`
+  (SHA-256 `d4fa30c0...`). It reads telemetry and `fun_state.bin` and sends only
+  6-tick steering/throttle steps. Profile: the synthetic fixture, restored by hash.
+- Route: the world-41 CTF clicks, plus right-arrow clicks at `(510,239)` per
+  world, then confirm at `(443,449)`. Mode variant 1 (CTF) was checked at tick 0.
+- Capture segments from the datfile kind-2 entry (observed, via a decoder
+  copy): world 44 `(-0.48375,0.59001)`–`(0.51625,0.59001)`; world 51
+  `(7.77481,0.12425)`–`(8.77481,0.12575)`.
+
+| Run | Initial flag XYZ | RNG state (calls) | Pickup tick | Capture | Outcome |
+| --- | --- | --- | ---: | --- | --- |
+| `w44-ctf-run1` | (4.21875, -6.5625, 0) | 2508200624 (169) | 2094 | none | Wall-pinned near (4.0, -1.0) for about 1,800 ticks; health fell 60 to 3; destroyed at 3953 (health -1); carrier cleared at 3954 with no score; cap 6900. |
+| `w44-ctf-run2` | (3.75, 7.96875, 0) | 2082072565 (117) | 3282 | none | 103 recovery manoeuvres; carried about 3,600 ticks; cap 6900 with no score. |
+| `w51-ctf-run1` | (-3.75, -2.34375, 0) | 2500527960 (93) | none | none | Wedged near (7.7–8.0, 0.8–1.0) from about tick 384; 109 recoveries; cap 6900. |
+
+Observed: the world-44 flag was driven to and picked up in two runs, without
+state writes. The driver's stuck test in run 1 used speed magnitude, which
+stayed above its threshold while the car wedged; run 2 used displacement.
+Inferred: the run 1 carrier loss was destruction, from health reaching -1 on
+the previous update. Neither run captured, so no replacement location or
+capture tick was obtained, and the RNG-equality question stays open. Worlds 44
+and 51 both need path planning around the course walls; the target-heading
+controller does not provide that. Keep-mode pickup on 44/51 and the Keep
+score-limit options mapping were not attempted in this session. Traces are
+under the ignored `analysis/raw/qa-harness/mcr12-ctf-natural-20261207/`
+(about 5.9 GB including frame PPMs).

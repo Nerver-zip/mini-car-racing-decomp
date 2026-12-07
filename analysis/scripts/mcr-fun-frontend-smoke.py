@@ -35,21 +35,101 @@ smoke = load_script("mcr-native-frontend-smoke.py", "mcr_smoke")
 scenario = load_script("mcr-frontend-scenario.py", "mcr_scenario")
 
 
+def last_session(output):
+    """Return the log text from the most recent Fun session start."""
+    starts = list(re.finditer(r"fun_session=mode=", output))
+    return output[starts[-1].start():] if starts else ""
+
+
+def check_controlled_combat(session_output):
+    """QA fixture: two Laser pulls (ticks 400, 480) destroy participant 1,
+    which is credited to the owner and respawns 120 updates later."""
+    fires = re.findall(r"fun_qa_fire tick=(\d+) ammo=(\d+) projectiles=2", session_output)
+    if [(tick, ammo) for tick, ammo in fires[:2]] != [("400", "1"), ("480", "0")]:
+        raise RuntimeError(f"controlled Laser pulses mismatch: {fires[:3]}")
+    destroyed = re.search(r"fun_qa_participant_destroyed tick=(\d+) owner_score=1 combat_0_1=1",
+                          session_output)
+    if not destroyed:
+        raise RuntimeError("controlled participant was not destroyed and credited to the owner")
+    respawn = re.search(r"fun_qa_participant_respawn tick=(\d+) count=1", session_output)
+    if not respawn or int(respawn.group(1)) - int(destroyed.group(1)) != 120:
+        raise RuntimeError("controlled participant did not respawn 120 updates after destruction")
+
+
+def check_controlled_rows(session_output):
+    """Results must list both participants with ranks, owner first."""
+    rows = [tuple(row) for row in re.findall(
+        r"fun_qa_standing participant=(\d+) rank=(\d+) score=(-?\d+) eliminations=(\d+) "
+        r"self_destructions=(-?\d+)", session_output)]
+    if rows != [("0", "1", "1", "1", "0"), ("1", "2", "0", "0", "0")]:
+        raise RuntimeError(f"controlled Deathmatch result rows mismatch: {rows}")
+
+
+def check_countdown_escape(session_output, name):
+    """Pickup at countdown tick 120, QA pause at tick 200 (green is 359), then cancel."""
+    pickups = re.findall(r"fun_qa_objective tick=(\d+) carrier=1 score=(\d+)", session_output)
+    pauses = re.findall(r"fun_qa_pause tick=(\d+) countdown_stage=(\d+)", session_output)
+    if "fun_qa_fixture=flag_contact" not in session_output or not pickups:
+        raise RuntimeError(f"{name}: countdown pickup did not run: {session_output[-1500:]}")
+    # Logged ticks count completed updates, so the QA pause (script tick 200) logs 201.
+    if not pauses or not 120 < int(pauses[0][0]) < 359 or int(pauses[0][1]) >= 3:
+        raise RuntimeError(f"{name}: escape was not during countdown: {pauses}")
+    if not 0 < int(pickups[0][0]) < int(pauses[0][0]):
+        raise RuntimeError(f"{name}: pickup was not before the escape: {pickups}")
+    results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", session_output)
+    expected = 1 if name == "keep" else 0  # Keep scores on pickup; Capture scores only on capture
+    if not results or int(results[-1][0]) != expected:
+        raise RuntimeError(f"{name}: cancelled result score mismatch: {results[-1:]}")
+
+
+def check_finish_output(output, name, *, objective, timed, controlled):
+    session = last_session(output)
+    if name == "deathmatch" and controlled:
+        check_controlled_combat(session)
+        check_controlled_rows(session)
+    elif name == "deathmatch":
+        if "fun_qa_result score=0 self_destructions=0" not in session:
+            raise RuntimeError("solo Deathmatch result did not preserve its actual values")
+    elif objective:
+        carrier = 0 if name == "capture" else 1
+        if not re.search(rf"fun_qa_objective tick=\d+ carrier={carrier} score=1", session):
+            raise RuntimeError(f"{name} did not produce the finish score")
+        if timed and name == "keep":
+            results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", session)
+            if not results or int(results[-1][0]) < 1:
+                raise RuntimeError(f"{name}: timed finish lost the carried score: {results[-1:]}")
+    elif timed:
+        if "fun_qa_result score=0 self_destructions=0" not in session:
+            raise RuntimeError("timed result did not preserve the zero score")
+    else:
+        raise RuntimeError(f"{name}: finish output has no expectation")
+    return session
+
+
+def finish_tick(session):
+    """Last update tick logged by the QA pose trace (the finish tick for these fixtures)."""
+    ticks = re.findall(r"fun_qa_pose tick=(\d+) ", session)
+    return ticks[-1] if ticks else "unknown"
+
+
 def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
              objective_fixture=False, capture_output=None, track_count=11,
              weapon_fixture=False, laser_physical=False, armor_fixture=False,
              machinegun_fixture=False, finish_fixture=False, repair_fixture=False,
              ammo_pickup_fixture=False, plasma_fixture=False, missile_fixture=False,
              disruptor_fixture=False, swarmer_fixture=False, quantum_fixture=False,
-             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False, nitro_fixture=False, jumpjet_fixture=False, nitro_motion_fixture=False, upgrade_fixture=False, upgraded_motion_fixture=False, extra_ammo_fixture=False):
+             homing_fixture=False, timed_finish_fixture=False, fatal_flag_fixture=False, mine_fixture=False, mine_physical=False, oil_fixture=False, glue_fixture=False, emp_mine_fixture=False, cluster_fixture=False, cluster_hit_fixture=False, rear_hud_fixture=False, nitro_fixture=False, jumpjet_fixture=False, nitro_motion_fixture=False, upgrade_fixture=False, upgraded_motion_fixture=False, extra_ammo_fixture=False,
+             controlled_participants=0, countdown_escape_fixture=False):
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
     profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", 0]], "players": [0]}))
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
-    script.write_text("400 700 1\n500 510 1024\n" if upgraded_motion_fixture else
-                      "360 600 0\n" if timed_finish_fixture else
+    # Two Laser pulls (ticks 400 and 480) are needed to destroy one controlled participant.
+    script.write_text("400 410 64\n480 490 64\n" if controlled_participants else
+                      "400 700 1\n500 510 1024\n" if upgraded_motion_fixture else
+                      "360 600 0\n" if timed_finish_fixture and not fixture_active else
                       "400 410 1024\n420 430 1024\n600 610 1024\n" if jumpjet_fixture or nitro_motion_fixture else
                       "400 410 1024\n420 430 1024\n" if nitro_fixture else
                       "400 410 512\n" if mine_fixture else
@@ -68,6 +148,19 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
         env["MCR_QA_FUN_OBJECTIVE_FIXTURE"] = "1"
     else:
         env.pop("MCR_QA_FUN_OBJECTIVE_FIXTURE", None)
+    if controlled_participants:
+        env["MCR_QA_FUN_CONTROLLED_PARTICIPANT"] = str(controlled_participants)
+        env["MCR_QA_FUN_CONTROLLED_ROUNDS"] = "2"
+    else:
+        env.pop("MCR_QA_FUN_CONTROLLED_PARTICIPANT", None)
+        env.pop("MCR_QA_FUN_CONTROLLED_ROUNDS", None)
+    if countdown_escape_fixture:
+        # Pickup during countdown (before green at tick 359), then a QA pause at tick 200.
+        env["MCR_QA_FUN_OBJECTIVE_TICK"] = "120"
+        env["MCR_QA_RACE_PAUSE_TICKS"] = "1:200"
+    else:
+        env.pop("MCR_QA_FUN_OBJECTIVE_TICK", None)
+        env.pop("MCR_QA_RACE_PAUSE_TICKS", None)
     if fatal_flag_fixture:
         env["MCR_QA_FUN_FATAL_FLAG_FIXTURE"] = "1"
     else:
@@ -208,6 +301,21 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 for frame in [*frames, keep_frame, repair_frame]:
                     frame.unlink(missing_ok=True)
                 smoke.send_input(smoke.CLICK_HELPER, "443", "449", environment=env)
+                if countdown_escape_fixture:
+                    # The QA pause at tick 200 opens the race box during countdown; no frame waits apply.
+                    box_count += 1
+                    scenario.wait_race_box(process_log, box_count, process, timeout=timeout)
+                    checkpoint("click", "race_results", x=319, y=261)
+                    session_output = last_session(process_log.read_text(errors="replace"))
+                    check_countdown_escape(session_output, name)
+                    checkpoint("click", "overall_rating", x=319, y=386)
+                    checkpoint("click", "course_selector", x=319, y=386, course=track)
+                    print(f"PASS mode={name} track={track} countdown_escape=passed "
+                          "-> results -> overall rating -> fun tracks", flush=True)
+                    if track == track_count - 1:
+                        return 0
+                    checkpoint("click", "course_selector", x=510, y=239, course=track + 1)
+                    continue
                 scenario.wait_race_frame(frames[0], process, timeout=timeout)
                 if laser_physical:
                     smoke.key("Control_L", 320, 240, env)
@@ -233,18 +341,16 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         subprocess.run(["import", "-window", "root",
                                         str(capture_output / f"{name}-rating.png")], env=env, check=True)
                     checkpoint("click", "course_selector", x=319, y=386, course=track)
-                    output = process_log.read_text(errors="replace")
-                    if timed_finish_fixture:
-                        if "fun_qa_result score=0 self_destructions=0" not in output:
-                            raise RuntimeError("timed result did not preserve the zero score")
-                    elif name != "deathmatch":
-                        carrier = 0 if name == "capture" else 1
-                        if not re.search(rf"fun_qa_objective tick=\d+ carrier={carrier} score=1", output):
-                            raise RuntimeError(f"{name} did not produce the finish score")
-                    elif "fun_qa_result score=0 self_destructions=0" not in output:
-                        raise RuntimeError("solo Deathmatch result did not preserve its actual values")
-                    print("PASS: limit -> race results -> overall rating -> course selector", flush=True)
-                    return 0
+                    session = check_finish_output(process_log.read_text(errors="replace"), name,
+                                                  objective=fixture_active, timed=timed_finish_fixture,
+                                                  controlled=controlled_participants > 0)
+                    print(f"PASS mode={name} track={track} limit=finish last_pose_tick={finish_tick(session)} "
+                          "-> results -> overall rating -> fun tracks", flush=True)
+                    if track == track_count - 1:
+                        return 0
+                    # Relaunch from the Fun tracks screen without restarting the process.
+                    checkpoint("click", "course_selector", x=510, y=239, course=track + 1)
+                    continue
                 smoke.key("Escape", 320, 240, env)
                 box_count += 1
                 scenario.wait_race_box(process_log, box_count, process, timeout=timeout)
@@ -254,9 +360,12 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     raise RuntimeError(f"{name} track {track}: wrong loaded world: {starts[-1:]}")
                 sessions = list(re.finditer(r"fun_session=mode=(\d+) limit_kind=(\w+) limit=(\d+) participants=(\d+)", output))
                 expected_mode = {"deathmatch": 0, "capture": 1, "keep": 2}[name]
-                if not sessions or int(sessions[-1].group(1)) != expected_mode or int(sessions[-1].group(4)) != 1:
+                expected_participants = 1 + controlled_participants
+                if not sessions or int(sessions[-1].group(1)) != expected_mode or int(sessions[-1].group(4)) != expected_participants:
                     raise RuntimeError(f"{name} track {track}: incorrect mode or participant count")
                 session_output = output[sessions[-1].start():]
+                if controlled_participants:
+                    check_controlled_combat(session_output)
                 if fixture_active:
                     if "fun_qa_fixture=flag_contact" not in session_output:
                         raise RuntimeError(f"{name} track {track}: flag-contact fixture did not run")
@@ -483,7 +592,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     if ("audio unavailable:" in session_output or "audio resource 366:" in session_output or
                             len(re.findall(r"^\d+,366,366$", audio, re.MULTILINE)) != 2):
                         raise RuntimeError(f"{name}: Jumpjet sound request mismatch: {audio}")
-                if weapon_fixture and not mine_fixture and not nitro_fixture and not jumpjet_fixture:
+                if weapon_fixture and not mine_fixture and not nitro_fixture and not jumpjet_fixture and not controlled_participants:
                     if swarmer_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=6"
                     elif machinegun_fixture:
@@ -554,6 +663,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", result_output)
                 if not results or (fixture_active and int(results[-1][0]) < 1):
                     raise RuntimeError(f"{name} track {track}: cancel lost its result score: {results[-1:]}")
+                if controlled_participants:
+                    check_controlled_rows(last_session(result_output))
                 checkpoint("click", "overall_rating", x=319, y=386)
                 checkpoint("click", "course_selector", x=319, y=386, course=track)
                 suffix = " objective=passed" if fixture_active else ""
@@ -567,6 +678,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     suffix += " homing_fire=passed@400"
                 if ammo_pickup_fixture:
                     suffix += " ammo_pickup=passed"
+                if controlled_participants:
+                    suffix += f" controlled_participants={controlled_participants}_kill=passed"
                 print(f"PASS mode={name} track={track} resource={41 + track}{suffix}", flush=True)
                 if track < 10:
                     checkpoint("click", "course_selector", x=510, y=239, course=track + 1)
@@ -653,6 +766,11 @@ def main():
                         help="exercise real flag contact, capture crossing, and Keep scoring")
     parser.add_argument("--fatal-flag-fixture", action="store_true",
                         help="prepare fatal health and Keep flag contact on the same update")
+    parser.add_argument("--controlled-participants", type=int, choices=(0, 1), default=0,
+                        help="QA only, NOT ORIGINAL: add one stationary Deathmatch target; needs "
+                             "--laser-fixture and expects the owner's two-pulse kill and two result rows")
+    parser.add_argument("--countdown-escape-fixture", action="store_true",
+                        help="QA only: carry the flag from countdown tick 120, escape at tick 200, cancel")
     parser.add_argument("--capture-output", type=Path,
                         help="save representative gameplay frames for selected modes")
     parser.add_argument("--track-count", type=int, choices=range(1, 12), default=11,
@@ -701,9 +819,16 @@ def main():
             raise RuntimeError("--fatal-flag-fixture requires --mode keep --track-count 1")
         args.objective_fixture = True
     if args.timed_finish_fixture:
-        if args.mode != "capture" or args.track_count != 1 or args.objective_fixture:
-            raise RuntimeError("--timed-finish-fixture requires --mode capture --track-count 1 and no objective fixture")
+        if args.mode not in ("capture", "keep") or (args.mode == "capture" and args.objective_fixture):
+            raise RuntimeError("--timed-finish-fixture requires --mode capture without objective, or --mode keep")
         args.finish_fixture = True
+    if args.controlled_participants:
+        if args.mode != "deathmatch" or not args.laser_fixture or args.laser_physical:
+            raise RuntimeError("--controlled-participants requires --mode deathmatch and --laser-fixture")
+    if args.countdown_escape_fixture:
+        if args.mode not in ("capture", "keep") or args.finish_fixture:
+            raise RuntimeError("--countdown-escape-fixture requires --mode capture or keep")
+        args.objective_fixture = True
     if args.capture_output is not None:
         args.capture_output = args.capture_output.resolve()
     env = smoke.private_display_environment()
@@ -765,9 +890,9 @@ def main():
     if args.repair_fixture and (args.mode not in ("deathmatch", "capture") or args.track_count != 1):
         raise RuntimeError("--repair-fixture requires deathmatch or capture and --track-count 1")
     if args.finish_fixture:
-        if args.track_count != 1 or args.mode == "all" or (
+        if args.mode == "all" or (
                 args.mode != "deathmatch" and not args.objective_fixture and not args.timed_finish_fixture):
-            raise RuntimeError("--finish-fixture needs one mode and track; flag modes need --objective-fixture")
+            raise RuntimeError("--finish-fixture needs one mode; flag modes need --objective-fixture or --timed-finish-fixture")
     modes = (("deathmatch", 96), ("capture", 126), ("keep", 156))
     with tempfile.TemporaryDirectory(prefix="mcr-fun-smoke-") as temp:
         for name, y in modes:
@@ -801,7 +926,9 @@ def main():
                      disruptor_fixture=args.disruptor_fixture,
                      swarmer_fixture=args.swarmer_fixture,
                      quantum_fixture=args.quantum_fixture,
-                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture, nitro_fixture=args.nitro_fixture, jumpjet_fixture=args.jumpjet_fixture, nitro_motion_fixture=args.nitro_motion_fixture, upgrade_fixture=args.upgrade_fixture, upgraded_motion_fixture=args.upgraded_motion_fixture, extra_ammo_fixture=args.extra_ammo_fixture)
+                     homing_fixture=args.homing_fixture, mine_fixture=args.mine_fixture, mine_physical=args.mine_physical, oil_fixture=args.oil_fixture, glue_fixture=args.glue_fixture, emp_mine_fixture=args.emp_mine_fixture, cluster_fixture=args.cluster_fixture, cluster_hit_fixture=args.cluster_hit_fixture, rear_hud_fixture=args.rear_hud_fixture, nitro_fixture=args.nitro_fixture, jumpjet_fixture=args.jumpjet_fixture, nitro_motion_fixture=args.nitro_motion_fixture, upgrade_fixture=args.upgrade_fixture, upgraded_motion_fixture=args.upgraded_motion_fixture, extra_ammo_fixture=args.extra_ammo_fixture,
+                     controlled_participants=args.controlled_participants,
+                     countdown_escape_fixture=args.countdown_escape_fixture)
             with args.exe.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != executable_hash:
                     raise RuntimeError("executable changed during matrix")

@@ -407,6 +407,29 @@ int main() {
     check(same_tick.score(0) == 1 && !same_tick.carrier(),
           "pickup followed by segment crossing is processed in same update");
 
+    {
+        // Original prepared CTF pickup, run 20261207T031041Z-2470061
+        // (analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md): a teleport onto the
+        // objective swept across the kind-2 capture segment. The original scored 1
+        // and relocated the objective in the same post-update row, with no carrier
+        // row. Native matches this: contact is staged before the probe crossing,
+        // so the pickup is accepted and captured in one update. The QA objective
+        // fixture calls reset_probe_history after its teleport, so it cannot show
+        // this sweep; that is fixture behaviour, not a rule difference. This case
+        // uses the synthetic world, not the original course geometry or coordinates.
+        FunFlagWorld sweep_world({candidate}, FunCaptureLine{{0.5F, -1.0F}, {0.5F, 1.0F}}, 1U);
+        FunModeSession sweep({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        car.car_active = true;
+        car.pos_x = 1.0; car.pos_y = 0.0; car.pos_z = 0.0;
+        sweep_world.update(sweep, vehicles);
+        check(!sweep.carrier() && sweep.score(0) == 0 && sweep_world.ground_flag().has_value(),
+              "teleport fixture starts outside the objective with the flag placed");
+        car.pos_x = 0.0;
+        sweep_world.update(sweep, vehicles);
+        check(!sweep.carrier() && sweep.score(0) == 1 && sweep_world.ground_flag().has_value(),
+              "teleport onto objective across capture segment scores and relocates in one update");
+    }
+
     FunFlagWorld rebased_world({candidate}, FunCaptureLine{{0.5F, -1.0F}, {0.5F, 1.0F}}, 1);
     FunModeSession rebased({FunMode::capture_flag, FunLimitKind::score, 2, 1});
     car.pos_x = 1.0;

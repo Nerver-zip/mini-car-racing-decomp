@@ -110,6 +110,52 @@ struct ScriptedInputSpan {
     return static_cast<std::size_t>(value);
 }
 
+// QA/TEST-ONLY, NOT ORIGINAL: MCR_QA_FUN_CONTROLLED_ROUNDS=<0..99> sets the
+// owner's first front slot to that many rounds at each Fun setup, only when
+// controlled participants are present. One Laser pull deals 40 damage, so a
+// kill needs two pulls and the purchased single round is not enough.
+[[nodiscard]] std::uint32_t qa_controlled_rounds(std::size_t qa_stationary_count) {
+    const char* text = std::getenv("MCR_QA_FUN_CONTROLLED_ROUNDS");
+    if (qa_stationary_count == 0U || text == nullptr || *text == '\0') return 0U;
+    char* end = nullptr;
+    const auto value = std::strtoul(text, &end, 10);
+    if (end == text || *end != '\0' || value > 99U) {
+        throw std::invalid_argument("MCR_QA_FUN_CONTROLLED_ROUNDS must be 0..99");
+    }
+    return static_cast<std::uint32_t>(value);
+}
+
+// QA only: teleport tick of the objective fixture (default 369, after green).
+[[nodiscard]] std::uint64_t qa_objective_tick() {
+    const char* text = std::getenv("MCR_QA_FUN_OBJECTIVE_TICK");
+    if (text == nullptr || *text == '\0') return 369U;
+    char* end = nullptr;
+    const auto value = std::strtoull(text, &end, 10);
+    if (end == text || *end != '\0') {
+        throw std::invalid_argument("MCR_QA_FUN_OBJECTIVE_TICK must be an unsigned integer");
+    }
+    return value;
+}
+
+// Restores stream flags and precision on scope exit. The QA traces use
+// std::setprecision(17); without this guard that format sticks to std::cout.
+class StreamFormatGuard {
+public:
+    explicit StreamFormatGuard(std::ostream& stream)
+        : stream_(stream), flags_(stream.flags()), precision_(stream.precision()) {}
+    ~StreamFormatGuard() {
+        stream_.flags(flags_);
+        stream_.precision(precision_);
+    }
+    StreamFormatGuard(const StreamFormatGuard&) = delete;
+    StreamFormatGuard& operator=(const StreamFormatGuard&) = delete;
+
+private:
+    std::ostream& stream_;
+    std::ios_base::fmtflags flags_;
+    std::streamsize precision_;
+};
+
 // QA only: "race:tick,race:tick"; races count from 1, ticks from the race load.
 [[nodiscard]] std::vector<std::array<std::uint64_t, 2U>> load_qa_race_ticks(
     const char* variable) {
@@ -247,6 +293,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     }
     const std::size_t qa_stationary_count =
         options.fun_session ? qa_stationary_participant_count() : 0U;
+    const std::uint32_t qa_rounds = qa_controlled_rounds(qa_stationary_count);
+    const std::uint64_t qa_objective_teleport_tick =
+        options.fun_session ? qa_objective_tick() : 369U;
     std::optional<simulation::FunModeSession> fun_session;
     simulation::FunModeSessionConfig fun_config{};
     if (options.fun_session) {
@@ -320,6 +369,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         if (qa_prepared_nitro) {
             fun_equipment->extra_capacity = 3U;
             fun_equipment->extra_remaining = 3U;
+        }
+        if (qa_rounds > 0U) {
+            fun_equipment->front[0].remaining =
+                std::max(fun_equipment->front[0].remaining, qa_rounds);
         }
         if (std::getenv("MCR_QA_FUN_TELEMETRY") != nullptr)
             std::cout << "fun_qa_equipment weapon0=" << options.fun_front_weapon_ids[0]
@@ -750,7 +803,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 recording.input_transitions.push_back({state.tick, input});
                 applied_input = input;
             }
-            if (qa_fun_objective && fun_session->ticks() == 369U) {
+            if (qa_fun_objective && fun_session->ticks() == qa_objective_teleport_tick) {
                 if (const auto flag = options.fun_world->ground_flag()) {
                     state.pos_x = flag->position.x; state.pos_y = flag->position.y;
                     state.pos_z = flag->position.z;
@@ -798,7 +851,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 run_physics = fun_lifecycle->pre_step(state);
                 if (!was_active && state.car_active) fun_combat->clear(0U);
             }
-            if (qa_participants) qa_participants->pre_step(*fun_combat);
+            if (qa_participants) {
+                const auto respawned = qa_participants->pre_step(*fun_combat);
+                if (respawned > 0U && qa_fun_telemetry)
+                    std::cout << "fun_qa_participant_respawn tick=" << fun_session->ticks()
+                              << " count=" << respawned << std::endl;
+            }
             // NOTE: the sessionless replay path (record/playback) intentionally
             // does NOT mirror the coordinator destroyed pass (0x420512..0x420537
             // -> FUN_0040d380 clears +0x795): the destruction function and
@@ -900,6 +958,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             if (fun_session) {
                 std::vector<std::array<float, 3U>> expired_clusters;
                 if (fun_equipment) {
+                    // The QA traces below use std::setprecision(17); restore std::cout at block end.
+                    const StreamFormatGuard format_guard(std::cout);
                     bool held = fun_extra_held;
                     if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
                         const unsigned mask = qa_input_races != 0U && qa_race > qa_input_races
@@ -1239,6 +1299,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         }
         qa_capture_due = false;
         if (qa_pause_due) {
+            if (fun_session && qa_fun_telemetry)
+                std::cout << "fun_qa_pause tick=" << fun_session->ticks()
+                          << " countdown_stage=" << fun_session->countdown_stage() << std::endl;
             SDL_Event escape{};
             escape.type = SDL_EVENT_KEY_DOWN;
             escape.key.key = SDLK_ESCAPE;

@@ -18,6 +18,19 @@ Keep the PR in Draft and do not merge.
 
 ## Current implementation
 
+- Native lifecycle smokes (2026-12-07, isolated Xvfb, no new original traces):
+  Deathmatch and Keep time-limit finishes and Capture timed finish each reach
+  results, overall rating and Fun tracks, and the next track launches from
+  there. Esc during countdown while carrying a flag (pickup at countdown tick
+  120, QA pause logged at tick 201 in stage 1) cancels to results with score 1
+  (Keep) or 0 (Capture), then rating and tracks. The original's countdown-Esc
+  carrier state is not compared. `fun-flag-world` now documents the original
+  same-update teleport sweep (`MCR-12-FUN-NATURAL-PICKUP.md`, run
+  `20261207T031041Z-2470061`): native scores 1 and relocates in one update, the
+  same result. The QA objective fixture cannot show it because it resets probe
+  history after its teleport. Keep limit: stored `value x 10` matches the
+  static multiplication; see DEVIATIONS D-22. Deathmatch results now show
+  credited eliminations in the kill column (D-21).
 - Repeated-launch and consecutive-match CTF world-41 runs
   (`20261206T211747Z-2084631`, `20261206T212313Z-2091750`) confirm `0x4191a7`
   seeds `0x46f1ec` from `timeGetTime()` once at launch, varying initial flag
@@ -329,12 +342,16 @@ original Missile pickup path remains unobserved.
   list are fixture choices. Whether original projectiles skip inactive victims is
   unverified. The owner remains the only shooter, so hits report attacker 0.
   Verified: `fun-qa-stationary-participant` (headless; Laser and Missile duels
-  with credited kill, 120-update respawn, score-limit finish and standings). The
-  native drive loop with the fixture showed both Laser beams hitting participant
-  1 at tick 436, and a one-minute finish reached results. The frontend record
-  still reports one participant (solo-rank overlay; the smoke script asserts
-  `participants=1`), and no multi-participant presentation exists. The smoke
-  fixture grants one Laser round, so a native kill needs a second round.
+  with credited kill, 120-update respawn, score-limit finish and standings).
+  Native drive loop, Deathmatch (`mcr-fun-frontend-smoke.py --mode deathmatch
+  --laser-fixture --controlled-participants 1`): with `MCR_QA_FUN_CONTROLLED_ROUNDS=2`
+  the owner's Laser pulls at ticks 400 and 480 destroy participant 1, which is
+  credited (`owner_score=1`), respawns exactly 120 updates later, and the
+  one-minute finish (last pose tick 8160 = 7560 + 600-update runout) shows two
+  ranked rows (`Alpha` 1, `Participant 2` 0) in `deathmatch-results.png`. The
+  cancel path also shows both rows (one track). The finish path passed on two
+  relaunched tracks.
+  Only Deathmatch has this kill check; multi-participant HUD and ties remain open.
 - Deferred: AI or networked opponents, finish and lap guards beyond
   `finish_lock`, natural pre-green destruction, other damage sources and
   environmental protection, full fidelity of IDs 0-8 beyond the bounded
@@ -401,6 +418,9 @@ LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-sm
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --ammo-pickup-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --plasma-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --track-count 1
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --laser-fixture --controlled-participants 1 --finish-fixture --track-count 2
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode keep --objective-fixture --timed-finish-fixture --track-count 2
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode keep --countdown-escape-fixture --track-count 2
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --disruptor-fixture --track-count 1
 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --ammo-pickup-fixture --track-count 1
 ```
