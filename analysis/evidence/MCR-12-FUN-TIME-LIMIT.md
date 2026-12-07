@@ -321,6 +321,47 @@ returns before `update_carrier_score` once `finished()` is true (`src/simulation
 lines 25-30), which matches the frozen counter and retained carrier. The native
 runout uses the 600-update timer. A native carrier-expiry fixture was not run.
 
+## Baseline solo results comparison (96cc5a7 vs head)
+
+Observed on 2026-12-07. Baseline: detached worktree of `96cc5a7`, built with
+`cmake --preset dev` (target `mini-car-racing`), SHA-256
+`4c7c16fe28e08e3d87cb6981bb8822a3dbc1e527ef5fe19755d254e5bf01af02`. Head: the
+existing `build/dev/mini-car-racing` (SHA-256
+`10fbb384f929407410055e90cf657904a2c5deb70a13be4887fe5fa3df2f7187`; `ninja -n`
+reported no work). Both binaries were driven by the head
+`analysis/scripts/mcr-fun-frontend-smoke.py` (`--exe` set per side) with world 41
+(`--track-count 1`), native display isolation, and the driver's fixed RNG seed:
+
+- Deathmatch score limit: `--mode deathmatch --finish-fixture`
+- Capture timed: `--mode capture --timed-finish-fixture`
+- Keep timed: `--mode keep --timed-finish-fixture`
+- Capture score limit: `--mode capture --finish-fixture --objective-fixture`
+- Keep score limit: `--mode keep --finish-fixture --objective-fixture`
+
+All ten runs passed the driver checks on both binaries, with identical last pose
+ticks (8160 timed, 960 Capture score, 3120 Keep score).
+
+- **Screenshots (640x480 root captures, `results` and `rating` per run):** every
+  pair differs only inside the pointer footprint: Race results x 444-464, y
+  450-472, and Overall Rating x 320-340, y 387-409 (about 150-195 pixels per
+  screen). The enlarged crops show the mouse pointer at the click point with a
+  different sprite shape on each binary. Outside those boxes the pixels are
+  identical. The pointer shape difference is unexplained and outside the UI.
+- **Rank column:** both binaries render `1.` in the solo Race results Rank cell.
+  The baseline cell is written from the list index (`i + 1`), while head writes
+  `row.rank`. The underlying value changes from 0 to 1, but the glyph does not.
+  The visible `0.` to `1.` change was **not** reproduced by these pairs.
+- **QA telemetry:** every `fun_qa_result`, `fun_qa_objective` and `fun_qa_pose`
+  line matches. Head adds one `fun_qa_standing participant=0 rank=1 ...` line per
+  run (gated by the QA env vars), which is QA-only instrumentation. The
+  `drive_scene_perf` timing averages differ in every run and are wall-clock noise.
+
+Classification: the added `fun_qa_standing` line is expected QA instrumentation.
+The pointer difference is unexplained but outside solo output. No unexpected
+pixel or result-line change was found. The rank change is unverified visually.
+Limits: five single-player fixtures only, and the pointer cause was not
+investigated.
+
 ## Unverified
 
 - The trace stops at finish timer 1; it does not capture the following
