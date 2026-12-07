@@ -24,8 +24,13 @@ Keep the PR in Draft and do not merge.
   XYZ across fresh launches and advancing `0x46f1ec` without re-seeding across
   consecutive matches. The same consecutive run also confirms the CTF
   two-button Pause -> Cancel race -> Race results -> Overall Rating -> Fun
-  tracks route. A native consecutive-session test (`Deathmatch -> CTF -> Keep ->
-  Restart`) in `tests/fun_mode_session_test.cpp` verifies zero stale state.
+  tracks route. The native RNG lifetime is now one process-level stream
+  (`simulation::FunGameplayRng`): seeded once at the first Fun launch, then
+  continued by every race, in-race restart and mode switch. The consecutive
+  session test in `tests/fun_mode_session_test.cpp` (`Deathmatch -> CTF -> Keep ->
+  Restart`) does not exercise the RNG stream; RNG continuity is covered by
+  the asset-gated lifecycle block in `tests/fun_objective_candidates_asset_test.cpp`
+  and the seed-once check in `tests/fun_objective_candidates_test.cpp`.
   See [candidate evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md#repeated-launches-and-consecutive-matches)
   and [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#capture-the-flag-pause-and-cancellation).
 
@@ -300,6 +305,25 @@ The combined Missile and Ammo Up fixture also fires the purchased ID 3 before
 the prepared pickup contact, then checks its one-round slot returns from empty
 to capacity and requests event 419. That covers native integration only; the
 original Missile pickup path remains unobserved.
+
+## Deathmatch combat limitations
+
+- Normal offline runtime has no opponent: the native session is created with one
+  participant. Original two-participant captures cover only the bounded kill and
+  respawn cases recorded above; the rest of the two-participant rules is tested
+  with controlled fixtures.
+- Standings (`FunModeSession::standings()`) rank by score and carry eliminations,
+  self-destructions and a positional rank. Equal-score order and shared rank
+  are inferred, not verified against the original.
+- The deterministic two-participant test (`tests/fun_mode_session_test.cpp`)
+  drives kills, self-destruction with the penalty floor, 120-update respawn,
+  the score limit and the 600-update runout through the session rules. Its hits
+  are direct fixtures, not projectile physics.
+- Deferred: AI or networked opponents, finish and lap guards beyond
+  `finish_lock`, natural pre-green destruction, other damage sources and
+  environmental protection, full fidelity of IDs 0-8 beyond the bounded
+  captures, EMP/oil/glue/cluster side effects on opponents, and multi-participant
+  HUD presentation.
 
 ## Validation
 

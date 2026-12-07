@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 struct SDL_Window;
 
@@ -23,8 +24,8 @@ struct FrontendRaceRecord {
     bool improved{};
     // Present only for an offline Fun practice session.
     std::optional<simulation::FunModeSessionConfig> fun_session;
-    std::optional<int> fun_final_score;
-    std::optional<int> fun_final_self_destructions;
+    // Per-participant results from the finished session, in standings order.
+    std::vector<simulation::FunStanding> fun_standings;
     // Equipment selected for this attempt, retained for Fun runtime setup.
     std::optional<VehicleLoadout> fun_loadout;
     std::optional<simulation::FunRefillState> fun_equipment;

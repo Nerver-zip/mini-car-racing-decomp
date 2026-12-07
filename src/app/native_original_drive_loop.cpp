@@ -243,8 +243,23 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     if (fun_session) fun_combat.emplace(options.fun_session->participants);
     std::optional<simulation::FunRefillWorld> fun_refill;
     std::optional<simulation::FunRefillState> fun_equipment;
-    std::uint32_t fun_refill_rng = 1U;
-    if (options.fun_world) options.fun_world->use_shared_rng(fun_refill_rng);
+    // Process-level stream from the caller (or loop-local for standalone runs).
+    // Only the first Fun launch seeds it; setup, restarts and mode switches
+    // continue the same state, as the original's coordinator does.
+    simulation::FunGameplayRng local_fun_rng;
+    simulation::FunGameplayRng& fun_rng = options.fun_rng ? *options.fun_rng : local_fun_rng;
+    if (fun_session && !fun_rng.seeded()) {
+        // The original seeds from GetTickCount/timeGetTime; steady_clock is a
+        // stand-in (see DEVIATIONS). A QA-only override replays a recorded seed.
+        const auto now = std::chrono::steady_clock::now().time_since_epoch();
+        auto seed = static_cast<std::uint32_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+        if (const char* override_seed = std::getenv("MCR_QA_FUN_RNG_SEED"))
+            seed = static_cast<std::uint32_t>(std::strtoul(override_seed, nullptr, 0));
+        fun_rng.seed_once(seed);
+    }
+    // Attached regardless of fun_equipment so flag placement always draws from the shared stream.
+    if (options.fun_world) options.fun_world->use_shared_rng(fun_rng.state());
     std::optional<simulation::FunFrontProjectileWorld> fun_projectiles;
     if (fun_session && options.fun_equipment) {
         fun_projectiles.emplace(context.collision_world);
@@ -264,14 +279,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     const bool qa_prepared_nitro = fun_session && std::getenv("MCR_QA_FUN_NITRO_PREPARED");
     const auto reset_fun_refill = [&] {
         if (!fun_refill || !options.fun_equipment) return;
-        // The original seeds from GetTickCount and advances once. A QA-only
-        // override allows a recorded seed to be replayed deterministically.
-        const auto now = std::chrono::steady_clock::now().time_since_epoch();
-        fun_refill_rng = static_cast<std::uint32_t>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
-        if (const char* seed = std::getenv("MCR_QA_FUN_RNG_SEED"))
-            fun_refill_rng = static_cast<std::uint32_t>(std::strtoul(seed, nullptr, 0));
-        (void)simulation::next_fun_objective_random(fun_refill_rng);
+        // No reseed here: per-race setup and in-race restarts continue the
+        // process-level stream (the seed is applied once, above).
         fun_equipment = *options.fun_equipment;
         if (qa_prepared_nitro) {
             fun_equipment->extra_capacity = 3U;
@@ -287,7 +296,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         const formats::AsphaltDuellCoursePoint pos{static_cast<float>(car.pos_x),
             static_cast<float>(car.pos_y), static_cast<float>(car.pos_z)};
         fun_refill->initialize_original(
-            std::span<const formats::AsphaltDuellCoursePoint>(&pos, 1U), fun_refill_rng,
+            std::span<const formats::AsphaltDuellCoursePoint>(&pos, 1U), fun_rng.state(),
             options.fun_session->mode == simulation::FunMode::keep_flag);
         if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, 0U, {});
     };
@@ -1062,7 +1071,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     fun_combat->destroyed(0U, *fun_session, eligible);
                 }
                 if (fun_refill && fun_equipment) {
-                    const auto spawned_pickups = fun_refill->replace(state, collected_pickups, fun_refill_rng);
+                    const auto spawned_pickups = fun_refill->replace(state, collected_pickups, fun_rng.state());
                     if (callbacks.on_fun_refill)
                         callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected_pickups.total(),
                                                 spawned_pickups);

@@ -4,6 +4,7 @@
 #include "mcr/simulation/fun_initial_pickups.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_flag_world.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
@@ -225,6 +226,99 @@ int main(int argc, char** argv) {
             std::cerr << "FAIL: original ordered objective records on world "
                       << resource << '\n';
             return 1;
+        }
+        // Process-level gameplay RNG lifecycle (GOAL 6). A plain-state reference
+        // replays the same draws; the native FunGameplayRng path must match it for
+        // launch, match 1, match 2 after finish, an in-race restart and a Keep
+        // switch, with no reseed at any of those boundaries.
+        if (resource == 41) {
+            using namespace mcr::simulation;
+            const std::array cars{mcr::formats::AsphaltDuellCoursePoint{5.48264647F, -2.43921354F, 0.0F}};
+            OriginalVehicleState car{};
+            car.pos_x = cars[0].x; car.pos_y = cars[0].y; car.pos_z = cars[0].z;
+            OriginalVehicleParameters parameters{};
+            // Seed value from the verified GetTickCount transition on world 42 above.
+            constexpr std::uint32_t launch_seed = 707727802U;
+            struct MatchResult {
+                std::vector<FunInitialPickup> pickups;
+                std::optional<FunObjectiveCandidate> flag;
+            };
+            // One match: the pickup set is drawn before the flag, both from the
+            // same stream. The session is discarded afterwards (finish/cancel).
+            const auto run_match = [&](std::uint32_t& rng, bool keep_flag) {
+                FunRefillWorld refill(world);
+                refill.initialize_original(cars, rng, keep_flag);
+                FunModeSession session({keep_flag ? FunMode::keep_flag : FunMode::capture_flag,
+                    FunLimitKind::score, 10, 1});
+                FunFlagWorld flag(candidates, std::nullopt, 0U);
+                flag.use_shared_rng(rng);
+                const std::array vehicles{FunFlagVehicle{&car, &parameters, 0.1F}};
+                flag.update(session, vehicles);
+                return MatchResult{refill.objects(), flag.ground_flag()};
+            };
+            const auto same_match = [](const MatchResult& a, const MatchResult& b) {
+                if (a.pickups.size() != b.pickups.size() || a.flag.has_value() != b.flag.has_value())
+                    return false;
+                for (std::size_t i = 0; i < a.pickups.size(); ++i) {
+                    const auto& p = a.pickups[i].placement;
+                    const auto& q = b.pickups[i].placement;
+                    if (a.pickups[i].definition != b.pickups[i].definition ||
+                        p.face_index != q.face_index || p.position.x != q.position.x ||
+                        p.position.y != q.position.y || p.position.z != q.position.z)
+                        return false;
+                }
+                return !a.flag || (a.flag->face_index == b.flag->face_index &&
+                    a.flag->position.x == b.flag->position.x &&
+                    a.flag->position.y == b.flag->position.y &&
+                    a.flag->position.z == b.flag->position.z);
+            };
+
+            // Reference: the launch seed is advanced exactly once, then each match
+            // continues the plain state.
+            std::uint32_t reference = launch_seed;
+            (void)next_fun_objective_random(reference);
+            const auto reference_match1 = run_match(reference, false);
+            const auto reference_after_match1 = reference;
+            const auto reference_match2 = run_match(reference, false);
+            const auto reference_restart = run_match(reference, false);
+            const auto reference_keep = run_match(reference, true);
+
+            // Native path: the process-level state is seeded once. Calls that a
+            // later per-race setup would make must be no-ops.
+            FunGameplayRng process;
+            process.seed_once(launch_seed);
+            const auto native_match1 = run_match(process.state(), false);
+            if (process.state_value() != reference_after_match1 ||
+                !same_match(native_match1, reference_match1)) {
+                std::cerr << "FAIL: launch and first match do not follow the seed-once stream\n";
+                return 1;
+            }
+            process.seed_once(0xdeadbeefU); // Per-race setup: must not reseed.
+            const auto native_match2 = run_match(process.state(), false);
+            // Sensitivity: a reseed per match would reproduce match 1 instead.
+            std::uint32_t reseeded = launch_seed;
+            (void)next_fun_objective_random(reseeded);
+            const auto reseed_per_match = run_match(reseeded, false);
+            if (!same_match(native_match2, reference_match2) ||
+                same_match(native_match2, reseed_per_match) ||
+                !same_match(reseed_per_match, reference_match1)) {
+                std::cerr << "FAIL: second match did not continue the first match's end state\n";
+                return 1;
+            }
+            process.seed_once(0xdeadbeefU); // In-race restart: must not reseed.
+            const auto native_restart = run_match(process.state(), false);
+            if (!same_match(native_restart, reference_restart)) {
+                std::cerr << "FAIL: in-session restart did not continue the stream\n";
+                return 1;
+            }
+            process.seed_once(0xdeadbeefU); // Mode switch to Keep: same process state.
+            const auto native_keep = run_match(process.state(), true);
+            // The reference state now sits after all four reference matches.
+            if (!same_match(native_keep, reference_keep) ||
+                process.state_value() != reference) {
+                std::cerr << "FAIL: Keep mode switch did not continue the process stream\n";
+                return 1;
+            }
         }
         // Isolated original CTF run 20261203T130811Z-1411420: the
         // first observed RNG word scales to index 349 for 509 candidates.

@@ -2737,24 +2737,29 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                     state, FrontendAction::pause_cancel_race);
             } else if (race_exit == native_race_frontend_finished ||
                        (fun_sandbox && race_exit == native_race_frontend_cancelled)) {
-                if (fun_sandbox && record.fun_session && record.fun_final_score &&
-                    record.fun_final_self_destructions) {
+                if (fun_sandbox && record.fun_session && !record.fun_standings.empty()) {
                     state.post_race = {};
                     state.post_race.fun_result = true;
                     state.post_race.fun_deathmatch_result =
                         record.fun_session->mode == simulation::FunMode::deathmatch;
-                    PostRaceRow row;
-                    row.kills = -*record.fun_final_self_destructions;
-                    row.total = row.kills;
-                    if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") ||
-                        std::getenv("MCR_QA_FUN_TELEMETRY"))
-                        std::cout << "fun_qa_result score=" << *record.fun_final_score
-                                  << " self_destructions=" << *record.fun_final_self_destructions
-                                  << std::endl;
-                    row.name = state.driver_names.at(state.selected_driver_slot);
-                    row.points = *record.fun_final_score;
-                    row.emblem = state.player_emblems[0];
-                    state.post_race.rows.push_back(std::move(row));
+                    for (const auto& standing : record.fun_standings) {
+                        const bool is_self = standing.participant == 0U;
+                        PostRaceRow row;
+                        row.kills = -standing.self_destructions;
+                        row.total = row.kills;
+                        row.rank = static_cast<std::int32_t>(standing.rank);
+                        row.points = standing.score;
+                        if (is_self && (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") ||
+                                        std::getenv("MCR_QA_FUN_TELEMETRY")))
+                            std::cout << "fun_qa_result score=" << standing.score
+                                      << " self_destructions=" << standing.self_destructions
+                                      << std::endl;
+                        row.name = is_self
+                            ? state.driver_names.at(state.selected_driver_slot)
+                            : "Participant " + std::to_string(standing.participant + 1U);
+                        row.emblem = is_self ? state.player_emblems[0] : std::uint8_t{0};
+                        state.post_race.rows.push_back(std::move(row));
+                    }
                     state.screen = FrontendScreen::race_results;
                 } else {
                     (void)apply_frontend_action(

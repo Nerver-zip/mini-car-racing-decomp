@@ -759,6 +759,48 @@ callbacks run after the session update, so intermediate ordering against flag
 replacement is not established. Audible timing, volume, mixing, and other
 score or multiplayer situations remain unverified.
 
+## Capture record selection, placement fallback and rule-order fixtures (audit)
+
+Canonical SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`;
+VAs below (RVA = VA - 0x400000). Instruction-level evidence, no new runtime trace.
+
+- Setup `0x422d8b..0x422db9` scans `[esi+0x8410]` 60-byte records from
+  `[esi+0x8358]` for the first byte `+0x26 == 2`. On a match, `je 0x422daf`
+  stores that single pointer in `[esi+0x41454]` and no further record is read.
+- Capture `0x420893..0x4208ca` runs only for variant 1 (`[esi+0x4143c] == 1`).
+  It passes `[esi+0x41454]` to `FUN_0040edc0` (RVA `0x0edc0`) against the
+  carrier at `[esi+0x41440]`. Other kind-2 records are never tested, and the
+  crossing helper has no direction test. Non-carrier vehicles cannot score.
+- Native first-kind-2 selection therefore matches this evidence. On worlds
+  41-51, every canonical course has exactly one kind-2 record, so first-only
+  and all-segment selection cannot diverge on shipped data.
+- Placement `FUN_00423060` (RVA `0x23060`): 20 draws (`mov eax,0x14`, loop
+  `0x42307a..0x423114`). A draw is rejected only when `FUN_0040d7c0` reports
+  proximity to a vehicle. After 20 rejections the routine jumps to `0x42311a`
+  and uses the last draw, which may be occupied. Native `FunFlagWorld::place`
+  has the same fallback. "Never occupied" holds only when a draw within 20
+  is unoccupied.
+- `tests/fun_capture_zone_asset_test.cpp` (asset-gated, `fun-capture-zone-local-asset`)
+  checks, for worlds 41-51: candidates lie on their recorded face and layer;
+  the capture line lies on drivable faces; candidates share a face-adjacency
+  component with the line. That component check is a weak proxy: every candidate
+  is in the line's component, so it does not model layers or barriers. It also
+  runs a pickup, capture, replacement and pickup cycle through `FunFlagWorld`,
+  with the replacement outside the `0x40d7c0` proximity rule. Native-only.
+- `tests/fun_flag_rule_order_test.cpp` (`fun-flag-rule-order`) encodes native
+  ordering for capture then score-limit finish, CTF minute finish at tick 7560
+  while carrying, Keep minute finish with 30 points, Keep score finish at tick
+  2529 (limit = value x 10), the counter boundary at destruction, pause leaving
+  the counter untouched, reset clearing flag, carrier and counter but not the
+  RNG stream, and the two-participant cases (pickup, capture credit, carrier
+  destruction, respawn, simultaneous crossing, simultaneous contact). Evidence
+  level: static ordering plus native-only regression. No original trace.
+- Open: whether contact is accepted during countdown (`FunFlagWorld` does not
+  gate contact by countdown); whether the original keeps the carrier after
+  finish; the same-tick boundary award before loss; Keep and CTF tie handling;
+  whether replacement can repeat the same location; the original's
+  multi-participant contact order.
+
 ## Replenishment lead from original object dispatch
 
 Static instructions of the pinned executable identify a concrete candidate

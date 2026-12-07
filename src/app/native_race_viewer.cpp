@@ -29,6 +29,7 @@
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/scene_state.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
@@ -2012,6 +2013,13 @@ void report_state(
         std::cout << "placement=diagnostic-centered-orbit scale=viewer-normalized"
                   << " status=provisional-other-course-or-vehicle-translation-unverified\n";
     }
+}
+
+// Process-lifetime Fun gameplay RNG. The frontend starts each race through a
+// new run() call, so the state must live outside a single call.
+simulation::FunGameplayRng& process_fun_gameplay_rng() {
+    static simulation::FunGameplayRng rng;
+    return rng;
 }
 
 int run(const Options& options, app::FrontendRaceRecord* frontend_record,
@@ -4875,10 +4883,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_hud_remaining_centis = fun.limit_kind() == simulation::FunLimitKind::minutes
                     ? std::optional<int>{std::max(0, fun.remaining_ticks()) * 100 / 120}
                     : std::nullopt;
-                if (frontend_record != nullptr) {
-                    frontend_record->fun_final_score = fun.score(0);
-                    frontend_record->fun_final_self_destructions = fun.combat_result(0, 0);
-                }
+                if (frontend_record != nullptr) frontend_record->fun_standings = fun.standings();
                 const char* name = fun.mode() == simulation::FunMode::deathmatch
                     ? "DEATHMATCH" : fun.mode() == simulation::FunMode::capture_flag
                     ? "CAPTURE THE FLAG" : "KEEP THE FLAG";
@@ -5339,6 +5344,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 };
             }
             app::NativeOriginalDriveLoopOptions drive_options;
+            drive_options.fun_rng = &process_fun_gameplay_rng();
             if (frontend_record) drive_options.fun_equipment = frontend_record->fun_equipment;
             if (options.sandbox_course && frontend_record != nullptr) {
                 drive_options.fun_session = frontend_record->fun_session;

@@ -165,9 +165,15 @@ and `20261206T212313Z-2091750`, profile restored to `f3e2723dd2...`) verify:
   list, and car position, placements are deterministic (as verified on world 42
   startup and world 41 Keep-loss replacement).
 
-Native `native_original_drive_loop.cpp` already seeds `fun_refill_rng` from
-wall-clock milliseconds (`std::chrono::steady_clock`) with an optional
-`MCR_QA_FUN_RNG_SEED` deterministic override for tests.
+Native implementation: `simulation::FunGameplayRng` (`include/mcr/simulation/fun_gameplay_rng.hpp`)
+is owned per process by `native_race_viewer.cpp` and passed to
+`native_original_drive_loop.cpp` as `fun_rng`. The drive loop seeds it only on
+the first Fun launch, from wall-clock milliseconds (`std::chrono::steady_clock`,
+see DEVIATIONS) with the optional `MCR_QA_FUN_RNG_SEED` override. Per-race
+setup, in-race restarts and mode switches continue the same state, and flag
+placement shares it with pickup refills. Headless coverage is in
+`tests/fun_objective_candidates_test.cpp` (seed-once semantics) and the
+asset-gated lifecycle block in `tests/fun_objective_candidates_asset_test.cpp`.
 
 The QA config is:
 
@@ -199,30 +205,3 @@ MCR03_TIMEOUT_SECONDS=600 bash analysis/scripts/run-mcr03-wine.sh \
   --drive /mnt/asphalt
 build/dev/mcr_fun_objective_candidates_asset_tests /mnt/asphalt/datfile.dat
 ```
-
-
-## Repeated launches and consecutive matches
-
-Static disassembly of `0x41917c..0x4191a7` shows the original calls
-`timeGetTime()` (`0x45c088`) and seeds `0x46f1ec` via `0x44ebf0` once at
-session/coordinator entry. Two isolated world-41 CTF runs (`20261206T211747Z-2084631`
-and `20261206T212313Z-2091750`, profile restored to `f3e2723dd2...`) verify:
-
-- **Fresh launches vary:** Launch 2 (`fun_rng_calls.bin` `4e21a816...`,
-  `fun_state.bin` `d12fa2e2...`) seeded `934713683` (`0xa5b5deca`) and placed
-  the initial flag at `(-3.3125, 4.21875, 0.0)` (`ret=25459`). Launch 1
-  (`fun_rng_calls.bin` `a58f604b...`, `fun_state.bin` `8dc04497...`) seeded
-  `935051882` (`0x7fd57f85`) and placed Match 1's flag at `(0.9375, -2.8125, 0.0)`
-  (`ret=9300`).
-- **Consecutive matches vary without re-seeding:** After cancelling Match 1 and
-  re-entering world 41 CTF from the Fun tracks selector inside the same Wine
-  process (`20261206T212313Z-2091750`), `0x4191a7` was not called again;
-  `0x46f1ec` continued advancing from its Match-1 state through Match 2's
-  pickups and placed Match 2's flag at `(-0.9375, 0.46875, 0.0)` (`ret=17577`).
-- **Reproducibility from RNG state:** Given the `0x46f1ec` LCG state, candidate
-  list, and car position, placements are deterministic (as verified on world 42
-  startup and world 41 Keep-loss replacement).
-
-Native `native_original_drive_loop.cpp` already seeds `fun_refill_rng` from
-wall-clock milliseconds (`std::chrono::steady_clock`) with an optional
-`MCR_QA_FUN_RNG_SEED` deterministic override for tests.

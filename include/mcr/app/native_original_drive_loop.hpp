@@ -5,6 +5,7 @@
 #include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_flag_world.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
@@ -109,6 +110,10 @@ struct NativeOriginalDriveLoopOptions {
     std::optional<simulation::FunModeSessionConfig> fun_session;
     std::optional<simulation::FunRefillState> fun_equipment;
     std::optional<simulation::FunFlagWorld> fun_world;
+    // Owned by the caller for the whole process. The drive loop seeds it only
+    // on the first Fun launch and then continues the stream. Null uses a
+    // loop-local state, which suits a single standalone run.
+    simulation::FunGameplayRng* fun_rng{};
     std::optional<simulation::FunCaptureLine> fun_capture_line;
     float fun_probe_half_extent{};
     // SDL scancodes for up, down, left and right. All zero keeps the

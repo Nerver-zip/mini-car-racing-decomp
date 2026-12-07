@@ -837,11 +837,14 @@ void compose_race_results(Canvas& canvas, const FrontendComposeAssets& assets,
         canvas.label(small(assets), "Player", {83, 148, 73, 12});
         canvas.label(small(assets), "1.", {163, 148, 50, 12});
         canvas.label(small(assets), "Total", {548, 148, 65, 12});
-        const auto& row = state.post_race.rows.front();
-        canvas.label(small(assets), "1.", {27, 178, 35, 12});
-        canvas.label(small(assets), row.name, {83, 178, 73, 12});
-        canvas.label(small(assets), std::to_string(row.kills), {163, 178, 50, 12});
-        canvas.label(small(assets), std::to_string(row.total), {548, 178, 65, 12});
+        for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 9U; ++i) {
+            const auto& row = state.post_race.rows[i];
+            const int y = 178 + 20 * static_cast<int>(i);
+            canvas.label(small(assets), std::to_string(row.rank) + ".", {27, y, 35, 12});
+            canvas.label(small(assets), row.name, {83, y, 73, 12});
+            canvas.label(small(assets), std::to_string(row.kills), {163, y, 50, 12});
+            canvas.label(small(assets), std::to_string(row.total), {548, y, 65, 12});
+        }
         return;
     }
     if (state.post_race.fun_result) {

@@ -1219,6 +1219,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
     ]
@@ -2785,6 +2786,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
     ]
    },

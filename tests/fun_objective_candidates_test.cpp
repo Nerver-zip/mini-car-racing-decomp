@@ -1,3 +1,4 @@
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_objective_candidates.hpp"
 #include "mcr/simulation/fun_refill_placement.hpp"
 
@@ -58,4 +59,15 @@ int main() {
     assert(fun_objective_candidate_index(32766, 11) == 10);
     assert(!fun_objective_candidate_index(32767, 11));
     assert(!fun_objective_candidate_index(0, 0));
+    // Process-level gameplay stream: one seed plus one advance, then continuity.
+    // Seed 1 advanced once: the next draw is the second value of the seed-1 sequence.
+    std::uint32_t advanced = 1U;
+    (void)next_fun_objective_random(advanced);
+    FunGameplayRng process_rng;
+    assert(!process_rng.seeded());
+    process_rng.seed_once(1U);
+    assert(process_rng.seeded() && process_rng.state_value() == advanced);
+    process_rng.seed_once(12345U); // A later per-race reseed attempt is ignored.
+    assert(process_rng.state_value() == advanced);
+    assert(next_fun_objective_random(process_rng.state()) == 18467U);
 }

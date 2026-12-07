@@ -19,6 +19,17 @@ struct FunModeSessionConfig {
 
 enum class FunScoreEvent { capture, keep_periodic };
 
+// One participant's row in the results. `eliminations` is the sum of the
+// combat-matrix row over other participants; `self_destructions` is the
+// diagonal. `rank` is the 1-based position in standings() order.
+struct FunStanding {
+    std::size_t participant{};
+    int score{};
+    int eliminations{};
+    int self_destructions{};
+    std::size_t rank{};
+};
+
 // Deterministic mode state. The caller owns world simulation, contact checks,
 // pause and rendering. Event methods accept events already validated by those
 // systems; they do not create participants, combat or fabricated pickups.
@@ -44,6 +55,12 @@ public:
     // The original Keep update decrements/awards before processing carrier loss.
     void flag_lost_after_carrier_update();
     [[nodiscard]] std::vector<FunScoreEvent> take_score_events();
+    // Pure results view, valid at any time. Order is ascending on the negated
+    // score (highest score first), with equal scores kept in participant-index
+    // order. The original sort evidence shows only a strictly-greater swap on
+    // negated keys; that equal scores keep index order and that equal scores
+    // share a rank are NOT shown by the evidence (inferred, unverified).
+    [[nodiscard]] std::vector<FunStanding> standings() const;
 
     [[nodiscard]] FunMode mode() const noexcept { return config_.mode; }
     [[nodiscard]] FunLimitKind limit_kind() const noexcept { return config_.limit_kind; }

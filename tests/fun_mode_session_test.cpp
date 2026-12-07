@@ -1696,5 +1696,163 @@ int main() {
               !session.finished(),
               "restarting Keep session clears score, carrier, and tick state");
     }
+    {
+        // Two-participant Deathmatch cycle through the session rules, validated
+        // attribution (FunCombatAttribution) and the vehicle destroy/respawn path
+        // (FunVehicleLifecycle). Hits are direct fixtures, not projectile physics.
+        // Score limit 2. Result: P0 = 2 points, 3 eliminations, 2 self-destructions;
+        // P1 = 1 point, 1 elimination, 0 self-destructions.
+        const auto world = CourseCollisionWorld::flat_plane(20.0F);
+        FunModeSession dm({FunMode::deathmatch, FunLimitKind::score, 2, 2});
+        FunCombatAttribution attr(2U);
+        OriginalVehicleState car0{}, car1{};
+        car0.car_active = car1.car_active = true;
+        car0.max_health = car0.current_health = 60;
+        car1.max_health = car1.current_health = 60;
+        FunVehicleLifecycle life0(car0, world);
+        FunVehicleLifecycle life1(car1, world);
+        for (int i = 0; i < 360; ++i) dm.tick();
+        check(dm.green(), "two-participant Deathmatch reaches green before combat");
+
+        // Destroys `car` with a validated attacker and records the elimination.
+        const auto kill = [&](std::uint8_t attacker, std::uint8_t victim,
+                              FunVehicleLifecycle& life, OriginalVehicleState& car) {
+            const std::array hit{FunFrontProjectileWorld::Hit{attacker, victim, false, false}};
+            attr.observe(hit);
+            car.current_health = -20;
+            life.post_step(car);
+            attr.destroyed(victim, dm, true);
+            attr.clear(victim);
+        };
+        // Respawn takes 120 updates: 119 inactive updates, then active at full health.
+        const auto wait_respawn = [&](FunVehicleLifecycle& life, OriginalVehicleState& car) {
+            for (int i = 0; i < 120; ++i) {
+                dm.tick();
+                check(life.pre_step(car) == (i == 119), "Deathmatch respawn takes 120 updates");
+            }
+            check(car.car_active && car.current_health == 60, "respawned car has full health");
+        };
+
+        // A: P0 eliminates P1. Only the attacker scores.
+        kill(0U, 1U, life1, car1);
+        dm.tick();
+        check(dm.score(0) == 1 && dm.score(1) == 0 && dm.combat_result(0, 1) == 1 &&
+              !dm.finished(), "kill credits the attacker only");
+        wait_respawn(life1, car1);
+
+        // B: P1 eliminates P0.
+        kill(1U, 0U, life0, car0);
+        dm.tick();
+        check(dm.score(0) == 1 && dm.score(1) == 1 && dm.combat_result(1, 0) == 1,
+              "reverse kill credits participant 1");
+        wait_respawn(life0, car0);
+
+        // C: P0 self-destructs with the penalty latch set. The drive loop applies
+        // the penalty before recording the self-result, so the point is removed
+        // and no point is awarded for the self-destruction.
+        attr.observe_self_source(0U);
+        car0.fun_self_damage_penalty = true;
+        car0.current_health = -1;
+        life0.post_step(car0);
+        if (car0.fun_self_damage_penalty) {
+            dm.flagged_destruction_penalty(0U);
+            car0.fun_self_damage_penalty = false;
+        }
+        attr.destroyed(0U, dm, attr.self_source_eligible(0U, false));
+        attr.clear(0U);
+        dm.tick();
+        check(dm.score(0) == 0 && dm.combat_result(0, 0) == 1 && dm.score(1) == 1,
+              "self-destruction with penalty removes one point and scores nothing");
+        wait_respawn(life0, car0);
+
+        // D: self-destruction at zero score. The penalty floor holds at zero.
+        attr.observe_self_source(0U);
+        car0.current_health = -1;
+        life0.post_step(car0);
+        attr.destroyed(0U, dm, attr.self_source_eligible(0U, false));
+        attr.clear(0U);
+        dm.flagged_destruction_penalty(0U);
+        dm.tick();
+        check(dm.score(0) == 0 && dm.combat_result(0, 0) == 2 && dm.score(1) == 1,
+              "penalty floor keeps a zero score at zero");
+        wait_respawn(life0, car0);
+
+        // E: P0 reaches the score limit with two more kills.
+        kill(0U, 1U, life1, car1);
+        dm.tick();
+        check(dm.score(0) == 1 && !dm.finished(), "second P0 kill is below the limit");
+        wait_respawn(life1, car1);
+        kill(0U, 1U, life1, car1);
+        check(dm.score(0) == 2 && !dm.finished(), "limit is evaluated on the update, not at the kill");
+        dm.tick();
+        check(dm.finished() && !dm.ready_for_results() && dm.finish_runout_remaining() == 600U,
+              "score limit ends the match and starts the 600-update runout");
+        dm.record_combat_result(0U, 1U);
+        dm.credited_elimination(1U, 0U);
+        check(dm.score(0) == 2 && dm.score(1) == 1 && dm.combat_result(0, 1) == 3,
+              "events after the finish do not score or enter the matrix");
+
+        const auto order = dm.standings();
+        check(order.size() == 2U && order[0].participant == 0U && order[0].rank == 1U &&
+              order[0].score == 2 && order[0].eliminations == 3 &&
+              order[0].self_destructions == 2 && order[1].participant == 1U &&
+              order[1].rank == 2U && order[1].score == 1 && order[1].eliminations == 1 &&
+              order[1].self_destructions == 0,
+              "standings rank the two-participant duel by score with attributed counts");
+
+        for (int i = 0; i < 599; ++i) dm.tick();
+        check(!dm.ready_for_results() && dm.finish_runout_remaining() == 1U,
+              "Deathmatch runout keeps its last update before results");
+        dm.tick();
+        check(dm.ready_for_results(), "Deathmatch runout ends after 600 updates");
+    }
+    {
+        // Tie handling. Equal scores keep participant order and receive distinct
+        // positional ranks; this is the implemented rule, NOT verified against
+        // original tie behaviour (see FunModeSession::standings).
+        FunModeSession tie({FunMode::deathmatch, FunLimitKind::score, 2, 2});
+        tie.record_combat_result(0U, 1U);
+        tie.record_combat_result(1U, 0U);
+        tie.record_combat_result(0U, 1U);
+        tie.record_combat_result(1U, 0U);
+        tie.tick();
+        const auto order = tie.standings();
+        check(tie.finished() && tie.score(0) == 2 && tie.score(1) == 2,
+              "simultaneous equal scores reach the limit in one update");
+        check(order[0].participant == 0U && order[0].rank == 1U &&
+              order[1].participant == 1U && order[1].rank == 2U,
+              "equal-score tie keeps participant index order (inferred, unverified)");
+
+        // Three participants: strict ordering by score, equal keys stay in index order.
+        FunModeSession three({FunMode::deathmatch, FunLimitKind::score, 10, 3});
+        three.record_combat_result(0U, 2U);
+        three.record_combat_result(1U, 0U);
+        three.record_combat_result(2U, 1U);
+        three.record_combat_result(2U, 0U);
+        three.tick();
+        const auto ranked = three.standings();
+        // Scores are P0=1, P1=1, P2=2; P2 eliminated twice.
+        check(ranked.size() == 3U && ranked[0].participant == 2U && ranked[0].score == 2 &&
+              ranked[0].eliminations == 2 && ranked[1].participant == 0U &&
+              ranked[2].participant == 1U && ranked[0].rank == 1U && ranked[1].rank == 2U &&
+              ranked[2].rank == 3U && ranked[1].score == 1 && ranked[2].score == 1,
+              "three-participant standings order by score with index order for equal scores");
+
+        // Timed zero-point finish: both participants score zero.
+        FunModeSession timed_zero({FunMode::deathmatch, FunLimitKind::minutes, 1, 2});
+        for (int i = 0; i < 7560; ++i) timed_zero.tick();
+        const auto zero_order = timed_zero.standings();
+        check(timed_zero.finished() && zero_order[0].participant == 0U &&
+              zero_order[0].score == 0 && zero_order[1].score == 0,
+              "zero-point timed finish produces ordered standings");
+
+        // Solo: one row, rank 1, with the self-result on the diagonal.
+        FunModeSession solo({FunMode::deathmatch, FunLimitKind::score, 5, 1});
+        solo.record_combat_result(0U, 0U);
+        const auto solo_rows = solo.standings();
+        check(solo_rows.size() == 1U && solo_rows[0].rank == 1U &&
+              solo_rows[0].self_destructions == 1 && solo_rows[0].eliminations == 0 &&
+              solo_rows[0].score == 0, "solo standings contain one row with rank 1");
+    }
     return failures == 0 ? 0 : 1;
 }

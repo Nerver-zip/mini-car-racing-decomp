@@ -395,6 +395,15 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME fun-mode-score COMMAND mcr_fun_mode_score_tests)
 
+    add_executable(mcr_fun_flag_rule_order_tests tests/fun_flag_rule_order_test.cpp)
+    target_link_libraries(mcr_fun_flag_rule_order_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_flag_rule_order_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_flag_rule_order_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-flag-rule-order COMMAND mcr_fun_flag_rule_order_tests)
+
     add_executable(mcr_ghost_track_tests tests/ghost_track_test.cpp)
     target_link_libraries(mcr_ghost_track_tests PRIVATE mcr_vehicle_simulation)
     add_test(NAME ghost-track COMMAND mcr_ghost_track_tests)
@@ -580,6 +589,9 @@ if(MCR_BUILD_TESTS)
     add_executable(mcr_fun_objective_candidates_asset_tests tests/fun_objective_candidates_asset_test.cpp)
     target_link_libraries(mcr_fun_objective_candidates_asset_tests PRIVATE mcr_vehicle_simulation)
 
+    add_executable(mcr_fun_capture_zone_asset_tests tests/fun_capture_zone_asset_test.cpp)
+    target_link_libraries(mcr_fun_capture_zone_asset_tests PRIVATE mcr_vehicle_simulation)
+
     add_executable(mcr_course_payload_asset_tests
       tests/course_payload_asset_test.cpp)
     target_link_libraries(mcr_course_payload_asset_tests
@@ -749,6 +761,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME fun-objective-candidates-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_objective_candidates_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME fun-capture-zone-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_fun_capture_zone_asset_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME course-candidate-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")

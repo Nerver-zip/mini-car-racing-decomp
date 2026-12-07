@@ -96,4 +96,26 @@ std::vector<FunScoreEvent> FunModeSession::take_score_events() {
     return std::exchange(score_events_, {});
 }
 
+std::vector<FunStanding> FunModeSession::standings() const {
+    const std::size_t n = config_.participants;
+    std::vector<FunStanding> rows(n);
+    for (std::size_t p = 0; p < n; ++p) {
+        auto& row = rows[p];
+        row.participant = p;
+        row.score = score_.score(p);
+        for (std::size_t v = 0; v < n; ++v) {
+            const int value = combat_matrix_[p * n + v];
+            if (v == p) row.self_destructions = value;
+            else row.eliminations += value;
+        }
+    }
+    // Negated-score key, ascending. stable_sort keeps participant order for
+    // equal keys; see the header for what the evidence does and does not show.
+    std::stable_sort(rows.begin(), rows.end(), [](const FunStanding& a, const FunStanding& b) {
+        return -a.score < -b.score;
+    });
+    for (std::size_t i = 0; i < n; ++i) rows[i].rank = i + 1U;
+    return rows;
+}
+
 }  // namespace mcr::simulation
