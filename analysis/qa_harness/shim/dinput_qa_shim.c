@@ -522,6 +522,9 @@ static uint32_t g_fun_penalty_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
 static uint32_t g_fun_duel_pose_trace = 0U;
 static uint32_t g_fun_duel_emp_trace = 0U;
+/* FUN_P1_INPUT_SCRIPT=1 lets the P1KEY spans drive driver 1 in interactive mode
+ * too (default 0: batch only, as before). Research only. */
+static uint32_t g_fun_p1_input_script = 0U;
 static uint32_t g_fun_finish_trace = 0U;
 static uint32_t g_fun_upgrade_trace = 0U;
 static uint32_t g_audio_trace = 0U;
@@ -882,6 +885,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_duel_pose_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_DUEL_EMP_TRACE")) {
         g_fun_duel_emp_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_P1_INPUT_SCRIPT")) {
+        g_fun_p1_input_script = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
         g_fun_prepare_swarmer = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_DISRUPTOR")) {
@@ -4026,9 +4031,10 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
     if (mask & QA_KEY_FRONT1) keys[DIK_LCONTROL] = 0x80U;
     if (mask & QA_KEY_REAR) keys[DIK_LMENU] = 0x80U;
 
-    /* Driver 1 scripted input (batch P1KEY spans). It uses keys that driver 0
-     * never reads, so the two drivers can be steered independently. */
-    if (g_mode == QA_MODE_BATCH) {
+    /* Driver 1 scripted input (P1KEY spans, batch or FUN_P1_INPUT_SCRIPT=1 in
+     * interactive mode). It uses keys that driver 0 never reads, so the two
+     * drivers can be steered independently. */
+    if (g_mode == QA_MODE_BATCH || (g_mode == QA_MODE_INTERACTIVE && g_fun_p1_input_script)) {
         uint8_t p1 = lookup_p1_key_mask(g_sim_ticks);
         if (p1 & QA_KEY_UP)    keys[DIK_W] = 0x80U;
         if (p1 & QA_KEY_DOWN)  keys[DIK_S] = 0x80U;

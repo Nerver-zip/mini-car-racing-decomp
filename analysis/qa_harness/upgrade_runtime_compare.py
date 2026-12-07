@@ -59,21 +59,42 @@ def observed_bits(obs: dict) -> dict:
     }
 
 
+FIELDS = ("top_bits", "accel_bits", "max_health", "nominal_bits", "drag_bits", "roll_bits")
+# Time Trial has no garage. The observed car carries engine 2, tire 2, armor 0 in
+# every captured Time Trial run (MCR-13-UPGRADE-FORMULAS.md, "Time Trial"). The
+# requested model is not necessarily the model that was entered, so the observed
+# bytes are matched against every model at this loadout.
+TIME_TRIAL_LOADOUT = (2, 2, 0)
+
+
 def compare_run(run_dir: Path) -> dict:
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
     req = manifest["requested"]
     obs = manifest.get("observed")
     if obs is None:
         return {"run": run_dir.name, "status": manifest.get("status"), "fields": None}
-    native = native_row(req["model"], req["motor"], req["tires"], req["armor"])
     seen = observed_bits(obs)
+    time_trial = manifest.get("mode") == "time_trial"
+    model_hits: list[int] = []
+    if time_trial:
+        engine, tire, armor = TIME_TRIAL_LOADOUT
+        model_hits = [m for m in range(8)
+                      if all(native_row(m, engine, tire, armor)[k] == seen[k] for k in FIELDS)]
+        # Compare against the single model that matches every field, else the request.
+        model = model_hits[0] if len(model_hits) == 1 else req["model"]
+        native = native_row(model, engine, tire, armor)
+        loadout = {"model": model, "motor": engine, "tires": tire, "armor": armor}
+    else:
+        native = native_row(req["model"], req["motor"], req["tires"], req["armor"])
+        loadout = req
     fields = {}
-    for key in ("top_bits", "accel_bits", "max_health", "nominal_bits", "drag_bits", "roll_bits"):
+    for key in FIELDS:
         fields[key] = {"observed": seen[key], "native": native[key], "match": seen[key] == native[key]}
-    # Solver/armor fields that have no native counterpart in the row.
-    return {
+    result = {
         "run": run_dir.name,
+        "mode": manifest.get("mode", "ctf_garage"),
         "requested": req,
+        "compared_against": loadout,
         "status": "compared",
         "fields": fields,
         "all_match": all(f["match"] for f in fields.values()),
@@ -81,6 +102,10 @@ def compare_run(run_dir: Path) -> dict:
         "divisor_8b8": obs["divisor_8b8"],
         "upgrade_car_sha256": manifest.get("upgrade_car_sha256"),
     }
+    if time_trial:
+        result["native_models_matching_observed"] = model_hits
+        result["requested_model_matches"] = req["model"] in model_hits
+    return result
 
 
 def main() -> int:
@@ -100,10 +125,15 @@ def main() -> int:
         if r["fields"] is None:
             print(f"| {r['run']} | - | - | not captured ({r['status']}) | | | | | | no |")
             continue
-        q = r["requested"]
+        q = r["compared_against"]
         f = r["fields"]
-        cells = [f"{k}: {'=' if v['match'] else '!='}" for k, v in f.items()]
-        print(f"| {r['run']} | {q['model']} | {q['motor']}/{q['tires']}/{q['armor']} | "
+        if r["mode"] == "time_trial":
+            model_cell = f"{r['requested']['model']} requested, native {q['model']} matched"
+            levels_cell = "TT 2/2/0 (no garage)"
+        else:
+            model_cell = str(q["model"])
+            levels_cell = f"{q['motor']}/{q['tires']}/{q['armor']}"
+        print(f"| {r['run']} | {model_cell} | {levels_cell} | "
               f"{f['top_bits']['observed']} vs {f['top_bits']['native']} | "
               f"{f['accel_bits']['observed']} vs {f['accel_bits']['native']} | "
               f"{f['max_health']['observed']} vs {f['max_health']['native']} | "

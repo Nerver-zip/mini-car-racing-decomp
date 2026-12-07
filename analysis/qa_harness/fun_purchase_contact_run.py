@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Garage-purchase two-driver contact run on the isolated headless Wine runner (MCR-13).
+
+Batch-mode counterpart of fun_duel_run.py for absolute-tick key scripts:
+
+  * P0 (participant 0) buys one item through the original garage (--buy weapon:N or
+    defense:N, the same menu route as fun_duel_run.py). Nothing is prepared: no pose,
+    no weapon round, no health, score or projectile field is written.
+  * P0 keys are scripted per race tick with --p0-key START:END:0xMASK (shim KEY).
+    Bits: 0x01 up, 0x40 front 1 (EMP-Missile), 0x80 rear (mine drop).
+  * P1 (participant 1) is parked unless --p1-key spans are given (shim P1KEY with
+    FUN_P1_INPUT_SCRIPT=1; seeded W/A/S/D, Z, X bindings, independent of P0).
+
+Outputs under the ignored analysis/raw/qa-harness/<NAME>/: qa-io/ (duel pose, EMP,
+collision and projectile traces), config.txt, manifest.json with a compact summary of
+the observed health, source, EMP and velocity rows. The prefix profile is backed up
+before the run and restored by hash afterwards.
+
+Usage:
+  fun_purchase_contact_run.py --name RUN --buy weapon:6 --p0-key 500:506:0x40
+      [--p1-key 500:540:0x09] [--end-tick 900]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT))
+
+from analysis.qa_harness.fun_duel_run import (  # noqa: E402
+    DAT_SHA,
+    DEFENSE_CELLS,
+    EXE_SHA,
+    PROFILE,
+    SEED,
+    UNSET_ENV,
+    WEAPON_CELLS,
+    build_route,
+    load_seeded_profile,
+    parse_p1_span,
+    sha256,
+)
+
+RUNNER = ROOT / "analysis/scripts/run-mcr03-wine.sh"
+RUN_ROOT = ROOT / "analysis/raw/qa-harness"
+SHIM_DLL = RUN_ROOT / "bin/dinput.dll"
+EXE = ROOT / "original/asphalt-duell/AsphaltDuell.exe"
+DAT = ROOT / "extracted/asphalt-duell/datfile.dat"
+POSE_ROW = struct.Struct("<II5diiiI")
+EMP_ROW = struct.Struct("<14I4d")  # fun_duel_emp.bin: 14 u32 then 4 doubles per participant
+EMP_FIELDS = ("tick", "who", "health", "source", "a0c", "emp_mask", "emp_0", "emp_1",
+              "emp_2", "emp_3", "emp_4", "emp_5", "glue", "alive")
+QA_KEY_BITS = {"up": 0x01, "front1": 0x40, "rear": 0x80}
+
+
+def parse_key_span(spec: str) -> tuple[int, int, int]:
+    start, end, mask = parse_p1_span(spec)  # same START:END:0xMASK grammar
+    return start, end, mask
+
+
+def read_pose(path: Path) -> list[tuple]:
+    if not path.is_file():
+        return []
+    data = path.read_bytes()
+    return [POSE_ROW.unpack_from(data, i) for i in range(0, len(data) - POSE_ROW.size + 1,
+                                                          POSE_ROW.size)]
+
+
+def read_emp(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    rows = []
+    size = EMP_ROW.size + 0  # one participant row per record (EMP_ROW covers 14 u32 + 4 f64)
+    data = path.read_bytes()
+    for i in range(0, len(data) - size + 1, size):
+        vals = EMP_ROW.unpack_from(data, i)
+        rec = dict(zip(EMP_FIELDS, vals[:14]))
+        rec.update({"vx": vals[14], "vy": vals[15], "x": vals[16], "y": vals[17]})
+        rows.append(rec)
+    return rows
+
+
+def summarise(qa_io: Path) -> dict:
+    """Observed events only: health changes, EMP flag/counters, positions at key ticks."""
+    out: dict = {}
+    pose = read_pose(qa_io / "fun_duel_pose.bin")
+    for who in (0, 1):
+        rows = [r for r in pose if r[1] == who]
+        if not rows:
+            continue
+        first_health = rows[0][7]
+        changes = [(r[0], r[7], r[9]) for r in rows if r[7] != first_health]
+        out[f"p{who}"] = {
+            "first_tick": rows[0][0], "initial_health": first_health,
+            "start_pose": {"x": rows[0][2], "y": rows[0][3], "fx": rows[0][5], "fy": rows[0][6]},
+            "end_pose": {"x": rows[-1][2], "y": rows[-1][3], "fx": rows[-1][5], "fy": rows[-1][6],
+                         "tick": rows[-1][0]},
+            "health_changes": changes[:8],
+            "final_health": rows[-1][7],
+        }
+    emp = read_emp(qa_io / "fun_duel_emp.bin")
+    if emp:
+        for who in (0, 1):
+            mine = [r for r in emp if r["who"] == who]
+            if not mine:
+                continue
+            flagged = [r for r in mine if r["emp_mask"] != 0]
+            out[f"emp_p{who}"] = {
+                "rows": len(mine),
+                "first_emp_tick": flagged[0]["tick"] if flagged else None,
+                "emp_counter_at_first": flagged[0]["emp_0"] if flagged else None,
+                "last_emp_tick": flagged[-1]["tick"] if flagged else None,
+                "health_source_at_last": mine[-1]["source"],
+            }
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--buy", required=True, help="P0 garage item: weapon:N (1..9) or defense:N (1..4)")
+    ap.add_argument("--gap", type=int, default=6, help="seconds between garage clicks")
+    ap.add_argument("--p0-key", action="append", default=[], metavar="START:END:0xMASK")
+    ap.add_argument("--p1-key", action="append", default=[], metavar="START:END:0xMASK")
+    ap.add_argument("--end-tick", type=int, default=900)
+    ap.add_argument("--timeout", type=int, default=600, help="hard runner timeout, seconds")
+    ap.add_argument("--iso", default="/mnt/asphalt")
+    args = ap.parse_args()
+
+    kind, _, number = args.buy.partition(":")
+    if not ((kind == "weapon" and int(number) in WEAPON_CELLS) or
+            (kind == "defense" and int(number) in DEFENSE_CELLS)):
+        raise SystemExit("--buy must be weapon:N (1..9) or defense:N (1..4)")
+    route = build_route(args.buy, args.gap)
+    p0_spans = [parse_key_span(s) for s in args.p0_key]
+    p1_spans = [parse_key_span(s) for s in args.p1_key]
+    if any(s[0] < 500 for s in p0_spans + p1_spans):
+        raise SystemExit("key spans start at race tick 500 or later (EMP trace starts at 480)")
+    if max((s[1] for s in p0_spans + p1_spans), default=0) > args.end_tick:
+        raise SystemExit("key spans must end at or before --end-tick")
+
+    for path in (EXE, DAT):
+        if not path.is_file():
+            raise SystemExit(f"missing local canonical file: {path}")
+    if sha256(EXE) != EXE_SHA or sha256(DAT) != DAT_SHA:
+        raise SystemExit("canonical executable or DAT hash mismatch")
+    if not SHIM_DLL.is_file():
+        raise SystemExit("build the shim first: python3 analysis/qa_harness/build_shim.py")
+
+    session = RUN_ROOT / args.name
+    if session.exists():
+        raise SystemExit(f"refusing to reuse existing run dir {session}")
+    qa_io = session / "qa-io"
+    qa_io.mkdir(parents=True)
+
+    lines = [
+        "MODE=batch", "ALLOW_FALSE_START=1", "CAPTURE_EVERY=0", "RENDER_STRIDE=1000000000",
+        f"MAX_SIM_TICKS={args.end_tick + 10}", "MAX_TOTAL_STEPS=9000", "EXIT_ON_DONE=1",
+        "FUN_TRACE=1", "FUN_DUEL_POSE_TRACE=1", "FUN_COLLISION_TRACE=1", "FUN_DUEL_EMP_TRACE=1",
+        "FUN_PROJ_STATE_FROM=480", f"FUN_PROJ_STATE_TRACE={args.end_tick}",
+    ]
+    lines += [f"KEY={s}:{e}:{m:#04x}" for s, e, m in p0_spans]
+    if p1_spans:
+        lines += ["FUN_P1_INPUT_SCRIPT=1"]
+        lines += [f"P1KEY={s}:{e}:{m:#04x}" for s, e, m in p1_spans]
+    config = session / "config.txt"
+    config.write_text("\n".join(lines) + "\n", encoding="ascii")
+
+    backup = session / "profile-before.ini"
+    before_hash = sha256(PROFILE) if PROFILE.is_file() else None
+    if PROFILE.is_file():
+        shutil.copy2(PROFILE, backup)
+    PROFILE.parent.mkdir(parents=True, exist_ok=True)
+    PROFILE.write_bytes(load_seeded_profile())
+
+    env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
+    env["MCR03_TIMEOUT_SECONDS"] = str(args.timeout)
+    env["MCR03_CAPTURE_SCREEN"] = "1"
+    env["MCR03_CAPTURE_DELAY_SECONDS"] = str(route[-1][0] + 5)
+    cmd = ["bash", str(RUNNER), "--qa-shim-config", str(config), "--qa-io-dir", str(qa_io)]
+    for sec, x, y in route:
+        cmd += ["--click-after", str(sec), str(x), str(y)]
+    cmd.append(args.iso)
+
+    manifest = {
+        "run": args.name,
+        "label": "garage purchase and scripted keys only: no pose, weapon round, health, score "
+                 "or projectile field is prepared or injected",
+        "purchase": args.buy,
+        "route": [list(step) for step in route],
+        "p0_keys": [list(s) for s in p0_spans],
+        "p1_mode": "scripted" if p1_spans else "parked",
+        "p1_keys": [list(s) for s in p1_spans],
+        "end_tick": args.end_tick,
+        "seed_profile": SEED,
+        "seeded_profile_sha256": sha256(PROFILE),
+        "profile_before_sha256": before_hash,
+        "exe_sha256": EXE_SHA,
+        "dat_sha256": DAT_SHA,
+        "shim_dll_sha256": sha256(SHIM_DLL),
+        "status": "running",
+    }
+    started = time.time()
+    try:
+        proc = subprocess.run(cmd, cwd=str(ROOT), env=env, text=True, capture_output=True,
+                              check=False, timeout=args.timeout + 120)
+        (session / "runner_stdout.log").write_text(proc.stdout, encoding="utf-8")
+        (session / "runner_stderr.log").write_text(proc.stderr, encoding="utf-8")
+        manifest["runner_exit"] = proc.returncode
+    except subprocess.TimeoutExpired:
+        manifest["status"] = "timeout"
+    finally:
+        if backup.exists():
+            shutil.copy2(backup, PROFILE)
+        elif PROFILE.exists():
+            PROFILE.unlink()
+        manifest["profile_restored"] = (sha256(PROFILE) if PROFILE.is_file() else None) == before_hash
+        manifest["seconds"] = round(time.time() - started, 1)
+        shim_log = qa_io / "shim.log"
+        text = shim_log.read_text(errors="replace") if shim_log.is_file() else ""
+        manifest["hooks_verified"] = "verified QA hooks on canonical AsphaltDuell.exe" in text
+        manifest["race_entered"] = "hook_init_step race entered" in text
+        manifest["outputs"] = {}
+        for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_collision_calls.bin",
+                     "fun_proj_state.bin", "telemetry.bin"):
+            path = qa_io / name
+            if path.is_file():
+                manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}
+        for sub in ("frames", "frames_full"):
+            shutil.rmtree(qa_io / sub, ignore_errors=True)
+        if manifest["status"] == "running":
+            if manifest.get("runner_exit") != 0:
+                manifest["status"] = "runner_failed"
+            elif not manifest["race_entered"] or "fun_duel_pose.bin" not in manifest["outputs"]:
+                manifest["status"] = "no_race"
+            else:
+                manifest["status"] = "captured"
+        manifest["summary"] = summarise(qa_io)
+        (session / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({k: manifest.get(k) for k in
+                          ("run", "status", "runner_exit", "hooks_verified", "race_entered",
+                           "profile_restored", "p1_mode", "summary")}, indent=2))
+    return 0 if manifest["status"] == "captured" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

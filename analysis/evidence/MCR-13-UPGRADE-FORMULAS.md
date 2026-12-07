@@ -229,18 +229,26 @@ no garage price (`---`, [FRONTEND-GARAGE-ROUTES.md](FRONTEND-GARAGE-ROUTES.md)),
 so no purchase is possible there. Observed (run `shim.log` race entered,
 `fun_state` race type 1, course 0):
 
-| Run | Requested model | Observed car (fields matched to native `from_model_index`) | Status |
+| Run | Requested model | Observed car (all six fields compared with native `from_model_index`) | Status |
 | --- | --- | --- | --- |
-| `mcr13-upgrade-tt-m3` | 3 | model 3, engine 2, tire 2, armor 0 (`top 401211c956590c17`, `accel 41635bd0`, health 100, nominal `40342349`; drag and roll equal) | matched; all six equal to native `(3,2,2,0)` |
-| `mcr13-upgrade-tt-m5` | 5 | matched native model 4 at `(4,2,2,0)` on all six fields; the vehicle selector stepped one car fewer than requested in that run | matched, mislabeled step count |
+| `mcr13-upgrade-tt-m3` | 3 | native model 3 at `(3,2,2,0)` on all six fields (`top 401211c956590c17`, `accel 41635bd0`, health 100, nominal `40342349`, drag and roll equal). No other model matches. | observed; golden row in the test |
+| `mcr13-upgrade-tt-m5` | 5 | native model 4 at `(4,2,2,0)` on all six fields (`top 40106d42af923a30`, `accel 4151de99`, health 100, nominal `403ec3a8`). No native model 5 match. | observed as model 4; golden row in the test |
 | `mcr13-upgrade-tt-m5b` | 5 | no race entered before the runner timeout (5 s click gap) | `no_snapshot`, not used |
 
-A zero-level native row does not match the Time Trial snapshot (for example model 3
-native `(3,0,0,0)` top `400a666660000000`). The Time Trial car therefore carries
-**engine 2 and tire 2 with armor 0**. **Observed:** that loadout in two Time Trial
-runs with the same restored profile. **Unverified:** whether it is a fixed Time
-Trial loadout or the profile's stored car state, because the profile was the same
-in every run and the profile content was not decoded.
+`upgrade_runtime_compare.py` previously compared these snapshots with the
+requested zero levels and reported them as mismatches. That was a comparison
+error, not a native error. For Time Trial it now matches the snapshot against
+all eight models at engine 2, tire 2, armor 0 and reports the matching model.
+A zero-level native row does not match the Time Trial snapshot (for example
+model 3 native `(3,0,0,0)` top `400a666660000000`).
+
+The Time Trial car therefore carries **engine 2 and tire 2 with armor 0**.
+**Observed:** that loadout in two Time Trial runs with the same restored profile.
+**Unverified:** whether it is a fixed Time Trial loadout or the profile's stored
+car state, because the profile was the same in every run and the profile content
+was not decoded. **Inferred:** the model 4 in `tt-m5` is a lost vehicle-selector
+step (one fewer than requested); the run did not record the selector state, so the
+cause is not observed.
 
 Process notes: the Time Trial route is timing-sensitive. A 5-second click gap
 stalled before the race in `mcr13-upgrade-tt-m5b`; the 4-second gap used by the

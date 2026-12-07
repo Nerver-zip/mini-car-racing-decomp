@@ -947,3 +947,42 @@ were run on these paths):
 4. **Native comparison:** the two-car EMP hit has no native replay in the harness
    (`CombatScenario`/`FunFrontProjectileWorld` do not replay two cars against a
    prepared pose). That comparison is open.
+
+### Garage-purchase contact pilots (MCR-13, 2026-12-07, blocked)
+
+`analysis/qa_harness/fun_purchase_contact_run.py` is a batch driver for the
+purchased-item case. It runs the original menu route with a garage purchase
+(`--buy weapon:N` or `defense:N`, Fun options money high, P0 buys through the garage),
+then races. It writes `KEY` (P0) and `P1KEY` (P1) spans, which must be at least 500
+ticks so the race is in progress, and it prepares only the initial conditions. A
+manifest records `purchase`, `p0_keys`, `p1_mode`, `p1_keys` and a summary of health,
+EMP and pose changes. P1 is parked unless `--p1-key` spans are given
+(`FUN_P1_INPUT_SCRIPT=1` in the shim config).
+
+Pilots on the mine and EMP-Missile paths (3-pilot limit reached on the mine path):
+
+| Run | Purchase | Outcome |
+| --- | --- | --- |
+| `mcr13-mine-buy-a` | defense:1 | Race entered; P1 parked; no contact recorded. |
+| `mcr13-mine-buy-b` | defense:1 | Race entered; P1 steered to y ≈ 0.28; the drop was about 0.56 units off P1's lane. No contact. |
+| `mcr13-mine-buy-c` (attempt 1) | defense:1 | Failed the headless smoke check. Not a game pilot; the failure was caused by starting it during the previous Wine teardown. |
+| `mcr13-mine-buy-c` (attempt 2) | defense:1 | Game launched but no X11 window was found for the first click; `runner_failed` after 241 s. Race not entered. |
+| `mcr13-emp-buy-a` | weapon:6 | Route ran to completion (16 clicks, all on stable windows) but the race was never entered; the runner timed out at 547 s (Wine status 124). No pose, EMP or projectile trace. |
+
+Blockers:
+
+1. **Mine contact on a second driver is not captured.** The native contact test is
+   mesh-based, so the mine must be dropped on P1's lane. The one run that reached the
+   race (`mcr13-mine-buy-b`) dropped it 0.56 units off P1's lane, and P0 cannot shift
+   that far laterally with the short steer used. The mine path is exhausted (three game
+   pilots).
+2. **EMP-Missile purchase is not captured.** `mcr13-emp-buy-a` never reached the race,
+   so no hit can be compared. The weapons tab is the documented entry tab
+   (`fun_duel_run.py`), and the route differs from the defense route only by the tab
+   click, so the cause is unexplained. The logs show no launch or menu error and no
+   screenshot was taken during the menus. Two pilots remain on this path; one more
+   identical run would probably repeat the result, so it was not started without a
+   diagnosis.
+3. **Native comparison** for the purchased EMP and mine contacts therefore cannot be
+   done; no native fix was made on these paths. The prepared two-car EMP hit above
+   (`mcr13-standoff-emp-d`) is still the only EMP-Missile opponent evidence.

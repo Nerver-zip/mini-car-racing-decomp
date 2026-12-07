@@ -22,9 +22,12 @@ notes it draws on are listed in the Sources section.
 
 ## Method and limits
 
-- **No new runtime capture.** This session ran no Wine, Xvfb or GUI. The
-  Original-side evidence below is what the earlier notes recorded. Nothing
-  here is a new observation.
+- **Runtime capture in this pass is limited to upgrades.** The ten upgrade
+  captures (`mcr13-upgrade-*`) were compared without Wine, and their rows are
+  observed (see the upgrade rows). Garage-bought mine and EMP-Missile contacts
+  on a second driver were attempted under headless Wine (`mcr13-mine-buy-a/b/c`,
+  `mcr13-emp-buy-a`); none produced a contact. Those rows keep their earlier
+  status. Details: [QA harness blockers](../../docs/QA-HARNESS.md#garage-purchase-contact-pilots-mcr-13-2026-12-07-blocked).
 - **Test names** were checked against the `add_test` entries in
   `CMakeLists.txt` and the test sources. Check labels quoted below come from
   those sources.
@@ -124,9 +127,9 @@ Native: `include/mcr/simulation/original_physics.hpp`,
 
 | Category | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- |
-| Motor (engine) | `FUN_0040d440` arithmetic, instruction-level (static; `MCR-13-UPGRADE-FORMULAS.md`) | Recovered arithmetic for engine, tire and armor levels 0-5; the golden table checks each model, category and level | `original-upgrade-formula` (8 models x 3 categories x levels 0-5, other categories at 0), `fun-upgrade-runtime-unit`, `fun-garage-transfer` | static (formula) + direct observation (six purchased-state runs, tick 504) | partial | Runtime coverage: levels 1, 2, 3 and 5 on model 0 (2/3/5 on model 0; 5/2/3 on model 2). Level 4 and models other than 0 and 2 are not observed at runtime. Driving consequences (acceleration from rest, time to speed, uphill and downhill, turning, collision recovery, nitro interaction) are not measured. |
-| Tires / traction | Same routine (static) | Tire factor on the relevant acceleration parameter, per the same arithmetic | `original-upgrade-formula`, `original-physics` | static + the same six runs | partial | Tire fidelity beyond one stat factor (grip, steering, drift, braking, oil and glue contact, surface and inclined terrain) not measured. GOAL section 11 warns against reducing this to a single multiplier. |
-| Armor | Same routine (static); `+0xa14` latch | Maximum health step per level (native setup per GOAL section 11) | `original-upgrade-formula`, `fun-damage-effects` | static + the same six runs | partial | Armor effect on damage absorption, destruction threshold and respawn health not measured beyond the stored value. `+0xa14` clear unmodelled. |
+| Motor (engine) | `FUN_0040d440` arithmetic, instruction-level (static; `MCR-13-UPGRADE-FORMULAS.md`) | Recovered arithmetic for engine, tire and armor levels 0-5; the golden table checks each model, category and level | `original-upgrade-formula` (8 models x 3 categories x levels 0-5, other categories at 0), `fun-upgrade-runtime-unit`, `fun-garage-transfer` | static (formula) + direct observation (ten purchased-state runs, tick 504; two Time Trial snapshots) | partial | Runtime coverage (observed, native bit-identical): levels 1 through 5 in each category; models 0, 1, 2, 3, 5 and 7 at purchased levels; model 4 only in Time Trial at engine 2 / tire 2 / armor 0. Models 4 and 6 at purchased levels and Time Trial with purchased levels are not observed. Driving consequences (acceleration from rest, time to speed, uphill and downhill, turning, collision recovery, nitro interaction) are not measured. |
+| Tires / traction | Same routine (static) | Tire factor on the relevant acceleration parameter, per the same arithmetic | `original-upgrade-formula`, `original-physics` | static + the same ten runs | partial | Tire fidelity beyond one stat factor (grip, steering, drift, braking, oil and glue contact, surface and inclined terrain) not measured. GOAL section 11 warns against reducing this to a single multiplier. |
+| Armor | Same routine (static); `+0xa14` latch | Maximum health step per level (native setup per GOAL section 11) | `original-upgrade-formula`, `fun-damage-effects` | static + the same ten runs | partial | Armor effect on damage absorption, destruction threshold and respawn health not measured beyond the stored value. `+0xa14` clear unmodelled. |
 
 Open items from `MCR-13-UPGRADE-FORMULAS.md`: the theme-5 branch is not
 modelled (unverified for any other course); the second caller's three-push
@@ -160,8 +163,8 @@ the runtime run on model 0 confirms the role mapping for distinct levels.
 | Rear equipment | All 5 | partial | Section 2 |
 | Special equipment | All 4 | partial | Section 3 |
 | Vehicle upgrades | Engine, tires, armor | partial | Section 4 |
-| Vehicle models | All 8 | partial (formula covers all 8; runtime on models 0 and 2) | Section 4 |
-| Upgrade levels | 0-5 | partial (formula covers 0-5; runtime levels 1, 2, 3, 5) | Section 4 |
+| Vehicle models | All 8 | partial (formula covers all 8; runtime on models 0, 1, 2, 3, 5, 7 at purchased levels and model 4 in Time Trial) | Section 4 |
+| Upgrade levels | 0-5 | partial (formula covers 0-5; runtime levels 1 through 5 in each category) | Section 4 |
 | Projectile targets | None, one, multiple, protected, moving | none, one, protected: verified (bounded). multiple: native-only. moving: **missing** (no Original moving-target capture; hosted cars are fixed-pose) | Sections 1, 6 |
 | Geometry | Flat, slopes, ramps, walls, layered terrain | flat: verified (bounded). slopes and ramps: partial (world 42 and 43 survey; D1 open). walls: partial. layered terrain: **missing** | `MCR-13-TERRAIN-SLOPE-MATRIX.md` |
 | Projectile outcomes | Flight, impact, reflection, expiration, penetration | flight and impact: partial. reflection: partial (Plasma, Quantumtorpedo, fragments). expiration: partial. penetration: partial (Disruptor per-shot mask; no natural multi-vehicle hit) | Section 1 |
@@ -244,7 +247,7 @@ Each item below stays open. None is marked done in this matrix.
 **Vehicle upgrades**
 - All eight models and all levels correctly interpreted in dynamics: only the arithmetic is exhaustively checked.
 - Motor, tire and armor effects on driving: not measured (GOAL section 11 measurement list).
-- Actual driving physics reflects purchased upgrades: only tick 504 in six runs.
+- Actual driving physics reflects purchased upgrades: only tick 504 in ten purchased runs and two Time Trial snapshots (stored-loadout, not compared beyond the stat fields).
 
 **Integration**
 - Ammunition and pickup behavior: Armor Up has no regression test and is prepared only.

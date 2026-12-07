@@ -170,6 +170,18 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def parse_p1_span(spec: str) -> tuple[int, int, int]:
+    """Parse START:END:0xMASK (sim ticks, QA_KEY_* bits) for the shim P1KEY key."""
+    parts = spec.split(":")
+    if len(parts) != 3:
+        raise ValueError(f"--p1-key must be START:END:0xMASK, got {spec!r}")
+    start, end = int(parts[0]), int(parts[1])
+    mask = int(parts[2], 0)
+    if not (0 <= start < end) or not (0 <= mask <= 0xFF):
+        raise ValueError(f"invalid --p1-key span {spec!r}")
+    return start, end, mask
+
+
 def load_seeded_profile() -> bytes:
     scripts = str(ROOT / "analysis/scripts")
     if scripts not in sys.path:
@@ -217,6 +229,9 @@ def main() -> int:
                     help="seconds to wait for the first pause before failing")
     ap.add_argument("--buy", default=None,
                     help="P0 garage purchase: weapon:N (list cell 1..9) or defense:N (1..4)")
+    ap.add_argument("--p1-key", action="append", default=[], metavar="START:END:0xMASK",
+                    help="scripted driver 1 input span in sim ticks (shim P1KEY with "
+                         "FUN_P1_INPUT_SCRIPT=1); repeatable. Default: driver 1 parked")
     ap.add_argument("--gap", type=int, default=6,
                     help="seconds between menu clicks after a purchase (default 6)")
     ap.add_argument("--attack", choices=("none", "front1", "rear"), default="none",
@@ -266,6 +281,9 @@ def main() -> int:
         prepared.append({"kind": "ram_booster_source_flag", "participant": args.ram_booster,
                          "tick_at_or_after": args.ram_tick, "field": "+0xb08 = 1",
                          "label": "prepared state (not observed in the original)"})
+    p1_spans = [parse_p1_span(spec) for spec in args.p1_key]
+    if p1_spans:
+        config_lines += ["FUN_P1_INPUT_SCRIPT=1"] + [f"P1KEY={s[0]}:{s[1]}:{s[2]:#x}" for s in p1_spans]
     config = session / "interactive-config.txt"
     config.write_text("\n".join(config_lines) + "\n", encoding="ascii")
 
@@ -303,7 +321,12 @@ def main() -> int:
         "dat_sha256": DAT_SHA,
         "shim_dll_sha256": sha256(ROOT / "analysis/raw/qa-harness/bin/dinput.dll"),
         "prepared_state": prepared,
-        "input": "participant 0 only; participant 1 receives no input",
+        "input": ("participant 0 steered or pulsed; participant 1 scripted by --p1-key spans"
+                  if p1_spans else "participant 0 only; participant 1 receives no input"),
+        "p1_input": {"mode": "scripted" if p1_spans else "parked",
+                     "spans": [{"start_tick": s[0], "end_tick": s[1], "mask": s[2]}
+                               for s in p1_spans],
+                     "bindings": "W/A/S/D, Z (front 1), X (rear); see P1_ISOLATED_BINDINGS"},
         "status": "running",
     }
     steps_csv = (session / "contact_steps.csv").open("w", newline="", encoding="utf-8")
