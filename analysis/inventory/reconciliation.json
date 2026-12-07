@@ -304,6 +304,7 @@
   "R111": "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
   "R139": "analysis/evidence/RESOURCE-139.md",
   "R13C": "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+  "R13R": "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
   "R8": "analysis/evidence/MCR-08-RACE-SCENE.md",
   "R9": "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
   "RC": "analysis/evidence/RESOURCE-CONSUMERS.md",
@@ -957,7 +958,8 @@
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1077,7 +1079,8 @@
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
-     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1142,7 +1145,8 @@
      "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
-     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1155,7 +1159,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1167,7 +1172,8 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1185,7 +1191,8 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1256,7 +1263,8 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
-     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1394,7 +1402,8 @@
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
-     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1430,7 +1439,8 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
-     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1443,7 +1453,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
-     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1468,7 +1479,8 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
-     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1488,7 +1500,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -1636,7 +1649,8 @@
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
    {
@@ -1679,7 +1693,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
    {
@@ -1694,7 +1709,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
    {
@@ -2653,7 +2669,8 @@
      "analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
      "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -4603,7 +4620,8 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-11-2-COLLISION-SPARK.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -4614,7 +4632,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-11-2-COLLISION-SPARK.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -4924,6 +4943,7 @@
     "mentions": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
      "formats/ASPHALT-DUELL-COURSE-WORLD.md"
     ]
    },
@@ -7148,15 +7168,17 @@
     {
      "address": "0x0040d9b0",
      "evidence_codes": [
-      "R13C"
+      "R13C",
+      "R13R"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
      ],
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE` against the original; no collision capture",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Standalone; not wired into the race loop. x87 precision is approximated and results are not bit-exact. The Fun-race writer of the Ram-Booster flag `+0xb08` is not found; the only nonzero store is the Time-trial `FUN_00422290`. Spark handle gating is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md).",
+     "limitations": "Wired only into the opt-in `CombatScenario` pairwise step (R13R), not the native race loop. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source; the Ram-Booster flag is caller-set. x87 precision is approximated and results are not bit-exact. The Fun-race writer of the Ram-Booster flag `+0xb08` is not found; the only nonzero store is the Time-trial `FUN_00422290`. Spark handle gating is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/vehicle_collision.hpp",
@@ -7403,16 +7425,18 @@
      "address": "0x0040f630",
      "evidence_codes": [
       "FM",
-      "FT"
+      "FT",
+      "R13R"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared type-0 mine, type-1 oil, type-2 glue, type-3 EMP and type-4 cluster placements; no flag constructor comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native keeps objective state outside the original object manager; mine allocation, natural/opponent contact and flag-object lifecycle remain unverified.",
+     "limitations": "Native keeps objective state outside the original object manager; mine allocation, natural/opponent contact and flag-object lifecycle remain unverified. Creation zeroes the deployer latch (`+0x16`, `0x40f7a6`) and the 600-record pool has an unmodelled full-pool eviction (kind 1/2, then kind 11 records, `0x40f668..0x40f75b`); the native pool rejects creation at capacity. See [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine.",
@@ -7435,18 +7459,20 @@
       "FM",
       "FNP",
       "FNK",
-      "FKL"
+      "FKL",
+      "R13R"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
-      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for target-guided natural world-41/43 CTF and Keep pickups, natural world-41 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), and prepared Keep contact including same-update destruction",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "One prepared owner return matches native damage and object removal; other object kinds, participant counts, and inactive-object edge cases remain unverified. The natural runs verify flag and `Ammo Up` dispatch outcomes; not all dispatch kinds are naturally captured.",
+     "limitations": "One prepared owner return matches native damage and object removal; other object kinds, participant counts, and inactive-object edge cases remain unverified. The natural runs verify flag and `Ammo Up` dispatch outcomes; not all dispatch kinds are naturally captured. Non-deployer rear contact (any participant, cause = deployer) is derived from this routine's instructions and has no runtime capture.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
@@ -7500,18 +7526,20 @@
       "FM",
       "FNP",
       "FNK",
-      "FKL"
+      "FKL",
+      "R13R"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
-      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, one prepared EMP-mine hit, and one prepared cluster contact on world 41",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the owner; mine protection and impulse are static-derived; oil contact with other hazards remains unverified. Natural runs verify flag and `Ammo Up` outcomes (`id=419`/`423`), while rear-hazard contacts use prepared runs.",
+     "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the deployer and, from static R13R, for every other active participant (cause, attribution and the self-damage latch stay with the deployer); mine protection and impulse are static-derived; oil contact with other hazards and non-deployer runtime contact remain unverified. Natural runs verify flag and `Ammo Up` outcomes (`id=419`/`423`), while rear-hazard contacts use prepared runs.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
@@ -7534,15 +7562,17 @@
     {
      "address": "0x004101c0",
      "evidence_codes": [
-      "FM"
+      "FM",
+      "R13R"
      ],
      "evidence_docs": [
-      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one prepared expiry: all eight initial directions, speed and lifetime, and first-update XY/lifetime samples",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Natural and opponent interactions, projectile impacts and bounce, x87 precision, shared-pool allocation and effect presentation remain unverified. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-cluster-mine-prepared-contact-and-timed-split).",
+     "limitations": "Natural and opponent interactions, projectile impacts and bounce, x87 precision, shared-pool allocation and effect presentation remain unverified. Static R13R: fragments are created only on natural expiry (lifetime reaching -1 at `0x4101c0`) and are owned by the deployer (`+0x14`); a hit-consumed cluster creates none. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-cluster-mine-prepared-contact-and-timed-split).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "On cluster-mine expiration, requests sound and creates eight radial ID-9 projectiles.",

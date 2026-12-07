@@ -52,8 +52,9 @@ gameplay path.
 - **Observed (earlier session):** the pair order is `i = 1..N-1`, `j = 0..i-1`,
   with car `i` as `this`. The routine's victim `k = 0` is the first car.
 - **Observed:** the native race loop has no vehicle-versus-vehicle call. The
-  only native multi-participant path is `combat_scenario`, which has no
-  car-to-car step. The native routine is therefore standalone.
+  `combat_scenario` runner gained an opt-in car-to-car step in the MCR-13
+  rear-contact work; its order (after vehicle physics, before the rear pass)
+  follows the `FUN_004201b0` call order (`0x4202bd` before `0x4203c9`).
 
 ## Routine structure (observed, x86 addresses)
 
@@ -175,9 +176,11 @@ not cover stores through computed pointers, `memcpy`, or `rep movs`.
   SDL. Store points use `float` (`fstp DWORD`) or `double` (`fstp QWORD`)
   rounding. x87 80-bit intermediates are approximated with double.
 - **Not bit-exact** with the original. No runtime parity is claimed.
-- Standalone: not called from `original_physics`, `combat_scenario` or the
-  native race loop. Wiring it in would change existing race outcomes, which is
-  outside this task.
+- Not called from `original_physics` or the native race loop. Since the
+  MCR-13 rear-contact work (`MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`), it is
+  called only by the opt-in `CombatScenario` pairwise step
+  (`CombatScenarioConfig::vehicle_collisions`, default off). The race-loop wiring
+  would change existing race outcomes and is still out of scope.
 - `include/mcr/app/fun_loadout.hpp`: `fun_ram_booster_equipped` returns
   `special.cell == 0 && special.level > 0`. Existing functions are unchanged.
   `src/app/frontend_profile.cpp` maps a saved special `>= 0` to

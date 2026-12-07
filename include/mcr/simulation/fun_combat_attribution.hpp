@@ -22,6 +22,11 @@ public:
     void observe_self_source(std::size_t participant) {
         source_.at(participant) = participant;
     }
+    // One unblocked FUN_0040ef00 cause from `attacker` on `victim` (rear objects,
+    // vehicle collisions). Callers pass only unblocked damage.
+    void observe_attacker(std::size_t victim, std::size_t attacker) {
+        source_.at(victim) = attacker;
+    }
     // Bounded single-player guard; original lap fields are not yet modeled.
     [[nodiscard]] bool self_source_eligible(std::size_t participant, bool finish_lock) const {
         return !finish_lock && source_.at(participant) == participant;

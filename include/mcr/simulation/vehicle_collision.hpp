@@ -5,8 +5,9 @@
 // ordered pair from the per-update coordinator FUN_004201b0 at 0x4202bd, with
 // `this` = car i and the stack argument = car j for j < i.
 //
-// Portable: no SDL, graphics, clock or filesystem. Standalone: no multi-vehicle
-// path in the native race loop calls this yet (see the MCR-13 collision note).
+// Portable: no SDL, graphics, clock or filesystem. The native race loop does not
+// call this yet; CombatScenario calls it as an opt-in pairwise step
+// (CombatScenarioConfig::vehicle_collisions, see the MCR-13 collision notes).
 //
 // Numerics: stores the original performs with `fstp DWORD` are emulated with
 // float rounding and `fstp QWORD` with double rounding. The x87 80-bit

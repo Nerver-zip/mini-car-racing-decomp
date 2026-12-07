@@ -383,6 +383,162 @@ int main() {
         check(threw, "validation: shooters must set a muzzle half extent");
     }
 
+    {
+        // Standard mine against a moving non-owner. The owner stays on the mine (it
+        // is never hit by its own object without separation); the victim drives over it.
+        auto owner = car(0, 0.0, 0.0, 0.0, 80);
+        owner.rear_weapon_id = 0;
+        owner.equipment.rear_remaining = 1U;
+        owner.script = script(600U);
+        owner.script[12].rear_held = true;
+        auto victim = car(1, -2.0, 0.0, 0.0, 80);
+        victim.script = script(600U);
+        drive(victim.script, 0U, 600U, 1.0F);
+        CombatScenarioConfig cfg;
+        cfg.participants = {owner, victim};
+        CombatScenario sc(course, cfg);
+        sc.run_until([](const CombatScenario& s) { return s.car(1U).current_health < 80; }, 600U);
+
+        const CombatTickRecord* hit_record = nullptr;
+        for (const auto& record : sc.telemetry()) {
+            for (const auto& e : record.events) {
+                if (e.kind == CombatEventKind::rear_contact_other && !hit_record) hit_record = &record;
+            }
+        }
+        bool other_event = false;
+        bool self_event = false;
+        if (hit_record) {
+            for (const auto& e : hit_record->events) {
+                other_event = other_event || (e.kind == CombatEventKind::rear_contact_other &&
+                                              e.participant == 1U && e.source && *e.source == 0U &&
+                                              e.count == 1U && e.blocked == 0U);
+            }
+        }
+        for (const auto& record : sc.telemetry())
+            for (const auto& e : record.events) self_event = self_event || e.kind == CombatEventKind::rear_contact;
+        const bool moving = hit_record && std::hypot(hit_record->participants[1].velocity[0],
+                                                     hit_record->participants[1].velocity[1]) > 0.05;
+        check(sc.car(1U).current_health == 50, "rear vs moving non-owner: standard mine deals 30 to the victim");
+        check(moving, "rear vs moving non-owner: the victim is moving at the contact tick");
+        check(other_event, "rear vs moving non-owner: rear_contact_other names victim 1 and deployer 0");
+        check(!self_event && sc.car(0U).current_health == 80,
+              "rear vs moving non-owner: the deployer is neither hit nor credited for its own object");
+        check(sc.all_rear_objects().empty(), "rear vs moving non-owner: the mine is consumed by the hit");
+        check(sc.attribution().source(1U) == std::optional<std::size_t>{0U},
+              "rear vs moving non-owner: damage source is the deployer");
+    }
+    {
+        // Oil and glue on another car: the deployer drives off (separation), the victim
+        // drives through the object from the side.
+        for (const std::int32_t rear : {1, 2}) {
+            auto owner = car(0, 0.0, 0.0, 3.14159265358979, 80);
+            owner.rear_weapon_id = rear;
+            owner.equipment.rear_remaining = 1U;
+            owner.script = script(400U);
+            owner.script[12].rear_held = true;
+            drive(owner.script, 13U, 400U, 1.0F);
+            auto victim = car(1, 0.0, 3.0, -1.5707963267948966, 80);
+            victim.script = script(400U);
+            drive(victim.script, 0U, 400U, 1.0F);
+            CombatScenarioConfig cfg;
+            cfg.participants = {owner, victim};
+            CombatScenario sc(course, cfg);
+            const bool oil = rear == 1;
+            sc.run_until([oil](const CombatScenario& s) {
+                return oil ? s.car(1U).recovery_timer > 0 : s.car(1U).glue_active;
+            }, 400U);
+            const bool effect = oil ? sc.car(1U).recovery_timer == 180 : sc.car(1U).glue_active;
+            check(effect, oil ? "oil on another car: victim recovery timer is 180"
+                              : "glue on another car: victim glue flag is set");
+            check(sc.car(1U).current_health == 80 && sc.all_rear_objects().size() == 1U,
+                  oil ? "oil on another car: no damage and the oil persists"
+                      : "glue on another car: no damage and the glue persists");
+            check(sc.car(0U).recovery_timer == 0 && !sc.car(0U).glue_active,
+                  oil ? "oil on another car: the deployer, once separated, is not in contact"
+                      : "glue on another car: the deployer, once separated, is not in contact");
+        }
+    }
+    {
+        // EMP mine against a moving non-owner: 10 damage, then the EMP effect (if the
+        // victim's heading selects one) on the victim only.
+        auto owner = car(0, 0.0, 0.0, 0.0, 80);
+        owner.rear_weapon_id = 3;
+        owner.equipment.rear_remaining = 1U;
+        owner.script = script(600U);
+        owner.script[12].rear_held = true;
+        auto victim = car(1, -2.0, 0.0, 0.0, 80);
+        victim.script = script(600U);
+        drive(victim.script, 0U, 600U, 1.0F);
+        CombatScenarioConfig cfg;
+        cfg.participants = {owner, victim};
+        CombatScenario sc(course, cfg);
+        sc.run_until([](const CombatScenario& s) { return s.car(1U).current_health < 80; }, 600U);
+        const auto expected_emp = fun_emp_effect_index(sc.car(1U).forward_x, sc.car(1U).vel_y).has_value();
+        check(sc.car(1U).current_health == 70, "EMP mine vs moving non-owner: 10 damage to the victim");
+        check((sc.car(1U).emp.mask != 0U) == expected_emp && sc.car(0U).emp.mask == 0U,
+              "EMP mine vs moving non-owner: EMP state lands on the victim only");
+        check(sc.all_rear_objects().empty(), "EMP mine vs moving non-owner: the object is consumed");
+    }
+    {
+        // A protected non-owner standing on a mine: the first 30-damage request is
+        // blocked, the charge is consumed, and the object is still consumed.
+        auto owner = car(0, 0.0, 0.0, 3.14159265358979, 80);
+        owner.rear_weapon_id = 0;
+        owner.equipment.rear_remaining = 1U;
+        owner.script = script(200U);
+        owner.script[12].rear_held = true;
+        drive(owner.script, 13U, 200U, 1.0F);
+        auto victim = car(1, 0.0, 0.0, 0.0, 80);
+        victim.equipment.special_remaining = 1U;
+        victim.script = script(200U);
+        CombatScenarioConfig cfg;
+        cfg.participants = {owner, victim};
+        CombatScenario sc(course, cfg);
+        sc.run_until({}, 200U);
+        std::uint32_t blocked_events = 0U;
+        for (const auto& record : sc.telemetry())
+            for (const auto& e : record.events)
+                if (e.kind == CombatEventKind::rear_contact_other && e.blocked == 1U) ++blocked_events;
+        check(sc.car(1U).current_health == 80 && sc.equipment(1U).special_remaining == 0U,
+              "protected non-owner: the mine is blocked, health is kept, the charge is spent");
+        check(blocked_events == 1U && sc.all_rear_objects().empty(),
+              "protected non-owner: one blocked rear_contact_other, then the object is gone");
+    }
+    {
+        // Cluster fragments against a protected non-owner. The deployer drives away;
+        // the cluster expires naturally (eight fragments credited to the deployer).
+        auto owner = car(0, 0.0, 0.0, 3.14159265358979, 80);
+        owner.rear_weapon_id = 4;
+        owner.equipment.rear_remaining = 1U;
+        owner.script = script(400U);
+        owner.script[12].rear_held = true;
+        drive(owner.script, 13U, 400U, 1.0F);
+        // Fragments travel about 0.0015 units per tick over their 360-tick lifetime, so
+        // the victim sits 0.35 units out on the +x fragment axis.
+        auto victim = car(1, 0.35, 0.0, 0.0, 80);
+        victim.equipment.special_remaining = 1U;
+        victim.script = script(400U);
+        CombatScenarioConfig cfg;
+        cfg.participants = {owner, victim};
+        CombatScenario sc(course, cfg);
+        sc.run_until({}, 400U);
+        std::size_t expired = 0U;
+        for (const auto& record : sc.telemetry())
+            for (const auto& e : record.events)
+                if (e.kind == CombatEventKind::cluster_expired && e.participant == 0U) expired += e.count;
+        std::size_t fragment_hits = 0U;
+        std::size_t blocked_fragment_hits = 0U;
+        for (const auto& h : sc.hits_received(1U)) {
+            if (h.weapon_id != 9 || h.attacker != 0U) continue;
+            ++fragment_hits;
+            if (h.blocked) ++blocked_fragment_hits;
+        }
+        check(expired == 1U, "cluster vs protected non-owner: natural expiry credits the deployer");
+        check(fragment_hits == 1U && blocked_fragment_hits == 1U && sc.car(1U).current_health == 80 &&
+                  sc.equipment(1U).special_remaining == 0U,
+              "cluster vs protected non-owner: the first fragment is blocked and spends the protection");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " combat scenario check(s) failed\n";
         return 1;

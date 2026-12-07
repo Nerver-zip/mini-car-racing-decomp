@@ -37,15 +37,18 @@ has no original slope experiment: the GOAL.md §6 matrix is **open**.
 
 ## Rear items (`FunRearMineWorld`)
 
-Mine (0), Oil (1), Glue (2), EMP-Mine (3), Clustermine (4): all P. Only owner
-contact is modelled; pool eviction, other-vehicle contact and natural driving
-contacts are open. EMP-mine shield ordering inside `FUN_0040e5a0` is approximated.
+Mine (0), Oil (1), Glue (2), EMP-Mine (3), Clustermine (4): all P. Update (MCR-13
+rear-contact work, see `MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`): every active
+participant is now tested in `CombatScenario` with deployer attribution, from the
+static object-pass rules. Still open: full-pool eviction, natural driving contacts
+and any runtime capture of a non-deployer contact.
+EMP-mine shield ordering inside `FUN_0040e5a0` is approximated.
 
 ## Specials, upgrades, pickups
 
 | Item | Status | Note |
 | --- | --- | --- |
-| Ram-Booster | **M (gameplay)** | Garage only. `fun_loadout.hpp` ignores special cell 0. Likely carried by unreconstructed `FUN_0040d9b0` (car-car collision). |
+| Ram-Booster | **M (gameplay)** | Garage only. `fun_loadout.hpp` ignores special cell 0. The collision path (`FUN_0040d9b0`, source flag `+0xb08`) is now reachable in the opt-in `CombatScenario`, but no native writer of the flag from the garage special is found (MCR-13 collision evidence, unknown 1). |
 | Active armor | P | Block window (15,1000) verified; natural refill unobserved. |
 | Jumpjets | V (bounded) | Level 1, model 0, flat ground. |
 | Nitro | V (bounded) | Level 1, model 0. |
@@ -53,14 +56,14 @@ contacts are open. EMP-mine shield ordering inside `FUN_0040e5a0` is approximate
 | Ammo Up | V (one natural world-41 run) | |
 | Armor Up | P | Prepared only; `+0xa14` clear unmodelled. |
 | Damage `FUN_0040ef00` | P | `+0xa0c/+0xb0c/+0xb90` writes unmodelled. |
-| Car-car collision `FUN_0040d9b0` | **M** | Blocks Ram-Booster and vehicle-collision damage. |
+| Car-car collision `FUN_0040d9b0` | P | Opt-in `CombatScenario` pairwise step (MCR-13 rear-contact work); not in the native race loop. Collision extents and mass are caller inputs. |
 
 ## Architecture blockers (owner-centric assumptions)
 
 1. `Shot`/hit records carry no owner; attribution is literal 0.
 2. Owner immunity tests `participant == 0`.
 3. Homing scans participants 1..7 only.
-4. One trigger/equipment array per world; rear mines credit owner 0.
+4. One trigger/equipment array per world; rear mines credit owner 0. (The `CombatScenario` rear pool is now shared and credits the deployer; the native drive loop still uses one owner-only world.)
 5. Drive loop wires one human participant; others are stationary QA fixtures.
 6. Weapon flags partly keyed on ID instead of the definition row.
 

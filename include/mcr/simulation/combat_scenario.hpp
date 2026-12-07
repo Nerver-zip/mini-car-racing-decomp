@@ -6,11 +6,13 @@
 // processed by the production code the drive loop uses: step_original_vehicle
 // and step_inactive_original_barriers for motion, FunFrontProjectileWorld for
 // front shots (one per participant, owned by its participant index),
-// FunRearMineWorld for rear objects, FunCombatAttribution for damage source,
+// FunRearMineWorld for rear objects (one shared pool; every active participant
+// is tested for contact), FunCombatAttribution for damage source,
 // FunVehicleLifecycle for destruction and respawn, and FunModeSession for
 // credit. The runner only sequences those calls in the drive-loop order:
 //
-//   respawn -> vehicle physics -> rear objects -> front shots (+ attribution)
+//   respawn -> vehicle physics -> [car-to-car collision, opt-in]
+//   -> rear deployments -> rear object pass -> front shots (+ attribution)
 //   -> destruction -> cluster spawns -> mode session tick -> telemetry
 //
 // No damage, kill or respawn is applied by the runner directly. Participants
@@ -18,10 +20,11 @@
 // navigate. Fixtures (courses, placements, scripts) belong to the caller;
 // this header contains only the runtime and production defaults.
 //
-// Known limits: rear objects are tested for the deploying owner only (the
-// rear world has no other-vehicle contact); front expiry reasons other than
-// vehicle hits are reported as unclassified; projectile indices are per-tick
-// pool positions, not stable IDs; there is no vehicle-to-vehicle collision.
+// Known limits: front expiry reasons other than vehicle hits are reported as
+// unclassified; projectile indices are per-tick pool positions, not stable
+// IDs; the car-to-car collision is not bit-exact (x87 approximation), its
+// spark is not represented, and the Ram-Booster flag and collision body
+// inputs are caller-provided because the native race does not yet supply them.
 
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
@@ -30,6 +33,7 @@
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/vehicle_collision.hpp"
 
 #include <array>
 #include <cstddef>
@@ -77,6 +81,17 @@ struct CombatParticipantSpec {
     float muzzle_half_extent{};
     // When false the participant stays destroyed after its first destruction.
     bool respawns{true};
+    // MCR-13 Ram-Booster source flag (+0xb08) read by the collision routine.
+    // Caller-provided: no native writer for it is observed in the Fun race
+    // (MCR-13-CAR-COLLISION-RAM-BOOSTER.md, open unknown 1).
+    bool ram_booster{false};
+    // Collision body inputs, required when CombatScenarioConfig::vehicle_collisions
+    // is set. `collision_extents` are the signed box offsets stored at +0x800..+0x80c
+    // in the order {lateral min, lateral max, longitudinal min, longitudinal max}
+    // (VehicleCollisionBody::extents); each axis needs min < max. `collision_mass`
+    // is the nominal mass +0xaa8 (name inferred). Neither is derived natively.
+    std::array<float, 4U> collision_extents{};
+    float collision_mass{};
     // One entry per tick from tick 0. Ticks past the end are neutral input.
     std::vector<CombatScriptInput> script{};
 };
@@ -88,6 +103,10 @@ struct CombatScenarioConfig {
     // When false, per-tick records are still returned by step() but are not
     // retained for telemetry output.
     bool keep_telemetry{true};
+    // Opt-in pairwise car-to-car collision (FUN_0040d9b0), default off so
+    // existing scenarios are unchanged. Requires collision inputs on every
+    // participant.
+    bool vehicle_collisions{false};
 };
 
 // Production defaults for one participant: the original-physics parameters for
@@ -103,6 +122,13 @@ enum class CombatEventKind : std::uint8_t {
     rear_charge,     // rear use consumed a charge; `count` is 1 if a mine was placed
     rear_contact,    // owner contact with own rear objects; `count` hits, `blocked` = blocked contacts
     cluster_expired, // cluster mine expired; eight fragments queued for the owner's world
+    // Appended in MCR-13: the same object pass against another participant.
+    // `participant` is the touched vehicle, `source` the deployer.
+    rear_contact_other,
+    // One collision damage request (FUN_0040ef00 from FUN_0040d9b0): `participant`
+    // is the victim, `source` the other car, `count` the amount, `blocked` 1 when
+    // protection consumed the request.
+    vehicle_collision,
 };
 
 struct CombatEvent {
@@ -110,6 +136,7 @@ struct CombatEvent {
     std::uint8_t participant{};
     std::int32_t weapon_id{-1};
     // destroyed: last unblocked attacker recorded by attribution, if any.
+    // rear_contact_other / vehicle_collision: the deployer or other car.
     std::optional<std::uint8_t> source{};
     // destroyed: elimination was credited to `source` in the session.
     bool credited{};
@@ -216,7 +243,12 @@ public:
     [[nodiscard]] const OriginalVehicleParameters& params(std::uint8_t id) const;
     [[nodiscard]] const FunRefillState& equipment(std::uint8_t id) const;
     [[nodiscard]] std::span<const FunFrontProjectileWorld::Shot> shots(std::uint8_t id) const;
-    [[nodiscard]] const std::vector<FunRearMineWorld::Mine>& rear_objects(std::uint8_t id) const;
+    // Live rear objects deployed by `id` (the pool is shared by all participants).
+    [[nodiscard]] std::vector<FunRearMineWorld::Mine> rear_objects(std::uint8_t id) const;
+    // Every live rear object in the shared pool, any deployer.
+    [[nodiscard]] const std::vector<FunRearMineWorld::Mine>& all_rear_objects() const noexcept {
+        return rear_.mines();
+    }
     [[nodiscard]] const std::vector<CombatHitSample>& hits_dealt(std::uint8_t id) const;
     [[nodiscard]] const std::vector<CombatHitSample>& hits_received(std::uint8_t id) const;
     [[nodiscard]] const FunModeSession& session() const noexcept { return session_; }
@@ -236,7 +268,6 @@ private:
         FunRefillState equipment;
         FunVehicleLifecycle lifecycle;
         FunFrontProjectileWorld world;
-        FunRearMineWorld rear;
         FunRearActionSampler rear_sampler;
         std::array<bool, 3U> previous_fire_held{};
         std::vector<std::array<float, 3U>> pending_clusters;
@@ -245,15 +276,21 @@ private:
     };
 
     static std::vector<Participant> build_participants(
-        const CourseCollisionWorld& course, const std::vector<CombatParticipantSpec>& specs);
+        const CourseCollisionWorld& course, const std::vector<CombatParticipantSpec>& specs,
+        bool vehicle_collisions);
     [[nodiscard]] const Participant& at(std::uint8_t id) const;
     [[nodiscard]] Participant& at(std::uint8_t id);
+    // FUN_0040d9b0 for the ordered pair (this = `first`, other = `second`), then
+    // the damage requests it produced, in the original's victim order.
+    void resolve_vehicle_pair(std::size_t first, std::size_t second, CombatTickRecord& record);
 
     const CourseCollisionWorld& course_;
     std::vector<Participant> participants_;
+    FunRearMineWorld rear_;
     FunCombatAttribution combat_;
     FunModeSession session_;
     bool keep_telemetry_;
+    bool vehicle_collisions_;
     std::uint64_t tick_{};
     CombatTickRecord last_;
     std::vector<CombatTickRecord> telemetry_;

@@ -1558,6 +1558,7 @@
    "entry_va": "0x0040d9b0",
    "evidence": [
     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+    "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
     "include/mcr/simulation/vehicle_collision.hpp",
     "src/simulation/vehicle_collision.cpp"
    ],
@@ -1808,7 +1809,8 @@
    "entry_va": "0x0040f630",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine.",
@@ -1828,6 +1830,7 @@
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
     "include/mcr/simulation/fun_refill_world.hpp",
     "src/simulation/fun_flag_world.cpp"
    ],
@@ -1866,6 +1869,7 @@
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
     "include/mcr/simulation/fun_refill_world.hpp",
     "src/simulation/fun_flag_world.cpp"
    ],
@@ -1897,7 +1901,8 @@
    "entry_rva": "0x000101c0",
    "entry_va": "0x004101c0",
    "evidence": [
-    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "On cluster-mine expiration, requests sound and creates eight radial ID-9 projectiles.",

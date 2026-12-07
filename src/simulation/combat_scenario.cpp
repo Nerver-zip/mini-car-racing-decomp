@@ -87,6 +87,8 @@ const char* event_kind_name(CombatEventKind kind) {
     case CombatEventKind::rear_charge: return "rear_charge";
     case CombatEventKind::rear_contact: return "rear_contact";
     case CombatEventKind::cluster_expired: return "cluster_expired";
+    case CombatEventKind::rear_contact_other: return "rear_contact_other";
+    case CombatEventKind::vehicle_collision: return "vehicle_collision";
     }
     return "unknown";
 }
@@ -144,13 +146,13 @@ CombatScenario::Participant::Participant(const CombatParticipantSpec& source,
       equipment(source.equipment),
       lifecycle(source.initial, course),
       world(course),
-      rear(),
       rear_sampler() {
     world.reset(source.front_weapon_ids, source.id);
 }
 
 std::vector<CombatScenario::Participant> CombatScenario::build_participants(
-    const CourseCollisionWorld& course, const std::vector<CombatParticipantSpec>& specs) {
+    const CourseCollisionWorld& course, const std::vector<CombatParticipantSpec>& specs,
+    bool vehicle_collisions) {
     if (specs.empty() || specs.size() > combat_scenario_max_participants)
         throw std::invalid_argument("combat scenario: participant count must be in 1..8");
 
@@ -178,6 +180,13 @@ std::vector<CombatScenario::Participant> CombatScenario::build_participants(
             throw std::invalid_argument("combat scenario: rear weapon id out of range");
         if (any_front && !(spec.muzzle_half_extent > 0.0F))
             throw std::invalid_argument("combat scenario: muzzle_half_extent must be set for shooters");
+        if (vehicle_collisions) {
+            if (!(spec.collision_mass > 0.0F))
+                throw std::invalid_argument("combat scenario: collision_mass must be set for vehicle collisions");
+            const auto& e = spec.collision_extents;
+            if (!(e[0] < e[1]) || !(e[2] < e[3]))
+                throw std::invalid_argument("combat scenario: collision_extents need min < max on both axes");
+        }
         participants.emplace_back(spec, course);
     }
     return participants;
@@ -185,10 +194,12 @@ std::vector<CombatScenario::Participant> CombatScenario::build_participants(
 
 CombatScenario::CombatScenario(const CourseCollisionWorld& course, CombatScenarioConfig config)
     : course_(course),
-      participants_(build_participants(course, config.participants)),
+      participants_(build_participants(course, config.participants, config.vehicle_collisions)),
+      rear_(),
       combat_(participants_.size()),
       session_(session_config(config.session, participants_.size())),
-      keep_telemetry_(config.keep_telemetry) {}
+      keep_telemetry_(config.keep_telemetry),
+      vehicle_collisions_(config.vehicle_collisions) {}
 
 const CombatScenario::Participant& CombatScenario::at(std::uint8_t id) const {
     if (id >= participants_.size()) throw std::out_of_range("combat scenario: unknown participant");
@@ -206,8 +217,13 @@ const FunRefillState& CombatScenario::equipment(std::uint8_t id) const { return 
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {
     return at(id).world.shots();
 }
-const std::vector<FunRearMineWorld::Mine>& CombatScenario::rear_objects(std::uint8_t id) const {
-    return at(id).rear.mines();
+std::vector<FunRearMineWorld::Mine> CombatScenario::rear_objects(std::uint8_t id) const {
+    (void)at(id);
+    std::vector<FunRearMineWorld::Mine> owned;
+    for (const auto& mine : rear_.mines()) {
+        if (mine.deployer == id) owned.push_back(mine);
+    }
+    return owned;
 }
 const std::vector<CombatHitSample>& CombatScenario::hits_dealt(std::uint8_t id) const {
     return at(id).hits_dealt;
@@ -255,32 +271,79 @@ const CombatTickRecord& CombatScenario::step() {
         }
     }
 
-    // 3. Rear objects. FunRearMineWorld only tests the deploying owner for contact;
-    //    other participants never touch these objects (see the header limits).
+    // 2b. Car-to-car collision (opt-in). FUN_004201b0 calls FUN_0040d9b0 for each
+    //     ordered pair i = 1..N-1, j = 0..i-1 with this = car i, before the action
+    //     and object passes (0x4202bd, 0x4203c9, 0x4204ec).
+    if (vehicle_collisions_) {
+        for (std::size_t i = 1; i < participants_.size(); ++i) {
+            for (std::size_t j = 0; j < i; ++j) resolve_vehicle_pair(i, j, record);
+        }
+    }
+
+    // 3. Rear objects. Deployments first, in ascending id order (FUN_0040aef0 ->
+    //    FUN_0040f630), then one object pass that tests every participant
+    //    (FUN_0040f900). The pool is shared, so the 600-record cap is global.
+    std::vector<RearContactTarget> rear_targets;
+    rear_targets.reserve(participants_.size());
+    for (auto& p : participants_) rear_targets.push_back({p.spec.id, p.car, p.params, p.equipment});
     for (auto& p : participants_) {
         const auto& input = input_at(p.spec.script, tick_);
         const bool pressed = p.rear_sampler.step(tick_, input.rear_held);
-        const auto update = p.rear.step(p.car, p.params, p.equipment, p.spec.rear_weapon_id,
-                                        pressed, true, p.spec.id);
-        if (update.owner_hits) combat_.observe_self_source(p.spec.id);
-        if (update.charge_consumed) {
+        const auto deploy = rear_.deploy(p.car, p.equipment, p.spec.id, p.spec.rear_weapon_id,
+                                         pressed, true);
+        if (deploy.charge_consumed) {
             CombatEvent event{CombatEventKind::rear_charge, p.spec.id, p.spec.rear_weapon_id};
-            event.count = update.mine_created ? 1U : 0U;
+            event.count = deploy.mine_created ? 1U : 0U;
             record.events.push_back(event);
         }
-        if (update.owner_contacts) {
-            CombatEvent event{CombatEventKind::rear_contact, p.spec.id, p.spec.rear_weapon_id};
-            event.count = static_cast<std::uint32_t>(update.owner_hits);
-            event.blocked = static_cast<std::uint32_t>(update.blocked_contacts);
+    }
+    FunRearMineWorld::Update rear_update{};
+    rear_.contact_pass(rear_targets, rear_update);
+    for (const auto& contact : rear_update.contacts) {
+        if (contact.damage_applied) {
+            combat_.observe_attacker(contact.victim, contact.deployer);
+        }
+    }
+    // One event per (victim, deployer) pair, in first-contact order. The owner
+    // pair keeps the historic rear_contact shape.
+    std::vector<std::pair<std::uint8_t, std::uint8_t>> pairs;
+    for (const auto& contact : rear_update.contacts) {
+        const auto key = std::make_pair(contact.victim, contact.deployer);
+        if (std::find(pairs.begin(), pairs.end(), key) == pairs.end()) pairs.push_back(key);
+    }
+    for (const auto& [victim, deployer] : pairs) {
+        std::uint32_t hits = 0U;
+        std::uint32_t blocked = 0U;
+        for (const auto& contact : rear_update.contacts) {
+            if (contact.victim != victim || contact.deployer != deployer) continue;
+            if (contact.damage_applied) ++hits;
+            if (contact.blocked) ++blocked;
+        }
+        const auto& deployer_spec = at(deployer).spec;
+        if (victim == deployer) {
+            CombatEvent event{CombatEventKind::rear_contact, victim, deployer_spec.rear_weapon_id};
+            event.count = hits;
+            event.blocked = blocked;
+            record.events.push_back(event);
+        } else {
+            CombatEvent event{CombatEventKind::rear_contact_other, victim, deployer_spec.rear_weapon_id};
+            event.source = deployer;
+            event.count = hits;
+            event.blocked = blocked;
             record.events.push_back(event);
         }
-        for (const auto& position : update.cluster_expirations) p.pending_clusters.push_back(position);
-        if (!update.cluster_expirations.empty()) {
-            // Cluster fragments come from rear ID 4 (FunRearMineWorld definition 4).
-            CombatEvent event{CombatEventKind::cluster_expired, p.spec.id, 4};
-            event.count = static_cast<std::uint32_t>(update.cluster_expirations.size());
-            record.events.push_back(event);
-        }
+    }
+    for (std::size_t k = 0; k < rear_update.cluster_expirations.size(); ++k) {
+        at(rear_update.cluster_deployers[k]).pending_clusters.push_back(rear_update.cluster_expirations[k]);
+    }
+    // Cluster fragments come from rear ID 4 (FunRearMineWorld definition 4).
+    for (const auto& p : participants_) {
+        std::uint32_t expired = 0U;
+        for (const auto deployer : rear_update.cluster_deployers) expired += deployer == p.spec.id;
+        if (expired == 0U) continue;
+        CombatEvent event{CombatEventKind::cluster_expired, p.spec.id, 4};
+        event.count = expired;
+        record.events.push_back(event);
     }
 
     // 4. Front shots. Each participant's world is owned by its index; its targets
@@ -400,6 +463,70 @@ const CombatTickRecord& CombatScenario::step() {
     last_ = std::move(record);
     if (keep_telemetry_) telemetry_.push_back(last_);
     return last_;
+}
+
+namespace {
+
+// Maps the scenario vehicle onto the collision routine's body. The forward unit
+// vector stands in for the cos/sin heading (+0x750/+0x758); the routine's spin
+// changes yaw only, so the forward vector is not written back.
+VehicleCollisionBody collision_body(const OriginalVehicleState& car, const CombatParticipantSpec& spec) {
+    VehicleCollisionBody body;
+    body.pos_x = car.pos_x;
+    body.pos_y = car.pos_y;
+    body.pos_z = car.pos_z;
+    body.vel_x = car.vel_x;
+    body.vel_y = car.vel_y;
+    body.yaw = car.yaw;
+    body.cos_yaw = car.forward_x;
+    body.sin_yaw = car.forward_y;
+    body.extents = spec.collision_extents;
+    body.nominal_mass = spec.collision_mass;
+    body.participant = static_cast<std::int32_t>(spec.id);
+    body.alive = car.car_active;
+    body.grip = car.grip_state != 0U;
+    body.ram_booster = spec.ram_booster;
+    body.geometry_dirty = true;
+    return body;
+}
+
+void write_back_collision_body(OriginalVehicleState& car, const VehicleCollisionBody& body) {
+    car.pos_x = body.pos_x;
+    car.pos_y = body.pos_y;
+    car.vel_x = body.vel_x;
+    car.vel_y = body.vel_y;
+    car.yaw = body.yaw;
+    if (!body.grip) car.grip_state = 0U;
+}
+
+} // namespace
+
+void CombatScenario::resolve_vehicle_pair(std::size_t first_index, std::size_t second_index,
+                                          CombatTickRecord& record) {
+    auto& first = participants_[first_index];
+    auto& second = participants_[second_index];
+    VehicleCollisionBody first_body = collision_body(first.car, first.spec);
+    VehicleCollisionBody second_body = collision_body(second.car, second.spec);
+    const VehicleCollisionResult result = resolve_vehicle_collision(first_body, second_body);
+    write_back_collision_body(first.car, first_body);
+    write_back_collision_body(second.car, second_body);
+    if (!result.contact) return;
+
+    for (std::size_t k = 0; k < result.damage_count; ++k) {
+        const auto& request = result.damage[k];
+        Participant& victim = request.victim == 0U ? first : second;
+        const auto cause = static_cast<std::uint8_t>(request.cause);
+        const bool applied = apply_fun_projectile_damage(victim.car, victim.equipment, request.amount);
+        CombatEvent event{CombatEventKind::vehicle_collision, victim.spec.id};
+        event.source = cause;
+        event.count = static_cast<std::uint32_t>(request.amount);
+        event.blocked = applied ? 0U : 1U;
+        record.events.push_back(event);
+        if (applied) {
+            record_fun_damage_penalty(victim.car, cause, victim.spec.id);
+            combat_.observe_attacker(victim.spec.id, cause);
+        }
+    }
 }
 
 void write_combat_record_jsonl(std::ostream& out, const CombatTickRecord& record) {
