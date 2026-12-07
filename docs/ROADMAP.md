@@ -591,7 +591,12 @@ future priorities, not blockers. See
 [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) and
 [RACE-PATH-MAP.md](RACE-PATH-MAP.md).
 
-## MCR-12 — Offline Fun modes (implementation in Draft PR)
+## MCR-12 — Offline solo Fun modes (ready for owner review)
+
+Scope: one human, offline, three Fun Modes, eleven tracks. Deathmatch has no
+opponent AI in normal play; multiplayer, opponent AI and full combat fidelity
+are deferred to later milestones.
+
 
 - [x] Map all eleven Fun selector entries to canonical DAT worlds 41–51.
 - [x] Launch Deathmatch, Capture the Flag, and Keep the Flag from the local

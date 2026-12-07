@@ -51,9 +51,12 @@ mini-car-racing starts the English intro and native frontend, then supports
 the mapped menus, an in-process Time Trial route, and offline single-human
 Deathmatch, Capture the Flag, and Keep the Flag sessions using the ignored
 local DAT and system font. All 11 Fun worlds are available through the local
-Fun menu. Deathmatch has no opponents or combat, so normal combat score is not
-awarded; flag objectives can be exercised locally. This remains a partial
-reconstruction: Championship gameplay, original Fun rule comparison, and broad
+Fun menu. Capture and Keep the Flag are playable offline within their solo
+scope (objectives, scoring, limits, HUD, results, cancel/return). Deathmatch
+has the rule foundation (weapons, damage, elimination attribution, respawn,
+limits, results), but normal play creates no opponent: there is no AI and no
+local or network multiplayer; the extra participant used to verify the rules
+is a QA-only fixture. This remains a partial reconstruction: Championship gameplay, original Fun rule comparison, and broad
 audiovisual parity remain open. The vehicle catalog viewer is a separate
 diagnostic application. See the [project handoff](docs/HANDOFF.md),
 [Fun rule evidence](analysis/evidence/FUN-MODE-RULE-STATIC.md),

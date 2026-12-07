@@ -12,9 +12,21 @@ tags:
 # Project handoff
 
 **Current milestone: MCR-12 - offline Fun modes (2026-12-04).** Branch
-`feat/offline-fun-modes` continues Draft PR #22,
-[MCR-12: Add offline solo play for all Fun modes](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/22).
-Keep the PR in Draft and do not merge.
+`feat/offline-fun-modes` is PR #22,
+[MCR-12: Reconstruct offline solo Fun Mode gameplay](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/22),
+closed out as ready for owner review. Do not merge it without the owner.
+
+**MCR-12 scope.** One human plays all three original Fun Modes offline on
+all eleven Fun tracks (33 combinations, DAT worlds 41-51). Capture and Keep the
+Flag are complete within the solo scope. Deathmatch is a bounded
+implementation: rules, weapons, elimination attribution, respawn, limits and
+results exist, but normal play has no opponent (no AI); the two-participant
+cases are QA fixtures (D-20). Excluded and deferred: local split-screen and
+network multiplayer, opponent AI, full weapon fidelity, multiplayer HUD and
+ranking parity (D-23), exhaustive original-runtime comparison (Keep was
+observed naturally on six tracks; native tests cover all eleven). Open
+deviations stay in [DEVIATIONS.md](DEVIATIONS.md). Suggested next milestone:
+local multiplayer participants or combat fidelity, separately approved.
 
 ## Current implementation
 
@@ -395,8 +407,9 @@ original Missile pickup path remains unobserved.
   masks and persistence. Opponent and natural impacts remain unverified.
 - Storage cleanup removed only regenerable outputs in `build/dev` and
   `build/core` (about 320 MiB total); `df` reported 21 GB free on 2026-12-06 after lossless compression of Wine logs. Original captures remain ignored locally.
-- The repository skips remote CI for Draft PRs. Local builds, tests and
-  isolated comparisons are the validation source.
+- Remote CI is skipped for Draft PRs, so local builds, tests and isolated
+  comparisons remain the primary validation; PR #22 is ready for review and
+  its CI covers the asset-free tests only (asset-gated tests report Skipped).
 
 Reproduce with canonical local assets:
 
