@@ -2988,7 +2988,7 @@ trace.
 **Seed source (observed call, name not re-resolved).** The seed call at
 `0x41917c` is `CALL dword ptr [0x0045c088]`, executed only when frontend byte
 `[this+0x3024]` is zero (`0x41918b`). The earlier trace note identifies this
-import as `GetTickCount`, and D-17 is corrected to say so. This pass did not
+import as `GetTickCount`, and D-24 (formerly the duplicate D-17 seed-source row) is corrected to say so. This pass did not
 resolve the import name (`find_xrefs_to_name` returned `name_not_found`).
 
 **Standings sort (observed, re-verified).** In `FUN_004201b0`, the key array
