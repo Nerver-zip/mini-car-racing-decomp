@@ -27,6 +27,11 @@ struct FunFrontWeaponDefinition {
     bool reflects_from_edges;
     bool removes_after_vehicle_hit;
     bool directional_spread;
+    // Ground-following rows hold height above the course surface and start
+    // with owner immunity 6 (others 1); homing rows steer toward the nearest
+    // eligible participant each update.
+    bool follows_ground;
+    bool homing;
 };
 
 // The supported rows are taken from the initialized 56-byte original weapon
@@ -41,15 +46,15 @@ struct FunFrontWeaponDefinition {
 [[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
     std::int32_t weapon_id) noexcept {
     static constexpr std::array<FunFrontWeaponDefinition, 9U> definitions{{
-        {0, 0.0F, 9.0F, 0.0F, 0.0F, 1U, 6, 24, 32767, false, true, false},
-        {1, 0.0F, 4.5F, 4.5F, 0.5F, 1U, 40, -1, 32767, false, true, false},
-        {2, 0.0F, 4.5F, 0.0F, 0.3F, 1U, 30, -1, 480, true, true, false},
-        {3, 0.0F, 7.5F, 10.0F, 0.5F, 1U, 40, -1, 32767, false, true, false},
-        {4, 0.06F, 6.0F, 0.0F, 0.0F, 2U, 20, -1, 32767, false, true, false},
-        {5, 0.2F, 4.0F, 5.0F, 0.2F, 6U, 20, -1, 32767, false, true, true},
-        {6, 0.0F, 7.0F, 10.0F, 0.5F, 1U, 10, -1, 32767, false, true, false},
-        {7, 0.0F, 7.0F, 5.0F, 0.6F, 1U, 100, -1, 720, true, true, false},
-        {8, 0.06F, 7.5F, 10.0F, 0.0F, 2U, 20, -1, 32767, false, false, false},
+        {0, 0.0F, 9.0F, 0.0F, 0.0F, 1U, 6, 24, 32767, false, true, false, false, false},
+        {1, 0.0F, 4.5F, 4.5F, 0.5F, 1U, 40, -1, 32767, false, true, false, true, true},
+        {2, 0.0F, 4.5F, 0.0F, 0.3F, 1U, 30, -1, 480, true, true, false, false, false},
+        {3, 0.0F, 7.5F, 10.0F, 0.5F, 1U, 40, -1, 32767, false, true, false, true, false},
+        {4, 0.06F, 6.0F, 0.0F, 0.0F, 2U, 20, -1, 32767, false, true, false, false, false},
+        {5, 0.2F, 4.0F, 5.0F, 0.2F, 6U, 20, -1, 32767, false, true, true, true, false},
+        {6, 0.0F, 7.0F, 10.0F, 0.5F, 1U, 10, -1, 32767, false, true, false, true, false},
+        {7, 0.0F, 7.0F, 5.0F, 0.6F, 1U, 100, -1, 720, true, true, false, true, false},
+        {8, 0.06F, 7.5F, 10.0F, 0.0F, 2U, 20, -1, 32767, false, false, false, false, false},
     }};
     for (const auto& definition : definitions)
         if (definition.id == weapon_id) return &definition;
@@ -78,10 +83,15 @@ public:
 
     explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(course) {}
 
-    void reset(const std::array<std::int32_t, 3U>& weapon_ids) {
+    // `owner` is the participant index of the vehicle later passed as `car`
+    // to update(). Trigger-fired shots are owned by it, and that vehicle is
+    // the hit and homing identity for that slot. Participant 0 keeps the
+    // original single-player behaviour.
+    void reset(const std::array<std::int32_t, 3U>& weapon_ids, std::uint8_t owner = 0U) {
         shots_.clear();
         hits_.clear();
         triggers_ = {};
+        car_participant_ = owner;
         for (std::size_t i = 0; i < triggers_.size(); ++i) {
             const auto* definition = fun_front_weapon_definition(weapon_ids[i]);
             triggers_[i].weapon_id = definition ? definition->id : -1;
@@ -92,7 +102,9 @@ public:
     // FUN_004101c0 calls the projectile constructor eight times when a
     // cluster mine expires. The object pass follows the projectile pass, so
     // callers publish these shots only after the current update has completed.
-    void spawn_cluster(const std::array<float, 3U>& position) {
+    // `owner` defaults to participant 0; pass it explicitly when reset() set a
+    // different car participant.
+    void spawn_cluster(const std::array<float, 3U>& position, std::uint8_t owner = 0U) {
         constexpr float angle_step = 0x1.921fb4p-1F;
         for (int i = 0; i < 8 && shots_.size() < 500U; ++i) {
             const double angle = static_cast<double>(i) * static_cast<double>(angle_step);
@@ -100,8 +112,10 @@ public:
                 {position[0], position[1], position[2]},
                 {static_cast<float>(std::cos(angle)),
                  static_cast<float>(std::sin(angle)), 0.0F}, 0.2F};
+            // Cluster fragments always follow the ground; their ID 9 has no
+            // weapon-table row, so the flag is supplied here instead.
             shots_.push_back({motion, 360, 0, 0.0F, 6U, 20, true, true, 0U,
-                              0.2F, 0.0F, 9, 0.0F});
+                              0.2F, 0.0F, 9, 0.0F, owner, true, false});
         }
     }
 
@@ -131,36 +145,45 @@ public:
                     definition->directional_spread);
                 for (const auto& motion : spawned) {
                     if (shots_.size() >= 500U) break;
-                    const bool follows_ground = weapon_id == 1 || weapon_id == 3 ||
-                        weapon_id == 5 || weapon_id == 6 || weapon_id == 7;
+                    const bool follows_ground = definition->follows_ground;
                     shots_.push_back({motion, definition->lifetime,
                                       0, static_cast<float>(car.ground_z),
                                       static_cast<std::uint8_t>(follows_ground ? 6U : 1U),
                                       definition->damage, definition->reflects_from_edges,
                                       definition->removes_after_vehicle_hit, 0U,
                                       definition->maximum_speed, definition->acceleration,
-                                      definition->id, definition->impact_impulse});
+                                      definition->id, definition->impact_impulse,
+                                      car_participant_, follows_ground, definition->homing});
                 }
             }
         }
         for (auto& shot : shots_) {
-            if (shot.weapon_id == 1) {
-                // Pinned FUN_00411b40 scans participants by index, excludes
-                // the owner and selects the nearest active target ahead.
+            if (shot.homing) {
+                // Pinned FUN_00411b40 scans participants by ascending index,
+                // excludes the shot's owner and selects the nearest active
+                // target ahead. The `car` argument occupies car_participant_;
+                // extra targets fill the remaining indices.
                 const OriginalVehicleState* nearest = nullptr;
                 float nearest_distance = 1.0e20F;
-                for (std::uint8_t id = 1U; id < 8U; ++id) {
-                    for (const auto& target : extra_targets) {
-                        if (target.participant != id || !target.car || !target.car->car_active) continue;
-                        const double dx = target.car->pos_x - shot.motion.position.x;
-                        const double dy = target.car->pos_y - shot.motion.position.y;
-                        if (dx * shot.motion.direction.x + dy * shot.motion.direction.y < 0.0) continue;
-                        const double distance = dx * dx + dy * dy;
-                        if (distance < nearest_distance) {
-                            nearest_distance = static_cast<float>(distance);
-                            nearest = target.car;
-                        }
+                const auto consider = [&](const OriginalVehicleState* candidate) {
+                    if (!candidate || !candidate->car_active) return;
+                    const double dx = candidate->pos_x - shot.motion.position.x;
+                    const double dy = candidate->pos_y - shot.motion.position.y;
+                    if (dx * shot.motion.direction.x + dy * shot.motion.direction.y < 0.0) return;
+                    const double distance = dx * dx + dy * dy;
+                    if (distance < nearest_distance) {
+                        nearest_distance = static_cast<float>(distance);
+                        nearest = candidate;
                     }
+                };
+                for (std::uint8_t id = 0U; id < 8U; ++id) {
+                    if (id == shot.owner) continue;
+                    if (id == car_participant_) {
+                        consider(&car);
+                        continue;
+                    }
+                    for (const auto& target : extra_targets)
+                        if (target.participant == id) consider(target.car);
                 }
                 if (nearest) steer_fun_homing_projectile(shot.motion, nearest->pos_x, nearest->pos_y);
             }
@@ -228,10 +251,7 @@ public:
                 const auto ground = original_projectile_ground(course_, previous, p);
                 shot.ground_height = ground.height;
                 if (ground.layer) shot.layer = *ground.layer;
-                const bool follows_ground = shot.weapon_id == 1 || shot.weapon_id == 3 ||
-                    shot.weapon_id == 5 || shot.weapon_id == 6 || shot.weapon_id == 7 ||
-                    shot.weapon_id == 9;
-                if (ground.layer && follows_ground) {
+                if (ground.layer && shot.follows_ground) {
                     // FUN_00412190: after the face query, ground-following
                     // projectiles approach ground + 0.03 at 0.4 * speed per
                     // second. Owner immunity blocks downward adjustment.
@@ -252,7 +272,7 @@ public:
                     return false;
                 const bool contact = original_projectile_vehicle_contact(
                     *target.car, *target.params, previous, p);
-                if (target.participant == 0U && shot.owner_immunity > 0U) {
+                if (target.participant == shot.owner && shot.owner_immunity > 0U) {
                     if (!contact) --shot.owner_immunity;
                     return false;
                 }
@@ -264,8 +284,7 @@ public:
                 const bool applied = apply_fun_projectile_damage(*target.car, *target.equipment, shot.damage);
                 if (applied) {
                     // FUN_0040ef00 writes the latch after every accepted hit.
-                    // This world currently creates shots owned by participant 0.
-                    record_fun_damage_penalty(*target.car, 0U, target.participant);
+                    record_fun_damage_penalty(*target.car, shot.owner, target.participant);
                 }
                 if (applied) apply_fun_impact_impulse(*target.car, p, shot.impact_impulse);
                 if (applied && shot.weapon_id == 6) {
@@ -280,7 +299,7 @@ public:
                 }
                 shot.hit_participant_mask = static_cast<std::uint8_t>(
                     shot.hit_participant_mask | participant_bit);
-                hits_.push_back({0U, target.participant, !applied,
+                hits_.push_back({shot.owner, target.participant, !applied,
                     applied && before >= 0 && target.car->current_health < 0,
                     shot.weapon_id, {p.x, p.y}});
                 // FUN_004117c0 records one hit per participant in the shot's
@@ -289,16 +308,19 @@ public:
                 if (shot.removes_after_vehicle_hit) shot.lifetime = -1;
                 return true;
             };
-            if (!hit_target({&car, &params, &equipment, 0U})) {
-                // Original walks participant IDs in ascending order. Extra
-                // targets are explicit test fixtures and can arrive unsorted.
-                bool found = false;
-                for (std::uint8_t id = 1U; id < 8U && !found; ++id) {
-                    for (const auto& target : extra_targets) {
-                        if (target.participant == id && hit_target(target)) {
-                            found = true;
-                            break;
-                        }
+            // Original walks participant IDs in ascending order; the `car`
+            // argument occupies car_participant_ and extra targets are explicit
+            // test fixtures that can arrive unsorted. The first accepted hit ends the walk.
+            bool found = false;
+            for (std::uint8_t id = 0U; id < 8U && !found; ++id) {
+                if (id == car_participant_) {
+                    found = hit_target({&car, &params, &equipment, id});
+                    continue;
+                }
+                for (const auto& target : extra_targets) {
+                    if (target.participant == id && hit_target(target)) {
+                        found = true;
+                        break;
                     }
                 }
             }
@@ -329,6 +351,9 @@ public:
         float acceleration;
         std::int32_t weapon_id;
         float impact_impulse;
+        std::uint8_t owner;
+        bool follows_ground;
+        bool homing;
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }
@@ -336,6 +361,7 @@ public:
 private:
     const CourseCollisionWorld& course_;
     std::array<FunWeaponTrigger, 3U> triggers_{};
+    std::uint8_t car_participant_{0U};
     std::vector<Shot> shots_;
     std::vector<Hit> hits_;
 };

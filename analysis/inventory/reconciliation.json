@@ -1211,7 +1211,8 @@
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
    {
@@ -1237,7 +1238,8 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
+     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
    {
@@ -1270,7 +1272,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
+     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
    {
@@ -1371,7 +1374,8 @@
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
    {
@@ -1556,7 +1560,8 @@
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
    {

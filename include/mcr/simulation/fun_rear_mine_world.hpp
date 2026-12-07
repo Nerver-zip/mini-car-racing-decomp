@@ -58,9 +58,11 @@ public:
 
     // `pressed` is the original action edge after input sampling, not a raw
     // held key. A full shared pool may reject creation after charge consumption.
+    // `participant` is the owner vehicle's index; mine damage is self-inflicted,
+    // so the penalty source and victim are both that index.
     Update step(OriginalVehicleState& owner, const OriginalVehicleParameters& params,
                 FunRefillState& equipment, std::int32_t rear_id, bool pressed,
-                bool object_slot_available = true) {
+                bool object_slot_available = true, std::uint8_t participant = 0U) {
         Update result{};
         if (pressed && owner.car_active && owner.emp.mask == 0U &&
             owner.contact_state != GroundContactState::airborne &&
@@ -108,7 +110,7 @@ public:
                 if (it->definition == 3) {
                     if (apply_fun_projectile_damage(owner, equipment, 10)) {
                         ++result.owner_hits;
-                        record_fun_damage_penalty(owner, 0U, 0U);
+                        record_fun_damage_penalty(owner, participant, participant);
                         if (equipment.special_remaining != 0U) {
                             equipment.special_remaining = 0U;
                             owner.fun_shield_block_position = std::array<float, 2U>{
@@ -125,7 +127,7 @@ public:
                 if (apply_fun_projectile_damage(owner, equipment, it->definition == 4 ? 40 : 30)) {
                     ++result.owner_hits;
                     result.impact_positions.push_back({it->x, it->y});
-                    record_fun_damage_penalty(owner, 0U, 0U);
+                    record_fun_damage_penalty(owner, participant, participant);
                     const float sine = static_cast<float>(std::sin(owner.pitch));
                     const float forward_speed = static_cast<float>(
                         owner.forward_x * owner.vel_x + owner.forward_y * owner.vel_y);
