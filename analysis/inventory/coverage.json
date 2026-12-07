@@ -577,10 +577,10 @@
   "duplicate_addresses": 7,
   "evidence_note_mapping": {
    "contained_in_recognized_function": 11,
-   "one_to_one": 399,
+   "one_to_one": 400,
    "outside_recognized_functions": 5
   },
-  "evidence_note_unique_addresses": 415,
+  "evidence_note_unique_addresses": 416,
   "evidence_only_addresses": 6,
   "function_map_rows": 230,
   "function_map_unique_addresses": 250,
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "747e2e6c507b1a7ab2b1094168e0e91fe1aed01a8b853b64a22b8bc4b14edda7",
+    "function_map": "00e5daf0e1debbf17c50c35b68c463431f6633b7f2b3f5f2b011dd95370f4511",
     "manual_review": "bd7fb3767839cb2dc9731b9ebaea4441aaaeb7442265bcb86e2743c7f69df56c"
    },
    "inventory": {

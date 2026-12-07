@@ -1340,6 +1340,16 @@
     ]
    },
    {
+    "address": "0x0040ed70",
+    "function_id": "fn_0040ed70",
+    "function_name": "FUN_0040ed70",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    ]
+   },
+   {
     "address": "0x0040edc0",
     "function_id": "fn_0040edc0",
     "function_name": "FUN_0040edc0",
@@ -2531,6 +2541,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md",
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
@@ -2548,6 +2559,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
     ]
@@ -2805,6 +2817,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md"
     ]
@@ -5257,10 +5270,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 11,
-   "one_to_one": 399,
+   "one_to_one": 400,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 415
+  "unique_addresses": 416
  },
  "evidence_only_addresses": [
   {
@@ -9268,18 +9281,20 @@
     {
      "address": "0x0041f960",
      "evidence_codes": [
+      "FM",
       "R10Q"
      ],
      "evidence_docs": [
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
-     "limitations": "The captured C2 route, event inputs, and participant arrays are unknown; this event path does not establish the map used for the original start pose.",
+     "limitations": "Cancel write-set traced: no carrier, score, counter or objective write (FM follow-up 2). Result `0x435`, the race-loop exit target (vtable `+0xc`) and the frontend branch's inputs are unidentified.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Handles selector events; event value `0x430` calls `FUN_004231b0` with parameter 0 at VA `0x41fb3f` and sets the event result to 2.",
+     "responsibility": "Pause-dialog handler. Its in-race branch (`DAT_0046f164+0x5e68 != 0`) runs the Pause dialog (template `0x85`); result `0x430` (inferred Cancel race) calls `FUN_004231b0(this,0)` (rank order only), sets event result 2 and returns false; result `1` (Ok) resumes. The other branch opens frontend dialogs.",
      "row_index": 65,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -12610,7 +12625,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-42 CTF startup through 132 pickup draws and the first flag draw, plus one world-41 natural Keep-loss replacement transition from its captured RNG pre-state",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The native test matches the world-42 seed transition, pickup sequence and flag-selected position/state. A separate natural Keep snapshot records one world-41 loss-time transition; native replay matches its post-state and selected position. The natural trace did not capture the RNG call site. Other modes/tracks, retries and unrelated consumers remain open.",
+     "limitations": "The native test matches the world-42 seed transition, pickup sequence and flag-selected position/state. A separate natural Keep snapshot records one world-41 loss-time transition; native replay matches its post-state and selected position. The natural trace did not capture the RNG call site. Direct callers verified in REA (`0x419000`, `0x419580`, `0x421920`, `0x422e00`, `0x423060`); the counter `[0x46f1f0]` increments per call. Per-draw traces attribute +4 to a refill attempt and +1 to a flag placement (FM follow-up 2); the native consumer set matches, but per-tick parity has not been run.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Advances the original 32-bit linear-congruential random state used for flag and pickup selection.",

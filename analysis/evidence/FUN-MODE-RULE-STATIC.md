@@ -2960,7 +2960,7 @@ callers and draw counts:
 | `FUN_00423060` flag placement | `0x42308d` | 1 per attempt, max 20 | `FunFlagWorld::place` (1 per attempt, max 20) |
 | `FUN_00419000` coordinator | `0x419254` | start-slot loop | not on Fun path (below) |
 | `FUN_00419580` selector | `0x41986a`, `0x41a48d` | frontend slot draws | not on Fun path (below) |
-| `FUN_0041b4a0` participant setup | 5 via thunk `0x41c120` (`0x41b797`, `0x41b867`, `0x41b978`, `0x41bb62`, `0x41bc52`) | conditional | not on Fun path (below) |
+| `FUN_0041b4a0` participant setup | Withdrawn (follow-up 2): REA lists `0x41c120` only as a caller of `0x41b4a0`, not a caller of `FUN_0044ec20` | none | not on Fun path (below) |
 
 Gating on the coordinator selector `[this+0x3034]` (inferred from the branch
 compares): `0x419254` runs only for value 6 (`0x419239`); `FUN_0041c220` (and
@@ -3009,4 +3009,148 @@ Native `NativeDrivePauseChoice::cancel_race`
 (`src/app/native_original_drive_loop.cpp:678`) only sets `race_cancelled`
 and stops. It changes neither the score nor the carrier. The original cancel
 handler and its carrier state after Cancel were not traced statically in this
-pass. Unverified.
+pass. Unverified. Traced in follow-up 2 below: the Cancel exit writes no
+carrier, score, counter or objective field.
+
+## MCR-13 static follow-up 2: Cancel write-set and gameplay RNG reconciliation (2026-12-07)
+
+Provenance: canonical `AsphaltDuell.exe` (SHA-256 `75df2508...`, checked before
+opening) in REA (Ghidra 12.2), read-only. Traces are ignored local files under
+`analysis/raw/qa-harness/`: `fun_state.bin` (23 little-endian `u32` per tick,
+layout from `analysis/qa_harness/shim/dinput_qa_shim.c`) and
+`fun_rng_calls.bin` (5 `u32` per draw: call site, state before, draw count,
+state after, value). Reconciliation script: ad hoc, outside the repository.
+Observed = read from the listing or a trace; inferred = derived from them.
+
+### Cancel race: what the original writes (goal 1)
+
+**Observed (pseudocode).**
+
+- Race loop `FUN_0041efe0` (`0x41efe0`): when byte `+0x414ad` is set it calls
+  the pause handler `FUN_0041f960`. A zero return calls the coordinator's
+  vtable slot `+0xc` and returns 0 at once. The coordinator (`FUN_004201b0`)
+  does not run again on that pass, so no carrier, score or counter update
+  follows the Cancel.
+- `FUN_0041f960` has two branches on `DAT_0046f164+0x5e68`. The first (flag
+  zero) opens the frontend dialogs with templates `0x8f`/`0x65`. The second is
+  the in-race branch: it posts message `0x46b` for each participant, then runs
+  the dialog at `+0x2db0` with template `0x85` (the two-button Pause dialog).
+  Its results: `1` returns true (resume, matches the observed Ok); `0x430`
+  calls `FUN_004231b0(this, 0)`, writes event result 2 and returns false;
+  `0x435` clears `+0x413ef` and returns false; `0x51e` writes 4 and returns
+  false. **Inferred:** `0x430` is Cancel race, because it is the only false
+  branch that rebuilds the standings before Race results, and `0x435` is not
+  identified. This corrects the FUNCTION_MAP row, which describes the function
+  as a selector-event handler.
+- `FUN_004231b0(this, 0)` (`0x4231b0`) writes only the rank flag `+0x41488 = 1`
+  and the rank array `+0x4148c[]`. It resets the array to -1, places finished
+  participants by finish index `+0x41038`, then unfinished participants with
+  flag bit 2 (`+0x2af9c`) ahead of the rest. It writes no score (`+0xaf4`),
+  carrier, counter `+0x41458`, pending objective (`+0x41440`, `+0x40fec`,
+  `+0x3b708`) or flag object.
+- Fun setup `FUN_004229f0` (`0x4229f0`) returns the race-loop result directly
+  and makes no post-loop write.
+
+**Native (source, read-only).** `NativeDrivePauseChoice::cancel_race` sets
+`race_cancelled` and exits (`src/app/native_original_drive_loop.cpp:678-679`).
+It writes no score, carrier or counter.
+
+**Result.** For the carrier, score, counter and objective fields, the original
+Cancel exit writes nothing, so the observed "CTF 0 / Keep 1" after Cancel
+is the score already accrued at the Cancel. The native exit matches that
+write-set. The only original write not reproduced is the rank rebuild
+`FUN_004231b0`, which matters only with several participants.
+Still unverified: the vtable `+0xc` target (not resolved; it also runs on a
+normal finish), and the meaning of result `0x435`.
+
+**Open discrepancy.** In `fun-ctf-carry-expiry-20261207` the car score field
+goes from 0 to 1 at tick 500 and stays at 1 to tick 8158. The carrier field
+(`0x41440`) stays -1 throughout, and one flag draw occurs at tick 500 (see
+below). `MCR-12-FUN-TIME-LIMIT.md` says the score "stayed 0" for the run that
+used that prepared state. The wording may refer to another run, or the score
+change may come from the prepared injection. Unresolved.
+
+### Gameplay RNG consumers (goal 2)
+
+**Observed call graph (REA `procedure_callers`).** `FUN_0044ec20` has five
+direct callers: `0x419000` (coordinator selector init), `0x419580` (selector),
+`0x421920` (initial pool, called from `0x41fce0`), `0x422e00` (refill
+placement, called only from the coordinator `0x4201b0`) and `0x423060` (flag
+placement, called from the coordinator `0x4201b0` and from setup `0x4229f0`).
+No caller is `FUN_0041b4a0` or `0x41c120`. The MCR-13 table's participant-setup
+draw attribution is withdrawn.
+
+**Observed draw counter.** `FUN_0044ec20` (`0x44ec20..0x44ec56`, 55 bytes)
+increments `[0x46f1f0]` on every call (`MOV EDX,[0x46f1f0]; INC EDX; MOV
+[0x46f1f0],EDX`). The state update is `s' = s*214013 + 2531011` (LEA chain
+`0x44ec2c..0x44ec49`) and the output is `(s' >> 16) & 0x7fff`. The earlier
+inventory described the state only, so the counter is new.
+
+**Coordinator triggers (observed, `FUN_004201b0`).** Refill and flag calls are
+gated by Fun state `+0x16d8 == 2` (`FUN_004229f0` sets it to 2).
+
+- Refill: the coordinator loops `FUN_00422e00(9)` `[this+0x40fe4]` times, then
+  `FUN_00422e00(10)` `[this+0x40fe8]` times, then zeroes both counts. Those
+  counts are manager fields: `0x40fe4 = 0x3b70c+0x58d8` and `0x40fe8 =
+  0x3b70c+0x58dc`.
+- The counts are incremented in the object dispatcher `FUN_0040fcd0`
+  (`0x40fcd0`, `this` = manager). Case `0x15` adds one to `+0x58d8` and restores
+  health from `+0x904` to `+0x908`. Case `0x16` adds one to `+0x58dc` and calls
+  `FUN_0040ed20` (ammo reload). **Inferred:** case `0x15` is definition 9 and
+  case `0x16` is definition 10, the native `armor` and `ammo` counts. Mines,
+  oil, glue, flag publish (`0x17`), and the other cases contain no
+  `FUN_0044ec20` call.
+- Flag: `FUN_00423060` runs once after a capture (`FUN_0040edc0` crossing,
+  score event 3, sound `0x1a6`) and once after a carrier loss (byte
+  `+0x3b708`, `FUN_0040ed70`).
+
+**Trace reconciliation.** The site-level calls (`fun_rng_calls.bin`) show
+the initial pool drawing from four call sites (`0x421b78`, `0x421b99`,
+`0x421bb6`, `0x421bd3`), one per draw of a four-draw attempt. A refill attempt
+drew at `0x422e56`, `0x422e77`, `0x422e94` and `0x422eb1` (last four draws of
+`fun-armor-original-retry`, tick 500, `+4`). A flag attempt drew at
+`0x42308d`. Per-tick deltas (`fun_state` field 22) for the runs with events:
+
+| Run | In-race draws | Attribution (tick: draws) |
+| --- | --- | --- |
+| `mcr12-ctf-score-w48-r1` | +1 | capture at 1272 |
+| `mcr12-ctf-score-w49-r1` | +1 | capture at 2317 |
+| `mcr12-ctf-score-w46-r1` | +5 | refill 1393 (+4); capture 1686 (+1) |
+| `mcr12-ctf-score-w43-r1` | +13 | refills 1255, 1872, 2938 (+4 each); capture 3890 (+1) |
+| `mcr12-ctf-score-w50-r1` | +12 | refills 837, 2403, 6568; no capture |
+| `mcr12-ctf-score-w50-r2` | +8 | refills 2027, 5281; no capture |
+| `mcr12-ctf-score-w50-r3` | +4 | refill 1879 |
+| `mcr12-ctf-natural-20261207/w44-ctf-run1` | +1 | carrier loss 3954 (flag) |
+| `mcr12-route-w51-r4-20261207` | +17 | refills 1474, 2468, 2702, 2722; carrier loss 3117 (+1). After the pickup at 2316 the window is +13 (3 refills + 1 loss) |
+| `mcr12-route-w44-r3` | +19 | +8 at 684 (two refill attempts, or two pickups in one tick, not separable); captures 3382, 4599, 6630 (+1 each); refills 3812, 5328 (+4) |
+| `mcr12-keep-w44-r1/-r2`, `mcr12-keep-w46-r1` | 0 | Keep pickups and periodic awards draw nothing |
+| `fun-keep-carrier-loss-probe-20261204` | +1 | carrier loss 742 (flag) |
+| `fun-ctf-carry-expiry-20261207` (prepared) | +1 | tick 500, same tick as the open discrepancy above |
+
+Event ticks lag the draw ticks by 0 to 5 (`score` telemetry records). Pickup
+events (`pickup`) carry no draw of their own, so each refill's cause is
+attributed from the tick and the sequence, not directly logged. The
+`+13` counts in the MCR-13 table are therefore the three refills plus the
+flag placement, or the three refills plus the flag placement after a loss.
+
+**Per-event rule (inferred from the table).** Refill attempt = 4 draws; flag
+attempt = 1 draw; setup and per-capture flag placements are additional. Weapon
+or armor pickups that drive a refill replacement consume +4 each; a capture
+or carrier loss consumes +1 each (plus one per rejected flag attempt). The
+earlier "+6 (world 45)" has no `fun_state` trace in `fun-candidate-world45`
+(telemetry only). It fits 4+1+1 (refill, capture, one flag retry) but is not
+verified.
+
+**Native comparison (source).** `FunRefillWorld::replace` (armor, then ammo,
+each `place_fun_refill` up to 10 attempts of 4 draws) and
+`FunFlagWorld::update`/`place` (capture, carrier loss, and initial placement;
+up to 20 attempts of 1 draw) cover every original consumer on the Fun path.
+Per-tick parity has not been run, so the consumer set is complete but
+unverified per tick. The cosmetic `FUN_0044fcb0` stream (`0x470c4c`) is separate
+(D-13).
+
+**Verdict.** The original's consumers on the Fun path are the initial pool,
+refill (case `0x15`/`0x16` only), capture flag, carrier-loss flag and their
+retries. The earlier "unexplained" +4 is one refill attempt. The
+carrier-loss placement (+1) was not previously listed and is observed in
+three runs (`w44-ctf-run1`, `w51-r4`, `keep-carrier-loss-probe`). No consumer is missing in native, so no code change follows.

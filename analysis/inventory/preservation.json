@@ -3636,10 +3636,11 @@
    "entry_rva": "0x0001f960",
    "entry_va": "0x0041f960",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Handles selector events; event value `0x430` calls `FUN_004231b0` with parameter 0 at VA `0x41fb3f` and sets the event result to 2.",
+   "fidelity_scope": "Pause-dialog handler. Its in-race branch (`DAT_0046f164+0x5e68 != 0`) runs the Pause dialog (template `0x85`); result `0x430` (inferred Cancel race) calls `FUN_004231b0(this,0)` (rank order only), sets event result 2 and returns false; result `1` (Ok) resumes. The other branch opens frontend dialogs.",
    "id": "fn_0041f960",
    "implementation": "not_implemented",
    "known_divergences": [],
