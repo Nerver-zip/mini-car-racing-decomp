@@ -46,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 from analysis.qa_harness.fun_course_route import (  # noqa: E402
+    barrier_clearance,
     load_course_graph,
     locate_face,
     nearest_face,
@@ -76,6 +77,17 @@ RECOVERY_LIMIT = 200
 # world-51 stall (MCR-12) sat 0.31 units from a flag with recovery disabled at 0.6.
 RECOVERY_MIN_GOAL = 0.25
 PRE_GREEN_TICKS = 360
+# Lane hold (opt-in, --lane-hold; MCR-12 world-50 revision). Inside a tight corridor
+# (a barrier edge closer than LANE_CLEARANCE) the car is corrected laterally with a
+# one-step steer pulse followed by an opposite pulse, which turns the heading by about
+# 0.1 rad and back. Off-centre pulses cost about 0.01 units of lateral travel per pair,
+# so the lane is held to LANE_TOLERANCE instead of the 0.10 rad deadband used elsewhere.
+LANE_CLEARANCE = 1.2     # course units
+LANE_TOLERANCE = 0.004   # course units from the polyline centre line
+LANE_AHEAD = 0.25        # course units ahead on the segment for the steering sign
+# Revision 2: lane hold only on the capture leg (carrier held) and only when the heading
+# error is small; the flag leg and turnarounds keep the verified drive_mask behaviour.
+LANE_ERROR_MAX = 0.5     # radians
 
 
 def f32(word: int) -> float:
@@ -230,6 +242,33 @@ def drive_mask(error: float, turning: bool) -> tuple[int, bool]:
     return (turnaround_mask(error) if turning else forward_mask(error)), turning
 
 
+def lane_mask(follower: RouteFollower, rec: QaTelemetryRecord, pos: tuple[float, float],
+              pending: int | None) -> tuple[int, int | None, float]:
+    """Forward-only lateral correction on the planned segment (opt-in lane hold).
+
+    Returns (mask, pending opposite steer, lateral offset). A non-None pending value
+    means the previous step was a correction pulse, so this step cancels its heading.
+    """
+    if pending is not None:
+        return UP | pending, None, 0.0
+    a = follower.waypoints[follower.seg_idx]
+    b = follower.waypoints[follower.seg_idx + 1]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    if length == 0.0:
+        return UP, None, 0.0
+    ux, uy = dx / length, dy / length
+    t = (pos[0] - a[0]) * ux + (pos[1] - a[1]) * uy
+    foot = (a[0] + t * ux, a[1] + t * uy)
+    lateral = math.hypot(pos[0] - foot[0], pos[1] - foot[1])
+    if lateral <= LANE_TOLERANCE:
+        return UP, None, lateral
+    ahead = (foot[0] + LANE_AHEAD * ux, foot[1] + LANE_AHEAD * uy)
+    side = LEFT if heading_error(rec, ahead) > 0 else RIGHT
+    opposite = RIGHT if side == LEFT else LEFT
+    return UP | side, opposite, lateral
+
+
 def purge_frames(qa_io: Path) -> int:
     """Delete per-step PPM frames written by the shim; returns bytes removed."""
     removed = 0
@@ -250,6 +289,8 @@ def main() -> int:
     ap.add_argument("--name", required=True)
     ap.add_argument("--iso", default="/mnt/asphalt")
     ap.add_argument("--timeout", default="900")
+    ap.add_argument("--lane-hold", action="store_true",
+                    help="lateral pulse-pair lane hold inside tight corridors (MCR-12 world 50)")
     args = ap.parse_args()
 
     graph_path = GRAPH_DIR / f"course{args.world}.txt"
@@ -329,6 +370,7 @@ def main() -> int:
         recovery_turn = False
         turnarounds = 0
         turning = False
+        lane_pending: int | None = None
         flags_seen: list[dict] = []
         steps = 0
         while True:
@@ -405,6 +447,7 @@ def main() -> int:
                 if recovery_steps:
                     mask = recovery_steps.pop(0)
                     error = 0.0
+                    lane_pending = None
                 else:
                     error = heading_error(rec, follower.target(pos))
                     moved = math.hypot(pos_hist[-1][0] - pos_hist[0][0], pos_hist[-1][1] - pos_hist[0][1])
@@ -417,7 +460,12 @@ def main() -> int:
                         mask = DOWN | side
                         recovery_steps = [DOWN | side] * 3 + [UP | (RIGHT if side == LEFT else LEFT)] * 6
                         pos_hist = []
+                    elif (args.lane_hold and carrier != NO_CARRIER and abs(error) <= LANE_ERROR_MAX
+                          and barrier_clearance(graph, pos[0], pos[1]) < LANE_CLEARANCE):
+                        mask, lane_pending, _ = lane_mask(follower, rec, pos, lane_pending)
+                        turning = False
                     else:
+                        lane_pending = None
                         mask, turning = drive_mask(error, turning)
                         turnarounds += int(turning)
             if steps % 10 == 0:

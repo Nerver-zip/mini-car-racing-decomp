@@ -705,3 +705,16 @@ telemetry `ground_face_idx`. In the earlier world-44 and world-51 runs the
 (428 of 6901 in world 44). The `current_layer` field equals the geometric face
 in every world-51 row but only about half of the world-44 rows (the rest read
 127). Its semantics are unresolved and it is not used by the controller.
+
+World-50 lane hold (MCR-12, 2026-12-07): `fun_ctf_route_driver.py --lane-hold` is
+opt-in and leaves the default controller unchanged. While the car holds the flag and
+a barrier edge lies within 1.2 units (heading error at most 0.5 rad), it corrects
+lateral offset from the planned polyline with a steer pulse followed by an opposite
+pulse, and otherwise drives straight. Without the flag the controller is the one
+used for the earlier worlds. A lane hold on the flag leg (no carrier) failed on a
+low-flag placement (run `mcr12-ctf-score-w50-lane1`, 55 recoveries, no capture). With
+the carrier gate, the Score-limit capture on world 50 passed
+(`mcr12-ctf-score-w50-lane2`). The upper-corner stall was not re-tested on the upper route.
+Evidence and unresolved limits: [NATURAL-PICKUP](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md),
+world-50 section. Run with the Score wrapper as in the Score-limit section above, adding
+`--lane-hold`. The wrapper is not committed.
