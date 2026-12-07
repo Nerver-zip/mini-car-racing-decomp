@@ -1,0 +1,148 @@
+#pragma once
+
+#include "mcr/simulation/fun_combat_attribution.hpp"
+#include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_vehicle_lifecycle.hpp"
+#include "mcr/simulation/original_physics.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <stdexcept>
+#include <vector>
+
+namespace mcr::simulation {
+
+// QA/TEST-ONLY FIXTURE. NOT ORIGINAL GAME BEHAVIOUR.
+//
+// Stationary extra participants (IDs 1..7) for exercising the multi-participant
+// Fun rules through the same combat attribution, damage, destruction, respawn,
+// score, limit and standings code used for the owner (participant 0). They are
+// never stepped by vehicle physics, never fire, and never steer. Their poses
+// are fixed fixture placements ahead of the owner. They are not presented in
+// the HUD and are not networked. Normal offline play never constructs this
+// type; the drive loop builds it only when MCR_QA_FUN_CONTROLLED_PARTICIPANT
+// is set.
+//
+// Projectile owners remain the local owner (participant 0): FunFrontProjectileWorld
+// creates shots only for the owner, and its hits report attacker 0.
+class FunQaStationaryParticipants {
+public:
+    // FUN_00411b40 scans participant IDs 1..7 for homing targets.
+    static constexpr std::size_t maximum_count = 7U;
+
+    struct Entry {
+        std::uint8_t id;
+        OriginalVehicleState initial;
+        OriginalVehicleState car;
+        OriginalVehicleParameters params;
+        FunRefillState equipment;
+        FunVehicleLifecycle lifecycle;
+    };
+
+    // Places `count` stationary targets along the owner's heading. Target i sits
+    // 2.0 + 1.5 * i metres ahead of the owner, on the owner's height and heading.
+    FunQaStationaryParticipants(const CourseCollisionWorld& world,
+                                const OriginalVehicleState& owner,
+                                const OriginalVehicleParameters& params,
+                                std::size_t count)
+        : entries_() {
+        if (count > maximum_count)
+            throw std::invalid_argument("stationary Fun participants exceed the participant limit");
+        entries_.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            OriginalVehicleState initial = owner;
+            const double ahead = 2.0 + 1.5 * static_cast<double>(i);
+            initial.pos_x = owner.pos_x + owner.forward_x * ahead;
+            initial.pos_y = owner.pos_y + owner.forward_y * ahead;
+            initial.vel_x = initial.vel_y = initial.vel_z = 0.0;
+            initial.speed = initial.speed_2d = initial.signed_speed = 0.0;
+            initial.current_health = initial.max_health;
+            initial.car_active = true;
+            initial.respawn_timer = 0;
+            initial.fun_self_damage_penalty = false;
+            initial.finish_lock = false;
+            initial.emp = {};
+            entries_.push_back(Entry{
+                static_cast<std::uint8_t>(i + 1U), initial, initial, params, {},
+                FunVehicleLifecycle(initial, world)});
+        }
+        targets_.reserve(entries_.size());
+        rebuild_targets();
+    }
+
+    FunQaStationaryParticipants(const FunQaStationaryParticipants&) = delete;
+    FunQaStationaryParticipants& operator=(const FunQaStationaryParticipants&) = delete;
+    FunQaStationaryParticipants(FunQaStationaryParticipants&&) = delete;
+    FunQaStationaryParticipants& operator=(FunQaStationaryParticipants&&) = delete;
+
+    [[nodiscard]] std::size_t size() const noexcept { return entries_.size(); }
+    [[nodiscard]] std::uint8_t participant(std::size_t index) const { return entries_.at(index).id; }
+    [[nodiscard]] const OriginalVehicleState& car(std::size_t index) const { return entries_.at(index).car; }
+    [[nodiscard]] const OriginalVehicleParameters& params(std::size_t index) const {
+        return entries_.at(index).params;
+    }
+    // Hit candidates: active targets only. Destroyed targets are removed here
+    // and return with respawn, matching the homing evidence that excludes
+    // inactive cars. Spans are valid until the next pre_step/post_step/reset.
+    [[nodiscard]] std::span<const FunFrontProjectileWorld::Target> targets() const noexcept {
+        return targets_;
+    }
+
+    // Restores the fixture poses, equipment and lifecycle. The caller resets
+    // FunCombatAttribution with the rest of the session.
+    void reset() {
+        for (auto& entry : entries_) {
+            entry.car = entry.initial;
+            entry.equipment = {};
+            entry.lifecycle.reset();
+        }
+        rebuild_targets();
+    }
+
+    // Same order as the owner: respawn runs before physics. A respawned
+    // participant starts with a clean attribution record.
+    void pre_step(FunCombatAttribution& combat) {
+        for (auto& entry : entries_) {
+            const bool was_active = entry.car.car_active;
+            (void)entry.lifecycle.pre_step(entry.car);
+            if (!was_active && entry.car.car_active) combat.clear(entry.id);
+        }
+        rebuild_targets();
+    }
+
+    // Runs after the owner's hits were observed. Returns the number of
+    // participants destroyed by this update.
+    std::size_t post_step(FunModeSession& session, FunCombatAttribution& combat) {
+        std::size_t destroyed = 0U;
+        for (auto& entry : entries_) {
+            const bool was_active = entry.car.car_active;
+            entry.lifecycle.post_step(entry.car, &entry.equipment.special_remaining);
+            if (was_active && !entry.car.car_active) {
+                // Attribution decides whether a credit exists; the finish lock
+                // is the only destruction guard that applies to these targets.
+                combat.destroyed(entry.id, session, !entry.car.finish_lock);
+                ++destroyed;
+            }
+            if (session.finished()) entry.car.finish_lock = true;
+        }
+        rebuild_targets();
+        return destroyed;
+    }
+
+private:
+    void rebuild_targets() {
+        targets_.clear();
+        for (auto& entry : entries_) {
+            if (entry.car.car_active)
+                targets_.push_back({&entry.car, &entry.params, &entry.equipment, entry.id});
+        }
+    }
+
+    std::vector<Entry> entries_;
+    std::vector<FunFrontProjectileWorld::Target> targets_;
+};
+
+} // namespace mcr::simulation

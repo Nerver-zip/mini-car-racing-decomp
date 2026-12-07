@@ -98,3 +98,27 @@ cmake --build --preset dev --target mcr_fun_flag_world_tests
 The run verifies one mode, track, participant and prepared score. Other tracks,
 natural score growth beyond thirteen periodic awards, score-limit behavior,
 other carrier-loss causes and full movement parity remain open.
+
+## Score-limit finish while carrying (2026-12-07)
+
+Run `20261207T033148Z-2498412` (shim DLL `45135e61...`, world 41, Keep, one
+driver, profile restored to `f3e2723d...`, smoke passed) selected **Score** on
+the Fun options screen after Keep, then pressed Ok. The options capture at 79
+seconds shows the Score button selected and the value field reading `1` with the
+label **Points**. The original coordinator's score-limit field (`+0x41438`, the
+`limit` column) read **10** at tick 0, so the displayed `1` and the stored limit
+disagree. The mapping between the field and the stored limit is not established.
+
+With `FUN_PREPARE_PICKUP=1` at tick 500 (no approach step needed for Keep), the
+original recorded carrier 0 and score 1 at tick 500 with counter 239. Periodic
+awards followed at 740, 981, ..., 2668 (score 10). At tick 2668 the counter
+reset to 240 and score reached the limit. The finished count became 1 at tick
+2669 with finish timer 599 and remaining 0, since Score mode does not run the
+time counter. Carrier stayed 0 through tick 3267. The counter froze at 240 from
+tick 2668 onward, and no award followed. This is an observed Keep score-limit
+finish while carrying. It is state-prepared only at the pickup, and no Keep
+results screen was captured.
+
+Native source check, read-only: `FunModeSession::tick` (`src/simulation/fun_mode_session.cpp`
+lines 25-30) stops updating the carrier after `finished()`, which matches the
+frozen counter. The native score-limit comparison was not run.

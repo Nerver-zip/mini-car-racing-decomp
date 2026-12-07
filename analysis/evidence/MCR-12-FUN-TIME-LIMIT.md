@@ -264,6 +264,63 @@ bash analysis/scripts/run-mcr03-wine.sh \
   /mnt/asphalt
 ```
 
+## Expiry while carrying (2026-12-07)
+
+Question: when the one-minute timer expires while a flag is held, is the carrier
+cleared, does a point or capture occur, and what finish state follows? Binary
+SHA-256 and RVAs are as above. Shim DLL hashes: `110fe81e...` for the first
+CTF/Keep runs, `45135e61...` for the countdown and score runs, and
+`2954d8bd...` for the approach run. The QA shim source is in the working tree
+(`analysis/qa_harness/shim/dinput_qa_shim.c`). All runs were isolated headless
+Wine sessions with a passed smoke test, one-driver profile fixture, and profile
+restored byte-for-byte (`f3e2723d...`). The runner's post-run executable/DAT
+hashes matched.
+
+- **CTF, direct prepared pickup** (run `20261207T031041Z-2470061`, config
+  `FUN_PREPARE_PICKUP=1`, world 41). The objective was `(-1.406, 4.688)`. At tick
+  500 the carrier, score and objective changed in the same post-update row:
+  score 0 to 1 and objective to `(5.156, -4.219)`, with carrier -1 after the
+  update. The trace does not show carrier 0 at any sample. The pickup and a
+  capture were therefore accepted in one update. Inferred: the injected move
+  made the car's swept path cross the world-41 kind-2 segment
+  (`(3.0392, -2.2528)` to `(6.0392, -2.2472)`, from the natural pickup note)
+  after the pickup. Unverified: the start-probe side of the segment.
+- **CTF, +2.5 approach** (run `20261207T033900Z-2507498`). Parking the car at
+  objective `+2.5` Y at tick 499 set car health -1 and active 0 at tick 499. No
+  pickup followed. This is a failed preparation, not a natural destruction.
+- **CTF, -2.0 approach** (run `20261207T034649Z-2515044`, shim
+  `FUN_PREPARE_PICKUP_APPROACH=1`, objective `(-2.344, 3.281)`). The car was
+  parked at `(-2.344, 1.281)` at tick 499 with health 60 and active 1. At tick
+  500 the prepared pickup set carrier 0 without a score change or objective
+  relocation. Carrier stayed 0 for every row through tick 8158. Remaining time was
+  0 at tick 7558, -1 at 7559, and the first finished row was tick 7560 with
+  finish timer 599 and remaining -2. The finish trace ends at timer 1 and
+  remaining -600 at tick 8158. Score stayed 0. The 380-second frame
+  (`screen.png` in the run directory) shows **Race results**, rank 1, Alpha,
+  0 points and an Ok button. This is an observed one-player CTF carrying
+  expiry. It is not a natural pickup: the carried state was prepared, and the
+  approach point is a research step.
+- **Keep, time expiry while carrying** (run `20261207T031937Z-2482341`,
+  `FUN_PREPARE_PICKUP=1`, variant 2, world 41, objective `(2.812, 0.0)`). Carrier
+  0 and score 1 at tick 500, counter 239. Periodic awards occurred at 740, 981,
+  ..., 7488 (29 awards, score 30). Remaining time was -1 at tick 7559 and the
+  first finished row was tick 7560 (timer 599). The carrier stayed 0 through tick
+  8158. The counter froze at 169 from tick 7559 onward (no award after finish).
+  No Keep results screen was captured in this run.
+
+Ignored local reproduction artifacts (`analysis/raw/qa-harness/`): the approach
+run is `fun-ctf-approach-carry-expiry-20261207/` (`run.sh`, `run-config.txt`,
+`qa-io/`); the direct prepared CTF run is `fun-ctf-carry-expiry-20261207/`; the
+Keep time run is `fun-keep-carry-expiry-20261207/`; the +2.5 failure is
+`fun-ctf-approach-carry-expiry-20261207-failed-plus2.5/`. The scratch trace
+reader is `fun-trace-parse/fun_parse.py`. Its state lines use the layouts in
+`analysis/qa_harness/shim/dinput_qa_shim.c` (lifecycle 19 words; finish 7 words).
+
+Native source check, read-only, not a runtime comparison: `FunModeSession::tick`
+returns before `update_carrier_score` once `finished()` is true (`src/simulation/fun_mode_session.cpp`
+lines 25-30), which matches the frozen counter and retained carrier. The native
+runout uses the 600-update timer. A native carrier-expiry fixture was not run.
+
 ## Unverified
 
 - The trace stops at finish timer 1; it does not capture the following

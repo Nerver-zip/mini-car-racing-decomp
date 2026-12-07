@@ -102,6 +102,34 @@ The earlier natural pickup run separately placed the flag at
 differ; the runs do not establish a reproducible seed or complete random
 sequence.
 
+## Countdown contact and same-update capture (2026-12-07)
+
+Question: is flag contact accepted before green?
+
+Run `20261207T032841Z-2494655` (Keep, variant 2, world 41, one driver, shim DLL
+`45135e61...`, smoke passed, profile restored) used `FUN_PREPARE_PICKUP=1` with
+the new `FUN_PREPARE_PICKUP_TICK=200`. Car 0 was placed on the generated
+objective `(1.875, 0.0)` before the tick-200 update. Countdown stage 1 spans
+ticks 119 to 238 and green begins at 359. Observed: car active `+0x795` was
+already 1 at tick 0. At tick 200 the original recorded carrier 0, score 1 and
+counter 239. The counter then decremented during the countdown and produced
+periodic awards at 440, 681, 922 and 1163. Remaining time stayed 7200 until its
+first decrement at tick 359, the green tick. This is an accepted countdown
+pickup with a prepared position. It is not evidence about a natural approach,
+and it does not show a bounded frame-level contact order.
+
+Native source check, read-only: `FunFlagWorld` pickup contact is gated on
+`car_active` only (`src/simulation/fun_flag_world.cpp` line 65). It has no
+countdown or green-stage condition. This agrees with the countdown observation,
+but no native countdown fixture was run.
+
+A CTF prepared pickup at the objective (run `20261207T031041Z-2470061`) produced
+score 1 and a relocated objective in the same post-update row at tick 500,
+without a sampled carrier 0 row. Because the teleport swept across the kind-2
+capture line, the carrier was accepted and scored in one update. See
+[MCR-12-FUN-TIME-LIMIT](MCR-12-FUN-TIME-LIMIT.md#expiry-while-carrying-2026-12-07)
+for the approach variant that avoids this.
+
 ## Remaining gaps
 
 - Keep pickup and repeated periodic scoring are covered by the separate

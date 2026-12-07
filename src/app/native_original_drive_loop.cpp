@@ -2,6 +2,7 @@
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_extra.hpp"
+#include "mcr/simulation/fun_qa_stationary_participants.hpp"
 
 #include "mcr/simulation/vehicle_simulation.hpp"
 
@@ -92,6 +93,21 @@ struct ScriptedInputSpan {
         throw std::runtime_error("QA input script is malformed");
     }
     return spans;
+}
+
+// QA/TEST-ONLY, NOT ORIGINAL: MCR_QA_FUN_CONTROLLED_PARTICIPANT=<0..7> adds
+// that many stationary extra participants to a Fun session. Unset or 0 keeps
+// the normal solo session. See fun_qa_stationary_participants.hpp.
+[[nodiscard]] std::size_t qa_stationary_participant_count() {
+    const char* text = std::getenv("MCR_QA_FUN_CONTROLLED_PARTICIPANT");
+    if (text == nullptr || *text == '\0') return 0U;
+    char* end = nullptr;
+    const auto value = std::strtoul(text, &end, 10);
+    if (end == text || *end != '\0' ||
+        value > simulation::FunQaStationaryParticipants::maximum_count) {
+        throw std::invalid_argument("MCR_QA_FUN_CONTROLLED_PARTICIPANT must be 0..7");
+    }
+    return static_cast<std::size_t>(value);
 }
 
 // QA only: "race:tick,race:tick"; races count from 1, ticks from the race load.
@@ -229,18 +245,23 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                 options.record_trace_path)) {
         throw std::invalid_argument("Fun session cannot use Time Trial or replay");
     }
+    const std::size_t qa_stationary_count =
+        options.fun_session ? qa_stationary_participant_count() : 0U;
     std::optional<simulation::FunModeSession> fun_session;
+    simulation::FunModeSessionConfig fun_config{};
     if (options.fun_session) {
-        fun_session.emplace(*options.fun_session);
-        std::cout << "fun_session=mode=" << static_cast<unsigned>(options.fun_session->mode)
-                  << " limit_kind=" << (options.fun_session->limit_kind == simulation::FunLimitKind::minutes ? "minutes" : "score")
-                  << " limit=" << options.fun_session->limit
-                  << " participants=" << options.fun_session->participants << std::endl;
+        fun_config = *options.fun_session;
+        fun_config.participants += qa_stationary_count;
+        fun_session.emplace(fun_config);
+        std::cout << "fun_session=mode=" << static_cast<unsigned>(fun_config.mode)
+                  << " limit_kind=" << (fun_config.limit_kind == simulation::FunLimitKind::minutes ? "minutes" : "score")
+                  << " limit=" << fun_config.limit
+                  << " participants=" << fun_config.participants << std::endl;
     }
     std::optional<simulation::FunVehicleLifecycle> fun_lifecycle;
     if (fun_session) fun_lifecycle.emplace(context.initial_state, context.collision_world);
     std::optional<simulation::FunCombatAttribution> fun_combat;
-    if (fun_session) fun_combat.emplace(options.fun_session->participants);
+    if (fun_session) fun_combat.emplace(fun_config.participants);
     std::optional<simulation::FunRefillWorld> fun_refill;
     std::optional<simulation::FunRefillState> fun_equipment;
     // Process-level stream from the caller (or loop-local for standalone runs).
@@ -264,6 +285,20 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     if (fun_session && options.fun_equipment) {
         fun_projectiles.emplace(context.collision_world);
         fun_projectiles->reset(options.fun_front_weapon_ids);
+    }
+    // QA/TEST-ONLY, NOT ORIGINAL: stationary extra participants. They are hit
+    // by owner projectiles and go through the same attribution, destruction,
+    // respawn, score and limit code as the owner.
+    std::optional<simulation::FunQaStationaryParticipants> qa_participants;
+    if (qa_stationary_count > 0U) {
+        if (!fun_projectiles) {
+            throw std::invalid_argument(
+                "MCR_QA_FUN_CONTROLLED_PARTICIPANT requires Fun equipment");
+        }
+        qa_participants.emplace(context.collision_world, context.initial_state,
+                                context.parameters, qa_stationary_count);
+        std::cout << "fun_qa_fixture=controlled_participants count="
+                  << qa_stationary_count << " original=0" << std::endl;
     }
     std::array<bool, 3U> fun_fire_held{};
     std::array<bool, 3U> fun_fire_pressed{};
@@ -456,6 +491,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             fun_session->reset();
             fun_lifecycle->reset();
             fun_combat->reset();
+            if (qa_participants) qa_participants->reset();
             reset_fun_refill();
             if (options.fun_world) {
                 options.fun_world->reset();
@@ -490,6 +526,23 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         std::getenv("MCR_QA_FUN_OBJECTIVE_FIXTURE") != nullptr;
     const bool qa_fun_fatal_flag = qa_fun_objective &&
         std::getenv("MCR_QA_FUN_FATAL_FLAG_FIXTURE") != nullptr;
+    // Flag world vehicles are indexed by participant ID: owner first, then the
+    // QA stationary participants in ID order (owner is participant 0).
+    std::array<simulation::FunFlagVehicle,
+               1U + simulation::FunQaStationaryParticipants::maximum_count> flag_buffer{};
+    const auto flag_vehicles = [&]() -> std::span<const simulation::FunFlagVehicle> {
+        std::size_t count = 0U;
+        flag_buffer[count++] = simulation::FunFlagVehicle{
+            &state, &context.parameters, options.fun_probe_half_extent};
+        if (qa_participants) {
+            for (std::size_t i = 0; i < qa_participants->size(); ++i) {
+                flag_buffer[count++] = simulation::FunFlagVehicle{
+                    &qa_participants->car(i), &qa_participants->params(i),
+                    options.fun_probe_half_extent};
+            }
+        }
+        return std::span<const simulation::FunFlagVehicle>(flag_buffer.data(), count);
+    };
     const auto log_fun_pose = [&] {
         if (qa_fun_telemetry)
             std::cout << "fun_qa_pose tick=" << fun_session->ticks()
@@ -745,6 +798,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 run_physics = fun_lifecycle->pre_step(state);
                 if (!was_active && state.car_active) fun_combat->clear(0U);
             }
+            if (qa_participants) qa_participants->pre_step(*fun_combat);
             // NOTE: the sessionless replay path (record/playback) intentionally
             // does NOT mirror the coordinator destroyed pass (0x420512..0x420537
             // -> FUN_0040d380 clears +0x795): the destruction function and
@@ -987,7 +1041,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         }
                     }
                     fun_projectiles->update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
-                                       held, pressed);
+                                       held, pressed,
+                                       qa_participants
+                                           ? qa_participants->targets()
+                                           : std::span<const simulation::FunFrontProjectileWorld::Target>{});
                     for (const auto& position : expired_clusters)
                         fun_projectiles->spawn_cluster(position);
                     if (qa_fun_telemetry && !expired_clusters.empty())
@@ -998,6 +1055,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " ammo=" << fun_equipment->front[0].remaining
                                   << " projectiles=" << fun_projectiles->shots().size() << std::endl;
                     fun_combat->observe(fun_projectiles->hits());
+                    if (qa_fun_telemetry && qa_participants)
+                        for (const auto& hit : fun_projectiles->hits())
+                            if (hit.victim > 0U)
+                                std::cout << "fun_qa_participant_hit tick=" << fun_session->ticks()
+                                          << " victim=" << static_cast<unsigned>(hit.victim)
+                                          << " weapon=" << hit.weapon_id
+                                          << " blocked=" << hit.blocked << std::endl;
                     if (qa_fun_telemetry && !fun_projectiles->hits().empty())
                         for (const auto& hit : fun_projectiles->hits())
                             if (hit.weapon_id == 9)
@@ -1053,8 +1117,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         std::cout << "fun_qa_extra_ammo after=" << fun_equipment->extra_remaining << std::endl;
                 }
                 if (options.fun_world) {
-                    const std::array vehicles{simulation::FunFlagVehicle{
-                        &state, &context.parameters, options.fun_probe_half_extent}};
+                    const auto vehicles = flag_vehicles();
                     options.fun_world->stage_update(*fun_session, vehicles);
                 }
                 const bool was_active = state.car_active;
@@ -1070,6 +1133,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const bool eligible = fun_combat->self_source_eligible(0U, state.finish_lock);
                     fun_combat->destroyed(0U, *fun_session, eligible);
                 }
+                if (qa_participants) {
+                    const auto destroyed = qa_participants->post_step(*fun_session, *fun_combat);
+                    if (destroyed && qa_fun_telemetry)
+                        std::cout << "fun_qa_participant_destroyed tick=" << fun_session->ticks()
+                                  << " owner_score=" << fun_session->score(0)
+                                  << " combat_0_1=" << fun_session->combat_result(0, 1) << std::endl;
+                }
                 if (fun_refill && fun_equipment) {
                     const auto spawned_pickups = fun_refill->replace(state, collected_pickups, fun_rng.state());
                     if (callbacks.on_fun_refill)
@@ -1077,8 +1147,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                                 spawned_pickups);
                 }
                 if (options.fun_world) {
-                    const std::array vehicles{simulation::FunFlagVehicle{
-                        &state, &context.parameters, options.fun_probe_half_extent}};
+                    const auto vehicles = flag_vehicles();
                     const auto prior_carrier = fun_session->carrier();
                     const int prior_score = fun_session->score(0);
                     options.fun_world->update(*fun_session, vehicles);

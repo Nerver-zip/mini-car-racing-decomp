@@ -299,6 +299,14 @@ state-prepared: the discontinuous movement can itself trigger swept collision
 or crossing logic, and a post-update snapshot cannot isolate intermediate
 events. Do not treat it as naturally driven gameplay.
 
+`FUN_PREPARE_PICKUP_TICK=<n>` (default 500) moves the `FUN_PREPARE_PICKUP`
+write to the first pre-update tick `>= n` (for example a countdown tick below
+359). `FUN_PREPARE_PICKUP_APPROACH=1` adds one earlier write, at tick
+`pickup_tick - 1`, that parks car 0 2.0 units in -Y from the objective. Both are
+state-prepared research probes; they change only car position before the
+original update. A +2.5 Y approach was tested and destroyed the car off-track,
+so the -2.0 offset is the recorded setting.
+
 `FUN_PREPARE_FATAL_FLAG_CONTACT=1` works together with
 `FUN_PREPARE_PICKUP=1`: at the same prepared contact it also writes vehicle
 health -1 and source 0, and enables lifecycle tracing. The original still

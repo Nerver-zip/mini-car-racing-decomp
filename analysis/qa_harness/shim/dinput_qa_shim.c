@@ -445,6 +445,8 @@ static uint32_t g_smoke_dump = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
 static uint32_t g_fun_prepare_pickup = 0U;
+static uint32_t g_fun_prepare_pickup_tick = 500U;
+static uint32_t g_fun_prepare_pickup_approach = 0U;
 static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
@@ -806,6 +808,10 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_refill = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PICKUP")) {
         g_fun_prepare_pickup = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_PICKUP_TICK")) {
+        g_fun_prepare_pickup_tick = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_PICKUP_APPROACH")) {
+        g_fun_prepare_pickup_approach = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_FATAL_FLAG_CONTACT")) {
         g_fun_prepare_fatal_flag_contact = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_TRACE")) {
@@ -2423,10 +2429,27 @@ static char __fastcall hook_loop_step(void* coord) {
             }
         }
     }
+    /* Optional research-only approach step, one update before the prepared
+     * pickup. It parks car 0 2.0 units in -Y from the objective: toward a
+     * world-41 kind-2 capture line but still on the objective's side, so the
+     * later pickup-to-objective sweep does not cross it. A +2.5 Y offset was
+     * tried first and destroyed the car off-track (health -1). No carrier is
+     * set here. */
+    if (g_fun_prepare_pickup && g_fun_prepare_pickup_approach && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) + 1U == g_fun_prepare_pickup_tick &&
+        (rd_u32(cptr, 0x4143cU) == 1U || rd_u32(cptr, 0x4143cU) == 2U) &&
+        rd_i32(cptr, 0x41440U) == -1) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(cptr, 0x41444U);
+        *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(cptr, 0x41448U) - 2.0;
+        *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(cptr, 0x4144cU);
+        g_fun_prepare_pickup_approach = 0U;
+        write_log_line("INFO FUN_PREPARE_PICKUP_APPROACH parked car 2.0 toward capture side before pickup tick");
+    }
     /* Explicit research-only state preparation, once after the countdown.
      * It changes only car XYZ, leaving original contact and scoring in charge. */
     if (g_fun_prepare_pickup && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_TICK) >= 500U &&
+        rd_u32(cptr, OFF_COORD_TICK) >= g_fun_prepare_pickup_tick &&
         rd_u32(cptr, 0x4143cU) >= 1U && rd_u32(cptr, 0x4143cU) <= 2U &&
         rd_i32(cptr, 0x41440U) == -1) {
         uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;

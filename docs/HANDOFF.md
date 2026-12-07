@@ -319,6 +319,22 @@ original Missile pickup path remains unobserved.
   drives kills, self-destruction with the penalty floor, 120-update respawn,
   the score limit and the 600-update runout through the session rules. Its hits
   are direct fixtures, not projectile physics.
+- QA-only, NOT ORIGINAL: `MCR_QA_FUN_CONTROLLED_PARTICIPANT=<1..7>` (unset or 0
+  is normal solo play) adds stationary extra participants
+  (`include/mcr/simulation/fun_qa_stationary_participants.hpp`). They never move,
+  fire or steer. Owner projectiles hit them, and they go through the same
+  attribution, destruction, respawn, score, limit and standings code as the
+  owner. Placement (2.0 m ahead of the owner, plus 1.5 m per extra target), the
+  exclusion of destroyed targets from hit candidates, and the flag-world vehicle
+  list are fixture choices. Whether original projectiles skip inactive victims is
+  unverified. The owner remains the only shooter, so hits report attacker 0.
+  Verified: `fun-qa-stationary-participant` (headless; Laser and Missile duels
+  with credited kill, 120-update respawn, score-limit finish and standings). The
+  native drive loop with the fixture showed both Laser beams hitting participant
+  1 at tick 436, and a one-minute finish reached results. The frontend record
+  still reports one participant (solo-rank overlay; the smoke script asserts
+  `participants=1`), and no multi-participant presentation exists. The smoke
+  fixture grants one Laser round, so a native kill needs a second round.
 - Deferred: AI or networked opponents, finish and lap guards beyond
   `finish_lock`, natural pre-green destruction, other damage sources and
   environmental protection, full fidelity of IDs 0-8 beyond the bounded
