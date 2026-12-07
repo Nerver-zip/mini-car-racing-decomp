@@ -196,6 +196,53 @@ the cause of that additional change is not isolated.
 The `+0x795` field is a byte. The lifecycle trace stores a dword beginning
 there; the table above uses its least-significant byte only.
 
+## World-44 natural Keep pickup and periodic awards (2026-12-07)
+
+Question: does a wall-aware, state-unmodified controller reach a natural Keep
+pickup on world 44, and does the original periodic scoring keep its cadence
+after the pickup?
+
+- Binary: executable SHA-256 `75df2508...`, DAT `0ee5d9ef...`, ISO `13eec494...`;
+  QA shim DLL `2954d8bd...`; isolated smoke passed before each launch (run
+  `20261207T092118Z-2896390`, then the game runs listed below).
+- Controller: `analysis/qa_harness/fun_ctf_route_driver.py --mode keep --world 44`.
+  It plans over the world-44 face graph to the flag, then sends neutral input once
+  carrying. It writes no game state. The menu route selects Keep, the default Score
+  limit and slider value 1 (stored limit 10). Profile: synthetic fixture, restored
+  by hash.
+
+| Run (runner id) | Start flag | Pickup update (counter, score) | Award updates (counter, score) | Gaps |
+| --- | --- | --- | --- | --- |
+| r1 `20261207T093637Z-2917993` | (5.15625, 7.03125, 0) | 1911 (239, 1), health 60 | 2151 (240, 2); 2392 (240, 3) | 240, 241 |
+| r2 `20261207T094039Z-2924285` | (-5.15625, 7.96875, 0) | 1286 (239, 1), health 50 | 1526 (240, 2); 1767; 2008; 2249; 2490; 2731 (240, 7) | 240, then 241 x5 |
+
+Values come from the per-update `fun_state.bin` rows (every update, contiguous
+ticks), not from the driver's 6-tick samples, which placed the events a few ticks
+late in the driver log.
+
+Observed: the carrier and the pickup point (score 1) appear on the same update,
+with the counter at 239. The counter reaches 0 on the update before each award
+and is reset to 240 on the award update. The first award follows the pickup by
+240 updates and each later award by 241, so periodic cadence after the first
+award is 241 updates. Six periodic awards were observed in r2 (scores 2 to 7),
+with no finish; the score limit was 10. Health was 60 in r1 and fell from 60 to
+50 during the approach in r2 (a wall-contact event on the route); it stayed at
+that value through the awards.
+
+Native check (static code reading, not a native run): `FunModeScore::flag_acquired`
+adds the pickup point and sets `keep_counter_` to 240, `carrier_update` decrements
+and awards when the counter drops below zero and then resets it to 240
+(`src/simulation/fun_mode_score.cpp` lines 30-56). With the original's counter of
+239 at pickup, this predicts a first award 240 updates after pickup and 241
+updates thereafter. The observed ticks agree. The ordering of the decrement on the
+acquisition update is inferred from the counter value and is not checked by a
+native test.
+
+Limits: two world-44 runs, one carrier each, neutral after pickup; the score-limit
+finish was not reached on this route. Flag placement differs by run, and no
+RNG-trace comparison was made. This is not a comparison of the native vehicle
+trajectory.
+
 ## Static REA evidence
 
 Static analysis of the same pinned executable, recorded in
@@ -235,8 +282,8 @@ prepared probe and the natural destruction/replacement/respawn trace.
 
 ## Remaining gaps
 
-- All five runs are target-guided one-player sessions on world 41; no other
-  world or uncontrolled route is covered.
+- The five runs above are target-guided one-player sessions on world 41. World
+  44 is covered only by the two-run section below, with neutral input after pickup.
 - An uninterrupted natural periodic award after the thirteenth, other natural
   loss causes, finish guards, pause, and score-limit completion still need
   original traces. The natural death route uses wall-targeted input and is not

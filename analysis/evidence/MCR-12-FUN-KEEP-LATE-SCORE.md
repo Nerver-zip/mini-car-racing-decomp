@@ -107,7 +107,7 @@ the Fun options screen after Keep, then pressed Ok. The options capture at 79
 seconds shows the Score button selected and the value field reading `1` with the
 label **Points**. The original coordinator's score-limit field (`+0x41438`, the
 `limit` column) read **10** at tick 0, so the displayed `1` and the stored limit
-disagree. The mapping between the field and the stored limit is not established.
+disagree. The mapping is established in the options section below.
 
 With `FUN_PREPARE_PICKUP=1` at tick 500 (no approach step needed for Keep), the
 original recorded carrier 0 and score 1 at tick 500 with counter 239. Periodic
@@ -122,3 +122,54 @@ results screen was captured.
 Native source check, read-only: `FunModeSession::tick` (`src/simulation/fun_mode_session.cpp`
 lines 25-30) stops updating the carrier after `finished()`, which matches the
 frozen counter. The native score-limit comparison was not run.
+
+## Options slider to displayed text to stored limit (2026-12-07)
+
+Question: what does the Fun options slider display, and what limit does the
+coordinator store, for Keep, Deathmatch and Capture the Flag?
+
+- Binary: executable SHA-256 `75df2508...`, DAT `0ee5d9ef...`, ISO `13eec494...`,
+  QA shim DLL `2954d8bd...`. Isolated smoke passed before each launch; the runner
+  default headless mode was used.
+- Method: batch mode (`FUN_TRACE=1`, 30 simulated ticks, no `FUN_PREPARE_*`
+  option). The click route selects the mode radio (x=320; Deathmatch y=96,
+  Capture y=126, Keep y=156), clicks the limit slider at `(x, 212)`, selects Score,
+  shows the options screen (screenshot at 79 s), then presses Ok and confirms the
+  track. The stored limit is `fun_state.bin` word 6 at race entry (tick 0). Profile:
+  the synthetic one-driver fixture, restored by hash (`f3e2723d...`).
+- Scripts (ignored local): `analysis/raw/qa-harness/<run>/` with the runner
+  wrapper in `/home/nerver/.claude/jobs/c4271812/tmp/g1/run_options.sh`.
+
+| Mode | Slider click x | Displayed (screenshot) | Stored limit (word 6) | Runner id |
+| --- | ---: | --- | ---: | --- |
+| Keep | 430 | `1` `Points` (viewed) | 10 | `20261207T093413Z-2915067` |
+| Keep | 492 | `40` `Points` (viewed) | 400 | `20261207T093214Z-2912695` |
+| Keep | 555 | `100` `Points` (viewed) | 1000 | `20261207T092152Z-2897484` |
+| Deathmatch | 430 | not viewed | 1 | `20261207T092431Z-2903248` |
+| Deathmatch | 555 | `100` `Points` (viewed) | 100 | `20261207T092625Z-2905909` |
+| Capture the Flag | 430 | not viewed | 1 | `20261207T092819Z-2908070` |
+| Capture the Flag | 555 | `100` `Points` (viewed) | 100 | `20261207T093012Z-2910314` |
+
+The earlier Keep run `20261207T033148Z-2498412` (slider at 430) also read stored
+10 with the `1 Points` text.
+
+Observed: the slider value 1..100 is displayed unchanged with the label `Points`
+(Score). The stored limit equals the value for Deathmatch and Capture the Flag and
+ten times the value for Keep. The original `1 Points / 10` pair is therefore the
+Keep ×10 rule, not a display error. The Keep value 40 read 400 and the value 100
+read 1000, which rules out a different rule at the ends.
+
+Native comparison (static code reading, no native run): `FunModeLimit`
+(`src/simulation/fun_mode_limit.cpp` lines 12-14) sets `score_limit = value x 10`
+for Keep and `value x 1` otherwise. The options screen shows the raw
+`state.fun_limit` with the `Points` or `Minutes` label
+(`src/app/frontend_compose.cpp` lines 482-485), and the race session is built from
+the same value (`src/app/native_frontend.cpp` around line 2692). All observed
+points agree. No native/original discrepancy was found for the score limit.
+
+Not verified: the Deathmatch and Capture displays at 430 (state read only); the
+Keep HUD denominator during a race (D-22 stays Open for that reason); the Minutes
+mapping beyond value 1 (one earlier run stored configured time 7200 at Minutes
+value 1, matching the native `value x 7200`); and Money, which was not varied.
+The Capture the Flag runs in the MCR-12 driven notes clicked Minutes, not Score,
+so their stored limit was the 7200-tick time limit, not a score limit.

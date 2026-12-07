@@ -635,19 +635,20 @@ run on the isolated runner. It reads only `telemetry.bin` and `fun_state.bin`,
 sends 6-tick steering/throttle steps, and never writes game state. The route is
 planned over the drivable face graph of the decoded course, so the car follows
 the corridor instead of heading straight at the objective. The run uses the
-synthetic profile fixture, restored by hash afterwards. `CAPTURE_EVERY=0` and a
-large `RENDER_STRIDE` do not stop the shim from writing one `frames/` and
-`frames_full/` PPM pair per 6-tick step (about 1 GB per 1,000 steps); delete those
-directories after the conclusions are recorded.
+synthetic profile fixture, restored by hash afterwards. The shim writes one
+`frames/` and `frames_full/` PPM pair at each interactive step's stop tick, whatever
+`CAPTURE_EVERY` or `RENDER_STRIDE` say (about 1.8 MB per step). The driver deletes
+the PPMs in both directories after every step, so none persist; the bytes removed
+are recorded in `events.jsonl`.
 
 Controller parameters (final revision, `fun_ctf_route_driver.py`): lookahead
 0.5 course units along the polyline; steering deadband 0.10 rad; brake-and-reverse
 turn when the heading error exceeds 1.2 rad, ending below 0.5 rad; replan only
 when the car is more than 0.6 units from the polyline or the goal changes; stuck
 recovery when the car moves less than 0.08 units in 60 ticks and the goal is more
-than 0.6 units away. Known limitation: stuck recovery is disabled within 0.6 units
-of the goal, so a car that stops just short of the flag never recovers (observed
-on world 51, see MCR-12 evidence).
+than `RECOVERY_MIN_GOAL` = 0.25 units away. Earlier revisions used 0.6, which left
+a car that stopped 0.31 units short of a flag unrecovered (world 51); the 0.25
+setting recovered that case in one run (MCR-12 evidence).
 
 Prerequisites (ignored local data):
 
@@ -666,6 +667,10 @@ python3 -m unittest analysis/qa_harness/test_fun_course_route.py
 ```
 
 Run: `python3 analysis/qa_harness/fun_ctf_route_driver.py --world 44 --captures 3 --max-tick 6900 --name <run-dir>`.
+`--mode keep --world 44 --awards 3 --max-tick 4000` drives the same route with the
+Keep mode and the default Score limit (slider value 1, stored limit 10), holds the
+car neutral after the pickup, and stops after the requested number of periodic
+awards. The CTF route selects Minutes (stored configured time 7200), not Score.
 The isolated smoke test must pass first (`run-mcr03-wine.sh --smoke-only`);
 the runner executes it before the game starts. The session writes `events.jsonl`
 (start, route, pickup, score, carrier_lost, recovery, done) and

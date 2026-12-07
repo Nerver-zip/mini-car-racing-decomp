@@ -15,6 +15,16 @@ Prerequisites (ignored local data):
 
 Usage:
   fun_ctf_route_driver.py --world 44 --captures 3 --name RUN_DIR [--max-tick 6900]
+  fun_ctf_route_driver.py --mode keep --world 44 --awards 3 --name RUN_DIR [--max-tick 4000]
+
+Keep mode (MCR-12): drives the same wall-aware route to the flag, selects Keep with
+the default Score limit (slider value 1 = stored limit 10), and holds the car neutral
+after the pickup so the original periodic scoring runs. It stops after --awards
+periodic awards and records each award tick, counter and score.
+
+Frames: each interactive STEP makes the shim write one frame pair at its stop tick
+(not controllable by config). The driver deletes frames/ and frames_full/ after each
+step, so no PPM persists; the run's frame bytes are reported in events.jsonl.
 """
 
 from __future__ import annotations
@@ -62,6 +72,9 @@ OFF_ROUTE = 0.6          # course units from the planned polyline before replann
 STUCK_WINDOW = 10        # steps (60 ticks)
 STUCK_DISPLACEMENT = 0.08  # course units over the window (normal driving ~0.45)
 RECOVERY_LIMIT = 200
+# Stuck recovery is suppressed only inside the pickup/capture contact range. The
+# world-51 stall (MCR-12) sat 0.31 units from a flag with recovery disabled at 0.6.
+RECOVERY_MIN_GOAL = 0.25
 PRE_GREEN_TICKS = 360
 
 
@@ -101,12 +114,24 @@ def wait_paused(qa_io: Path, expected_seq: int, timeout_s: float, proc: subproce
 
 
 def route_clicks(world: int, mode: str) -> list[str]:
-    """Menu route used by the earlier CTF/Keep runs (fixed click script)."""
-    clicks = [
-        (35, 320, 240), (48, 80, 154), (61, 80, 398), (66, 531, 411), (68, 444, 449),
-        (72, 199, 225), (74, 430, 212), (77, 320, 126), (78, 245, 299), (83, 439, 432),
-        (88, 55, 440),
-    ]
+    """Menu route (fixed click script).
+
+    CTF keeps the original route, which clicks Minutes (199,225) and never Score, so
+    its limit is the one-minute time limit (stored configured time 7200). Keep clicks
+    the Score radio (199,193) explicitly; the Keep limit slider is still at value 1.
+    """
+    if mode == "keep":
+        clicks = [
+            (35, 320, 240), (48, 80, 154), (61, 80, 398), (66, 531, 411), (68, 444, 449),
+            (74, 430, 212), (77, 320, 156), (78, 199, 193), (80, 245, 299), (83, 439, 432),
+            (88, 55, 440),
+        ]
+    else:
+        clicks = [
+            (35, 320, 240), (48, 80, 154), (61, 80, 398), (66, 531, 411), (68, 444, 449),
+            (72, 199, 225), (74, 430, 212), (77, 320, 126), (78, 245, 299), (83, 439, 432),
+            (88, 55, 440),
+        ]
     arrows = world - 41
     if arrows < 0 or arrows > 10:
         raise ValueError("world must be 41..51")
@@ -205,10 +230,22 @@ def drive_mask(error: float, turning: bool) -> tuple[int, bool]:
     return (turnaround_mask(error) if turning else forward_mask(error)), turning
 
 
+def purge_frames(qa_io: Path) -> int:
+    """Delete per-step PPM frames written by the shim; returns bytes removed."""
+    removed = 0
+    for sub in ("frames", "frames_full"):
+        for p in (qa_io / sub).glob("*.ppm"):
+            removed += p.stat().st_size
+            p.unlink()
+    return removed
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--world", type=int, required=True, choices=[44, 51, 41, 42, 43, 45, 46, 47, 48, 49, 50])
+    ap.add_argument("--mode", choices=["ctf", "keep"], default="ctf")
     ap.add_argument("--captures", type=int, default=1)
+    ap.add_argument("--awards", type=int, default=3)
     ap.add_argument("--max-tick", type=int, default=6900)
     ap.add_argument("--name", required=True)
     ap.add_argument("--iso", default="/mnt/asphalt")
@@ -243,7 +280,7 @@ def main() -> int:
     shutil.copy2(PROFILE, backup)
     shutil.copy2(FIXTURE, PROFILE)
 
-    clicks = route_clicks(args.world, "ctf")
+    clicks = route_clicks(args.world, args.mode)
     last_click = max(int(clicks[i + 1]) for i in range(0, len(clicks), 4))
     env = dict(os.environ, MCR03_TIMEOUT_SECONDS=args.timeout,
                MCR03_CAPTURE_SCREEN="1", MCR03_CAPTURE_DELAY_SECONDS=str(last_click + 10))
@@ -270,12 +307,16 @@ def main() -> int:
         if state.get("STATE") != "PAUSED":
             raise RuntimeError(f"no pause at start: {state}")
         words = read_latest_fun(qa_io / "fun_state.bin")
-        if words[3] != args.world or words[5] != 1:
+        expected_variant = 2 if args.mode == "keep" else 1
+        if words[3] != args.world or words[5] != expected_variant:
             raise RuntimeError(f"wrong route: course={words[3]} variant={words[5]}")
         flag = (f32(words[10]), f32(words[11]), f32(words[12]))
-        emit("start", tick=words[0], course=words[3], variant=words[5], score_limit=s32(words[6]),
-             configured_time=words[7], flag=list(flag), rng=words[21], rng_calls=words[22],
-             capture_mid=list(capture_mid), capture_face=capture_face)
+        frame_bytes = purge_frames(qa_io)
+        emit("start", mode=args.mode, tick=words[0], course=words[3], variant=words[5],
+             score_limit=s32(words[6]), configured_time=words[7], flag=list(flag), rng=words[21],
+             rng_calls=words[22], capture_mid=list(capture_mid), capture_face=capture_face,
+             frame_bytes_removed=frame_bytes)
+        awards: list[dict] = []
 
         follower = RouteFollower(graph)
         carrier_prev = NO_CARRIER
@@ -308,15 +349,24 @@ def main() -> int:
                 if carrier == NO_CARRIER:
                     captures += 1
                     flags_seen.append({"capture_tick": tick, "replacement": list(flag)})
+                else:
+                    awards.append({"tick": tick, "score": score, "counter_after": s32(words[13])})
+                    emit("award", **awards[-1])
             if carrier == NO_CARRIER and carrier_prev != NO_CARRIER and score == score_prev:
                 emit("carrier_lost", tick=tick, car=list(pos), flag=list(flag))
             carrier_prev = carrier
             score_prev = score
 
-            if captures >= args.captures:
+            if args.mode == "ctf" and captures >= args.captures:
                 emit("done", reason="captures", tick=tick, captures=captures)
                 break
-            if tick >= args.max_tick or words[8] == 0 or words[14] != 0:
+            if args.mode == "keep" and len(awards) >= args.awards:
+                emit("done", reason="awards", tick=tick, awards=[a["tick"] for a in awards])
+                break
+            # Remaining time is zero in score-limited modes (configured time 0), so the
+            # timeout applies only when a time limit is configured.
+            timed_out = words[7] != 0 and s32(words[8]) <= 0
+            if tick >= args.max_tick or timed_out or words[14] != 0:
                 emit("done", reason="time_or_finish", tick=tick, remaining=words[8], finished=words[14])
                 break
             if recoveries > RECOVERY_LIMIT:
@@ -338,7 +388,8 @@ def main() -> int:
             else:
                 goal_pt, goal_face, goal_key = capture_mid, capture_face, ("capture", capture_mid)
 
-            if tick < PRE_GREEN_TICKS:
+            # Keep mode: once carrying, hold the car neutral so only original scoring runs.
+            if tick < PRE_GREEN_TICKS or (args.mode == "keep" and carrier != NO_CARRIER):
                 mask, error = 0, 0.0
             else:
                 start_face = face if face is not None else goal_face
@@ -357,7 +408,7 @@ def main() -> int:
                 else:
                     error = heading_error(rec, follower.target(pos))
                     moved = math.hypot(pos_hist[-1][0] - pos_hist[0][0], pos_hist[-1][1] - pos_hist[0][1])
-                    if len(pos_hist) == STUCK_WINDOW and moved < STUCK_DISPLACEMENT and goal_dist > 0.6:
+                    if len(pos_hist) == STUCK_WINDOW and moved < STUCK_DISPLACEMENT and goal_dist > RECOVERY_MIN_GOAL:
                         recovery_turn = not recovery_turn
                         recoveries += 1
                         emit("recovery", tick=tick, car=list(pos), n=recoveries)
@@ -381,12 +432,17 @@ def main() -> int:
             state = wait_paused(qa_io, seq, 20, proc)
             if state.get("STATE") != "PAUSED":
                 raise RuntimeError(f"run ended while driving: {state}")
+            frame_bytes += purge_frames(qa_io)
 
         seq += 1
         write_step_cmd_atomic(qa_io, seq, "STOP")
         proc.wait(timeout=60)
-        emit("runner_exit", code=proc.returncode, captures=captures, recoveries=recoveries,
-             replans=follower.replans, turnarounds=turnarounds)
+        frame_bytes += purge_frames(qa_io)
+        emit("runner_exit", code=proc.returncode, mode=args.mode, captures=captures,
+             awards=[a["tick"] for a in awards], award_intervals=[
+                 b["tick"] - a["tick"] for a, b in zip(awards, awards[1:])],
+             recoveries=recoveries, replans=follower.replans, turnarounds=turnarounds,
+             frame_bytes_removed=frame_bytes)
         return 0
     finally:
         if proc is not None and proc.poll() is None:

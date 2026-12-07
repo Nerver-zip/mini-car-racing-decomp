@@ -137,8 +137,9 @@ for the approach variant that avoids this.
   periodic awards in one target-guided world-41 run.
 - The same Keep run later observed natural carrier loss, objective replacement
   and a 120-update respawn; see the [carrier-loss evidence](MCR-12-FUN-KEEP-CARRIER-LOSS.md).
-- Other Fun worlds, capture segments, initial candidate ordering, the shared
-  RNG sequence, and retry exhaustion remain open.
+- Worlds 42 and 45 each have one natural capture and world 51 has a second
+  pickup and capture (2026-12-07 section below). Initial candidate ordering, the
+  shared RNG sequence, and retry exhaustion remain open.
 - The native race still does not have a complete original-versus-native
   physics trajectory comparison for this driven run.
 - Screenshots are retained only in ignored local raw data; this note uses the
@@ -265,3 +266,56 @@ after these conclusions were recorded.
 Unverified: a native RNG-trace comparison (no `fun_rng_calls` log in these runs);
 car-physics agreement (the driver reads state and does not compare trajectories);
 world 51 second and third captures; world-51 stall recovery.
+
+## Natural CTF captures on worlds 42 and 45 and a second world-51 pickup (2026-12-07)
+
+Question: does the wall-aware route controller reach a natural CTF capture on a
+world not yet driven (42 or 45), and does it complete a second pickup and
+capture on world 51 after the stall-recovery threshold change?
+
+- Binary: executable SHA-256 `75df2508...`, DAT `0ee5d9ef...`, ISO `13eec494...`;
+  QA shim DLL `2954d8bd...`; isolated smoke passed before each launch.
+- Controller: `analysis/qa_harness/fun_ctf_route_driver.py --world N --captures K`,
+  unchanged route (the Minutes route). Stuck recovery is now active when the goal
+  is more than 0.25 units away (`RECOVERY_MIN_GOAL`), down from 0.6. Frames are
+  deleted after each step. The controller writes no game state.
+- Scope note: these CTF runs select Minutes, not Score. Each start event records
+  `score_limit 0` and `configured_time 7200`; the 7200-tick time limit was not
+  reached before the 6900-tick cap in any run. The earlier world-44 and world-51
+  route runs above used the same Minutes route.
+- Event ticks come from the per-update `fun_state.bin` rows (see the Keep section).
+
+| Run (runner id) | World, start flag | Pickup update | Capture update | Replacement flag | RNG calls |
+| --- | --- | --- | --- | --- | --- |
+| w42-r1 `20261207T094848Z-2934612` | 42, (7.5, -7.5, -0.25) | 2678, health 60 | 4573, score 0 to 1, carrier clears on the same update | (8.90625, 4.6875, 0.25) | 169 to 170 |
+| w45-r1 `20261207T095230Z-2938925` | 45, (-2.8125, 4.21875, 0) | 2723, health 52 | 4879, score 0 to 1 | (5.15625, 0, 0) | 213 to 219 |
+| w51-r4 `20261207T094357Z-2928731` | 51, (-6.09375, 0.46875, 0.12) | 2315, health 60 | none: health 60 to -1 at 3116, carrier cleared at 3117 with no score | (6.09375, 3.28125, 0) | 101 to 114 |
+| w51-r5 `20261207T095623Z-2943204` | 51, (7.03125, -3.28125, 0) | 1394; then 2814 (second pickup) | 1861 (score 1); 3548 (score 2) | (2.8125, 3.28125, 0); then (-6.09375, 0.46875, 0.12) | 105 to 106; 110 to 111 |
+
+Observed:
+
+- World 42 and world 45: one natural capture each. The capture point scored one
+  and the carrier cleared on the same update; the run ended at that capture
+  (`--captures 1`).
+- World 51, r5: the first capture is followed by a second pickup at 2814 and a
+  second capture at 3548, which meets the second-pickup goal. Three recoveries
+  fired at goal distances 0.31, 0.54 and 0.41 units (ticks 2376, 2520, 2724).
+  The old 0.6 cutoff would have suppressed all three. The car reached the flag
+  and was picked up at 2814, after the third recovery; one more recovery (2832)
+  came after the pickup. This is one run, so it does not isolate the threshold as
+  the cause.
+- World 51, r4 (same controller, different flag): the car picked up the flag at
+  2315, took damage (health 51 at 2322, 49 at 2353, then 60 at 2468, the cause of
+  the rise not identified), and was destroyed at 3116 while carrying. The carrier
+  cleared without a score at 3117. It did not recover a flag for the rest of the
+  6900-tick run, with 39 recoveries and no pickup after 3117.
+- RNG: each capture advanced the counter by one in w42 and in both world-51
+  captures. In w45 the counter advanced by six between the pickup and capture, and
+  in w51-r4 by thirteen between the pickup and destruction. These extra calls are
+  not explained; other placement draws during the carry are plausible but
+  unverified.
+
+Limits: one run per world except world 51 (two runs); the car is not compared with
+a native trajectory; the RNG-trace comparison (`FUN_RNG_TRACE`) was not run, so
+the replacement candidates were not checked against the native selection for
+these worlds.

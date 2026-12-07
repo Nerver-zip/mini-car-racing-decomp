@@ -416,6 +416,11 @@ field `+0x374`. The frontend slider uses 1 through 100 for the selected limit
 Thus zero in the unselected field means that limit is disabled; it is not a
 selected zero-valued limit.
 
+Runtime check (2026-12-07, pinned executable, batch-mode options probes): the
+displayed slider value is stored unchanged for Deathmatch and Capture the Flag
+and as value x 10 for Keep, at values 1, 40 and 100 for Keep and 1 and 100 for the
+other two. See the [options mapping](MCR-12-FUN-KEEP-LATE-SCORE.md#options-slider-to-displayed-text-to-stored-limit-2026-12-07).
+
 The loop initializes remaining time `+0x414bc` from configured duration
 `+0x414b8` at `0x41f005..0x41f00c`. The race update calls the countdown
 routine before testing whether to decrement time: at `0x421149` the countdown
