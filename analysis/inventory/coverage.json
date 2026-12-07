@@ -626,10 +626,10 @@
    "verified": 22
   },
   "hud": {
-   "functions": 34,
-   "game_logic": 34,
-   "implemented": 32,
-   "verified": 23
+   "functions": 35,
+   "game_logic": 35,
+   "implemented": 33,
+   "verified": 24
   },
   "input": {
    "functions": 16,
@@ -698,10 +698,10 @@
    "verified": 0
   },
   "vehicle_data": {
-   "functions": 29,
-   "game_logic": 29,
-   "implemented": 25,
-   "verified": 22
+   "functions": 30,
+   "game_logic": 30,
+   "implemented": 26,
+   "verified": 23
   },
   "windowing": {
    "functions": 23,
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "abae3829adac5a3209e9aa1ff6a9038124c219ebcd108a485399cffe2df6fe12",
+    "function_map": "9ce59fd94ecc825b1c6fdaf355c89c2ab1ead07d5d02107251b90a1504470af3",
     "manual_review": "1e863acc3615ff75de7e973e41a745d27b60e3ea1a5b1fb09afd7ffc03d7bf20"
    },
    "inventory": {

@@ -2,6 +2,7 @@
 
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_initial_pickups.hpp"
+#include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 
 #include <cstddef>
@@ -42,8 +43,10 @@ public:
 
     // Both pickups use contact radius 0.05. The recorded world-41 ammo
     // object is raised by 0.01 after placement; other themes remain unverified.
+    // `latch` is the original +0xa14 low-health latch of this car; when given,
+    // Armor Up clears it (0x41005e). The latch has no gameplay effect.
     Collected collect(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                      FunRefillState& equipment) {
+                      FunRefillState& equipment, FunLowHealthLatch* latch = nullptr) {
         Collected collected{};
         armor_collected_ = 0;
         for (auto it = objects_.begin(); it != objects_.end();) {
@@ -51,7 +54,11 @@ public:
             const float z = p.z + (it->definition == 10U ? 0.01F : 0.0F);
             if (original_object_contact(car, params, p.x, p.y, z, 0.05F)) {
                 if (it->definition == 9U) {
-                    car.current_health = car.max_health;
+                    if (latch) {
+                        fun_armor_up_pickup(car, *latch);
+                    } else {
+                        car.current_health = car.max_health;
+                    }
                     ++armor_collected_;
                     ++collected.armor;
                 } else {
@@ -86,8 +93,9 @@ public:
     }
 
     std::size_t update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                       FunRefillState& equipment, std::uint32_t& rng) {
-        const auto collected = collect(car, params, equipment);
+                       FunRefillState& equipment, std::uint32_t& rng,
+                       FunLowHealthLatch* latch = nullptr) {
+        const auto collected = collect(car, params, equipment, latch);
         replace(car, collected, rng);
         return collected.total();
     }

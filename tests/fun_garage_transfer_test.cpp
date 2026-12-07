@@ -7,8 +7,10 @@
 //
 // Expectations are written here as independent literals, copied from the
 // tables and evidence they describe, so a silent edit of a production table
-// fails the test. Fields whose native model is an extrapolation are labelled
-// as such; see the open-unknown list in the final report.
+// fails the test. Capacity literals are backed by the static recovery in
+// analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md (pinned AsphaltDuell.exe,
+// SHA-256 75df2508...): FUN_00410860 (front capacity, +0x20), FUN_0040f060 (rear
+// charge, +0x8), FUN_004229f0 (garage copy) and FUN_0040ed20 (refill).
 
 #include "mcr/app/fun_loadout.hpp"
 #include "mcr/app/frontend_garage.hpp"
@@ -224,8 +226,9 @@ void test_rear_defense(std::size_t model) {
             check(loadout.back.cell == cell && loadout.back.level == level,
                   label("rear item keeps its ID (cell equals rear ID 0..4)", model, cell));
             const auto refill = fun_front_refill_state(loadout);
-            // Native model: one charge per level for every rear item. Only the
-            // standard mine (ID 0) has evidence for its initial count.
+            // Verified statically: FUN_0040f060 writes charge 1 at record +8 for all
+            // five rear entries (0..4), and the garage copy passes the purchased
+            // level, so initial charges equal the level for every rear item.
             check(refill.rear_factor == wide(level) && refill.rear_multiplier == 1U,
                   label("rear factor is the level (native model)", model, cell));
             check(refill.rear_remaining == wide(level), label("rear initial charges", model, cell));
@@ -272,7 +275,9 @@ void test_special_and_extra(std::size_t model) {
             check(refill.special_remaining == 0U, label("no protection charge without Active armor", model, cell));
         }
         if (is_extra) {
-            // Native model: one extra charge per level (Jumpjets and Nitro).
+            // Verified statically: the garage copy stores the raw level as the extra
+            // capacity (+0x974) and FUN_0040ed20 copies it without a multiplier, so
+            // Jumpjets and Nitro hold exactly one charge per level.
             check(refill.extra_capacity == 1U && refill.extra_remaining == 1U,
                   label("extra charge at level 1", model, cell));
             for (std::uint8_t level = 2; level <= garage_maximum_level; ++level) {

@@ -509,6 +509,7 @@ static uint32_t g_fun_emp_trace = 0U;
 static uint32_t g_fun_penalty_trace = 0U;
 static uint32_t g_fun_duel_trace = 0U;
 static uint32_t g_fun_duel_pose_trace = 0U;
+static uint32_t g_fun_duel_emp_trace = 0U;
 static uint32_t g_fun_finish_trace = 0U;
 static uint32_t g_fun_upgrade_trace = 0U;
 static uint32_t g_audio_trace = 0U;
@@ -857,6 +858,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_extra_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_DUEL_POSE_TRACE")) {
         g_fun_duel_pose_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_DUEL_EMP_TRACE")) {
+        g_fun_duel_emp_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
         g_fun_prepare_swarmer = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_DISRUPTOR")) {
@@ -2930,6 +2933,35 @@ static char __fastcall hook_loop_step(void* coord) {
                     rd_u32(car, 0xa0cU), car[0x795U]};
                 DWORD written = 0;
                 WriteFile(pose_file, row, sizeof(row), &written, 0);
+            }
+        }
+    }
+
+    /* Opt-in two-participant EMP, health, damage-source, glue and velocity rows
+     * (MCR-13 duel probe). One row per tick and participant, read after the step:
+     * tick, who, health, source, active, EMP mask, six EMP counters (+0xa20..+0xa34),
+     * glue flag (+0x7a6), alive (+0x795), planar velocity and position as raw doubles.
+     * The shim changes no game state. */
+    if (g_fun_duel_emp_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 480U && rd_u32(cptr, OFF_COORD_TICK) <= 4000U) {
+        static HANDLE duel_emp_file = INVALID_HANDLE_VALUE;
+        if (duel_emp_file == INVALID_HANDLE_VALUE)
+            duel_emp_file = CreateFileA(QA_IO_DIR "\\fun_duel_emp.bin", GENERIC_WRITE,
+                                        FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (duel_emp_file != INVALID_HANDLE_VALUE) {
+            for (uint32_t i = 0U; i < 2U; ++i) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0 + i * 0xbb8U;
+                const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
+                    rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0xaf4U), rd_u32(car, 0xa0cU),
+                    rd_u32(car, 0xa1cU), rd_u32(car, 0xa20U), rd_u32(car, 0xa24U),
+                    rd_u32(car, 0xa28U), rd_u32(car, 0xa2cU), rd_u32(car, 0xa30U),
+                    rd_u32(car, 0xa34U), car[0x7a6U], car[0x795U]};
+                const double vals[] = {rd_f64(car, OFF_CAR_PLANAR_VX), rd_f64(car, OFF_CAR_PLANAR_VY),
+                    rd_f64(car, OFF_CAR_POS_X), rd_f64(car, OFF_CAR_POS_Y)};
+                DWORD written = 0;
+                WriteFile(duel_emp_file, row, sizeof(row), &written, 0);
+                WriteFile(duel_emp_file, vals, sizeof(vals), &written, 0);
             }
         }
     }

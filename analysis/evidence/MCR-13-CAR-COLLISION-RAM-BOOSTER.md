@@ -341,3 +341,7 @@ state established before the contact by a research-only shim switch; **inferred*
    re-verified in this session.
 10. REA Ghidra is unavailable. Re-running the decompilation through REA would
     cross-check this decode.
+
+## Correction (late fixture finding)
+
+The shim gives every local driver the same keyboard state. In `fun-duel-contact-b` and `fun-duel-contact-ram0` participant 1 therefore moved in lockstep with participant 0 once P0 drove, so it was **not** stationary. The measured collisions (health, velocity, damage source before/after) and the fitted restitution remain valid as observed contacts, but the geometry description 'steers into a parked participant' is wrong. With P1 bindings isolated (W/A/S/D/Z/X, `fun-contact-emp-c`) P1 stays at its grid pose.

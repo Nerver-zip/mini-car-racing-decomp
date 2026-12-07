@@ -37,8 +37,9 @@ items: terrain geometries beyond worlds 42/43 (Plasma/Quantumtorpedo/Missile and
 six more weapons match prepared-pose captures there; edge-height operand D1 not
 probed); one natural two-car contact pair (restitution fitted to it) and a
 prepared Ram-Booster flag run match native; natural multi-vehicle captures for Disruptor, EMP-Missile, Swarmer and Homing;
-the Ram-Booster effect in a multi-car race; the rear and extra charge model
-beyond the standard mine; full-pool eviction; collision spark; the Armor Up
+the Ram-Booster effect in a multi-car race; the garage special-slot encoding
+and the `0x4227fe` flag reset (capacities are now static-verified); rear-pool
+eviction integration (`fun_rear_pool.hpp` recovered, not wired); collision spark; the Armor Up
 pickup (no regression test); the low-health latch (D4); and upgrade effects on
 driving beyond six purchased-state runs to tick 504. The
 `native-race-projection-local-capture` test is skipped without a local raw

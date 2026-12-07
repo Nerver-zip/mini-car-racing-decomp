@@ -1722,7 +1722,7 @@
     "tests/fun_mode_session_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`.",
+   "fidelity_scope": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`. Static recovery: Refill is absolute and idempotent: front `factor*multiplier`, rear `[960]*[95c]`, extra `[974]`, special `[b09]` (no RNG). See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` sections 1-2.",
    "id": "fn_0040ed20",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1806,7 +1806,7 @@
     "tests/asphalt_duell_bm15_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`.",
+   "fidelity_scope": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level.",
    "id": "fn_0040f060",
    "implementation": "partial",
    "known_divergences": [],
@@ -1824,7 +1824,7 @@
     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine.",
+   "fidelity_scope": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine. Static recovery: Allocation: first free slot (`+0x10 < 0`), else pass 1 evicts the first kind 1/2 object, else pass 2 evicts the first non-11 object, else refuses. 600 slots. See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md`.",
    "id": "fn_0040f630",
    "implementation": "partial",
    "known_divergences": [],
@@ -2048,7 +2048,7 @@
     "src/audio/combat_cues.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Initializes the front-projectile impact tables in the Fun manager: vehicle-hit rows at `manager+0x60e0` (16 bytes per weapon ID, 4 entries; counts at `manager[0x6180+4*ID]`) and terrain rows at `manager+0x61a8` (28 bytes, 7 entries; counts at `manager[0x62c0+4*ID]`), copied from stack words written with immediates.",
+   "fidelity_scope": "Initializes the front-projectile impact tables in the Fun manager: vehicle-hit rows at `manager+0x60e0` (16 bytes per weapon ID, 4 entries; counts at `manager[0x6180+4*ID]`) and terrain rows at `manager+0x61a8` (28 bytes, 7 entries; counts at `manager[0x62c0+4*ID]`), copied from stack words written with immediates. Static recovery: Also builds the 56-byte weapon-definition rows at `this+0x2dd4c`; capacity at `+0x20` is 10 for ID 0 and 1 for IDs 1..8 (`fun_front_capacity_per_level`, verified in `MCR-13-EQUIPMENT-CAPACITY.md`).",
    "id": "fn_00410860",
    "implementation": "not_implemented",
    "known_divergences": [],

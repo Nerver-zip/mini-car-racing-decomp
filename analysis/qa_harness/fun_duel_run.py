@@ -89,8 +89,81 @@ ROUTE = [
     (96, 55, 440),   # next -> course selector
     (102, 443, 449),  # start race
 ]
-SEED = {"drivers": [["Alpha", 0], ["Bravo", 4]], "players": [0, 1, -1, -1]}
+# The shim presents one keyboard state to the game, so every local driver reads the
+# same arrows unless its own binding differs. Seeding Bravo (driver 1) with W/A/S/D,
+# Z (front 1) and X (rear) keeps participant 1 off the keys the shim sends. Earlier
+# runs without this seed moved participant 1 in lockstep with participant 0.
+# Binding slots: 0 right, 1 up, 2 left, 3 down, 4 front 1, 8 rear (DIK codes).
+P1_ISOLATED_BINDINGS = [[1, 0, 0x20], [1, 1, 0x11], [1, 2, 0x1E], [1, 3, 0x1F],
+                        [1, 4, 0x2C], [1, 8, 0x2D]]
+SEED = {"drivers": [["Alpha", 0], ["Bravo", 4]], "players": [0, 1, -1, -1],
+        "bindings": P1_ISOLATED_BINDINGS}
 CONTACT_RADIUS = 3.0  # units; shim records pairs closer than this
+
+# Garage list cells (FRONTEND-GARAGE-ROUTES.md; frontend-parity-garage.json clicks).
+# Weapons tab is the entry tab; the Defense tab is at (460,358). Cell N sits at
+# x = 54 + 66 * (N - 1), y = 402. Internal weapon IDs follow the parity matrix.
+WEAPON_CELLS = {1: ("Laser", 4), 2: ("Standard machinegun", 0), 3: ("Missile", 3),
+                4: ("Plasma", 2), 5: ("Disruptor", 8), 6: ("EMP-Missile", 6),
+                7: ("Swarmer", 5), 8: ("Homing", 1), 9: ("Quantumtorpedo", 7)}
+DEFENSE_CELLS = {1: "Standard mine", 2: "Oil", 3: "Glue", 4: "EMP-Mine"}
+GARAGE_BACK = (596, 456)
+GARAGE_DEFENSE_TAB = (460, 358)
+MONEY_HIGH = (73, 555, 259)  # Fun options high money (as fun_upgrade_runtime.py)
+FIRE_BITS = {"front1": 0x40, "rear": 0x80}  # STEP mask bits (shim key mapping)
+
+
+def cell_xy(cell: int) -> tuple[int, int]:
+    return (54 + 66 * (cell - 1), 402)
+
+
+def build_route(buy: str | None, gap: float) -> list[tuple[float, int, int]]:
+    """Menu route. Without a purchase this is the MCR-13 route unchanged.
+
+    With a purchase (buy = 'weapon:N' or 'defense:N') the Fun options money is set
+    high (frontend route: the default garage has 200 credits) and P0 opens the
+    garage from its championship menu, buys the cell, returns to the championship
+    menu and continues to participant 1 as before. Times are seconds from runner start.
+    """
+    if buy is None:
+        return list(ROUTE)
+    gap = int(gap)  # the runner accepts integer click times only
+    if gap < 1:
+        raise ValueError("gap must be at least 1 second")
+    head = [step for step in ROUTE if step[0] <= 72]
+    head.append(MONEY_HIGH)
+    t = 76
+    tail: list[tuple[float, int, int]] = [(t, 245, 302)]  # Fun options Ok -> P0 selector
+    t += gap
+    tail.append((t, 439, 432))  # P0 championship menu
+    t += gap
+    tail.append((t, 170, 441))  # garage
+    t += gap
+    kind, _, number = buy.partition(":")
+    cell = int(number)
+    if kind == "weapon":
+        if cell not in WEAPON_CELLS:
+            raise ValueError("weapon cell must be 1..9")
+        tail.append((t, *cell_xy(cell)))
+    elif kind == "defense":
+        if cell not in DEFENSE_CELLS:
+            raise ValueError("defense cell must be 1..4")
+        tail.append((t, *GARAGE_DEFENSE_TAB))
+        t += gap
+        tail.append((t, *cell_xy(cell)))
+    else:
+        raise ValueError("buy must be weapon:N or defense:N")
+    t += gap
+    tail.append((t, *GARAGE_BACK))  # championship menu
+    t += gap
+    tail.append((t, 55, 440))  # next -> participant 1 selector
+    t += gap
+    tail.append((t, 439, 432))  # participant 1 championship menu
+    t += gap
+    tail.append((t, 55, 440))  # course selector
+    t += gap
+    tail.append((t, 443, 449))  # start race
+    return head + tail
 
 
 def sha256(path: Path) -> str:
@@ -142,7 +215,24 @@ def main() -> int:
                     help="run the menu route and captures only; no pause or steering")
     ap.add_argument("--start-timeout", type=int, default=300,
                     help="seconds to wait for the first pause before failing")
+    ap.add_argument("--buy", default=None,
+                    help="P0 garage purchase: weapon:N (list cell 1..9) or defense:N (1..4)")
+    ap.add_argument("--gap", type=int, default=6,
+                    help="seconds between menu clicks after a purchase (default 6)")
+    ap.add_argument("--attack", choices=("none", "front1", "rear"), default="none",
+                    help="P0 key pulses once P1 is within --fire-range and aligned")
+    ap.add_argument("--fire-range", type=float, default=25.0, help="units")
+    ap.add_argument("--fire-min", type=float, default=10.0,
+                    help="units; closer than this P0 reverses to open the standoff")
+    ap.add_argument("--fire-tol", type=float, default=0.08, help="heading error, radians")
+    ap.add_argument("--max-pulses", type=int, default=1)
+    ap.add_argument("--pulse-every", type=int, default=6, help="steps between pulses")
+    ap.add_argument("--post-ticks", type=int, default=600,
+                    help="ticks to keep stepping after the last pulse or the hit")
     args = ap.parse_args()
+    if args.attack != "none" and args.buy is None:
+        raise SystemExit("--attack needs a --buy purchase for P0")
+    route = build_route(args.buy, args.gap)
 
     for path in (EXE, ROOT / "extracted/asphalt-duell/datfile.dat"):
         if not path.is_file():
@@ -165,6 +255,11 @@ def main() -> int:
         f"MAX_SIM_TICKS={args.max_tick}", "MAX_TOTAL_STEPS=9000", "EXIT_ON_DONE=1",
         "PAUSE_AT_START=1",
     ]
+    if args.buy is not None:
+        # Read-only probes for the purchase runs: both participants' EMP, health,
+        # source and velocity rows, and the projectile manager per tick.
+        config_lines += ["FUN_DUEL_EMP_TRACE=1", "FUN_PROJ_STATE_FROM=480",
+                         f"FUN_PROJ_STATE_TRACE={args.max_tick}"]
     if args.ram_booster is not None:
         config_lines += [f"FUN_PREPARE_RAM_BOOSTER={args.ram_booster}",
                          f"FUN_PREPARE_RAM_TICK={args.ram_tick}"]
@@ -183,12 +278,12 @@ def main() -> int:
     seeded_hash = sha256(PROFILE)
 
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
-    last_click = ROUTE[-1][0]
+    last_click = route[-1][0]
     env["MCR03_TIMEOUT_SECONDS"] = str(args.timeout)
     env["MCR03_CAPTURE_SCREEN"] = "1"
     env["MCR03_CAPTURE_DELAY_SECONDS"] = str(last_click + 5)
     cmd = ["bash", str(RUNNER), "--qa-shim-config", str(config), "--qa-io-dir", str(qa_io)]
-    for sec, x, y in ROUTE:
+    for sec, x, y in route:
         cmd += ["--click-after", str(sec), str(x), str(y)]
     for sec in args.capture_at:
         cmd += ["--capture-at", str(sec)]
@@ -196,7 +291,11 @@ def main() -> int:
 
     manifest = {
         "run": args.name,
-        "route": [list(step) for step in ROUTE],
+        "route": [list(step) for step in route],
+        "purchase": args.buy,
+        "attack": {"mode": args.attack, "fire_range": args.fire_range, "fire_min": args.fire_min,
+                   "fire_tol": args.fire_tol, "max_pulses": args.max_pulses,
+                   "pulse_every": args.pulse_every, "post_ticks": args.post_ticks},
         "seed_profile": SEED,
         "seeded_profile_sha256": seeded_hash,
         "profile_before_sha256": before_hash,
@@ -210,12 +309,16 @@ def main() -> int:
     steps_csv = (session / "contact_steps.csv").open("w", newline="", encoding="utf-8")
     writer = csv.writer(steps_csv)
     writer.writerow(["step", "tick", "p0_x", "p0_y", "p0_fx", "p0_fy", "p0_speed", "p1_x", "p1_y",
-                     "p1_health", "p1_source", "p1_active", "p0_health", "distance", "mask"])
+                     "p1_health", "p1_source", "p1_active", "p0_health", "distance", "mask",
+                     "fire", "pulses", "heading_error"])
     out = (session / "runner_stdout.log").open("w", encoding="utf-8")
     err = (session / "runner_stderr.log").open("w", encoding="utf-8")
     proc = None
     seq = 0
     turning = False
+    pulses = 0
+    last_pulse_step = -10**9
+    last_pulse_tick = None
     start = time.time()
     try:
         proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out, stderr=err, start_new_session=True)
@@ -242,14 +345,41 @@ def main() -> int:
             target = (p1[1], p1[2])
             error = heading_error(rec, target)
             distance = ((rec.pos_x - target[0]) ** 2 + (rec.pos_y - target[1]) ** 2) ** 0.5
-            mask, turning = drive_mask(error, turning)
+            fire = 0
+            if args.attack != "none":
+                # Attack policy (the grid start is about 0.6 units from P1):
+                #  - closer than --fire-min: reverse straight back to open the standoff;
+                #  - farther than --fire-range, or misaligned: normal heading controller;
+                #  - aligned inside the band: coast (no throttle) and pulse the key.
+                if distance < args.fire_min:
+                    # Forward arc to the right, away from P1 (which sits on the left of
+                    # P0 at the grid start). Reversing ran into a barrier in a pilot.
+                    mask, turning = UP | RIGHT, False
+                elif distance <= args.fire_range and abs(error) <= args.fire_tol:
+                    turning = False
+                    mask = 0
+                    if pulses < args.max_pulses and step - last_pulse_step >= args.pulse_every:
+                        fire = FIRE_BITS[args.attack]
+                        pulses += 1
+                        last_pulse_step = step
+                        last_pulse_tick = p0[0]
+                else:
+                    mask, turning = drive_mask(error, turning)
+            else:
+                mask, turning = drive_mask(error, turning)
+            mask |= fire
             writer.writerow([step, p0[0], f"{rec.pos_x:.6f}", f"{rec.pos_y:.6f}", f"{rec.fwd_x:.6f}",
                              f"{rec.fwd_y:.6f}", f"{rec.speed:.6f}", f"{p1[1]:.6f}", f"{p1[2]:.6f}",
-                             p1[3], p1[4], p1[5], p0[3], f"{distance:.6f}", mask])
+                             p1[3], p1[4], p1[5], p0[3], f"{distance:.6f}", mask, fire, pulses,
+                             f"{error:.6f}"])
             steps_csv.flush()
             if p1[3] != initial_p1_health and contact_tick is None:
                 contact_tick = p1[0]
-            if contact_tick is not None and p0[0] >= contact_tick + 60:
+            post = args.post_ticks if args.attack != "none" else 60
+            if contact_tick is not None and p0[0] >= contact_tick + post:
+                break
+            if args.attack != "none" and last_pulse_tick is not None and pulses >= args.max_pulses \
+                    and p0[0] >= last_pulse_tick + args.post_ticks:
                 break
             seq += 1
             write_step_cmd_atomic(qa_io, seq, "STEP", ticks=STEP_TICKS, mask=mask)
@@ -262,6 +392,8 @@ def main() -> int:
         proc.wait(timeout=120)
         manifest["runner_exit"] = proc.returncode
         manifest["contact_tick"] = contact_tick
+        manifest["pulses"] = pulses
+        manifest["last_pulse_tick"] = last_pulse_tick
         manifest["initial_p1_health"] = initial_p1_health
         p1 = latest_pose(qa_io / "fun_duel_pose.bin", 1)
         p0 = latest_pose(qa_io / "fun_duel_pose.bin", 0)

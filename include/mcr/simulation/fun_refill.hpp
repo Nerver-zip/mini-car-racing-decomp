@@ -6,8 +6,10 @@
 namespace mcr::simulation {
 
 // The three fields correspond to each original 24-byte front equipment
-// record at vehicle +0x914, +0x918 and +0x91c. Names describe the observed
-// arithmetic; the precise interpretation of the factors remains under study.
+// record at vehicle +0x914, +0x918 and +0x91c. The garage copy FUN_004229f0
+// writes factor = purchased level (+0x914) and multiplier = capacity per level
+// from the FUN_00410860 table (+0x918); FUN_0040ed20 then sets remaining (+0x91c)
+// to their product. See analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md.
 struct FunRefillSlot {
     std::uint32_t factor{};
     std::uint32_t multiplier{};

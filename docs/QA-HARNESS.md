@@ -866,3 +866,25 @@ second participant placed in the projectile path, which this fixture does not do
 
 Not in the repository: the prefix profile, the canonical media and the captures.
 The synthetic profile contains only the two fixture names.
+
+Correction (observed, 2026-12-07): the shim gives every local driver the same
+keyboard state, so with the default bindings participant 1 mirrors participant 0's
+arrows. In `fun-duel-contact-b` and `fun-duel-contact-ram0`, participant 1 moves in
+lockstep with participant 0 (constant 0.63-unit offset) once participant 0 starts
+driving, so "participant 1 receives no input and stays on the grid" was wrong for those
+runs. `fun_duel_run.py` now seeds driver 1 with W/A/S/D, Z (front 1) and X (rear)
+(`P1_ISOLATED_BINDINGS`); in `fun-contact-emp-c` participant 1 stayed at its grid pose
+for the whole run. The new runs also record `FUN_DUEL_EMP_TRACE` (both participants'
+health, damage source, EMP mask and counters, glue flag, velocity; `fun_duel_emp.bin`,
+shim gated, read-only) and `FUN_PROJ_STATE` (projectile slots).
+
+Purchase option: `--buy weapon:N` (list cell 1..9) or `--buy defense:N` (1..4) buys
+for P0 through the garage after setting Fun options money high (click 555,259). The
+`--attack front1|rear` policy coasts and pulses the key once P0 is aligned inside
+`--fire-range`; `--fire-min` opens a standoff first.
+
+Limit found: the grid start leaves participant 0 about 0.63 units from participant 1,
+with a barrier about 0.5 units to the east. Neither a reverse back-off (hit the
+barrier in `fun-contact-emp-b`) nor a forward arc (`fun-contact-emp-d`) reached a
+standoff distance, so no projectile reached participant 1 in four pilots. The
+projectile contacts listed above remain uncaptured.

@@ -2418,6 +2418,7 @@
    "region": "game_code",
    "subsystem_tags": [
     "collision",
+    "hud",
     "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
@@ -5139,7 +5140,8 @@
    "subsystem_tags": [
     "input",
     "menus",
-    "startup"
+    "startup",
+    "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -28036,7 +28038,7 @@
   "audio": 41,
   "camera": 11,
   "collision": 29,
-  "hud": 34,
+  "hud": 35,
   "input": 16,
   "menus": 30,
   "networking": 9,
@@ -28048,7 +28050,7 @@
   "resources": 50,
   "startup": 52,
   "timing": 6,
-  "vehicle_data": 29,
+  "vehicle_data": 30,
   "windowing": 23
  },
  "unclassified_count": 150,

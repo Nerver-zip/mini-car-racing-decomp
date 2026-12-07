@@ -800,6 +800,7 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
     ]
    },
@@ -847,7 +848,8 @@
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
-     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
+     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -975,7 +977,8 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
     ]
    },
    {
@@ -1020,7 +1023,8 @@
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
     ]
    },
    {
@@ -1193,7 +1197,8 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -1401,7 +1406,8 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
     ]
    },
    {
@@ -1424,6 +1430,7 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
@@ -1491,7 +1498,9 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -1505,8 +1514,10 @@
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -1520,8 +1531,10 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -1549,8 +1562,10 @@
      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -1583,7 +1598,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -1661,7 +1677,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
     ]
    },
    {
@@ -2944,6 +2961,7 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
@@ -5354,7 +5372,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-     "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -6540,7 +6559,7 @@
      "native_paths": [
       "src/simulation/original_physics.cpp"
      ],
-     "responsibility": "Initializes model attributes and reset state, including `+0x795` from the driver-row index, `+0x90c/+0xaf8/+0xb0a=0`, and planar velocity `+0x738=1.0/+0x740=0.0`; also initializes axle offsets and grip flags.",
+     "responsibility": "Initializes model attributes and reset state, including `+0x795` from the driver-row index, `+0x90c/+0xaf8/+0xb0a=0`, and planar velocity `+0x738=1.0/+0x740=0.0`; also initializes axle offsets and grip flags. Static recovery: Its reset at `0x407f60..0x407fb6` sets equipment records to -1/0 and clears `+0xa14` (`0x407d83`, `0x407ee7`, `0x4080ae`); containment of those writes in this routine was not checked.",
      "row_index": 200,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -6812,7 +6831,7 @@
      "limitations": "Reset row 0 reaches this helper before its first `FUN_00408590` call on the inspected standard path. It rewrites XYZ only when its branch conditions hold; pre-update `+0xb64` and setup alias effects remain unknown. Native raises the car after 120 inactive ticks and uses the last valid face or initial-pose fallback; exact Fun-mode +0xb60, +0xaf8 and contact-state initialization are unknown; the single post-update comparison includes physics; full pose and other respawn branches remain open.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`.",
+     "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`. Static recovery: Also clears the low-health latch `+0xa14` at `0x40ab56`.",
      "row_index": 174,
      "section": "MCR-07 scene submission and course-face consumers"
     }
@@ -6880,7 +6899,7 @@
       "src/render/native_visibility_runs.cpp",
       "src/app/native_race_viewer.cpp"
      ],
-     "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`).",
+     "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`). Static recovery: Also the low-health latch: set when `health < 30` (`0x40b7f8`), cleared when dead (`0x40b7d7`, then re-set if health < 30). The latched branch at `0x40b6a5` drives the `+0x2f0`/`+0x2ec` presentation only (`FunLowHealthLatch`).",
      "row_index": 202,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7529,7 +7548,7 @@
       "include/mcr/simulation/fun_refill.hpp",
       "tests/fun_mode_session_test.cpp"
      ],
-     "responsibility": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`.",
+     "responsibility": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`. Static recovery: Refill is absolute and idempotent: front `factor*multiplier`, rear `[960]*[95c]`, extra `[974]`, special `[b09]` (no RNG). See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` sections 1-2.",
      "row_index": 218,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7624,7 +7643,7 @@
       "src/app/native_race_viewer.cpp",
       "tests/asphalt_duell_bm15_test.cpp"
      ],
-     "responsibility": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`.",
+     "responsibility": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level.",
      "row_index": 233,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7656,7 +7675,7 @@
      "limitations": "Native keeps objective state outside the original object manager; mine allocation, natural/opponent contact and flag-object lifecycle remain unverified. Creation zeroes the deployer latch (`+0x16`, `0x40f7a6`) and the 600-record pool has an unmodelled full-pool eviction (kind 1/2, then kind 11 records, `0x40f668..0x40f75b`); the native pool rejects creation at capacity. See [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine.",
+     "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine. Static recovery: Allocation: first free slot (`+0x10 < 0`), else pass 1 evicts the first kind 1/2 object, else pass 2 evicts the first non-11 object, else refuses. 600 slots. See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md`.",
      "row_index": 81,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }
@@ -7695,7 +7714,7 @@
       "src/simulation/fun_flag_world.cpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Iterates active world objects and vehicle participants, calls `FUN_0040cf60` at `0x40f9d0..0x40f9f4`, then dispatches a successful contact through `FUN_0040fcd0` at `0x40fa12`.",
+     "responsibility": "Iterates active world objects and vehicle participants, calls `FUN_0040cf60` at `0x40f9d0..0x40f9f4`, then dispatches a successful contact through `FUN_0040fcd0` at `0x40fa12`. Static recovery: Lifetime: timers decrement per tick over 64 buckets; a negative timer unlinks the object (kind 4 calls `FUN_004101c0`). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` section 3.",
      "row_index": 219,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7762,7 +7781,7 @@
       "src/simulation/fun_flag_world.cpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`.",
+     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3.",
      "row_index": 222,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7947,7 +7966,7 @@
       "include/mcr/audio/combat_cues.hpp",
       "src/audio/combat_cues.cpp"
      ],
-     "responsibility": "Initializes the front-projectile impact tables in the Fun manager: vehicle-hit rows at `manager+0x60e0` (16 bytes per weapon ID, 4 entries; counts at `manager[0x6180+4*ID]`) and terrain rows at `manager+0x61a8` (28 bytes, 7 entries; counts at `manager[0x62c0+4*ID]`), copied from stack words written with immediates.",
+     "responsibility": "Initializes the front-projectile impact tables in the Fun manager: vehicle-hit rows at `manager+0x60e0` (16 bytes per weapon ID, 4 entries; counts at `manager[0x6180+4*ID]`) and terrain rows at `manager+0x61a8` (28 bytes, 7 entries; counts at `manager[0x62c0+4*ID]`), copied from stack words written with immediates. Static recovery: Also builds the 56-byte weapon-definition rows at `this+0x2dd4c`; capacity at `+0x20` is 10 for ID 0 and 1 for IDs 1..8 (`fun_front_capacity_per_level`, verified in `MCR-13-EQUIPMENT-CAPACITY.md`).",
      "row_index": 182,
      "section": "MCR-07 scene submission and course-face consumers"
     }
@@ -10095,7 +10114,7 @@
      "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture. Native setup models one human, score/minute limits, flags and respawn. Full participant setup, winner/tie outcomes, RNG state, and original event flow remain unreconstructed or unverified. It stores `+0xb08 = 1` for row special 0 (`0x422c72`) and `+0xb09 = 1` for special 1 (`0x422c80`) in the loop `0x422bf4\u20130x422ca3`, and copies `+0xb09` to `+0xb8c` through `FUN_0040ed20` (`0x422d19`). The row special is read at `R(i)+0x14`, which equals the coordinator's `[0x33b8+0x6c*i]`; every writer of that field found in the image stores `-1`, so the garage cell is not observed reaching it (R13C).",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`.",
+     "responsibility": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`. Static recovery: Per-participant garage-to-vehicle copy (stride `0x6c`): front ID/level, rear cell/level, extra cell/raw level, special cell (`+0xb08` for cell 0, `+0xb09` for cell 1). The `call 0x41fce0` in this routine is at `0x422244`; the `0x422cb8` address above was not re-checked.",
      "row_index": 74,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }

@@ -1,0 +1,252 @@
+---
+title: "MCR-13 equipment capacity, Ammo Up refill and the low-health latch (static)"
+summary: "Static x86 recovery from the pinned AsphaltDuell.exe of front, rear, extra and special equipment capacities and initial charges as a function of the purchased level, the Ammo Up refill per slot, the Armor Up pickup and the +0xa14 low-health latch with its consumer. Records what changed in the native model and what remains unproven."
+category: evidence
+status: current
+tags:
+  - evidence
+  - combat
+  - equipment
+  - mcr-13
+---
+
+# MCR-13 equipment capacity, Ammo Up refill and the low-health latch
+
+Source: static disassembly (`objdump -d -M intel`, no symbols) of the pinned
+`original/asphalt-duell/AsphaltDuell.exe`, SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` (verified
+before reading). Addresses are VAs in the PE image. No Wine, Xvfb or original
+runtime capture was used.
+
+REA was attempted first and could not analyse the binary. The Ghidra provider
+failed its Java probe (`Could not determine current working directory`), Hopper
+is not installed, IDA is not configured and Kuna does not admit PE. Function
+boundaries were therefore inferred from the linear listing. A few boundaries
+(the pickup dispatcher and the no-loadout reset) are not confirmed.
+
+Status vocabulary: **observed** (read from instructions or immediates),
+**inferred** (from arithmetic or naming), **unverified** (not reached by
+evidence).
+
+## 1. Capacity model (observed)
+
+### 1.1 Garage-to-session copy, `FUN_004229f0`
+
+`this` is the session object (`esi`). The copy runs once per participant. The
+garage participant record has a stride of `0x6c` (`0x4221fa`, `add ebx,0x6c`)
+and the vehicle record a stride of `0xbb8` (`add eax,0xbb8`). Within a record
+(base `edx`, with `ebx = edx+0x40`):
+
+| Garage offset | Meaning (inferred from the consuming writes) | Written to vehicle |
+| --- | --- | --- |
+| `+0x28+8i`, `i=0..2` | front weapon ID (table index, `0x422180..0x422192`) | `+0x910+24i` |
+| `+0x2c+8i` | front level (factor) | `+0x914+24i` |
+| `+0x40` | rear cell 0..4 (table index, `shl ecx,5` at `0x4221cc`) | `+0x958` |
+| `+0x44` | rear level | `+0x95c` |
+| `+0x48` | extra cell (Jumpjets or Nitro) | `+0x970` |
+| `+0x4c` | extra raw level | `+0x974` |
+| `+0x1c` | special cell: 0 Ram-Booster, 1 Active armor | `+0xb08` (set 1 if 0), `+0xb09` (set 1 if 1) |
+
+The per-item multipliers come from definition tables that the session builds
+before the copy (`0x422122`, `0x42215c`):
+
+- Front table: `FUN_00410860` fills 56-byte records at `this+0x2dd4c`. Its
+  capacity is at record `+0x20` (`this+0x2dd6c`). The copy reads it as
+  `this+0x2dd6c+56*id` (`0x4221cf..0x4221d6`).
+- Rear table: `FUN_0040f060` fills 32-byte records at `this+0x3b70c`. Its
+  charge count is at `+8`. The copy reads `this+0x3b714+32*cell`
+  (`0x4221c8..0x4221cf`).
+
+### 1.2 Per-item capacity
+
+**Front table (`FUN_00410860`, record `+0x20`).** The builder writes the
+records on the stack, then copies them into `this`. Entry `k` starts at stack
+offset `0x28+56k`. Its capacity word is at `0x48+56k`, and the observed writes
+are:
+
+| ID | Entry | Capacity | Write |
+| --- | --- | --- | --- |
+| 0 | 0 | 10 | immediate `0xa` stored at `0x410903` (`[esp+0x48]`) |
+| 1..8 | 1..8 | 1 | `edx = 1` written to `0x80, 0xb8, 0xf0, 0x128, 0x160, 0x198, 0x1d0, 0x208` |
+
+This matches `fun_front_capacity_per_level = {10,1,1,1,1,1,1,1,1}`. `edx` is
+set once at `0x410871` and not reassigned in the writes listed.
+
+**Rear table (`FUN_0040f060`, record `+8`).** The builder writes 32-byte
+records from stack offset `0x84`. The charge word of entries 0..4 (offsets
+`0x8c, 0xac, 0xcc, 0xec, 0x10c`) is `ebx = 1` in every case. Rear item `k`
+(mine, oil, glue, EMP-mine, cluster) therefore has **one charge per level**.
+The existing FUNCTION_MAP row for `FUN_0040f630` confirms the 0..4 kind mapping.
+
+**Refill formulas (`FUN_0040ed20`, observed).**
+
+```
+front[i].remaining = front[i].factor * front[i].multiplier     (i = 0..2, stride 0x18)
+rear_remaining     = [+0x960] * [+0x95c]                       (= table charge * level = level)
+extra_remaining    = [+0x974]                                  (no multiplier)
+special_remaining  = [+0xb09]                                  (Active armor: 1 or 0)
+```
+
+The refill is an absolute assignment with no RNG call, so it is idempotent.
+
+### 1.3 Resulting capacities and initial charges
+
+| Item | Capacity (level L) | Initial charge at purchase | Evidence |
+| --- | --- | --- | --- |
+| Standard MG (ID 0) | 10 L | 10 L | `FUN_00410860` `+0x20` = 10; copy and refill |
+| Laser, Missile, Plasma, Disruptor, EMP-Missile, Swarmer, Homing, Quantumtorpedo (IDs 1-8 except ID 0) | 1 L | 1 L | `FUN_00410860` `+0x20` = 1 |
+| Rear items 0..4 (mine, oil, glue, EMP-mine, clustermine) | 1 L | 1 L | `FUN_0040f060` `+8` = 1 for entries 0..4 |
+| Jumpjets, Nitro (extra cells) | L (raw garage level) | L | `+0x974` copied from the raw level, no multiplier |
+| Active armor (special cell 1) | 1 | 1 | `+0xb09 = 1` at `0x422215`..`0x42220f` |
+| Ram-Booster (special cell 0) | no charge | n/a | flag `+0xb08 = 1` at `0x422201` |
+
+Initial charge equals the capacity. The static model confirms the native
+`fun_front_refill_state` and `fun_refill` behaviour for every item, and the
+rear and extra "one charge per level" rules are no longer extrapolations.
+
+### 1.4 Reset to empty
+
+The reset routine around `0x407f60` (listed as `FUN_00407ce0` in FUNCTION_MAP; containment not checked) sets every front
+record to `id = -1, factor = 0, multiplier = -1, remaining = 0`, the rear to
+`-1` and `0`, the extra to `id = -1, capacity = 0` (`0x407fb0`, `0x407fb6`),
+and `+0xb09 = 0`. It also sets the latch `+0xa14 = 0` (`0x4080ae`).
+
+A second routine, around `0x4227fe..0x422878` (not yet placed in a named
+function), calls `FUN_00410860` and `FUN_0040f060`, then loops over
+participants calling the front setter with `id = -1, level = 0`, the rear setter
+with `-1`, sets the extra to `-1 / 0` (`0x42286e`, `0x422878`), and sets
+**`+0xb08 = 1` for every participant** (`0x42287e`). That last write is the
+only static writer of the Ram-Booster flag outside the garage copy. Which path
+reaches this routine, and why it sets the flag for empty loadouts, is
+**unverified**.
+
+## 2. Ammo Up refill per slot (observed, native comparison)
+
+The Ammo Up contact is definition 10 in the object dispatcher `FUN_0040fcd0`
+(the branch at `0x410003`). It calls `FUN_0040ed20` on the participant record
+with no check for full or empty, then consumes the object (`+0x10 = -1`,
+`0x410008`), increments the ammunition counter `+0x58dc` and queues the
+sound resource from its definition row (419 per FUN-MODE-RULE-STATIC; `0x4100ef`).
+
+| Slot | Refill (native `refill_fun_equipment`) | Full / empty | Native match |
+| --- | --- | --- | --- |
+| Front 0..2 | `remaining = level * capacity(id)` | set to the same value; no overflow | yes |
+| Rear (cells 0..4) | `remaining = level` | same | yes |
+| Extra (Jumpjets, Nitro) | `remaining = raw level` | same | yes |
+| Active armor (special) | `special_remaining = [+0xb09]` (1 if bought) | restored after use | yes |
+| Ram-Booster flag `+0xb08` | not touched | n/a | yes (not reset) |
+| Health, latch `+0xa14`, EMP mask | not touched | n/a | yes |
+| RNG | none in the refill | n/a | yes |
+
+Native `FunRefillWorld::collect` calls `refill_fun_equipment` for every ammo
+contact, which matches the branch above.
+
+**Unverified for Ammo Up:**
+
+- Whether the contact dispatch is skipped for destroyed or EMP-disabled cars.
+  `FUN_0040f900` (rear object pass) tests every participant without a `+0x795`
+  check, so the same is expected for pickups, but no branch was traced.
+- The replacement object: the ammo branch at `0x410003..0x410081` draws no RNG.
+  Replacement (the `place_fun_refill` call in the native `replace`) happens
+  elsewhere; its call sites were not recovered here.
+
+## 3. Armor Up and the low-health latch
+
+### 3.1 Armor Up pickup (definition 9, `0x410034..0x410081`, observed)
+
+The branch does the following, in order:
+
+1. `FUN_0040eb50(V, 4)` (event 4, the `Armor up!` banner per FUN-MODE-RULE-STATIC).
+2. `[V+0xa14] = 0` (`0x41005e`): clears the latch.
+3. `[V+0x908] = [V+0x904]` (`0x410068..0x41006e`): health becomes the upgraded
+   maximum, with no comparison against the current health.
+4. `[obj+0x10] = -1` (consumes the object) and `[mgr+0x58d8]++`.
+
+`+0x904` is `(armor_units + armor_upgrade_level) * 20`, which the native
+`max_health` reproduces (MCR-13-DAMAGE-HANDLING-EFFECTS.md).
+
+Native: `fun_armor_up_pickup` (`include/mcr/simulation/fun_low_health_latch.hpp`)
+performs the same two effects. `FunRefillWorld::collect` uses it when a
+`FunLowHealthLatch` is supplied. Without one, the previous behaviour (health
+only) is kept.
+
+### 3.2 Latch writers and reader (observed)
+
+| Site | Action | Condition |
+| --- | --- | --- |
+| `0x40b7f8..0x40b802` (in `FUN_0040b460`) | set to 1, `+0x444 = 0` | health `< 30` (`0x1e`) and latch clear, after the dead-car branch |
+| `0x40b4c8 -> 0x40b7d7` | clear, `+0x444 = 0`, `+0xb30 = 0` | `+0x795 == 0` (dead) |
+| `0x41005e` (Armor Up) | clear | definition 9 contact |
+| `0x40ab56` (`FUN_0040ab00`) | clear | activation / respawn |
+| `0x407d83`, `0x407ee7`, `0x4080ae` (reset routine) | clear | init |
+| `0x40b6a5..0x40b6ad` | reader: branch taken while latched and alive | consumer |
+
+Model order per tick (`FunLowHealthLatch::tick`), matching the code:
+
+1. If dead: clear. If alive and latched: run the presentation branch.
+2. Set if `health < 30` and not latched. Dead cars fall through to this step,
+   so a destroyed car (`health < 0`) is latched again in the same tick.
+
+### 3.3 Consumer
+
+The reader is inside `FUN_0040b460`, the drift/lean and effects routine
+(MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md). While latched, it decrements the
+countdown `+0x2f0` and, when it goes negative, writes a 26-entry ring at
+`+0x2ec` and sets `+0x2f0` from `+0x8b8 = 120`.
+
+- Reload arithmetic (inferred): `(hi(120 * 0x88888889) + 120) >> 4`, minus 1,
+  gives 3, so one puff every 4 ticks at 120 Hz.
+- The ring entries and their sound or sprite keys were not traced. The consumer is
+  presentation-only as far as the static reads show: it does not read health,
+  handling or equipment. This matches the existing damage note's "presentation
+  or unidentified" classification.
+
+**Consequence for the native model:** the latch has no gameplay effect. It is
+modelled for fidelity and tested, and it is not yet driven by the live drive
+loop (see section 6).
+
+## 4. Garage Ram-Booster gate (observed writer, open semantics)
+
+`FUN_004229f0` writes `+0xb08 = 1` when the special cell is 0 (`0x422201`). It
+does not read a special level byte. The native `fun_ram_booster_equipped`
+additionally requires `level > 0`.
+
+What the original encodes for an empty special slot is **unverified**. If
+empty is cell 0 with level 0, the original would enable Ram-Booster on an empty
+slot, which is implausible. More likely the garage stores a non-zero cell for
+empty. This needs the garage writer. The same question applies to
+`+0xb09` for Active armor.
+
+## 5. Changes made in this branch
+
+- `include/mcr/simulation/fun_refill.hpp`, `include/mcr/app/fun_loadout.hpp`:
+  comments replaced with the verified model. Numeric behaviour is unchanged
+  because the static model matches the existing code.
+- `tests/fun_garage_transfer_test.cpp`: comments cite the binary evidence for
+  the rear (`+8 = 1`) and extra (raw level) literals. The literal values are
+  unchanged and the test still passes for all eight models.
+- `include/mcr/simulation/fun_low_health_latch.hpp` (new): `FunLowHealthLatch`
+  and `fun_armor_up_pickup`.
+- `include/mcr/simulation/fun_refill_world.hpp`: `collect` and `update` take an
+  optional latch (default null, behaviour unchanged without it).
+- `include/mcr/simulation/fun_rear_pool.hpp` (new): pool semantics, see
+  `MCR-13-REAR-POOL-LIMITS.md`.
+- Tests: `fun-low-health-latch`, `fun-rear-pool` (registered in `CMakeLists.txt`).
+
+## 6. Unproven and open items
+
+1. The live drive loop does not yet call `FunLowHealthLatch::tick`. Wiring it
+   is a presentation change, so it was left for the owner of the drive loop.
+2. The Armor Up test covers `fun_armor_up_pickup` directly. A test through
+   `FunRefillWorld::collect` needs a course fixture and was not added.
+3. Empty special/extra slot encoding in the garage (section 4).
+4. The reset routine at `0x4227fe..0x422878` that sets `+0xb08 = 1` for every
+   participant: its caller and purpose.
+5. Whether pickup contacts (Ammo Up, Armor Up) are skipped for destroyed cars.
+6. Replacement-object RNG order after an Ammo Up or Armor Up pickup.
+7. The Ram-Booster flag's effect in the Fun race (see
+   MCR-13-CAR-COLLISION-RAM-BOOSTER.md).
+8. REA could not analyse the binary (provider failures in section header), so
+   all boundaries come from linear objdump listing.
+9. Mine and rear deployment counts (decrement of `rear_remaining` on deploy)
+   are not traced in this note.
