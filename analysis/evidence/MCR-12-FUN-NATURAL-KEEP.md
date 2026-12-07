@@ -275,6 +275,23 @@ so `--awards 2` ended after one periodic award in each run. The second award
 one-carrier, neutral-after-pickup sessions. World 46 picked up the flag at health
 15. No native trajectory or RNG-trace comparison was made.
 
+## World-50 natural Keep pickup and periodic award (2026-12-07)
+
+- Run `mcr12-keep-w50-r1`, runtime evidence `20261207T112828Z-3076810`: repository
+  driver `fun_ctf_route_driver.py --mode keep --world 50 --awards 2 --max-tick 4500`,
+  no lane hold (Keep holds the car neutral after pickup). Executable `75df2508...`,
+  DAT `0ee5d9ef...`; isolated smoke passed; profile restored by hash; runner exit 0.
+- Start flag (-2.8125, -3.75, 0), count 567, index 102 (native probe face and XYZ match).
+  Pickup tick 1041 (score 1, counter 239, health 50). The first periodic award is at
+  tick 1281 (score 2, counter 240): an interval of 240 updates, as on worlds 44, 46 and 49.
+  The driver samples (1044 and 1284) lag the rows by up to six ticks, as in the
+  Score-limit notes.
+- Limit: the Keep stop rule counts the pickup as the first award, so `--awards 2`
+  ends after one periodic award. The second periodic award is not observed.
+- Placements: rows reconcile with the recorded RNG counter (one draw per placement
+  and four-count draws without placement at tick 722, before the pickup). No
+  native trajectory comparison.
+
 ## Static REA evidence
 
 Static analysis of the same pinned executable, recorded in

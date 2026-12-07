@@ -379,7 +379,8 @@ Observed (per-update rows):
   exists.
   No native score-limit comparison was made.
 
-World 50 (blocked after three attempts):
+World 50 (blocked after three attempts; the stall is diagnosed and the capture is
+achieved in the next section, 2026-12-07 lane hold):
 
 - Attempts differ in the flag placement and in the controller's `LOOKAHEAD`
   constant: r1 0.5 (the repository value), r2 0.25, r3 1.0. The variants are set
@@ -400,3 +401,58 @@ Limits: one run per world except world 50 (three) and world 51 (two); the Score
 route and the replacement check are the only changes from the Minutes runs; no
 native trajectory comparison; no `FUN_RNG_TRACE` run, so the other draws are not
 attributed.
+
+## World-50 stall diagnosis and Score-limit capture with lane hold (2026-12-07)
+
+Question: why did the three world-50 runs stop near (-1.4, 2.1), and does a
+corridor-aware steering change give a natural Score-limit capture?
+
+- Binary, DAT and shim: executable `75df2508...`, DAT `0ee5d9ef...`, shim `2954d8bd...`.
+  The isolated headless smoke passed before every launch (`20261207T110850Z-3038864`;
+  launcher `710d228b...`). Profile restored by hash after each run
+  (`f3e2723d...`, canonical).
+- Geometry (observed, `course50.txt`, `course_graph_dump`): 410 faces and 404
+  vertices, all faces layer 0 with flags 0, all vertices z = 0, 404 barrier edges
+  (neighbor < 0). The stall is a stepped two-wall corridor between x = -2.375 and
+  x = -0.375 starting at the shared edge y = 1.375. The upper left corner (-2.375,
+  1.375) is the endpoint of a diagonal barrier (face 3) and a vertical barrier (face
+  47). Faces 2 and 46 share the drivable edge y = 1.375; the dump gives no barrier
+  there.
+- Stall (observed, `mcr12-ctf-score-w50-r1..r3`, telemetry rows): the car heads
+  yaw 4.712 (-y) at speed about 2.0 and loses speed to about 0.3 in one tick at the
+  corner. The nearest-barrier centre distance is 0.99 (r1, offset x -1.396, i.e. -0.021 from
+  the centre line x = -1.375), 0.995 (r2, offset +0.016) and 0.968 (r3, offset +0.042).
+  `wall_drag_timer` stays 0, no object or health change, and the car recovers by reversing.
+  No pool object lies near the point: the initial pool (`fun_object_pool.bin`) has
+  only definition-9 pickups at other positions, and the solo run has no other cars.
+- Controller cause (inferred from the trace, the three offsets above, and the
+  deadband code): `STEER_DEADBAND` = 0.10 rad hides a lateral offset up to about 0.05
+  units at lookahead 0.5. A full-lock 6-tick steer pulse turns the heading about
+  0.11 rad (measured 0.0187 rad per tick at speed 1.0), too coarse for a window of about
+  ±0.01 around the centre line. The exact barrier-contact rule is unverified: the car
+  passed the lower stair at a nearest-barrier distance of 0.83 (below) without a stall,
+  so 0.99 is not a general threshold.
+- Revisions (`analysis/qa_harness/fun_ctf_route_driver.py`, opt-in `--lane-hold`;
+  default behaviour unchanged): revision 1 applies a steer pulse followed by an
+  opposite pulse whenever a barrier is within 1.2 units (lane hold on any leg).
+  Revision 2 gates the hold to the carrier leg and heading error at most 0.5 rad.
+- Results (observed, same wrapper `ctf_score_wrapper.py` with the Score route):
+
+| Run (runner id) | Flag start XYZ (RNG, index) | Outcome |
+| --- | --- | --- |
+| `mcr12-ctf-score-w50-lane1` `20261207T111207Z-3048954` (rev 1) | (1.875, -4.6875, 0) (229725632; 233 calls) | Flag far south; 55 recoveries; one pickup at tick 6774; no capture |
+| `mcr12-ctf-score-w50-lane2` `20261207T112207Z-3065517` (rev 2) | (-6.09375, -4.21875, 0) (2406137729; 137 calls, index 68) | Pickup tick 1062 (health 40); capture at tick 2304, score 0 to 1, carrier cleared on the same update (draw index 258, 142 calls, face 247 and XYZ match) |
+| `mcr12-keep-w50-r1` `20261207T112828Z-3076810` (repo driver, Keep) | (-2.8125, -3.75, 0) (count 567, index 102, face 322 match) | Pickup tick 1041 (score 1, counter 239); periodic award tick 1281 (score 2, counter 240); interval 240 |
+
+Observed for lane2: the capture leg ran through the lower staircase (x near -1.21,
+nearest barrier 0.83), not the upper corner that blocked r1..r3; the upper route was
+not re-tested. The rows show RNG draws of four with no placement at tick 1706 (carrier
+held) and tick 722 in the keep run, as in the earlier worlds. Placement check: start
+and capture placements reproduce with the Z-printing probe copy (`probe_z`, same logic
+as `analysis/qa_harness/fun_candidate_probe.cpp`, which prints X and Y only).
+
+Limits: one capture and one Keep award; the flag placement differs in every run, so
+the lane2 route is not a like-for-like repeat of r1..r3; no native trajectory or
+steering-response comparison; lane1 is a failed revision on a different route, not a
+control. Frames: about 3.2 GB of PPM frames were written and deleted across the three
+runs (`frame_bytes_removed` 2,077,359,330; 694,859,550; 388,038,450); no PPM remains.
