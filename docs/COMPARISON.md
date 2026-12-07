@@ -1,6 +1,6 @@
 ---
 title: "Fidelity Verification Methodology"
-summary: "Defines five levels of evidence for comparing the reconstruction with the original Asphalt Duell, what each status word proves, and current MCR-06, MCR-07, MCR-09, and MCR-10 fidelity boundaries, including the MCR-10 differential reconstruction and its remaining gaps. Consult it before claiming that anything matches the original."
+summary: "Defines evidence levels for original comparison and current MCR-06, MCR-07, MCR-09, MCR-10, and MCR-12 fidelity boundaries. Consult it before claiming that anything matches the original."
 category: methodology
 status: current
 tags:
@@ -20,6 +20,14 @@ comments, evidence notes and PR text:
 4. a subsystem **matches the original**.
 
 Only (4), established at the level stated, justifies a fidelity claim.
+
+A prepared canonical world-41 replay of a naturally destroyed Keep car
+matches sampled XY/planar velocity within `1e-6` and health exactly for 119
+inactive updates, then matches XY/Z/yaw/pitch within `1e-6` and health at
+the first post-activation update. Original wheel anchors and edge identity
+were not captured, so the replay prepares approximate anchors. It does not
+establish full-vehicle or other-world parity. See [Keep carrier loss and
+respawn](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md#natural-respawn-position-sample).
 
 ## Verification levels
 
@@ -676,3 +684,354 @@ voice lifecycle or mixed output. See [race audio evidence](../analysis/evidence/
 for commands and the remaining sound matrix. The native mixer is provisional
 (D-14), and the spark frame comparison is separately bounded in
 [collision evidence](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md).
+
+
+## MCR-12 offline Fun modes
+
+The static dispatch and resource mapping are documented in
+[FUN-MODE-RULE-STATIC.md](../analysis/evidence/FUN-MODE-RULE-STATIC.md) and
+[FUN-TRACK-WORLD-MAPPING.md](../analysis/evidence/FUN-TRACK-WORLD-MAPPING.md).
+
+- **PASS, native integration:** the bounded frontend matrix enters and exits
+  all 33 mode/world combinations in three mode-specific processes. It confirms the selected mode,
+  participant count 1, resource IDs 41–51, changing frames, and scripted
+  movement. This is native smoke coverage, not original/native parity.
+- **PASS, native objective paths:** the opt-in fixture relocates the human car
+  onto the selected world candidate and, for Capture, across the actual
+  checkpoint segment. Original collision/contact and swept-crossing code
+  decides pickup and score. Keep scoring is checked after its periodic update.
+  The fixture never calls score events directly.
+- **PARTIAL, native objective candidate construction:** each 64×64 sample now
+  reads the ordered references from its decoded face-grid cell, preserves
+  duplicates and handles cells over 400 references as empty. Asset tests check
+  every cell against the decoded payloads for worlds 41–51. An isolated
+  original CTF trace captured the complete compact candidate list on each of
+  worlds 41–51. The native test matches all eleven counts and ordered
+  `(face, grid X, grid Y)` payload digests. This closes compact-list parity for
+  one CTF initialization per world; expanded position/layer across the set,
+  boundary arithmetic, Keep initialization and cross-track/repeated
+  placement selection remain open. The
+  world-51 hook output and course snapshot were observed, but the wrapper's
+  final exit status was not recorded. See the
+  [candidate-list evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md).
+- **PASS, one bounded original/native CTF initialization:** isolated run
+  `20261204T061450Z-2859540` on world 42 recorded the flag draw at
+  `0x42308d`: state `0x0db24f69`, count 132, value 8802, post-state
+  `0x22629488`. The draw selects record 165 of 617, and the original snapshot
+  publishes `(2.8125, -3.75, 0)`. The native asset test begins at the captured
+  GetTickCount seed, reproduces all 28 initial pickup positions and definition
+  order, reaches the same pre-flag state after 132 draws, then matches the
+  selected flag record and XYZ. It verifies this world-42 CTF initialization;
+  other tracks/modes and later replacements remain open. Raw trace hashes and
+  limitations are in the
+  [candidate-list evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md).
+- **OBSERVED, original CTF entry only:** bounded run
+  `20261203T060048Z-900639` entered an original one-player CTF session on track
+  8 and showed `PTS: 0` before input. A controlled five-second Up input was
+  sent, but the later captures were black. This confirms the menu route and
+  initial HUD only; it does not show a gameplay transition.
+- **OBSERVED, prepared original state:** a CTF run with car position injected
+  onto the objective changed score from 0 to 1 and relocated the flag in the
+  same coordinator update. A Keep run with the same preparation assigned the
+  carrier and scored immediately, then scored at 241-update intervals. The
+  injection may create a swept crossing; intermediate contact and natural
+  driving remain unverified. World 41 had 509 candidates in one original run;
+  one observed candidate, face and position match the native list. See the
+  static evidence note for run IDs and exact boundaries.
+- **OBSERVED, natural timer expiry:** a one-player CTF match on world 41 used
+  the menu-selected one-minute limit with no timer-state injection. Remaining
+  time first reached `-1` at coordinator tick 7559; finished count advanced at
+  tick 7560, and the finish timer then counted down from 599 to 1. A later
+  private-display capture shows the original `Race results` panel, rank 1,
+  `Alpha`, 0 points and `Ok`. A separate prepared-expiry original run followed
+  both `Ok` buttons through Overall Rating to the Fun selector; a native
+  one-minute CTF smoke follows the same zero-score route. This does not cover
+  tied standings or a natural original timeout's confirmation clicks. See the
+  [timer trace and capture](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md).
+- **OBSERVED, natural CTF objective cycle:** a target-guided one-human world-41
+  run used keyboard steering/throttle only and made no gameplay-state writes.
+  The original rejects contact at tick 614, picks up at tick 615 with score 0,
+  awards one point and clears the carrier at tick 922, then replaces the flag
+  at `(-2.34375, -0.9375, 0)`. The profile was restored. This demonstrates one
+  naturally reached original CTF cycle, not unaided play, all-world placement,
+  Keep behavior, or a complete vehicle-physics match. See the
+  [trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md).
+- **OBSERVED, natural Keep pickup and repeated periodic points:** five
+  instrumented target-guided one-human world-41 runs used keyboard
+  steering/throttle only and made no gameplay-state writes. The first picked
+  up at tick 829, then scored at tick 1069. The second scored periodically at
+  ticks 1290 and 1531; the third picked up at tick 1235 and scored at ticks
+  1475, 1716 and 1957. The fourth picked up at tick 902 and scored at ticks
+  1142, 1383, 1624 and 1865. The fifth picked up at tick 1,002 and reached
+  score 14 after thirteen periodic awards, the last at tick 4,134. Each
+  zero-counter sample preceded its award, and each award reset the counter to
+  240. The profile was restored after all runs. The natural runs observe at
+  most thirteen periodic awards. See the
+  [Keep trace evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
+- **OBSERVED, prepared original Keep score baseline:** isolated world-41 run
+  `20261204T080038Z-2974278` performed an original Keep pickup, then the QA
+  shim changed only player 0 score from 1 to a prepared baseline of 14 after
+  confirming carrier 0/counter 239. With no score limit, the original still
+  reached counter 0 at tick 739 and awarded score 15/reset 240 at tick 740.
+  This is one periodic award from a prepared baseline, not a naturally earned
+  fourteenth periodic point. See the
+  [late-score trace](../analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md).
+- **OBSERVED, natural Keep carrier loss and respawn:** the fifth target-guided
+  run continued after score 14 without state injection. Health crossed below
+  zero at tick 4,367; the active byte cleared and request byte `+0x3b708` was
+  set. At tick 4,368 the coordinator cleared the carrier, reset the request,
+  replaced the objective and preserved score 14. At tick 4,487, exactly 120
+  updates after the first inactive row, health returned to 60 and the active
+  byte was set. The target-guided boundary route and one world remain bounded
+  evidence; individual damage callers and other-world replacement parity remain
+  unverified. A canonical-asset replay matches this sample's replacement XYZ
+  from the captured pre-loss RNG state; the natural trace did not capture the
+  draw call site. See the
+  [carrier-loss trace](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
+- **OBSERVED, prepared Keep carrier loss and replacement:** one isolated
+  world-41 run prepared player position for initial contact and injected health
+  `-1` only after the original awarded score 2. The original processed
+  destruction, set coordinator byte `+0x3b708`, cleared carrier on the next
+  update, relocated the objective, and preserved score 2. The native rule test
+  checks Keep carrier loss preserves score and makes an objective available.
+  A separate canonical-asset replay matches the natural loss sample's RNG
+  transition and replacement coordinate from its observed pre-state. See the
+  [carrier-loss trace](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
+- **MATCH, native sampled CTF boundaries:** the flag-world test replays the
+  original vehicle/object contact boundary at ticks 614/615 and the final
+  carrier/crossing window at ticks 920–922. It compares score, carrier, and
+  replacement state. Probe history is reset before the final window because
+  intermediate poses are omitted; this is not a continuous differential
+  replay or RNG comparison.
+- **MATCH, native sampled Keep boundary and repeated cadence:** the flag-world
+  test reproduces the tick-828 rejection and tick-829 natural pickup sample,
+  then checks fourteen zero-counter boundaries and their corresponding points
+  through relative update 3,374, reaching score 15. The first thirteen
+  intervals match the natural trace; the last is bounded by the prepared
+  score-14 original sample. It holds the carrier pose while advancing the
+  session, so omitted vehicle motion is not represented as a full replay. A
+  separate lifecycle test checks the 120-update native respawn timer and
+  active/full-health reset.
+- **MATCH, native timer sequence:** the one-based `FunModeSession` test maps
+  original tick 359 to update 360 (green and first decrement), tick 7559 to
+  update 7560 (remaining `-1` and a 600-update result runout), and tick 7560 to
+  update 7561 (the next runout value). The native test also checks all 600
+  runout updates; this is a state comparison, not rendered-frame parity.
+- **MATCH, bounded world-41 seed:** the original seed, 22 initial repair and
+  ammunition positions, 128 placement draws and subsequent flag position were
+  traced. An asset test reproduces that sequence from the recorded post-seed
+  state. Other tracks, modes and unrelated random consumers remain unverified.
+- **PREPARED repair:** original and native tests place a damaged car on a
+  repair object and observe health restored to maximum. These are prepared
+  contacts, not naturally driven pickups.
+- **MATCH, bounded ID-3 missile trajectory:** an isolated original world-41
+  firing trace at ticks 504–510 is compared with a native replay of the same
+  launch pose and zero planar velocity. Direction, XYZ, speed and lifetime
+  match within the evidence-test tolerances. A second post-call hook run shows
+  its signed lifetime changing from 32701 to -1 inside `FUN_00412ad0` at tick
+  570, while active count falls to zero. The hook also captures post-call XYZ;
+  pinned x86 rewinds XYZ to the segment-edge intersection before calling
+  `FUN_004128f0`. A canonical world-41 replay matches the contact tick and XY,
+  and the integrated projectile path now matches original Z through tick 569.
+  Exact contact state, the selected face/edge,
+  natural and opponent impacts remain open; a separate prepared self-impact matches health, source, removal and Y velocity on canonical geometry; other impulse components remain open.
+- **MATCH, bounded front-weapon HUD:** one prepared original ID-8 empty-ammo frame and a native frame match all 384 RGB565 pixels in the first icon/count regions. Native unit checks cover three slots and machine-gun grouping; rear/special indicators and other original states remain unverified.
+- **PREPARED comparisons, combat and finish:** original and native tests cover
+  selected Laser and machine-gun shots, self-hit damage and Ammo Up. A
+  prepared original duel exercised credited destruction; a bounded native
+  participant fixture compares that observed event, but ordinary native play
+  has no opponent. The native Plasma path also has a garage-fire smoke and a
+  synthetic-edge reflection regression. One original world-41 shot matches
+  native samples at ticks 504, 559, 560 and 561, including a direction change;
+  a follow-up hook observes the direction change inside FUN_00412ad0; the selected edge remains unobserved. ID 8 now follows its captured two-shot, accelerating definition
+  and static persistent-hit branch in native code; explicit-target tests are
+  native-only. One original stationary ID-8 shot matches both native slots at
+  ticks 504–510; both original edge-expiry ticks and XY match native replay; one prepared self-impact matches health, source, masks and persistence. ID 3's first
+  seven world-41 trajectory samples match the original; edge tick and XY
+  match, while contact Z, face identity, impact, damage and Ammo Up behavior
+  remain open.
+  Prepared score-limit runs recorded the
+  600-update finish interval. Solo Capture and Keep original results and overall ratings were
+  observed, followed by return to the Fun course selector; native fixtures
+  exercise both routes. See the evidence notes for injected state, comparisons
+  and remaining unknowns.
+- **NOT_COMPARED, remaining original rules:** multi-participant timer ties and
+  ranking, the exact update that takes the finish timer from 1 to 0, the timed
+  `Ok`/overall-rating/selector route, an uninterrupted natural Keep periodic
+  award beyond the thirteenth, other causes and worlds for carrier destruction/respawn, CTF
+  pickup/capture guards on other worlds, every weapon's original damage and
+  attribution path (including missile impact/damage, Plasma firing/reflection
+  and natural or opponent ID-8 impact), the ID-3 contact position/impact/damage and broader
+  abandonment flows still need original/native runtime comparisons.
+- **UNVERIFIED, all-world parity:** one track-10 start scene was inspected
+  side-by-side against the original. The native asset test covers all eleven
+  payloads and movement, but no matched original run compares every course's
+  geometry, collision, flag position or spawn correction.
+- **Scoped solo difference:** no virtual opponents, networking or attributed
+  combat are included. Laser and machine-gun firing, local self-hit damage and
+  ammunition refill have partial implementations; ID 3 has a bounded
+  original/native comparison through its first seven world-41 projectile
+  samples, plus a prepared self-impact; exact edge contact and natural/opponent impacts remain open. ID 8 has a
+  bounded original launch and prepared self-impact comparisons; natural and opponent impacts remain open. Other
+  weapons and ordinary attributed combat remain unavailable. Projectiles use
+  an approximate visual marker. Deathmatch rule events are covered by the
+  deterministic rule tests; normal solo play cannot earn a combat score.
+
+The single-participant timer, world-41 CTF cycle, thirteen natural Keep
+periodic intervals, one later award from a prepared score-14 baseline, and one
+natural plus one prepared Keep loss sequence above are bounded to their
+observed cases; do not generalize them to ties, other damage causes, later
+natural Keep cycles, other worlds, or unobserved exit paths.
+Further work must compare combat, multi-participant results, pause, quit and
+frontend cleanup.
+
+## Standard rear mine integration boundary
+
+A prepared original run and an isolated portable fixture both show a standard
+mine removed on owner return with 30 damage. A separate native synthetic-profile
+smoke buys the mine, fires and prepares the same separation/return pattern; it
+checks ammunition, health, removal and sound requests. Different vehicle and
+setup mean this is not a full trajectory comparison. Natural contacts,
+opponents, original presentation, shared object allocation and precise input
+sampling remain open; the native marker is recorded as D-18.
+
+## Rear oil comparison boundary
+
+A prepared original owner return and a portable native fixture both retain
+rear oil, leave health unchanged and set recovery to 180; original and native
+frontend tests request sounds 410 and 411 in their respective prepared runs.
+They do not compare the same complete driving trajectory, concurrent hazard
+interactions or original oil rendering. The native marker is D-18.
+
+## Rear glue comparison boundary
+
+A prepared original owner return and a native fixture both retain the glue
+object, leave health unchanged and set the current glue flag; native tests
+cover the previous-contact sound gate. The original trace and a separate
+native frontend smoke request sounds 412 and 413. Natural driving, complete
+grip trajectories, other participants and original presentation remain open.
+
+## Rear EMP mine comparison boundary
+
+One prepared original owner hit and a native portable fixture both produce
+10 damage, object removal and electronics mask 1/counter 360. A separate
+frontend fixture exercises purchase and a prepared return. Original protection,
+opponent hits, expiry-edge behavior and effects remain unverified.
+
+## Prepared Nitro comparison boundary
+
+One prepared world-41 original capture and the native timing regression agree
+on charge counts and timer samples for activations at ticks 504 and 702, with
+a rejected activation at tick 522 during the first boost. A separate native
+garage fixture matches the original count-one Nitro HUD rectangle at all 384
+RGB565 pixels. The compared original charges were injected; garage purchase,
+other boost trajectories, cars and tracks, EMP boundaries, sound and effects
+remain unverified. See [Nitro evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-nitro-activation-and-status-strip).
+
+
+## Prepared Jumpjet comparison boundary
+
+A prepared original world-41 run confirms two grounded Jumpjet activations,
+an airborne rejection and sound request 366. A separate native garage run
+matches both activation/charge samples, the immediate vertical velocity and
+four airborne height/velocity samples within `1e-5`, plus all 384 pixels of the count-one HUD region.
+Other purchase levels, sloped activation, continuous landing, other cars and
+tracks, particles and audible mixing remain unverified. See
+[Jumpjet evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#prepared-jumpjet-activation-and-vertical-motion).
+
+
+## Nitro motion and Fun upgrade boundary
+
+A prepared stock-car world-41 original and a QA-prepared native run agree
+within `1e-7` on twelve sampled XY/planar-velocity vectors through a barrier
+impact and second Nitro activation; timer and charges agree exactly. The
+comparison exposed and corrected use of Time Trial upgrade defaults in Fun
+races. A native garage fixture checks a 1/1/1 motor/tire/armor purchase and
+its resulting setup; a separate original bought-car capture now matches those level-one attributes and a Jumpjet charge/HUD, while other levels and further upgraded-car motion remain unverified.
+See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#nitro-trajectory-and-fun-garage-upgrade-levels).
+
+
+## Purchased moving Jumpjet boundary
+
+One original and one native Capture the Flag run buy identical level-one
+motor, tire, armor and Jumpjet upgrades. Fourteen sampled XYZ position,
+velocity and pitch states from acceleration through purchased-item use and
+post-landing movement match within `3e-6` per component; sampled airborne state
+and remaining charge agree exactly. Their match-limit configurations differ,
+and the limit did not expire. Other cars, tracks, upgrades, continuous landing
+and presentation remain open. See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-upgraded-car-and-moving-jumpjet-comparison).
+
+
+## Purchased Jumpjet Ammo Up boundary
+
+One original and one native Capture session consume a purchased level-one
+Jumpjet charge, then restore it from zero to one through a position-prepared
+Ammo Up contact. Both request sound IDs 366, 419 and 423; the original runner
+returned 1 after deliberate shutdown. Natural pickup, other extras and
+audible mixing remain unverified. See [evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration).
+
+
+## Natural two-participant Deathmatch Missile boundary
+
+One isolated two-participant original Deathmatch run
+(`20261206T204933Z-2050161`) with zero state injection purchased ID-3 Missiles
+in the garage and destroyed a stationary second participant in two keyboard-aimed
+shots (`60 -> 20 -> -20`, `source = 0`, `score[0] = 0 -> 1`, 120-update respawn).
+A native deterministic fixture replays both launch poses/velocities and target
+poses on flat geometry, matching damage, attribution, scoring, combat matrix
+`[0][1] = 1`, and 120-update respawn. Moving targets, other weapons, and
+multi-player result screens remain unverified. See
+[natural duel evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-missile-kill-and-respawn).
+
+
+## Fun Mode HUD layout, banners, and audio boundary
+
+Static disassembly (`0x43c0d8..0x43c0df`, `0x43d340..0x43d447`,
+`0x43d5a0..0x43dc4f`, `0x43e4c0..0x43e6ab`, `0x43fdd0..0x43fe41`,
+`0x40c160..0x40c41e`, `0x40b100..0x40b222`) and original captures (`frame_full_000000.ppm`
+world-41 CTF tick 0, `frame_full_000800.ppm` world-41 Keep tick 800, and
+`20261206T223935Z-2183425` Model 3 Nitro/empty Laser) confirm the 9-pixel 5x5
+blue `x` minimap flag marker, Keep `PTS: X.Y` decimal formatting (DAT `225` at
+`+14y`), 1-player minutes-limit timer at `(500, 44)`, absence of Time Trial
+countdown lamps at tick 0, stacked event banners (`Attack Bonus!` DAT `236` +
+combo `x`, `Armor up!` DAT `239`, `Ammo up!` DAT `234`, `0xffb000 -> 0xffffff`),
+empty-weapon click `414`, and Nitro/EMP loops `380`/`415`. Native `time-trial-hud`,
+`audio-clip`, and world-41 Capture/Keep/repair/ammo frontend captures pass;
+multiplayer HUD layouts and timed-HUD pixel-exact full-frame diffs remain
+unverified. See
+[Fun HUD evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#fun-mode-hud-layout-keep-decimal-score-and-minimap-flag-marker).
+
+
+## Fun Flag RNG repeated-session, Countdown Esc, and World-43 Keep boundary
+
+Two world-41 CTF launches (`20261206T211747Z-2084631`, `20261206T212313Z-2091750`)
+verify `0x4191a7` (`timeGetTime()` -> `0x44ebf0`) produces distinct seeds and
+initial flag XYZ on fresh launches, and consecutive Match 1 -> Cancel -> Match 2
+advances `0x46f1ec` without re-seeding. Runs `20261206T212313Z-2091750` and
+`20261206T223221Z-2175561` confirm both active-play and pre-green countdown
+(`293` ticks) `Esc` -> Pause -> Cancel race -> Race results -> Overall Rating ->
+Fun tracks. Zero-injection World-43 Keep run `mcr12-keep-world43-uninterrupted`
+confirms natural pickup (`tick 547`) and `15` uninterrupted periodic awards to
+`PTS: 1.6` at exact `241`-tick intervals. A native consecutive-session test
+(`Deathmatch -> CTF -> Keep -> Restart`) verifies zero stale state.
+Carried-flag destruction Esc, worlds 44–51 runtime samples, and multi-participant
+cancellation remain unverified. See
+[candidate evidence](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md#repeated-launches-and-consecutive-matches)
+and [pause evidence](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md#capture-the-flag-pause-and-cancellation).
+
+
+## Natural drive-over Ammo Up and 2P Deathmatch Laser boundaries
+
+Isolated zero-injection Wine capture `mcr12-natural-ammo-up` (world-41 CTF,
+Model 0 Micro) fires naturally equipped `weapon0_id = 1` (`1 -> 0` at tick
+`372`) and collects `defn = 10` (`Ammo Up`) slot `13` by driving over it
+(`0 -> 1` at tick `552`), logging `audio_events.txt` `id=419`/`id=423` and
+rendering the `Ammo up!` HUD banner (`orig-natural-ammo-up.png`). Isolated
+zero-injection 2P Deathmatch capture `20261207T010353Z-2318028` buys Level-3
+ID-4 Laser and destroys stationary P1 in two aligned shots (`60 -> 20 -> -20`
+at ticks `564`/`577`, `source = 0`, `score[0] = 1`, `id=398`/`399`/`364` audio,
+`Attack Bonus!` split-screen frame `orig-2p-dm-laser-kill.png`), with respawn
+at tick `697` (`120` updates later). `tests/fun_mode_session_test.cpp` replays
+this Laser kill and respawn deterministically. Moving targets, natural 2P
+EMP/ID-8 multi-hit, and multi-player result screens remain unverified. See
+[natural Ammo Up & Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-drive-over-ammo-up-collection-zero-state-injection).

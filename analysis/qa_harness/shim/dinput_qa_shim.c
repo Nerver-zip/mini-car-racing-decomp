@@ -51,6 +51,8 @@ typedef char* LPSTR;
 #define DIK_W      0x11U
 #define DIK_R      0x13U
 #define DIK_RETURN 0x1CU
+#define DIK_LCONTROL 0x1DU
+#define DIK_LMENU 0x38U
 #define DIK_SPACE  0x39U
 #define DIK_UP     0xC8U
 #define DIK_LEFT   0xCBU
@@ -394,6 +396,7 @@ typedef struct QaKeySpan {
 
 #define MAX_KEY_SPANS     4096U
 #define MAX_CAPTURE_TICKS 512U
+#define MAX_FUN_TRACE_ROWS 12000U
 
 enum QaMode {
     QA_MODE_DISABLED = 0,
@@ -439,6 +442,41 @@ static uint32_t g_dumped_hud = 0U;
 static uint32_t g_scene_dump = 0U;
 /* Research-only smoke quad records (SMOKE_DUMP=1 in config.txt). */
 static uint32_t g_smoke_dump = 0U;
+static uint32_t g_fun_trace = 0U;
+static uint32_t g_fun_candidate_trace = 0U;
+static uint32_t g_fun_prepare_pickup = 0U;
+static uint32_t g_fun_prepare_pickup_tick = 500U;
+static uint32_t g_fun_prepare_pickup_approach = 0U;
+static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
+static uint32_t g_fun_prepare_refill = 0U;
+static uint32_t g_fun_prepare_projectile_hit = 0U;
+static uint32_t g_fun_prepare_cluster_hit = 0U;
+static uint32_t g_fun_prepare_cluster_edge = 0U;
+static uint32_t g_fun_cluster_edge_trace = 0U;
+static uint32_t g_fun_prepare_swarmer = 0U;
+static uint32_t g_fun_prepare_rear = 0U;
+static uint32_t g_fun_prepare_extra = 0U;
+static uint32_t g_fun_extra_trace = 0U;
+static uint32_t g_fun_rear_trace = 0U;
+static uint32_t g_fun_prepare_rear_contact = 0U;
+static uint32_t g_fun_prepare_disruptor = 0U;
+static uint32_t g_fun_prepare_missile = 0U;
+static uint32_t g_fun_prepare_quantum = 0U;
+static uint32_t g_fun_prepare_homing = 0U;
+static uint32_t g_fun_homing_target_probe = 0U;
+static uint32_t g_fun_prepare_limit_pickup = 0U;
+static uint32_t g_fun_prepare_time_expiry = 0U;
+static uint32_t g_fun_prepare_self_destruction = 0U;
+static uint32_t g_fun_prepare_keep_carrier_destruction = 0U;
+static uint32_t g_fun_prepare_keep_score = 0U;
+static uint32_t g_fun_lifecycle_trace = 0U;
+static uint32_t g_fun_rng_trace = 0U;
+static uint32_t g_fun_shield_trace = 0U;
+static uint32_t g_fun_emp_trace = 0U;
+static uint32_t g_fun_penalty_trace = 0U;
+static uint32_t g_fun_duel_trace = 0U;
+static uint32_t g_fun_duel_pose_trace = 0U;
+static uint32_t g_fun_finish_trace = 0U;
 static uint32_t g_audio_trace = 0U;
 static uint32_t g_frontend_audio_trace = 0U;
 static int      g_step_frozen = 0;
@@ -719,6 +757,69 @@ static void parse_config_line(const char* key, const char* val) {
         g_scene_dump = parse_u32(val, 0);
     } else if (c_streq(key, "SMOKE_DUMP")) {
         g_smoke_dump = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_RNG_TRACE")) {
+        g_fun_rng_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_CANDIDATE_TRACE")) {
+        g_fun_candidate_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_SELF_DESTRUCTION")) {
+        g_fun_prepare_self_destruction = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_KEEP_CARRIER_DESTRUCTION")) {
+        g_fun_prepare_keep_carrier_destruction = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_KEEP_SCORE")) {
+        g_fun_prepare_keep_score = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_LIFECYCLE_TRACE")) {
+        g_fun_lifecycle_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_LIMIT_PICKUP")) {
+        g_fun_prepare_limit_pickup = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_TIME_EXPIRY")) {
+        g_fun_prepare_time_expiry = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_PROJECTILE_HIT")) {
+        g_fun_prepare_projectile_hit = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_CLUSTER_HIT")) {
+        g_fun_prepare_cluster_hit = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_CLUSTER_EDGE")) {
+        g_fun_prepare_cluster_edge = parse_u32(val, 0);
+        g_fun_cluster_edge_trace = g_fun_prepare_cluster_edge;
+    } else if (c_streq(key, "FUN_PREPARE_REAR_CONTACT")) {
+        g_fun_prepare_rear_contact = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_REAR")) {
+        g_fun_prepare_rear = parse_u32(val, 0);
+        g_fun_rear_trace = g_fun_prepare_rear;
+    } else if (c_streq(key, "FUN_PREPARE_EXTRA")) {
+        g_fun_prepare_extra = parse_u32(val, 0);
+        g_fun_extra_trace = g_fun_prepare_extra;
+    } else if (c_streq(key, "FUN_EXTRA_TRACE")) {
+        g_fun_extra_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_DUEL_POSE_TRACE")) {
+        g_fun_duel_pose_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
+        g_fun_prepare_swarmer = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_DISRUPTOR")) {
+        g_fun_prepare_disruptor = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_MISSILE")) {
+        g_fun_prepare_missile = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_QUANTUM")) {
+        g_fun_prepare_quantum = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_HOMING")) {
+        g_fun_prepare_homing = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_HOMING_TARGET_PROBE")) {
+        g_fun_homing_target_probe = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_REFILL")) {
+        g_fun_prepare_refill = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_PICKUP")) {
+        g_fun_prepare_pickup = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_PICKUP_TICK")) {
+        g_fun_prepare_pickup_tick = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_PICKUP_APPROACH")) {
+        g_fun_prepare_pickup_approach = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_FATAL_FLAG_CONTACT")) {
+        g_fun_prepare_fatal_flag_contact = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_TRACE")) {
+        g_fun_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_EMP_TRACE")) {
+        g_fun_emp_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_FINISH_TRACE")) {
+        g_fun_finish_trace = parse_u32(val, 0);
     } else if (c_streq(key, "AUDIO_TRACE")) {
         g_audio_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FRONTEND_AUDIO_TRACE")) {
@@ -831,7 +932,12 @@ typedef char (__thiscall *fn_coord_bool_t)(void* coord);
 typedef uint32_t (__cdecl *fn_get_clock_ms_t)(void);
 typedef void (__thiscall *fn_input_poll_t)(void* driver_mgr);
 typedef void (__thiscall *fn_scene_unlock_t)(void* ddraw_mgr, uint16_t** pp_pixels);
+typedef void (__thiscall *fn_fun_candidate_builder_t)(void* course, void* candidate_storage);
 
+static void __cdecl hook_fun_rng_seed(uint32_t seed);
+static uint32_t __cdecl hook_fun_rng_draw(void);
+static void __fastcall hook_fun_candidate_builder(void* course, uint32_t unused_edx,
+                                                  void* candidate_storage);
 static char __fastcall hook_init_step(void* coord);
 static char __fastcall hook_loop_step(void* coord);
 static char __fastcall hook_loop_render(void* coord);
@@ -1318,6 +1424,140 @@ static int32_t __fastcall hook_audio_enqueue(void* queue, uint32_t unused_edx,
     return result;
 }
 
+typedef void (__thiscall *fn_homing_step_t)(void*, int32_t);
+
+// Research-only: substitute a private participant array during the original
+// guidance call, then restore the manager. No actual participant is added.
+static void __fastcall hook_homing_probe(void* manager, uint32_t unused, int32_t index) {
+    (void)unused;
+    uint8_t* mgr = (uint8_t*)manager;
+    const uint32_t tick = g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0U;
+    if (!g_fun_homing_target_probe || index != 0 || !g_race_coord ||
+        tick < 504U || tick > 510U || mgr[0x2f8U + 40U] != 1U) {
+        ((fn_homing_step_t)(uintptr_t)0x00411b40U)(manager, index);
+        return;
+    }
+    uint8_t* shot = mgr + 0x2f8U;
+    static uint8_t cars[4U * 0xbb8U];
+    const double positions[6] = {5.1, -1.2, 5.8, -1.8, 5.48, -3.0};
+    memset(cars, 0, sizeof(cars));
+    memcpy(cars, g_race_coord + OFF_COORD_CAR0, 0xbb8U);
+    // Target 2 is the nearer forward car; target 3 is behind the projectile.
+    for (uint32_t i = 0; i < 3U; ++i) {
+        memcpy(cars + (i + 1U) * 0xbb8U + 0x6f8U, &positions[i * 2U], sizeof(double));
+        memcpy(cars + (i + 1U) * 0xbb8U + 0x700U, &positions[i * 2U + 1U], sizeof(double));
+    }
+    cars[0xbb8U + 0x795U] = cars[2U * 0xbb8U + 0x795U] = cars[3U * 0xbb8U + 0x795U] = 1U;
+    const uint32_t saved_cars = rd_u32(mgr, 0x60c4U);
+    const uint32_t saved_count = rd_u32(mgr, 0x60c8U);
+    uint32_t row[15];
+    row[0] = tick;
+    for (uint32_t i = 0; i < 7U; ++i) row[1U + i] = rd_u32(shot, i * 4U);
+    *(uint32_t*)(mgr + 0x60c4U) = (uint32_t)(uintptr_t)cars;
+    *(uint32_t*)(mgr + 0x60c8U) = 4U;
+    ((fn_homing_step_t)(uintptr_t)0x00411b40U)(manager, index);
+    *(uint32_t*)(mgr + 0x60c4U) = saved_cars;
+    *(uint32_t*)(mgr + 0x60c8U) = saved_count;
+    for (uint32_t i = 0; i < 7U; ++i) row[8U + i] = rd_u32(shot, i * 4U);
+    static HANDLE trace = INVALID_HANDLE_VALUE;
+    if (trace == INVALID_HANDLE_VALUE)
+        trace = CreateFileA(QA_IO_DIR "\\fun_homing_target.bin", GENERIC_WRITE,
+                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (trace != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(trace, row, sizeof(row), &written, 0);
+    }
+}
+
+typedef void (__thiscall *fn_projectile_edges_t)(void*, void*, int32_t, void*, int32_t);
+
+static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
+                                              void* faces, int32_t count,
+                                              void* vertices, int32_t index) {
+    (void)unused;
+    uint32_t tick = g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0U;
+    uint32_t before = 0U, after = 0U;
+    uint32_t pre_motion[6] = {0U, 0U, 0U, 0U, 0U, 0U};
+    if (index >= 0 && index < 500) {
+        const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
+        before = rd_u32(rec, 44U);
+        if (g_fun_trace && ((tick >= 559U && tick <= 561U) ||
+            (g_fun_cluster_edge_trace && tick >= 612U && tick <= 720U))) {
+            for (uint32_t i = 0; i < 6U; ++i) pre_motion[i] = rd_u32(rec, i * 4U);
+        }
+    }
+    /* Capture the existing candidate records, not a claim about which edge
+     * the routine will choose. The pointer list is the original call input. */
+    if (g_fun_trace && tick == 560U && index == 0 && faces && count > 0 && count <= 32) {
+        static int candidates_written = 0;
+        if (!candidates_written) {
+            const uint32_t* candidates = (const uint32_t*)faces;
+            int valid = 1;
+            for (int32_t i = 0; i < count; ++i) if (!candidates[i]) valid = 0;
+            if (valid) {
+                HANDLE f = CreateFileA(QA_IO_DIR "\\fun_edge_candidates.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+                if (f != INVALID_HANDLE_VALUE) {
+                    const uint32_t header[2] = {tick, (uint32_t)count};
+                    DWORD written = 0;
+                    WriteFile(f, header, sizeof(header), &written, 0);
+                    for (int32_t i = 0; i < count; ++i)
+                        WriteFile(f, (const void*)(uintptr_t)candidates[i], 28U, &written, 0);
+                    CloseHandle(f);
+                    candidates_written = 1;
+                }
+            }
+        }
+    }
+    ((fn_projectile_edges_t)(uintptr_t)0x00412ad0U)(manager, faces, count, vertices, index);
+    if (g_fun_cluster_edge_trace && g_fun_trace && tick >= 612U && tick <= 720U &&
+        index >= 0 && index < 500) {
+        const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
+        if (rd_u32(rec, 12U) != pre_motion[3] || rd_u32(rec, 16U) != pre_motion[4] ||
+            rd_u32(rec, 20U) != pre_motion[5]) {
+            uint32_t row[15] = {tick, (uint32_t)index, (uint32_t)count};
+            for (uint32_t i = 0; i < 6U; ++i) {
+                row[3U + i] = pre_motion[i];
+                row[9U + i] = rd_u32(rec, i * 4U);
+            }
+            static HANDLE f = INVALID_HANDLE_VALUE;
+            if (f == INVALID_HANDLE_VALUE)
+                f = CreateFileA(QA_IO_DIR "\\fun_cluster_edges.bin", GENERIC_WRITE,
+                                FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) { DWORD written = 0; WriteFile(f, row, sizeof(row), &written, 0); }
+        }
+    }
+    if (g_fun_trace && tick >= 559U && tick <= 561U && index >= 0 && index < 500) {
+        const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
+        uint32_t row[15] = {tick, (uint32_t)index, (uint32_t)count};
+        for (uint32_t i = 0; i < 6U; ++i) {
+            row[3U + i] = pre_motion[i];
+            row[9U + i] = rd_u32(rec, i * 4U);
+        }
+        static HANDLE motion_file = INVALID_HANDLE_VALUE;
+        if (motion_file == INVALID_HANDLE_VALUE)
+            motion_file = CreateFileA(QA_IO_DIR "\\fun_edge_motion.bin", GENERIC_WRITE,
+                                      FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (motion_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(motion_file, row, sizeof(row), &written, 0);
+        }
+    }
+    if (g_fun_trace && ((tick >= 540U && tick <= 550U) ||
+                        (tick >= 565U && tick <= 575U)) &&
+        index >= 0 && index < 500) {
+        const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
+        after = rd_u32(rec, 44U);
+        const uint32_t row[] = {tick, (uint32_t)index, (uint32_t)count, before, after,
+                                rd_u32(rec, 0U), rd_u32(rec, 4U), rd_u32(rec, 8U)};
+        static HANDLE f = INVALID_HANDLE_VALUE;
+        if (f == INVALID_HANDLE_VALUE)
+            f = CreateFileA(QA_IO_DIR "\\fun_edges.bin", GENERIC_WRITE, FILE_SHARE_READ,
+                            0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (f != INVALID_HANDLE_VALUE) { DWORD written = 0; WriteFile(f, row, sizeof(row), &written, 0); }
+    }
+}
+
 typedef struct HookSite {
     const char* name;
     uint32_t    call_va;
@@ -1326,6 +1566,19 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "fun_candidate_builder", 0x00422D6EU, 0x0044D300U, (void*)hook_fun_candidate_builder },
+    { "fun_rng_seed", 0x004191A7U, 0x0044EBF0U, (void*)hook_fun_rng_seed },
+    { "fun_rng_flag", 0x0042308DU, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_initial0", 0x00421B78U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_initial1", 0x00421B99U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_initial2", 0x00421BB6U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_initial3", 0x00421BD3U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_item0", 0x00422E56U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_item1", 0x00422E77U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_item2", 0x00422E94U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_rng_item3", 0x00422EB1U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "fun_edges", 0x004118A2U, 0x00412AD0U, (void*)hook_projectile_edges },
+    { "fun_homing", 0x004117FFU, 0x00411B40U, (void*)hook_homing_probe },
     { "audio_409da7", 0x00409DA7U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_40b12e", 0x0040B12EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_40b21d", 0x0040B21DU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
@@ -1404,6 +1657,11 @@ static int install_hooks_fail_closed(void) {
         const HookSite* s = &g_hook_sites[i];
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
+        if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
+        if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
+        if ((s->hook_fn == (void*)hook_fun_rng_seed ||
+             s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
         if (insn[0] != 0xE8U) {
             char msg[128];
@@ -1435,6 +1693,11 @@ static int install_hooks_fail_closed(void) {
         const HookSite* s = &g_hook_sites[i];
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
+        if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
+        if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
+        if ((s->hook_fn == (void*)hook_fun_rng_seed ||
+             s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
         DWORD old_prot = 0;
         if (!VirtualProtect((LPVOID)insn, 5U, PAGE_EXECUTE_READWRITE, &old_prot)) {
@@ -1764,6 +2027,81 @@ static void poll_interactive_commands(void) {
 
 /* ---------------- Hook Implementations ---------------- */
 
+/* Bounded call-site traces: keep the original generator and seed routine. */
+static void write_fun_rng_row(uint32_t site, uint32_t before, uint32_t count,
+                              uint32_t after, uint32_t value) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U;
+    if (rows >= 512U) return;
+    if (file == INVALID_HANDLE_VALUE)
+        file = CreateFileA(QA_IO_DIR "\\fun_rng_calls.bin", GENERIC_WRITE,
+                           FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (file != INVALID_HANDLE_VALUE) {
+        const uint32_t row[] = {site, before, count, after, value};
+        DWORD written = 0;
+        WriteFile(file, row, sizeof(row), &written, 0);
+        ++rows;
+    }
+}
+
+static void __cdecl hook_fun_rng_seed(uint32_t seed) {
+    const uint32_t site = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
+    const uint32_t before = *(const uint32_t*)(uintptr_t)0x0046F1ECU;
+    ((void (__cdecl *)(uint32_t))(uintptr_t)0x0044EBF0U)(seed);
+    write_fun_rng_row(site, before, 0U, *(const uint32_t*)(uintptr_t)0x0046F1ECU, seed);
+}
+
+static uint32_t __cdecl hook_fun_rng_draw(void) {
+    const uint32_t site = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
+    const uint32_t before = *(const uint32_t*)(uintptr_t)0x0046F1ECU;
+    const uint32_t count = *(const uint32_t*)(uintptr_t)0x0046F1F0U;
+    const uint32_t value = ((uint32_t (__cdecl *)(void))(uintptr_t)0x0044EC20U)();
+    write_fun_rng_row(site, before, count, *(const uint32_t*)(uintptr_t)0x0046F1ECU, value);
+    return value;
+}
+
+static void __fastcall hook_fun_candidate_builder(void* course, uint32_t unused_edx,
+                                                   void* candidate_storage) {
+    (void)unused_edx;
+    ((fn_fun_candidate_builder_t)(uintptr_t)0x0044D300U)(course, candidate_storage);
+    if (!g_fun_candidate_trace || !course) return;
+
+    /* FUN_0044d300 writes four-byte records: face index (u16), grid X, grid Y.
+     * Cap the trace before dereferencing the canonical course object's output. */
+    const uint32_t count = rd_u32((const uint8_t*)course, 0x3f74U);
+    const uint32_t records = rd_u32((const uint8_t*)course, 0x3f78U);
+    if (count == 0U || count > 4096U || records < 0x10000U || records >= 0x7fff0000U) {
+        write_log_line("ERROR FUN_CANDIDATE_TRACE invalid count or storage");
+        return;
+    }
+    if ((uintptr_t)candidate_storage != (uintptr_t)records) {
+        write_log_line("ERROR FUN_CANDIDATE_TRACE output pointer mismatch");
+        return;
+    }
+
+    HANDLE file = CreateFileA(QA_IO_DIR "\\fun_candidates.bin", GENERIC_WRITE,
+                              FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                              FILE_ATTRIBUTE_NORMAL, 0);
+    if (file == INVALID_HANDLE_VALUE) {
+        write_log_line("ERROR FUN_CANDIDATE_TRACE could not create output");
+        return;
+    }
+    const uint32_t header[2] = {0x31434e46U, count}; /* "FNC1", count */
+    DWORD written = 0U;
+    const BOOL header_ok = WriteFile(file, header, sizeof(header), &written, 0) &&
+                           written == sizeof(header);
+    DWORD record_bytes = 0U;
+    const BOOL records_ok = header_ok && WriteFile(
+        file, (const void*)(uintptr_t)records, count * 4U, &record_bytes, 0) &&
+        record_bytes == count * 4U;
+    CloseHandle(file);
+    if (header_ok && records_ok) {
+        write_log_line("INFO FUN_CANDIDATE_TRACE captured ordered objective candidates");
+    } else {
+        write_log_line("ERROR FUN_CANDIDATE_TRACE incomplete output");
+    }
+}
+
 static char __fastcall hook_init_step(void* coord) {
     g_in_race = 1;
     g_race_coord = (const uint8_t*)coord;
@@ -1837,8 +2175,745 @@ static char __fastcall hook_loop_step(void* coord) {
     int frozen = is_countdown_frozen(cptr);
     uint8_t active_mask = frozen ? 0U : current_active_mask();
 
+    /* Research-only slot setup before an ordinary scripted front-1 press.
+     * The original trigger, constructor, update and collision still run. */
+    if (g_fun_prepare_rear >= 1U && g_fun_prepare_rear <= 5U &&
+        g_fun_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x958U) = (int32_t)g_fun_prepare_rear - 1;
+        *(int32_t*)(car + 0x964U) = 2;
+        g_fun_prepare_rear = 0U;
+        write_log_line("INFO FUN_PREPARE_REAR prepared rear id and two charges");
+    }
+    /* Research-only: set extra ID and charges before the original input path. */
+    if (g_fun_prepare_extra >= 1U && g_fun_prepare_extra <= 2U &&
+        g_fun_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x970U) = (int32_t)g_fun_prepare_extra - 1;
+        *(int32_t*)(car + 0x974U) = 3;
+        *(int32_t*)(car + 0x978U) = 3;
+        g_fun_prepare_extra = 0U;
+        write_log_line("INFO FUN_PREPARE_EXTRA prepared extra id and three charges");
+    }
+    /* Prepared edge probe: move the active cluster along Y only, retaining
+     * the original X-indexed object bucket and the original lifetime. */
+    if (g_fun_prepare_cluster_edge && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 505U) {
+        uint8_t* objects = (uint8_t*)coord + 0x3b70cU + 0x348U;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            uint8_t* obj = objects + i * 32U;
+            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == 4) {
+                *(float*)(obj + 4U) = -0.34f;
+                write_log_line("INFO FUN_PREPARE_CLUSTER_EDGE moved mine Y near world-41 boundary");
+                break;
+            }
+        }
+        g_fun_prepare_cluster_edge = 0U;
+    }
+    if (g_fun_prepare_swarmer && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x910U) = 5;
+        *(int32_t*)(car + 0x91cU) = 1;
+        *(int32_t*)(car + 0x920U) = -1;
+        g_fun_prepare_swarmer = 0U;
+        write_log_line("INFO FUN_PREPARE_SWARMER prepared front-1 id=5 count=1 interval=-1");
+    }
+    if (g_fun_prepare_missile && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x910U) = 3;
+        *(int32_t*)(car + 0x91cU) = 1;
+        *(int32_t*)(car + 0x920U) = -1;
+        g_fun_prepare_missile = 0U;
+        write_log_line("INFO FUN_PREPARE_MISSILE prepared front-1 id=3 count=1 interval=-1");
+    }
+    if (g_fun_prepare_disruptor && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x910U) = 8;
+        *(int32_t*)(car + 0x91cU) = 1;
+        *(int32_t*)(car + 0x920U) = -1;
+        g_fun_prepare_disruptor = 0U;
+        write_log_line("INFO FUN_PREPARE_DISRUPTOR prepared front-1 id=8 count=1 interval=-1");
+    }
+    if (g_fun_prepare_quantum && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x910U) = 7;
+        *(int32_t*)(car + 0x91cU) = 1;
+        *(int32_t*)(car + 0x920U) = -1;
+        g_fun_prepare_quantum = 0U;
+        write_log_line("INFO FUN_PREPARE_QUANTUM prepared front-1 id=7 count=1 interval=-1");
+    }
+    if (g_fun_prepare_homing && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + 0x910U) = 1;
+        *(int32_t*)(car + 0x91cU) = 1;
+        *(int32_t*)(car + 0x920U) = -1;
+        g_fun_prepare_homing = 0U;
+        write_log_line("INFO FUN_PREPARE_HOMING prepared front-1 id=1 count=1 interval=-1");
+    }
+
+    /* Research-only: separate and return the owner to the selected rear
+     * object's position without touching the object state. */
+    if (g_fun_prepare_rear_contact && g_fun_trace && g_in_race && coord &&
+        (rd_u32(cptr, OFF_COORD_TICK) == 525U || rd_u32(cptr, OFF_COORD_TICK) == 540U)) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        const uint8_t* objects = cptr + 0x3b70cU + 0x348U;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            const uint8_t* obj = objects + i * 32U;
+            if (rd_i32(obj, 0x10U) >= 0 && g_fun_rear_trace >= 1U &&
+                *(const int16_t*)(obj + 0x0cU) == (int16_t)(g_fun_rear_trace - 1U)) {
+                *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(obj, 0U) +
+                    (rd_u32(cptr, OFF_COORD_TICK) == 525U ? 0.20 : 0.0);
+                *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(obj, 4U);
+                *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(obj, 8U);
+                write_log_line(rd_u32(cptr, OFF_COORD_TICK) == 525U
+                    ? "INFO FUN_PREPARE_REAR_CONTACT moved owner away"
+                    : "INFO FUN_PREPARE_REAR_CONTACT returned owner to mine");
+                break;
+            }
+        }
+    }
+
+    /* Prepare a self-attributed destroyed car; the original coordinator
+     * decides whether to update score and the results matrix. */
+    if ((g_fun_prepare_self_destruction == 1U || g_fun_prepare_self_destruction == 3U ||
+         g_fun_prepare_self_destruction == 5U) &&
+        g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == (g_fun_prepare_self_destruction == 5U ? 100U : 400U) &&
+        rd_u32(cptr, 0x4143cU) == 0U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        const int cleanup_probe = g_fun_prepare_self_destruction == 3U;
+        const int countdown_probe = g_fun_prepare_self_destruction == 5U;
+        *(int32_t*)(car + OFF_CAR_HEALTH) = -1;
+        *(int32_t*)(car + 0xa0cU) = 0;
+        if (cleanup_probe) {
+            *(uint32_t*)(car + 0xa1cU) = 1U;
+            *(uint32_t*)(car + 0xa20U) = 360U;
+            car[0xb8cU] = 1U;
+        }
+        g_fun_prepare_self_destruction = cleanup_probe ? 4U : 2U;
+        write_log_line(cleanup_probe
+            ? "INFO FUN_PREPARE_SELF_DESTRUCTION mode 3 prepared health=-1 source=0 mask=1 counter=360 protection=1"
+            : countdown_probe
+                ? "INFO FUN_PREPARE_SELF_DESTRUCTION mode 5 prepared health=-1 source=0 before green"
+                : "INFO FUN_PREPARE_SELF_DESTRUCTION prepared health and source");
+    }
+
+    /* Research-only: prepare a near-limit score (mode 1), or the limit
+     * itself for frontend-route observation (mode 2). Finish state is not set. */
+    if (g_fun_prepare_limit_pickup && g_fun_prepare_pickup && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        const uint32_t limit = rd_u32(cptr, 0x41438U);
+        if (limit > 0U && limit < 100000U) {
+            const uint32_t prepared_mode = g_fun_prepare_limit_pickup;
+            *(uint32_t*)((uint8_t*)coord + OFF_COORD_CAR0 + 0xaf4U) =
+                prepared_mode == 2U ? limit : limit - 1U;
+            g_fun_finish_trace = 1U;
+            g_fun_prepare_limit_pickup = 0U;
+            write_log_line(prepared_mode == 2U
+                ? "INFO FUN_PREPARE_LIMIT_PICKUP source score set to limit"
+                : "INFO FUN_PREPARE_LIMIT_PICKUP source score one below limit");
+        }
+    }
+
+    /* Research-only: move a car into active shots. Mode 3 additionally
+     * prepares the second participant with 30 health. Mode 7 prepares the
+     * shooter's health and score for a bounded Deathmatch penalty probe;
+     * neither mode changes shot fields or the penalty latch. */
+    if (g_fun_prepare_projectile_hit && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 520U) {
+        const uint8_t* mgr = cptr + 0x2dd4cU;
+        if (rd_u32(mgr, 0x60b8U) >=
+            ((g_fun_prepare_projectile_hit == 4U || g_fun_prepare_projectile_hit == 6U) ? 1U : 2U)) {
+            const uint8_t* shot = mgr + 0x2f8U;
+            uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+            if (g_fun_prepare_projectile_hit == 7U) {
+                if (rd_u32(cptr, 0x4143cU) != 0U || rd_u32(cptr, 0x41438U) <= 1U) {
+                    write_log_line("ERROR FUN_PREPARE_PROJECTILE_HIT mode 7 requires Deathmatch score limit above 1");
+                    g_fun_prepare_projectile_hit = 0U;
+                } else {
+                    *(int32_t*)(car + OFF_CAR_HEALTH) = 30;
+                    *(int32_t*)(car + 0xaf4U) = 1;
+                    g_fun_finish_trace = 1U;
+                    g_fun_penalty_trace = 1U;
+                    write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT mode 7 prepared self health 30 and score 1");
+                }
+            }
+            if (g_fun_prepare_projectile_hit == 3U || g_fun_prepare_projectile_hit == 5U) {
+                if (rd_u32(cptr, OFF_COORD_PARTICIPANTS) < 2U) {
+                    write_log_line("ERROR FUN_PREPARE_PROJECTILE_HIT requires two participants");
+                    g_fun_prepare_projectile_hit = 0U;
+                } else {
+                    if (g_fun_prepare_projectile_hit == 5U) {
+                        const uint32_t limit = rd_u32(cptr, 0x41438U);
+                        if (limit > 0U && limit < 100000U) {
+                            *(uint32_t*)((uint8_t*)coord + OFF_COORD_CAR0 + 0xaf4U) = limit - 1U;
+                            g_fun_finish_trace = 1U;
+                            write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT prepared source score one below limit");
+                        }
+                    }
+                    car += 0xbb8U;
+                    *(int32_t*)(car + OFF_CAR_HEALTH) = 30;
+                    *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(shot, 8U) - 0.04;
+                    g_fun_duel_trace = 1U;
+                    write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT prepared participant 1 health and XYZ");
+                }
+            }
+            if (g_fun_prepare_projectile_hit != 0U) {
+                *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(shot, 0U) +
+                    ((g_fun_prepare_projectile_hit == 4U || g_fun_prepare_projectile_hit == 6U) ? 0.0 : 0.03);
+                *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(shot, 4U) + 0.06;
+            }
+            if (g_fun_prepare_projectile_hit == 2U || g_fun_prepare_projectile_hit == 6U) {
+                car[0xb8cU] = 1U;
+                g_fun_shield_trace = 1U;
+                write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT enabled synthetic shield");
+            }
+            g_fun_prepare_projectile_hit = 0U;
+            if (g_fun_duel_trace)
+                write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT moved participant 1 into participant 0 projectile path");
+            else
+                write_log_line("INFO FUN_PREPARE_PROJECTILE_HIT injected car XY into own projectile path");
+        }
+    }
+
+    /* Prepared owner return after the first fragment's immunity has elapsed.
+     * This changes only the car position; all fragment state is original. */
+    if (g_fun_prepare_cluster_hit && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 660U) {
+        const uint8_t* mgr = cptr + 0x2dd4cU;
+        const uint8_t* shot = mgr + 0x2f8U;
+        if (rd_u32(mgr, 0x60b8U) >= 1U && shot[40U] == 9U && shot[42U] == 0U) {
+            uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+            *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(shot, 0U) + 0.06;
+            *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(shot, 4U);
+            write_log_line("INFO FUN_PREPARE_CLUSTER_HIT moved owner ahead of first fragment");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_CLUSTER_HIT fragment unavailable or immune");
+        }
+        g_fun_prepare_cluster_hit = 0U;
+    }
+
+    /* Synthetic slot values expose a refill without inventing a purchase. */
+    if (g_fun_prepare_refill == 2U && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(uint32_t*)(car + 0x914U) = 3U;
+        *(uint32_t*)(car + 0x918U) = 4U;
+        *(uint32_t*)(car + 0x91cU) = 0U;
+        write_log_line("INFO FUN_PREPARE_REFILL synthetic slot capacity 3*4, count 0");
+    }
+    /* Research-only: place car at a live definition-10 object. */
+    if (g_fun_prepare_refill && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= (g_fun_prepare_refill == 3U ? 650U : 500U)) {
+        uint8_t* manager = (uint8_t*)coord + 0x3b70cU;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            const uint8_t* obj = manager + 0x348U + i * 0x20U;
+            const int16_t wanted = g_fun_prepare_refill == 4U ? 9 : 10;
+            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == wanted) {
+                uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+                if (g_fun_prepare_refill == 4U)
+                    *(int32_t*)(car + OFF_CAR_HEALTH) = 20;
+                *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(obj, 0U);
+                *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(obj, 4U);
+                *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(obj, 8U);
+                write_log_line(g_fun_prepare_refill == 4U
+                    ? "INFO FUN_PREPARE_REFILL prepared damage and repair pickup contact"
+                    : "INFO FUN_PREPARE_REFILL injected car XYZ before race step");
+                g_fun_prepare_refill = 0U;
+                break;
+            }
+        }
+    }
+    /* Optional research-only approach step, one update before the prepared
+     * pickup. It parks car 0 2.0 units in -Y from the objective: toward a
+     * world-41 kind-2 capture line but still on the objective's side, so the
+     * later pickup-to-objective sweep does not cross it. A +2.5 Y offset was
+     * tried first and destroyed the car off-track (health -1). No carrier is
+     * set here. */
+    if (g_fun_prepare_pickup && g_fun_prepare_pickup_approach && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) + 1U == g_fun_prepare_pickup_tick &&
+        (rd_u32(cptr, 0x4143cU) == 1U || rd_u32(cptr, 0x4143cU) == 2U) &&
+        rd_i32(cptr, 0x41440U) == -1) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(cptr, 0x41444U);
+        *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(cptr, 0x41448U) - 2.0;
+        *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(cptr, 0x4144cU);
+        g_fun_prepare_pickup_approach = 0U;
+        write_log_line("INFO FUN_PREPARE_PICKUP_APPROACH parked car 2.0 toward capture side before pickup tick");
+    }
+    /* Explicit research-only state preparation, once after the countdown.
+     * It changes only car XYZ, leaving original contact and scoring in charge. */
+    if (g_fun_prepare_pickup && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= g_fun_prepare_pickup_tick &&
+        rd_u32(cptr, 0x4143cU) >= 1U && rd_u32(cptr, 0x4143cU) <= 2U &&
+        rd_i32(cptr, 0x41440U) == -1) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(cptr, 0x41444U);
+        *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(cptr, 0x41448U);
+        *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(cptr, 0x4144cU);
+        if (g_fun_prepare_fatal_flag_contact) {
+            *(int32_t*)(car + OFF_CAR_HEALTH) = -1;
+            *(int32_t*)(car + 0xa0cU) = 0;
+            g_fun_prepare_fatal_flag_contact = 0U;
+            g_fun_lifecycle_trace = 1U;
+            write_log_line("INFO FUN_PREPARE_FATAL_FLAG_CONTACT prepared health=-1 and source=0 alongside flag contact");
+        }
+        g_fun_prepare_pickup = 0U;
+        write_log_line("INFO FUN_PREPARE_PICKUP injected car XYZ before race step");
+    }
+    /* Research-only time-limit probe. Keep the configured duration from the
+     * menu and prepare only remaining time immediately before one real update.
+     * The original countdown, finish guard and result path remain in control. */
+    if (g_fun_prepare_time_expiry == 1U && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        const uint32_t variant = rd_u32(cptr, 0x4143cU);
+        const uint32_t configured = rd_u32(cptr, 0x414b8U);
+        if ((variant == 1U || variant == 2U) && configured != 0U) {
+            *(int32_t*)((uint8_t*)coord + 0x414bcU) = 0;
+            g_fun_prepare_time_expiry = 0U;
+            g_fun_finish_trace = 1U;
+            write_log_line("INFO FUN_PREPARE_TIME_EXPIRY set remaining time to zero before tick 499 update");
+        } else {
+            g_fun_prepare_time_expiry = 0U;
+            write_log_line("ERROR FUN_PREPARE_TIME_EXPIRY requires a flag mode and nonzero configured minutes");
+        }
+    }
+
+    /* Research-only Keep carrier-loss probe. The caller may prepare the initial
+     * pickup (FUN_PREPARE_PICKUP) or drive it naturally. This hook supplies
+     * only fatal health after the original mode has carrier 0 and score >= 2,
+     * so the original destruction/object/coordinator path runs. */
+    if (g_fun_prepare_keep_carrier_destruction == 1U && g_fun_trace &&
+        g_in_race && coord && rd_u32(cptr, 0x4143cU) == 2U &&
+        rd_u32(cptr, 0x41440U) == 0U &&
+        rd_u32(cptr + OFF_COORD_CAR0, 0xaf4U) >= 2U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + OFF_CAR_HEALTH) = -1;
+        g_fun_prepare_keep_carrier_destruction = 0U;
+        write_log_line("INFO FUN_PREPARE_KEEP_CARRIER_DESTRUCTION prepared carrier health after score 2");
+    }
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
     char ok = real_fn(coord);
+
+    /* Research-only Keep probe. Let the original contact path award its
+     * pickup point and arm the 240 counter, then prepare only the score
+     * baseline before the following original updates exercise periodic
+     * scoring. This is not evidence that the prepared score was earned. */
+    if (g_fun_prepare_keep_score >= 2U && g_fun_prepare_keep_score < 100000U &&
+        g_fun_trace && g_in_race && coord && rd_u32(cptr, 0x4143cU) == 2U &&
+        rd_u32(cptr, 0x41440U) == 0U && rd_u32(cptr, 0x41458U) == 239U &&
+        rd_u32(cptr + OFF_COORD_CAR0, 0xaf4U) == 1U) {
+        *(uint32_t*)((uint8_t*)coord + OFF_COORD_CAR0 + 0xaf4U) =
+            g_fun_prepare_keep_score;
+        g_fun_prepare_keep_score = 0U;
+        write_log_line("INFO FUN_PREPARE_KEEP_SCORE original pickup state score=1 counter=239; replaced score baseline");
+    }
+
+    /* Bounded post-update mode/object/carrier rows for prepared lifecycle
+     * probes. Field meanings and raw objective float words are documented in
+     * QA-HARNESS.md; this trace does not modify game state. */
+    if (g_fun_lifecycle_trace && g_in_race && coord) {
+        static HANDLE lifecycle_file = INVALID_HANDLE_VALUE;
+        static uint32_t lifecycle_rows = 0U;
+        if (lifecycle_rows < MAX_FUN_TRACE_ROWS) {
+            if (lifecycle_file == INVALID_HANDLE_VALUE)
+                lifecycle_file = CreateFileA(QA_IO_DIR "\\fun_lifecycle.bin", GENERIC_WRITE,
+                                             FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                             FILE_ATTRIBUTE_NORMAL, 0);
+            if (lifecycle_file != INVALID_HANDLE_VALUE) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0;
+                const uint32_t row[] = {
+                    rd_u32(cptr, OFF_COORD_TICK), rd_u32(cptr, 0x4143cU),
+                    rd_u32(cptr, OFF_COORD_COUNTDOWN), rd_u32(cptr, OFF_COORD_COURSE_ID),
+                    rd_u32(cptr, OFF_COORD_PARTICIPANTS), rd_u32(cptr, 0x41438U),
+                    rd_u32(cptr, 0x414b8U), rd_u32(cptr, 0x414bcU),
+                    rd_u32(cptr, 0x41440U), rd_u32(cptr, 0x41444U),
+                    rd_u32(cptr, 0x41448U), rd_u32(cptr, 0x4144cU),
+                    rd_u32(cptr, 0x41458U), rd_u32(car, 0xaf4U),
+                    rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0x795U),
+                    cptr[0x3b708U], rd_u32(cptr, 0x41014U),
+                    rd_u32(cptr, 0x40fecU)
+                };
+                DWORD written = 0;
+                if (WriteFile(lifecycle_file, row, sizeof(row), &written, 0) &&
+                    written == sizeof(row)) ++lifecycle_rows;
+                else g_fun_lifecycle_trace = 0U;
+            }
+        }
+    }
+
+    if (g_fun_prepare_self_destruction == 2U && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) <= 800U) {
+        static HANDLE self_file = INVALID_HANDLE_VALUE;
+        if (self_file == INVALID_HANDLE_VALUE)
+            self_file = CreateFileA(QA_IO_DIR "\\fun_self_matrix.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (self_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, OFF_CAR_HEALTH),
+                rd_u32(car, 0xa0cU), rd_u32(car, 0xb38U), rd_u32(car, 0xac4U),
+                rd_u32(car, 0xac8U), car[0xad3U], car[0x795U], rd_u32(car, 0xaf4U)};
+            DWORD written = 0;
+            WriteFile(self_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    if (g_fun_prepare_self_destruction == 4U && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) <= 525U) {
+        static HANDLE cleanup_file = INVALID_HANDLE_VALUE;
+        if (cleanup_file == INVALID_HANDLE_VALUE)
+            cleanup_file = CreateFileA(QA_IO_DIR "\\fun_destruction_cleanup.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (cleanup_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, OFF_CAR_HEALTH),
+                car[0x795U], rd_u32(car, 0xa1cU), rd_u32(car, 0xa20U), car[0xb8cU]};
+            DWORD written = 0;
+            WriteFile(cleanup_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    if (g_fun_finish_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 499U &&
+        rd_u32(cptr, OFF_COORD_TICK) < MAX_FUN_TRACE_ROWS) {
+        static HANDLE finish_file = INVALID_HANDLE_VALUE;
+        if (finish_file == INVALID_HANDLE_VALUE)
+            finish_file = CreateFileA(QA_IO_DIR "\\fun_finish_trace.bin", GENERIC_WRITE,
+                                      FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (finish_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* source = cptr + OFF_COORD_CAR0;
+            const uint8_t* target = source + 0xbb8U;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(cptr, 0x41058U),
+                rd_u32(cptr, 0x41014U), rd_u32(cptr, 0x41438U), rd_u32(cptr, 0x414bcU),
+                rd_u32(source, 0xaf4U), target[0x795U]};
+            DWORD written = 0;
+            WriteFile(finish_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    /* Opt-in, read-only two-player state for natural combat exploration.
+     * Every row is one tick and participant, with double fields as raw words.
+     * Do not infer a hit merely from proximity or this pose trace. */
+    if (g_fun_duel_pose_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U &&
+        rd_u32(cptr, OFF_COORD_TICK) <= 4000U) {
+        static HANDLE pose_file = INVALID_HANDLE_VALUE;
+        if (pose_file == INVALID_HANDLE_VALUE)
+            pose_file = CreateFileA(QA_IO_DIR "\\fun_duel_pose.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (pose_file != INVALID_HANDLE_VALUE) {
+            for (uint32_t i = 0U; i < 2U; ++i) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0 + i * 0xbb8U;
+                const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
+                    rd_u32(car, OFF_CAR_POS_X), rd_u32(car, OFF_CAR_POS_X + 4U),
+                    rd_u32(car, OFF_CAR_POS_Y), rd_u32(car, OFF_CAR_POS_Y + 4U),
+                    rd_u32(car, OFF_CAR_POS_Z), rd_u32(car, OFF_CAR_POS_Z + 4U),
+                    rd_u32(car, OFF_CAR_FWD_X), rd_u32(car, OFF_CAR_FWD_X + 4U),
+                    rd_u32(car, OFF_CAR_FWD_Y), rd_u32(car, OFF_CAR_FWD_Y + 4U),
+                    rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0xaf4U),
+                    rd_u32(car, 0xa0cU), car[0x795U]};
+                DWORD written = 0;
+                WriteFile(pose_file, row, sizeof(row), &written, 0);
+            }
+        }
+    }
+
+    if (g_fun_duel_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 520U && rd_u32(cptr, OFF_COORD_TICK) <= 800U) {
+        static HANDLE duel_file = INVALID_HANDLE_VALUE;
+        if (duel_file == INVALID_HANDLE_VALUE)
+            duel_file = CreateFileA(QA_IO_DIR "\\fun_duel.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (duel_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* source = cptr + OFF_COORD_CAR0;
+            const uint8_t* target = source + 0xbb8U;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK),
+                rd_u32(source, 0xaf4U), rd_u32(source, OFF_CAR_HEALTH),
+                rd_u32(target, 0xaf4U), rd_u32(target, OFF_CAR_HEALTH),
+                rd_u32(target, 0xa0cU), target[0x795U], rd_u32(cptr, OFF_COORD_PARTICIPANTS)};
+            DWORD written = 0;
+            WriteFile(duel_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    /* Read-only post-step state for the prepared Deathmatch penalty probe. */
+    if (g_fun_penalty_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 519U && rd_u32(cptr, OFF_COORD_TICK) <= 525U) {
+        static HANDLE penalty_file = INVALID_HANDLE_VALUE;
+        if (penalty_file == INVALID_HANDLE_VALUE)
+            penalty_file = CreateFileA(QA_IO_DIR "\\fun_penalty.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (penalty_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, OFF_CAR_HEALTH),
+                rd_u32(car, 0xaf4U), rd_u32(car, 0xa0cU), car[0x9ecU], car[0x795U]};
+            DWORD written = 0;
+            WriteFile(penalty_file, row, sizeof(row), &written, 0);
+        }
+    }
+    /* Read-only post-step EMP state. Record raw IEEE words so later analysis
+     * preserves sampled selection fields and the control/counter sequence. */
+    if (g_fun_emp_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 510U &&
+        rd_u32(cptr, OFF_COORD_TICK) <= 1000U) {
+        static HANDLE emp_file = INVALID_HANDLE_VALUE;
+        if (emp_file == INVALID_HANDLE_VALUE)
+            emp_file = CreateFileA(QA_IO_DIR "\\fun_emp.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+        if (emp_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK),
+                rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0xa0cU),
+                rd_u32(car, 0xa1cU), rd_u32(car, 0xa20U), rd_u32(car, 0xa24U),
+                rd_u32(car, 0xa28U), rd_u32(car, 0xa2cU), rd_u32(car, 0xa30U),
+                rd_u32(car, 0xa34U), rd_u32(car, 0x894U), rd_u32(car, 0x898U),
+                rd_u32(car, 0x740U), rd_u32(car, 0x744U),
+                rd_u32(car, 0x750U), rd_u32(car, 0x754U), car[0xb8cU]};
+            DWORD written = 0;
+            WriteFile(emp_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    if (g_fun_shield_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 520U && rd_u32(cptr, OFF_COORD_TICK) <= 525U) {
+        static HANDLE shield_file = INVALID_HANDLE_VALUE;
+        if (shield_file == INVALID_HANDLE_VALUE)
+            shield_file = CreateFileA(QA_IO_DIR "\\fun_shield.bin", GENERIC_WRITE,
+                                      FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (shield_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), car[0xb8cU],
+                                    rd_u32(car, OFF_CAR_HEALTH)};
+            DWORD written = 0;
+            WriteFile(shield_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    /* Bounded raw action/boost state for prepared extra-equipment research. */
+    if (g_fun_extra_trace && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= 850U) {
+        static HANDLE f = INVALID_HANDLE_VALUE;
+        if (f == INVALID_HANDLE_VALUE)
+            f = CreateFileA(QA_IO_DIR "\\fun_extra.bin", GENERIC_WRITE,
+                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (f != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, 0x970U),
+                rd_u32(car, 0x974U), rd_u32(car, 0x978U), rd_u32(car, 0x874U),
+                rd_u32(car, 0x870U), rd_u32(car, 0x89cU), rd_u32(car, 0x8a0U),
+                rd_u32(car, 0xa1cU), rd_u32(car, OFF_CAR_HEALTH),
+                rd_u32(car, 0x6f8U), rd_u32(car, 0x6fcU), rd_u32(car, 0x700U),
+                rd_u32(car, 0x704U), rd_u32(car, 0x738U), rd_u32(car, 0x73cU),
+                rd_u32(car, 0x740U), rd_u32(car, 0x744U), rd_u32(car, 0x750U),
+                rd_u32(car, 0x754U), rd_u32(car, 0x758U), rd_u32(car, 0x75cU),
+                rd_u32(car, 0x708U), rd_u32(car, 0x70cU), rd_u32(car, 0x748U),
+                rd_u32(car, 0x74cU), rd_u32(car, 0x780U), rd_u32(car, 0x784U),
+                car[0x7a5U]};
+            DWORD written = 0;
+            WriteFile(f, row, sizeof(row), &written, 0);
+        }
+    }
+
+    /* One bounded car-state snapshot pairs launch transform with the
+     * projectile records; no host input or profile data is captured. */
+    if (g_fun_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 504U) {
+        static int launch_car_written = 0;
+        if (!launch_car_written) {
+            HANDLE f = CreateFileA(QA_IO_DIR "\\fun_launch_car.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                WriteFile(f, cptr + OFF_COORD_CAR0 + 0x560U, 0x520U, &written, 0);
+                CloseHandle(f);
+                launch_car_written = 1;
+            }
+        }
+    }
+
+    /* Compact projectile samples around the controlled fire interval. */
+    if (g_fun_trace && g_in_race && coord) {
+        const uint32_t tick = rd_u32(cptr, OFF_COORD_TICK);
+        if (tick >= 500U && tick <= 710U) {
+            static HANDLE f = INVALID_HANDLE_VALUE;
+            if (f == INVALID_HANDLE_VALUE)
+                f = CreateFileA(QA_IO_DIR "\\fun_projectile_trace.bin", GENERIC_WRITE,
+                                FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                const uint8_t* mgr = cptr + 0x2dd4cU;
+                uint32_t head[2] = {tick, rd_u32(mgr, 0x60b8U)};
+                DWORD n = 0;
+                WriteFile(f, head, sizeof(head), &n, 0);
+                WriteFile(f, mgr + 0x2f8U, 96U, &n, 0);
+            }
+        }
+    }
+
+    /* Prepared cluster edge run: bounded full eight-shot samples. */
+    if (g_fun_cluster_edge_trace && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 612U && rd_u32(cptr, OFF_COORD_TICK) <= 720U) {
+        static HANDLE f = INVALID_HANDLE_VALUE;
+        if (f == INVALID_HANDLE_VALUE)
+            f = CreateFileA(QA_IO_DIR "\\fun_cluster_trace.bin", GENERIC_WRITE,
+                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (f != INVALID_HANDLE_VALUE) {
+            const uint8_t* mgr = cptr + 0x2dd4cU;
+            const uint32_t head[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(mgr, 0x60b8U)};
+            DWORD written = 0;
+            WriteFile(f, head, sizeof(head), &written, 0);
+            WriteFile(f, mgr + 0x2f8U, 8U * 48U, &written, 0);
+        }
+    }
+
+    /* Bounded projectile-manager snapshots at research ticks. */
+    if (g_fun_trace && g_in_race && coord) {
+        uint32_t tick = rd_u32(cptr, OFF_COORD_TICK);
+        if (tick == 504U || tick == 510U || tick == 600U || tick == 612U ||
+            tick == 613U || tick == 700U || tick == 1000U) {
+            char path[128];
+            char* end = append_str(path, QA_IO_DIR "\\fun_projectile_");
+            end = append_u32(end, tick);
+            end = append_str(end, ".bin");
+            *end = 0;
+            HANDLE f = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                   CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                WriteFile(f, cptr + 0x2dd4cU, 0x60bcU, &written, 0);
+                CloseHandle(f);
+            }
+        }
+    }
+
+    /* Prepared rear-fire research: full object pool and rear count per update. */
+    if (g_fun_rear_trace && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= 640U) {
+        static HANDLE rear_file = INVALID_HANDLE_VALUE;
+        if (rear_file == INVALID_HANDLE_VALUE)
+            rear_file = CreateFileA(QA_IO_DIR "\\fun_rear_objects.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (rear_file != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t head[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, 0x958U),
+                                     rd_u32(car, 0x964U), car[0xa38U]};
+            DWORD written = 0;
+            WriteFile(rear_file, head, sizeof(head), &written, 0);
+            WriteFile(rear_file, cptr + 0x3b70cU + 0x348U, 600U * 32U, &written, 0);
+        }
+        {
+            static HANDLE contact_file = INVALID_HANDLE_VALUE;
+            if (contact_file == INVALID_HANDLE_VALUE)
+                contact_file = CreateFileA(QA_IO_DIR "\\fun_rear_contact.bin", GENERIC_WRITE,
+                                           FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (contact_file != INVALID_HANDLE_VALUE) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0;
+                const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), car[0x7a6U],
+                                        car[0x7a7U], rd_u32(car, 0x878U)};
+                DWORD written = 0;
+                WriteFile(contact_file, row, sizeof(row), &written, 0);
+            }
+        }
+    }
+
+    /* Raw active-object pool snapshot, once at race entry. */
+    if (g_fun_trace && g_in_race && coord) {
+        static int object_pool_written = 0;
+        if (!object_pool_written) {
+            HANDLE f = CreateFileA(QA_IO_DIR "\\fun_object_pool.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                if (WriteFile(f, cptr + 0x3b70cU + 0x348U, 600U * 32U, &written, 0) &&
+                    written == 600U * 32U) object_pool_written = 1;
+                CloseHandle(f);
+            }
+        }
+    }
+
+    /* Snapshot initialized weapon definitions once in instrumented runs. */
+    if (g_fun_trace && g_in_race && coord) {
+        static int weapon_table_written = 0;
+        if (!weapon_table_written) {
+            HANDLE f = CreateFileA(QA_IO_DIR "\\fun_weapon_defs.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                if (WriteFile(f, cptr + 0x2dd4cU, 10U * 56U, &written, 0) &&
+                    written == 10U * 56U) weapon_table_written = 1;
+                CloseHandle(f);
+            }
+        }
+    }
+
+    /* Optional bounded post-step snapshots for the pinned executable.
+     * Objective coordinates are raw words pending representation validation. */
+    if (g_fun_trace && g_in_race && coord) {
+        static HANDLE fun_file = INVALID_HANDLE_VALUE;
+        static uint32_t fun_rows = 0U;
+        if (fun_rows < MAX_FUN_TRACE_ROWS) {
+            if (fun_file == INVALID_HANDLE_VALUE)
+                fun_file = CreateFileA(QA_IO_DIR "\\fun_state.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                       FILE_ATTRIBUTE_NORMAL, 0);
+            if (fun_file != INVALID_HANDLE_VALUE) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0;
+                const uint32_t row[] = {
+                    rd_u32(cptr, OFF_COORD_TICK), rd_u32(cptr, OFF_COORD_RACE_TYPE),
+                    rd_u32(cptr, OFF_COORD_COUNTDOWN), rd_u32(cptr, OFF_COORD_COURSE_ID),
+                    rd_u32(cptr, OFF_COORD_PARTICIPANTS), rd_u32(cptr, 0x4143cU),
+                    rd_u32(cptr, 0x41438U), rd_u32(cptr, 0x414b8U),
+                    rd_u32(cptr, 0x414bcU), rd_u32(cptr, 0x41440U),
+                    rd_u32(cptr, 0x41444U), rd_u32(cptr, 0x41448U),
+                    rd_u32(cptr, 0x4144cU), rd_u32(cptr, 0x41458U),
+                    rd_u32(cptr, 0x41058U), rd_u32(car, 0xaf4U),
+                    rd_u32(car, 0xa0cU), rd_u32(car, OFF_CAR_HEALTH),
+                    rd_u32(cptr, 0x40fecU), rd_u32(cptr, 0x41450U),
+                    rd_u32(cptr, 0x8434U),
+                    rd_u32((const uint8_t*)(uintptr_t)0x46f1ecU, 0U),
+                    rd_u32((const uint8_t*)(uintptr_t)0x46f1f0U, 0U)
+                };
+                DWORD written = 0;
+                if (WriteFile(fun_file, row, sizeof(row), &written, 0) &&
+                    written == sizeof(row)) ++fun_rows;
+                else g_fun_trace = 0U;
+            }
+        }
+    }
+
+    if (g_fun_trace && g_in_race && coord) {
+        static HANDLE refill_file = INVALID_HANDLE_VALUE;
+        static uint32_t refill_rows = 0U;
+        if (refill_rows < MAX_FUN_TRACE_ROWS) {
+            if (refill_file == INVALID_HANDLE_VALUE)
+                refill_file = CreateFileA(QA_IO_DIR "\\fun_refill.bin", GENERIC_WRITE,
+                                          FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                          FILE_ATTRIBUTE_NORMAL, 0);
+            if (refill_file != INVALID_HANDLE_VALUE) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0;
+                const uint32_t row[] = {
+                    rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, 0x914U),
+                    rd_u32(car, 0x918U), rd_u32(car, 0x91cU),
+                    rd_u32(car, 0x92cU), rd_u32(car, 0x930U),
+                    rd_u32(car, 0x934U), rd_u32(car, 0x944U),
+                    rd_u32(car, 0x948U), rd_u32(car, 0x94cU),
+                    rd_u32(car, 0x958U), rd_u32(car, 0x95cU),
+                    rd_u32(car, 0x960U), rd_u32(car, 0x964U),
+                    rd_u32(cptr, 0x40fe8U)
+                };
+                DWORD written = 0;
+                if (WriteFile(refill_file, row, sizeof(row), &written, 0) &&
+                    written == sizeof(row)) ++refill_rows;
+            }
+        }
+    }
 
     /* SMOKE_DUMP: (coordinator tick, smoke-pool cursor gate +0x62d4) per step;
      * the pool is the ECX of the FUN_00413220 call at 0x420618. */
@@ -2506,6 +3581,8 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
     if (mask & QA_KEY_RIGHT) keys[DIK_RIGHT] = 0x80U;
     if (mask & QA_KEY_SPACE) keys[DIK_SPACE] = 0x80U;
     if (mask & QA_KEY_R)     keys[DIK_R]     = 0x80U;
+    if (mask & QA_KEY_FRONT1) keys[DIK_LCONTROL] = 0x80U;
+    if (mask & QA_KEY_REAR) keys[DIK_LMENU] = 0x80U;
     return DI_OK;
 }
 

@@ -1,4 +1,5 @@
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/original_object_contact.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -24,6 +25,7 @@ constexpr float kSteerDegToRadNegative = -0.017508848F;
 constexpr double kSlideYawMultiplier = 1.3;
 constexpr float kAirbornePitchRateNumerator = 0.47123888F;
 constexpr std::size_t kMaxCollectedFaces = 400U;
+constexpr std::size_t kMaxObjectiveFaceGridCellReferences = 400U;
 constexpr std::uint32_t kOriginalSkidReplacementRange = 4000U;
 constexpr std::uint32_t kOriginalRandomMaximum = 0x7fffU;
 
@@ -532,6 +534,68 @@ void CourseCollisionWorld::collect_faces(
             }
         }
     }
+}
+
+void CourseCollisionWorld::collect_face_grid_cell(
+    float x, float y, std::vector<std::uint32_t>& out_face_indices) const {
+    out_face_indices.clear();
+    if (faces_.empty() || face_grid_dim_ == 0U ||
+        !std::isfinite(face_grid_cell_size_) || face_grid_cell_size_ <= 0.0F ||
+        !std::isfinite(world_half_extent_) || !std::isfinite(x) || !std::isfinite(y)) {
+        return;
+    }
+    const auto to_cell = [&](float coordinate) -> std::uint32_t {
+        const float scaled = (coordinate + world_half_extent_) / face_grid_cell_size_;
+        if (scaled <= 0.0F) return 0U;
+        const auto last = face_grid_dim_ - 1U;
+        if (!std::isfinite(scaled) || scaled >= static_cast<float>(last)) return last;
+        return static_cast<std::uint32_t>(std::floor(scaled));
+    };
+    const auto cell_x = to_cell(x);
+    const auto cell_y = to_cell(y);
+    const auto cell = static_cast<std::size_t>(cell_y) * face_grid_dim_ + cell_x;
+    if (cell >= face_grid_.size()) return;
+
+    const auto& references = face_grid_[cell];
+    // FUN_0044c640 returns zero for a cell with more than 400 references.
+    if (references.size() > kMaxObjectiveFaceGridCellReferences) return;
+    out_face_indices = references;
+}
+
+OriginalProjectileGround original_projectile_ground(
+    const CourseCollisionWorld& world,
+    const formats::AsphaltDuellCoursePoint& previous,
+    const formats::AsphaltDuellCoursePoint& current) {
+    std::vector<std::uint32_t> candidates;
+    world.collect_faces(std::min(previous.x, current.x), std::min(previous.y, current.y),
+                        std::max(previous.x, current.x), std::max(previous.y, current.y),
+                        candidates);
+    std::optional<std::uint32_t> chosen;
+    float height = 0.0F;
+    for (const auto index : candidates) {
+        if (index >= world.faces().size()) continue;
+        const auto& face = world.faces()[index];
+        const auto& verts = world.vertices();
+        if (std::any_of(face.vertices.begin(), face.vertices.end(), [&](auto i) {
+                return i < 0 || static_cast<std::size_t>(i) >= verts.size();
+            })) continue;
+        const auto& a = verts[face.vertices[0]];
+        const auto& b = verts[face.vertices[1]];
+        const auto& c = verts[face.vertices[2]];
+        if (!point_in_triangle_2d(current.x, current.y, a, b, c)) continue;
+        const float next = evaluate_triangle_height_00409ee0(current.x, current.y, a, b, c);
+        // 0x412264..0x41229b keeps the first face, then replaces it for
+        // each subsequent containing face strictly below the projectile.
+        if (!chosen || next < current.z) {
+            chosen = index;
+            height = next;
+        }
+    }
+    if (chosen) {
+        return {height, world.faces()[*chosen].layer, current.z < height};
+    }
+    height = static_cast<float>(world.sample_heightfield(current.x, current.y));
+    return {height, std::nullopt, current.z < height};
 }
 
 double CourseCollisionWorld::sample_heightfield(double x,
@@ -1075,6 +1139,237 @@ std::optional<OriginalVehicleState> make_original_race_start_state(
     return make_original_vehicle_start_state(*slot, model);
 }
 
+// FUN_00409650 is called for inactive participants too; use the anchors
+// retained by the last active transform when building its candidate list.
+static void original_barrier_pass(
+    OriginalVehicleState& state, const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world, const std::vector<std::uint32_t>& barrier_candidates,
+    std::uint8_t* fun_protection) noexcept {
+    const auto& faces = world.faces();
+    const auto& verts = world.vertices();
+    const auto self_damage = [&](std::int32_t amount) {
+        if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
+            *fun_protection = 0U;
+            state.fun_shield_block_position = std::array<float, 2U>{
+                static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
+            return;
+        }
+        state.current_health = std::bit_cast<std::int32_t>(
+            std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
+        state.fun_self_source_this_tick = true;
+        state.fun_self_damage_penalty = state.current_health < 0;
+    };
+    // 4. FUN_00409650 Barrier / Road Edge Collision (neighbor < 0 on same layer).
+    // Pinned AsphaltDuell.exe VA 0x409650..0x409ee0:
+    // Transforms candidate boundary edges into the vehicle's oriented coordinate
+    // frame, scaled by params.aspect_scale (1.5F) along forward_x/forward_y.
+    // Accumulates contact normals across all colliding edges before applying a
+    // composite position correction and reflected restitution velocity response.
+    state.wall_drag_active = 0U;
+    const double r_sq = static_cast<double>(params.bounding_radius) *
+                        static_cast<double>(params.bounding_radius);
+    const double aspect = static_cast<double>(params.aspect_scale);
+    // 0x409697..0x4096c3 stores XY and forward components as float32
+    // before the barrier test. Apply that narrowing to the inactive path;
+    // the active path retains its separately verified implementation.
+    const double fx = state.car_active ? state.forward_x : static_cast<float>(state.forward_x);
+    const double fy = state.car_active ? state.forward_y : static_cast<float>(state.forward_y);
+
+    double accum_x = 0.0;
+    double accum_y = 0.0;
+    double min_dist_sq = r_sq * 10.0;
+    bool collided = false;
+
+    for (const std::uint32_t fi : barrier_candidates) {
+        const auto& f = faces[fi];
+        if (static_cast<std::int32_t>(f.layer) != state.surface_material) {
+            continue;
+        }
+        for (std::size_t e = 0; e < 3U; ++e) {
+            if (f.neighbors[e] >= 0) {
+                continue;
+            }
+            const auto& a = verts[static_cast<std::size_t>(f.vertices[e])];
+            const auto& b =
+                verts[static_cast<std::size_t>(f.vertices[(e + 1U) % 3U])];
+
+            // Transform relative vertices into car's oriented & aspect-scaled frame
+            const double car_x = state.car_active ? state.pos_x : static_cast<float>(state.pos_x);
+            const double car_y = state.car_active ? state.pos_y : static_cast<float>(state.pos_y);
+            const double rel_ax = static_cast<double>(a.x) - car_x;
+            const double rel_ay = static_cast<double>(a.y) - car_y;
+            const double rel_bx = static_cast<double>(b.x) - car_x;
+            const double rel_by = static_cast<double>(b.y) - car_y;
+
+            const double long_a = (rel_ax * fx + rel_ay * fy) * aspect;
+            const double lat_a  =  rel_ax * fy - rel_ay * fx;
+            const double scaled_ax = long_a * fx + lat_a * fy;
+            const double scaled_ay = long_a * fy - lat_a * fx;
+
+            const double long_b = (rel_bx * fx + rel_by * fy) * aspect;
+            const double lat_b  =  rel_bx * fy - rel_by * fx;
+            const double scaled_bx = long_b * fx + lat_b * fy;
+            const double scaled_by = long_b * fy - lat_b * fx;
+
+            const double edx = scaled_bx - scaled_ax;
+            const double edy = scaled_by - scaled_ay;
+            const double edge_len = std::sqrt(edx * edx + edy * edy);
+            if (edge_len <= 1e-12) {
+                continue;
+            }
+            const double dir_x = edx / edge_len;
+            const double dir_y = edy / edge_len;
+
+            const double proj = -scaled_ax * dir_x - scaled_ay * dir_y;
+            double dist_sq = 0.0;
+            if (proj < 0.0) {
+                dist_sq = scaled_ax * scaled_ax + scaled_ay * scaled_ay;
+            } else if (proj > edge_len) {
+                const double cx = scaled_ax + edge_len * dir_x;
+                const double cy = scaled_ay + edge_len * dir_y;
+                dist_sq = cx * cx + cy * cy;
+            } else {
+                const double cross = std::abs(dir_y * scaled_ax - dir_x * scaled_ay);
+                dist_sq = cross * cross;
+            }
+
+            if (dist_sq < r_sq) {
+                const bool height_ok = ((f.flags & 2U) != 0U) ||
+                    (std::abs(state.pos_z - state.ground_z) < 0.05);
+                if (height_ok) {
+                    accum_x -= dir_x;
+                    accum_y += dir_y;
+                    if (dist_sq < min_dist_sq) {
+                        min_dist_sq = dist_sq;
+                    }
+                    collided = true;
+                }
+            }
+        }
+    }
+
+    if (collided) {
+        // Transform accumulated composite normal back through vehicle aspect scale
+        const double v_long = (accum_x * fy + accum_y * fx) * aspect;
+        const double v_lat  =  accum_y * fy - accum_x * fx;
+        const double unscaled_x = v_long * fx + v_lat * fy;
+        const double unscaled_y = v_long * fy - v_lat * fx;
+        const double norm_len = std::sqrt(unscaled_x * unscaled_x + unscaled_y * unscaled_y);
+        if (norm_len > 1e-12) {
+            const double nx = unscaled_x / norm_len;
+            const double ny = unscaled_y / norm_len;
+
+            // FUN_00409650 0x409a8a..0x409b91. Position is generated
+            // before penetration correction; the shared original RNG is not
+            // synchronized yet, so the cooldown uses a private stream.
+            if (state.speed > 1.0 && state.collision_spark_cooldown < 0 &&
+                aspect > 0.0) {
+                const double along = (fy * ny + fx * nx) *
+                    static_cast<double>(params.bounding_radius) / aspect;
+                const double across = (-fx * ny + fy * nx) *
+                    static_cast<double>(params.bounding_radius);
+                state.collision_spark_position = {
+                    static_cast<float>(state.pos_x - along * fx - across * fy),
+                    static_cast<float>(state.pos_y - along * fy + across * fx),
+                    static_cast<float>(state.pos_z + 0.05),
+                };
+                state.collision_spark_this_tick = true;
+                state.collision_spark_rng =
+                    state.collision_spark_rng * 214013U + 2531011U;
+                const auto draw = (state.collision_spark_rng >> 16U) & 0x7fffU;
+                state.collision_spark_cooldown = 20 +
+                    static_cast<std::int32_t>((draw * 20U) / 32768U);
+            }
+
+            const double min_dist = std::sqrt(min_dist_sq);
+            const double depth = static_cast<double>(params.bounding_radius) - min_dist;
+            state.pos_x += depth * nx;
+            state.pos_y += depth * ny;
+
+            const double speed = std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y);
+            double v_dot_n = 0.0;
+            if (speed > 1e-12) {
+                v_dot_n = (state.vel_x * nx + state.vel_y * ny) / speed;
+                v_dot_n = std::clamp(v_dot_n, -1.0, 0.0);
+            }
+
+            // Collision damage, FUN_00409650 0x409c21..0x409d24 (static x86;
+            // see MCR-10-RACE-LIFECYCLE.md). u = clamp(1 + fwd.n, 0, 0.5) + 0.5
+            // (x87: -d - 0.5 reversed-subtracted from 0.5 = 1 + d),
+            // raw = -u * (v.n/|v|) * |v|, s = clamp(raw / (+0xaa8 / 2) * 1.4
+            // - 0.45, 0, 1), damage = ftol(s * 10 + 0.5) via FUN_0040ef00.
+            // +0xaa8 is the divisor of `speed / +0xaa8` in FUN_00408590
+            // (0x408aa1), mapped here to nominal_speed (UNVERIFIED mapping).
+            if (params.nominal_speed > 0.0F) {
+                const double head_on =
+                    1.0 + (state.forward_x * nx + state.forward_y * ny);
+                const double u = std::clamp(head_on, 0.0, 0.5) + 0.5;
+                const double raw = -(u * v_dot_n) * speed;
+                const double scale = std::clamp(
+                    raw / (static_cast<double>(params.nominal_speed) * 0.5) *
+                            1.4 - 0.45, 0.0, 1.0);
+                // 0x409d29..0x409da7: queue 0x170 only when the previous
+                // cooldown is nonpositive and damage strength is positive.
+                state.barrier_sound_this_tick =
+                    state.barrier_sound_cooldown <= 0 && scale > 0.0;
+                // 0x409db2..0x409dd5 sets the voice's volume byte from the
+                // strength: ftol((s * 0.9f + 0.1f) * 255.0f).
+                if (state.barrier_sound_this_tick)
+                    state.barrier_sound_level = static_cast<std::uint8_t>(
+                        (static_cast<double>(static_cast<float>(scale)) *
+                             static_cast<double>(0.9F) +
+                         static_cast<double>(0.1F)) * 255.0);
+                state.barrier_sound_cooldown = 20; // 120 / 6
+                self_damage(static_cast<std::int32_t>(scale * 10.0 + 0.5));
+                // FUN_00409650 passes the car's own +0xaa4 as damage source.
+            }
+
+            const double coeff = 0.99 + 0.5 * v_dot_n;
+            const double vn = state.vel_x * nx + state.vel_y * ny;
+            const double vt = state.vel_y * nx - state.vel_x * ny;
+
+            const double f6 = -vn * coeff;
+            const double f7 =  vt * coeff;
+            state.vel_x = f6 * nx - f7 * ny;
+            state.vel_y = f6 * ny + f7 * nx;
+
+            state.grip_state = 0U;
+            state.wall_drag_active = 1U;
+            state.barrier_collided_this_tick = true;
+        }
+    }
+
+}
+
+bool step_inactive_original_barriers(
+    OriginalVehicleState& state, const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world, std::uint8_t* fun_protection) noexcept {
+    if (state.car_active || !std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
+        !std::isfinite(state.pos_z) || !std::isfinite(state.vel_x) ||
+        !std::isfinite(state.vel_y)) return false;
+    state.fun_self_source_this_tick = false;
+    state.fun_shield_block_position.reset();
+    state.barrier_collided_this_tick = false;
+    state.barrier_sound_this_tick = false;
+    state.collision_spark_this_tick = false;
+    std::vector<std::uint32_t> candidates;
+    if (!world.empty_geometry()) {
+        float min_x = static_cast<float>(state.wheel_positions[0][0]);
+        float max_x = min_x;
+        float min_y = static_cast<float>(state.wheel_positions[0][1]);
+        float max_y = min_y;
+        for (const auto& anchor : state.wheel_positions) {
+            min_x = std::min(min_x, static_cast<float>(anchor[0]));
+            max_x = std::max(max_x, static_cast<float>(anchor[0]));
+            min_y = std::min(min_y, static_cast<float>(anchor[1]));
+            max_y = std::max(max_y, static_cast<float>(anchor[1]));
+        }
+        world.collect_faces(min_x, min_y, max_x, max_y, candidates);
+    }
+    original_barrier_pass(state, params, world, candidates, fun_protection);
+    return true;
+}
+
 bool step_original_vehicle(
     OriginalVehicleState& state,
     OriginalVehicleInput requested_input,
@@ -1082,7 +1377,8 @@ bool step_original_vehicle(
     const CourseCollisionWorld& world,
     SkidMarkPool* skid_marks,
     OriginalSmokePool* smoke_pool,
-    bool latch_input_every_6_ticks) noexcept {
+    bool latch_input_every_6_ticks,
+    std::uint8_t* fun_protection) noexcept {
     if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
         !std::isfinite(state.pos_z) || !std::isfinite(state.vel_x) ||
         !std::isfinite(state.vel_y) || !std::isfinite(state.vel_z) ||
@@ -1090,6 +1386,24 @@ bool step_original_vehicle(
         !std::isfinite(state.roll)) {
         return false;
     }
+
+    state.fun_self_source_this_tick = false;
+    state.fun_shield_block_position.reset();
+
+    // FUN_0040ef00 consumes one protection charge for damage in (15, 1000).
+    // A blocked hit leaves health and the self-damage latch untouched.
+    const auto self_damage = [&](std::int32_t amount) {
+        if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
+            *fun_protection = 0U;
+            state.fun_shield_block_position = std::array<float, 2U>{
+                static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
+            return;
+        }
+        state.current_health = std::bit_cast<std::int32_t>(
+            std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
+        state.fun_self_source_this_tick = true;
+        state.fun_self_damage_penalty = state.current_health < 0;
+    };
 
     // 0. Control sampling (every 6 ticks in FUN_00447f50 -> FUN_0040d2b0).
     if (!latch_input_every_6_ticks || (state.tick % 6ULL) == 0ULL) {
@@ -1148,6 +1462,9 @@ bool step_original_vehicle(
     // 1. FUN_00408590 dynamics integration.
     state.surface_index = (state.face_flags & 1U) ? 1 : 0;
     const auto surface = world.surface_params(state.surface_index);
+    // FUN_00408590 0x4085c2..0x40861b mutates the stored controls before
+    // surface scaling. EMP activation from projectiles remains unimplemented.
+    state.emp.apply_controls(state.ctrl_throttle, state.ctrl_steer);
     // 0x40861b: `+0x898 *= factor` is stored back every tick, so off-road the
     // latched throttle decays (0.8^k) until the next 6-tick input latch
     // (observed in the course 8 off-road capture: deceleration grows within
@@ -1157,6 +1474,18 @@ bool step_original_vehicle(
         static_cast<double>(surface.throttle_factor));
     double ctrl_throttle_eff = static_cast<double>(state.ctrl_throttle);
     double ctrl_steer_eff = static_cast<double>(state.ctrl_steer);
+
+    // FUN_00408590 0x408629..0x408688: the active driver power-up
+    // decrements first, then applies acceleration along the current heading.
+    if (state.booster_timer > 0) {
+        --state.booster_timer;
+        state.vel_x += static_cast<double>(state.booster_accel) * state.forward_x /
+                       static_cast<double>(kOriginalIntegrationDivisor);
+        state.vel_y += static_cast<double>(state.booster_accel) * state.forward_y /
+                       static_cast<double>(kOriginalIntegrationDivisor);
+    } else {
+        state.booster_accel = 0.0F;
+    }
 
     // 0x40868e..0x4086ed: the booster push. While `+0xa54 > 0` the planar velocity
     // gains `push_vec * (counter / 120)` and the counter decrements (the counter
@@ -1250,9 +1579,9 @@ bool step_original_vehicle(
                 (kOriginalIntegrationDivisor * (static_cast<std::int32_t>(u) + 0x40)) /
                 800;
             // FUN_0040ef00(2, +0xaa4): +0x908 (health) -= 2; +0xb0c = 40,
-            // +0xb90 = 2, +0xa0c = arg and the +0x9ec destruction latch are
-            // native-irrelevant bookkeeping/HUD fields.
-            state.current_health -= 2;
+            // +0xb90 = 2, +0xa0c = own participant and +0x9ec is set only
+            // when the resulting health is negative.
+            self_damage(2);
             const float speed_f = static_cast<float>(state.speed);
             const float lava_arg =
                 (static_cast<float>(static_cast<std::int32_t>(u) + 0x100) * 0.88F /
@@ -1654,6 +1983,8 @@ bool step_original_vehicle(
             // +0xa0c and +0x9ec bookkeeping at 0x40a62b..0x40a631) for
             // FUN_0040d380 / FUN_0040d380-driven freeze in the coordinator.
             state.current_health = -1;
+            state.fun_self_damage_penalty = false;
+            state.fun_self_source_this_tick = true;
         }
         // 0x40a5c3..0x40a637 (heightfield fallback) NEVER runs the
         // landing/downhill block: 0x40a385..0x40a5c1 (the landing transform,
@@ -1735,180 +2066,7 @@ bool step_original_vehicle(
         state.pitch += static_cast<double>(state.airborne_pitch_rate);
     }
 
-    // 4. FUN_00409650 Barrier / Road Edge Collision (neighbor < 0 on same layer).
-    // Pinned AsphaltDuell.exe VA 0x409650..0x409ee0:
-    // Transforms candidate boundary edges into the vehicle's oriented coordinate
-    // frame, scaled by params.aspect_scale (1.5F) along forward_x/forward_y.
-    // Accumulates contact normals across all colliding edges before applying a
-    // composite position correction and reflected restitution velocity response.
-    state.wall_drag_active = 0U;
-    const double r_sq = static_cast<double>(params.bounding_radius) *
-                        static_cast<double>(params.bounding_radius);
-    const double aspect = static_cast<double>(params.aspect_scale);
-    const double fx = state.forward_x;
-    const double fy = state.forward_y;
-
-    double accum_x = 0.0;
-    double accum_y = 0.0;
-    double min_dist_sq = r_sq * 10.0;
-    bool collided = false;
-
-    for (const std::uint32_t fi : barrier_candidates) {
-        const auto& f = faces[fi];
-        if (static_cast<std::int32_t>(f.layer) != state.surface_material) {
-            continue;
-        }
-        for (std::size_t e = 0; e < 3U; ++e) {
-            if (f.neighbors[e] >= 0) {
-                continue;
-            }
-            const auto& a = verts[static_cast<std::size_t>(f.vertices[e])];
-            const auto& b =
-                verts[static_cast<std::size_t>(f.vertices[(e + 1U) % 3U])];
-
-            // Transform relative vertices into car's oriented & aspect-scaled frame
-            const double rel_ax = static_cast<double>(a.x) - state.pos_x;
-            const double rel_ay = static_cast<double>(a.y) - state.pos_y;
-            const double rel_bx = static_cast<double>(b.x) - state.pos_x;
-            const double rel_by = static_cast<double>(b.y) - state.pos_y;
-
-            const double long_a = (rel_ax * fx + rel_ay * fy) * aspect;
-            const double lat_a  =  rel_ax * fy - rel_ay * fx;
-            const double scaled_ax = long_a * fx + lat_a * fy;
-            const double scaled_ay = long_a * fy - lat_a * fx;
-
-            const double long_b = (rel_bx * fx + rel_by * fy) * aspect;
-            const double lat_b  =  rel_bx * fy - rel_by * fx;
-            const double scaled_bx = long_b * fx + lat_b * fy;
-            const double scaled_by = long_b * fy - lat_b * fx;
-
-            const double edx = scaled_bx - scaled_ax;
-            const double edy = scaled_by - scaled_ay;
-            const double edge_len = std::sqrt(edx * edx + edy * edy);
-            if (edge_len <= 1e-12) {
-                continue;
-            }
-            const double dir_x = edx / edge_len;
-            const double dir_y = edy / edge_len;
-
-            const double proj = -scaled_ax * dir_x - scaled_ay * dir_y;
-            double dist_sq = 0.0;
-            if (proj < 0.0) {
-                dist_sq = scaled_ax * scaled_ax + scaled_ay * scaled_ay;
-            } else if (proj > edge_len) {
-                const double cx = scaled_ax + edge_len * dir_x;
-                const double cy = scaled_ay + edge_len * dir_y;
-                dist_sq = cx * cx + cy * cy;
-            } else {
-                const double cross = std::abs(dir_y * scaled_ax - dir_x * scaled_ay);
-                dist_sq = cross * cross;
-            }
-
-            if (dist_sq < r_sq) {
-                const bool height_ok = ((f.flags & 2U) != 0U) ||
-                    (std::abs(state.pos_z - state.ground_z) < 0.05);
-                if (height_ok) {
-                    accum_x -= dir_x;
-                    accum_y += dir_y;
-                    if (dist_sq < min_dist_sq) {
-                        min_dist_sq = dist_sq;
-                    }
-                    collided = true;
-                }
-            }
-        }
-    }
-
-    if (collided) {
-        // Transform accumulated composite normal back through vehicle aspect scale
-        const double v_long = (accum_x * fy + accum_y * fx) * aspect;
-        const double v_lat  =  accum_y * fy - accum_x * fx;
-        const double unscaled_x = v_long * fx + v_lat * fy;
-        const double unscaled_y = v_long * fy - v_lat * fx;
-        const double norm_len = std::sqrt(unscaled_x * unscaled_x + unscaled_y * unscaled_y);
-        if (norm_len > 1e-12) {
-            const double nx = unscaled_x / norm_len;
-            const double ny = unscaled_y / norm_len;
-
-            // FUN_00409650 0x409a8a..0x409b91. Position is generated
-            // before penetration correction; the shared original RNG is not
-            // synchronized yet, so the cooldown uses a private stream.
-            if (state.speed > 1.0 && state.collision_spark_cooldown < 0 &&
-                aspect > 0.0) {
-                const double along = (fy * ny + fx * nx) *
-                    static_cast<double>(params.bounding_radius) / aspect;
-                const double across = (-fx * ny + fy * nx) *
-                    static_cast<double>(params.bounding_radius);
-                state.collision_spark_position = {
-                    static_cast<float>(state.pos_x - along * fx - across * fy),
-                    static_cast<float>(state.pos_y - along * fy + across * fx),
-                    static_cast<float>(state.pos_z + 0.05),
-                };
-                state.collision_spark_this_tick = true;
-                state.collision_spark_rng =
-                    state.collision_spark_rng * 214013U + 2531011U;
-                const auto draw = (state.collision_spark_rng >> 16U) & 0x7fffU;
-                state.collision_spark_cooldown = 20 +
-                    static_cast<std::int32_t>((draw * 20U) / 32768U);
-            }
-
-            const double min_dist = std::sqrt(min_dist_sq);
-            const double depth = static_cast<double>(params.bounding_radius) - min_dist;
-            state.pos_x += depth * nx;
-            state.pos_y += depth * ny;
-
-            const double speed = std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y);
-            double v_dot_n = 0.0;
-            if (speed > 1e-12) {
-                v_dot_n = (state.vel_x * nx + state.vel_y * ny) / speed;
-                v_dot_n = std::clamp(v_dot_n, -1.0, 0.0);
-            }
-
-            // Collision damage, FUN_00409650 0x409c21..0x409d24 (static x86;
-            // see MCR-10-RACE-LIFECYCLE.md). u = clamp(1 + fwd.n, 0, 0.5) + 0.5
-            // (x87: -d - 0.5 reversed-subtracted from 0.5 = 1 + d),
-            // raw = -u * (v.n/|v|) * |v|, s = clamp(raw / (+0xaa8 / 2) * 1.4
-            // - 0.45, 0, 1), damage = ftol(s * 10 + 0.5) via FUN_0040ef00.
-            // +0xaa8 is the divisor of `speed / +0xaa8` in FUN_00408590
-            // (0x408aa1), mapped here to nominal_speed (UNVERIFIED mapping).
-            if (params.nominal_speed > 0.0F) {
-                const double head_on =
-                    1.0 + (state.forward_x * nx + state.forward_y * ny);
-                const double u = std::clamp(head_on, 0.0, 0.5) + 0.5;
-                const double raw = -(u * v_dot_n) * speed;
-                const double scale = std::clamp(
-                    raw / (static_cast<double>(params.nominal_speed) * 0.5) *
-                            1.4 - 0.45, 0.0, 1.0);
-                // 0x409d29..0x409da7: queue 0x170 only when the previous
-                // cooldown is nonpositive and damage strength is positive.
-                state.barrier_sound_this_tick =
-                    state.barrier_sound_cooldown <= 0 && scale > 0.0;
-                // 0x409db2..0x409dd5 sets the voice's volume byte from the
-                // strength: ftol((s * 0.9f + 0.1f) * 255.0f).
-                if (state.barrier_sound_this_tick)
-                    state.barrier_sound_level = static_cast<std::uint8_t>(
-                        (static_cast<double>(static_cast<float>(scale)) *
-                             static_cast<double>(0.9F) +
-                         static_cast<double>(0.1F)) * 255.0);
-                state.barrier_sound_cooldown = 20; // 120 / 6
-                state.current_health -=
-                    static_cast<std::int32_t>(scale * 10.0 + 0.5);
-            }
-
-            const double coeff = 0.99 + 0.5 * v_dot_n;
-            const double vn = state.vel_x * nx + state.vel_y * ny;
-            const double vt = state.vel_y * nx - state.vel_x * ny;
-
-            const double f6 = -vn * coeff;
-            const double f7 =  vt * coeff;
-            state.vel_x = f6 * nx - f7 * ny;
-            state.vel_y = f6 * ny + f7 * nx;
-
-            state.grip_state = 0U;
-            state.wall_drag_active = 1U;
-            state.barrier_collided_this_tick = true;
-        }
-    }
+    original_barrier_pass(state, params, world, barrier_candidates, fun_protection);
 
     // End-of-dynamics bookkeeping (0x409554..0x409571): the type-2 cooldown
     // `+0x7a8` counts down once per tick.
@@ -1930,33 +2088,14 @@ bool step_original_vehicle(
             state.hazard_sounds_this_tick[state.hazard_sound_count++] = id;
     };
     if (!world.hazards().empty()) {
-        const double fx = state.forward_x;
-        const double fy = state.forward_y;
-        const double cr = std::cos(state.roll);
-        const double sr = std::sin(state.roll);
-        const double cp = std::cos(state.pitch);
-        const double sp = std::sin(state.pitch);
-        const double up_z = cr * cp;
-        const double up_x = (-cr * sp) * std::cos(state.yaw) + sr * std::sin(state.yaw);
-        const double up_y = (-cr * sp) * std::sin(state.yaw) - sr * std::cos(state.yaw);
-        const double aspect = static_cast<double>(params.aspect_scale);
-        const double car_r = static_cast<double>(params.bounding_radius);
         for (const auto& hazard : world.hazards()) {
             if (hazard.record_type != 0U && hazard.record_type != 1U &&
                 hazard.record_type != 2U && hazard.record_type != 5U) continue;
-            const double dx = static_cast<double>(hazard.x) - state.pos_x;
-            const double dy = static_cast<double>(hazard.y) - state.pos_y;
-            const double dz = static_cast<double>(hazard.z) - state.pos_z;
-            const double vertical = dx * up_x + dy * up_y + dz * up_z;
-            if (vertical < -0.02 || vertical > 0.02) continue;
-            const double along = (fy * dy + fx * dx) * aspect;
-            const double side = -fx * dy + fy * dx;
-            const double rx = side * fy + along * fx;
-            const double ry = -side * fx + along * fy;
-            // Object radius: 0 for definitions 6, 7, 8; 0.14 for definition 12
-            // (record type 5), added to the car ellipse radius.
-            const double reach = car_r + (hazard.record_type == 5U ? 0.14 : 0.0);
-            if (!(rx * rx + ry * ry < reach * reach)) continue;
+            // Preserve the existing hazard caller eligibility; the original
+            // contact helper also supports an explicit car_active gate.
+            const double object_radius = hazard.record_type == 5U ? 0.14 : 0.0;
+            if (!original_object_contact(state, params, hazard.x, hazard.y, hazard.z,
+                                         object_radius, false)) continue;
             if (hazard.record_type == 1U) {
                 if (!state.glue_prev) emit_hazard_sound(audio::SoundId::glue);
                 state.glue_active = true;  // kind 11 handler 0x40fda1: +0x7a6 = 1
@@ -1986,7 +2125,8 @@ bool step_original_vehicle(
                 state.recovery_timer = 3 * static_cast<std::int32_t>(
                                                kOriginalIntegrationDivisor) / 2;
             } else if (state.hazard_cooldown == 0) {
-                state.current_health -= 20;
+                self_damage(20);
+                // FUN_0040e550 passes the car's own participant index.
                 state.hazard_cooldown = static_cast<std::int32_t>(
                     kOriginalIntegrationDivisor) / 5;
             }
@@ -2094,6 +2234,8 @@ bool step_original_vehicle(
         }
     }
 
+    // 0x409600..0x40963f ages active electronics counters after dynamics.
+    state.emp.tick();
     ++state.tick;
     return true;
 }

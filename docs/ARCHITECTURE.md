@@ -1,6 +1,6 @@
 ---
 title: "Architecture Assessment"
-summary: "Current architecture reference through the MCR-11.2 race-audio integration and M2 frontend investigation: code layout, simulation/rendering boundaries, evidence-bound constraints and open questions."
+summary: "Current architecture reference through the MCR-12 offline Fun sessions: code layout, simulation/rendering boundaries, evidence-bound constraints and open questions."
 category: architecture
 status: current
 tags:
@@ -12,23 +12,21 @@ tags:
 # Architecture assessment
 
 > **Current milestone state:** see [HANDOFF.md](HANDOFF.md). This document
-> describes the code and evidence through the MCR-11.2 race-audio integration
-> and current M2 frontend investigation. Narrow subsystem comparisons are
-> recorded in their evidence notes; they do not establish complete frame or
-> whole-game parity.
+> describes the code and evidence through the MCR-12 offline Fun sessions.
+> Narrow subsystem comparisons are recorded in their evidence notes; they do
+> not establish complete frame or whole-game parity.
 
 This is the high-level architecture reference. It separates what the repository
-builds today (`src/`, `include/mcr/` and the CMake targets) from proposed
-components, and it links to the evidence rather than repeating it. The
-repository contains portable DAT/content readers, vehicle and course render
-data, inferred vehicle simulation, a partial Time Trial session, PCM/audio
-mixing services, and native SDL3/OpenGL vehicle, course and provisional race
-viewers. `mcr_core` now also has a partial, SDL-free frontend navigation model
-for the observed English Time Trial path. `mini-car-racing` remains a CLI
-scaffold; the canonical intro,
-complete frontend, full application loop, and frontend audio are not yet
-implemented. Race behavior and audio are partial and have the evidence limits
-documented below.
+builds today from proposed components, and links to the evidence rather than
+repeating it. The repository contains portable DAT/content readers, all 11
+native Fun-world payloads, vehicle and course render data, inferred vehicle
+simulation, Time Trial and offline Fun session rules, PCM/audio mixing, and
+native SDL3/OpenGL renderers. mcr_core contains an SDL-free frontend
+navigation model for the observed English routes, including local Fun mode
+selection. mini-car-racing plays the canonical intro, opens the native
+frontend, and runs Time Trial or one-human offline Fun sessions in the same
+process. This is a scoped playable expansion; Championship and network play,
+original Fun runtime comparisons, and broad audiovisual parity remain open.
 
 ## Canonical reference
 
@@ -45,7 +43,7 @@ may be inferred from Asphalt Duell findings. See
 
 ```text
 Application (src/app; present)
-    +-- mini-car-racing        SDL3 English intro/frontend and native Time Trial route
+    +-- mini-car-racing        SDL3 English intro/frontend, Time Trial, and offline Fun sessions
     +-- mcr_vehicle_viewer     SDL3/OpenGL vehicle viewer (MCR_BUILD_VIEWER=ON)
     +-- mcr_track_viewer       SDL3/OpenGL course viewer (MCR_BUILD_VIEWER=ON)
     +-- mcr_race_viewer        diagnostic scene and provisional Time Trial drive/audio
@@ -53,18 +51,20 @@ Application (src/app; present)
     +-- analysis tools         mcr_datfile_catalog, mcr_vehicle_mesh_inspect
 
 Portable frontend navigation (partial; mcr_core, no SDL/filesystem)
-    +-- English mapped Main, driver, options, multiplayer, Time Trial and Championship menu routes
-    +-- Pause resume/retry/cancel effects; unknown branches and Championship race remain open
+    +-- English mapped Main, driver, options, local multiplayer/Fun, Time Trial and Championship menu routes
+    +-- Pause/restart/cancel/return effects for Time Trial and Fun; Championship race remains open
 
 Portable simulation (present; mcr_vehicle_simulation, no SDL/OpenGL/filesystem)
     +-- VehicleState, fixed-step clock, inferred movement parameters
     +-- Tick-indexed input transitions and optional state checkpoints
-    +-- TimeTrialSession: partial countdown, checkpoint, damage and finish rules
+    +-- TimeTrialSession and FunModeSession: countdown, scoring, limits and objective state
 
 Game rules (partial)
     +-- TimeTrialSession: countdown, false start, checkpoints, damage, respawn and finish
-    +-- Full collision/suspension behavior and broad game-rule parity remain open
-    +-- Content model: vehicle model IDs mapped; course prefix decoded for 0–2
+    +-- FunModeSession: Deathmatch score/limit, Capture pickup/crossing, Keep pickup/periodic score
+    +-- One human only; no combat or opponents, so normal Deathmatch scoring is unavailable
+    +-- Objective QA fixture uses real contact/crossing code; it does not inject score events
+    +-- Original Fun behavior, outcomes/ties, full collision/suspension and broad parity remain open
 
 Content readers (present; mcr_core, no SDL or OpenGL)
     +-- DAT index reader and bounded catalog
@@ -103,13 +103,13 @@ Present in the repository (checked against `CMakeLists.txt`, `src/` and
 
 | Area | Source locations | CMake target | Notes |
 | --- | --- | --- | --- |
-| Core | `include/mcr/core/`, `include/mcr/app/frontend_navigation.hpp`, `src/core/`, `src/app/frontend_navigation.cpp` | `mcr_core` | Version and bounded format readers plus a partial SDL-free frontend navigation model. |
-| Simulation | `include/mcr/simulation/`, `src/simulation/` | `mcr_vehicle_simulation` | Graphics-free inferred vehicle model, fixed-step clock, replay runner and text codec. |
+| Core | §include/mcr/core/§, §include/mcr/app/frontend_navigation.hpp§, §src/core/§, §src/app/frontend_navigation.cpp§ | §mcr_core§ | Version and bounded format readers plus an SDL-free navigation model for mapped English routes, including Fun mode selection. |
+| Simulation | §include/mcr/simulation/§, §src/simulation/§ | §mcr_vehicle_simulation§ | Graphics-free inferred vehicle model, fixed-step clock, replay runner, Time Trial rules, and Fun session/score/limit/objective state. |
 | Format readers | `include/mcr/formats/`, `src/formats/` | `mcr_core` | Platform-independent parsers; specifications are in `formats/` |
 | Render data | `include/mcr/render/` and `src/render/`, excluding native renderer files | `mcr_vehicle_render_data` | No SDL or OpenGL. Includes camera math, vehicle helpers, course mesh preparation, and provisional scene state/queue projection. One reader opens the hash-checked executable for the wheel texture. |
 | Native renderers | `native_renderer.*`, `native_track_renderer.*` | `mcr_native_renderer`, `mcr_native_track_renderer` | SDL 3.2 or newer and OpenGL; built only when `MCR_BUILD_VIEWER=ON` (default; `core` disables it). |
 | Audio | `include/mcr/audio/`, `src/audio/`, `include/mcr/platform/sdl_audio_backend.hpp`, `src/platform/sdl_audio_backend.cpp` | `mcr_core`, `mcr_native_race_app`, `mini-car-racing` | Portable clip decoding/mixing plus SDL3 race/frontend audio; intro PCM and menu focus/activate effects play. Menu music and original output parity remain open. |
-| Applications | `src/app/` | `mini-car-racing`, `mcr_vehicle_viewer`, `mcr_track_viewer`, `mcr_race_viewer`, `mcr_vehicle_replay` | `mini-car-racing` owns the English frontend and same-process Time Trial handoff; `mcr_vehicle_replay` needs no game assets or SDL. |
+| Applications | §src/app/§ | §mini-car-racing§, §mcr_vehicle_viewer§, §mcr_track_viewer§, §mcr_race_viewer§, §mcr_vehicle_replay§ | §mini-car-racing§ owns the English frontend and same-process Time Trial/Fun sessions; §mcr_vehicle_replay§ needs no game assets or SDL. |
 | Tools | `tools/`, `include/mcr/tools/` | `mcr_datfile_catalog`, `mcr_vehicle_mesh_inspect`, `mcr_vehicle_mesh_obj_export` (library) | Local-asset inspection and OBJ export |
 | Tests | `tests/`, `analysis/scripts/` | CTest presets `dev` and `core` | Asset-dependent tests skip with code 77 when local files are absent |
 
@@ -377,10 +377,11 @@ Details, RVAs and run references are in the linked evidence.
   are inferred. Driver state units, braking/steering formulas, collisions and
   track boundaries remain unresolved.
 - **Scope.** The native entrypoint has an English intro/menu lifecycle and a
-  mapped frontend with same-process Time Trial integration. Profile
-  persistence, Championship race simulation, a multiplayer backend, full
-  collision/race rules and original audiovisual parity remain open. The drive
-  mode remains a playable research slice, not a full port.
+  mapped frontend with same-process Time Trial and offline Fun integration.
+  Profile persistence, Championship race simulation, network multiplayer,
+  original Fun runtime behavior, full collision/race rules and broad
+  audiovisual parity remain open. This is a scoped research reconstruction,
+  not a full port.
 
 ## Next design gate
 

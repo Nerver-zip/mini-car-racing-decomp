@@ -176,7 +176,7 @@ while [[ $# -gt 0 ]]; do
       click_y="$4"
       [[ "$click_after" =~ ^[1-9][0-9]{0,2}$ ]] || fail '--click-after delay must be a positive integer'
       [[ "$click_x" =~ ^(0|[1-9][0-9]{0,3})$ && "$click_y" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail '--click-after coordinates must be nonnegative integers'
-      (( click_after <= 240 )) || fail '--click-after delay must be at most 240 seconds'
+      (( click_after <= 850 )) || fail '--click-after delay must be at most 850 seconds'
       (( click_x < 1024 && click_y < 768 )) || fail '--click-after coordinates must fit the 1024x768 private display'
       CLICK_ACTIONS+=("$click_after:$click_x:$click_y")
       shift 4
@@ -749,6 +749,7 @@ run_isolated() {
     --chdir "$CD_VIEW" \
     --setenv WINEPREFIX "$WINE_PREFIX" \
     --setenv MCR03_RUN_DIR "$RUN_DIR" \
+    --setenv MCR03_CD_ROOT "$CD_ROOT" \
     --setenv WINEDEBUG "$WINE_DEBUG_CHANNELS" \
     --setenv HOME "$RUN_DIR/home" \
     --setenv XDG_DATA_HOME "$RUN_DIR/xdg-data" \
@@ -812,32 +813,43 @@ fi
 restore_prefix_qa_shim
 
 if [[ ! -f "$WINE_PREFIX/system.reg" ]]; then
-  run_isolated timeout --signal=TERM --kill-after=2s 60s wineboot -u \
-    >"$RUN_DIR/prefix-init.log" 2>&1 || fail 'dedicated Wine prefix initialization failed; see prefix-init.log'
+  # Wine's server lives in this runner's private PID namespace. Keep prefix
+  # initialization, registry setup and path verification in one namespace so
+  # later Wine clients do not connect to a dead server socket left in /tmp.
+  run_isolated timeout --signal=TERM --kill-after=2s 120s bash -c '
+    set -euo pipefail
+    wineboot -u >"$MCR03_RUN_DIR/prefix-init.log" 2>&1
+    if [[ -L "$WINEPREFIX/dosdevices/d:" ]] &&
+       [[ "$(readlink -f -- "$WINEPREFIX/dosdevices/d:")" == "$MCR03_CD_ROOT" ]]; then
+      rm -f -- "$WINEPREFIX/dosdevices/d:"
+    fi
+    wine reg add '\''HKLM\Software\Wine\Drives'\'' /v '\''y:'\'' /t REG_SZ /d cdrom /f \
+      >"$MCR03_RUN_DIR/drive-setup.log" 2>&1
+    winepath -w . >"$MCR03_RUN_DIR/current-directory.txt" 2>&1
+    wineserver -k >/dev/null 2>&1 || true
+  ' || fail 'dedicated Wine prefix initialization or drive setup failed; inspect prefix-init.log, drive-setup.log and current-directory.txt'
 else
-  run_isolated timeout --signal=TERM --kill-after=2s 60s wineboot -u \
-    >"$RUN_DIR/prefix-init.log" 2>&1 || fail 'dedicated Wine prefix update failed; see prefix-init.log'
+  # Wine's server lives in this runner's private PID namespace. Keep prefix
+  # update, registry setup and path verification in one namespace so later
+  # Wine clients do not connect to a dead server socket left in /tmp.
+  run_isolated timeout --signal=TERM --kill-after=2s 120s bash -c '
+    set -euo pipefail
+    wineboot -u >"$MCR03_RUN_DIR/prefix-init.log" 2>&1
+    if [[ -L "$WINEPREFIX/dosdevices/d:" ]] &&
+       [[ "$(readlink -f -- "$WINEPREFIX/dosdevices/d:")" == "$MCR03_CD_ROOT" ]]; then
+      rm -f -- "$WINEPREFIX/dosdevices/d:"
+    fi
+    wine reg add '\''HKLM\Software\Wine\Drives'\'' /v '\''y:'\'' /t REG_SZ /d cdrom /f \
+      >"$MCR03_RUN_DIR/drive-setup.log" 2>&1
+    winepath -w . >"$MCR03_RUN_DIR/current-directory.txt" 2>&1
+    wineserver -k >/dev/null 2>&1 || true
+  ' || fail 'dedicated Wine prefix update or drive setup failed; inspect prefix-init.log, drive-setup.log and current-directory.txt'
 fi
 
-# Wine can auto-map the ISO to D: as well as this task's explicit Y: drive.
-# If both names resolve to the same mounted image, winepath -w . may choose
-# D:\\ and defeat the Y: current-directory check. Remove only that duplicate
-# link from this dedicated, ignored prefix after wineboot has refreshed it.
-if [[ -L "$WINE_PREFIX/dosdevices/d:" ]] &&
-   [[ "$(readlink -f -- "$WINE_PREFIX/dosdevices/d:")" == "$CD_ROOT" ]]; then
-  rm -f -- "$WINE_PREFIX/dosdevices/d:"
-fi
-
-run_isolated timeout --signal=TERM --kill-after=2s 30s \
-  wine reg add 'HKLM\Software\Wine\Drives' /v 'y:' /t REG_SZ /d cdrom /f \
-  >"$RUN_DIR/drive-setup.log" 2>&1 || fail 'Wine CD-ROM drive registration failed; see drive-setup.log'
-
-run_isolated timeout --signal=TERM --kill-after=2s 10s winepath -w . \
-  >"$RUN_DIR/current-directory.txt" 2>&1 || fail 'Wine current-directory check timed out or failed'
+find "$RUN_DIR/tmp" -mindepth 1 -maxdepth 1 -name '.wine-*' -exec rm -rf -- {} +
 if ! rg -qi '^Y:' "$RUN_DIR/current-directory.txt"; then
   fail 'Wine did not resolve the current directory to Y:; see current-directory.txt'
 fi
-cleanup_prefix
 
 if [[ "$NATIVE_DPLAY" == 1 ]]; then
   # The sandbox network namespace must expose loopback and nothing else.

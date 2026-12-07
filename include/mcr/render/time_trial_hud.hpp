@@ -2,6 +2,7 @@
 
 #include "mcr/formats/asphalt_duell_hud_sprite.hpp"
 #include "mcr/formats/asphalt_duell_minimap.hpp"
+#include "mcr/formats/asphalt_duell_texture_bank.hpp"
 
 #include <algorithm>
 #include <array>
@@ -128,6 +129,20 @@ inline void hud_draw_sprite(std::vector<std::uint16_t>& pixels, std::size_t widt
     }
 }
 
+// Solo Fun modes: FUN_0043c390 draws the first-place digit right-aligned at
+// x=160 and the ordinal suffix at (160,9), in the captured rank-0 colour.
+// Multiplayer ordering and the other ordinal resources are not modeled here.
+inline void hud_draw_fun_solo_rank(std::vector<std::uint16_t>& pixels,
+                                   std::size_t width, std::size_t height,
+                                   const formats::HudSprite& digit,
+                                   const formats::HudSprite& suffix) {
+    constexpr auto color = hud_expand_rgb565(0x67ecU);
+    hud_draw_sprite(pixels, width, height, 160L - static_cast<long>(digit.width), 0,
+                    digit, color[0], color[1], color[2]);
+    hud_draw_sprite(pixels, width, height, 160L, 9L, suffix,
+                    color[0], color[1], color[2]);
+}
+
 // Blits the original minimap coverage mask at 1:1 (the original draws it at
 // the frame origin; the visible outline spans roughly x 36..118, y 55..98).
 inline void hud_draw_minimap(std::vector<std::uint16_t>& pixels, std::size_t width,
@@ -201,6 +216,164 @@ inline void hud_draw_minimap_marker(std::vector<std::uint16_t>& pixels,
     }
 }
 
+// Flag minimap marker: FUN_0043c390 (0x43d340..0x43d447) draws a 5x5 blue 'x'
+// from hud+0x1e8..0x218 when hud+0x54 is enabled (Capture/Keep modes).
+inline void hud_draw_minimap_flag_marker(std::vector<std::uint16_t>& pixels,
+                                         std::size_t width, std::size_t height,
+                                         long x, long y) {
+    struct Pixel {
+        long dx;
+        long dy;
+        std::uint16_t color;
+    };
+    static constexpr std::array<Pixel, 9U> kFlagX{{
+        {0L, 0L, 0x001bU}, {4L, 0L, 0x001bU},
+        {1L, 1L, 0x001fU}, {3L, 1L, 0x001bU},
+        {2L, 2L, 0x001bU},
+        {1L, 3L, 0x001bU}, {3L, 3L, 0x001fU},
+        {0L, 4L, 0x001bU}, {4L, 4L, 0x001bU},
+    }};
+    for (const auto& p : kFlagX) {
+        hud_put(pixels, width, height, x + p.dx, y + p.dy, p.color);
+    }
+}
+
+// Fun score display: FUN_0043e4c0 draws PTS: (DAT 241), optional hundreds digit,
+// then either Keep the Flag's X.Y decimal format (0x43e5e3..0x43e6a2 with DAT 225
+// dot at +14y from 0x43e641..0x43e656) or integer digits for Deathmatch / Capture.
+inline void hud_draw_fun_score(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const std::optional<formats::HudSprite>& pts_label,
+    const std::optional<formats::HudSprite>& dot_sprite,
+    const std::array<std::optional<formats::HudSprite>, 10U>& small_digits,
+    int score, bool keep_flag_mode) {
+    constexpr long base_x = 500L;
+    constexpr long base_y = 20L;
+    if (pts_label) {
+        hud_draw_sprite(pixels, width, height, base_x, 19L, *pts_label, 255, 255, 255);
+    }
+    long pen_x = base_x + (pts_label ? static_cast<long>(pts_label->width) + 2L : 29L);
+    if (score < 0 && !keep_flag_mode) {
+        for (long dx = 0; dx < 7L; ++dx) {
+            hud_put(pixels, width, height, pen_x + dx, 29L, 0xffffU);
+        }
+        pen_x += kHudDigitAdvance;
+        score = -score;
+    } else if (score < 0) {
+        score = 0;
+    }
+    const auto draw_digit = [&](int d, long x, long y) -> long {
+        const auto& sprite = small_digits[static_cast<std::size_t>(std::clamp(d, 0, 9))];
+        if (!sprite) return kHudDigitAdvance;
+        hud_draw_sprite(pixels, width, height, x, y, *sprite, 255, 255, 255);
+        return static_cast<long>(sprite->width);
+    };
+    if (score >= 100) {
+        pen_x += draw_digit((score / 100) % 10, pen_x, base_y);
+    }
+    if (keep_flag_mode) {
+        pen_x += draw_digit((score % 100) / 10, pen_x, base_y) - 6L;
+        if (dot_sprite) {
+            hud_draw_sprite(pixels, width, height, pen_x, base_y + 14L, *dot_sprite, 255, 255, 255);
+        }
+        draw_digit(score % 10, pen_x + 7L, base_y);
+        return;
+    }
+    if (score >= 10) {
+        pen_x += draw_digit((score % 100) / 10, pen_x, base_y);
+    }
+    draw_digit(score % 10, pen_x, base_y);
+}
+
+struct HudBannerRgb {
+    std::uint8_t r{};
+    std::uint8_t g{};
+    std::uint8_t b{};
+};
+
+// FUN_0043fdd0(0xffb000, 0xffffff, alpha): interpolates from white (alpha=0)
+// to amber-orange (255, 176, 0) as timer_ticks approaches max_ticks (180).
+[[nodiscard]] constexpr HudBannerRgb hud_lerp_banner_color(
+    int timer_ticks, int max_ticks = 180) noexcept {
+    if (max_ticks <= 0) return {255U, 255U, 255U};
+    const int alpha = std::clamp((timer_ticks * 255) / max_ticks, 0, 255);
+    const int inv = 255 - alpha;
+    return {
+        static_cast<std::uint8_t>((255 * alpha + 255 * inv) >> 8),
+        static_cast<std::uint8_t>((176 * alpha + 255 * inv) >> 8),
+        static_cast<std::uint8_t>((0 * alpha + 255 * inv) >> 8),
+    };
+}
+
+struct FunBannerSprites {
+    std::optional<formats::HudSprite> attack_bonus;  // DAT 236
+    std::optional<formats::HudSprite> combo_x;       // DAT 224 (`x`)
+    std::optional<formats::HudSprite> armor_up;      // DAT 239
+    std::optional<formats::HudSprite> ammo_up;       // DAT 234
+    std::array<std::optional<formats::HudSprite>, 10U> small_digits;
+};
+
+struct FunBannerState {
+    int attack_bonus_ticks{};
+    int attack_bonus_combo{};
+    int armor_up_ticks{};
+    int ammo_up_ticks{};
+    int max_ticks{180};
+};
+
+// FUN_0043d5a0 (0x43d5a0..0x43dc4f): draws stacked Fun event banners centered
+// at x=320 starting at y=40, advancing y_offset by (sprite_height + 2) up to
+// the 219px (0xdb) vertical cap.
+inline void hud_draw_fun_banners(std::vector<std::uint16_t>& pixels,
+                                 std::size_t width, std::size_t height,
+                                 const FunBannerSprites& sprites,
+                                 const FunBannerState& state) {
+    constexpr long kBaseY = 40L;
+    constexpr long kMaxYOffset = 219L;  // 0xdb
+    long y_offset = 0L;
+
+    const auto draw_centered = [&](const formats::HudSprite& sprite,
+                                   int timer_ticks) -> bool {
+        const long sprite_h = static_cast<long>(sprite.height);
+        if (y_offset + sprite_h + 2L > kMaxYOffset) return false;
+        const auto color = hud_lerp_banner_color(timer_ticks, state.max_ticks);
+        const long x = (static_cast<long>(width) - static_cast<long>(sprite.width)) / 2L;
+        hud_draw_sprite(pixels, width, height, x, kBaseY + y_offset, sprite,
+                        color.r, color.g, color.b);
+        y_offset += sprite_h + 2L;
+        return true;
+    };
+
+    if (state.attack_bonus_ticks > 0 && sprites.attack_bonus &&
+        draw_centered(*sprites.attack_bonus, state.attack_bonus_ticks)) {
+        if (state.attack_bonus_combo > 1) {
+            const int combo = std::clamp(state.attack_bonus_combo, 2, 9);
+            const auto& digit = sprites.small_digits[static_cast<std::size_t>(combo)];
+            const auto color = hud_lerp_banner_color(
+                state.attack_bonus_ticks, state.max_ticks);
+            if (digit) {
+                hud_draw_sprite(pixels, width, height, 320L, kBaseY + y_offset,
+                                *digit, color.r, color.g, color.b);
+            }
+            if (sprites.combo_x) {
+                const long x_pos = 320L - static_cast<long>(sprites.combo_x->width);
+                hud_draw_sprite(pixels, width, height, x_pos,
+                                kBaseY + y_offset + 4L, *sprites.combo_x,
+                                color.r, color.g, color.b);
+            }
+            if (digit) {
+                y_offset += static_cast<long>(digit->height) + 2L;
+            }
+        }
+    }
+    if (state.armor_up_ticks > 0 && sprites.armor_up) {
+        draw_centered(*sprites.armor_up, state.armor_up_ticks);
+    }
+    if (state.ammo_up_ticks > 0 && sprites.ammo_up) {
+        draw_centered(*sprites.ammo_up, state.ammo_up_ticks);
+    }
+}
+
 // Status strip background: DAT 227, copied to rows 460..479. Zero palette
 // entries are transparent (0x43e8ac).
 inline void hud_draw_status_strip(std::vector<std::uint16_t>& pixels,
@@ -237,6 +410,65 @@ inline void hud_draw_status_health(std::vector<std::uint16_t>& pixels,
                 frame.pixels[y * frame.width + x];
         }
     }
+}
+
+// FUN_0043dc50 on the single-player 640x480 status strip. The original
+// uses DAT 230 by weapon ID and DAT 229 by displayed count, with machine-gun
+// rounds shown in groups of ten and the frame selector wrapping by bank size.
+inline void hud_draw_fun_front_equipment(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
+    const std::array<std::int32_t, 3U>& ids,
+    const std::array<std::uint32_t, 3U>& remaining) {
+    if (pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
+    for (std::size_t slot = 0; slot < ids.size(); ++slot) {
+        if (ids[slot] < 0) continue;
+        const auto& icon = icons.frames[static_cast<std::size_t>(ids[slot]) % icons.frames.size()];
+        const std::uint32_t count = ids[slot] == 0
+            ? remaining[slot] / 10U + (remaining[slot] % 10U != 0U ? 1U : 0U)
+            : remaining[slot];
+        const auto& amount = amounts[count % amounts.size()];
+        const auto copy = [&](std::span<const std::uint16_t> source,
+                              std::size_t source_width, std::size_t source_height,
+                              std::size_t x_origin) {
+            if (source.size() != source_width * source_height) return;
+            for (std::size_t y = 0; y < source_height && 462U + y < height; ++y)
+                for (std::size_t x = 0; x < source_width && x_origin + x < width; ++x)
+                    pixels[(462U + y) * width + x_origin + x] = source[y * source_width + x];
+        };
+        copy(icon.pixels, icon.width, icon.height, 2U + slot * 26U);
+        copy(amount.pixels, amount.width, amount.height, 18U + slot * 26U);
+    }
+}
+
+// FUN_0043dc50: DAT 231 rear ID frame and DAT 229 remaining-count
+// frame on the 640x480 one-player strip; ID -1 suppresses both.
+inline void hud_draw_fun_rear_equipment(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
+    std::int32_t id, std::uint32_t remaining, std::size_t x_origin = 90U) {
+    if (id < 0 || pixels.size() < width * height || amounts.empty() || icons.frames.empty()) return;
+    const auto& icon = icons.frames[static_cast<std::size_t>(id) % icons.frames.size()];
+    const auto& amount = amounts[remaining % amounts.size()];
+    const auto copy = [&](std::span<const std::uint16_t> source,
+                          std::size_t source_width, std::size_t source_height,
+                          std::size_t x_origin) {
+        if (source.size() != source_width * source_height) return;
+        for (std::size_t y = 0; y < source_height && 462U + y < height; ++y)
+            for (std::size_t x = 0; x < source_width && x_origin + x < width; ++x)
+                pixels[(462U + y) * width + x_origin + x] = source[y * source_width + x];
+    };
+    copy(icon.pixels, icon.width, icon.height, x_origin);
+    copy(amount.pixels, amount.width, amount.height, x_origin + 16U);
+}
+
+// FUN_0043dc50 selects DAT 232 frame extra ID + 2 at x=120.
+inline void hud_draw_fun_extra_equipment(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const formats::TextureBank& icons, std::span<const formats::HudImage> amounts,
+    std::int32_t id, std::uint32_t remaining) {
+    if (id < 0) return;
+    hud_draw_fun_rear_equipment(pixels, width, height, icons, amounts, id + 2, remaining, 120U);
 }
 
 // Draws a `mm:ss:cc` timer using the original small digits and colon sprites.

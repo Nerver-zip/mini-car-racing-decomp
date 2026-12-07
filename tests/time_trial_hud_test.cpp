@@ -66,6 +66,15 @@ int main() {
     const mcr::formats::HudImage strip{
         640U, 20U, std::vector<std::uint16_t>(640U * 20U, 0x2104U)};
     std::vector<std::uint16_t> frame(640U * 480U, 0U);
+    {
+        const mcr::formats::HudSprite digit{2U, 1U, {8U, 8U}};
+        const mcr::formats::HudSprite suffix{1U, 1U, {8U}};
+        hud_draw_fun_solo_rank(frame, 640U, 480U, digit, suffix);
+        CHECK(frame[158U] == 0x67ecU && frame[159U] == 0x67ecU &&
+              frame[9U * 640U + 160U] == 0x67ecU && frame[160U] == 0U &&
+              frame[157U] == 0U && frame[161U] == 0U);
+        std::fill(frame.begin(), frame.end(), 0U);
+    }
     hud_draw_status_strip(frame, 640U, 480U, strip);
     CHECK(frame[459U * 640U + 10U] == 0U);
     CHECK(frame[460U * 640U + 10U] == 0x2104U);
@@ -94,6 +103,45 @@ int main() {
         mcr::formats::decode_hud_image_set(std::as_bytes(std::span{set}));
     CHECK(images && images->size() == 1U &&
           images->front().pixels == (std::vector<std::uint16_t>{0x1234, 0x1234}));
+
+    // Pinned Fun strip: three 16px icons and three 8px count frames.
+    mcr::formats::TextureBank weapon_icons;
+    for (std::uint16_t i = 0; i < 9U; ++i)
+        weapon_icons.frames.push_back({0U, 1U, 1U, {static_cast<std::uint16_t>(100U + i)}});
+    std::vector<mcr::formats::HudImage> ammo_frames;
+    for (std::uint16_t i = 0; i < 6U; ++i)
+        ammo_frames.push_back({1U, 1U, {static_cast<std::uint16_t>(200U + i)}});
+    std::vector<std::uint16_t> equipment_frame(640U * 480U, 7U);
+    hud_draw_fun_front_equipment(equipment_frame, 640U, 480U, weapon_icons, ammo_frames,
+                                 {8, 0, -1}, {0U, 11U, 4U});
+    CHECK(equipment_frame[462U * 640U + 2U] == 108U);
+    CHECK(equipment_frame[462U * 640U + 18U] == 200U);
+
+    mcr::formats::TextureBank rear_icons;
+    for (std::uint16_t i = 0; i < 5U; ++i)
+        rear_icons.frames.push_back({0U, 1U, 1U, {static_cast<std::uint16_t>(300U + i)}});
+    hud_draw_fun_rear_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, 3, 1U);
+    CHECK(equipment_frame[462U * 640U + 90U] == 303U);
+    CHECK(equipment_frame[462U * 640U + 106U] == 201U);
+    hud_draw_fun_rear_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, 4, 0U);
+    CHECK(equipment_frame[462U * 640U + 90U] == 304U);
+    hud_draw_fun_extra_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, 1, 2U);
+    CHECK(equipment_frame[462U * 640U + 120U] == 303U);
+    CHECK(equipment_frame[462U * 640U + 136U] == 202U);
+    hud_draw_fun_extra_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, -1, 0U);
+    CHECK(equipment_frame[462U * 640U + 120U] == 303U);
+    CHECK(equipment_frame[462U * 640U + 106U] == 200U);
+    hud_draw_fun_rear_equipment(equipment_frame, 640U, 480U, rear_icons, ammo_frames, -1, 4U);
+    CHECK(equipment_frame[462U * 640U + 90U] == 304U);
+    CHECK(equipment_frame[462U * 640U + 28U] == 100U);
+    CHECK(equipment_frame[462U * 640U + 44U] == 202U);
+    CHECK(equipment_frame[462U * 640U + 54U] == 7U);
+    hud_draw_fun_front_equipment(equipment_frame, 640U, 480U, weapon_icons, ammo_frames,
+                                 {0, -1, -1}, {10U, 0U, 0U});
+    CHECK(equipment_frame[462U * 640U + 18U] == 201U);
+    hud_draw_fun_front_equipment(equipment_frame, 640U, 480U, weapon_icons, ammo_frames,
+                                 {0, -1, -1}, {0U, 0U, 0U});
+    CHECK(equipment_frame[462U * 640U + 18U] == 200U);
 
     // Timer layout: 6 digits of 13 px and 2 colons of 8 px, starting at x = 500.
     std::vector<std::uint16_t> timer(640U * 80U, 0U);
@@ -345,6 +393,117 @@ int main() {
     CHECK(arrow_dx * std::cos(bridge_heading) +
               arrow_dy * std::sin(bridge_heading) >
           0.0);
+
+    // Fun minimap 5x5 blue 'x' flag marker (FUN_0043c390 0x43d340..0x43d447).
+    {
+        std::vector<std::uint16_t> map(640U * 480U, 0U);
+        hud_draw_minimap_flag_marker(map, 640U, 480U, 74L, 101L);
+        std::size_t lit = 0U;
+        for (const auto px : map) {
+            if (px != 0U) ++lit;
+        }
+        CHECK(lit == 9U);
+        CHECK(map[101U * 640U + 74U] == 0x001bU);
+        CHECK(map[101U * 640U + 78U] == 0x001bU);
+        CHECK(map[102U * 640U + 75U] == 0x001fU);
+        CHECK(map[102U * 640U + 77U] == 0x001bU);
+        CHECK(map[103U * 640U + 76U] == 0x001bU);
+        CHECK(map[104U * 640U + 75U] == 0x001bU);
+        CHECK(map[104U * 640U + 77U] == 0x001fU);
+        CHECK(map[105U * 640U + 74U] == 0x001bU);
+        CHECK(map[105U * 640U + 78U] == 0x001bU);
+    }
+
+    // Fun score formatting: integer for Deathmatch/CTF, X.Y decimal for Keep.
+    {
+        std::array<std::optional<mcr::formats::HudSprite>, 10U> score_digits;
+        for (std::uint8_t d = 0U; d < 10U; ++d) {
+            // Distinct opaque 13x1 alpha value per digit so we can verify placement.
+            score_digits[d] = mcr::formats::HudSprite{13U, 1U, std::vector<std::uint8_t>(13U, 8U)};
+        }
+        const mcr::formats::HudSprite pts_label{27U, 1U, std::vector<std::uint8_t>(27U, 8U)};
+        const mcr::formats::HudSprite dot_sprite{2U, 1U, {8U, 8U}};
+
+        std::vector<std::uint16_t> dm_frame(640U * 80U, 0U);
+        hud_draw_fun_score(dm_frame, 640U, 80U, pts_label, dot_sprite, score_digits, 105, false);
+        // PTS: at 500..526, pen_x=529: '1' at 529, '0' at 542, '5' at 555.
+        CHECK(dm_frame[19U * 640U + 500U] == 0xffffU);
+        CHECK(dm_frame[20U * 640U + 529U] == 0xffffU);
+        CHECK(dm_frame[20U * 640U + 567U] == 0xffffU);
+        CHECK(dm_frame[27U * 640U + 536U] == 0U);
+
+        std::vector<std::uint16_t> keep_frame(640U * 80U, 0U);
+        hud_draw_fun_score(keep_frame, 640U, 80U, pts_label, dot_sprite, score_digits, 2, true);
+        // Keep score 2 -> '0' at 529, pen_x += 13 - 6 = 536 -> dot at (536, 34), '2' at (543, 20).
+        CHECK(keep_frame[20U * 640U + 529U] == 0xffffU);
+        CHECK(keep_frame[34U * 640U + 536U] == 0xffffU);
+        CHECK(keep_frame[34U * 640U + 537U] == 0xffffU);
+        CHECK(keep_frame[20U * 640U + 543U] == 0xffffU);
+        CHECK(keep_frame[20U * 640U + 555U] == 0xffffU);
+
+        std::fill(keep_frame.begin(), keep_frame.end(), 0U);
+        hud_draw_fun_score(keep_frame, 640U, 80U, pts_label, dot_sprite, score_digits, 105, true);
+        // Keep score 105 -> '1' at 529, '0' at 542, dot at (549, 34), '5' at (556, 20).
+        CHECK(keep_frame[20U * 640U + 529U] == 0xffffU);
+        CHECK(keep_frame[34U * 640U + 549U] == 0xffffU);
+        CHECK(keep_frame[20U * 640U + 556U] == 0xffffU);
+        CHECK(keep_frame[20U * 640U + 568U] == 0xffffU);
+    }
+
+    // Fun banner color lerp (FUN_0043fdd0) and vertical stacking (FUN_0043d5a0).
+    {
+        const auto c_max = hud_lerp_banner_color(180, 180);
+        CHECK(c_max.r == 254U && c_max.g == 175U && c_max.b == 0U);
+        const auto c_min = hud_lerp_banner_color(1, 180);
+        CHECK(c_min.r == 254U && c_min.g == 253U && c_min.b == 253U);
+        const auto c_mid = hud_lerp_banner_color(90, 180);
+        CHECK(c_mid.r == 254U && c_mid.g == 214U && c_mid.b == 127U);
+
+        FunBannerSprites banners;
+        banners.attack_bonus = mcr::formats::HudSprite{40U, 20U, std::vector<std::uint8_t>(40U * 20U, 8U)};
+        banners.combo_x = mcr::formats::HudSprite{10U, 10U, std::vector<std::uint8_t>(10U * 10U, 8U)};
+        banners.armor_up = mcr::formats::HudSprite{40U, 20U, std::vector<std::uint8_t>(40U * 20U, 8U)};
+        banners.ammo_up = mcr::formats::HudSprite{40U, 20U, std::vector<std::uint8_t>(40U * 20U, 8U)};
+        for (std::size_t d = 0U; d < 10U; ++d) {
+            banners.small_digits[d] = mcr::formats::HudSprite{10U, 14U, std::vector<std::uint8_t>(10U * 14U, 8U)};
+        }
+
+        // Armor Up + Ammo Up stack at y=40 and y=62 (40 + 20 + 2).
+        std::vector<std::uint16_t> stack_frame(640U * 300U, 0U);
+        FunBannerState stack_state{};
+        stack_state.armor_up_ticks = 180;
+        stack_state.ammo_up_ticks = 180;
+        hud_draw_fun_banners(stack_frame, 640U, 300U, banners, stack_state);
+        CHECK(stack_frame[40U * 640U + 300U] != 0U);
+        CHECK(stack_frame[60U * 640U + 300U] == 0U);
+        CHECK(stack_frame[62U * 640U + 300U] != 0U);
+
+        // Attack Bonus alone (combo=1) draws no combo digit/x; combo=15 clamps to 9.
+        std::vector<std::uint16_t> combo_frame(640U * 300U, 0U);
+        FunBannerState single_state{};
+        single_state.attack_bonus_ticks = 180;
+        single_state.attack_bonus_combo = 1;
+        hud_draw_fun_banners(combo_frame, 640U, 300U, banners, single_state);
+        CHECK(combo_frame[40U * 640U + 300U] != 0U);
+        CHECK(combo_frame[62U * 640U + 320U] == 0U);
+
+        std::fill(combo_frame.begin(), combo_frame.end(), 0U);
+        single_state.attack_bonus_combo = 15;
+        single_state.armor_up_ticks = 180;
+        hud_draw_fun_banners(combo_frame, 640U, 300U, banners, single_state);
+        CHECK(combo_frame[62U * 640U + 320U] != 0U);  // clamped '9' at (320, 62)
+        CHECK(combo_frame[66U * 640U + 310U] != 0U);  // 'x' at (310, 66)
+        // Armor Up follows at 40 + 22 + 16 = 78.
+        CHECK(combo_frame[78U * 640U + 300U] != 0U);
+
+        // Vertical cap (y_offset + h + 2 <= 219): tall 220px banner is skipped.
+        banners.ammo_up = mcr::formats::HudSprite{40U, 220U, std::vector<std::uint8_t>(40U * 220U, 8U)};
+        std::vector<std::uint16_t> cap_frame(640U * 300U, 0U);
+        FunBannerState cap_state{};
+        cap_state.ammo_up_ticks = 180;
+        hud_draw_fun_banners(cap_frame, 640U, 300U, banners, cap_state);
+        CHECK(cap_frame[40U * 640U + 300U] == 0U);
+    }
 
     if (failures) return EXIT_FAILURE;
     std::cout << "time_trial_hud_test passed\n";

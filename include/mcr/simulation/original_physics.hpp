@@ -5,6 +5,7 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/fun_emp_state.hpp"
 
 #include <array>
 #include <cstddef>
@@ -129,6 +130,12 @@ public:
     void collect_faces(float min_x, float min_y, float max_x, float max_y,
                        std::vector<std::uint32_t>& out_face_indices) const;
 
+    // Copies one ordered face-grid cell without deduplicating its stored
+    // references. FUN_0044c640 feeds this directly to the objective sampler;
+    // an overfull cell (>400 references) returns no candidates in the original.
+    void collect_face_grid_cell(float x, float y,
+                                std::vector<std::uint32_t>& out_face_indices) const;
+
     // Bilinear heightfield query matching FUN_0044cf80.
     [[nodiscard]] double sample_heightfield(double x, double y) const noexcept;
 
@@ -157,6 +164,19 @@ private:
         OriginalSurfaceParameters{0.8F, 0.5F, 2.0F},
     };
 };
+
+// Result of the non-ground-following projectile surface query at 0x412190.
+// A missing layer means the heightfield fallback did not select a mesh face.
+struct OriginalProjectileGround {
+    float height{};
+    std::optional<std::int8_t> layer;
+    bool below_ground{};
+};
+
+[[nodiscard]] OriginalProjectileGround original_projectile_ground(
+    const CourseCollisionWorld& world,
+    const formats::AsphaltDuellCoursePoint& previous,
+    const formats::AsphaltDuellCoursePoint& current);
 
 struct OriginalVehicleParameters {
     double top_speed{1.70};
@@ -333,6 +353,8 @@ original_player_start_slot(OriginalRaceMode mode) noexcept {
 }
 
 struct OriginalVehicleState {
+    // Original temporary electronics mask and counters; inactive by default.
+    FunEmpState emp{};
     // 64-bit world pose & velocity (+0x6f8..+0x788)
     double pos_x{};
     double pos_y{};
@@ -393,6 +415,12 @@ struct OriginalVehicleState {
     // Health, active & hazard timers (FUN_0040d440 / FUN_00408590 / FUN_0040d380).
     std::int32_t max_health{80};
     std::int32_t current_health{80};
+    // Original vehicle +0x9ec; writers are only partially reconstructed.
+    bool fun_self_damage_penalty{};
+    // Transient notification: physics wrote this participant as damage source.
+    bool fun_self_source_this_tick{};
+    // Position of a blocked Fun damage request during this update.
+    std::optional<std::array<float, 2U>> fun_shield_block_position;
     bool car_active{true};
     std::int32_t respawn_timer{};
     std::int32_t booster_timer{};
@@ -517,6 +545,12 @@ transform_original_vehicle_contact_anchors(
 [[nodiscard]] std::int16_t original_smoke_initial_lifetime(
     std::uint8_t kind, std::int32_t life_pct) noexcept;
 
+// The coordinator still tests road barriers for an inactive Fun vehicle,
+// using the last active wheel anchors; this does not run vehicle dynamics.
+bool step_inactive_original_barriers(
+    OriginalVehicleState& state, const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world, std::uint8_t* fun_protection = nullptr) noexcept;
+
 // Executes one 120 Hz tick following the FUN_004201b0 sequence:
 // 1. FUN_00408590 dynamics (ICR full-grip vs 1.3x sliding, slope drive, drag, gravity)
 // 2. FUN_0040a0a0 3D ground contact, slope pitch/roll, takeoff & landing
@@ -529,6 +563,7 @@ bool step_original_vehicle(
     const CourseCollisionWorld& world,
     SkidMarkPool* skid_marks = nullptr,
     OriginalSmokePool* smoke_pool = nullptr,
-    bool latch_input_every_6_ticks = false) noexcept;
+    bool latch_input_every_6_ticks = false,
+    std::uint8_t* fun_protection = nullptr) noexcept;
 
 } // namespace mcr::simulation

@@ -890,16 +890,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00007850",
    "entry_va": "0x00407850",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Submits the objective's DAT 357 effect sprite at its selected world position.",
    "id": "fn_00407850",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00407850",
    "primary_category": "game_logic"
   },
@@ -1044,6 +1047,7 @@
    "entry_va": "0x00408470",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -1060,6 +1064,7 @@
    "entry_rva": "0x00008590",
    "entry_va": "0x00408590",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
     "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
@@ -1073,7 +1078,7 @@
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); course-24 reverse-phase drift and the c4-bounce post-death window remain open.",
+   "fidelity_scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories, course-24 reverse-phase drift and the c4-bounce post-death window remain open.",
    "id": "fn_00408590",
    "implementation": "partial",
    "known_divergences": [
@@ -1093,12 +1098,13 @@
     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md",
     "src/simulation/original_physics.cpp",
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response.",
+   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified.",
    "id": "fn_00409650",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1158,28 +1164,37 @@
    "entry_rva": "0x0000ab00",
    "entry_va": "0x0040ab00",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`.",
+   "fidelity": "verified_indirect",
+   "fidelity_scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed.",
    "id": "fn_0040ab00",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0040ab00",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000aef0",
    "entry_va": "0x0040aef0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+    "analysis/evidence/MCR-10-START-GRID-DATA.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One world-41 ID-3 shot had captured planar-velocity fields +0x738/+0x740 equal to zero and orientation +0x750/+0x758 approximately (0,1). The first seven native projectile samples match the original at ticks 504-510. The scalar output itself is inferred from the static instruction path and resulting projectile state; other action records remain unverified. Prepared rear ID-0 placement matches two native action samples; the native Fun loop now uses the model; one prepared owner return confirms damage and removal, while natural/opponent contacts remain unverified. Prepared original rear input transitions at ticks 504 and 522 match the native six-tick action-sampler fixture. A prepared Nitro run confirms activation at 504 and 702 and no second charge at 522; native fixtures check the sampled timer and charge states. A prepared Jumpjet run confirms two activations, airborne rejection and sound 366; a native garage run matches initial velocity and four airborne height/velocity samples. A separate original/native purchased-car run matches fourteen sampled motion states through moving Jumpjet use and post-landing, with exact sampled charge/air state. Other physical-event timing and trajectories remain unverified.",
    "id": "fn_0040aef0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040aef0",
    "primary_category": "game_logic"
   },
@@ -1263,10 +1278,13 @@
    "entry_rva": "0x0000c150",
    "entry_va": "0x0040c150",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "src/app/native_race_viewer.cpp",
+    "src/audio/race_audio_controls.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Initializes persistent vehicle audio records; updates engine, skid and other loops from driver state.",
+   "fidelity_scope": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
    "id": "fn_0040c150",
    "implementation": "partial",
    "known_divergences": [],
@@ -1279,8 +1297,11 @@
    "entry_rva": "0x0000c280",
    "entry_va": "0x0040c280",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+    "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+    "src/app/native_race_viewer.cpp",
+    "src/audio/race_audio_controls.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Course-3 model-7 and course-4 model-2 engine and skid queue activity, frequency and volume match 1134 and 1398 original snapshots respectively; other loop channels and audible mixing remain unverified.",
@@ -1341,9 +1362,9 @@
    "entry_rva": "0x0000c9f0",
    "entry_va": "0x0040c9f0",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-    "docs/COMPARISON.md",
-    "src/simulation/time_trial_session.cpp"
+    "docs/COMPARISON.md"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other courses and segment-order edge cases remain open.",
@@ -1387,14 +1408,20 @@
    "entry_rva": "0x0000cf60",
    "entry_va": "0x0040cf60",
    "evidence": [
-    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "src/simulation/original_object_contact.cpp",
+    "tests/fun_flag_world_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23 captures.",
+   "fidelity_scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23; natural world-41 CTF contact rejects tick 614 and accepts tick 615, with a second run rejecting tick 730 and accepting tick 731. A prepared Keep contact at tick 500 is also observed without a contact-boundary comparison.",
    "id": "fn_0040cf60",
    "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040cf60",
    "primary_category": "game_logic"
   },
@@ -1403,28 +1430,33 @@
    "entry_rva": "0x0000d190",
    "entry_va": "0x0040d190",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Theme-9 lava hop on course 27; other themes unmeasured.",
+   "fidelity_scope": "Theme-9 lava hop on course 27; one prepared world-41 stationary Jumpjet has matching initial velocity and four airborne samples. A separately purchased moving Jumpjet on world 41 matches fourteen sampled motion states; sloped starts and other cases remain unverified.",
    "id": "fn_0040d190",
    "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040d190",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000d1f0",
    "entry_va": "0x0040d1f0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "include/mcr/simulation/fun_damage.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One prepared original world-41 ID-6 self-hit at tick 520 records XYZ velocity (0.0, 0.39949778725014623, -0.30066842847343783); the native normalized impulse matches all three components within 1e-5. The native fixture also checks grip clearing from the pinned instruction path. Exact call-time pose, x87 rounding boundaries, other weapons and natural hits remain open.",
    "id": "fn_0040d1f0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040d1f0",
    "primary_category": "game_logic"
   },
@@ -1452,14 +1484,14 @@
    "entry_rva": "0x0000d380",
    "entry_va": "0x0040d380",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-    "src/app/native_original_drive_loop.cpp",
-    "src/simulation/time_trial_session.cpp"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Post-green respawn matches a 420-tick course-0 window; destruction sound request matches tick 36 in the false-start capture. Explosion rendering and audio playback fidelity remain open.",
+   "fidelity_scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open.",
    "id": "fn_0040d380",
    "implementation": "partial",
    "known_divergences": [],
@@ -1472,13 +1504,14 @@
    "entry_rva": "0x0000d440",
    "entry_va": "0x0040d440",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9.",
+   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified.",
    "id": "fn_0040d440",
    "implementation": "partial",
    "known_divergences": [],
@@ -1628,12 +1661,16 @@
    "entry_rva": "0x0000eb50",
    "entry_va": "0x0040eb50",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "src/simulation/fun_mode_limit.cpp",
+    "src/simulation/fun_mode_score.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Updates per-driver counters and timers; switch state -1 with parameter 2 queues sound key `0x1a6` at `0x40ebed`.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Updates per-driver event/bonus counters (`+0x980`, `+0x9a4`, `+0x9c8`) and scores (`+0xaf4`) for Attack Bonus (`2`, queueing positional sound `0x1a6` = `422` at `0x40ebed`), elimination, and self-penalty paths.",
    "id": "fn_0040eb50",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0040eb50",
@@ -1654,16 +1691,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000ed20",
    "entry_va": "0x0040ed20",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/simulation/fun_refill.hpp",
+    "tests/fun_mode_session_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`.",
    "id": "fn_0040ed20",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040ed20",
    "primary_category": "game_logic"
   },
@@ -1682,16 +1723,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000edc0",
    "entry_va": "0x0040edc0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md"
+   ],
+   "fidelity": "verified_indirect",
+   "fidelity_scope": "Tests the carrier's two previous/current XY probe segments against the selected Capture line; the coordinator calls it before carrier-loss handling.",
    "id": "fn_0040edc0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040edc0",
    "primary_category": "game_logic"
   },
@@ -1700,13 +1744,15 @@
    "entry_rva": "0x0000ef00",
    "entry_va": "0x0040ef00",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "src/simulation/original_physics.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "False-start damage (course 0 row 2) and theme-9 -2 health; other collision/hazard callers are not runtime-compared.",
+   "fidelity_scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified.",
    "id": "fn_0040ef00",
    "implementation": "partial",
    "known_divergences": [],
@@ -1729,44 +1775,58 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000f060",
    "entry_va": "0x0040f060",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "src/app/native_race_viewer.cpp",
+    "tests/asphalt_duell_bm15_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`.",
    "id": "fn_0040f060",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040f060",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000f630",
    "entry_va": "0x0040f630",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine.",
    "id": "fn_0040f630",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040f630",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000f900",
    "entry_va": "0x0040f900",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "include/mcr/simulation/fun_refill_world.hpp",
+    "src/simulation/fun_flag_world.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared world-41 Keep car position produces carrier 0 and score 1 through the original contact/coordinator path.",
    "id": "fn_0040f900",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040f900",
    "primary_category": "game_logic"
   },
@@ -1787,16 +1847,24 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000fcd0",
    "entry_va": "0x0040fcd0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "include/mcr/simulation/fun_refill_world.hpp",
+    "src/simulation/fun_flag_world.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; a separate prepared Keep contact uses the original flag interaction and awards the first point. Definition-10 Ammo Up reload was separately prepared and compared.",
    "id": "fn_0040fcd0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040fcd0",
    "primary_category": "game_logic"
   },
@@ -1815,16 +1883,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000101c0",
    "entry_va": "0x004101c0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "On cluster-mine expiration, requests sound and creates eight radial ID-9 projectiles.",
    "id": "fn_004101c0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004101c0",
    "primary_category": "game_logic"
   },
@@ -1957,16 +2027,23 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00011390",
    "entry_va": "0x00411390",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp",
+    "include/mcr/simulation/fun_projectile.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510.",
    "id": "fn_00411390",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00411390",
    "primary_category": "game_logic"
   },
@@ -1975,14 +2052,16 @@
    "entry_rva": "0x000117c0",
    "entry_va": "0x004117c0",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "include/mcr/simulation/original_physics.hpp",
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp",
     "src/simulation/original_physics.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Collects course-face candidates with `FUN_0044c4c0` and passes them with the vertex table to vehicle collision and ground-contact helpers.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original Laser and machine-gun projectiles, edge removal, prepared self-hit, one prepared two-participant hit, and one ID-3 world-41 trajectory plus edge-handler expiry have bounded runtime evidence. Native matches ID-3 ticks 504-510; at tick 570 the post-call lifetime changes from 32701 to -1 inside FUN_00412ad0 as the manager count falls to zero. The post-call XYZ is inferred to be the edge contact; canonical-world replay matches tick and XY, while Z, edge identity, impact and damage attribution remain open. An original ID-2 direction change matches native samples; a follow-up pre/post hook observes the change inside FUN_00412ad0; the selected edge remains unobserved. One prepared ID-8 self-impact matches native health, source, both masks and projectile persistence; natural and opponent impacts remain unverified. A prepared ID-3 self-hit matches native health, source, shot removal and post-impact Y velocity on canonical geometry; other impulse components remain unverified. A prepared ID-9 self-hit matches health, source, count and impact XY; the first two fragments also match five XYZ/lifetime/immunity samples through tick 649. One removed slot matches the original last-record replacement; simultaneous removals and other impacts remain open.",
    "id": "fn_004117c0",
    "implementation": "partial",
    "known_divergences": [],
@@ -1991,16 +2070,23 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00011b40",
    "entry_va": "0x00411b40",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp",
+    "include/mcr/simulation/fun_projectile.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original Laser and machine-gun straight trajectories and one ID-3 world-41 speed/position sequence at ticks 504-510 are boundedly captured; native matches the seven ID-3 samples. Its tick-570 expiry is observed in the following FUN_00412ad0 edge call. Homing and broad bounds behavior remain unverified; ID-2 matches four original world-41 samples around launch and a direction change; broader trajectories remain open. One ID-8 stationary launch matches both native slots through tick 510.",
    "id": "fn_00411b40",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00411b40",
    "primary_category": "game_logic"
   },
@@ -2025,13 +2111,13 @@
    "entry_rva": "0x00012190",
    "entry_va": "0x00412190",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
     "src/simulation/original_physics.cpp"
    ],
-   "fidelity": "verified_indirect",
-   "fidelity_scope": "Tests candidate triangle edges for ground contact, selects height, and updates per-contact state. Falls back to `FUN_0044cf80` height sampling when no face qualifies.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified.",
    "id": "fn_00412190",
    "implementation": "partial",
    "known_divergences": [],
@@ -2054,16 +2140,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000125c0",
    "entry_va": "0x004125c0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Decrements projectile lifetimes and compacts expired entries by copying the last active record into the vacant slot and rechecking it.",
    "id": "fn_004125c0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004125c0",
    "primary_category": "game_logic"
   },
@@ -2100,16 +2189,19 @@
    "entry_rva": "0x00012ad0",
    "entry_va": "0x00412ad0",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "analysis/evidence/MCR-10-COURSE-CONTACT.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "src/simulation/original_physics.cpp"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp"
    ],
-   "fidelity": "verified_indirect",
-   "fidelity_scope": "Tests movement against indexed face edges and updates contact position/velocity.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original Laser edge removal is observed at world-41 ticks 545/547. In a second ID-3 run, a post-call hook observes slot 0 signed lifetime change from 32701 to -1 inside this routine at tick 570 while manager active count falls to zero, and records post-call XYZ (5.482646465, -0.225300953, 0.0299999993). Pinned x86 rewinds projectile XYZ to the segment-edge intersection before FUN_004128f0; native canonical-world replay matches tick and XY but returns Z 0.04. The exact original face/edge is not logged. An original ID-2 direction change matches native samples, consistent with the captured row and static reflection path; a follow-up pre/post hook observes the change inside FUN_00412ad0. A second trace captures nine candidate face records, including native face 89 edge 1; the selected original edge was not traced. A prepared ID-9 cluster placement captures three reflections; native world-41 replay matches 15 sampled positions, directions and lifetimes through tick 719, without original edge identity.",
    "id": "fn_00412ad0",
    "implementation": "partial",
-   "known_divergences": [],
+   "known_divergences": [
+    "MCR-12: For the captured world-41 ID-3 edge event at tick 570, native replay matches the original contact tick and XY but returns Z 0.04 against original post-call Z 0.03; exact 3D parity and selected face/edge remain open."
+   ],
    "mapped_in_function_map": true,
    "name": "FUN_00412ad0",
    "primary_category": "game_logic"
@@ -3146,6 +3238,8 @@
    "entry_rva": "0x0001ac40",
    "entry_va": "0x0041ac40",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
     "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
@@ -3155,7 +3249,7 @@
    "fidelity": "not_compared",
    "fidelity_scope": "Dispatches coordinator selector `+0x3034` through a jump table at VA `0x41b0cc`. Value 3 reaches `FUN_00422290`; modes 1, 5 and 6 reach `FUN_00421f10`; values 7, 8 and 9 reach `FUN_004229f0`.",
    "id": "fn_0041ac40",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041ac40",
@@ -3542,10 +3636,11 @@
    "entry_rva": "0x0001f960",
    "entry_va": "0x0041f960",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Handles selector events; event value `0x430` calls `FUN_004231b0` with parameter 0 at VA `0x41fb3f` and sets the event result to 2.",
+   "fidelity_scope": "Pause-dialog handler. Its in-race branch (`DAT_0046f164+0x5e68 != 0`) runs the Pause dialog (template `0x85`); result `0x430` (inferred Cancel race) calls `FUN_004231b0(this,0)` (rank order only), sets event result 2 and returns false; result `1` (Ok) resumes. The other branch opens frontend dialogs.",
    "id": "fn_0041f960",
    "implementation": "not_implemented",
    "known_divergences": [],
@@ -3572,14 +3667,14 @@
    "entry_rva": "0x0001fce0",
    "entry_va": "0x0041fce0",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
     "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
     "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md",
-    "src/app/native_race_viewer.cpp",
-    "src/simulation/original_physics.cpp"
+    "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Per-entry transform of loaded records and per-driver setup. Uses descriptor `param_2[i]` as start-slot index, reads XYZ and yaw from course pointers at coordinator `+0x7cdc/+0x7ce0`, seeds row `i` through `FUN_0040c100`, then calls `FUN_0040d440` for model correction.",
@@ -3595,16 +3690,23 @@
    "entry_rva": "0x000201b0",
    "entry_va": "0x004201b0",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
+    "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+    "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
     "docs/COMPARISON.md",
     "include/mcr/render/time_trial_hud.hpp",
-    "tests/time_trial_hud_test.cpp"
+    "src/simulation/fun_mode_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. The broader driver coordinator remains unported.",
+   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified.",
    "id": "fn_004201b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3647,8 +3749,8 @@
    "entry_rva": "0x00020fb0",
    "entry_va": "0x00420fb0",
    "evidence": [
-    "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-    "src/simulation/time_trial_session.cpp"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-RACE-LIFECYCLE.md"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "False-start trigger/damage on course 0 row 2; all 35 courses reproduce the false start; later stages observed but lamp rendering is approximate.",
@@ -3706,10 +3808,12 @@
    "entry_rva": "0x00021320",
    "entry_va": "0x00421320",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`).",
+   "fidelity_scope": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`). The Fun time branch compares signed remaining time `+0x414bc` with zero and prepares the participant finish state when negative.",
    "id": "fn_00421320",
    "implementation": "partial",
    "known_divergences": [],
@@ -3755,16 +3859,22 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00021920",
    "entry_va": "0x00421920",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "include/mcr/simulation/fun_initial_pickups.hpp",
+    "include/mcr/simulation/fun_refill_placement.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The world-42 CTF start matches 14 definition-9 and 14 definition-10 pickup positions/order from one captured seed and car pose, reaching the same state after 132 RNG draws. Other worlds/modes, Keep density and later replacements remain unverified.",
    "id": "fn_00421920",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00421920",
    "primary_category": "game_logic"
   },
@@ -3827,42 +3937,56 @@
    "entry_rva": "0x000229f0",
    "entry_va": "0x004229f0",
    "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`.",
+   "fidelity": "verified_indirect",
+   "fidelity_scope": "One original Fun race after buying level-one motor, tires, armor and Jumpjet has the expected runtime attributes and extra charge; the setup call itself was not traced and other branches remain unverified.",
    "id": "fn_004229f0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_004229f0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00022e00",
    "entry_va": "0x00422e00",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "include/mcr/simulation/fun_initial_pickups.hpp",
+    "include/mcr/simulation/fun_refill_placement.hpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The accepted world-42 CTF initial pickup positions and stored definition-10 heights match one captured object-pool snapshot; the sequence reaches the same 132-draw state. Per-object retry boundaries, other worlds/modes and replacement placements remain open.",
    "id": "fn_00422e00",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00422e00",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00023060",
    "entry_va": "0x00423060",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One original world-42 CTF startup matches from the captured seed through 28 initial pickup positions, 132 pickup draws and the first flag draw; compact record 165 and published XYZ match native. One natural world-41 Keep-loss snapshot records one global RNG transition; replaying its captured pre-state and car pose selects record 349 and matches published XYZ. The natural trace did not capture the RNG call site. Other track/mode selections, all 20 objective attempts, participant rejection and later placements remain open.",
    "id": "fn_00423060",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00423060",
    "primary_category": "game_logic"
   },
@@ -8790,12 +8914,13 @@
    "entry_rva": "0x0003c390",
    "entry_va": "0x0043c390",
    "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "docs/COMPARISON.md",
     "include/mcr/render/time_trial_hud.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. Arrow rendering is composited by FUN_004215c0; this routine's bounded claim is the HUD layout and current measured presentation captures. Internal pivot and general viewport-edge behavior remain unverified.",
+   "fidelity_scope": "Time Trial HUD layout and selected hidden-arrow captures are compared. One solo Fun first-place overlay has matching visible bounds and 418 shared thresholded green pixels in original/native screenshots. Multiplayer ranking and full-frame parity remain unverified. Arrow rendering is composited by FUN_004215c0; its internal pivot and general viewport-edge behavior remain unverified.",
    "id": "fn_0043c390",
    "implementation": "partial",
    "known_divergences": [],
@@ -8818,16 +8943,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003d5a0",
    "entry_va": "0x0043d5a0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "tests/time_trial_hud_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Draws vertically stacked Fun event banners (`Attack Bonus!` `DAT 236` + combo `2..9` `x` `DAT 224`, `Armor up!` `DAT 239`, `Ammo up!` `DAT 234`) from `y=40` up to `y<=219` (`0xdb`).",
    "id": "fn_0043d5a0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043d5a0",
    "primary_category": "game_logic"
   },
@@ -8835,9 +8964,12 @@
    "binary_understanding": "analyzed",
    "entry_rva": "0x0003dc50",
    "entry_va": "0x0043dc50",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Race status strip; draws the health sprite frame `trunc((max(health,0)-1)*11/max)` (`0x43e0d4..0x43e129`).",
+   "evidence": [
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original and native frames match one prepared ID-8 front icon/count and one prepared standard-mine rear icon/count. Five original rear IDs match their DAT icon frames. Prepared original Nitro and Jumpjet icon/count regions also each match the native 24x16 region. Other extra-equipment states, timing, rear refill presentation and other resolutions remain unverified.",
    "id": "fn_0043dc50",
    "implementation": "partial",
    "known_divergences": [],
@@ -8876,16 +9008,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003e4c0",
    "entry_va": "0x0043e4c0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "src/app/native_race_viewer.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Draws Fun `PTS:` label (`DAT 241`) and score digits, formatting Keep the Flag as `X.Y` with decimal dot `DAT 225` at `base_y + 14` (`0x43e5e3..0x43e6a2`).",
    "id": "fn_0043e4c0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043e4c0",
    "primary_category": "game_logic"
   },
@@ -9200,16 +9336,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0003fdd0",
    "entry_va": "0x0043fdd0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "include/mcr/render/time_trial_hud.hpp",
+    "tests/time_trial_hud_test.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Interpolates 24-bit RGB banner tint from `0xffb000` (amber-orange) toward `0xffffff` (white) over the 180-tick banner timer.",
    "id": "fn_0043fdd0",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0043fdd0",
    "primary_category": "game_logic"
   },
@@ -11043,12 +11183,15 @@
    "entry_rva": "0x0004c640",
    "entry_va": "0x0044c640",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "include/mcr/simulation/original_physics.hpp",
+    "src/simulation/original_physics.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Spatial face-grid query: maps the first two coordinates to bounded cells, expands their 16-bit face indices through the 28-byte face table, and writes candidate pointers at object `+0x3858`.",
+   "fidelity_scope": "Spatial face-grid query: maps the first two coordinates to a bounded cell and expands its ordered 16-bit face references through the 28-byte face table. The original returns count zero if the cell contains more than 400 references.",
    "id": "fn_0044c640",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044c640",
@@ -11146,42 +11289,54 @@
    "entry_rva": "0x0004d300",
    "entry_va": "0x0044d300",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "src/simulation/fun_objective_candidates.cpp",
+    "tests/fun_objective_candidates_asset_test.cpp",
+    "tests/fun_objective_candidates_test.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Builds a 64\u00d764 face lookup by querying `FUN_0044c640` at regular positions, testing candidates, and writing compact face/cell records. A negative fourth signed face word enables its three edge-side checks.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Original/native compact candidate record counts and FNV-1a 64-bit payload digests match on worlds 41-51 for one CTF initialization per world. World 51 has captured hook output and COURSE_ID=51, but its wrapper exit status is unverified. Expanded position/layer, boundary arithmetic, Keep initialization and placement/RNG selection remain unverified.",
    "id": "fn_0044d300",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044d300",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004d500",
    "entry_va": "0x0044d500",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One world-42 compact candidate selected by an original CTF RNG draw expands to the same published XYZ natively. Other candidates/worlds, face layer output and x87-sensitive boundaries remain unverified.",
    "id": "fn_0044d500",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044d500",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004d5b0",
    "entry_va": "0x0044d5b0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Tests a point against a course face and interpolates its plane height for world-object candidates.",
    "id": "fn_0044d5b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044d5b0",
    "primary_category": "game_logic"
   },
@@ -11422,16 +11577,21 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004ec20",
    "entry_va": "0x0044ec20",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The native recurrence matches one world-42 CTF initialization from seed argument 707727802 through 132 pickup draws and the flag draw (value 8802, post-state 0x22629488). One natural world-41 Keep-loss snapshot records a single transition from 0x224b194a to 0xd7dafae5; the native replay selects record 349 and matches published XYZ. Its original trace did not capture the call site. Other modes/tracks, retries and unrelated random consumers remain open.",
    "id": "fn_0044ec20",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044ec20",
    "primary_category": "game_logic"
   },
@@ -11482,13 +11642,14 @@
    "entry_rva": "0x0004ed60",
    "entry_va": "0x0044ed60",
    "evidence": [
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "analysis/evidence/MCR-07-TRACK-INVENTORY.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Selector-table getter. Reads 12-byte triples from the ordinary table at VA `0x46cbb8` for rows 0\u20137, or from VA `0x46cf78` for row `-1`; the first dword yields the candidate resource ID.",
    "id": "fn_0044ed60",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0044ed60",

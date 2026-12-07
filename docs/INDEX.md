@@ -49,7 +49,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [RACE-PATH-MAP.md](RACE-PATH-MAP.md) | End-to-end single-player race path: original routines, native entry points, call order, evidence, open branches and deviations. |
 | [MCR-10-HISTORY.md](MCR-10-HISTORY.md) | Reconstructed MCR-10 history from the merged MCR-09 baseline to code head `18486d2`: phase chronology, corrections, preserved visual evidence and current limits. |
 | [ROADMAP.md](ROADMAP.md) | Milestone status and exit gates (current). |
-| [COMPARISON.md](COMPARISON.md#mcr-09-drivable-a1-simulation) | Current A1 driving and scene comparison boundary; includes earlier vehicle and course baselines. |
+| [COMPARISON.md](COMPARISON.md#mcr-12-offline-fun-modes) | Current Fun-mode verification boundary plus earlier vehicle and course comparisons. |
 
 ## Architecture and development
 
@@ -120,6 +120,19 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md](../analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md) | Multiplayer entry, split screen, Versus and Fun-mode routes, edge table and unreached network dialogs. |
 | [analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md](../analysis/evidence/FRONTEND-LOAD-CHAMPIONSHIP.md) | When the original writes, offers, loads and erases a saved championship, its layout and the native boundary. |
 | [analysis/evidence/FRONTEND-LOCAL-EDGES.md](../analysis/evidence/FRONTEND-LOCAL-EDGES.md) | Observed local-play edges: drivers, first-car money box, garage Sell mode, course selectors, setup preselection and remaining native differences. |
+| [analysis/evidence/FUN-TRACK-WORLD-MAPPING.md](../analysis/evidence/FUN-TRACK-WORLD-MAPPING.md) | Fun track world-resource mapping and spawn evidence. |
+| [analysis/evidence/MCR-12-CURRENT-STATE-AUDIT.md](../analysis/evidence/MCR-12-CURRENT-STATE-AUDIT.md) | Fun mode evidence boundaries, native coverage and open comparisons. |
+| [analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md](../analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md) | Original Capture candidate lists for worlds 41–51 and one world-42 seeded pickup-to-flag sequence matched against native placement. |
+| [analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md](../analysis/evidence/MCR-12-FUN-PAUSE-CANCEL.md) | Solo Deathmatch and prepared-possession Keep pause and cancellation through results and rating to the Fun track selector. |
+| [analysis/evidence/MCR-12-FUN-TIME-LIMIT.md](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md) | Original CTF countdown origin, natural one-minute expiry and one-player Results screen, plus a prepared branch probe. |
+| [analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md) | Target-guided natural world-41 CTF pickup, capture score, replacement, and sampled native replay boundaries. |
+| [analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md) | Five instrumented target-guided world-41 Keep runs; the fifth records thirteen natural periodic points, with sampled native cadence and score-preservation regressions. |
+| [analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md](../analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md) | One original periodic Keep award from a prepared score-14 baseline and a native fourteen-interval regression; natural score growth beyond thirteen remains unverified. |
+| [analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md) | Prepared and natural world-41 Keep loss traces; the natural run records next-update ownership clear/replacement, one sampled RNG/XYZ match, and a 120-update respawn. |
+| [analysis/evidence/FUN-MODE-RULE-STATIC.md](../analysis/evidence/FUN-MODE-RULE-STATIC.md) | Fun mode scoring, flag interactions and rule evidence. |
+| [analysis/evidence/FUN-PLASMA-EDGE.md](../analysis/evidence/FUN-PLASMA-EDGE.md) | Captured ID-2 Plasma definition and x86 edge branch, plus a bounded original/native world-41 trajectory comparison. |
+| [analysis/evidence/FUN-MISSILE-ACCELERATION.md](../analysis/evidence/FUN-MISSILE-ACCELERATION.md) | ID-3 Missile launch scalar, zero-spread definition, acceleration and native-only boundary. |
+| [analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md) | Captured ID-8 definition, pinned x86 hit-mask path, and bounded original launch and prepared self-impact comparisons. |
 | [analysis/evidence/FRONTEND-LOCAL-PLAYERS.md](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md) | Local players 1 to 4: combos, refusals, stored slots, emblem collision, turns and the course selector after the last Start. |
 | [analysis/evidence/FRONTEND-GARAGE-ROUTES.md](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md) | Garage items, prices, slots and sale rules for all eight cars, selector previews, game-menu routes and exit-box outcomes. |
 | [analysis/evidence/FRONTEND-ANIMATION.md](../analysis/evidence/FRONTEND-ANIMATION.md) | Garage item and pointer animation rules, Options panel slide-in frames and sequence comparisons. |

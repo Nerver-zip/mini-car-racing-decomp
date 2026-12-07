@@ -7,6 +7,7 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -187,6 +188,59 @@ int main() {
     CHECK(app::frontend_vehicle_front_mounts[2] == 2U);
     for (const auto& vehicle : app::frontend_vehicle_equipment)
         for (const auto category : vehicle) CHECK(category.size() == 9U);
+
+    // Deathmatch results draw one row per participant (rank, name, kills, total).
+    // A solo result must draw only the first row band; the header and the
+    // second band stay identical to an empty result.
+    {
+        formats::SystemFont glyphs;
+        for (const char c : std::string_view(
+                 "0123456789.-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")) {
+            auto& glyph = glyphs.glyphs[static_cast<unsigned char>(c)];
+            glyph.width = 1U;
+            glyph.height = 1U;
+        }
+        glyphs.pixels = {15U};
+        app::FrontendComposeAssets results_assets;
+        const std::vector<std::uint16_t> black(640U * 480U, 0U);
+        results_assets.scene = black;
+        results_assets.font = &glyphs;
+        const auto band_differs = [](const render::FrontendCanvas& a,
+                                     const render::FrontendCanvas& b, int top) {
+            for (int y = top; y < top + 12; ++y)
+                for (int x = 27; x < 620; ++x)
+                    if (a.at(x, y) != b.at(x, y)) return true;
+            return false;
+        };
+        const auto compose = [&](const std::vector<app::PostRaceRow>& rows) {
+            app::FrontendNavigationState results;
+            results.screen = app::FrontendScreen::race_results;
+            results.post_race.fun_result = true;
+            results.post_race.fun_deathmatch_result = true;
+            results.post_race.rows = rows;
+            render::FrontendCanvas canvas;
+            app::compose_frontend_screen(canvas, results_assets, results, {});
+            return canvas;
+        };
+        app::PostRaceRow self_row;
+        self_row.name = "PLAYER";
+        self_row.rank = 1;
+        self_row.kills = 0;
+        self_row.total = 0;
+        app::PostRaceRow cpu_row;
+        cpu_row.name = "CPU";
+        cpu_row.rank = 2;
+        cpu_row.kills = 0;
+        cpu_row.total = 0;
+        const auto empty = compose({});
+        const auto solo = compose({self_row});
+        CHECK(band_differs(solo, empty, 178));
+        CHECK(!band_differs(solo, empty, 198));
+        const auto duel = compose({self_row, cpu_row});
+        CHECK(band_differs(duel, empty, 198));
+        CHECK(band_differs(duel, solo, 198));
+        CHECK(!band_differs(duel, solo, 178));
+    }
 
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

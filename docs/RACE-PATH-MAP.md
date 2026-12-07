@@ -170,12 +170,25 @@ verified.
 
 The coordinator `0x4201b0` runs the freeze check, AI, `0x408470`/`0x408590`,
 pairwise car collision `0x40d9b0`, face/contact update `0x40a0a0`,
-`0x4117c0` course collision, `0x40b460` post-collision/skid/dust work, and
-checkpoints. Within the collision stage, `0x412190` tests candidate triangle
-edges and updates ground contact, `0x412ad0` tests movement against indexed
-face edges, and `0x409650` performs the barrier-ellipse response. `0x40c9f0`
-is the swept checkpoint segment test; kind 2 sets `+0xad1` and advances laps,
-kind 1 advances `+0xad4` in order.
+post-collision/skid/dust work and checkpoints. Its call to `0x4117c0` at
+`0x4204e1` is a distinct projectile-manager pass, not vehicle-body collision:
+it calls `0x411b40` to move each active shot, `0x412ad0` for its indexed-edge
+response, then `0x412190` for surviving-shot ground contact. It checks
+projectile/vehicle intersection through `0x40a680` and applies definition
+damage through `0x40ef00`. `0x409650` is the separate vehicle barrier-ellipse
+response. `0x40c9f0` is the swept checkpoint segment test; kind 2 sets `+0xad1`
+and advances laps, kind 1 advances `+0xad4` in order.
+
+The native Fun path now has a bounded projectile world for IDs 0 (machine gun),
+2 (Plasma), 3 (Missile), 4 (Laser) and 8 (Disruptor). The Plasma edge branch is
+backed by the ID-2 definition row and x86 path, with a native synthetic-edge
+regression. One original Plasma direction change matches a native world-41 replay; a follow-up hook observes the direction change inside FUN_00412ad0; the original edge identity remains open. The ID-8 path uses
+the captured accelerating, two-projectile row and pinned participant-hit-mask
+and impact-lifetime branches. One original stationary launch matches both
+native slots through tick 510; original impact remains unobserved.
+Other weapon definitions, their effects and broader combat scoring are not
+covered by this path. See [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md)
+and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).
 
 Native `step_original_vehicle` and `CourseCollisionWorld` reproduce the
 movement, steering, ground sampling, barrier response, skid/dust emission and

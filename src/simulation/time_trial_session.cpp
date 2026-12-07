@@ -1,4 +1,5 @@
 #include "mcr/simulation/time_trial_session.hpp"
+#include "mcr/simulation/course_segment_crossing.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -153,24 +154,15 @@ void TimeTrialSession::test_checkpoint_crossings() {
     for (std::size_t p = 0; p < 2U; ++p) {
         const float px = driver_.probe_prev[p][0];
         const float py = driver_.probe_prev[p][1];
-        const float qx = driver_.probe_cur[p][0] - px;
-        const float qy = driver_.probe_cur[p][1] - py;
         for (std::size_t i = 0; i < config_.segments.size(); ++i) {
             const auto& s = config_.segments[i];
-            const float sx = s.x1 - s.x0;
-            const float sy = s.y1 - s.y0;
-            const float det = sx * qy - sy * qx;
-            if (det == 0.0F) continue;
-            const float inv = 1.0F / det;
-            const float wx = px - s.x0;
-            const float wy = py - s.y0;
-            const float u = (wx * qy - wy * qx) * inv;
-            if (u < 0.0F || u > 1.0F) continue;
-            const float v = -(((s.x0 - px) * sy - (s.y0 - py) * sx)) * inv;
-            if (v < 0.0F || v > 1.0F) continue;
+            const auto crossing = course_segment_crossing(
+                {s.x0, s.y0}, {s.x1, s.y1}, {px, py},
+                {driver_.probe_cur[p][0], driver_.probe_cur[p][1]});
+            if (!crossing) continue;
             driver_.last_segment = static_cast<std::int32_t>(i);
-            driver_.last_segment_t = u;
-            driver_.crossing_flag = !((sx * wy - sy * wx) > 0.0F);
+            driver_.last_segment_t = crossing->segment_fraction;
+            driver_.crossing_flag = crossing->crossing_flag;
             on_segment_crossed(i);
         }
     }

@@ -320,6 +320,8 @@ inline constexpr FrontendRect pause_box{193, 164, 253, 152};
 inline constexpr FrontendRect pause_box_title{200, 171, 239, 27};
 inline constexpr std::array<FrontendRect, 3U> pause_box_buttons{{
     {225, 215, 188, 23}, {225, 250, 188, 23}, {225, 285, 188, 23}}};
+inline constexpr std::array<FrontendRect, 2U> fun_pause_box_buttons{{
+    {225, 250, 188, 23}, {225, 285, 188, 23}}};
 
 inline void draw_pause_box(FrontendCanvas& canvas, const FrontendWidgetArt& art,
                            const formats::SystemFont& font,
@@ -332,6 +334,22 @@ inline void draw_pause_box(FrontendCanvas& canvas, const FrontendWidgetArt& art,
     canvas.label(font, "Pause", pause_box_title);
     for (std::size_t i = 0U; i < labels.size(); ++i) {
         const auto& button = pause_box_buttons[i];
+        canvas.button(art, font, labels[i], button.x, button.y, button.width,
+                      focused == static_cast<int>(i),
+                      pressed == static_cast<int>(i));
+    }
+}
+
+inline void draw_fun_pause_box(FrontendCanvas& canvas, const FrontendWidgetArt& art,
+                               const formats::SystemFont& font,
+                               int focused, int pressed = -1) noexcept {
+    constexpr std::array<std::string_view, 2U> labels{"Cancel race", "Ok"};
+    canvas.tint(pause_box);
+    canvas.frame(art, pause_box);
+    canvas.plate(pause_box_title);
+    canvas.label(font, "Pause", pause_box_title);
+    for (std::size_t i = 0U; i < labels.size(); ++i) {
+        const auto& button = fun_pause_box_buttons[i];
         canvas.button(art, font, labels[i], button.x, button.y, button.width,
                       focused == static_cast<int>(i),
                       pressed == static_cast<int>(i));

@@ -1089,8 +1089,17 @@ FrontendTransitionResult apply_frontend_action(
                               FrontendTransitionStatus::selection_updated);
         }
         if (action == FrontendAction::confirm_selected_course) {
+            if (frontend_fun_course_selector(state) && !state.network_session &&
+                state.local_player_count == 1U &&
+                frontend_fun_world_resource(state.selected_fun_track)) {
+                // Start an offline local Fun session; the native race loop owns its rules.
+                state.screen = FrontendScreen::time_trial_race;
+                return result_for(from, state,
+                                  FrontendTransitionStatus::transitioned,
+                                  FrontendEffect::launch_fun_sandbox);
+            }
             if (state.local_mode_session) {
-                // Versus and Fun ask for the course after the last player's
+                // Versus and multiplayer Fun ask for the course after the last player's
                 // Start; there is no race for these modes.
                 state.notice_return = FrontendScreen::course_selector;
                 state.screen = FrontendScreen::unsupported_mode_notice;
@@ -1594,6 +1603,12 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::overall_rating:
         if (action == FrontendAction::overall_rating_ok) {
+            if (state.post_race.fun_result) {
+                state.post_race = {};
+                state.screen = FrontendScreen::course_selector;
+                return result_for(from, state,
+                                  FrontendTransitionStatus::transitioned);
+            }
             state.screen =
                 state.post_race.outcome == PostRaceOutcome::not_qualified
                     ? FrontendScreen::not_qualified

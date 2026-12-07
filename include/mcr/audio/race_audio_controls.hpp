@@ -36,10 +36,10 @@ struct RaceLoopInputs {
     double velocity_x{}, velocity_y{};
     float throttle_target{}, nominal_speed{}, slip{};
     std::int32_t engine_base_hz{30870};
-    bool active{true}, grounded{true}, boosted{};
+    bool active{true}, grounded{true}, boosted{}, emp_jammed{};
 };
 struct RaceLoopOutputs {
-    bool engine_active{}, skid_active{};
+    bool engine_active{}, skid_active{}, nitro_active{}, emp_active{};
     std::int32_t engine_frequency{};
     std::uint8_t engine_volume{}, skid_volume{};
 };

@@ -3,6 +3,12 @@
 #include <array>
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
+#include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_flag_world.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -60,6 +66,18 @@ struct NativeOriginalDriveLoopCallbacks {
     // Time Trial only: called with the session before the first frame and after
     // every completed step so renderers can mirror lamp/HUD state.
     std::function<void(const simulation::TimeTrialSession&)> on_session;
+    std::function<void(const simulation::FunModeSession&)> on_fun_session;
+    std::function<void(simulation::FunScoreEvent, std::uint64_t)> on_fun_score_event;
+    std::function<void(const simulation::FunFlagWorld&)> on_fun_world;
+    std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
+                       std::size_t, std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
+    std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
+    std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
+    std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
+                       const simulation::OriginalVehicleState&)> on_fun_rear_mines;
+    std::function<void(const simulation::OriginalVehicleState&)> on_fun_jumpjet;
+    std::function<void(const simulation::OriginalVehicleState&)> on_fun_empty_weapon;
+    std::function<NativeDriveFinishChoice()> on_fun_finish;
     std::function<void()> on_reset;
     // QA only (MCR_QA_RACE_CAPTURE_TICKS, with a scripted input): called with
     // the scene of the requested race attempt and race tick up to date.
@@ -89,9 +107,25 @@ struct NativeOriginalDriveLoopOptions {
     // checkpoint respawn). Cannot be combined with replay recording/playback:
     // the v1 replay validator does not model the session.
     std::optional<simulation::TimeTrialConfig> time_trial;
+    std::optional<simulation::FunModeSessionConfig> fun_session;
+    std::optional<simulation::FunRefillState> fun_equipment;
+    std::optional<simulation::FunFlagWorld> fun_world;
+    // Owned by the caller for the whole process. The drive loop seeds it only
+    // on the first Fun launch and then continues the stream. Null uses a
+    // loop-local state, which suits a single standalone run.
+    simulation::FunGameplayRng* fun_rng{};
+    std::optional<simulation::FunCaptureLine> fun_capture_line;
+    float fun_probe_half_extent{};
     // SDL scancodes for up, down, left and right. All zero keeps the
     // standalone arrows/WASD mapping.
     std::array<std::uint16_t, 4U> drive_scancodes{};
+    std::array<std::uint16_t, 3U> fun_front_scancodes{};
+    std::uint16_t fun_rear_scancode{};
+    std::uint16_t fun_extra_scancode{};
+    std::int32_t fun_extra_id{-1};
+    std::int32_t fun_rear_weapon_id{-1};
+    std::array<std::int32_t, 3U> fun_front_weapon_ids{-1, -1, -1};
+    float fun_model_half_extent{};
 };
 
 // Maps held drive controls to OriginalVehicleInput using Asphalt Duell's

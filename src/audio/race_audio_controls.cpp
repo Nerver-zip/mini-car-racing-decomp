@@ -10,6 +10,8 @@ RaceLoopOutputs RaceAudioControls::step(const RaceLoopInputs& in) noexcept {
         !std::isfinite(in.throttle_target) || !std::isfinite(in.slip) ||
         !std::isfinite(in.velocity_x) || !std::isfinite(in.velocity_y) ||
         in.engine_base_hz < 10000) return out;
+    out.nitro_active = in.boosted;
+    out.emp_active = in.emp_jammed;
     if (in.grounded && in.slip > 5.0F) {
         const float level = in.slip / 30.0F - 0.4F;
         // 0x40c489..0x40c498 skips both start and stop when negative;

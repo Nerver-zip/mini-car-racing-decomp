@@ -850,7 +850,8 @@ load_main_menu_image(const std::filesystem::path& path) {
 
 // Diagnostic only: MCR_FRONTEND_POST_RACE opens a post-race screen with a
 // table transcribed from an original capture, so its composition can be
-// compared. Normal play cannot reach these screens (no Championship race).
+// compared. Championship races remain unavailable; solo Fun modes reach
+// the results and rating screens through their finish path.
 // "screen=...;race=N;qualifying=N;outcome=...;rows=name,kills,accidents,
 // extras,rank,total,points,emblem|..."
 void apply_post_race_diagnostic(const char* spec,
@@ -1501,15 +1502,17 @@ void present_canvas(SDL_Renderer* renderer, SDL_Texture* texture,
                            const std::filesystem::path& system_font8_path,
                            std::size_t course, std::size_t vehicle,
                            std::size_t paint, unsigned master_volume,
-                           std::size_t car_graphics,
+                           std::size_t car_graphics, bool fun_sandbox,
                            FrontendRaceRecord& record, SDL_Window* window) {
     std::vector<std::string> arguments{
         "mini-car-racing", "--dat", dat_path.string(), "--font8",
-        system_font8_path.string(), "--drive", "--time-trial",
-        "--frontend-session", "--size", "640", "480", "--course",
+        system_font8_path.string(), "--drive",
+        "--frontend-session", "--size", "640", "480",
+        fun_sandbox ? "--sandbox-course" : "--course",
         std::to_string(course), "--model", std::to_string(vehicle),
         "--variant", std::to_string(paint), "--master-volume", std::to_string(master_volume),
         "--car-graphics", std::to_string(car_graphics)};
+    if (!fun_sandbox) arguments.push_back("--time-trial");
     std::vector<char*> argv;
     argv.reserve(arguments.size());
     for (auto& argument : arguments) argv.push_back(argument.data());
@@ -1805,7 +1808,8 @@ int run_native_frontend(const std::filesystem::path& dat_path,
                                                    *control.selection_action);
             } else {
                 transition = apply_frontend_action(state, control.action);
-                launch_race = transition.effect == FrontendEffect::launch_time_trial;
+                launch_race = transition.effect == FrontendEffect::launch_time_trial ||
+                              transition.effect == FrontendEffect::launch_fun_sandbox;
                 quit_process = transition.effect == FrontendEffect::quit_application;
             }
             // After a purchase the menu opens with its default focus.
@@ -2677,35 +2681,102 @@ int run_native_frontend(const std::filesystem::path& dat_path,
 
         if (quit_process || !running) break;
         if (launch_race) {
-            const std::size_t course = state.selected_course;
+            const bool fun_sandbox = frontend_fun_course_selector(state);
+            const std::size_t course = fun_sandbox
+                ? *frontend_fun_world_resource(state.selected_fun_track)
+                : state.selected_course;
             FrontendRaceRecord record;
+            if (fun_sandbox) {
+                record.fun_session = simulation::FunModeSessionConfig{
+                    static_cast<simulation::FunMode>(state.fun_game),
+                    state.fun_time_limit ? simulation::FunLimitKind::minutes
+                                         : simulation::FunLimitKind::score,
+                    state.fun_limit, 1U};
+                // Isolated QA: shorten flag limits or use a one-minute solo
+                // Deathmatch, where no opponent is silently introduced.
+                if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE")) {
+                    record.fun_session->limit = 1;
+                    if (record.fun_session->mode == simulation::FunMode::deathmatch ||
+                        std::getenv("MCR_QA_FUN_TIMED_FINISH_FIXTURE"))
+                        record.fun_session->limit_kind = simulation::FunLimitKind::minutes;
+                }
+                record.fun_loadout = state.loadout;
+                record.fun_equipment = fun_front_refill_state(state.loadout);
+            }
             // Frontend binding order is up, left, right, down.
             const auto& keys =
                 state.driver_binding_sets.at(state.selected_driver_slot);
             record.drive_scancodes = {keys[0], keys[3], keys[1], keys[2]};
-            if (state.course_record_ticks.at(course) > 0) {
+            record.fun_front_scancodes = {keys[6], keys[7], keys[8]};
+            record.fun_rear_scancode = keys[5];
+            record.fun_extra_scancode = keys[4];
+            if (!fun_sandbox && state.course_record_ticks.at(course) > 0) {
                 record.best_ticks = state.course_record_ticks.at(course);
+            }
+            if (fun_sandbox) {
+                (void)SDL_SetWindowTitle(window,
+                    "Asphalt Duell - Fun practice (partial rules)");
             }
             const int race_exit = run_race(
                 dat_path, system_font8_path, course, state.selected_vehicle,
                 state.player_emblems[0],
                 frontend_volume_master(state.sound_volume),
-                static_cast<std::size_t>(state.car_graphics_quality), record, window);
-            if (record.improved && record.best_ticks) {
+                static_cast<std::size_t>(state.car_graphics_quality), fun_sandbox, record, window);
+            if (fun_sandbox) (void)SDL_SetWindowTitle(window, "Asphalt Duell");
+            if (!fun_sandbox && record.improved && record.best_ticks) {
                 state.course_record_ticks.at(course) = *record.best_ticks;
                 state.course_record_drivers.at(course) =
                     state.driver_names.at(state.selected_driver_slot);
                 persist();
             }
             state.screen = FrontendScreen::time_trial_race;
-            if (race_exit == native_race_frontend_cancelled) {
+            if (race_exit == native_race_frontend_cancelled && !fun_sandbox) {
                 (void)apply_frontend_action(
                     state, FrontendAction::escape_from_time_trial);
                 (void)apply_frontend_action(
                     state, FrontendAction::pause_cancel_race);
-            } else if (race_exit == native_race_frontend_finished) {
-                (void)apply_frontend_action(
-                    state, FrontendAction::finish_time_trial);
+            } else if (race_exit == native_race_frontend_finished ||
+                       (fun_sandbox && race_exit == native_race_frontend_cancelled)) {
+                if (fun_sandbox && record.fun_session && !record.fun_standings.empty()) {
+                    state.post_race = {};
+                    state.post_race.fun_result = true;
+                    state.post_race.fun_deathmatch_result =
+                        record.fun_session->mode == simulation::FunMode::deathmatch;
+                    for (const auto& standing : record.fun_standings) {
+                        const bool is_self = standing.participant == 0U;
+                        PostRaceRow row;
+                        // Original Deathmatch evidence (FUN-MODE-RULE-STATIC, prepared duel): the
+                        // displayed kill total equals the credited kills. Self-destruction
+                        // presentation is not verified and is not shown here.
+                        row.kills = static_cast<std::int32_t>(standing.eliminations);
+                        row.total = row.kills;
+                        row.rank = static_cast<std::int32_t>(standing.rank);
+                        row.points = standing.score;
+                        if (is_self && (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") ||
+                                        std::getenv("MCR_QA_FUN_TELEMETRY")))
+                            std::cout << "fun_qa_result score=" << standing.score
+                                      << " self_destructions=" << standing.self_destructions
+                                      << std::endl;
+                        // QA only: every result row, so multi-participant rank output can be checked.
+                        if (std::getenv("MCR_QA_FUN_FINISH_FIXTURE") ||
+                            std::getenv("MCR_QA_FUN_TELEMETRY"))
+                            std::cout << "fun_qa_standing participant=" << standing.participant
+                                      << " rank=" << standing.rank
+                                      << " score=" << standing.score
+                                      << " eliminations=" << standing.eliminations
+                                      << " self_destructions=" << standing.self_destructions
+                                      << std::endl;
+                        row.name = is_self
+                            ? state.driver_names.at(state.selected_driver_slot)
+                            : "Participant " + std::to_string(standing.participant + 1U);
+                        row.emblem = is_self ? state.player_emblems[0] : std::uint8_t{0};
+                        state.post_race.rows.push_back(std::move(row));
+                    }
+                    state.screen = FrontendScreen::race_results;
+                } else {
+                    (void)apply_frontend_action(
+                        state, FrontendAction::finish_time_trial);
+                }
             } else {
                 running = false;
             }

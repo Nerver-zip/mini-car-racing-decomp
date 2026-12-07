@@ -1,4 +1,8 @@
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/simulation/fun_vehicle_lifecycle.hpp"
+#include "mcr/simulation/fun_combat_attribution.hpp"
+#include "mcr/simulation/fun_extra.hpp"
+#include "mcr/simulation/fun_qa_stationary_participants.hpp"
 
 #include "mcr/simulation/vehicle_simulation.hpp"
 
@@ -70,7 +74,7 @@ enum Key : std::size_t { w, up, s, down, a, left, d, right, key_count };
 
 // QA-only tick-indexed input for live Time Trial sessions. Each line of the
 // file named by MCR_QA_INPUT_SCRIPT is "start_tick end_tick mask", with the
-// QA shim's key bits (1 up, 2 down, 4 left, 8 right).
+// QA shim's key bits (1 up, 2 down, 4 left, 8 right; 0x40/0x80/0x100 front slots).
 struct ScriptedInputSpan {
     std::uint64_t start{};
     std::uint64_t end{};
@@ -91,6 +95,67 @@ struct ScriptedInputSpan {
     return spans;
 }
 
+// QA/TEST-ONLY, NOT ORIGINAL: MCR_QA_FUN_CONTROLLED_PARTICIPANT=<0..7> adds
+// that many stationary extra participants to a Fun session. Unset or 0 keeps
+// the normal solo session. See fun_qa_stationary_participants.hpp.
+[[nodiscard]] std::size_t qa_stationary_participant_count() {
+    const char* text = std::getenv("MCR_QA_FUN_CONTROLLED_PARTICIPANT");
+    if (text == nullptr || *text == '\0') return 0U;
+    char* end = nullptr;
+    const auto value = std::strtoul(text, &end, 10);
+    if (end == text || *end != '\0' ||
+        value > simulation::FunQaStationaryParticipants::maximum_count) {
+        throw std::invalid_argument("MCR_QA_FUN_CONTROLLED_PARTICIPANT must be 0..7");
+    }
+    return static_cast<std::size_t>(value);
+}
+
+// QA/TEST-ONLY, NOT ORIGINAL: MCR_QA_FUN_CONTROLLED_ROUNDS=<0..99> sets the
+// owner's first front slot to that many rounds at each Fun setup, only when
+// controlled participants are present. One Laser pull deals 40 damage, so a
+// kill needs two pulls and the purchased single round is not enough.
+[[nodiscard]] std::uint32_t qa_controlled_rounds(std::size_t qa_stationary_count) {
+    const char* text = std::getenv("MCR_QA_FUN_CONTROLLED_ROUNDS");
+    if (qa_stationary_count == 0U || text == nullptr || *text == '\0') return 0U;
+    char* end = nullptr;
+    const auto value = std::strtoul(text, &end, 10);
+    if (end == text || *end != '\0' || value > 99U) {
+        throw std::invalid_argument("MCR_QA_FUN_CONTROLLED_ROUNDS must be 0..99");
+    }
+    return static_cast<std::uint32_t>(value);
+}
+
+// QA only: teleport tick of the objective fixture (default 369, after green).
+[[nodiscard]] std::uint64_t qa_objective_tick() {
+    const char* text = std::getenv("MCR_QA_FUN_OBJECTIVE_TICK");
+    if (text == nullptr || *text == '\0') return 369U;
+    char* end = nullptr;
+    const auto value = std::strtoull(text, &end, 10);
+    if (end == text || *end != '\0') {
+        throw std::invalid_argument("MCR_QA_FUN_OBJECTIVE_TICK must be an unsigned integer");
+    }
+    return value;
+}
+
+// Restores stream flags and precision on scope exit. The QA traces use
+// std::setprecision(17); without this guard that format sticks to std::cout.
+class StreamFormatGuard {
+public:
+    explicit StreamFormatGuard(std::ostream& stream)
+        : stream_(stream), flags_(stream.flags()), precision_(stream.precision()) {}
+    ~StreamFormatGuard() {
+        stream_.flags(flags_);
+        stream_.precision(precision_);
+    }
+    StreamFormatGuard(const StreamFormatGuard&) = delete;
+    StreamFormatGuard& operator=(const StreamFormatGuard&) = delete;
+
+private:
+    std::ostream& stream_;
+    std::ios_base::fmtflags flags_;
+    std::streamsize precision_;
+};
+
 // QA only: "race:tick,race:tick"; races count from 1, ticks from the race load.
 [[nodiscard]] std::vector<std::array<std::uint64_t, 2U>> load_qa_race_ticks(
     const char* variable) {
@@ -108,12 +173,18 @@ struct ScriptedInputSpan {
     throw std::runtime_error("QA race capture ticks are malformed");
 }
 
-[[nodiscard]] simulation::OriginalVehicleInput scripted_input(
+[[nodiscard]] unsigned scripted_mask(
     const std::vector<ScriptedInputSpan>& spans, std::uint64_t tick) noexcept {
     unsigned mask = 0U;
     for (const auto& span : spans) {
         if (tick >= span.start && tick < span.end) mask |= span.mask;
     }
+    return mask;
+}
+
+[[nodiscard]] simulation::OriginalVehicleInput scripted_input(
+    const std::vector<ScriptedInputSpan>& spans, std::uint64_t tick) noexcept {
+    const unsigned mask = scripted_mask(spans, tick);
     return map_drive_keys_to_original_input(
         (mask & 4U) != 0U, (mask & 8U) != 0U, (mask & 1U) != 0U,
         (mask & 2U) != 0U);
@@ -216,6 +287,118 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     if (options.playback_replay) {
         smoke_pool.step_lifetimes(simulation::kOriginalSmokeStepsBeforeGreen);
     }
+    if (options.fun_session && (options.time_trial || options.playback_replay ||
+                                options.record_trace_path)) {
+        throw std::invalid_argument("Fun session cannot use Time Trial or replay");
+    }
+    const std::size_t qa_stationary_count =
+        options.fun_session ? qa_stationary_participant_count() : 0U;
+    const std::uint32_t qa_rounds = qa_controlled_rounds(qa_stationary_count);
+    const std::uint64_t qa_objective_teleport_tick =
+        options.fun_session ? qa_objective_tick() : 369U;
+    std::optional<simulation::FunModeSession> fun_session;
+    simulation::FunModeSessionConfig fun_config{};
+    if (options.fun_session) {
+        fun_config = *options.fun_session;
+        fun_config.participants += qa_stationary_count;
+        fun_session.emplace(fun_config);
+        std::cout << "fun_session=mode=" << static_cast<unsigned>(fun_config.mode)
+                  << " limit_kind=" << (fun_config.limit_kind == simulation::FunLimitKind::minutes ? "minutes" : "score")
+                  << " limit=" << fun_config.limit
+                  << " participants=" << fun_config.participants << std::endl;
+    }
+    std::optional<simulation::FunVehicleLifecycle> fun_lifecycle;
+    if (fun_session) fun_lifecycle.emplace(context.initial_state, context.collision_world);
+    std::optional<simulation::FunCombatAttribution> fun_combat;
+    if (fun_session) fun_combat.emplace(fun_config.participants);
+    std::optional<simulation::FunRefillWorld> fun_refill;
+    std::optional<simulation::FunRefillState> fun_equipment;
+    // Process-level stream from the caller (or loop-local for standalone runs).
+    // Only the first Fun launch seeds it; setup, restarts and mode switches
+    // continue the same state, as the original's coordinator does.
+    simulation::FunGameplayRng local_fun_rng;
+    simulation::FunGameplayRng& fun_rng = options.fun_rng ? *options.fun_rng : local_fun_rng;
+    if (fun_session && !fun_rng.seeded()) {
+        // The original seeds from GetTickCount/timeGetTime; steady_clock is a
+        // stand-in (see DEVIATIONS). A QA-only override replays a recorded seed.
+        const auto now = std::chrono::steady_clock::now().time_since_epoch();
+        auto seed = static_cast<std::uint32_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
+        if (const char* override_seed = std::getenv("MCR_QA_FUN_RNG_SEED"))
+            seed = static_cast<std::uint32_t>(std::strtoul(override_seed, nullptr, 0));
+        fun_rng.seed_once(seed);
+    }
+    // Attached regardless of fun_equipment so flag placement always draws from the shared stream.
+    if (options.fun_world) options.fun_world->use_shared_rng(fun_rng.state());
+    std::optional<simulation::FunFrontProjectileWorld> fun_projectiles;
+    if (fun_session && options.fun_equipment) {
+        fun_projectiles.emplace(context.collision_world);
+        fun_projectiles->reset(options.fun_front_weapon_ids);
+    }
+    // QA/TEST-ONLY, NOT ORIGINAL: stationary extra participants. They are hit
+    // by owner projectiles and go through the same attribution, destruction,
+    // respawn, score and limit code as the owner.
+    std::optional<simulation::FunQaStationaryParticipants> qa_participants;
+    if (qa_stationary_count > 0U) {
+        if (!fun_projectiles) {
+            throw std::invalid_argument(
+                "MCR_QA_FUN_CONTROLLED_PARTICIPANT requires Fun equipment");
+        }
+        qa_participants.emplace(context.collision_world, context.initial_state,
+                                context.parameters, qa_stationary_count);
+        std::cout << "fun_qa_fixture=controlled_participants count="
+                  << qa_stationary_count << " original=0" << std::endl;
+    }
+    std::array<bool, 3U> fun_fire_held{};
+    std::array<bool, 3U> fun_fire_pressed{};
+    std::array<bool, 3U> qa_previous_fire{};
+    std::optional<simulation::FunRearMineWorld> fun_rear_mines;
+    if (fun_session && options.fun_equipment) fun_rear_mines.emplace();
+    bool fun_rear_held = false;
+    simulation::FunRearActionSampler fun_rear_sampler;
+    bool fun_extra_held = false;
+    simulation::FunRearActionSampler fun_extra_sampler;
+    // QA-only counterpart of the prepared original Nitro loadout: the first
+    // car normally cannot mount Nitro, but is needed for a like-for-like trace.
+    const bool qa_prepared_nitro = fun_session && std::getenv("MCR_QA_FUN_NITRO_PREPARED");
+    const auto reset_fun_refill = [&] {
+        if (!fun_refill || !options.fun_equipment) return;
+        // No reseed here: per-race setup and in-race restarts continue the
+        // process-level stream (the seed is applied once, above).
+        fun_equipment = *options.fun_equipment;
+        if (qa_prepared_nitro) {
+            fun_equipment->extra_capacity = 3U;
+            fun_equipment->extra_remaining = 3U;
+        }
+        if (qa_rounds > 0U) {
+            fun_equipment->front[0].remaining =
+                std::max(fun_equipment->front[0].remaining, qa_rounds);
+        }
+        if (std::getenv("MCR_QA_FUN_TELEMETRY") != nullptr)
+            std::cout << "fun_qa_equipment weapon0=" << options.fun_front_weapon_ids[0]
+                      << " ammo=" << fun_equipment->front[0].remaining
+                      << " protection=" << static_cast<unsigned>(fun_equipment->special_remaining)
+                      << " extra=" << fun_equipment->extra_remaining
+                      << std::endl;
+        const auto& car = context.initial_state;
+        const formats::AsphaltDuellCoursePoint pos{static_cast<float>(car.pos_x),
+            static_cast<float>(car.pos_y), static_cast<float>(car.pos_z)};
+        fun_refill->initialize_original(
+            std::span<const formats::AsphaltDuellCoursePoint>(&pos, 1U), fun_rng.state(),
+            options.fun_session->mode == simulation::FunMode::keep_flag);
+        if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, 0U, {});
+    };
+    if (fun_session && options.fun_equipment) {
+        fun_refill.emplace(context.collision_world);
+        reset_fun_refill();
+    }
+    if (fun_session && std::getenv("MCR_QA_FUN_TELEMETRY"))
+        std::cout << "fun_qa_vehicle_setup motor=" << context.parameters.engine_upgrade_level
+                  << " tires=" << context.parameters.tire_upgrade_level
+                  << " armor=" << context.parameters.armor_upgrade_level
+                  << " base=" << context.parameters.base_accel
+                  << " power=" << context.parameters.top_speed
+                  << " max_health=" << context.parameters.max_health << std::endl;
     std::optional<simulation::TimeTrialSession> session;
     if (options.time_trial) session.emplace(*options.time_trial);
     std::optional<simulation::OriginalVehicleReplayResult> expected_playback;
@@ -273,7 +456,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::size_t reset_index{};
     std::size_t checkpoint_index{};
     std::uint64_t processed_steps{};
-    const auto qa_script = options.time_trial && !options.playback_replay
+    const auto qa_script = (options.time_trial || options.fun_session) && !options.playback_replay
         ? load_qa_input_script() : std::vector<ScriptedInputSpan>{};
     std::uint64_t qa_script_tick{};
     std::uint64_t qa_race{1U};
@@ -345,9 +528,30 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         smoke_pool.clear();
         replay_input = {};
         keys.fill(false);
+        fun_fire_held.fill(false);
+        fun_fire_pressed.fill(false);
+        qa_previous_fire.fill(false);
+        fun_rear_held = false;
+        fun_rear_sampler.reset();
+        fun_extra_held = false;
+        fun_extra_sampler.reset();
+        if (fun_rear_mines) fun_rear_mines->reset();
+        if (fun_projectiles) fun_projectiles->reset(options.fun_front_weapon_ids);
         applied_input = {};
         if (callbacks.on_reset) callbacks.on_reset();
         if (session) session.emplace(*options.time_trial);
+        if (fun_session) {
+            fun_session->reset();
+            fun_lifecycle->reset();
+            fun_combat->reset();
+            if (qa_participants) qa_participants->reset();
+            reset_fun_refill();
+            if (options.fun_world) {
+                options.fun_world->reset();
+                if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
+            }
+            if (callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
+        }
         qa_script_tick = 0U;
         ++qa_race;
         if (options.record_trace_path &&
@@ -367,6 +571,40 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     reset_at_current_tick();
     check_playback_checkpoint();
     if (session && callbacks.on_session) callbacks.on_session(*session);
+    if (fun_session && callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
+    const bool qa_fun_telemetry = fun_session && std::getenv("MCR_QA_FUN_TELEMETRY") != nullptr;
+    // Isolated QA only: reposition the car; world contact/crossing still
+    // decides pickup and scoring. Never used by normal interactive play.
+    const bool qa_fun_objective = fun_session && options.fun_world &&
+        std::getenv("MCR_QA_FUN_OBJECTIVE_FIXTURE") != nullptr;
+    const bool qa_fun_fatal_flag = qa_fun_objective &&
+        std::getenv("MCR_QA_FUN_FATAL_FLAG_FIXTURE") != nullptr;
+    // Flag world vehicles are indexed by participant ID: owner first, then the
+    // QA stationary participants in ID order (owner is participant 0).
+    std::array<simulation::FunFlagVehicle,
+               1U + simulation::FunQaStationaryParticipants::maximum_count> flag_buffer{};
+    const auto flag_vehicles = [&]() -> std::span<const simulation::FunFlagVehicle> {
+        std::size_t count = 0U;
+        flag_buffer[count++] = simulation::FunFlagVehicle{
+            &state, &context.parameters, options.fun_probe_half_extent};
+        if (qa_participants) {
+            for (std::size_t i = 0; i < qa_participants->size(); ++i) {
+                flag_buffer[count++] = simulation::FunFlagVehicle{
+                    &qa_participants->car(i), &qa_participants->params(i),
+                    options.fun_probe_half_extent};
+            }
+        }
+        return std::span<const simulation::FunFlagVehicle>(flag_buffer.data(), count);
+    };
+    const auto log_fun_pose = [&] {
+        if (qa_fun_telemetry)
+            std::cout << "fun_qa_pose tick=" << fun_session->ticks()
+                      << " x=" << state.pos_x << " y=" << state.pos_y
+                      << " z=" << state.pos_z << " active=" << state.car_active
+                      << " flag_carried=" << (fun_session->carrier().has_value() ? 1 : 0)
+                      << " score=" << fun_session->score(0) << std::endl;
+    };
+    log_fun_pose();
     callbacks.update_scene(state, skidmarks, smoke_pool);
     ++scene_updates;
     if (options.playback_replay) {
@@ -395,8 +633,28 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 break;
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 keys.fill(false);
+                fun_fire_held.fill(false);
+                fun_fire_pressed.fill(false);
+                fun_rear_held = false;
+                fun_extra_held = false;
                 break;
             case SDL_EVENT_KEY_DOWN:
+                if (fun_session && !event.key.repeat && options.fun_extra_scancode != 0U &&
+                    options.fun_extra_scancode == static_cast<std::uint16_t>(event.key.scancode))
+                    fun_extra_held = true;
+                if (fun_rear_mines && !event.key.repeat && options.fun_rear_scancode != 0U &&
+                    options.fun_rear_scancode == static_cast<std::uint16_t>(event.key.scancode)) {
+                    fun_rear_held = true;
+                }
+                if (fun_projectiles && !event.key.repeat) {
+                    for (std::size_t i = 0; i < fun_fire_held.size(); ++i) {
+                        if (options.fun_front_scancodes[i] != 0U &&
+                            options.fun_front_scancodes[i] == static_cast<std::uint16_t>(event.key.scancode)) {
+                            if (!fun_fire_held[i]) fun_fire_pressed[i] = true;
+                            fun_fire_held[i] = true;
+                        }
+                    }
+                }
                 if (event.key.key == SDLK_ESCAPE) {
                     if (!callbacks.on_pause) {
                         running = false;
@@ -405,6 +663,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         switch (choice) {
                         case NativeDrivePauseChoice::resume:
                             keys.fill(false);
+                            fun_fire_held.fill(false);
+                            fun_fire_pressed.fill(false);
+                            fun_rear_held = false;
+                            fun_extra_held = false;
                             applied_input = {};
                             clock.reset();
                             previous_frame = std::chrono::steady_clock::now();
@@ -454,6 +716,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 break;
             case SDL_EVENT_KEY_UP:
+                if (options.fun_extra_scancode != 0U &&
+                    options.fun_extra_scancode == static_cast<std::uint16_t>(event.key.scancode))
+                    fun_extra_held = false;
+                if (options.fun_rear_scancode != 0U &&
+                    options.fun_rear_scancode == static_cast<std::uint16_t>(event.key.scancode))
+                    fun_rear_held = false;
+                for (std::size_t i = 0; i < fun_fire_held.size(); ++i) {
+                    if (options.fun_front_scancodes[i] != 0U &&
+                        options.fun_front_scancodes[i] == static_cast<std::uint16_t>(event.key.scancode))
+                        fun_fire_held[i] = false;
+                }
                 (void)drive_key(event.key, false);
                 break;
             case SDL_EVENT_WINDOW_RESTORED:
@@ -530,6 +803,37 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 recording.input_transitions.push_back({state.tick, input});
                 applied_input = input;
             }
+            if (qa_fun_objective && fun_session->ticks() == qa_objective_teleport_tick) {
+                if (const auto flag = options.fun_world->ground_flag()) {
+                    state.pos_x = flag->position.x; state.pos_y = flag->position.y;
+                    state.pos_z = flag->position.z;
+                    state.vel_x = state.vel_y = state.vel_z = state.speed = 0.0;
+                    if (qa_fun_fatal_flag) {
+                        state.current_health = -1;
+                        fun_combat->observe_self_source(0U);
+                        std::cout << "fun_qa_fixture=fatal_flag_contact" << std::endl;
+                    }
+                    options.fun_world->reset_probe_history();
+                    std::cout << "fun_qa_fixture=flag_contact" << std::endl;
+                }
+            }
+            if (qa_fun_objective && options.fun_capture_line && fun_session->carrier() &&
+                fun_session->mode() == simulation::FunMode::capture_flag &&
+                (fun_session->ticks() == 389U || fun_session->ticks() == 390U)) {
+                const auto& line = *options.fun_capture_line;
+                const double dx = line.end.x - line.start.x;
+                const double dy = line.end.y - line.start.y;
+                const double length = std::hypot(dx, dy);
+                if (length > 0.0) {
+                    const double sign = fun_session->ticks() == 389U ? -1.0 : 1.0;
+                    state.pos_x = (line.start.x + line.end.x) * 0.5 - sign * dy / length;
+                    state.pos_y = (line.start.y + line.end.y) * 0.5 + sign * dx / length;
+                    state.vel_x = state.vel_y = state.vel_z = state.speed = 0.0;
+                    if (fun_session->ticks() == 389U)
+                        options.fun_world->reset_probe_history();
+                    std::cout << "fun_qa_fixture=capture_crossing side=" << sign << std::endl;
+                }
+            }
             bool run_physics = true;
             if (session && options.playback_replay) {
                 // HUD-only session during deterministic playback: mirror the
@@ -542,6 +846,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 run_physics = session->pre_step(state);
                 if (session->controls_locked()) input = {};
             }
+            if (fun_lifecycle) {
+                const bool was_active = state.car_active;
+                run_physics = fun_lifecycle->pre_step(state);
+                if (!was_active && state.car_active) fun_combat->clear(0U);
+            }
+            if (qa_participants) {
+                const auto respawned = qa_participants->pre_step(*fun_combat);
+                if (respawned > 0U && qa_fun_telemetry)
+                    std::cout << "fun_qa_participant_respawn tick=" << fun_session->ticks()
+                              << " count=" << respawned << std::endl;
+            }
             // NOTE: the sessionless replay path (record/playback) intentionally
             // does NOT mirror the coordinator destroyed pass (0x420512..0x420537
             // -> FUN_0040d380 clears +0x795): the destruction function and
@@ -552,18 +867,23 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             if (run_physics) {
                 if (!simulation::step_original_vehicle(
                         state, input, context.parameters, context.collision_world,
-                        &skidmarks, &smoke_pool, true)) {
+                        &skidmarks, &smoke_pool, true,
+                        fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
                     throw std::runtime_error("original physics rejected a fixed step");
                 }
             } else {
-                // Destroyed driver (+0x795 == 0): physics, contact and skid
-                // emission are skipped, while global FUN_00413220 still ages
-                // already-emitted trails; coasting/explosion motion is not
-                // reconstructed (see MCR-10-RACE-LIFECYCLE.md).
+                // Destroyed driver (+0x795 == 0): dynamics and ground contact
+                // are skipped; the coordinator still checks road barriers.
+                // Global FUN_00413220 also ages already-emitted trails.
                 smoke_pool.step_lifetimes(1);
                 state.collision_spark_this_tick = false;
                 state.barrier_sound_this_tick = false;
                 state.hazard_sound_count = 0U;
+                if (fun_lifecycle && !simulation::step_inactive_original_barriers(
+                        state, context.parameters, context.collision_world,
+                        fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
+                    throw std::runtime_error("inactive barrier pass rejected state");
+                }
                 ++state.tick;
             }
             if (session) {
@@ -635,6 +955,286 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
+            if (fun_session) {
+                std::vector<std::array<float, 3U>> expired_clusters;
+                if (fun_equipment) {
+                    // The QA traces below use std::setprecision(17); restore std::cout at block end.
+                    const StreamFormatGuard format_guard(std::cout);
+                    bool held = fun_extra_held;
+                    if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
+                        const unsigned mask = qa_input_races != 0U && qa_race > qa_input_races
+                            ? 0U : scripted_mask(qa_script, qa_script_tick - 1U);
+                        held = (mask & 0x400U) != 0U;
+                    }
+                    if (fun_session->finished()) held = false;
+                    const bool pressed = fun_extra_sampler.step(fun_session->ticks(), held);
+                    const bool jumpjet = simulation::activate_fun_jumpjet(
+                        state, *fun_equipment, qa_prepared_nitro ? 1 : options.fun_extra_id, pressed);
+                    const bool nitro = simulation::activate_fun_nitro(
+                        state, *fun_equipment, qa_prepared_nitro ? 1 : options.fun_extra_id, pressed);
+                    if (jumpjet && callbacks.on_fun_jumpjet) callbacks.on_fun_jumpjet(state);
+                    if (nitro && qa_fun_telemetry)
+                        std::cout << "fun_qa_nitro tick=" << fun_session->ticks()
+                                  << " ammo=" << fun_equipment->extra_remaining
+                                  << " timer=" << state.booster_timer << std::endl;
+                    if (qa_prepared_nitro && qa_fun_telemetry &&
+                        (fun_session->ticks() == 402U || fun_session->ticks() == 403U ||
+                         fun_session->ticks() == 408U || fun_session->ticks() == 414U ||
+                         fun_session->ticks() == 420U || fun_session->ticks() == 438U ||
+                         fun_session->ticks() == 462U || fun_session->ticks() == 498U ||
+                         fun_session->ticks() == 548U || fun_session->ticks() == 570U ||
+                         (fun_session->ticks() >= 571U && fun_session->ticks() <= 580U) ||
+                         fun_session->ticks() == 590U || fun_session->ticks() == 599U ||
+                         fun_session->ticks() == 600U))
+                        std::cout << "fun_qa_nitro_motion tick=" << fun_session->ticks()
+                                  << " x=" << std::setprecision(17) << state.pos_x
+                                  << " y=" << state.pos_y << " vx=" << state.vel_x
+                                  << " vy=" << state.vel_y << " timer=" << state.booster_timer
+                                  << " ammo=" << fun_equipment->extra_remaining
+                                  << " grip=" << static_cast<unsigned>(state.grip_state)
+                                  << " slip=" << state.slip_ratio
+                                  << " lat=" << state.lat_accel
+                                  << " maxlat=" << context.parameters.max_lat_accel << std::endl;
+                    if (jumpjet && qa_fun_telemetry)
+                        std::cout << "fun_qa_jumpjet tick=" << fun_session->ticks()
+                                  << " ammo=" << fun_equipment->extra_remaining
+                                  << " vel_z=" << std::setprecision(17) << state.vel_z << std::endl;
+                    if (qa_fun_telemetry && std::getenv("MCR_QA_FUN_UPGRADED_MOTION_TRACE") &&
+                        (fun_session->ticks() == 498U || fun_session->ticks() == 500U ||
+                         fun_session->ticks() == 503U || fun_session->ticks() == 504U ||
+                         fun_session->ticks() == 505U || fun_session->ticks() == 510U ||
+                         fun_session->ticks() == 516U || fun_session->ticks() == 522U ||
+                         fun_session->ticks() == 540U || fun_session->ticks() == 560U ||
+                         fun_session->ticks() == 580U || fun_session->ticks() == 600U ||
+                         fun_session->ticks() == 650U || fun_session->ticks() == 680U))
+                        std::cout << "fun_qa_upgraded_motion tick=" << fun_session->ticks()
+                                  << " x=" << std::setprecision(17) << state.pos_x
+                                  << " y=" << state.pos_y << " z=" << state.pos_z
+                                  << " vx=" << state.vel_x << " vy=" << state.vel_y
+                                  << " vz=" << state.vel_z << " pitch=" << state.pitch
+                                  << " air=" << static_cast<unsigned>(state.airborne_flag)
+                                  << " ammo=" << fun_equipment->extra_remaining << std::endl;
+                    if (qa_fun_telemetry && std::getenv("MCR_QA_FUN_JUMPJET_TRACE") &&
+                        (fun_session->ticks() == 403U || fun_session->ticks() == 408U ||
+                         fun_session->ticks() == 420U || fun_session->ticks() == 438U))
+                        std::cout << "fun_qa_jumpjet_motion tick=" << fun_session->ticks()
+                                  << " z=" << std::setprecision(17) << state.pos_z
+                                  << " vel_z=" << state.vel_z << std::endl;
+                }
+                if (state.fun_self_source_this_tick)
+                    fun_combat->observe_self_source(0U);
+                if (fun_rear_mines && fun_equipment) {
+                    if (std::getenv("MCR_QA_FUN_REAR_CONTACT") && !fun_rear_mines->mines().empty() &&
+                        (fun_session->ticks() == 425U || fun_session->ticks() == 440U)) {
+                        const auto& mine = fun_rear_mines->mines().front();
+                        state.pos_x = static_cast<double>(mine.x) +
+                            (fun_session->ticks() == 425U ? 0.2 : 0.0);
+                        state.pos_y = mine.y;
+                        state.pos_z = mine.z;
+                    }
+                    bool held = fun_rear_held;
+                    if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
+                        const unsigned mask = qa_input_races != 0U && qa_race > qa_input_races
+                            ? 0U : scripted_mask(qa_script, qa_script_tick - 1U);
+                        held = (mask & 0x200U) != 0U;
+                    }
+                    if (fun_session->finished()) held = false;
+                    const bool pressed = fun_rear_sampler.step(fun_session->ticks(), held);
+                    if (pressed && state.car_active && !fun_session->finished() &&
+                        state.emp.mask == 0U && options.fun_rear_weapon_id >= 0 &&
+                        fun_equipment->rear_remaining <= 0 &&
+                        callbacks.on_fun_empty_weapon) {
+                        callbacks.on_fun_empty_weapon(state);
+                    }
+                    const auto update = fun_rear_mines->step(state, context.parameters,
+                        *fun_equipment, options.fun_rear_weapon_id, pressed);
+                    expired_clusters = update.cluster_expirations;
+                    if (update.owner_hits) fun_combat->observe_self_source(0U);
+                    if (qa_fun_telemetry && (update.charge_consumed || update.owner_contacts))
+                        std::cout << "fun_qa_rear tick=" << fun_session->ticks()
+                                  << " ammo=" << fun_equipment->rear_remaining
+                                  << " mines=" << fun_rear_mines->mines().size()
+                                  << " contacts=" << update.owner_contacts
+                                  << " health=" << state.current_health
+                                  << " recovery=" << state.recovery_timer
+                                  << " glue=" << state.glue_active
+                                  << " emp=" << state.emp.mask << std::endl;
+                    if (callbacks.on_fun_rear_mines)
+                        callbacks.on_fun_rear_mines(*fun_rear_mines, update, state);
+                }
+                if (fun_projectiles && fun_equipment) {
+                    auto held = fun_fire_held;
+                    auto pressed = fun_fire_pressed;
+                    if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
+                        const unsigned mask = qa_input_races != 0U && qa_race > qa_input_races
+                            ? 0U : scripted_mask(qa_script, qa_script_tick - 1U);
+                        for (std::size_t i = 0; i < held.size(); ++i) {
+                            held[i] = (mask & (0x40U << i)) != 0U;
+                            pressed[i] = held[i] && !qa_previous_fire[i];
+                            qa_previous_fire[i] = held[i];
+                        }
+                    }
+                    if (fun_session->finished()) { held.fill(false); pressed.fill(false); }
+                    // QA-only prepared self-hit after a purchased Laser shot.
+                    if (std::getenv("MCR_QA_FUN_SHIELD_HIT") && fun_session->ticks() == 416U &&
+                        !fun_projectiles->shots().empty()) {
+                        const auto shot = fun_projectiles->shots().front().motion.position;
+                        state.pos_x = static_cast<double>(shot.x) + 0.03;
+                        state.pos_y = static_cast<double>(shot.y) + 0.06;
+                    }
+                    if (std::getenv("MCR_QA_FUN_CLUSTER_HIT") && fun_session->ticks() == 630U &&
+                        !fun_projectiles->shots().empty() &&
+                        fun_projectiles->shots()[0].weapon_id == 9 &&
+                        fun_projectiles->shots()[0].owner_immunity == 0U) {
+                        const auto shot = fun_projectiles->shots()[0].motion.position;
+                        state.pos_x = static_cast<double>(shot.x) + 0.06;
+                        state.pos_y = shot.y;
+                    }
+                    const auto prior_ammo = fun_equipment->front[0].remaining;
+                    if (state.car_active && !fun_session->finished() &&
+                        state.emp.mask == 0U && callbacks.on_fun_empty_weapon) {
+                        for (std::size_t i = 0; i < pressed.size(); ++i) {
+                            if (pressed[i] && options.fun_front_weapon_ids[i] >= 0 &&
+                                fun_equipment->front[i].remaining <= 0) {
+                                callbacks.on_fun_empty_weapon(state);
+                            }
+                        }
+                    }
+                    fun_projectiles->update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
+                                       held, pressed,
+                                       qa_participants
+                                           ? qa_participants->targets()
+                                           : std::span<const simulation::FunFrontProjectileWorld::Target>{});
+                    for (const auto& position : expired_clusters)
+                        fun_projectiles->spawn_cluster(position);
+                    if (qa_fun_telemetry && !expired_clusters.empty())
+                        std::cout << "fun_qa_cluster tick=" << fun_session->ticks()
+                                  << " projectiles=" << fun_projectiles->shots().size() << std::endl;
+                    if (qa_fun_telemetry && prior_ammo != fun_equipment->front[0].remaining)
+                        std::cout << "fun_qa_fire tick=" << fun_session->ticks()
+                                  << " ammo=" << fun_equipment->front[0].remaining
+                                  << " projectiles=" << fun_projectiles->shots().size() << std::endl;
+                    fun_combat->observe(fun_projectiles->hits());
+                    if (qa_fun_telemetry && qa_participants)
+                        for (const auto& hit : fun_projectiles->hits())
+                            if (hit.victim > 0U)
+                                std::cout << "fun_qa_participant_hit tick=" << fun_session->ticks()
+                                          << " victim=" << static_cast<unsigned>(hit.victim)
+                                          << " weapon=" << hit.weapon_id
+                                          << " blocked=" << hit.blocked << std::endl;
+                    if (qa_fun_telemetry && !fun_projectiles->hits().empty())
+                        for (const auto& hit : fun_projectiles->hits())
+                            if (hit.weapon_id == 9)
+                                std::cout << "fun_qa_cluster_hit tick=" << fun_session->ticks()
+                                          << " health=" << state.current_health
+                                          << " blocked=" << hit.blocked << std::endl;
+                    if (callbacks.on_fun_projectile_hits)
+                        callbacks.on_fun_projectile_hits(fun_projectiles->hits());
+                    fun_fire_pressed.fill(false);
+                    if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_projectiles->shots());
+                }
+                simulation::FunRefillWorld::Collected collected_pickups{};
+                if (fun_refill && fun_equipment) {
+                    const bool qa_repair = std::getenv("MCR_QA_FUN_REPAIR_FIXTURE") &&
+                        fun_session->ticks() == 499U;
+                    const bool qa_ammo = std::getenv("MCR_QA_FUN_AMMO_PICKUP_FIXTURE") &&
+                        fun_session->ticks() == 499U;
+                    const bool qa_extra_ammo = std::getenv("MCR_QA_FUN_EXTRA_AMMO_PICKUP_FIXTURE") &&
+                        fun_session->ticks() == 650U;
+                    if (qa_repair || qa_ammo || qa_extra_ammo) {
+                        const auto& objects = fun_refill->objects();
+                        const auto item = std::find_if(objects.begin(), objects.end(),
+                            [qa_repair](const auto& obj) { return obj.definition == (qa_repair ? 9U : 10U); });
+                        if (item != objects.end()) {
+                            const auto& p = item->placement.position;
+                            state.pos_x = p.x; state.pos_y = p.y; state.pos_z = p.z;
+                            if (qa_repair) {
+                                state.current_health = 20;
+                                std::cout << "fun_qa_repair_prepared before=20" << std::endl;
+                            } else if (qa_extra_ammo) {
+                                std::cout << "fun_qa_extra_ammo_contact before="
+                                          << fun_equipment->extra_remaining << " capacity="
+                                          << fun_equipment->extra_capacity << std::endl;
+                            } else {
+                                // Keep the purchased loadout and the ammo
+                                // produced by firing intact. The smoke fixture
+                                // prepares contact only; it must prove that
+                                // Ammo Up replenishes a real consumed round.
+                                const auto& slot = fun_equipment->front[0];
+                                std::cout << "fun_qa_ammo_contact before="
+                                          << slot.remaining << " capacity="
+                                          << slot.factor * slot.multiplier << std::endl;
+                            }
+                        }
+                    }
+                    collected_pickups = fun_refill->collect(state, context.parameters, *fun_equipment);
+                    if (qa_repair && fun_refill->armor_collected())
+                        std::cout << "fun_qa_repair after=" << state.current_health
+                                  << " max=" << state.max_health << std::endl;
+                    if (qa_ammo && collected_pickups.ammo)
+                        std::cout << "fun_qa_ammo after=" << fun_equipment->front[0].remaining << std::endl;
+                    if (qa_extra_ammo && collected_pickups.ammo)
+                        std::cout << "fun_qa_extra_ammo after=" << fun_equipment->extra_remaining << std::endl;
+                }
+                if (options.fun_world) {
+                    const auto vehicles = flag_vehicles();
+                    options.fun_world->stage_update(*fun_session, vehicles);
+                }
+                const bool was_active = state.car_active;
+                fun_lifecycle->post_step(
+                    state, fun_equipment ? &fun_equipment->special_remaining : nullptr);
+                if (was_active && !state.car_active) {
+                    if (state.fun_self_damage_penalty) {
+                        fun_session->flagged_destruction_penalty(0U);
+                        state.fun_self_damage_penalty = false;
+                    }
+                    // Prepared original solo destructions before and after green
+                    // had lap fields -1/0; broader lap guards remain open.
+                    const bool eligible = fun_combat->self_source_eligible(0U, state.finish_lock);
+                    fun_combat->destroyed(0U, *fun_session, eligible);
+                }
+                if (qa_participants) {
+                    const auto destroyed = qa_participants->post_step(*fun_session, *fun_combat);
+                    if (destroyed && qa_fun_telemetry)
+                        std::cout << "fun_qa_participant_destroyed tick=" << fun_session->ticks()
+                                  << " owner_score=" << fun_session->score(0)
+                                  << " combat_0_1=" << fun_session->combat_result(0, 1) << std::endl;
+                }
+                if (fun_refill && fun_equipment) {
+                    const auto spawned_pickups = fun_refill->replace(state, collected_pickups, fun_rng.state());
+                    if (callbacks.on_fun_refill)
+                        callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected_pickups.total(),
+                                                spawned_pickups);
+                }
+                if (options.fun_world) {
+                    const auto vehicles = flag_vehicles();
+                    const auto prior_carrier = fun_session->carrier();
+                    const int prior_score = fun_session->score(0);
+                    options.fun_world->update(*fun_session, vehicles);
+                    if (qa_fun_objective && (prior_carrier != fun_session->carrier() ||
+                                              prior_score != fun_session->score(0)))
+                        std::cout << "fun_qa_objective tick=" << fun_session->ticks()
+                                  << " carrier=" << (fun_session->carrier() ? 1 : 0)
+                                  << " score=" << fun_session->score(0) << std::endl;
+                    if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
+                }
+                fun_session->tick();
+                for (const auto event : fun_session->take_score_events()) {
+                    if (callbacks.on_fun_score_event)
+                        callbacks.on_fun_score_event(event, fun_session->ticks() - 1U);
+                }
+                if (qa_fun_fatal_flag && fun_session->ticks() >= 370U &&
+                    fun_session->ticks() <= 371U)
+                    std::cout << "fun_qa_fatal tick=" << fun_session->ticks()
+                              << " active=" << (state.car_active ? 1 : 0)
+                              << " carrier=" << (fun_session->carrier() ? 1 : 0)
+                              << " score=" << fun_session->score(0)
+                              << " counter=" << fun_session->keep_counter() << std::endl;
+                if (fun_session->finished()) state.finish_lock = true;
+                if (qa_fun_telemetry && fun_session->ticks() % 120U == 0U)
+                    log_fun_pose();
+                if (callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
+            }
             skidmarks.step_lifetimes(1);
             ++processed_steps;
             if (telemetry.is_open()) write_telemetry(telemetry, state, skidmarks, input,
@@ -656,7 +1256,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 session->post_finish_elapsed()) {
                 break;
             }
-            if (qa_capture_due || qa_pause_due) break;
+            if ((fun_session && fun_session->ready_for_results()) ||
+                qa_capture_due || qa_pause_due) break;
         }
 
         if (scene_changed) {
@@ -670,7 +1271,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             frame_time - start_time).count();
         if (elapsed_ms >= 0 && elapsed_ms % 250 < 17) {
             std::ostringstream title;
-            title << "Asphalt Duell Original Drive | speed "
+            title << (fun_session ? "Asphalt Duell Fun practice (partial rules) | speed "
+                                  : "Asphalt Duell Original Drive | speed ")
                   << std::fixed << std::setprecision(2) << state.speed_2d
                   << " | tick " << state.tick;
             if (session) {
@@ -697,6 +1299,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         }
         qa_capture_due = false;
         if (qa_pause_due) {
+            if (fun_session && qa_fun_telemetry)
+                std::cout << "fun_qa_pause tick=" << fun_session->ticks()
+                          << " countdown_stage=" << fun_session->countdown_stage() << std::endl;
             SDL_Event escape{};
             escape.type = SDL_EVENT_KEY_DOWN;
             escape.key.key = SDLK_ESCAPE;
@@ -714,6 +1319,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             }
             options.time_trial->best_record_ticks = result.best_record_ticks;
             reset_active_session();
+        }
+        if (fun_session && fun_session->ready_for_results()) {
+            const auto choice = callbacks.on_fun_finish
+                ? callbacks.on_fun_finish() : NativeDriveFinishChoice::leave;
+            if (choice == NativeDriveFinishChoice::race_again) {
+                reset_active_session();
+            } else {
+                if (choice == NativeDriveFinishChoice::leave)
+                    drive_exit = NativeOriginalDriveLoopExit::race_finished;
+                break;
+            }
         }
         ++rendered_frames;
         int swap_interval{};

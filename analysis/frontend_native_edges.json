@@ -155,7 +155,8 @@
   {"action": "cancel_course_selector", "contexts": ["fun"], "effect": "none", "guard": "selector=fun", "reach": "normal", "scenarios": ["frontend-parity-fun-tracks", "frontend-parity-local-fun"], "screen": "course_selector", "status": "transitioned", "to": "exit_confirmation", "unit": true},
   {"action": "cancel_course_selector", "contexts": ["time_trial"], "effect": "none", "guard": "selector=time_trial", "reach": "normal", "scenarios": ["frontend-parity-exit-course", "frontend-parity-time-trial", "frontend-selector-press"], "screen": "course_selector", "status": "transitioned", "to": "exit_confirmation", "unit": true},
   {"action": "cancel_course_selector", "contexts": ["versus"], "effect": "none", "guard": "selector=versus", "reach": "normal", "scenarios": ["frontend-parity-local-players", "frontend-parity-versus-fun"], "screen": "course_selector", "status": "transitioned", "to": "exit_confirmation", "unit": true},
-  {"action": "confirm_selected_course", "contexts": ["fun"], "effect": "launch_unsupported_championship", "guard": "selector=fun", "reach": "normal", "scenarios": ["frontend-parity-fun-tracks", "frontend-parity-local-fun"], "screen": "course_selector", "status": "transitioned", "to": "unsupported_mode_notice", "unit": true},
+  {"action": "confirm_selected_course", "contexts": ["fun"], "effect": "launch_fun_sandbox", "guard": "selector=fun", "reach": "normal", "scenarios": ["frontend-parity-fun-tracks"], "screen": "course_selector", "status": "transitioned", "to": "time_trial_race", "unit": true},
+  {"action": "confirm_selected_course", "contexts": ["fun"], "effect": "launch_unsupported_championship", "guard": "selector=fun", "reach": "normal", "scenarios": ["frontend-parity-local-fun"], "screen": "course_selector", "status": "transitioned", "to": "unsupported_mode_notice", "unit": false},
   {"action": "confirm_selected_course", "contexts": ["time_trial"], "effect": "launch_time_trial", "guard": "selector=time_trial", "reach": "normal", "scenarios": ["frontend-emblem-race", "frontend-parity-time-trial", "frontend-race-box-input", "frontend-time-trial-cycles", "frontend-time-trial-finish", "frontend-time-trial-ghost", "frontend-time-trial-ghost-destruction", "frontend-time-trial-ghost-destruction-excellent", "frontend-time-trial-repeat"], "screen": "course_selector", "status": "transitioned", "to": "time_trial_race", "unit": true},
   {"action": "confirm_selected_course", "contexts": ["versus"], "effect": "launch_unsupported_championship", "guard": "selector=versus", "reach": "normal", "scenarios": ["frontend-parity-local-players", "frontend-parity-versus-fun"], "screen": "course_selector", "status": "transitioned", "to": "unsupported_mode_notice", "unit": true},
   {"action": "course_next_league", "contexts": ["fun"], "effect": "none", "guard": "selector=fun", "reach": "normal", "scenarios": [], "screen": "course_selector", "status": "disabled", "to": "course_selector", "unit": true},
@@ -404,7 +405,7 @@
   {"action": "overall_rating_ok", "contexts": [], "effect": "none", "guard": "outcome=new_league", "reach": "diagnostic", "scenarios": [], "screen": "overall_rating", "status": "transitioned", "to": "new_league", "unit": true},
   {"action": "overall_rating_ok", "contexts": [], "effect": "none", "guard": "outcome=none", "reach": "diagnostic", "scenarios": [], "screen": "overall_rating", "status": "transitioned", "to": "championship_menu", "unit": true},
   {"action": "overall_rating_ok", "contexts": [], "effect": "none", "guard": "outcome=not_qualified", "reach": "diagnostic", "scenarios": ["frontend-postrace-rating"], "screen": "overall_rating", "status": "transitioned", "to": "not_qualified", "unit": true},
-  {"action": "championship_results_ok", "contexts": [], "effect": "none", "guard": "", "reach": "diagnostic", "scenarios": ["frontend-postrace-results"], "screen": "race_results", "status": "transitioned", "to": "overall_rating", "unit": false},
+  {"action": "championship_results_ok", "contexts": [], "effect": "none", "guard": "", "reach": "diagnostic", "scenarios": ["frontend-postrace-results"], "screen": "race_results", "status": "transitioned", "to": "overall_rating", "unit": true},
   {"action": "key_escape", "contexts": [], "effect": "none", "guard": "", "reach": "diagnostic", "scenarios": [], "screen": "race_results", "status": "ignored", "to": "race_results", "unit": false},
   {"action": "confirm_prompt_no", "contexts": [], "effect": "none", "guard": "", "reach": "normal", "scenarios": ["frontend-edges-savegame", "frontend-parity-load-championship"], "screen": "savegame_lost_confirmation", "status": "transitioned", "to": "single_player_setup", "unit": true},
   {"action": "confirm_prompt_yes", "contexts": [], "effect": "none", "guard": "", "reach": "normal", "scenarios": ["frontend-parity-load-championship"], "screen": "savegame_lost_confirmation", "status": "transitioned", "to": "championship_options", "unit": true},
@@ -438,9 +439,9 @@
   {"action": "pause_resume", "contexts": [], "effect": "resume_time_trial", "guard": "", "reach": "normal", "scenarios": [], "screen": "time_trial_pause", "status": "transitioned", "to": "time_trial_race", "unit": true},
   {"action": "pause_start_again", "contexts": [], "effect": "restart_time_trial", "guard": "", "reach": "normal", "scenarios": [], "screen": "time_trial_pause", "status": "transitioned", "to": "time_trial_race", "unit": true},
   {"action": "escape_from_time_trial", "contexts": [], "effect": "none", "guard": "", "reach": "normal", "scenarios": [], "screen": "time_trial_race", "status": "transitioned", "to": "time_trial_pause", "unit": true},
-  {"action": "finish_time_trial", "contexts": [], "effect": "none", "guard": "", "reach": "normal", "scenarios": ["frontend-emblem-race", "frontend-time-trial-cycles", "frontend-time-trial-finish", "frontend-time-trial-ghost", "frontend-time-trial-repeat"], "screen": "time_trial_race", "status": "transitioned", "to": "course_selector", "unit": true},
+  {"action": "finish_time_trial", "contexts": [], "effect": "none", "guard": "", "reach": "normal", "scenarios": ["frontend-emblem-race", "frontend-parity-fun-tracks", "frontend-time-trial-cycles", "frontend-time-trial-finish", "frontend-time-trial-ghost", "frontend-time-trial-repeat"], "screen": "time_trial_race", "status": "transitioned", "to": "course_selector", "unit": true},
   {"action": "confirm_unsupported_boundary", "contexts": [], "effect": "none", "guard": "return=championship_menu", "reach": "normal", "scenarios": ["frontend-parity-load-championship", "frontend-parity-local-championship"], "screen": "unsupported_mode_notice", "status": "transitioned", "to": "championship_menu", "unit": true},
-  {"action": "confirm_unsupported_boundary", "contexts": [], "effect": "none", "guard": "return=course_selector", "reach": "normal", "scenarios": ["frontend-parity-fun-tracks", "frontend-parity-local-fun", "frontend-parity-local-players", "frontend-parity-versus-fun"], "screen": "unsupported_mode_notice", "status": "transitioned", "to": "course_selector", "unit": true},
+  {"action": "confirm_unsupported_boundary", "contexts": [], "effect": "none", "guard": "return=course_selector", "reach": "normal", "scenarios": ["frontend-parity-local-fun", "frontend-parity-local-players", "frontend-parity-versus-fun"], "screen": "unsupported_mode_notice", "status": "transitioned", "to": "course_selector", "unit": true},
   {"action": "key_escape", "contexts": [], "effect": "none", "guard": "return=championship_menu", "reach": "normal", "scenarios": ["frontend-edges-split"], "screen": "unsupported_mode_notice", "status": "not_modelled", "to": "unsupported_mode_notice", "unit": false},
   {"action": "key_escape", "contexts": [], "effect": "none", "guard": "return=course_selector", "reach": "normal", "scenarios": [], "screen": "unsupported_mode_notice", "status": "not_modelled", "to": "unsupported_mode_notice", "unit": false},
   {"action": "buy_selected_vehicle", "contexts": ["fun"], "effect": "none", "guard": "game=fun", "reach": "normal", "scenarios": ["frontend-edges-fun", "frontend-parity-fun-tracks", "frontend-parity-local-fun", "frontend-parity-local-menus", "frontend-parity-local-second-menus"], "screen": "vehicle_selector", "status": "transitioned", "to": "championship_menu", "unit": true},
@@ -546,7 +547,7 @@
   {"name": "frontend-parity-emblem", "replayed": 55, "steps": 55, "stopped": ""},
   {"name": "frontend-parity-exit-course", "replayed": 17, "steps": 17, "stopped": ""},
   {"name": "frontend-parity-exit-setup", "replayed": 8, "steps": 8, "stopped": ""},
-  {"name": "frontend-parity-fun-tracks", "replayed": 95, "steps": 95, "stopped": ""},
+  {"name": "frontend-parity-fun-tracks", "replayed": 96, "steps": 96, "stopped": ""},
   {"name": "frontend-parity-garage-animation", "replayed": 15, "steps": 15, "stopped": ""},
   {"name": "frontend-parity-garage-ladders", "replayed": 48, "steps": 48, "stopped": ""},
   {"name": "frontend-parity-garage-menu", "replayed": 41, "steps": 41, "stopped": ""},
@@ -594,5 +595,5 @@
   {"name": "frontend-time-trial-repeat", "replayed": 20, "steps": 20, "stopped": ""},
   {"name": "frontend-time-trial-vehicle", "replayed": 12, "steps": 12, "stopped": ""}
  ],
- "unit_calls_without_edge": 24
+ "unit_calls_without_edge": 25
 }

@@ -1,0 +1,343 @@
+#pragma once
+
+#include "mcr/simulation/fun_projectile.hpp"
+#include "mcr/simulation/fun_damage.hpp"
+#include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_weapon_trigger.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace mcr::simulation {
+
+struct FunFrontWeaponDefinition {
+    std::int32_t id;
+    float spread;
+    float maximum_speed;
+    float acceleration;
+    float impact_impulse;
+    std::size_t projectile_count;
+    std::int32_t damage;
+    std::int32_t trigger_interval;
+    std::int16_t lifetime;
+    bool reflects_from_edges;
+    bool removes_after_vehicle_hit;
+    bool directional_spread;
+};
+
+// The supported rows are taken from the initialized 56-byte original weapon
+// records. Other IDs remain disabled until their targeting and hit behavior is
+// reconstructed. Zero-cadence weapons use the edge-triggered path; ID 0's 0.2s
+// cadence is 24 updates at the captured 120 Hz manager rate. Accelerating rows
+// add one to the constructor's planar-speed input before their first update.
+// IDs 3 and 8 use the captured non-homing acceleration branch; ID 8's row also
+// leaves the projectile alive after a vehicle hit. Its hit-mask and persistence
+// path match one prepared original ID-8 self-impact;
+// see analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md.
+[[nodiscard]] inline const FunFrontWeaponDefinition* fun_front_weapon_definition(
+    std::int32_t weapon_id) noexcept {
+    static constexpr std::array<FunFrontWeaponDefinition, 9U> definitions{{
+        {0, 0.0F, 9.0F, 0.0F, 0.0F, 1U, 6, 24, 32767, false, true, false},
+        {1, 0.0F, 4.5F, 4.5F, 0.5F, 1U, 40, -1, 32767, false, true, false},
+        {2, 0.0F, 4.5F, 0.0F, 0.3F, 1U, 30, -1, 480, true, true, false},
+        {3, 0.0F, 7.5F, 10.0F, 0.5F, 1U, 40, -1, 32767, false, true, false},
+        {4, 0.06F, 6.0F, 0.0F, 0.0F, 2U, 20, -1, 32767, false, true, false},
+        {5, 0.2F, 4.0F, 5.0F, 0.2F, 6U, 20, -1, 32767, false, true, true},
+        {6, 0.0F, 7.0F, 10.0F, 0.5F, 1U, 10, -1, 32767, false, true, false},
+        {7, 0.0F, 7.0F, 5.0F, 0.6F, 1U, 100, -1, 720, true, true, false},
+        {8, 0.06F, 7.5F, 10.0F, 0.0F, 2U, 20, -1, 32767, false, false, false},
+    }};
+    for (const auto& definition : definitions)
+        if (definition.id == weapon_id) return &definition;
+    return nullptr;
+}
+
+// This bounded solo world handles the local owner and explicit test targets.
+// ID 6 includes statically recovered EMP state; original impact, precision,
+// moving-target, sound and visual-effect comparisons remain open.
+class FunFrontProjectileWorld {
+public:
+    struct Target {
+        OriginalVehicleState* car;
+        const OriginalVehicleParameters* params;
+        FunRefillState* equipment;
+        std::uint8_t participant;
+    };
+    struct Hit {
+        std::uint8_t attacker;
+        std::uint8_t victim;
+        bool blocked;
+        bool crossed_death_threshold;
+        std::int32_t weapon_id{-1};
+        std::array<float, 2U> position{};
+    };
+
+    explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(course) {}
+
+    void reset(const std::array<std::int32_t, 3U>& weapon_ids) {
+        shots_.clear();
+        hits_.clear();
+        triggers_ = {};
+        for (std::size_t i = 0; i < triggers_.size(); ++i) {
+            const auto* definition = fun_front_weapon_definition(weapon_ids[i]);
+            triggers_[i].weapon_id = definition ? definition->id : -1;
+            triggers_[i].interval = definition ? definition->trigger_interval : -1;
+        }
+    }
+
+    // FUN_004101c0 calls the projectile constructor eight times when a
+    // cluster mine expires. The object pass follows the projectile pass, so
+    // callers publish these shots only after the current update has completed.
+    void spawn_cluster(const std::array<float, 3U>& position) {
+        constexpr float angle_step = 0x1.921fb4p-1F;
+        for (int i = 0; i < 8 && shots_.size() < 500U; ++i) {
+            const double angle = static_cast<double>(i) * static_cast<double>(angle_step);
+            const FunProjectileMotion motion{
+                {position[0], position[1], position[2]},
+                {static_cast<float>(std::cos(angle)),
+                 static_cast<float>(std::sin(angle)), 0.0F}, 0.2F};
+            shots_.push_back({motion, 360, 0, 0.0F, 6U, 20, true, true, 0U,
+                              0.2F, 0.0F, 9, 0.0F});
+        }
+    }
+
+    void update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
+                float half_extent, FunRefillState& equipment, const std::array<bool, 3U>& held,
+                const std::array<bool, 3U>& pressed,
+                std::span<const Target> extra_targets = {}) {
+        hits_.clear();
+        // FUN_0040aef0 returns before producing any action while +0xa1c
+        // contains an active EMP effect.
+        if (car.car_active && car.emp.mask == 0U) {
+            for (std::size_t i = 0; i < triggers_.size(); ++i) {
+                const auto weapon_id = triggers_[i].weapon_id;
+                if (weapon_id < 0) continue;
+                const auto* definition = fun_front_weapon_definition(weapon_id);
+                if (!definition) continue;
+                if (triggers_[i].update(held[i], pressed[i], equipment.front[i]) !=
+                    FunWeaponTriggerResult::fired) continue;
+                const auto muzzle = fun_weapon_muzzle(car, half_extent);
+                const float initial_speed = definition->acceleration == 0.0F
+                    ? definition->maximum_speed
+                    : static_cast<float>(std::sqrt(
+                          car.vel_x * car.vel_x + car.vel_y * car.vel_y)) + 1.0F;
+                const auto spawned = spawn_fun_straight_projectiles(
+                    muzzle.origin, muzzle.lateral_reference, muzzle.direction,
+                    definition->spread, initial_speed, definition->projectile_count,
+                    definition->directional_spread);
+                for (const auto& motion : spawned) {
+                    if (shots_.size() >= 500U) break;
+                    const bool follows_ground = weapon_id == 1 || weapon_id == 3 ||
+                        weapon_id == 5 || weapon_id == 6 || weapon_id == 7;
+                    shots_.push_back({motion, definition->lifetime,
+                                      0, static_cast<float>(car.ground_z),
+                                      static_cast<std::uint8_t>(follows_ground ? 6U : 1U),
+                                      definition->damage, definition->reflects_from_edges,
+                                      definition->removes_after_vehicle_hit, 0U,
+                                      definition->maximum_speed, definition->acceleration,
+                                      definition->id, definition->impact_impulse});
+                }
+            }
+        }
+        for (auto& shot : shots_) {
+            if (shot.weapon_id == 1) {
+                // Pinned FUN_00411b40 scans participants by index, excludes
+                // the owner and selects the nearest active target ahead.
+                const OriginalVehicleState* nearest = nullptr;
+                float nearest_distance = 1.0e20F;
+                for (std::uint8_t id = 1U; id < 8U; ++id) {
+                    for (const auto& target : extra_targets) {
+                        if (target.participant != id || !target.car || !target.car->car_active) continue;
+                        const double dx = target.car->pos_x - shot.motion.position.x;
+                        const double dy = target.car->pos_y - shot.motion.position.y;
+                        if (dx * shot.motion.direction.x + dy * shot.motion.direction.y < 0.0) continue;
+                        const double distance = dx * dx + dy * dy;
+                        if (distance < nearest_distance) {
+                            nearest_distance = static_cast<float>(distance);
+                            nearest = target.car;
+                        }
+                    }
+                }
+                if (nearest) steer_fun_homing_projectile(shot.motion, nearest->pos_x, nearest->pos_y);
+            }
+            if (shot.acceleration != 0.0F) {
+                shot.motion.speed += shot.acceleration / fun_projectile_manager_rate;
+                if (shot.maximum_speed < shot.motion.speed)
+                    shot.motion.speed = shot.maximum_speed;
+            }
+            const auto previous = shot.motion.position;
+            advance_fun_projectile(shot.motion);
+            --shot.lifetime;
+            const auto& p = shot.motion.position;
+            if (std::abs(p.x) > course_.world_half_extent() ||
+                std::abs(p.y) > course_.world_half_extent()) {
+                shot.lifetime = -1;
+                continue;
+            }
+            const auto hit = find_fun_projectile_edge_contact(course_, previous, p, shot.layer);
+            bool reflected = false;
+            if (hit && ((hit->face_flags & 2U) != 0U ||
+                        p.z - shot.ground_height < 0.05)) {
+                if (shot.reflects_from_edges && hit->face_index < course_.faces().size() &&
+                    hit->edge_index < 3U) {
+                    const auto& face = course_.faces()[hit->face_index];
+                    const auto first = face.vertices[hit->edge_index];
+                    const auto second = face.vertices[(hit->edge_index + 1U) % 3U];
+                    if (first >= 0 && second >= 0 &&
+                        static_cast<std::size_t>(first) < course_.vertices().size() &&
+                        static_cast<std::size_t>(second) < course_.vertices().size()) {
+                        const auto& a = course_.vertices()[static_cast<std::size_t>(first)];
+                        const auto& b = course_.vertices()[static_cast<std::size_t>(second)];
+                        const float edge_x = b.x - a.x;
+                        const float edge_y = b.y - a.y;
+                        const float edge_length = std::sqrt(edge_x * edge_x + edge_y * edge_y);
+                        if (edge_length > 0.0F) {
+                            const float normal_x = -edge_y / edge_length;
+                            const float normal_y = edge_x / edge_length;
+                            const float f1 = normal_x * shot.motion.direction.y -
+                                             normal_y * shot.motion.direction.x;
+                            const float f2 = -(normal_x * shot.motion.direction.x +
+                                               normal_y * shot.motion.direction.y);
+                            const float reflected_x = f2 * normal_x - f1 * normal_y;
+                            const float reflected_y = f1 * normal_x + f2 * normal_y;
+                            const float step = shot.motion.speed / 120.0F;
+                            // The original returns to the pre-step XY, reflects, then
+                            // advances one complete step in the reflected direction.
+                            shot.motion.position.x -= step * shot.motion.direction.x;
+                            shot.motion.position.y -= step * shot.motion.direction.y;
+                            shot.motion.direction.x = reflected_x;
+                            shot.motion.direction.y = reflected_y;
+                            shot.motion.position.x += step * shot.motion.direction.x;
+                            shot.motion.position.y += step * shot.motion.direction.y;
+                            reflected = true;
+                        }
+                    }
+                }
+                if (!reflected) {
+                    shot.motion.position = hit->position;
+                    shot.lifetime = -1;
+                }
+            }
+            if (shot.lifetime >= 0 && (!hit || reflected ||
+                ((hit->face_flags & 2U) == 0U &&
+                 p.z - shot.ground_height >= 0.05))) {
+                const auto ground = original_projectile_ground(course_, previous, p);
+                shot.ground_height = ground.height;
+                if (ground.layer) shot.layer = *ground.layer;
+                const bool follows_ground = shot.weapon_id == 1 || shot.weapon_id == 3 ||
+                    shot.weapon_id == 5 || shot.weapon_id == 6 || shot.weapon_id == 7 ||
+                    shot.weapon_id == 9;
+                if (ground.layer && follows_ground) {
+                    // FUN_00412190: after the face query, ground-following
+                    // projectiles approach ground + 0.03 at 0.4 * speed per
+                    // second. Owner immunity blocks downward adjustment.
+                    shot.motion.direction.z = 0.0F;
+                    const float desired = ground.height + 0.03F - p.z;
+                    const float limit = (0.4F / fun_projectile_manager_rate) * shot.motion.speed;
+                    const float adjustment = std::clamp(desired, -limit, limit);
+                    if (adjustment >= 0.0F || shot.owner_immunity == 0U)
+                        shot.motion.position.z += adjustment;
+                    shot.motion.position.z = std::max(shot.motion.position.z, ground.height + 0.03F);
+                }
+                if (shot.motion.position.z < ground.height) shot.lifetime = -1;
+            }
+            // The original proceeds to participant checks even when the edge
+            // or ground routine has marked the projectile for removal.
+            const auto hit_target = [&](const Target& target) {
+                if (!target.car || !target.params || !target.equipment || target.participant >= 8U)
+                    return false;
+                const bool contact = original_projectile_vehicle_contact(
+                    *target.car, *target.params, previous, p);
+                if (target.participant == 0U && shot.owner_immunity > 0U) {
+                    if (!contact) --shot.owner_immunity;
+                    return false;
+                }
+                if (!contact) return false;
+                const auto participant_bit = static_cast<std::uint8_t>(
+                    1U << target.participant);
+                if ((shot.hit_participant_mask & participant_bit) != 0U) return false;
+                const auto before = target.car->current_health;
+                const bool applied = apply_fun_projectile_damage(*target.car, *target.equipment, shot.damage);
+                if (applied) {
+                    // FUN_0040ef00 writes the latch after every accepted hit.
+                    // This world currently creates shots owned by participant 0.
+                    record_fun_damage_penalty(*target.car, 0U, target.participant);
+                }
+                if (applied) apply_fun_impact_impulse(*target.car, p, shot.impact_impulse);
+                if (applied && shot.weapon_id == 6) {
+                    // ID 6's separate electronics protection check runs after
+                    // the common damage routine (FUN_00412650 -> FUN_0040e5a0).
+                    if (target.equipment->special_remaining != 0U) {
+                        target.equipment->special_remaining = 0U;
+                    } else if (const auto effect = fun_emp_effect_index(
+                                   target.car->forward_x, target.car->vel_y)) {
+                        (void)target.car->emp.activate(*effect, 360);
+                    }
+                }
+                shot.hit_participant_mask = static_cast<std::uint8_t>(
+                    shot.hit_participant_mask | participant_bit);
+                hits_.push_back({0U, target.participant, !applied,
+                    applied && before >= 0 && target.car->current_health < 0,
+                    shot.weapon_id, {p.x, p.y}});
+                // FUN_004117c0 records one hit per participant in the shot's
+                // mask. Definition byte +0x07 decides whether a vehicle hit
+                // also expires the projectile; ID 8 clears that flag.
+                if (shot.removes_after_vehicle_hit) shot.lifetime = -1;
+                return true;
+            };
+            if (!hit_target({&car, &params, &equipment, 0U})) {
+                // Original walks participant IDs in ascending order. Extra
+                // targets are explicit test fixtures and can arrive unsorted.
+                bool found = false;
+                for (std::uint8_t id = 1U; id < 8U && !found; ++id) {
+                    for (const auto& target : extra_targets) {
+                        if (target.participant == id && hit_target(target)) {
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        // FUN_004125c0 compacts the pool by moving its last active record
+        // into each expired slot, then examines that slot again.
+        for (std::size_t i = 0; i < shots_.size();) {
+            if (shots_[i].lifetime < 0) {
+                if (i + 1U != shots_.size()) shots_[i] = shots_.back();
+                shots_.pop_back();
+            } else {
+                ++i;
+            }
+        }
+    }
+
+    struct Shot {
+        FunProjectileMotion motion;
+        std::int16_t lifetime;
+        std::int8_t layer;
+        float ground_height;
+        std::uint8_t owner_immunity;
+        std::int32_t damage;
+        bool reflects_from_edges;
+        bool removes_after_vehicle_hit;
+        std::uint8_t hit_participant_mask;
+        float maximum_speed;
+        float acceleration;
+        std::int32_t weapon_id;
+        float impact_impulse;
+    };
+    [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
+    [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }
+
+private:
+    const CourseCollisionWorld& course_;
+    std::array<FunWeaponTrigger, 3U> triggers_{};
+    std::vector<Shot> shots_;
+    std::vector<Hit> hits_;
+};
+
+} // namespace mcr::simulation

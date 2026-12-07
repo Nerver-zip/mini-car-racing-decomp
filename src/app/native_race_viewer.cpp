@@ -29,6 +29,7 @@
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/scene_state.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
@@ -132,6 +133,8 @@ struct Options {
         "extracted/asphalt-duell/resources/GDATA_CGSYSTEMFONT8.bin"};
     bool executable_explicit{};
     bool frontend_session{};
+    bool sandbox_course{};
+    bool course_explicit{};
     std::size_t initial_course{canonical_course_resource};
     std::size_t initial_model{canonical_vehicle_model};
     std::int32_t initial_variant{canonical_vehicle_variant};
@@ -252,7 +255,7 @@ struct NativeDriveSceneProfile {
 
 void print_usage(std::ostream& out, const char* executable) {
     out << "Usage: " << executable
-        << " [--dat PATH] [--exe PATH] [--course 0-34] [--model 0-7]"
+        << " [--dat PATH] [--exe PATH] [--course 0-34 | --sandbox-course 41-51] [--model 0-7]"
         << " [--variant 0-12] [--capture PATH.ppm] [--size WIDTH HEIGHT]\n"
         << " [--projected-culling off|normal|reversed] [--drive]"
         << " [--record-original-trace PATH.mcrtrace]"
@@ -279,6 +282,8 @@ void print_usage(std::ostream& out, const char* executable) {
         << " states are A2 (5751,2261) and A3 (5914,1463); remaining course starts"
         << " are tile-coverage navigation positions.\n"
         << "--capture renders one hidden diagnostic frame and writes a PPM.\n"
+        << "--sandbox-course loads a candidate DAT course for exploration; "
+        << "its start slot and Fun-mode behavior are unverified. Requires --drive.\n"
         << "--drive starts keyboard driving on the selected course and vehicle"
         << " (W/Up, S/Down, A/Left, D/Right, R reset, Escape exit; 0-7 model,"
         << " [/] or PageUp/PageDown variant, comma/period course).\n"
@@ -378,7 +383,13 @@ void print_usage(std::ostream& out, const char* executable) {
         } else if (arg == "--exe") {
             options.executable_path = take("--exe");
             options.executable_explicit = true;
+        } else if (arg == "--sandbox-course") {
+            options.sandbox_course = true;
+            if (!parse_size(take("--sandbox-course"), options.initial_course) ||
+                options.initial_course < 41U || options.initial_course > 51U)
+                throw std::runtime_error("--sandbox-course must be a candidate resource in 41..51");
         } else if (arg == "--course") {
+            options.course_explicit = true;
             if (!parse_size(take("--course"), options.initial_course) ||
                 options.initial_course >= app::confirmed_liga_stage_count)
                 throw std::runtime_error("--course must select a confirmed Liga A-G resource (0-34)");
@@ -422,6 +433,13 @@ void print_usage(std::ostream& out, const char* executable) {
     const bool legacy_trace = options.legacy_record_trace_path ||
                               options.legacy_replay_path ||
                               options.legacy_live_replay_path;
+    if (options.sandbox_course &&
+        (!options.drive_mode || options.course_explicit || options.time_trial ||
+         options.profile_path)) {
+        throw std::runtime_error(
+            "--sandbox-course requires --drive and cannot be combined with "
+            "--course, --time-trial or --profile");
+    }
     if (options.drive_mode && options.legacy_drive_mode) {
         throw std::runtime_error("--drive and --legacy-drive are mutually exclusive");
     }
@@ -1997,6 +2015,13 @@ void report_state(
     }
 }
 
+// Process-lifetime Fun gameplay RNG. The frontend starts each race through a
+// new run() call, so the state must live outside a single call.
+simulation::FunGameplayRng& process_fun_gameplay_rng() {
+    static simulation::FunGameplayRng rng;
+    return rng;
+}
+
 int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         SDL_Window* frontend_window) {
     std::optional<simulation::VehicleReplay> legacy_drive_playback;
@@ -2026,10 +2051,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             static_cast<std::int64_t>(*record_ticks) * 100 / 120);
     }
     if (options.frontend_session) {
-        if (!options.drive_mode || !options.time_trial ||
+        if (!options.drive_mode || (!options.time_trial && !options.sandbox_course) ||
             original_drive_playback || options.legacy_drive_mode) {
             throw std::invalid_argument(
-                "--frontend-session requires an interactive Time Trial drive");
+                "--frontend-session requires an interactive Time Trial or Fun sandbox drive");
         }
         std::ifstream font_file(options.system_font8_path,
                                 std::ios::binary | std::ios::ate);
@@ -2058,6 +2083,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
+    std::array<std::optional<formats::Bm15SpriteBank>, 5U> rear_object_sprite_banks;
+    std::optional<formats::HudSprite> fun_ammo_banner;
+    std::optional<formats::HudSprite> fun_armor_banner;
+    std::optional<formats::HudSprite> fun_attack_bonus_banner;
+    std::optional<formats::HudSprite> fun_combo_x_sprite;
     std::optional<formats::Bm15SpriteBank> lamp_sprite_bank;
     try {
         fire_sprite_bank_data = read_resource(
@@ -2065,12 +2098,83 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
+        // DAT 357 effect entry 111 points to this 23-frame BM15 bank.
+        constexpr std::size_t flag_bank_offset = 142829U;
+        if (fire_sprite_bank_data.size() > flag_bank_offset) {
+            const auto parsed_flag = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(flag_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed_flag);
+                bank && bank->frame_count == 23U)
+                flag_sprite_bank = *bank;
+        }
+        // DAT 357 effect entry 121 is the definition-9 repair pickup.
+        constexpr std::size_t armor_bank_offset = 703254U;
+        if (fire_sprite_bank_data.size() > armor_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(armor_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 1U && bank->frames[0].width == 28U &&
+                bank->frames[0].height == 15U && bank->frames[0].x_offset == -14 &&
+                bank->frames[0].y_offset == -10) armor_sprite_bank = *bank;
+        }
+        constexpr std::size_t refill_bank_offset = 704428U;
+        if (fire_sprite_bank_data.size() > refill_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(refill_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 1U && bank->frames[0].width == 28U &&
+                bank->frames[0].height == 15U && bank->frames[0].x_offset == -14 &&
+                bank->frames[0].y_offset == -10) refill_sprite_bank = *bank;
+        }
+        // FUN_0040f060 (0x40f44f..0x40f496) rear-object DAT 357 effect banks:
+        // 0=mine (40), 1=oil (50), 2=glue (51), 3=emp (41), 4=cluster (42).
+        struct RearBankSpec {
+            std::size_t offset;
+            std::uint16_t frames;
+            std::uint16_t width;
+            std::uint16_t height;
+            std::int16_t x_offset;
+            std::int16_t y_offset;
+        };
+        constexpr std::array<RearBankSpec, 5U> kRearBankSpecs{{
+            {73313U, 10U, 24U, 12U, -11, -7},
+            {85703U, 10U, 40U, 15U, -15, -6},
+            {94356U, 10U, 40U, 15U, -16, -6},
+            {79005U, 10U, 24U, 12U, -11, -7},
+            {84697U, 1U, 22U, 14U, -11, -2},
+        }};
+        for (std::size_t i = 0U; i < kRearBankSpecs.size(); ++i) {
+            const auto& spec = kRearBankSpecs[i];
+            if (fire_sprite_bank_data.size() <= spec.offset) continue;
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(spec.offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == spec.frames && !bank->frames.empty() &&
+                bank->frames[0].width == spec.width &&
+                bank->frames[0].height == spec.height &&
+                bank->frames[0].x_offset == spec.x_offset &&
+                bank->frames[0].y_offset == spec.y_offset) {
+                rear_object_sprite_banks[i] = *bank;
+            }
+        }
         lamp_sprite_bank = formats::find_bm15_lamp_bank(fire_sprite_bank_data);
         if (!fire_sprite_bank) {
             std::cerr << "fire_sprite_bank=unavailable bank_not_found\n";
         }
     } catch (const std::exception& error) {
         std::cerr << "fire_sprite_bank=unavailable " << error.what() << '\n';
+    }
+    try {
+        fun_ammo_banner = formats::decode_hud_sprite(
+            read_resource(dat_file, index, 234U, 4096U, "Ammo up banner"));
+        fun_armor_banner = formats::decode_hud_sprite(
+            read_resource(dat_file, index, 239U, 4096U, "Armor up banner"));
+        fun_attack_bonus_banner = formats::decode_hud_sprite(
+            read_resource(dat_file, index, 236U, 4096U, "Attack bonus banner"));
+        fun_combo_x_sprite = formats::decode_hud_sprite(
+            read_resource(dat_file, index, 224U, 4096U, "Fun combo x glyph"));
+    } catch (const std::exception& error) {
+        std::cerr << "fun_ammo_banner=unavailable " << error.what() << '\n';
     }
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
@@ -2100,7 +2204,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::cout << '\n';
     }
     auto scene = render::SceneState::canonical_a1();
-    if (!scene.select_course(options.initial_course) ||
+    // Candidate tracks are intentionally confined to the explicit diagnostic
+    // path; do not relax the Liga stage selector or assign them Liga labels.
+    const bool course_selected = options.sandbox_course
+        ? (scene.course_resource_id = options.initial_course, true)
+        : scene.select_course(options.initial_course);
+    if (!course_selected ||
         !scene.select_vehicle_model(options.initial_model) ||
         !scene.vehicle.select_variant(options.initial_variant))
         throw std::runtime_error("initial scene selection is outside verified support");
@@ -2119,8 +2228,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 10U> sound_ids{360U, 361U, 364U, 368U, 365U, 370U, 411U, 413U, 363U, 422U};
-    std::array<std::optional<audio::AudioClip>, 10U> sound_clips;
+    constexpr std::array<std::size_t, 23U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U};
+    std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -2155,9 +2264,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::array<float, 2U> listener{};
     // `level` overrides the queued volume byte (the barrier sound only).
     const auto play_sound = [&](audio::SoundId id, std::uint64_t tick,
-                                std::optional<unsigned> level = std::nullopt) {
+                                std::optional<unsigned> level = std::nullopt,
+                                std::optional<std::array<float, 2U>> source = std::nullopt) {
         const auto key = static_cast<std::size_t>(id);
-        if (sound_log) sound_log << tick << ',' << key << ',' << key << '\n';
+        if (sound_log) sound_log << tick << ',' << key << ',' << key << std::endl;
         const auto found = std::find(sound_ids.begin(), sound_ids.end(), key);
         if (sound_backend && found != sound_ids.end()) {
             const auto i = static_cast<std::size_t>(found - sound_ids.begin());
@@ -2165,15 +2275,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 audio::AudioMixer::Parameters parameters;
                 // Countdown, green and finish requests carry no coordinates.
                 const bool positional = id == audio::SoundId::barrier ||
-                    id == audio::SoundId::destruction ||
-                    id == audio::SoundId::oil || id == audio::SoundId::glue;
+                    id == audio::SoundId::destruction || id == audio::SoundId::jumpjet ||
+                    id == audio::SoundId::oil || id == audio::SoundId::glue ||
+                    id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup ||
+                    id == audio::SoundId::pickup_spawn || id == audio::SoundId::shield_block ||
+                    id == audio::SoundId::mine_drop || id == audio::SoundId::mine_explode ||
+                    id == audio::SoundId::oil_drop || id == audio::SoundId::glue_drop ||
+                    id == audio::SoundId::empty_weapon;
                 parameters.gain = audio::original_race_voice_gain(
                     level.value_or(audio::original_queued_level(options.master_volume)),
                     options.master_volume, positional);
                 const int slot = sound_backend->play(*sound_clips[i], parameters);
                 if (slot >= 0)
                     placed[static_cast<std::size_t>(slot)] = {
-                        listener[0], listener[1],
+                        source ? (*source)[0] : listener[0], source ? (*source)[1] : listener[1],
                         level.value_or(audio::original_queued_level(
                             options.master_volume)),
                         positional};
@@ -2181,7 +2296,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         }
     };
     audio::RaceAudioControls loop_controls;
-    std::array<int, 2U> loop_slots{-1, -1}; // engine, skid
+    std::array<int, 4U> loop_slots{-1, -1, -1, -1}; // engine, skid, nitro, emp
     std::ofstream loop_log;
     if (const char* path = std::getenv("MCR_AUDIO_LOOP_LOG"); path && *path) {
         loop_log.open(path);
@@ -2196,21 +2311,24 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             state.ctrl_throttle_target, nominal_speed, state.slip_ratio,
             base, state.car_active,
             state.contact_state != simulation::GroundContactState::airborne,
-            state.booster_timer > 0});
+            state.booster_timer > 0, state.emp.mask != 0U});
         if (loop_log) loop_log << (state.tick ? state.tick - 1U : 0U) << ','
             << output.engine_active << ',' << output.engine_frequency << ','
             << static_cast<unsigned>(output.engine_volume) << ',' << output.skid_active << ','
             << static_cast<unsigned>(output.skid_volume) << ',' << state.slip_ratio << ','
             << (state.contact_state != simulation::GroundContactState::airborne) << '\n';
         if (!sound_backend || !sound_backend->available()) return;
-        const std::array<bool, 2U> active{output.engine_active, output.skid_active};
-        const std::array<float, 2U> gain{
+        const std::array<bool, 4U> active{
+            output.engine_active, output.skid_active, output.nitro_active, output.emp_active};
+        const std::array<float, 4U> gain{
             audio::original_race_voice_gain(output.engine_volume,
                                             options.master_volume, true),
             audio::original_race_voice_gain(output.skid_volume,
-                                            options.master_volume, true)};
-        const std::array<float, 2U> pitch{output.engine_frequency / 22050.0F, 1.0F};
-        const std::array<std::size_t, 2U> clip_indices{5U, 4U};
+                                            options.master_volume, true),
+            audio::original_race_voice_gain(255U, options.master_volume, true),
+            audio::original_race_voice_gain(255U, options.master_volume, true)};
+        const std::array<float, 4U> pitch{output.engine_frequency / 22050.0F, 1.0F, 1.0F, 1.0F};
+        const std::array<std::size_t, 4U> clip_indices{5U, 4U, 20U, 21U};
         for (std::size_t i = 0; i < loop_slots.size(); ++i) {
             if (!active[i]) {
                 if (loop_slots[i] >= 0) sound_backend->stop(loop_slots[i]);
@@ -2340,8 +2458,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
 
         simulation::CourseCollisionWorld collision_world =
             simulation::CourseCollisionWorld::from_course_payload(course.payload);
-        simulation::OriginalVehicleParameters orig_params =
-            simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+        const auto make_vehicle_parameters = [&] {
+            return frontend_record && frontend_record->fun_session && frontend_record->fun_loadout
+                ? fun_vehicle_parameters(vehicle.model, *frontend_record->fun_loadout)
+                : simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+        };
+        simulation::OriginalVehicleParameters orig_params = make_vehicle_parameters();
         (void)simulation::apply_original_model_collision_ellipse(
             orig_params, vehicle.payload);
         float original_camera_center =
@@ -2356,15 +2478,19 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // FUN_00413060/FUN_00413220 drift-smoke pool (kind 1, slip > 30).
         simulation::OriginalSmokePool drift_smoke;
         const auto make_course_initial_state = [&] {
-            constexpr auto race_mode =
-                simulation::OriginalRaceMode::time_trial;
-            const auto start_slot_index =
-                simulation::original_player_start_slot(race_mode);
-            auto state = simulation::make_original_race_start_state(
-                course.payload, vehicle.payload, race_mode);
+            // The first Fun player appears to use descriptor 0; intermediate
+            // callbacks and the runtime pose still require verification.
+            constexpr auto race_mode = simulation::OriginalRaceMode::time_trial;
+            const auto start_slot_index = options.sandbox_course
+                ? std::optional<std::size_t>{0U}
+                : simulation::original_player_start_slot(race_mode);
+            const auto slot = start_slot_index
+                ? course.payload.start_slot(*start_slot_index) : std::nullopt;
+            auto state = slot
+                ? std::optional{simulation::make_original_vehicle_start_state(
+                      *slot, vehicle.payload)} : std::nullopt;
             if (!start_slot_index || !state) {
-                throw std::runtime_error(
-                    "selected course has no original Time Trial player start slot");
+                throw std::runtime_error("selected course has no player start slot");
             }
             state->max_health = orig_params.max_health;
             state->current_health = orig_params.max_health;
@@ -2377,7 +2503,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                       << "drive_start=course_resource=" << course.resource_id
                       << " model_resource=" << vehicle.dat_resource
                       << " slot=" << *start_slot_index
-                      << " slot_selection=selector3-literal-descriptor"
+                      << (options.sandbox_course
+                          ? " slot_selection=fun-slot-0-inferred"
+                          : " slot_selection=selector3-literal-descriptor")
                       << " position=" << state->pos_x << ','
                       << state->pos_y << ',' << state->pos_z
                       << " yaw=" << state->yaw
@@ -2430,6 +2558,38 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                   << " framing_parity=unverified\n";
         std::vector<std::uint16_t> composited_raster_pixels;
         std::vector<std::uint16_t> full_frame_pixels;
+        // Presentation snapshot; gameplay is owned by the portable session.
+        std::string fun_hud_text = "FUN PRACTICE";
+        int fun_hud_score = 0;
+        std::array<std::int32_t, 3U> fun_hud_weapon_ids{-1, -1, -1};
+        std::array<std::uint32_t, 3U> fun_hud_ammo{};
+        std::int32_t fun_hud_rear_id{-1};
+        std::uint32_t fun_hud_rear_ammo{};
+        std::int32_t fun_hud_extra_id{-1};
+        std::uint32_t fun_hud_extra_ammo{};
+        if (frontend_record && frontend_record->fun_loadout) {
+            fun_hud_weapon_ids = fun_front_weapon_ids(*frontend_record->fun_loadout);
+            const auto back = frontend_record->fun_loadout->back;
+            if (back.level > 0U && back.level <= app::garage_maximum_level && back.cell <= 4U)
+                fun_hud_rear_id = back.cell;
+            const auto extra = frontend_record->fun_loadout->extra;
+            if (extra.level > 0U && extra.level <= app::garage_maximum_level &&
+                (extra.cell == 2U || extra.cell == 3U))
+                fun_hud_extra_id = static_cast<std::int32_t>(extra.cell) - 2;
+        }
+        std::uint64_t fun_audio_tick = 0U;
+        std::optional<int> fun_hud_remaining_centis;
+        std::optional<formats::HudSprite> fun_pts_label;
+        std::optional<formats::HudSprite> fun_dot_sprite; // resource 225
+        std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
+        std::vector<simulation::FunInitialPickup> fun_refill_items;
+        std::vector<simulation::FunProjectileMotion> fun_projectile_shots;
+        std::vector<simulation::FunRearMineWorld::Mine> fun_rear_mines;
+        render::FunBannerState fun_banners{};
+        bool fun_flag_placement_failed{};
+        bool fun_flag_carried{};
+        bool fun_capture_mode{};
+        std::optional<simulation::FunCaptureLine> fun_capture_line;
         struct CollisionSpark {
             std::array<float, 3U> position;
             std::uint64_t tick;
@@ -2455,7 +2615,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // the frontend session has the finish box that promotes a run.
         std::optional<simulation::GhostTrack> ghost_track;
         std::uint64_t ghost_race_steps{};
-        if (options.frontend_session) {
+        if (options.frontend_session && options.time_trial) {
             ghost_track.emplace();
             ghost_track->begin_race();
         }
@@ -2510,6 +2670,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::optional<formats::HudSprite> hud_colon;      // resource 223
         std::optional<formats::HudImage> hud_status_strip; // resource 227
         std::vector<formats::HudImage> hud_health_frames;  // resource 228
+        std::vector<formats::HudImage> fun_hud_ammo_frames; // resource 229
+        std::optional<formats::TextureBank> fun_hud_weapon_icons; // resource 230
+        std::optional<formats::TextureBank> fun_hud_rear_icons; // resource 231
+        std::optional<formats::TextureBank> fun_hud_extra_icons; // resource 232
         // Hidden-vehicle scene marker state, prepared with the current race
         // projection and completed after the body raster pass.
         bool hud_arrow_position_valid{};
@@ -2531,6 +2695,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
         std::array<std::optional<formats::HudSprite>, 10> hud_small_digits;
         std::optional<formats::HudSprite> hud_bt_label;  // resource 242 (English `BT:`)
+        std::optional<formats::HudSprite> fun_first_suffix; // resource 219
         bool hud_sprites_tried = false;
         if (const char* forced = std::getenv("MCR_DEBUG_FORCE_LAMPS")) {
             hud_lamps = static_cast<std::uint8_t>(std::atoi(forced));  // QA aid only
@@ -2541,8 +2706,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 throw std::runtime_error(
                     "native driving requires mode-1 body and wheel data");
             }
-            orig_params =
-                simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
+            orig_params = make_vehicle_parameters();
             if (!simulation::apply_original_model_collision_ellipse(
                     orig_params, vehicle.payload)) {
                 throw std::runtime_error(
@@ -2850,7 +3014,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             }
             if (!collision_sparks.empty() || !native_skid_raster_pool.records().empty() ||
                 hud_lamps != 0U ||
-                hud_active || hud_explosion_age >= 0) {
+                hud_active || hud_explosion_age >= 0 ||
+                (options.sandbox_course && options.frontend_session)) {
                 composited_raster_pixels = course.raster.pixels;
                 if (!native_skid_raster_pool.records().empty() &&
                     !render::composite_native_skid_records_rgb565(
@@ -2863,7 +3028,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         "skid raster records could not be composited into the course image");
                 }
                 // HUD sprites and minimap decode once per race.
-                if (hud_active && !hud_sprites_tried) {
+                if ((hud_active || (options.sandbox_course && options.frontend_session)) &&
+                    !hud_sprites_tried) {
                     hud_sprites_tried = true;
                     try {
                         for (std::size_t d = 0; d < 10U; ++d) {
@@ -2874,6 +3040,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                         hud_lap_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 218U, 4096U, "HUD label"));
+                        fun_first_suffix = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 219U, 4096U, "HUD first-place suffix"));
                         hud_colon = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
                         hud_status_strip = formats::decode_hud_image(
@@ -2881,8 +3049,21 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         hud_health_frames = formats::decode_hud_image_set(
                             read_resource(dat_file, index, 228U, 4096U, "HUD health"))
                             .value_or(std::vector<formats::HudImage>{});
+                        fun_hud_ammo_frames = formats::decode_hud_image_set(
+                            read_resource(dat_file, index, 229U, 4096U, "Fun ammunition"))
+                            .value_or(std::vector<formats::HudImage>{});
+                        fun_hud_weapon_icons = formats::decode_texture_bank(
+                            read_resource(dat_file, index, 230U, 8192U, "Fun weapon icons"));
+                        fun_hud_rear_icons = formats::decode_texture_bank(
+                            read_resource(dat_file, index, 231U, 8192U, "Fun rear icons"));
+                        fun_hud_extra_icons = formats::decode_texture_bank(
+                            read_resource(dat_file, index, 232U, 8192U, "Fun extra icons"));
                         hud_bt_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 242U, 4096U, "HUD label"));
+                        fun_pts_label = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 241U, 4096U, "Fun points label"));
+                        fun_dot_sprite = formats::decode_hud_sprite(
+                            read_resource(dat_file, index, 225U, 4096U, "Fun decimal dot"));
                         hud_wrong_way_banner = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 235U, 4096U, "HUD banner"));
                         hud_false_start_banner = formats::decode_hud_sprite(
@@ -2897,6 +3078,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     } catch (const std::exception&) {
                         hud_bt_label.reset();
                         hud_lap_label.reset();
+                        fun_first_suffix.reset();
                         hud_colon.reset();
                         hud_status_strip.reset();
                         hud_health_frames.clear();
@@ -2947,7 +3129,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                     }
                 }
-                if (hud_active && !hud_minimap) {
+                if ((hud_active || (options.sandbox_course && options.frontend_session)) && !hud_minimap) {
                     hud_minimap = formats::decode_course_minimap_mask(
                         course.payload.minimap_rle_bytes());
                     if (hud_minimap != std::nullopt) {
@@ -3919,6 +4101,139 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                     }
                 }
+                // Flag effect bank and anchor are recovered. Its frames appear
+                // to be distance levels; use a stable frame pending LOD evidence.
+                // Depth ordering remains a presentation approximation.
+                if (flag_sprite_bank && !flag_sprite_bank->frames.empty() &&
+                    (fun_ground_flag || fun_flag_carried)) {
+                    const auto position = fun_ground_flag
+                        ? std::array<double, 3U>{fun_ground_flag->position.x,
+                            fun_ground_flag->position.y, fun_ground_flag->position.z}
+                        : std::array<double, 3U>{static_cast<float>(active_state.pos_x),
+                            static_cast<float>(active_state.pos_y),
+                            static_cast<float>(active_state.pos_z + 0.2)};
+                    const auto projected = render::project_original_race_world_point(
+                        position, original_camera_matrix, course_camera_offsets());
+                    if (projected) {
+                        const auto& sprite = flag_sprite_bank->frames.front();
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        for (int y = 0; y < sprite.height; ++y) {
+                            const int py = top + y;
+                            if (py < 0 || py >= static_cast<int>(course.raster.height)) continue;
+                            for (int x = 0; x < sprite.width; ++x) {
+                                const int px = left + x;
+                                if (px < 0 || px >= static_cast<int>(course.raster.width)) continue;
+                                const auto pixel = static_cast<std::size_t>(y) * sprite.width + x;
+                                const auto packed = std::to_integer<unsigned>(sprite.alpha_nibbles[pixel / 2U]);
+                                const unsigned alpha = (pixel & 1U) ? packed & 15U : packed >> 4U;
+                                if (!alpha) continue;
+                                const auto index = std::to_integer<std::size_t>(sprite.color_indices[pixel]);
+                                if (index >= flag_sprite_bank->palette.size()) continue;
+                                const auto src = flag_sprite_bank->palette[index];
+                                auto& dst = composited_raster_pixels[static_cast<std::size_t>(py) * course.raster.width + px];
+                                if (alpha >= 8U) { dst = src; continue; }
+                                const unsigned inv = 8U - alpha;
+                                dst = static_cast<std::uint16_t>(((((src >> 11U) & 31U) * alpha + ((dst >> 11U) & 31U) * inv) >> 3U) << 11U |
+                                    (((((src >> 5U) & 63U) * alpha + ((dst >> 5U) & 63U) * inv) >> 3U) << 5U) |
+                                    (((src & 31U) * alpha + (dst & 31U) * inv) >> 3U));
+                            }
+                        }
+                    }
+                }
+                {
+                    const auto composite_bm15_sprite = [&](
+                        const formats::Bm15SpriteBank& bank, std::size_t frame_index,
+                        float wx, float wy, float wz) {
+                        if (bank.frames.empty()) return;
+                        const auto& sprite = bank.frames[frame_index % bank.frames.size()];
+                        const auto projected = render::project_original_race_world_point(
+                            {wx, wy, wz}, original_camera_matrix, course_camera_offsets());
+                        if (!projected) return;
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        for (int y = 0; y < sprite.height; ++y) {
+                            const int py = top + y;
+                            if (py < 0 || py >= static_cast<int>(course.raster.height)) continue;
+                            for (int x = 0; x < sprite.width; ++x) {
+                                const int px = left + x;
+                                if (px < 0 || px >= static_cast<int>(course.raster.width)) continue;
+                                const auto pixel = static_cast<std::size_t>(y) * sprite.width + x;
+                                const auto packed = std::to_integer<unsigned>(sprite.alpha_nibbles[pixel / 2U]);
+                                const unsigned alpha = (pixel & 1U) ? packed & 15U : packed >> 4U;
+                                if (!alpha) continue;
+                                const auto index = std::to_integer<std::size_t>(sprite.color_indices[pixel]);
+                                if (index >= bank.palette.size()) continue;
+                                const auto src = bank.palette[index];
+                                auto& dst = composited_raster_pixels[static_cast<std::size_t>(py) * course.raster.width + px];
+                                if (alpha >= 8U) { dst = src; continue; }
+                                const unsigned inv = 8U - alpha;
+                                dst = static_cast<std::uint16_t>(((((src >> 11U) & 31U) * alpha + ((dst >> 11U) & 31U) * inv) >> 3U) << 11U |
+                                    (((((src >> 5U) & 63U) * alpha + ((dst >> 5U) & 63U) * inv) >> 3U) << 5U) |
+                                    (((src & 31U) * alpha + (dst & 31U) * inv) >> 3U));
+                            }
+                        }
+                    };
+                    for (const auto& item : fun_refill_items) {
+                        const auto* bank = item.definition == 9U
+                            ? (armor_sprite_bank ? &*armor_sprite_bank : nullptr)
+                            : (refill_sprite_bank ? &*refill_sprite_bank : nullptr);
+                        if (!bank) continue;
+                        const auto& p = item.placement.position;
+                        composite_bm15_sprite(
+                            *bank, 0U, p.x, p.y,
+                            p.z + (item.definition == 10U ? 0.01F : 0.0F));
+                    }
+                    // Temporary projected marker: original shot models and
+                    // their colors remain unresolved in this compositor.
+                    for (const auto& shot : fun_projectile_shots) {
+                        const auto projected = render::project_original_race_world_point(
+                            {shot.position.x, shot.position.y, shot.position.z},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!projected) continue;
+                        const int px = (*projected)[0] - course.camera[0];
+                        const int py = (*projected)[1] - course.camera[1];
+                        for (int dy = -1; dy <= 1; ++dy) {
+                            for (int dx = -1; dx <= 1; ++dx) {
+                                const int x = px + dx, y = py + dy;
+                                if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
+                                    y < static_cast<int>(course.raster.height))
+                                    composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] = 0xffffU;
+                            }
+                        }
+                    }
+                    // Rear objects use the decoded DAT 357 BM15 banks when available
+                    // (0=mine, 1=oil, 2=glue, 3=EMP mine, 4=cluster mine), falling
+                    // back to a 3x3 marker only when DAT 357 is unavailable.
+                    for (std::size_t mine_idx = 0U; mine_idx < fun_rear_mines.size(); ++mine_idx) {
+                        const auto& mine = fun_rear_mines[mine_idx];
+                        if (mine.definition >= 0 &&
+                            static_cast<std::size_t>(mine.definition) < rear_object_sprite_banks.size() &&
+                            rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)]) {
+                            const auto& bank = *rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)];
+                            const std::size_t frame =
+                                (mine.definition == 1U || mine.definition == 2U)
+                                    ? (mine_idx % bank.frame_count)
+                                    : (mine.definition == 4U ? 0U : (fun_audio_tick / 6U) % bank.frame_count);
+                            composite_bm15_sprite(bank, frame, mine.x, mine.y, mine.z);
+                            continue;
+                        }
+                        const auto projected = render::project_original_race_world_point(
+                            {mine.x, mine.y, mine.z}, original_camera_matrix, course_camera_offsets());
+                        if (!projected) continue;
+                        const int px = (*projected)[0] - course.camera[0];
+                        const int py = (*projected)[1] - course.camera[1];
+                        for (int dy = -1; dy <= 1; ++dy)
+                            for (int dx = -1; dx <= 1; ++dx) {
+                                const int x = px + dx, y = py + dy;
+                                if (x >= 0 && y >= 0 && x < static_cast<int>(course.raster.width) &&
+                                    y < static_cast<int>(course.raster.height))
+                                    composited_raster_pixels[static_cast<std::size_t>(y) * course.raster.width + x] =
+                                        mine.definition == 0 ? 0xf800U : mine.definition == 1 ? 0x4208U :
+                                        mine.definition == 2 ? 0x07e0U : 0xf81fU;
+                            }
+                    }
+                }
                 // Full 640x480 presentation: the original renders the race
                 // scene into the top 640x460 viewport and the HUD (including
                 // the 20-px bottom status strip) into the 640x480 surface.
@@ -4002,6 +4317,91 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     }
                     upload_width = full_width;
                     upload_height = full_height;
+                    upload_pixels = &full_frame_pixels;
+                }
+                // Frontend dialogs use a 640x480 canvas. Unlike Time Trial,
+                // the sandbox has no HUD yet, so pad its 460-line race view.
+                if (options.sandbox_course && options.frontend_session &&
+                    upload_width == 640U && upload_height == 460U) {
+                    full_frame_pixels.assign(640U * 480U, 0U);
+                    std::copy(composited_raster_pixels.begin(),
+                              composited_raster_pixels.end(), full_frame_pixels.begin());
+                    if (frontend_pause_font && std::getenv("MCR_DEBUG_FUN_HUD")) {
+                        render::FrontendCanvas hud_canvas;
+                        std::copy(full_frame_pixels.begin(), full_frame_pixels.end(),
+                                  hud_canvas.pixels().begin());
+                        auto status = fun_hud_text;
+                        if (fun_ground_flag || (fun_flag_carried && fun_capture_mode && fun_capture_line)) {
+                            const double target_x = fun_ground_flag ? fun_ground_flag->position.x
+                                : (fun_capture_line->start.x + fun_capture_line->end.x) * 0.5;
+                            const double target_y = fun_ground_flag ? fun_ground_flag->position.y
+                                : (fun_capture_line->start.y + fun_capture_line->end.y) * 0.5;
+                            const double dx = target_x - active_state.pos_x;
+                            const double dy = target_y - active_state.pos_y;
+                            const double forward = dx * std::cos(active_state.yaw) + dy * std::sin(active_state.yaw);
+                            const double side = -dx * std::sin(active_state.yaw) + dy * std::cos(active_state.yaw);
+                            const char* direction = std::abs(forward) >= std::abs(side)
+                                ? (forward >= 0 ? "AHEAD" : "BEHIND")
+                                : (side >= 0 ? "LEFT" : "RIGHT");
+                            status += " " + std::to_string(static_cast<int>(std::hypot(dx, dy))) +
+                                      " " + direction;
+                        }
+                        hud_canvas.text(*frontend_pause_font, status, 6, 462, 0xffffU);
+                        std::copy(hud_canvas.pixels().begin(), hud_canvas.pixels().end(),
+                                  full_frame_pixels.begin());
+                    }
+                    if (hud_minimap) {
+                        render::hud_draw_minimap(full_frame_pixels, 640U, 480U, 0, -1, *hud_minimap);
+                        if (active_state.car_active) {
+                            const auto marker = formats::course_minimap_marker_pixel(
+                                active_state.pos_x, active_state.pos_y,
+                                course.payload.minimap_world_scale());
+                            render::hud_draw_minimap_marker(full_frame_pixels, 640U, 480U, marker.x, marker.y);
+                        }
+                        if (fun_ground_flag || (fun_flag_carried && frontend_record &&
+                                                frontend_record->fun_session &&
+                                                frontend_record->fun_session->mode != simulation::FunMode::deathmatch)) {
+                            const double fx = fun_ground_flag ? fun_ground_flag->position.x : active_state.pos_x;
+                            const double fy = fun_ground_flag ? fun_ground_flag->position.y : active_state.pos_y;
+                            const auto flag_marker = formats::course_minimap_marker_pixel(
+                                fx, fy, course.payload.minimap_world_scale());
+                            render::hud_draw_minimap_flag_marker(
+                                full_frame_pixels, 640U, 480U, flag_marker.x, flag_marker.y);
+                        }
+                    }
+                    if (frontend_record && frontend_record->fun_session &&
+                        frontend_record->fun_session->participants == 1U &&
+                        hud_big_digits[1] && fun_first_suffix)
+                        render::hud_draw_fun_solo_rank(full_frame_pixels, 640U, 480U,
+                                                       *hud_big_digits[1], *fun_first_suffix);
+                    if (hud_status_strip)
+                        render::hud_draw_status_strip(full_frame_pixels, 640U, 480U, *hud_status_strip);
+                    if (fun_hud_weapon_icons)
+                        render::hud_draw_fun_front_equipment(full_frame_pixels, 640U, 480U,
+                            *fun_hud_weapon_icons, fun_hud_ammo_frames, fun_hud_weapon_ids, fun_hud_ammo);
+                    if (fun_hud_rear_icons)
+                        render::hud_draw_fun_rear_equipment(full_frame_pixels, 640U, 480U,
+                            *fun_hud_rear_icons, fun_hud_ammo_frames, fun_hud_rear_id, fun_hud_rear_ammo);
+                    if (fun_hud_extra_icons)
+                        render::hud_draw_fun_extra_equipment(full_frame_pixels, 640U, 480U,
+                            *fun_hud_extra_icons, fun_hud_ammo_frames, fun_hud_extra_id, fun_hud_extra_ammo);
+                    render::hud_draw_status_health(full_frame_pixels, 640U, 480U, hud_health_frames,
+                        static_cast<int>(active_state.current_health), static_cast<int>(orig_params.max_health));
+                    const bool keep_flag_mode = frontend_record && frontend_record->fun_session &&
+                        frontend_record->fun_session->mode == simulation::FunMode::keep_flag;
+                    render::hud_draw_fun_score(full_frame_pixels, 640U, 480U, fun_pts_label,
+                                               fun_dot_sprite, hud_small_digits, fun_hud_score,
+                                               keep_flag_mode);
+                    // FUN_0043be10 (0x43c0d8..0x43c0df): 1-player Fun timer at (500, 44).
+                    if (fun_hud_remaining_centis)
+                        render::hud_draw_timer(full_frame_pixels, 640U, 480U, 500, 44,
+                            *fun_hud_remaining_centis, hud_small_digits, hud_colon);
+                    const render::FunBannerSprites banner_sprites{
+                        fun_attack_bonus_banner, fun_combo_x_sprite,
+                        fun_armor_banner, fun_ammo_banner, hud_small_digits};
+                    render::hud_draw_fun_banners(
+                        full_frame_pixels, 640U, 480U, banner_sprites, fun_banners);
+                    upload_height = 480U;
                     upload_pixels = &full_frame_pixels;
                 }
                 const auto background_upload_start = std::chrono::steady_clock::now();
@@ -4312,8 +4712,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             }
             if (reload_vehicle) {
                 replace_vehicle();
-                orig_params = simulation::OriginalVehicleParameters::from_model_index(
-                    vehicle.model);
+                orig_params = make_vehicle_parameters();
                 (void)simulation::apply_original_model_collision_ellipse(
                     orig_params, vehicle.payload);
                 original_camera_center =
@@ -4473,9 +4872,113 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             auto original_context = make_original_context();
             app::NativeOriginalDriveLoopCallbacks original_callbacks;
+            original_callbacks.on_fun_score_event = [&](simulation::FunScoreEvent event, std::uint64_t tick) {
+                play_sound(event == simulation::FunScoreEvent::capture
+                               ? audio::SoundId::flag_capture
+                               : audio::SoundId::keep_periodic, tick);
+            };
+            original_callbacks.on_fun_session = [&](const simulation::FunModeSession& fun) {
+                fun_hud_score = fun.score(0);
+                fun_audio_tick = fun.ticks();
+                fun_hud_remaining_centis = fun.limit_kind() == simulation::FunLimitKind::minutes
+                    ? std::optional<int>{std::max(0, fun.remaining_ticks()) * 100 / 120}
+                    : std::nullopt;
+                if (frontend_record != nullptr) frontend_record->fun_standings = fun.standings();
+                const char* name = fun.mode() == simulation::FunMode::deathmatch
+                    ? "DEATHMATCH" : fun.mode() == simulation::FunMode::capture_flag
+                    ? "CAPTURE THE FLAG" : "KEEP THE FLAG";
+                fun_hud_text = std::string(name) + "  SCORE " + std::to_string(fun.score(0));
+                if (fun.limit_kind() == simulation::FunLimitKind::minutes) {
+                    const int seconds = std::max(0, fun.remaining_ticks()) / 120;
+                    fun_hud_text += "  TIME " + std::to_string(seconds / 60) + ":" +
+                        (seconds % 60 < 10 ? "0" : "") + std::to_string(seconds % 60);
+                } else {
+                    fun_hud_text += " / " + std::to_string(fun.score_limit());
+                }
+                fun_flag_carried = fun.carrier().has_value();
+                fun_capture_mode = fun.mode() == simulation::FunMode::capture_flag;
+                if (fun.mode() != simulation::FunMode::deathmatch)
+                    fun_hud_text += fun_flag_placement_failed ? "  FLAG UNAVAILABLE"
+                        : fun_flag_carried && fun_capture_mode ? "  RETURN TO START"
+                        : fun_flag_carried ? "  FLAG CARRIED" : "  FIND THE FLAG";
+                else
+                    fun_hud_text += "  COMBAT UNAVAILABLE";
+            };
+            original_callbacks.on_fun_world = [&](const simulation::FunFlagWorld& world) {
+                fun_ground_flag = world.ground_flag();
+                fun_flag_placement_failed = world.placement_failed();
+            };
+            original_callbacks.on_fun_refill = [&](const simulation::FunRefillWorld& world,
+                                                   const simulation::FunRefillState& equipment,
+                                                   std::size_t collected,
+                                                   std::span<const simulation::FunRefillPlacement> spawned) {
+                fun_refill_items = world.objects();
+                for (std::size_t i = 0; i < fun_hud_ammo.size(); ++i)
+                    fun_hud_ammo[i] = equipment.front[i].remaining;
+                fun_hud_rear_ammo = equipment.rear_remaining;
+                fun_hud_extra_ammo = equipment.extra_remaining;
+                if (fun_banners.attack_bonus_ticks > 0) {
+                    --fun_banners.attack_bonus_ticks;
+                    if (fun_banners.attack_bonus_ticks == 0) fun_banners.attack_bonus_combo = 0;
+                }
+                if (fun_banners.armor_up_ticks > 0) --fun_banners.armor_up_ticks;
+                if (fun_banners.ammo_up_ticks > 0) --fun_banners.ammo_up_ticks;
+                if (collected) {
+                    const auto armor = world.armor_collected();
+                    for (std::size_t i = 0; i < armor; ++i)
+                        play_sound(audio::SoundId::armor_pickup, fun_audio_tick);
+                    for (std::size_t i = armor; i < collected; ++i)
+                        play_sound(audio::SoundId::ammo_pickup, fun_audio_tick);
+                    if (armor > 0U) fun_banners.armor_up_ticks = 180;
+                    if (collected > armor) fun_banners.ammo_up_ticks = 180;
+                }
+                for (const auto& pickup : spawned)
+                    play_sound(audio::SoundId::pickup_spawn, fun_audio_tick, std::nullopt,
+                               std::array{pickup.position.x, pickup.position.y});
+            };
+            original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
+                fun_projectile_shots.clear();
+                for (const auto& shot : shots) fun_projectile_shots.push_back(shot.motion);
+            };
+            original_callbacks.on_fun_projectile_hits = [&](std::span<const simulation::FunFrontProjectileWorld::Hit> hits) {
+                for (const auto& hit : hits)
+                    if (hit.weapon_id == 9 && !hit.blocked)
+                        play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, hit.position);
+            };
+            original_callbacks.on_fun_jumpjet = [&](const simulation::OriginalVehicleState& state) {
+                play_sound(audio::SoundId::jumpjet, state.tick ? state.tick - 1U : 0U,
+                           std::nullopt, std::array{static_cast<float>(state.pos_x),
+                                                    static_cast<float>(state.pos_y)});
+            };
+            original_callbacks.on_fun_empty_weapon = [&](const simulation::OriginalVehicleState& state) {
+                play_sound(audio::SoundId::empty_weapon, fun_audio_tick,
+                           std::nullopt, std::array{static_cast<float>(state.pos_x),
+                                                    static_cast<float>(state.pos_y)});
+            };
+            original_callbacks.on_fun_rear_mines = [&](const simulation::FunRearMineWorld& world,
+                const simulation::FunRearMineWorld::Update& update,
+                const simulation::OriginalVehicleState& car) {
+                fun_rear_mines = world.mines();
+                if (update.mine_created)
+                    play_sound((world.mines().back().definition == 0 || world.mines().back().definition >= 3) ? audio::SoundId::mine_drop :
+                               world.mines().back().definition == 1 ? audio::SoundId::oil_drop : audio::SoundId::glue_drop, fun_audio_tick, std::nullopt,
+                               std::array{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
+                for (const auto& position : update.impact_positions)
+                    play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, position);
+                for (const auto& position : update.cluster_expirations)
+                    play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt,
+                               std::array{position[0], position[1]});
+                for (const auto& position : update.oil_contact_positions)
+                    play_sound(audio::SoundId::oil, fun_audio_tick, std::nullopt, position);
+                for (const auto& position : update.glue_contact_positions)
+                    play_sound(audio::SoundId::glue, fun_audio_tick, std::nullopt, position);
+            };
             original_callbacks.on_reset = [&] {
+                fun_projectile_shots.clear();
+                fun_rear_mines.clear();
                 loop_controls.reset();
-                loop_slots = {-1, -1};
+                fun_banners = {};
+                loop_slots = {-1, -1, -1, -1};
                 if (sound_backend) sound_backend->clear();
                 placed = {};
                 collision_sparks.clear();
@@ -4510,6 +5013,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     }
                     update_collision_sparks(state);
                     update_audio_loops(state, orig_params.nominal_speed);
+                    if (state.fun_shield_block_position)
+                        play_sound(audio::SoundId::shield_block, state.tick ? state.tick - 1U : 0U,
+                                   std::nullopt, state.fun_shield_block_position);
                     if (state.barrier_sound_this_tick)
                         play_sound(audio::SoundId::barrier, state.tick ? state.tick - 1U : 0U,
                                    state.barrier_sound_level);
@@ -4758,6 +5264,22 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     // audio is silent while the box is open; the finish box,
                     // unlike this one, leaves it playing.
                     if (sound_backend) sound_backend->suspend();
+                    if (options.sandbox_course && frontend_record &&
+                        frontend_record->fun_session) {
+                        const auto choice = run_race_dialog(
+                            renderer, render::fun_pause_box_buttons, 1,
+                            capture_race_canvas(renderer),
+                            [&](render::FrontendCanvas& canvas, int focused,
+                                int pressed) {
+                                render::draw_fun_pause_box(
+                                    canvas, frontend_widgets->art(),
+                                    *frontend_pause_font, focused, pressed);
+                            }, frontend_widgets->pointer);
+                        if (sound_backend) sound_backend->resume();
+                        if (!choice) return app::NativeDrivePauseChoice::window_closed;
+                        return *choice == 0 ? app::NativeDrivePauseChoice::cancel_race
+                                            : app::NativeDrivePauseChoice::resume;
+                    }
                     const auto choice = run_race_dialog(
                         renderer, render::pause_box_buttons, 2,
                         capture_race_canvas(renderer),
@@ -4772,6 +5294,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     if (*choice == 0) return app::NativeDrivePauseChoice::restart;
                     if (*choice == 1) return app::NativeDrivePauseChoice::cancel_race;
                     return app::NativeDrivePauseChoice::resume;
+                };
+                original_callbacks.on_fun_finish = [&]() {
+                    // Original Fun modes continue through frontend results.
+                    return app::NativeDriveFinishChoice::leave;
                 };
                 original_callbacks.on_finish = [&](std::int32_t total_ticks) {
                     // Compose under the dialog first: the original's HUD still
@@ -4818,8 +5344,52 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 };
             }
             app::NativeOriginalDriveLoopOptions drive_options;
-            if (frontend_record != nullptr)
+            drive_options.fun_rng = &process_fun_gameplay_rng();
+            if (frontend_record) drive_options.fun_equipment = frontend_record->fun_equipment;
+            if (options.sandbox_course && frontend_record != nullptr) {
+                drive_options.fun_session = frontend_record->fun_session;
+                if (drive_options.fun_session &&
+                    drive_options.fun_session->mode != simulation::FunMode::deathmatch) {
+                    std::optional<simulation::FunCaptureLine> line;
+                    for (std::size_t i = 0; i < course.payload.checkpoint_segment_count; ++i) {
+                        const auto segment = course.payload.checkpoint_segment(i);
+                        if (segment && segment->kind == 2U) {
+                            line = simulation::FunCaptureLine{
+                                {segment->p0.x, segment->p0.y},
+                                {segment->p1.x, segment->p1.y}};
+                            break;
+                        }
+                    }
+                    fun_capture_line = line;
+                    drive_options.fun_capture_line = line;
+                    auto candidates = simulation::build_fun_objective_candidates(collision_world);
+                    std::cout << "fun_flag_world=candidates=" << candidates.size()
+                              << " capture_line=" << (line ? 1 : 0)
+                              << " sprite=" << (flag_sprite_bank ? 1 : 0)
+                              << " seed=1 approximation=collector_order_and_rng" << std::endl;
+                    drive_options.fun_world.emplace(std::move(candidates), line, 1U);
+                    drive_options.fun_probe_half_extent =
+                        simulation::original_model_start_half_extent(vehicle.payload);
+                }
+            }
+            if (frontend_record != nullptr) {
                 drive_options.drive_scancodes = frontend_record->drive_scancodes;
+                drive_options.fun_front_scancodes = frontend_record->fun_front_scancodes;
+                drive_options.fun_rear_scancode = frontend_record->fun_rear_scancode;
+                drive_options.fun_extra_scancode = frontend_record->fun_extra_scancode;
+                if (frontend_record->fun_loadout) {
+                    drive_options.fun_front_weapon_ids = fun_front_weapon_ids(*frontend_record->fun_loadout);
+                    const auto back = frontend_record->fun_loadout->back;
+                    const auto extra = frontend_record->fun_loadout->extra;
+                    if ((extra.cell == 2U || extra.cell == 3U) && extra.level > 0U &&
+                        extra.level <= app::garage_maximum_level)
+                        drive_options.fun_extra_id = static_cast<std::int32_t>(extra.cell) - 2;
+                    if (back.cell <= 4U && back.level > 0U && back.level <= app::garage_maximum_level)
+                        drive_options.fun_rear_weapon_id = back.cell;
+                }
+                drive_options.fun_model_half_extent =
+                    simulation::original_model_start_half_extent(vehicle.payload);
+            }
             drive_options.record_trace_path =
                 options.original_record_trace_path;
             drive_options.collect_diagnostics = options.drive_diagnostics ||

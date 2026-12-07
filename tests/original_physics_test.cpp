@@ -1,4 +1,6 @@
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/simulation/fun_combat_attribution.hpp"
+#include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
@@ -351,6 +353,19 @@ void test_model_parameters_differ() {
         assert(step_original_vehicle(s_cruiser, {0.0F, 1.0F, 0U}, cruiser, world));
     }
     assert(s_micro.speed_2d > s_cruiser.speed_2d);
+}
+
+void test_emp_control_and_expiry_in_vehicle_step() {
+    const auto world = make_ground_world(32.0F);
+    const auto params = OriginalVehicleParameters::from_model_index(2U);
+    auto state = canonical_a1_initial_state();
+    state.pos_x = 0.0; state.pos_y = 0.0; state.pos_z = -0.05;
+    assert(state.emp.activate(1U, 1));
+    assert(step_original_vehicle(state, {0.0F, 1.0F, 0U}, params, world));
+    assert(state.ctrl_throttle < 0.0F);
+    assert(state.emp.remaining[1] == 0 && state.emp.mask == 2U);
+    assert(step_original_vehicle(state, {0.0F, 1.0F, 0U}, params, world));
+    assert(state.emp.mask == 0U);
 }
 
 void test_wheel_anchors_keep_the_pre_contact_pose() {
@@ -1120,6 +1135,25 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(cooldown_car.barrier_collided_this_tick);
         assert(!cooldown_car.collision_spark_this_tick);
         assert(!cooldown_car.barrier_sound_this_tick);
+
+        // The coordinator still calls FUN_00409650 on inactive cars. This
+        // synthetic wall fixture checks the isolated barrier pass without
+        // claiming a match with the natural Keep trace's unidentified edge.
+        auto inactive_car = wall_car;
+        inactive_car.car_active = false;
+        inactive_car.pos_x = 0.05;
+        inactive_car.pos_y = 0.0;
+        inactive_car.pos_z = inactive_car.ground_z = 0.0;
+        inactive_car.vel_x = -2.0;
+        inactive_car.vel_y = 0.0;
+        inactive_car.speed = 2.0;
+        inactive_car.current_health = -5;
+        for (auto& anchor : inactive_car.wheel_positions) anchor = {0.05, 0.0, 0.0};
+        const auto inactive_tick = inactive_car.tick;
+        assert(step_inactive_original_barriers(inactive_car, params, wall_world));
+        assert(inactive_car.barrier_collided_this_tick && inactive_car.pos_x != 0.05);
+        assert(!inactive_car.car_active && inactive_car.tick == inactive_tick);
+        assert(inactive_car.current_health <= -5);
     }
 
     // Course hazard records (FUN_0040fcd0 kinds 10 and 12; verified against original
@@ -1140,9 +1174,52 @@ void test_offroad_themes_and_fatal_abyss() {
         for (int t = 0; t < 200; ++t) {
             const int before = car.current_health;
             assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, damage_world));
-            if (car.current_health < before) lost += before - car.current_health;
+            if (car.current_health < before) {
+                assert(car.fun_self_source_this_tick);
+                lost += before - car.current_health;
+            } else {
+                assert(!car.fun_self_source_this_tick);
+            }
         }
         assert(lost >= 20 && lost % 20 == 0 && lost <= 40);
+
+        auto protected_car = canonical_a1_initial_state();
+        protected_car.pos_x = 0.0;
+        protected_car.pos_y = -0.5;
+        protected_car.max_health = 80;
+        protected_car.current_health = 1;
+        protected_car.fun_self_damage_penalty = true;
+        std::uint8_t protection = 1U;
+        for (int t = 0; t < 200 && protection; ++t) {
+            assert(step_original_vehicle(protected_car, {0.0F, 1.0F, 0U}, params,
+                                         damage_world, nullptr, nullptr, false, &protection));
+        }
+        assert(protection == 0U && protected_car.current_health == 1 &&
+               protected_car.fun_self_damage_penalty && protected_car.hazard_cooldown > 0 &&
+               !protected_car.fun_self_source_this_tick &&
+               protected_car.fun_shield_block_position.has_value());
+        assert(step_original_vehicle(protected_car, {0.0F, 0.0F, 0U}, params,
+                                     damage_world, nullptr, nullptr, false, &protection));
+        assert(!protected_car.fun_shield_block_position.has_value());
+
+        auto lethal_car = canonical_a1_initial_state();
+        lethal_car.pos_x = 0.0;
+        lethal_car.pos_y = -0.5;
+        lethal_car.current_health = 1;
+        FunVehicleLifecycle lifecycle(lethal_car, damage_world);
+        FunCombatAttribution attribution(1U);
+        FunModeSession match({FunMode::deathmatch, FunLimitKind::score, 10, 1U});
+        for (int t = 0; t < 360; ++t) match.tick();
+        for (int t = 0; t < 200 && lethal_car.car_active; ++t) {
+            assert(step_original_vehicle(lethal_car, {0.0F, 1.0F, 0U}, params, damage_world));
+            if (lethal_car.fun_self_source_this_tick) attribution.observe_self_source(0U);
+            lifecycle.post_step(lethal_car);
+            if (!lethal_car.car_active)
+                attribution.destroyed(0U, match, attribution.self_source_eligible(0U, lethal_car.finish_lock));
+        }
+        assert(!lethal_car.car_active && lethal_car.current_health == -19 &&
+               lethal_car.fun_self_damage_penalty && attribution.source(0U) == 0U &&
+               match.combat_result(0U, 0U) == 1);
 
         const auto oil_world = world_with(0U);
         auto oil_car = canonical_a1_initial_state();
@@ -1278,7 +1355,8 @@ void test_offroad_themes_and_fatal_abyss() {
             break;
         }
     }
-    assert(destroyed_in_abyss && fall_car.face_id == -1);
+    assert(destroyed_in_abyss && fall_car.face_id == -1 &&
+           fall_car.fun_self_source_this_tick && !fall_car.fun_self_damage_penalty);
 }
 
 void test_drift_lean_and_offroad_dust() {
@@ -1416,6 +1494,23 @@ void test_drift_lean_and_offroad_dust() {
 } // namespace
 
 int main() {
+    {
+        // The active boost must participate in the real portable physics step,
+        // not only the action/timer model used by the Fun session fixture.
+        auto boosted = canonical_a1_initial_state();
+        auto control = boosted;
+        boosted.booster_timer = 1;
+        boosted.booster_accel = 4.0F;
+        const auto params = OriginalVehicleParameters::from_model_index(2U);
+        const auto world = CourseCollisionWorld::flat_plane();
+        assert(step_original_vehicle(boosted, {}, params, world));
+        assert(step_original_vehicle(control, {}, params, world));
+        assert(boosted.booster_timer == 0 && boosted.booster_accel == 4.0F);
+        assert(std::hypot(boosted.vel_x - control.vel_x, boosted.vel_y - control.vel_y) > 0.001);
+        assert(step_original_vehicle(boosted, {}, params, world));
+        assert(boosted.booster_accel == 0.0F);
+    }
+    test_emp_control_and_expiry_in_vehicle_step();
     test_original_course_start_initializer();
     test_original_time_trial_start_assignment();
     test_original_model_contact_anchors();

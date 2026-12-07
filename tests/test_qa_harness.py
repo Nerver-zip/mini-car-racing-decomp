@@ -409,6 +409,9 @@ class QaHarnessTest(unittest.TestCase):
         self.assertEqual(mask_to_original_input(names_to_mask("up,left")), (-1.0, 1.0, 0))
         self.assertEqual(mask_to_original_input(names_to_mask("up,right")), (1.0, 1.0, 0))
         self.assertEqual(mask_to_original_input(names_to_mask("up,down")), (0.0, 0.0, 0))
+        self.assertEqual(names_to_mask("rear"), 0x80)
+        self.assertEqual(mask_to_names(0x80), ["rear"])
+        self.assertEqual(mask_to_original_input(0x80), (0.0, 0.0, 0))
 
         state_info, digest = compute_original_initial_state_and_digest(dat_bytes, 0, 2, 8)
         self.assertTrue(math.isfinite(state_info["pos_y"]))

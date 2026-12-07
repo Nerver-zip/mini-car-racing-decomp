@@ -591,6 +591,94 @@ future priorities, not blockers. See
 [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) and
 [RACE-PATH-MAP.md](RACE-PATH-MAP.md).
 
+## MCR-12 — Offline solo Fun modes (ready for owner review)
+
+Scope: one human, offline, three Fun Modes, eleven tracks. Deathmatch has no
+opponent AI in normal play; multiplayer, opponent AI and full combat fidelity
+are deferred to later milestones.
+
+
+- [x] Map all eleven Fun selector entries to canonical DAT worlds 41–51.
+- [x] Launch Deathmatch, Capture the Flag, and Keep the Flag from the local
+      frontend without a network service; enter and return in the same process.
+- [x] Add portable score, timer, countdown, candidate, contact, crossing, and
+      respawn state with focused tests.
+- [x] Verify all 33 mode/world launches with one human, resource/mode checks,
+      movement, and same-process return; exercise flag capture and Keep scoring
+      through opt-in real-contact QA fixtures.
+- [x] Feed flag candidate sampling from the ordered decoded face-grid cell
+      references, preserving duplicates and the static 400-reference cell
+      bound; asset tests compare every source cell on worlds 41–51. Complete
+      original candidate-list parity remains open.
+- [x] Capture and replay one target-guided natural world-41 CTF pickup, capture
+      score and replacement cycle. The native test compares the captured
+      pickup and final crossing boundaries, not a continuous driving trace.
+      See [objective evidence](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md).
+- [x] Capture the original one-minute CTF timer through natural expiry and its
+      one-player Results panel; compare the terminal timer sequence against the
+      native session test. See [timer evidence](../analysis/evidence/MCR-12-FUN-TIME-LIMIT.md).
+- [x] Capture five target-guided natural world-41 Keep runs, including pickup
+      and thirteen periodic awards in one run; native samples check contact and
+      repeat the thirteen-interval cadence. This is not a full trajectory replay. See
+      [Keep evidence](../analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md).
+- [x] Observe one later original Keep periodic award from a prepared score-14
+      baseline after the original pickup. The counter reaches zero at tick 739;
+      the original awards score 15 at tick 740. Extend the native regression
+      through fourteen intervals. This does not establish an uninterrupted
+      natural fourteenth periodic award. See
+      [late-score evidence](../analysis/evidence/MCR-12-FUN-KEEP-LATE-SCORE.md).
+- [x] Record both prepared and target-guided natural world-41 Keep carrier
+      loss. In the natural run, health crosses below zero, the original clears
+      the carrier and replaces the objective on the next update, then restores
+      an active full-health vehicle after 120 updates. Native tests cover score
+      preservation, objective availability and the 120-update vehicle timer;
+      one canonical-asset replay also matches the natural replacement XYZ from
+      the captured pre-loss RNG state. The call site, other worlds and full
+      trajectory parity remain open. See
+      [carrier-loss evidence](../analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md).
+- [x] Implement the captured ID-3 Missile row's zero-spread launch, horizontal
+      velocity-magnitude input and capped acceleration in the native projectile
+      world, then verify purchase-to-fire integration in the native world-41
+      frontend fixture, including prepared Ammo Up contact after firing. The
+      first seven native projectile samples now match an original world-41 shot
+      at ticks 504–510. A native synthetic-edge regression also checks expiry
+      for the non-reflecting ID-3 row. See
+      [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
+- [x] Capture the tick-570 ID-3 expiry cause: a post-call hook shows signed
+      lifetime changing from 32701 to -1 inside `FUN_00412ad0` as the active
+      count falls to zero. The route wrapper rejected one redundant intro click;
+      later route inputs completed and the race trace was captured.
+- [x] Capture post-call ID-3 XYZ at tick 570 and compare the edge event against
+      the canonical world-41 asset: pinned x86 rewinds the projectile to the
+      segment-edge intersection, and native replay matches the tick and XY.
+      The integrated native path also matches original Z through tick 569;
+      exact contact state and face/edge are not logged in the native replay. See
+      [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md).
+- [x] Implement the bounded ID-8 Disruptor projectile row and static persistent
+      hit behavior. Pinned x86 records each participant bit and expires a shot
+      on vehicle impact only when definition byte `+0x07` is nonzero; captured
+      ID 8 has that byte clear. Native tests cover two-shot firing, persistence
+      and suppression of repeated hits. One original stationary ID-8 launch matches
+      both native slots through tick 510; impacts remain unobserved. See
+      [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).
+- [ ] Resolve ID-3 contact Z and edge identity, then compare vehicle impact,
+      damage attribution and Ammo Up pickup behavior against the original.
+- [ ] Observe an uninterrupted natural Keep award beyond the thirteenth
+      periodic point; compare other carrier-loss causes and worlds, and
+      score-limit finish guards against original traces.
+- [ ] Verify multi-participant timer ties, the final runout-to-zero update,
+      pause/resume, and flag placement across representative worlds.
+
+**Exit boundary:** all native launch and interaction paths are testable. The
+one-player CTF minute timer, Results panel, one target-guided natural CTF
+objective cycle, thirteen natural Keep periodic awards, one later periodic
+award from a prepared score-14 baseline, and both prepared and natural Keep
+carrier-loss/replacement sequences now have original-runtime evidence. One
+natural run also observes a 120-update respawn. An uninterrupted natural award
+after the thirteenth, other destruction causes and worlds, objective parity,
+ties and the remaining result/exit paths are still open, so Fun rule
+reconstruction remains explicitly partial.
+
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Reconstruct the canonical intro and complete frontend, then connect it

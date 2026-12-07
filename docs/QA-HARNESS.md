@@ -274,3 +274,447 @@ aids only.
   triptych math, interactive handshake, and runner isolation without requiring
   canonical game assets. `telemetry_semantics` 3 in a capture manifest marks
   v2 records; v1 captures parse unchanged.
+
+## Fun mode state snapshots
+
+For a hash-pinned isolated original run, add `FUN_TRACE=1` to the QA shim
+configuration. The shim writes at most 12,000 post-update snapshots to
+`qa-io/fun_state.bin`. Each current record contains 23 little-endian 32-bit
+words: coordinator tick, race type, countdown, course resource, participant
+count, mode variant, score limit, configured time, remaining time, carrier
+index, three raw float32 objective coordinates, carrier counter, finished
+count, first car score, attribution, health, pending pickup index, selected
+face, candidate count, RNG state and RNG call count. Signed fields use two's
+complement. Earlier run `20261203T130340Z-1402390` used a 19-word record;
+do not decode it as the current layout. Snapshots begin after race entry and
+cannot show initial placement calls. The shim changes timing and input, so
+label such runs instrumented. A snapshot reports state, not event causation.
+
+`FUN_PREPARE_PICKUP=1` is an explicit research-only state preparation. Once the
+coordinator tick reaches 500 in a flag variant with no carrier, the shim writes
+the three car position doubles from the current objective position immediately
+before the original update, then disables the option and records the action in
+`shim.log`. It does not set score or carrier. Label the resulting run
+state-prepared: the discontinuous movement can itself trigger swept collision
+or crossing logic, and a post-update snapshot cannot isolate intermediate
+events. Do not treat it as naturally driven gameplay.
+
+`FUN_PREPARE_PICKUP_TICK=<n>` (default 500) moves the `FUN_PREPARE_PICKUP`
+write to the first pre-update tick `>= n` (for example a countdown tick below
+359). `FUN_PREPARE_PICKUP_APPROACH=1` adds one earlier write, at tick
+`pickup_tick - 1`, that parks car 0 2.0 units in -Y from the objective. Both are
+state-prepared research probes; they change only car position before the
+original update. A +2.5 Y approach was tested and destroyed the car off-track,
+so the -2.0 offset is the recorded setting.
+
+`FUN_PREPARE_FATAL_FLAG_CONTACT=1` works together with
+`FUN_PREPARE_PICKUP=1`: at the same prepared contact it also writes vehicle
+health -1 and source 0, and enables lifecycle tracing. The original still
+performs contact, destruction, scoring and loss. This is an artificial state,
+not evidence of a natural fatal projectile or collision.
+
+`FUN_PREPARE_KEEP_SCORE=<n>` is a separate research-only Keep probe. After an
+original update has assigned carrier 0, awarded its pickup point and set the
+carrier counter to 239, the shim replaces only that player's score with `n`
+(`2 <= n < 100000`) and records the action in `shim.log`. It leaves the carrier,
+counter and subsequent periodic scoring to the original coordinator. This
+prepares a score baseline; the prepared points were not earned in the run. If
+the original pickup does not produce the expected carrier, score and counter,
+the preparation does not occur. Use `FUN_TRACE=1` and `FUN_LIFECYCLE_TRACE=1`
+to establish the pickup, injected baseline and later score transition. Do not
+describe a prepared high-score award as a natural long-duration Keep run.
+
+`FUN_PREPARE_KEEP_CARRIER_DESTRUCTION=1` is a research-only Keep probe. With
+`FUN_TRACE=1`, it waits until variant 2 has carrier 0 and player 0 score at
+least 2, then writes health `-1` once immediately before the original update.
+It does not set the carrier, score, inactive flag, destruction request, or
+replacement position. The original vehicle and coordinator updates process
+the resulting destruction. The initial contact may be prepared separately by
+`FUN_PREPARE_PICKUP=1`; describe that run as state-prepared. The shim log must
+contain `prepared carrier health after score 2` before the run is used.
+
+`FUN_LIFECYCLE_TRACE=1` writes bounded post-update rows to
+`qa-io/fun_lifecycle.bin` (at most 12,000 rows). Every row is 19 little-endian
+32-bit words (76 bytes): coordinator tick, mode variant, countdown, course
+resource, participant count, score limit, configured time, remaining time,
+carrier index, three raw float32 objective-coordinate words, carrier counter,
+player 0 score, player 0 health, player 0 active field `+0x795`, coordinator
+byte `+0x3b708`, and raw coordinator dwords `+0x41014` and `+0x40fec`.
+Signed values use two's complement. The final two dwords are retained raw and
+should not be assigned additional meaning from this trace alone. The lifecycle
+trace does not change game state. Pair it with `FUN_TRACE` and the shim log to
+correlate prepared inputs with original post-update state; it is an instrumented
+run, not unmodified gameplay.
+
+`FUN_PREPARE_REFILL` is research-only. Value `1` moves the first car to
+an active definition-10 object at tick 500; value `2` additionally injects a
+front-slot factor, multiplier and empty count `(3, 4, 0)` at tick 499. Value
+`3` moves the car at tick 650, allowing a previously purchased weapon to be
+fired first. These are state-prepared runs, not naturally driven pickups. The
+shim logs the injection; discontinuous movement may affect collision order.
+
+`FUN_PREPARE_TIME_EXPIRY=1` is a research-only time-limit probe. In a
+flag mode with a nonzero configured duration, it sets only remaining time to
+zero immediately before the original coordinator update at tick 499. The
+original update performs the timer decrement, finish check and subsequent
+result flow. This is a prepared timer value, not evidence of a naturally
+elapsed match or its terminal tick. The run is usable only if `shim.log`
+records both race entry and the preparation.
+
+`FUN_FINISH_TRACE=1` enables a read-only seven-word post-update trace from
+coordinator tick 499 through the bounded 12,000-tick capture window. Each row
+contains tick, finished count, finish timer, score limit, remaining time,
+first-participant score and the next participant's active byte. It changes no
+game state and is useful for natural minute-limit runs. `FUN_TRACE=1` separately
+records the 23-word coordinator snapshots described above, up to the same
+12,000-row bound. These hooks alter timing through the virtual clock; label the
+run instrumented even when no game-state preparation is enabled.
+
+With `FUN_TRACE=1`, `fun_refill.bin` contains bounded post-update snapshots,
+`fun_object_pool.bin` captures the initialized object pool, and
+`fun_weapon_defs.bin` captures ten initialized 56-byte weapon definitions,
+including the cluster fragment at ID 9. Full projectile-manager snapshots
+also include ticks 612 and 613 for the prepared cluster-expiry experiment. The
+projectile trace records tick, active count, and two 48-byte projectile slots
+for ticks 500–710. The projectile-edge call hook records tick, slot, face count,
+the dword at slot `+0x2c` before and after that call, and position words at ticks
+540–550 and 565–575. The second window brackets the captured ID-3 count drop
+at tick 570. These values refer to the pinned executable; neither post-update
+samples nor an individual call hook alone establish the whole collision
+sequence. `front1` in telemetry scripts supplies the original left Control input.
+
+`FUN_PREPARE_SWARMER=1` prepares front slot 1 with ID 5, one round and a
+negative firing interval before coordinator tick 499. A scripted front-1
+press then exercises the original trigger and projectile manager. This does
+not verify garage purchase or naturally obtained ammunition; projectile
+snapshots at ticks 504 and 510 capture all six slots.
+
+`rear` (mask `0x80`) sends the original default left-Alt rear-weapon key;
+this research input is not yet represented by native replay buttons.
+The separate native frontend smoke input script uses mask `0x200` for its
+rear-weapon action; these masks belong to different input formats.
+`FUN_PREPARE_REAR=N` for N=1..5 prepares rear ID N-1 with two charges before
+tick 499; actual trigger and object creation remain original. It records
+`fun_rear_objects.bin` at ticks 498–640: each 19,216-byte little-endian row
+has four u32 values (tick, rear ID, ammunition, latch), followed by the full
+600-entry, 32-byte object pool. `FUN_PREPARE_REAR_CONTACT=1` also moves the
+car 0.20 units from the first active object of the prepared ID at tick 525 and back to it
+at tick 540; the shim does not change the object, health or attribution.
+`fun_rear_contact.bin` contains four u32 values per tick: tick, glue current,
+glue previous, and the recovery counter.
+Both are explicit prepared experiments, not natural gameplay.
+`FUN_PREPARE_CLUSTER_HIT=1` additionally moves the owner 0.06 units ahead of
+the first ID-9 fragment at tick 660, only if its owner immunity has expired.
+It changes no projectile fields and does not represent natural driving.
+`FUN_PREPARE_CLUSTER_EDGE=1` instead changes the already-created cluster
+mine's Y to -0.34 at tick 505 on world 41, preserving X and lifetime; it
+captures eight projectile slots at ticks 612–720 and logs original edge-call
+direction changes. This prepared object location is not natural gameplay.
+`FUN_PREPARE_EXTRA=1` or `2` prepares extra ID 0 or 1 with three charges at
+tick 499. `fun_extra.bin` records 29 little-endian words per update at ticks
+498–850: tick, ID, capacity, remaining, boost timer, boost float bits,
+current/previous action masks, EMP mask, health and six raw double values
+(position XY, velocity XY and forward XY), then three raw doubles (position Z,
+velocity Z and pitch) and the ground-contact byte as a word. Input and physics remain original;
+this prepared loadout does not validate a garage purchase.
+`FUN_EXTRA_TRACE=1` enables the same trace without preparing or changing the
+loadout; use it to observe items purchased through the original garage.
+
+`FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and
+interval -1 before tick 499; the original executes the scripted fire.
+
+`FUN_PREPARE_DISRUPTOR=1` prepares front slot 1 with ID 8, one round and
+interval -1 before tick 499. With `FUN_PREPARE_PROJECTILE_HIT=1`, the shim
+subsequently moves the shooter XY into the projectile path; the original
+performs firing, collision, damage and projectile lifetime updates. These are
+prepared states and do not verify a natural purchase or hit.
+
+`FUN_PREPARE_QUANTUM=1` similarly prepares front slot 1 with ID 7, one round
+and interval -1 before tick 499; the original trigger and projectile manager
+then execute the scripted press. This is a prepared slot, not a garage purchase.
+
+`FUN_PREPARE_HOMING=1` prepares the same fields for ID 1. A one-player run
+can capture its no-target trajectory; it cannot verify acquisition or pursuit.
+
+`FUN_HOMING_TARGET_PROBE=1`, together with `FUN_PREPARE_HOMING=1`, enables
+a research-only call-site hook during ticks 504–510. It supplies three fixed
+active synthetic target records to the original homing step and immediately
+restores the actual participant array and count afterward. No real participant
+is added; this does not reproduce natural multiplayer behavior. The hook
+writes `fun_homing_target.bin`: seven 60-byte little-endian rows, each with
+the coordinator tick followed by seven float32 words before the original
+call and seven after it, in position XYZ, direction XYZ, speed order. See the
+[homing evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-1-homing-missile-static-target-selection-and-solo-launch)
+for the coordinates, trace hash, and validation limits.
+
+For ticks 559–561 the same hook also writes `fun_edge_motion.bin`: each
+60-byte row contains tick, projectile slot, candidate-face count, then six
+raw float32 words for position and direction before the edge call and six
+after it. This bounded trace is intended to identify whether the edge call
+changes the sampled Plasma direction; it does not identify the chosen edge.
+At tick 560 for slot 0, `fun_edge_candidates.bin` additionally stores a
+two-word tick/count header followed by up to 32 existing 28-byte candidate
+face records. The hook rejects null entries. This snapshot is private research
+data, and its ordered candidates alone do not identify the edge selected.
+
+`FUN_TRACE=1` also writes one `fun_launch_car.bin` snapshot of the first
+vehicle fields `+0x560..+0xa7f` at post-update tick 504, if reached. This is
+a bounded raw research snapshot of vehicle state and needs offset-aware
+interpretation alongside the projectile trace; it is not a complete event log.
+
+The native Fun smoke script accepts `--laser-fixture` to buy the Laser in its
+isolated synthetic profile and fire front slot 1 with a tick-indexed input. Its
+`--laser-physical` variant buys the same item and sends the selected default
+left-Control key through the private display; it runs the simulation at real
+time. Both check ammunition consumption and two initial projectiles in the
+native log. These tests do not verify the other weapons or vehicle damage.
+
+`FUN_PREPARE_PROJECTILE_HIT=1` is an optional research-only preparation for a
+scripted Laser run. At coordinator tick 520, if two projectiles exist, it moves
+the first car in XY onto their path before the original update and logs the
+injection. It does not change projectile fields, hit masks, health or ownership.
+The discontinuous car movement makes this a prepared self-hit experiment, not
+natural driving or evidence of a multiplayer combat score.
+
+Value `FUN_PREPARE_PROJECTILE_HIT=2` performs that same repositioning and
+sets the protection byte `+0xb8c` to 1 before the update. The optional
+`fun_shield.bin` records tick, post-update protection byte and health for
+ticks 520–525. This is a synthetic protection state and must not be described
+as an item bought in the original garage.
+`--armor-fixture` selects a compatible car and buys both Laser and Active armor
+in the native garage; it asserts that the race starts with one round and one
+protection charge, then fires with scripted input. This is an integration
+smoke check, not a natural original pickup or shield-refill comparison.
+
+Value `FUN_PREPARE_PROJECTILE_HIT=3` requires two actual participants in the
+original session. At tick 520 it places participant 1 in participant 0 Laser
+path and sets participant 1 health to 30. It records post-update tick, both
+scores and health values, victim attribution and active byte, and participant
+count in eight-word little-endian `fun_duel.bin` rows through tick 800. This
+preparation changes victim health and position, not projectile ownership or
+score; label the result as a prepared two-participant experiment.
+`--machinegun-fixture` buys the standard machine gun and uses the tick-indexed
+front-slot input to check the first three ammunition decrements and their
+24-update spacing. This checks native integration only; the original trace and
+its comparison boundaries are documented separately.
+
+`--plasma-fixture --mode capture --track-count 1` buys display cell 3 (weapon
+ID 2) through the native garage and verifies one consumed round and one
+projectile at tick 400. The companion `fun_mode_session` regression checks the
+native reflection against a synthetic vertical edge. The separate canonical
+world-41 asset regression compares original and native XY position, XY direction and
+lifetime at ticks 504, 559, 560 and 561, spanning one original direction
+change. A subsequent pre/post hook observes the direction change inside
+FUN_00412ad0; the selected edge was not recorded.
+
+`--missile-fixture --mode capture --track-count 1` buys display cell 3 (weapon
+ID 3) and verifies the tick-400 firing event consumes its single round and
+creates one projectile in the integrated native race path. The companion
+`fun_mode_session` regression checks the captured row, horizontal launch
+direction, six-update speed/lifetime and speed cap, and matches the first
+seven world-41 projectile samples at original ticks 504–510. The original
+projectile count falls from one at tick 569 to zero at tick 570. A second
+run's post-call hook at `FUN_00412ad0` records slot 0's signed lifetime changing
+from 32701 to -1 on that tick, directly observing edge-handler expiry for the
+shot. The same hook row records post-call XYZ
+`(5.482646465, -0.225300953, 0.0299999993)` and nine candidate faces, but not
+the selected face/edge. Pinned x86 instructions rewind XYZ to the segment-edge
+intersection before calling `FUN_004128f0`; the native canonical world-41 replay
+matches the tick and X/Y. The integrated native path also matches original Z
+through tick 569; the removed shot's exact contact state remains unverified.
+The route wrapper
+also rejected one redundant intro click before later route inputs completed.
+This is bounded evidence, not full missile parity. See
+`analysis/evidence/FUN-MISSILE-ACCELERATION.md`.
+
+`--disruptor-fixture --mode capture --track-count 1` buys display cell 4
+(weapon ID 8) and verifies that firing consumes one round and creates two
+projectiles in the native manager. The portable `fun_mode_session` regression
+also uses explicit prepared targets to check ID-8 damage, persistence after a
+hit, and its participant hit mask. An original stationary Streetcruiser run
+now matches both native projectile slots at ticks 504–510; multi-participant
+impact remains unobserved. See
+`analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md`.
+
+Combine `--missile-fixture --ammo-pickup-fixture` to buy and fire ID 3, then
+exercise the definition-10 Ammo Up contact. The smoke checks one consumed
+round, prepared contact with an empty one-round slot, restoration to capacity,
+and sound event 419. The pickup position is prepared in the native test; this
+is not a natural collection run or an original-versus-native comparison.
+
+Value `FUN_PREPARE_PROJECTILE_HIT=4` moves the first car into one active
+projectile at tick 520 without changing its health or the projectile. Value
+`5` requires two participants, prepares the victim as in value `3`, and sets
+the source score to one below the configured score limit. The latter records
+seven-word post-update rows in `fun_finish_trace.bin`: tick, finished count,
+finish timer, score limit, remaining time, source score and victim active
+byte. Both are explicitly prepared scenarios; value `5` is not evidence that
+the preceding points were earned naturally.
+
+`FUN_PREPARE_LIMIT_PICKUP=1`, used together with `FUN_PREPARE_PICKUP=1`,
+sets the first car score to one below the configured score limit immediately
+before the prepared flag contact. It does not directly set finished state; the
+original contact, scoring and finish logic still run. It enables the same
+bounded finish trace and must be identified as a score- and position-prepared
+scenario.
+
+The native frontend smoke accepts `--mode capture --objective-fixture
+--finish-fixture --track-count 1`. This sets the native test session score
+limit to one, uses the existing prepared flag contact and crossing, and checks
+that normal score-limit termination reaches `Race results` followed by
+`Overall Rating`, and the Fun course selector. It does not change normal session settings or prove the
+original behavior without the separately documented original captures.
+
+For UI-route experiments `FUN_PREPARE_LIMIT_PICKUP=2` instead directly sets
+the score to the configured limit at tick 499. It leaves the finish and UI
+logic to the original game, but is not evidence of a capture or of naturally
+achieving that score.
+
+The same `--finish-fixture --objective-fixture --track-count 1` scenario
+accepts `--mode keep` and checks the prepared Keep scoring and result route.
+
+`FUN_PREPARE_SELF_DESTRUCTION=1` is a research-only Deathmatch probe. At
+tick 400 it sets the solo car health to -1 and source to itself, leaving the
+original coordinator to process destruction. The post-update
+`fun_self_matrix.bin` rows contain tick, health, source, self matrix entry,
+lap fields, finish-lock byte, active byte and score. This directly prepares a
+destruction and attribution; it is not evidence of a naturally delivered hit.
+
+`FUN_PREPARE_SELF_DESTRUCTION=5` uses the same preparation at coordinator
+tick 100, before green, and writes the same `fun_self_matrix.bin` layout.
+It prepares health and source only, leaving the lap fields, finish lock,
+countdown and matrix to the original. It is not a natural damage event.
+
+`FUN_PREPARE_SELF_DESTRUCTION=3` is a separate cleanup probe. Before tick
+400 it prepares health -1, source 0, electronics mask 1, first electronics
+counter 360 and protection byte 1. After each original update through tick
+525, `fun_destruction_cleanup.bin` records six little-endian 32-bit words:
+tick, health, active byte, electronics mask, first counter, protection byte.
+The setup is synthetic; it does not establish a natural cause of destruction.
+
+`--mode deathmatch --finish-fixture --track-count 1` runs a bounded native
+one-minute solo match and verifies the results, rating and course-selector
+sequence without creating an opponent. This is a native integration test;
+the reference result and self-destruction runs use prepared original state.
+
+When `--capture-output` is combined with `--finish-fixture`, the smoke test
+uses ImageMagick `import` on its private Xvfb display to save the results
+and rating screens. The ordinary finish checks do not require `import`.
+
+`FUN_RNG_TRACE=1` enables fail-closed call-site hooks for the conditional
+seed call and the initial-item, flag and replacement-item placement draws. It records at most 512
+five-word rows in `fun_rng_calls.bin`: call site, RNG state before, call
+counter before, state after and returned value; for the seed call the last
+word is the seed and the counter column is zero. The original routines still
+run. Calls at other sites are not logged, so gaps in counters indicate
+intervening draws rather than a complete global RNG trace.
+
+`FUN_PREPARE_REFILL=4` prepares the first active definition-9 contact and
+sets the car health to 20 immediately before the original update. It is a
+damage- and position-prepared repair experiment; it does not establish a
+naturally driven pickup. `fun_state.bin` records post-update health.
+
+Native `--mode capture --repair-fixture --track-count 1` prepares health 20
+and contact with a definition-9 object, then checks that health reaches the
+vehicle maximum. The smoke uses `MCR_QA_FUN_RNG_SEED=1` for repeatable
+placement; the app normally seeds from a monotonic millisecond clock. The
+fixture does not represent a naturally driven pickup.
+
+`--mode capture --ammo-pickup-fixture --track-count 1` buys the level-one
+Laser, fires it through the native trigger/projectile path to consume its one
+round, then prepares only the car's contact with an ammunition object. It
+checks that the actual pickup restores the round and requests native sound
+event 419. This verifies native firing-to-pickup integration, not original
+runtime parity or naturally driven collection. The repair fixture checks sound
+event 420. These validate event requests, not acoustic equivalence.
+
+## Wall-aware route driver for natural CTF (MCR-12)
+
+`analysis/qa_harness/fun_ctf_route_driver.py` drives a natural one-player CTF
+run on the isolated runner. It reads only `telemetry.bin` and `fun_state.bin`,
+sends 6-tick steering/throttle steps, and never writes game state. The route is
+planned over the drivable face graph of the decoded course, so the car follows
+the corridor instead of heading straight at the objective. The run uses the
+synthetic profile fixture, restored by hash afterwards. The shim writes one
+`frames/` and `frames_full/` PPM pair at each interactive step's stop tick, whatever
+`CAPTURE_EVERY` or `RENDER_STRIDE` say (about 1.8 MB per step). The driver deletes
+the PPMs in both directories after every step, so none persist; the bytes removed
+are recorded in `events.jsonl`.
+
+Controller parameters (final revision, `fun_ctf_route_driver.py`): lookahead
+0.5 course units along the polyline; steering deadband 0.10 rad; brake-and-reverse
+turn when the heading error exceeds 1.2 rad, ending below 0.5 rad; replan only
+when the car is more than 0.6 units from the polyline or the goal changes; stuck
+recovery when the car moves less than 0.08 units in 60 ticks and the goal is more
+than `RECOVERY_MIN_GOAL` = 0.25 units away. Earlier revisions used 0.6, which left
+a car that stopped 0.31 units short of a flag unrecovered (world 51); the 0.25
+setting recovered that case in one run (MCR-12 evidence).
+
+Prerequisites (ignored local data):
+
+```sh
+# 1. Build the native dump tool against the existing dev libraries.
+cmake --build --preset dev
+c++ -std=c++20 -O1 -Iinclude -o /tmp/course_graph_dump \
+    analysis/qa_harness/course_graph_dump.cpp \
+    build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+# 2. Dump the courses (read-only DAT) into the ignored graph directory.
+mkdir -p analysis/raw/qa-harness/course-graph
+/tmp/course_graph_dump /mnt/asphalt/datfile.dat 44 > analysis/raw/qa-harness/course-graph/course44.txt
+/tmp/course_graph_dump /mnt/asphalt/datfile.dat 51 > analysis/raw/qa-harness/course-graph/course51.txt
+# Other worlds (42, 43, 45-50) use the same command with their resource number.
+# 3. Offline planner checks (no Wine).
+python3 -m unittest analysis/qa_harness/test_fun_course_route.py
+```
+
+Run: `python3 analysis/qa_harness/fun_ctf_route_driver.py --world 44 --captures 3 --max-tick 6900 --name <run-dir>`.
+`--mode keep --world 44 --awards 3 --max-tick 4000` drives the same route with the
+Keep mode and the default Score limit (slider value 1, stored limit 10), holds the
+car neutral after the pickup, and stops after the requested number of periodic
+awards. The CTF route selects Minutes (stored configured time 7200), not Score.
+The isolated smoke test must pass first (`run-mcr03-wine.sh --smoke-only`);
+the runner executes it before the game starts. The session writes `events.jsonl`
+(start, route, pickup, score, carrier_lost, recovery, done) and
+`route_summary.csv` (every 60 ticks) under `analysis/raw/qa-harness/<run-dir>/`.
+
+Score-limit CTF (MCR-12, 2026-12-07): the repository CTF route stores the Minutes
+limit. A Score-limit CTF run needs the Score radio `(199,193)` in place of the
+Minutes click `(199,225)`, with the slider click `(245,299)` after it, in the
+Keep route's order. The repository driver has no such option; the runs used an
+uncommitted wrapper that imports it unchanged. At the default slider the stored
+score limit is the slider value times one, so the first capture ends the match.
+Evidence: [NATURAL-PICKUP](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md),
+Score-limit section.
+
+Two cautions for placement checks. Read `fun_state.bin` on every update rather than
+the driver's 6-tick samples, which can lag an event by up to six ticks.
+`analysis/qa_harness/fun_candidate_probe.cpp` prints X and Y only, so an XYZ check
+needs a local copy that also prints Z. `--mode keep --awards N` counts the pickup
+point as the first award, so `--awards 2` stops after one periodic award.
+
+Planner facts (`fun_course_route.py`, observed in the dumps): worlds 44 and 51
+each have one layer, one connected face component, and no cross-layer
+neighbor links. Their face graphs are near-trees (world 44: 450 faces, 448
+barrier edges, 451 undirected links). Waypoints are start, shared-edge
+midpoints along the Dijkstra face path, then goal. Each leg is inside its
+faces by construction and is checked by `validate_route`.
+
+Car-face location uses geometry (point-in-triangle over the faces), not the
+telemetry `ground_face_idx`. In the earlier world-44 and world-51 runs the
+`ground_face_idx` field matched the geometric face in about 6 percent of rows
+(428 of 6901 in world 44). The `current_layer` field equals the geometric face
+in every world-51 row but only about half of the world-44 rows (the rest read
+127). Its semantics are unresolved and it is not used by the controller.
+
+World-50 lane hold (MCR-12, 2026-12-07): `fun_ctf_route_driver.py --lane-hold` is
+opt-in and leaves the default controller unchanged. While the car holds the flag and
+a barrier edge lies within 1.2 units (heading error at most 0.5 rad), it corrects
+lateral offset from the planned polyline with a steer pulse followed by an opposite
+pulse, and otherwise drives straight. Without the flag the controller is the one
+used for the earlier worlds. A lane hold on the flag leg (no carrier) failed on a
+low-flag placement (run `mcr12-ctf-score-w50-lane1`, 55 recoveries, no capture). With
+the carrier gate, the Score-limit capture on world 50 passed
+(`mcr12-ctf-score-w50-lane2`). The upper-corner stall was not re-tested on the upper route.
+Evidence and unresolved limits: [NATURAL-PICKUP](../analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md),
+world-50 section. Run with the Score wrapper as in the Score-limit section above, adding
+`--lane-hold`. The wrapper is not committed.

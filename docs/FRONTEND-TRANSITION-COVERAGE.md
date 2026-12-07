@@ -56,22 +56,22 @@ model and its expected screens match. The SDL frontend is not run by this
 tool. 78 of 90 scripts replay completely; the rest stop at
 their first input the model cannot reproduce. A mismatched step is not
 credited; name text and keyboard focus are not simulated.
-24 unit-test calls match no enumerated edge (states the test
+25 unit-test calls match no enumerated edge (states the test
 builds by hand, or inputs with no native control) and are not counted.
 
 ## Totals
 
-Native edges: **501**.
+Native edges: **502**.
 
 | Original \ native | scenario and unit | scenario only | unit only | neither | Total |
 | --- | --- | --- | --- | --- | --- |
 | observed | 174 | 140 | 35 | 63 | 412 |
 | static | 0 | 0 | 0 | 14 | 14 |
 | inferred | 0 | 0 | 0 | 14 | 14 |
-| unobserved | 2 | 3 | 3 | 53 | 61 |
-| Total | 176 | 143 | 38 | 144 | 501 |
+| unobserved | 3 | 3 | 3 | 53 | 62 |
+| Total | 177 | 143 | 38 | 144 | 502 |
 
-Outside the 501: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
+Outside the 502: 19 original transitions native lacks and 22 hand-listed edges the model cannot see. Both lists are
 known items, not complete denominators.
 
 ## Per screen
@@ -87,7 +87,7 @@ known items, not complete denominators.
 | `championship_options_menu` | 8 | 8 | 0 | 0 | 0 | 8 | 0 |
 | `championship_pause` | 3 | 3 | 0 | 0 | 0 | 1 | 2 |
 | `championship_race` | 1 | 1 | 0 | 0 | 0 | 0 | 1 |
-| `course_selector` | 30 | 30 | 0 | 0 | 0 | 26 | 4 |
+| `course_selector` | 31 | 30 | 0 | 0 | 1 | 27 | 4 |
 | `driver_configuration` | 21 | 21 | 0 | 0 | 0 | 13 | 8 |
 | `driver_delete_confirmation` | 6 | 6 | 0 | 0 | 0 | 5 | 1 |
 | `driver_name_editor` | 3 | 3 | 0 | 0 | 0 | 2 | 1 |
@@ -677,7 +677,8 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | cancel_course_selector | selector=fun | exit_confirmation | transitioned | observed | 124 | unit, 2 scen. |
 | cancel_course_selector | selector=time_trial | exit_confirmation | transitioned | observed | 121 | unit, 3 scen. |
 | cancel_course_selector | selector=versus | exit_confirmation | transitioned | observed | 124 | unit, 2 scen. |
-| confirm_selected_course | selector=fun | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 128 | unit, 2 scen. |
+| confirm_selected_course | selector=fun | time_trial_race | transitioned, launch_fun_sandbox | unobserved | - | unit, 1 scen. |
+| confirm_selected_course | selector=fun | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 128 | 1 scen. |
 | confirm_selected_course | selector=time_trial | time_trial_race | transitioned, launch_time_trial | observed | 120 | unit, 9 scen. |
 | confirm_selected_course | selector=versus | unsupported_mode_notice | transitioned, launch_unsupported_championship | observed | 123 | unit, 2 scen. |
 | course_next_league | selector=fun | (same) | disabled | observed | 125 | unit |
@@ -1031,7 +1032,7 @@ Each row is one cited statement; the quote is checked to exist in its file.
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
-| championship_results_ok `d` | - | overall_rating | transitioned | observed | 197 | 1 scen. |
+| championship_results_ok `d` | - | overall_rating | transitioned | observed | 197 | unit, 1 scen. |
 | key_escape `d` | - | (same) | ignored | static | 203 | neither |
 
 ### savegame_lost_confirmation
@@ -1090,14 +1091,14 @@ Each row is one cited statement; the quote is checked to exist in its file.
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | escape_from_time_trial | - | time_trial_pause | transitioned | observed | 189 | unit |
-| finish_time_trial | - | course_selector | transitioned | observed | 190 | unit, 5 scen. |
+| finish_time_trial | - | course_selector | transitioned | observed | 190 | unit, 6 scen. |
 
 ### unsupported_mode_notice
 
 | Action | Guard | To | Status | Original | Rule | Native |
 | --- | --- | --- | --- | --- | --- | --- |
 | confirm_unsupported_boundary | return=championship_menu | championship_menu | transitioned | unobserved | - | unit, 2 scen. |
-| confirm_unsupported_boundary | return=course_selector | course_selector | transitioned | unobserved | - | unit, 4 scen. |
+| confirm_unsupported_boundary | return=course_selector | course_selector | transitioned | unobserved | - | unit, 3 scen. |
 | key_escape | return=championship_menu | (same) | not_modelled | unobserved | - | 1 scen. |
 | key_escape | return=course_selector | (same) | not_modelled | unobserved | - | neither |
 
