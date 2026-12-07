@@ -479,6 +479,16 @@ static uint32_t g_fun_proj_state_rows = 0U;
 static uint32_t g_fun_proj_edge_rows = 0U;
 static uint32_t g_fun_proj_ground_rows = 0U;
 static uint32_t g_fun_homing_target_probe = 0U;
+/* MCR-13 D2 probe: records the face-table float base+0x300+48*face at the
+ * containing-face height call (0x41225f -> FUN_00412430) inside FUN_00412190. */
+static uint32_t g_fun_face_trace = 0U;
+static uint32_t g_fun_face_rows = 0U;
+static int      g_fun_face_in_window = 0;
+static uint32_t g_fun_face_index = 0U;
+/* FUN_HOMING_TARGET_XY=x1,y1,x2,y2,x3,y3 (micro-units) replaces the fixture XY of the
+ * homing probe; the default positions are used when absent. */
+static uint32_t g_fun_homing_xy_valid = 0U;
+static int64_t  g_fun_homing_xy_um[6] = {0, 0, 0, 0, 0, 0};
 static uint32_t g_fun_prepare_limit_pickup = 0U;
 static uint32_t g_fun_prepare_time_expiry = 0U;
 static uint32_t g_fun_prepare_self_destruction = 0U;
@@ -764,6 +774,20 @@ static void parse_pose_list(const char* s) {
     g_fun_pose_valid = (n == 6U && *s == '\0') ? 1U : 0U;
 }
 
+static void parse_homing_xy(const char* s) {
+    uint32_t n = 0U;
+    while (n < 6U && *s) {
+        int neg = 0;
+        int64_t v = 0;
+        if (*s == '-') { neg = 1; ++s; }
+        while (*s >= '0' && *s <= '9') { v = v * 10 + (int64_t)(*s - '0'); ++s; }
+        g_fun_homing_xy_um[n++] = neg ? -v : v;
+        if (*s == ',') ++s;
+        else break;
+    }
+    g_fun_homing_xy_valid = (n == 6U && *s == '\0') ? 1U : 0U;
+}
+
 static void parse_config_line(const char* key, const char* val) {
     if (c_streq(key, "MODE")) {
         if (c_streq(val, "interactive")) g_mode = QA_MODE_INTERACTIVE;
@@ -844,6 +868,10 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_proj_state_from = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_HOMING")) {
         g_fun_prepare_homing = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_HOMING_TARGET_XY")) {
+        parse_homing_xy(val);
+    } else if (c_streq(key, "FUN_FACE_TRACE")) {
+        g_fun_face_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_HOMING_TARGET_PROBE")) {
         g_fun_homing_target_probe = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REFILL")) {
@@ -1481,7 +1509,10 @@ static void __fastcall hook_homing_probe(void* manager, uint32_t unused, int32_t
     }
     uint8_t* shot = mgr + 0x2f8U;
     static uint8_t cars[4U * 0xbb8U];
-    const double positions[6] = {5.1, -1.2, 5.8, -1.8, 5.48, -3.0};
+    double positions[6] = {5.1, -1.2, 5.8, -1.8, 5.48, -3.0};
+    if (g_fun_homing_xy_valid) {
+        for (uint32_t i = 0; i < 6U; ++i) positions[i] = (double)g_fun_homing_xy_um[i] / 1000000.0;
+    }
     memset(cars, 0, sizeof(cars));
     memcpy(cars, g_race_coord + OFF_COORD_CAR0, 0xbb8U);
     // Target 2 is the nearer forward car; target 3 is behind the projectile.
@@ -1643,7 +1674,10 @@ static void __fastcall hook_projectile_ground(void* manager, uint32_t unused,
     const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)(index >= 0 && index < 500 ? index : 0) * 48U;
     const int32_t life_before = (int16_t)(uint16_t)(rec[46] | (rec[47] << 8));
     const uint32_t ground_before = in_window ? rd_u32(rec, 0x1cU) : 0U;
+    g_fun_face_index = (index >= 0 && index < 500) ? (uint32_t)index : 0U;
+    g_fun_face_in_window = in_window && g_fun_face_trace;
     ((fn_projectile_ground_t)(uintptr_t)0x00412190U)(manager, faces, count, vertices, index);
+    g_fun_face_in_window = 0;
     if (in_window) {
         const int32_t life_after = (int16_t)(uint16_t)(rec[46] | (rec[47] << 8));
         const uint32_t row[8] = {tick, (uint32_t)index, (uint32_t)count,
@@ -1659,6 +1693,46 @@ static void __fastcall hook_projectile_ground(void* manager, uint32_t unused,
             ++g_fun_proj_ground_rows;
         }
     }
+}
+
+/* MCR-13 D2 probe: call-through at 0x41225f, the containing-face height call
+ * inside FUN_00412190 (callee FUN_00412430, thiscall-style with three stack
+ * arguments, returns the height in ST0). The face index is the third stack
+ * argument (edi at the call site). FUN_00412190 compares the face-table float
+ * base+0x300+48*face against the slot ground (slot+0x314) at 0x4123b9. The hook
+ * records that float before and after the call, the height returned, and the
+ * slot ground before the call. Rows (32 bytes): tick, slot index, face,
+ * face float before (bits), returned height (bits), slot ground before (bits),
+ * face float after (bits), reserved. The ground call-through rows give the slot
+ * ground after the routine. */
+typedef float (__fastcall *fn_face_height_t)(void*, uint32_t, void*, void*, int32_t);
+
+static float __fastcall hook_face_height(void* manager, uint32_t unused, void* a1, void* a2,
+                                         int32_t face) {
+    const uint8_t* mgr = (const uint8_t*)manager;
+    const int record = g_fun_face_in_window && g_fun_face_rows < 8000U && face >= 0 && face < 4096;
+    const uint8_t* rec = mgr + 0x2f8U + g_fun_face_index * 48U;
+    const uint32_t table_before = record ? rd_u32(mgr, 0x300U + (uint32_t)face * 48U) : 0U;
+    const uint32_t ground_before = record ? rd_u32(rec, 0x1cU) : 0U;
+    const float height = ((fn_face_height_t)(uintptr_t)0x00412430U)(manager, unused, a1, a2, face);
+    if (record) {
+        const uint32_t tick = g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0U;
+        uint32_t height_bits = 0U;
+        memcpy(&height_bits, &height, sizeof(height_bits));
+        const uint32_t row[8] = {tick, g_fun_face_index, (uint32_t)face, table_before,
+                                 height_bits, ground_before,
+                                 rd_u32(mgr, 0x300U + (uint32_t)face * 48U), 0U};
+        static HANDLE face_file = INVALID_HANDLE_VALUE;
+        if (face_file == INVALID_HANDLE_VALUE)
+            face_file = CreateFileA(QA_IO_DIR "\\fun_proj_face_calls.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (face_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(face_file, row, sizeof(row), &written, 0);
+            ++g_fun_face_rows;
+        }
+    }
+    return height;
 }
 
 typedef struct HookSite {
@@ -1682,6 +1756,7 @@ static const HookSite g_hook_sites[] = {
     { "fun_rng_item3", 0x00422EB1U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_edges", 0x004118A2U, 0x00412AD0U, (void*)hook_projectile_edges },
     { "fun_ground", 0x004118C5U, 0x00412190U, (void*)hook_projectile_ground },
+    { "fun_face_height", 0x0041225FU, 0x00412430U, (void*)hook_face_height },
     { "fun_homing", 0x004117FFU, 0x00411B40U, (void*)hook_homing_probe },
     { "audio_409da7", 0x00409DA7U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_40b12e", 0x0040B12EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
@@ -1764,6 +1839,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
+        if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
@@ -1801,6 +1877,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
+        if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;

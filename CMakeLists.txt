@@ -15,6 +15,7 @@ add_library(mcr_core STATIC
   src/app/frontend_profile.cpp
   src/audio/audio_clip.cpp
   src/audio/audio_mixer.cpp
+  src/audio/combat_cues.cpp
   src/audio/race_audio_controls.cpp
   src/core/version.cpp
   src/formats/asphalt_duell_record_chain.cpp
@@ -46,6 +47,7 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/fun_flag_world.cpp
   src/simulation/fun_objective_candidates.cpp
   src/simulation/combat_scenario.cpp
+  src/simulation/combat_cues.cpp
   src/simulation/course_segment_crossing.cpp
   src/simulation/ghost_track.cpp
   src/simulation/original_vehicle_replay.cpp
@@ -409,6 +411,15 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_combat_scenario_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME combat-scenario COMMAND mcr_combat_scenario_tests)
+
+    add_executable(mcr_combat_cues_tests tests/combat_cues_test.cpp)
+    target_link_libraries(mcr_combat_cues_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_cues_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_cues_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-cues COMMAND mcr_combat_cues_tests)
 
     add_executable(mcr_original_object_contact_tests tests/original_object_contact_test.cpp)
     target_link_libraries(mcr_original_object_contact_tests PRIVATE mcr_vehicle_simulation)

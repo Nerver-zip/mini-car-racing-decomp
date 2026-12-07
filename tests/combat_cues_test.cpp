@@ -1,0 +1,233 @@
+// Deterministic checks for the MCR-13 combat cue table and event list.
+// No assets, no SDL: every input is constructed in place.
+#include "mcr/audio/combat_cues.hpp"
+#include "mcr/simulation/combat_cues.hpp"
+
+#include <array>
+#include <cstdint>
+#include <iostream>
+#include <optional>
+#include <utility>
+#include <vector>
+
+namespace audio = mcr::audio;
+namespace sim = mcr::simulation;
+
+namespace {
+
+int failures = 0;
+
+void check(bool condition, const char* what) {
+    if (!condition) {
+        ++failures;
+        std::cerr << "FAIL: " << what << '\n';
+    }
+}
+
+bool same_sound(std::optional<audio::SoundId> id, std::uint16_t expected) {
+    return id && static_cast<std::uint16_t>(*id) == expected;
+}
+
+void test_table_covers_every_identity() {
+    const auto count = static_cast<std::size_t>(audio::CombatCue::armor_pickup) + 1U;
+    check(audio::combat_cue_rows().size() == count, "one table row per cue identity");
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto cue = static_cast<audio::CombatCue>(i);
+        check(audio::find_combat_cue(cue) != nullptr, "every cue identity has a row");
+    }
+}
+
+void test_fixed_wiring_matches_static_evidence() {
+    // Statically resolved literal keys whose call sites or initializers are in the table.
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_drop_mine), 408), "mine drop 408");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_drop_oil), 410), "oil drop 410");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_drop_glue), 412), "glue drop 412");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_explode), 409), "rear explosion 409");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_contact_oil), 411), "oil contact 411");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_contact_glue), 413), "glue contact 413");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::emp_loop), 415), "EMP loop 415");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::nitro_loop), 380), "nitro loop 380");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::jumpjet), 366), "jumpjet 366");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::empty_weapon), 414), "empty weapon 414");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::shield_block), 416), "shield 416");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::destruction), 364), "destruction 364");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::collision_barrier), 368), "barrier 368");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::attack_bonus), 422), "attack bonus 422");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::keep_periodic), 424), "keep 424");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::pickup_spawn), 423), "pickup spawn 423");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::ammo_pickup), 419), "ammo pickup 419");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::armor_pickup), 420), "armor pickup 420");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::finish), 363), "finish 363");
+
+    // Unresolved or runtime-only identities stay silent.
+    check(!audio::wired_sound_for(audio::CombatCue::front_impact).has_value(), "impact not wired");
+    check(!audio::wired_sound_for(audio::CombatCue::extra_loop).has_value(), "extra loop not wired");
+    check(!audio::wired_sound_for(audio::CombatCue::segment_362).has_value(), "362 not wired");
+}
+
+void test_front_fire_table_policy() {
+    const auto rows = audio::front_fire_rows();
+    check(rows.size() == 7U, "seven fire rows (weapon ids 5 and 6 are absent)");
+    check(audio::find_front_fire(5) == nullptr && audio::find_front_fire(6) == nullptr,
+          "fire table has no entries for ids 5 and 6");
+    check(audio::find_front_fire(9) == nullptr, "fire table excludes the fragment id");
+    // The Laser (id 4) is the only observed row, so it is the only wired fire cue.
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::front_fire, 4), 398), "Laser fire 398");
+    check(static_cast<std::uint16_t>(audio::SoundId::laser_fire) == 398U, "SoundId::laser_fire is 398");
+    for (const auto id : {0, 1, 2, 3, 7, 8})
+        check(!audio::wired_sound_for(audio::CombatCue::front_fire, id).has_value(),
+              "inferred fire rows stay unwired");
+    check(!audio::wired_sound_for(audio::CombatCue::front_fire, -1).has_value(), "no weapon, no fire");
+}
+
+void test_log_is_bounded_and_counts_overflow() {
+    sim::CombatCueLog log;
+    for (std::size_t i = 0; i < sim::CombatCueLog::capacity + 3U; ++i)
+        log.push({audio::CombatCue::jumpjet, -1, i, false, {}});
+    check(log.events().size() == sim::CombatCueLog::capacity, "log holds its capacity");
+    check(log.dropped() == 3U, "overflow is counted");
+    check(log.events().front().tick == 0U && log.events().back().tick == sim::CombatCueLog::capacity - 1U,
+          "log keeps insertion order and drops the newest overflow");
+    log.clear();
+    check(log.events().empty() && log.dropped() == 0U, "clear resets the log");
+}
+
+void test_null_consumer_records_nothing() {
+    sim::FunRearMineWorld::Update update;
+    update.mine_created = true;
+    update.impact_positions.push_back({1.0F, 2.0F});
+    sim::emit_rear_cues(nullptr, update, 0, {0.0F, 0.0F}, 7U);
+    sim::emit_single_cue(nullptr, audio::CombatCue::destruction, 7U);
+    sim::emit_refill_cues(nullptr, 1U, 2U, {}, 7U);
+    sim::emit_front_fire_cues(nullptr, {}, {}, {4, -1, -1}, 7U);
+    sim::emit_projectile_hit_cues(nullptr, {}, 7U);
+    check(true, "null consumer returns without a log");
+}
+
+void test_rear_emission_order_and_selection() {
+    sim::CombatCueLog log;
+    sim::FunRearMineWorld::Update update;
+    update.mine_created = true;
+    update.impact_positions = {{1.0F, 1.5F}};
+    update.cluster_expirations = {{3.0F, 4.0F, 5.0F}};
+    update.oil_contact_positions = {{6.0F, 6.5F}};
+    update.glue_contact_positions = {{7.0F, 7.5F}};
+    sim::emit_rear_cues(&log, update, 1, {10.0F, 20.0F}, 42U);
+    const auto events = log.events();
+    check(events.size() == 5U, "rear update produces five cues");
+    if (events.size() == 5U) {
+        check(events[0].cue == audio::CombatCue::rear_drop_oil, "definition 1 drops oil");
+        check(events[0].has_position && events[0].position[0] == 10.0F, "drop uses the car position");
+        check(events[1].cue == audio::CombatCue::rear_explode && events[1].position[1] == 1.5F,
+              "impact follows placement");
+        check(events[2].cue == audio::CombatCue::rear_explode && events[2].position[0] == 3.0F &&
+                  events[2].position[1] == 4.0F, "cluster expiry uses the first two coordinates");
+        check(events[3].cue == audio::CombatCue::rear_contact_oil, "oil contact");
+        check(events[4].cue == audio::CombatCue::rear_contact_glue, "glue contact");
+        check(events[0].tick == 42U, "tick is carried through");
+    }
+
+    for (const auto [definition, expected] : {
+             std::pair{0, audio::CombatCue::rear_drop_mine},
+             std::pair{1, audio::CombatCue::rear_drop_oil},
+             std::pair{2, audio::CombatCue::rear_drop_glue},
+             std::pair{3, audio::CombatCue::rear_drop_mine},
+             std::pair{4, audio::CombatCue::rear_drop_mine}}) {
+        sim::CombatCueLog single;
+        sim::FunRearMineWorld::Update placed;
+        placed.mine_created = true;
+        sim::emit_rear_cues(&single, placed, definition, {0.0F, 0.0F}, 0U);
+        check(single.events().size() == 1U && single.events()[0].cue == expected,
+              "placement cue follows the definition");
+    }
+
+    sim::CombatCueLog none;
+    sim::FunRearMineWorld::Update idle;
+    sim::emit_rear_cues(&none, idle, std::nullopt, {0.0F, 0.0F}, 0U);
+    check(none.events().empty(), "no update fields, no cues");
+}
+
+void test_projectile_hit_emission() {
+    sim::CombatCueLog log;
+    const std::vector<sim::FunFrontProjectileWorld::Hit> hits{
+        {0U, 1U, false, false, 9, {2.0F, 3.0F}},  // accepted fragment: explosion
+        {0U, 1U, true, false, 9, {4.0F, 5.0F}},   // blocked: silent
+        {0U, 1U, false, false, 4, {6.0F, 7.0F}},  // Laser beam: impact sound unresolved
+    };
+    sim::emit_projectile_hit_cues(&log, hits, 9U);
+    check(log.events().size() == 1U, "only the accepted fragment hit emits");
+    if (!log.events().empty()) {
+        check(log.events()[0].cue == audio::CombatCue::rear_explode, "fragment hit is an explosion");
+        check(log.events()[0].position[0] == 2.0F && log.events()[0].position[1] == 3.0F,
+              "explosion keeps the hit position");
+    }
+}
+
+void test_refill_emission_order() {
+    sim::CombatCueLog log;
+    const std::vector<sim::FunRefillPlacement> spawned{sim::FunRefillPlacement{
+        {11.0, 12.0, 0.0}, 0U, 0}};
+    sim::emit_refill_cues(&log, 1U, 3U, spawned, 5U);
+    const auto events = log.events();
+    check(events.size() == 4U, "refill emits armor, two ammo, then spawn");
+    if (events.size() == 4U) {
+        check(events[0].cue == audio::CombatCue::armor_pickup, "armor first");
+        check(events[1].cue == audio::CombatCue::ammo_pickup && events[2].cue == audio::CombatCue::ammo_pickup,
+              "ammo after armor");
+        check(events[3].cue == audio::CombatCue::pickup_spawn && events[3].has_position &&
+                  events[3].position[0] == 11.0F && events[3].position[1] == 12.0F,
+              "placed pickup keeps its position");
+    }
+}
+
+void test_front_fire_emission_from_ammunition_drop() {
+    sim::CombatCueLog log;
+    const std::array<mcr::simulation::FunRefillSlot, 3U> before{{{1U, 5U, 5U}, {1U, 1U, 5U}, {1U, 1U, 5U}}};
+    const std::array<mcr::simulation::FunRefillSlot, 3U> after{{{1U, 5U, 4U}, {1U, 1U, 5U}, {1U, 1U, 3U}}};
+    sim::emit_front_fire_cues(&log, before, after, {4, 2, 8}, 33U);
+    const auto events = log.events();
+    check(events.size() == 3U, "slot 0 fires once, slot 2 fires twice, slot 1 is idle");
+    if (events.size() == 3U) {
+        check(events[0].cue == audio::CombatCue::front_fire && events[0].weapon_id == 4,
+              "slot 0 fire carries its weapon id");
+        check(events[1].weapon_id == 8 && events[2].weapon_id == 8, "slot 2 fires its weapon id twice");
+        check(events[0].tick == 33U, "fire keeps the tick");
+    }
+
+    // A refill (increase) or an empty slot (no weapon) never emits fire.
+    sim::CombatCueLog refill;
+    sim::emit_front_fire_cues(&refill, after, before, {4, 2, 8}, 0U);
+    check(refill.events().empty(), "increase in ammunition is not a shot");
+    sim::CombatCueLog unarmed;
+    sim::emit_front_fire_cues(&unarmed, before, after, {-1, -1, -1}, 0U);
+    check(unarmed.events().empty(), "slots without a weapon never fire");
+}
+
+void test_single_cue_positions() {
+    sim::CombatCueLog log;
+    sim::emit_single_cue(&log, audio::CombatCue::destruction, 3U, std::array<float, 2U>{1.0F, 2.0F});
+    sim::emit_single_cue(&log, audio::CombatCue::empty_weapon, 4U);
+    const auto events = log.events();
+    check(events.size() == 2U, "two single cues");
+    if (events.size() == 2U) {
+        check(events[0].has_position && events[0].position[1] == 2.0F, "destruction keeps its position");
+        check(!events[1].has_position, "empty weapon without position");
+    }
+}
+
+} // namespace
+
+int main() {
+    test_table_covers_every_identity();
+    test_fixed_wiring_matches_static_evidence();
+    test_front_fire_table_policy();
+    test_log_is_bounded_and_counts_overflow();
+    test_null_consumer_records_nothing();
+    test_rear_emission_order_and_selection();
+    test_projectile_hit_emission();
+    test_refill_emission_order();
+    test_front_fire_emission_from_ammunition_drop();
+    test_single_cue_positions();
+    if (failures == 0) std::cout << "combat cue tests passed\n";
+    return failures == 0 ? 0 : 1;
+}

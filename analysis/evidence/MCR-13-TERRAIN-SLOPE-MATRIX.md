@@ -1,6 +1,6 @@
 ---
-title: "MCR-13 terrain and slope matrix (prepared-pose Original runs on the world-42 ramp)"
-summary: "Pinned-x86 field use of the ground-follow and edge-reflection routines, a world-geometry survey finding a ramp with reflecting side walls on world 42, a weapon-by-terrain classification labelled observed, prepared, static or inferred, and the outcome of three prepared-pose Original runs (Plasma, Quantumtorpedo, Missile) on that ramp compared with the native FunFrontProjectileWorld: D1 and D2 are not refuted for this geometry, but their operands remain untraced."
+title: "MCR-13 terrain and slope matrix (prepared-pose Original runs on worlds 42 and 43)"
+summary: "Pinned-x86 reading of the ground-follow and edge-reflection routines, the world 42 and 43 ramp geometry, a weapon-by-terrain matrix labelled observed, prepared, static or inferred, and prepared-pose Original runs for front IDs 0-8, the clustermine fragments (ID 9) and a homing fixture target, compared with the native FunFrontProjectileWorld. The ground-expiry operand (D2) is the shot's own Z after the follow adjustment and agrees with the native; the owner-immunity contact predicate (D4) is the only runtime divergence and remains open."
 category: evidence
 status: current
 tags:
@@ -13,45 +13,49 @@ tags:
 
 # MCR-13: terrain and slope matrix
 
-- Investigation date: 2026-12-07.
+- Investigation date: 2026-12-07 (second session the same day).
 - Canonical executable SHA-256:
   `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
   Canonical `datfile.dat` SHA-256:
   `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
-  Both were re-hashed on the read-only mount `/mnt/asphalt` and matched.
-- Method: `objdump -d -M intel` on the read-only executable (no REA session, no
-  Ghidra), the native course dump tool (`course_graph_dump`) on the read-only DAT,
-  a scratch-only survey (`/tmp/mcr13-terrain`, not committed), and three
-  prepared-pose Original runs on the isolated Wine runner (section 6).
-- Status: static classification and geometry survey, plus three prepared-pose
-  Original runs on world 42. The runs are instrumented and state-prepared; they
-  are not natural driving or purchases.
+  Both were re-hashed on the read-only mount `/mnt/asphalt` before the runs and matched.
+- Method: `objdump -d -M intel` on the read-only executable, the native course dump
+  (`course_graph_dump`) on the read-only DAT, and prepared-pose Original runs on the
+  isolated Wine runner (section 6). The headless smoke test passed before the first
+  session's runs (`analysis/raw/runtime-traces/mcr03/followup/20261207T144333Z-3380882`).
+- Status: prepared (state-written) Original runs, not natural driving. Every run is
+  instrumented (`FUN_TRACE=1`). Matches below are for the projectile state only.
 
-Labels: **observed** (original runtime, this or a cited run), **prepared**
-(original run with an explicit shim state preparation), **static** (read from
-pinned x86 or the course data), **inferred** (a conclusion drawn from static
-evidence that no run has checked), **unverified** (no evidence either way).
+Labels: **observed** (original runtime, a cited run), **prepared** (original run with
+an explicit shim state preparation), **static** (read from pinned x86 or course data),
+**inferred** (static conclusion no run checked), **unverified** (no evidence either way).
 
-## 1. Definition fields read by the two routines
+## 1. Definition fields and the operands of the two routines
 
 Row layout: `definition = manager + ID * 0x38`. The ID is the signed byte at
-projectile slot `+0x320`. Each routine computes the row address as
-`lea/sub` (`ID*8 - ID = ID*7`) and then `[row_base + ID*7*8 + field]`, which is
-`ID*0x38 + field`.
+projectile slot `+0x320`.
 
 ### 1.1 Ground routine `FUN_00412190` (RVA `0x12190`)
 
 | Instructions (VA) | Field or constant | Effect |
 | --- | --- | --- |
 | `0x4122e2..0x4122f8` | row `+0x05` byte | Zero skips the ground-follow adjustment and jumps to `0x4123b9`. Non-zero runs the adjustment. |
-| `0x412321..0x41232d` | ID compare with `0x9`; `ds:0x45c544` (0.02f) for ID 9, `ds:0x45c600` (0.03f) otherwise | Ground offset: **+0.02 for ID 9, +0.03 for every other ID**. |
-| `0x412333..0x412390` | `fild [manager+0x60bc]` (rate), `ds:0x45c380` (0.4f), speed `[slot+0x310]` | Approach limit `0.4 * speed / rate` per update. |
-| `0x4123b9..0x4123ce` | `[eax+manager]` (face float, `eax = 48*face + 0x300`) against `[slot+0x314]` | If the face float is below the stored ground height, call `FUN_004128f0` (`0x412410`) and set lifetime `-1` (`0x412415`). |
+| `0x41225f` | `call FUN_00412430` (height helper) | Runs on the containing-face path, before the adjustment. The table entry is unchanged by it (section 6.4). |
+| `0x412321..0x41232d` | ID compare with `0x9`; `ds:0x45c544` (0.02f) for ID 9, `ds:0x45c600` (0.03f) otherwise | Ground offset: +0.02 for ID 9, +0.03 for every other ID (static reading; see D3). |
+| `0x412333..0x412390` | `fild [manager+0x60bc]` (rate), `ds:0x45c380` (0.4f), speed `[slot+0x310]` | Approach limit `0.4 * speed / rate` per update. The adjusted value is stored back to the table entry (`fadd [ecx]` at `0x412384`, `fstp [ecx]` at `0x412386`). |
+| `0x4123c0..0x4123ce` | `fld [eax+manager]` (table entry, `eax = 48*index + 0x300`) against `fcomp [esi+0x314]` (stored ground) | If the table entry is below the stored ground, `je` is not taken and the routine calls `FUN_004128f0` (`0x412410`) and sets lifetime `-1` (`0x412415`). |
 
-The adjustment is applied only after a containing face is found (point-in-triangle
-loop at `0x4121bc..0x412249`, count 3). With no containing face the routine uses the
-heightfield helper `FUN_0044cf80` (`0x4123e9..0x4123f1`), then the same comparison.
-The routine ends with `ret 0x10` (`0x412424`), four stack arguments plus `this`.
+**Operand (D2).** The table entry at `manager+0x300+48*index` is the slot's own Z
+(the slot record starts at `manager+0x2f8+48*index`, and the index is the slot index).
+The compare at `0x4123c0` reads it **after** the follow adjustment (`0x412384..0x412386`)
+and before the expiry branch, so it is the post-adjust Z. The native compares the same
+value, `p.z < new ground.height`, after its own adjustment. The earlier reading of this
+entry as a "per-face float" is refuted (section 6.4, `index == slot` in all 331 rows).
+
+The adjustment is applied only after a containing face is found (point-in-triangle loop
+at `0x4121bc..0x412249`). Without one, the heightfield helper `FUN_0044cf80`
+(`0x4123e9`) gives the ground, then the same comparison. The routine ends with
+`ret 0x10` (`0x412424`).
 
 ### 1.2 Edge routine `FUN_00412ad0` (RVA `0x12ad0`)
 
@@ -61,42 +65,42 @@ The routine ends with `ret 0x10` (`0x412424`), four stack arguments plus `this`.
 | `0x412b68..0x412b6d` | face word `+0x06 + 2k` (neighbor `k`), signed | Only boundary edges (`< 0`) are tested. |
 | `0x412cb3..0x412cc7` | row `+0x04` byte | Zero sends the hit to `0x412dbf` (non-reflecting branch). |
 | `0x412cc4..0x412ccd` | face `+0x0d`, bit `0x02` | Bit set: reflect without the height test. |
-| `0x412cd2..0x412cf1` | face-table float `[48*face + 0x300 + manager]` minus slot `+0x314`, against double `ds:0x45c488` (0.05) | Bit clear: reflect only if the difference is below 0.05. |
-| `0x412cf7..0x412db7` | slot `+0x2f8/+0x2fc` (XY), `+0x304/+0x308` (direction XY) | Reflection: the edge direction is normalised and the XY direction is reflected. **Z and vertical direction are not changed here.** |
+| `0x412cd2..0x412cf1` | table entry `[48*index + 0x300 + manager]` minus slot `+0x314`, against double `ds:0x45c488` (0.05) | Bit clear: reflect only if the difference is below 0.05. The operand is **static** (same addressing as 1.1); the edge gate was not probed. |
+| `0x412cf7..0x412db7` | slot `+0x2f8/+0x2fc` (XY), `+0x304/+0x308` (direction XY) | Reflection: the edge direction is normalised and the XY direction is reflected. Z and vertical direction are not changed here. |
 | `0x412dbf..0x412e3a` | non-reflecting path; `call 0x4128f0` at `0x412e35`; `mov WORD [slot+0x326], 0xffff` at `0x412e3a` | Lifetime `-1` on contact, subject to the same bit-2 and height gates. |
 
-The constant `ds:0x45c488` is the double `0.05` (decoded from `.rdata`).
-`ds:0x45c358` is `0.0f`, `ds:0x45c394` is `1.0f`.
+The constant `ds:0x45c488` is the double `0.05`; `ds:0x45c358` is `0.0f`.
 
-### 1.3 Captured definition flags for the relevant IDs
+### 1.3 Owner-immunity contact predicate `FUN_0040a680` (RVA `0x0a680`)
 
-Captured row values come from the MCR-12/MCR-13 evidence notes
+The participant walk in `FUN_004117c0` calls it (`0x4118f8`). When the predicate is
+**false** for the shot's owner car and the immunity byte is above zero, the byte is
+decremented (`0x41191e..0x41192c`). When true, the byte is not decremented. The predicate
+reads the car's active byte `+0x795`, the position `+0x6f8/+0x700`, the forward
+`+0x750/+0x758`, an aspect scale `+0x7e4`, and four car-local points at `+0x798`, then
+tests the vertical band `0 <= v <= 0.05` before the planar test. Only the call site and
+the decrement branch were read in this session; the planar test was not decoded.
+
+### 1.4 Captured definition flags for the relevant IDs
+
+Row values come from the MCR-12/MCR-13 notes
 ([FUN-MODE-RULE-STATIC](FUN-MODE-RULE-STATIC.md#captured-definition-triage-for-unsupported-front-weapons-2026-12-04),
 [FUN-PLASMA-EDGE](FUN-PLASMA-EDGE.md), [FUN-MISSILE-ACCELERATION](FUN-MISSILE-ACCELERATION.md)).
-The raw `fun_weapon_defs.bin` is not present in this checkout, so these values
-are cited, not re-read. The native table in
-`include/mcr/simulation/fun_front_projectile_world.hpp` (`fun_front_weapon_definition`)
-is the second source for `reflects_from_edges` and `follows_ground`.
+The raw `fun_weapon_defs.bin` is not present in this checkout; the native table in
+`fun_front_projectile_world.hpp` (`fun_front_weapon_definition`) is the second source.
 
 | ID | Weapon | `+04` reflect | `+05` follow | `+06` homing | `+07` remove on vehicle | Speed | Accel | Damage | Lifetime input | Source |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | 0 | Standard MG | 0 (native) | 0 (native) | 0 | 1 | 9 | 0 | 6 | cadence 24 | native table only |
 | 1 | Homing | 0 | 1 | 1 | 1 | 4.5 | 4.5 | 40 | 0 | MCR-12 notes |
-| 2 | **Plasma** | **1** | **0 (inferred)** | 0 | 1 | 4.5 | 0 | 30 | 4 (= 480) | notes for `+04/+06/+07`; `+05` not written in notes, inferred from the captured follow list (IDs 1, 3, 5, 6, 7) and native `follows_ground=false` |
+| 2 | **Plasma** | **1** | **0 (observed Z held)** | 0 | 1 | 4.5 | 0 | 30 | 4 (= 480) | notes for `+04/+06/+07`; follow consistent with the observed runs |
 | 3 | Missile | 0 | 1 | 0 | 1 | 7.5 | 10 | 40 | 0 | MCR-12 notes |
 | 4 | Laser | 0 (native) | 0 (native) | 0 | 1 | 6 | 0 | 20 | — | native table only |
 | 5 | Swarmer | 0 | 1 | 0 | 1 | 4 | 5 | 20 | 0 | MCR-12 notes |
 | 6 | EMP-Missile | 0 | 1 | 0 | 1 | 7 | 10 | 10 | 0 | MCR-12 notes |
 | 7 | **Quantumtorpedo** | **1** | **1** | 0 | 1 | 7 | 5 | 100 | 6 (= 720) | MCR-12 notes |
 | 8 | Disruptor | 0 (native) | 0 (native) | 0 | 0 (persists) | 7.5 | 10 | 20 | — | native table only |
-| 9 | Cluster fragment | 1 (native) | 1 (native, hard-coded) | — | — | 0.2 | 0 | 6 | 360 | native `ID 9` shot; no row in the 9-row table |
-
-Interpretation of row `+05` in the ground routine: it is the **ground-follow gate**,
-not a generic "follows ground" name. The Quantumtorpedo row is the only one of
-the two named IDs with both `+04` and `+05` set. The observed Plasma run in
-section 6 is consistent with `+05 = 0` for ID 2 (its Z stayed at 0.04 while the
-ground rose), which closes the open item for ID 2 at the level of runtime
-behaviour; the raw row byte is still not re-read.
+| 9 | Cluster fragment | 1 (native) | 1 (native, hard-coded) | — | — | 0.2 | 0 | 6 | 360 | native `spawn_cluster`; observed in run `mcr13-w42-clustermine` |
 
 ## 2. Native comparison of the same fields
 
@@ -107,232 +111,240 @@ behaviour; the raw row byte is still not re-read.
 | Boundary-edge gate | neighbor word `< 0` | `neighbors[edge] >= 0` skip | matches |
 | Reflect gate | row `+04` | `reflects_from_edges` | matches |
 | Bit-2 bypass | face `+0x0d & 2` | `face_flags & 2` | matches |
-| Height test | face-table float minus slot ground `+0x314` vs 0.05 | `p.z - shot.ground_height < 0.05` | **differs in its operand** (D1); outcome agreed on the ramp (section 5.1) |
-| Follow offset | `0.03f`; `0.02f` for ID 9 | `0.03F` for every follower | **differs for ID 9** (D3); closed, see section 5 |
-| Ground expiry | face float `< previous ground` (`0x4123b9`) | `position.z < new ground.height` for every shot | **differs in operands and reference** (D2); outcome agreed on the ramp (section 5.1) |
-| Reflection | XY only, normalised edge direction | XY only, edge direction | matches (Quantumtorpedo, section 6) |
+| Height test (edge) | table entry minus slot ground `+0x314` vs 0.05 (1.2) | `p.z - shot.ground_height < 0.05` | **same operand by static addressing; not probed** (D1 open, no mismatch observed) |
+| Follow offset | `0.03f`; `0.02f` for ID 9 (static) | `0.03F` for every follower | matches for ID 9 at runtime: fragments at Z 0.03 over ground 0.0 (D3) |
+| Ground expiry | post-adjust table entry `<` stored ground `+0x314` (1.1) | `position.z < new ground.height` after the adjustment | **same operand and order** (D2 resolved); observed at tick 525 (Plasma) and 537 (world 43) |
+| Owner-immunity decrement | predicate `FUN_0040a680` (1.3) | circle of `bounding_radius` from the collision ellipse (`original_projectile_vehicle_contact`) | **differs** (D4, section 5) |
+| Reflection | XY only, normalised edge direction | XY only, edge direction | matches (Quantumtorpedo, world 42; section 6) |
 
 ## 3. Geometry survey (world = course resource; DAT read-only)
 
-Method: `course_graph_dump /mnt/asphalt/datfile.dat <N>` for N in 40–51, then a
-per-face tilt from the triangle normal (`acos(|n_z|/|n|)`), the boundary count
-(neighbor `< 0`), the layer and the flag byte. Courses 52–56 have no faces.
+Method: `course_graph_dump /mnt/asphalt/datfile.dat <N>` for N in 40–51, then a per-face
+tilt from the triangle normal, the boundary count (neighbor `< 0`), the layer and the
+flag byte.
 
 | World | Faces | Layers | Max tilt | Faces with tilt ≥ 2° | Boundary edges | Flag `0x02` faces | Notes |
 | ---: | ---: | --- | ---: | ---: | ---: | ---: | --- |
 | 40 | 2182 | 0: 2178, 1: 4 | 9.6° | 56 | 1708 | 8 (flat) | Only multi-layer course; z in −0.50..0.50 |
 | 41 | 404 | 0: 404 | 0° | 0 | 242 | 0 | Flat, walls only (canonical world for prior runs) |
-| 42 | 1034 | 0: 1034 | 18.5° | 144 | 698 | 4 (flat) | **Ascending ramp with side walls** (table 3.1) |
-| 43 | 1092 | 0: 1092 | 18.5° | 96 | 846 | 16 (flat) | Second ramp with side walls (table 3.2) |
+| 42 | 1034 | 0: 1034 | 18.5° | 144 | 698 | 4 (flat) | **Ascending ramp with side walls** (3.1) |
+| 43 | 1092 | 0: 1092 | 18.5° | 96 | 846 | 16 (flat) | **Ramp with side walls at x = −2.871 and −3.871** (3.2) |
 | 44, 45, 46, 48, 49, 50 | 236–1162 | 0 | < 2° | 0 | > 0 | 0 | Flat (wall-only) |
 | 47 | 690 | 0 | not recorded (z 0 to 0.50) | 112 | 682 | 0 | Slopes with boundary faces; not classified |
 | 51 | 292 | 0 | not recorded (z 0 to 0.50) | 4 | 284 | 0 | Few slopes; not classified |
 
-Flag `0x02` never occurs on a sloped face in worlds 40, 42 or 43. On a sloped face
-the edge reflection therefore always uses the height test, not the bit-2 bypass.
+Flag `0x02` never occurs on a sloped face in worlds 40, 42 or 43.
 
-### 3.1 World 42 ramp (faces 14–19 and neighbours)
+### 3.1 World 42 ramp
 
-Vertex Z rises with X. Each row lists a face, its tilt, its boundary edge
-indices (`neighbor < 0`) and its centroid.
-
-| Face | Tilt | Boundary edge | Centroid (x, y, z) | Normal z |
-| ---: | ---: | ---: | --- | ---: |
-| 14 | 11.8° | 2 | (4.99, 2.42, 0.04) | −0.98 |
-| 15 | 11.8° | 0 | (5.05, 2.92, 0.05) | −0.98 |
-| 16 | 16.3° | 2 | (5.15, 2.42, 0.07) | −0.96 |
-| 17 | 16.3° | 0 | (5.20, 2.92, 0.09) | −0.96 |
-| 18 | 18.5° | 2 | (5.30, 2.42, 0.12) | −0.95 |
-| 19 | 18.5° | 0 | (5.34, 2.92, 0.13) | −0.95 |
-
-**Correction (2026-12-07, from the vertex list of `course42.txt`).** The side walls
-are the boundary edges at **y = 1.922** and **y = 3.422**. The 2.42 and 2.92 values
-in the table above are triangle centroids (mean of two wall vertices and one
-opposite vertex), not wall positions. The strip is 1.5 units wide, from x = 4.64
-to x = 6.00. Vertex Z along the strip (lower wall row): 0.000 at x = 4.641,
+The side walls are the boundary edges at **y = 1.922** and **y = 3.422**; the strip is
+1.5 wide, from x = 4.64 to 6.00. Vertex Z along the lower wall row: 0.000 at x = 4.641,
 0.025 at 4.944, 0.057 at 5.096, 0.101 at 5.248, 0.149 at 5.390, 0.193 at 5.541,
-0.225 at 5.693, 0.244 at 5.845 and 0.250 at 5.997. Faces 232–239 on the flat
-approach are at z = 0. All faces in the strip have flags 0.
+0.225 at 5.693, 0.244 at 5.845 and 0.250 at 5.997. Faces 232–239 on the flat approach
+are at z = 0. All faces in the strip have flags 0.
 
-### 3.2 World 43 ramp (faces 26–31)
+### 3.2 World 43 ramp (vertices 44–55 of the course dump)
 
-Same pattern along Y: centroids at x ≈ −3.2 and −3.5, y from 4.42 to 5.97,
-z from 0.04 to 0.53. All faces flags 0; boundary edges 2 and 0.
+The strip runs along +Y between the side walls at **x = −2.871** and **x = −3.871**.
+Flat (z = 0) for y ≤ 4.068. Vertex Z along the wall rows: 0.0063 at y 4.219, 0.0253 at
+4.371, 0.057 at 4.523, 0.101 at 4.675, then a plateau at 0.75 from y 6.618 (vertices 54,
+55). All faces in the strip have flags 0. The pose (section 6.1) heads at yaw 1.2 rad
+and meets the x = −2.871 wall near y ≈ 4.5, on the ramp.
 
-Caveat: the survey gives centroid-level tilt only. The shot-path computation in
-section 6 uses the vertex geometry above and the observed crossing ticks.
+## 4. Weapon-by-terrain matrix (second session, prepared runs)
 
-## 4. Weapon-by-terrain classification
+Columns: follow (static, row `+05`), reflect (static, row `+04`), and the runtime outcome
+on the world-42 ramp and the world-43 ramp under the **canonical replay** (section 6.2).
+"Expiry" names the routine that set lifetime −1 (observed). Max XY and Z are over ticks
+504–1100 (602 ticks per run). The flat-ground column is not part of this session.
 
-Columns: ground-follow (static, row `+05`), reflect (static, row `+04`), and the
-expected outcome on each terrain class. Classes not listed in the GOAL.md §6
-matrix are marked "not classified". Cells updated by section 6 say **observed**.
+| ID | Weapon | Follow | Reflect | World 42 ramp | World 43 ramp | Expiry observed |
+| ---: | --- | --- | --- | --- | --- | --- |
+| 0 | Standard MG | no | no | **Match**: max XY 4.6e-9, Z identical | not run | ground routine, first at 514 |
+| 4 | Laser | no | no | **Match**: max XY 4.9e-9 | not run | ground routine, from 519 |
+| 8 | Disruptor | no | no | **Match**: max XY 5.0e-9 | not run | ground routine, from 540 |
+| 2 | Plasma | no (Z held) | yes | **Match**: max XY 4.9e-9; removed at 525 by the ground routine | **Match**: max XY 2.4e-7; reached x = −2.889 (0.018 short of the wall) at tick 536; removed by ground at 537; **no wall contact** | ground routine, 525 (w42) and 537 (w43) |
+| 7 | Quantumtorpedo | yes | yes | **Z mismatch at 511 (D4)**: original 0.035556, native 0.04000; XY max 3.1e-5 (D5); reflections at 559, 627, 724, 830, 856, 882, 908, 997, 1064 agree | **Z mismatch at 510 (D4)**: original 0.035694, native 0.04000; XY max 1.1e-5; reflects off the x = −2.871 wall at tick 569 (x −2.883, z 0.085) while climbing; plateau Z 0.78 | none (alive to 1100 on both) |
+| 3 | Missile | yes | no | **Z mismatch at 511 (D4)**: original 0.034444; removed at 546 by the edge routine; lifetime matches all ticks | not run | edge routine, 546 |
+| 5 | Swarmer | yes | no | **Z mismatch at 511 (D4)**: original 0.035556; XY max 4.8e-7; 337 edge calls | not run | edge routine, from 551 |
+| 6 | EMP-Missile | yes | no | **Z mismatch at 511 (D4)**: original 0.034444; removed at 546 by the edge routine | not run | edge routine, 546 |
+| 1 | Homing | yes | no | no target: **Z mismatch at 511 (D4)**, XY 4.9e-9; expiry edge 561. Fixture ahead (6.3): steering on 504–510, native direction matches to 5e-9; **Z mismatch at 511 (D4)**; expiry edge 557 | not run | edge routine, 557 (fixture) / 561 (no target) |
+| 9 | Cluster fragments | yes (Z = ground + 0.03 observed) | yes | **Match**: 8 ID-9 slots from the mine expiry at 612 (mine index 29 at (4.2, 3.0, 0.01)); max 5.0e-9 | not run | not applicable (fragments) |
 
-| ID | Weapon | Ground follow | Reflects | Flat ground, no slope (edge/ground) | Ascending ramp with side wall (world 42 / 43) | Airborne firing | Layer change |
-| ---: | --- | --- | --- | --- | --- | --- | --- |
-| 2 | Plasma | no (inferred, Z held in observed run) | yes | Reflects off boundary edges, one sampled bounce **observed** (prepared/natural world-41 run); Z kept at 0.04 **observed** | **Observed (prepared, world 42):** Z held at 0.04; the ground rose above it and the shot was removed by the ground routine at tick 525 (x ≈ 5.04), before reaching the side wall. No reflection | Z kept, no pull-down (static) | Layer 0 throughout (observed) |
-| 7 | Quantumtorpedo | yes | yes | One launch and one self-hit **prepared**; Z at ground + 0.03 **prepared**; reflection XY only (static) | **Observed (prepared, world 42):** climbs the ramp at Z = ground + 0.03 (0.1239 vs ground 0.0939 at tick 559); reflects off the y = 3.422 wall at tick 559 and again at 627; stays live to tick 1100 | Pulled down toward ground by ≤ 0.4·speed/rate per update (static) | Layer 0 throughout (observed) |
-| 3 | Missile | yes | no | Expires on boundary-edge contact; **observed** at tick 570 on world 41 (edge hook) | **Observed (prepared, world 42):** follows the ramp and is removed by the edge routine at tick 546 on the y = 3.422 wall (x 5.198, z 0.112), lifetime 32725 → −1 | Pulled down (static) | Layer 0 throughout (observed) |
-| 1 | Homing | yes | no | Non-reflecting; no edge sample | Follows; expires on side-wall contact (static) | Pulled down (static) | Not classified |
-| 5 | Swarmer | yes | no | Two sample ticks, one self-hit **prepared** | Follows; expires on side-wall contact (static) | Pulled down (static) | Not classified |
-| 6 | EMP-Missile | yes | no | Prepared self-hit **prepared** | Follows; expires on side-wall contact (static) | Pulled down (static) | Not classified |
-| 0 | Standard MG | no (native) | no | Expiry on edge: unverified for flat walls | Z held; expires at the ramp base (inferred, as for ID 2) | Z held | Not classified |
-| 4 | Laser | no (native) | no | Edge removal **observed** (world 41) | Z held; expires at ramp base or on side wall (inferred) | Z held | Not classified |
-| 8 | Disruptor | no (native) | no | Persists after vehicle hit (prepared self-impact); edge expiry static | Z held; edge expiry (static) | Z held | Not classified |
-| 9 | Cluster fragment | yes, **+0.02** offset (original) | yes | Three prepared reflections **prepared** on world 41; offset not checked | Follows; reflects (inferred); offset D3 | Pulled down | Not classified |
-
-Per-type answers for the GOAL.md §6 questions (Plasma and Quantumtorpedo):
+Answers for the GOAL.md §6 questions (Plasma and Quantumtorpedo, both geometries):
 
 | Question | Plasma (ID 2) | Quantumtorpedo (ID 7) |
 | --- | --- | --- |
-| 1. Follows the ground? | No (observed: Z held at 0.04 while ground rose 0.04 → 0.25 over the ramp; prepared run) | Yes (observed: Z = ground + 0.03 on the ramp) |
-| 2. Preserves its initial height? | Yes (observed until removal at tick 525) | No; clamped to ground + 0.03 (observed) |
-| 3. Changes vertical direction? | No (dz = 0 in all 21 live rows) | Zeroed in the follow branch (observed dz = 0) |
-| 4. Ground contact destroys it? | Yes (observed: ground routine lifetime −1 at tick 525) | No (Z clamped up; alive to tick 1100) |
-| 5. Wall contact destroys it? | Not exercised (removed before the wall) | No (reflects at tick 559 with the height gate passing) |
-| 6. Edge causes reflection? | Not exercised on this run | Yes (observed: reflections at 559, 627, then 724, 830, 856, 882, 908, 997, 1064) |
-| 7. Reflection XY only or also Z? | Not exercised | XY only (observed: dz = 0 after reflection; the follow branch keeps Z at ground + 0.03) |
-| 8. Uses the actual edge normal? | Yes, from the edge vector (static) | Yes; the native reflected direction matches the observed one to about 1e-7 (tick 559 onward) |
-| 9. Layer transition? | No layer change observed (layer 0) | No layer change observed (layer 0) |
-| 10. Face flags change the outcome? | Not exercised (ramp faces flag 0) | Not exercised (ramp faces flag 0) |
+| 1. Follows the ground? | No (observed: Z held at 0.04 while the ground rose to 0.046 on world 42 and 0.039 on world 43) | Yes (observed: Z = ground + 0.03 on the world-42 ramp; the world-43 Z reaches 0.78 on the plateau) |
+| 2. Preserves its initial height? | Yes until removal (525 w42, 537 w43) | No; clamped to ground + 0.03 (observed) |
+| 3. Changes vertical direction? | No (dz = 0 in all live rows) | Zeroed in the follow branch (observed dz = 0) |
+| 4. Ground contact destroys it? | Yes (ground routine lifetime −1) | No (Z clamped up; alive to tick 1100 on both worlds) |
+| 5. Wall contact destroys it? | Not exercised (removed before the wall on both worlds) | No (reflects; the height gate passes) |
+| 6. Edge causes reflection? | Not exercised | Yes (world 42: 559, 627, ...; world 43: 569) |
+| 7. Reflection XY only or also Z? | Not exercised | XY only (observed: dz = 0 after reflection) |
+| 8. Uses the actual edge normal? | Yes (static) | Yes; native reflected direction agrees to about 1e-7 on world 42 |
+| 9. Layer transition? | No (layer 0) | No (layer 0) |
+| 10. Face flags change the outcome? | Not exercised | Not exercised (flag 0 on ramp faces) |
 
-Static conclusion (unchanged): the user's hypothesis (Plasma bounces off walls but not
-slopes, Quantumtorpedo follows slopes while reflecting) is **supported** on world 42
-by the prepared run for Quantumtorpedo (it follows the ramp and reflects) and for
-Plasma's Z (held, not following). The Plasma wall bounce on the slope was **not
-reached** (the shot is removed before the wall), so "does not bounce off a slope" is
-not established by this run; it is only shown that its Z does not follow the slope.
+Static conclusion (updated): the user's hypothesis (Plasma does not follow slopes;
+Quantumtorpedo follows slopes and reflects) is **supported** by the observed runs on
+both geometries for the follow behaviour. Plasma's wall bounce on a slope is still
+**not exercised**: its shot is removed by the ground routine before the world-43 wall.
 
-## 5. Discrepancy candidates (native vs original, static)
+## 5. Discrepancy candidates
 
-- **D1, height operand in the edge gate.** The original compares a per-face float
-  (`0x412cd2..0x412cf1`, `base + 0x300 + 48·face`) minus the stored ground height
-  with 0.05. The native compares `p.z - ground_height`. They agree when the face
-  float is approximately the projectile's Z. Section 5.1 gives the runtime outcome.
-- **D2, ground expiry.** The original (`0x4123b9..0x4123ce`) expires when the
-  selected face's float is below the stored previous ground height. The native
-  (`fun_front_projectile_world.hpp:266`) expires when the new `ground.height`
-  exceeds `p.z`, for all shots. The two conditions differ on a ramp, where the
-  ground rises between updates. Section 5.1 gives the runtime outcome.
-- **D3, ID-9 ground offset.** The original adds `+0.02` for ID 9 and `+0.03`
-  otherwise (`0x412321..0x41232d`). The native adds `+0.03` for all followers
-  (`:259`, `:264`). This static reading is **refuted at runtime**: the committed prepared
-  original cluster capture (tick 613, `fun-objective-candidates-local-asset`)
-  has fragment z = 0.03, and the native +0.03 matches it while a +0.02 trial
-  fails that test. The ID-9 selector at `0x412321` is therefore not keyed on the
-  fragment weapon ID as read; D3 is closed as a mis-read, not a divergence.
+- **D1, height operand in the edge gate: open (static, not probed).** The edge gate
+  addresses the table entry as in 1.1. No edge-gate mismatch was observed in any
+  reflection run (world 42 Quantumtorpedo, world 43 Quantumtorpedo).
+- **D2, ground expiry: resolved as the same operand and order (observed).** The compare
+  at `0x4123c0` reads the post-adjust table entry (slot Z) against the stored ground.
+  Observed at tick 525 (Plasma, world 42): slot Z 0.04, stored ground before the routine
+  0.038532, height helper return 0.045739, lifetime 459 → −1. The native removes it on the
+  same tick because `0.04 < 0.045739`. Section 6.4 holds the probe rows.
+- **D3, ID-9 ground offset: closed.** Fragments of the observed clustermine run sit at
+  Z 0.03 over ground 0.0 (tick 613), matching the native `+0.03`. The static `+0.02`
+  reading is not the runtime value.
+- **D4, owner-immunity contact (open).** The original decrements the owner's immunity
+  byte on every tick the predicate is false (1.3). The native keeps its spawn value
+  (no decrement, and the ground adjustment stays gated off) on the ticks it treats as
+  contact. Observed immunity bytes (`fun_proj_state.bin` slot byte `+0x2A`, and the
+  native `immunity` column of `native_replay.csv`, canonical replay):
 
-### 5.1 Runtime outcome on the world-42 ramp (2026-12-07)
+  | Run | Original (tick: value) | Native (tick: value) | First Z mismatch |
+  | --- | --- | --- | --- |
+  | w42 Quantumtorpedo | 504: 6, 505: 5, 506: 4, 507: 3, 508: 2, 509: 1, 510: 0 | 504–510: 6; 511: 5 | 511: original 0.035556, native 0.04000 |
+  | w42 Missile | 504: 6, 505: 5, ..., 509: 1, 510: 0 | 504–509: 6; 510: 5; 511: 4 | 511: original 0.034444, native 0.04000 |
+  | w43 Quantumtorpedo | 504: 5, 505: 4, ..., 508: 1, 509: 0 | 504–510: 6; 511: 5 | 510: original 0.035694, native 0.04000 |
 
-Three prepared-pose runs (section 6) and the native replay of each agree on the
-live count and lifetime at every tick from 504 to 1100 (602 compared ticks per run).
+  The w43 spawn value differs at tick 504 (original 5, native 6). The ground adjustment
+  stops once the original byte is 0, so the original pushes the shot down from 510 or 511
+  while the native, still at immunity above zero, holds it at 0.04. Earlier-session runs
+  under the fallback `OriginalVehicleParameters` circle reported Z matches on world 42
+  (Quantumtorpedo, Missile, Swarmer, Homing); those runs were not repeated in this session,
+  so the immunity bytes under the fallback were not recorded. The canonical ellipse, which
+  the viewer uses, is the replay used for every row above.
+  A fix is **not** implemented. The original predicate is anchor-based (1.3), and only
+  its call site and decrement branch were decoded. Next step: decode the planar test and
+  implement it as an owner-immunity predicate, with regression tests on the world-42 and
+  world-43 spawns (the table above).
+- **D5, float drift after reflection (open, small).** Quantumtorpedo on world 42: the
+  Y difference is 2.4e-7 at the tick-627 reflection, 2.0e-5 at tick 699 (original
+  6.553636, native 6.553656, the first sample over the 2e-5 tolerance), and reaches 3.1e-5
+  as the run maximum. Reflection ticks, lifetimes and ground heights are unchanged. Likely
+  float32 operation order in the reflection; not changed.
 
-- **D1 (edge height gate): not refuted for this geometry; operand still untraced.**
-  Quantumtorpedo reflected off the y = 3.422 wall at tick 559 with its Z at ground +
-  0.03 (`p.z − ground = 0.03 < 0.05`); the native gate passes on the same tick and
-  the native reflected direction matches to about 1e-7. This is the observed
-  case that decides the question for a follower on a slope. It does not establish
-  what the original's face float holds; the native reflection outcome matches for
-  this one edge, and no run recorded the float itself.
-- **D2 (ground expiry): outcome agrees; operands still differ.** Plasma (Z held at
-  0.04) was removed at tick 525 by the original ground routine: the call-through at
-  `0x4118c5` recorded lifetime 459 → −1 with the stored ground 0.038532 → 0.045739.
-  The native removes it on the same tick because `0.04 < 0.04574`. The original
-  rule as read (face float below the previous ground, 0.038532) is satisfied only if
-  the face float on that face is below 0.0385 (the face's lower vertex Z, 0.025, would
-  be such a value), which was not traced. So the two rules coincided here, and the
-  D2 operand difference stays open. A check of the face-float population (the
-  `base + 0x300 + 48·face` table) is the decisive next step.
-- **Reflection XY agreement and float drift.** Quantumtorpedo's reflections (tick
-  559 onward) match the native direction to about 1e-7; a constant offset of about
-  2e-5 in position develops after the tick-627 reflection and reaches 3.1e-5 by tick
-  699. It is float32 rounding after reflection, with unchanged reflection ticks,
-  lifetimes and ground heights.
-- **Launch yaw.** The commanded yaw 0.4 rad became 0.3999855 rad in the original
-  car before the fire (the original quantises yaw). Feeding the native the recorded
-  car words removed a 1.3e-5 launch-direction offset that had appeared with the
-  commanded pose. This is a replay-input fact, not a shot discrepancy.
+Launch yaw (unchanged): the commanded yaw 0.4 rad becomes 0.3999855 rad in the original
+car before the fire. The native is fed the recorded car words, so this is a replay-input
+fact, not a shot discrepancy.
 
 ## 6. Runtime status (prepared-pose runs, 2026-12-07)
 
-### 6.1 What was run
+### 6.1 Prepared poses
 
-- Shim: `analysis/qa_harness/shim/dinput_qa_shim.c` extended with the prepared-pose
-  hook (`FUN_PREPARE_POSE_TICK`, `FUN_PREPARE_POSE`, `FUN_PREPARE_POSE_WEAPON`),
-  the per-tick projectile/car state trace (`FUN_PROJ_STATE_TRACE`,
-  `FUN_PROJ_STATE_FROM`, `fun_proj_state.bin`), and the edge and ground
-  call-throughs (`fun_proj_edge_calls.bin`, `fun_proj_ground_calls.bin`). The
-  shim SHA-256 of the three final runs is
-  `80a97c81dd34d491723b808dfdc6756cdfe93b614e1e03ddd4e2d018502b3ff1`. Exact
-  modifications are listed in [QA-HARNESS](../../docs/QA-HARNESS.md).
-- Pose (micro-units, `x,y,z,yaw(µrad),fx,fy`): `4200000,3000000,0,400000,921061,389418`,
-  applied before the original update at coordinator tick 499. Front slot 1 gets
-  one round and interval −1. A front-1 key (`KEY=500:620:0x40`) is held; the
-  original samples input on the 6-tick poll, so the first press acts at tick 504.
-- Route: the world-42 CTF route (`fun_ctf_route_driver.route_clicks(42, "ctf")`),
-  batch mode, `FUN_TRACE=1`, `ALLOW_FALSE_START=1`, `MAX_SIM_TICKS=1110`.
-- Commands:
+- World 42: pose `4200000,3000000,0,400000,921061,389418` micro-units
+  (`x,y,z,yaw µrad,fx,fy`), applied before the original update at coordinator tick 499.
+  Front slot 1 gets one round and interval −1, and a front-1 key (`KEY=500:620:0x40`) is
+  held; the original samples input on the 6-tick poll, so the first press acts at tick
+  504. The clustermine run instead prepares rear ID 4 (`FUN_PREPARE_REAR=5`, mask `0x80`).
+- World 43: pose `-3370000,3200000,0,1200000,362358,932039` (manifest `pose_um_x_y_z_yaw_fx_fy`,
+  applied at tick 499). Yaw 1.2 rad, so the shot heads toward the x = −2.871 wall on the ramp.
+- Route: `fun_ctf_route_driver.route_clicks(world, "ctf")`, batch mode, `FUN_TRACE=1`,
+  `ALLOW_FALSE_START=1`, `MAX_SIM_TICKS=1110`, state trace 499–1100.
+- Homing fixtures (`FUN_HOMING_TARGET_PROBE=1`): default fixtures lie behind the shot and
+  do not steer it (6.4). The run `mcr13-w42-homing-target` sets
+  `FUN_HOMING_TARGET_XY=5600000,3900000,5800000,-1800000,5480000,-3000000` (fixture 1
+  ahead, fixtures 2 and 3 behind). Guidance only; no hit and no damage.
+- Clustermine: the rear mine record comes from `fun_rear_objects.bin` (kind 4); its expiry
+  set the fragments at tick 612 (`clustermine_expiry`: index 29, position (4.2, 3.0, 0.01),
+  `position_tick` 611).
 
-  ```sh
-  python3 analysis/qa_harness/build_shim.py
-  env -u DISPLAY -u WAYLAND_DISPLAY python3 -I analysis/qa_harness/fun_prepared_pose_run.py \
-    --world 42 --weapon 2 --name mcr13-w42-plasma --timeout 900      # IDs 7 and 3 likewise
-  c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr13/fun_proj_native_replay \
-    analysis/qa_harness/fun_proj_native_replay.cpp \
-    build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
-  python3 -I analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-w42-plasma \
-    --native-bin /tmp/mcr13/fun_proj_native_replay
-  ```
+### 6.2 Native replay (`fun_proj_native_replay.cpp`, second session changes)
 
-- Isolation: the headless smoke test passed before the runs (`run-mcr03-wine.sh
-  --smoke-only /mnt/asphalt`, evidence directory
-  `analysis/raw/runtime-traces/mcr03/followup/20261207T144333Z-3380882`); the
-  runner exited 0 for each run; repository and mounted EXE/DAT/launcher hashes
-  matched. `DISPLAY` and `WAYLAND_DISPLAY` were unset and no SDL driver was exported.
-  The original profile was not swapped.
-- Ignored outputs: `analysis/raw/qa-harness/mcr13-w42-{plasma,quantum,missile}/`
-  (`manifest.json`, `qa-io/fun_proj_state.bin` 284,144 bytes each, SHA-256
-  `08e04b13…eedfa8`, `2e540b33…387688`, `75b26ed6…952dae`, and the edge and ground
-  call logs). A superseded earlier Plasma run (`mcr13-w42-plasma-try2`, without the
-  ground call-through) is not cited.
+- Trigger priming: the replay runs ticks 0 to `pose_tick − 1` with no shot in flight.
+  The MG trigger's cadence counter needed this: without it the native MG first fired at 522,
+  the original at 504.
+- Owner contact: the canonical vehicle (model 2, variant 8) is loaded from the DAT, with
+  `apply_original_model_collision_ellipse` and `original_model_contact_anchors`, as in the
+  viewer. Earlier numbers used the fallback `OriginalVehicleParameters`.
+- Opt-in inputs: homing fixtures (`FUN_PROJ_HOMING_FIXTURES`, `FUN_PROJ_HOMING_XY`) and the
+  clustermine spawn (`FUN_PROJ_CLUSTER_TICK`, `FUN_PROJ_CLUSTER_POS`).
+- The `immunity` column (native owner immunity) is printed for diagnosis.
 
-### 6.2 Observed rows (original, world 42, pose at tick 499)
+### 6.3 Results (canonical replay, ticks 504–1100 unless noted)
 
-| Run | First live tick | Event | State at event (original) | Native |
-| --- | --- | --- | --- | --- |
-| Plasma (ID 2) | 504 | Removed at 525 by the ground routine; no wall contact (22 edge calls, no change in lifetime) | 504: (4.3167, 3.0493, 0.04), dir (0.9211, 0.3894), speed 4.5. 524: (5.0075, 3.3414), ground 0.0385 | all 602 ticks match; max XY diff 4.9e-9 |
-| Quantumtorpedo (ID 7) | 504 | Reflections at 559, 627, 724, 830, 856, 882, 908, 997, 1064; alive to 1100 | 504: speed 1.042 (1 + 5/120). 559: (5.2224, 3.4106, 0.1239), speed 3.33, ground 0.0939 (Z = ground + 0.03). 1100: (−6.70, 2.60, 0.28), speed 7.0 | all 602 ticks match; max XY diff 3.1e-5 after reflection drift; first over 2e-5 at tick 699 |
-| Missile (ID 3) | 504 | Removed at 546 by the edge routine on the y = 3.422 wall | 504: speed 1.083 (1 + 10/120), dir (0.9211, 0.3894). 546: (5.1978, 3.4219, 0.1122), lifetime 32725 → −1 | all 602 ticks match; max XY diff 6e-9 |
+| Run | World | Weapon | Shim SHA-256 (prefix) | Runner exit | Result (first mismatch; max) |
+| --- | ---: | --- | --- | ---: | --- |
+| mcr13-w42-mg | 42 | 0 | 80a97c81 | 0 | match; max XY 4.6e-9 |
+| mcr13-w42-laser | 42 | 4 | 80a97c81 | 0 | match; max XY 4.9e-9 |
+| mcr13-w42-disruptor | 42 | 8 | 80a97c81 | 0 | match; max XY 5.0e-9 |
+| mcr13-w42-swarmer | 42 | 5 | 80a97c81 | 0 | z 511 (D4); XY 4.8e-7 |
+| mcr13-w42-emp | 42 | 6 | 80a97c81 | 0 | z 511 (D4) |
+| mcr13-w42-missile | 42 | 3 | 80a97c81 | 0 | z 511 (D4) |
+| mcr13-w42-plasma | 42 | 2 | 80a97c81 | 0 | match; max XY 4.9e-9 |
+| mcr13-w42-quantum | 42 | 7 | 80a97c81 | 0 | z 511 (D4); XY 3.1e-5 (D5) |
+| mcr13-w42-homing | 42 | 1 | 80a97c81 | 1 | **invalid run**: pose not applied, race not entered; replaced by `homing2` |
+| mcr13-w42-homing2 | 42 | 1 | 1cadb7a4 | 0 | z 511 (D4); XY 4.9e-9 |
+| mcr13-w42-homing-probe | 42 | 1 | 1cadb7a4 | 0 | trace identical to `homing2` (no steering with the default fixtures) |
+| mcr13-w42-homing-target | 42 | 1 | bf5d0a00 | 0 | steering 504–510 observed; native direction agrees to 5e-9; z 511 (D4) |
+| mcr13-w42-clustermine | 42 | ID 9 (rear 4) | 1cadb7a4 | 0 | match; 8 slots, expiry 612, max 5.0e-9 |
+| mcr13-w42-plasma-face | 42 | 2 | 1cadb7a4 | 0 | match; state trace byte-identical to `mcr13-w42-plasma` (hook inert) |
+| mcr13-w42-quantum-face | 42 | 7 | 1cadb7a4 | 0 | same as `mcr13-w42-quantum` |
+| mcr13-w42-swarmer-face | 42 | 5 | 1cadb7a4 | 0 | 331 face rows, ticks 504–568; index equals slot in all rows |
+| mcr13-w43-plasma | 43 | 2 | 1cadb7a4 | 0 | match; max XY 2.4e-7; removed at 537 (ground) |
+| mcr13-w43-quantum | 43 | 7 | 1cadb7a4 | 0 | z 510 (D4); XY 1.1e-5; reflects on the ramp wall at 569 |
 
-### 6.3 Limits
+Runs are in the ignored `analysis/raw/qa-harness/<name>/` directories (`manifest.json`,
+`qa-io/fun_proj_state.bin`, `fun_proj_ground_calls.bin`, `fun_proj_edge_calls.bin`,
+`fun_proj_face_calls.bin`, `fun_rear_objects.bin`, `fun_homing_target.bin`,
+`compare_summary.json`, `native_replay.csv`).
 
-- The shot is prepared: the pose and slot are written by the shim, and the car is
-  not driven there. The native replay holds the car at its recorded state (no car
-  physics) because only the muzzle and the owner-immunity path read the car; hits on
-  other participants are not modelled. Runs are instrumented (`FUN_TRACE=1`).
-- The face-float population behind D1 and D2 was not traced; the ground-routine
-  call-through records lifetime and stored ground only.
-- The muzzle uses the model's +0x80c half-extent, read from the tick-504 launch-car
-  snapshot (`fun_launch_car.bin`), not an assumed constant.
-- One pose, one approach direction and one world. Natural purchase, natural driving
-  onto the ramp, other slopes (world 43, 47, 51), and multi-participant hits remain
-  unverified.
-- Plasma's expiry point is where the ground first exceeds its held Z (x ≈ 5.04),
-  not the ramp base (where the ground begins to rise at x ≈ 4.64). Section 4 keeps
-  the earlier "expires at the ramp base" text only for the unrun classes.
+The earlier note (first session) reported Missile and Quantumtorpedo as "all 602 ticks
+match" on world 42. That used the fallback replay parameters. Under the canonical replay
+those runs show the D4 divergence at tick 511. The canonical result is the one the viewer
+path produces, and it is the result recorded above.
+
+### 6.4 Face-probe runs (D2 operand)
+
+- Shim: `FUN_FACE_TRACE=1` installs a call-site hook at `0x41225f` (call to
+  `FUN_00412430`). The hook is inert: the state trace of `mcr13-w42-plasma-face` is
+  byte-identical to `mcr13-w42-plasma`.
+- Row layout (`fun_proj_face_calls.bin`, 32 bytes): tick, slot index, the third argument
+  (which equals the slot index), table entry before the call, returned height, stored
+  ground before the routine, table entry after the call, reserved.
+- Plasma: 22 rows, ticks 504–525. At 524 the helper returns 0.038532; at 525 it returns
+  0.045739 with stored ground 0.038532 before the routine and the table entry 0.04 before
+  and after the call. Lifetime 459 → −1 at 525.
+- Swarmer: 331 rows, ticks 504–568. The table entry is the same before and after the
+  helper call in **all 331 rows**, so the height helper does not change it. At tick 511 the
+  table entry is 0.04 before and after the call, while the state trace shows 0.035556
+  after the routine: the follow adjustment (1.1) is applied after the call and before the
+  compare at `0x4123c0`.
+
+### 6.5 Limits
+
+- Every shot is prepared (pose and slot written by the shim). The car is held at its
+  recorded state; hits on other participants are not modelled, except the fixture target,
+  which is guidance-only.
+- Owner-immunity contact (D4) is the only confirmed runtime divergence for the
+  follow-ground shots; its predicate (1.3) is decoded only at the call site and the
+  decrement branch.
+- The first session's Missile, Plasma and Quantumtorpedo numbers were recomputed under the
+  canonical replay in this session (6.3).
+- One pose per world, one approach direction. Natural driving onto the ramp, other slopes
+  (47, 51), layers, bridges, moving targets and multi-participant hits remain unverified.
 
 ## 7. Open items
 
-- Trace the population of the face float at `base + 0x300 + 48·face` (D1, D2). The
-  runtime outcome agrees on this ramp, but the operand is still unread.
-- Verify the `+05` value for ID 2 against the raw `fun_weapon_defs.bin` or a fresh
-  Original dump. The observed Plasma run is consistent with `+05 = 0`; the raw byte
-  is not re-read in this checkout.
-- Run the natural-driving approach to the world-42 ramp, and the Plasma wall
-  contact on a slope (the prepared Plasma shot does not reach the wall).
-- Confirm the native ID-9 path and the `+0.02` offset (D3): D3 is closed as a
-  mis-read; the ID-9 selector at `0x412321` remains unexplained.
-- The rows for IDs 0, 4 and 8 are native-table values, not raw captures.
-- Nothing in this note covers consecutive ricochets, impact impulse, damage
-  attribution, bridges, overpasses or airborne firing on a slope. These remain
-  unverified.
+- D4: decode the planar test of `FUN_0040a680` (anchor points, aspect scale) and implement
+  it as the owner-immunity predicate in `fun_projectile.hpp`, with a regression test on the
+  world-42 and world-43 spawns (table in 5, D4).
+- D5: float drift after reflection (2.0e-5 at 699, 3.1e-5 maximum); check the reflection
+  arithmetic order.
+- D1: probe the edge-gate table entry directly (not done).
+- Plasma's wall bounce on a slope is not exercised (removed one tick before the world-43
+  wall, and before the world-42 wall). A pose that reaches the wall while the ground is
+  still at or below Z 0.04 is needed.
+- Moving homing target: not run (only a stationary fixture is available through the probe).
+- The `+05` value for ID 2 is not re-read from `fun_weapon_defs.bin`.
+- Nothing in this note covers consecutive ricochets, impact impulse, damage attribution,
+  bridges, overpasses or airborne firing on a slope.

@@ -28,6 +28,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -99,6 +100,92 @@ def parse_ground_calls(data: bytes) -> list[dict]:
             "ground_before": f(g_before), "ground_after": f(g_after), "z_after": f(z_after),
         })
     return out
+
+
+FACE = struct.Struct("<8I")
+REAR_OBJECT_COUNT = 600
+REAR_ROW = 16 + REAR_OBJECT_COUNT * 32  # 19216, the shim's fun_rear_objects.bin row
+CLUSTERMINE_KIND = 4
+
+
+def f32(word: int) -> float:
+    return struct.unpack("<f", struct.pack("<I", word))[0]
+
+
+def parse_face_calls(data: bytes) -> list[dict]:
+    """Rows from the containing-face height call-through (fun_proj_face_calls.bin)."""
+    if len(data) % FACE.size:
+        raise ValueError("incomplete face-call row")
+    out = []
+    for tick, slot, face, table_before, height, ground_before, table_after, _ in FACE.iter_unpack(data):
+        out.append({"tick": tick, "slot": slot, "face": face, "table_before": f32(table_before),
+                    "height": f32(height), "ground_before": f32(ground_before),
+                    "table_after": f32(table_after)})
+    return out
+
+
+def parse_rear_objects(data: bytes) -> list[dict]:
+    """Per-tick rear pool rows: header (tick, rear ID, ammunition, latch) then 600 x 32 bytes.
+
+    Object fields used here, read from the MCR-13 shim notes: float X/Y/Z at +0/+4/+8,
+    int16 kind at +0x0c, int32 lifetime at +0x10 (-1 = free or consumed)."""
+    if len(data) % REAR_ROW:
+        raise ValueError("incomplete fun_rear_objects row")
+    rows = []
+    for off in range(0, len(data), REAR_ROW):
+        tick, rear_id, ammo, latch = struct.unpack_from("<4I", data, off)
+        objs = []
+        for i in range(REAR_OBJECT_COUNT):
+            base = off + 16 + i * 32
+            kind = struct.unpack_from("<h", data, base + 0x0C)[0]
+            life = struct.unpack_from("<i", data, base + 0x10)[0]
+            objs.append({"kind": kind, "life": life, "x": struct.unpack_from("<f", data, base)[0],
+                         "y": struct.unpack_from("<f", data, base + 4)[0],
+                         "z": struct.unpack_from("<f", data, base + 8)[0]})
+        rows.append({"tick": tick, "rear_id": rear_id, "ammo": ammo, "latch": latch, "objs": objs})
+    return rows
+
+
+def clustermine_expiry(rows: list[dict]) -> dict:
+    """First tick a clustermine record's lifetime becomes -1 after being live (object index kept)."""
+    last_live: dict[int, dict] = {}
+    for r in rows:
+        for i, o in enumerate(r["objs"]):
+            if o["kind"] != CLUSTERMINE_KIND:
+                continue
+            if o["life"] >= 0:
+                last_live[i] = {"tick": r["tick"], "x": o["x"], "y": o["y"], "z": o["z"],
+                                "life": o["life"]}
+            elif i in last_live:
+                return {"expiry_tick": r["tick"], "index": i, "position": [last_live[i]["x"],
+                        last_live[i]["y"], last_live[i]["z"]], "life_before": last_live[i]["life"],
+                        "position_tick": last_live[i]["tick"]}
+    raise SystemExit("no clustermine expiry found in fun_rear_objects.bin")
+
+
+def face_expiry_check(face_rows: list[dict], ground_rows: list[dict]) -> dict:
+    """Test the original D2 rule (expire when the face float is below the stored ground) per call."""
+    ground_by_key = {(r["tick"], r["slot"]): r for r in ground_rows}
+    agree = disagree = missing = 0
+    samples = []
+    for f in face_rows:
+        g = ground_by_key.get((f["tick"], f["slot"]))
+        if g is None:
+            missing += 1
+            continue
+        predicted = f["table_before"] < g["ground_after"]
+        observed = g["lifetime_before"] >= 0 and g["lifetime_after"] < 0
+        if predicted == observed:
+            agree += 1
+        else:
+            disagree += 1
+        if len(samples) < 40:
+            samples.append({"tick": f["tick"], "slot": f["slot"], "face": f["face"],
+                            "face_float": f["table_before"], "ground_after": g["ground_after"],
+                            "height_returned": f["height"], "ground_before": g["ground_before"],
+                            "predicted_expiry": predicted, "observed_expiry": observed})
+    return {"calls": len(face_rows), "agree": agree, "disagree": disagree,
+            "missing_ground_row": missing, "samples": samples}
 
 
 def half_extent_bits(launch_car: bytes) -> int:
@@ -192,12 +279,30 @@ def main() -> int:
         raise SystemExit("car has planar velocity before fire; native replay assumes rest")
     words = [car[k] for k in ("pos_x", "pos_y", "pos_z", "yaw", "fwd_x", "fwd_y", "ground_z")]
     hexes = ["0x%016x" % struct.unpack("<Q", struct.pack("<d", v))[0] for v in words]
-    cmd = [str(args.native_bin), str(args.dat), str(manifest["world"]), str(manifest["weapon_id"]),
+    rear_mine = bool(manifest.get("rear_mine"))
+    env = dict(os.environ)
+    env.pop("DISPLAY", None)
+    env.pop("WAYLAND_DISPLAY", None)
+    weapon_arg = "-1" if rear_mine else str(manifest["weapon_id"])
+    if manifest.get("homing_probe"):
+        env["FUN_PROJ_HOMING_FIXTURES"] = "1"
+        xy = manifest.get("homing_xy_um") or ""
+        if xy:
+            env["FUN_PROJ_HOMING_XY"] = ",".join(repr(int(v) / 1e6) for v in xy.split(","))
+    expiry = None
+    rear_path = qa_io / "fun_rear_objects.bin"
+    if rear_mine:
+        if not rear_path.is_file():
+            raise SystemExit("fun_rear_objects.bin missing for a rear-mine run")
+        expiry = clustermine_expiry(parse_rear_objects(rear_path.read_bytes()))
+        env["FUN_PROJ_CLUSTER_TICK"] = str(expiry["expiry_tick"])
+        env["FUN_PROJ_CLUSTER_POS"] = ",".join(repr(v) for v in expiry["position"])
+    cmd = [str(args.native_bin), str(args.dat), str(manifest["world"]), weapon_arg,
            *hexes[:6], str(manifest["pose_tick"]), str(fire),
            str(manifest["fire_hold_until"]),
            str(manifest["end_tick"]), str(half_bits), hexes[6]]
 
-    native = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
     if native.returncode != 0:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")
     native_rows = parse_native_csv(native.stdout)
@@ -217,6 +322,11 @@ def main() -> int:
           "ground_before": r["ground_before"], "ground_after": r["ground_after"]}
          for r in ground_rows if r["lifetime_before"] >= 0 and r["lifetime_after"] < 0])
     summary["native_car_source"] = f"recorded car words at tick {fire - 1}"
+    summary["clustermine_expiry"] = expiry
+    face_path = qa_io / "fun_proj_face_calls.bin"
+    if face_path.is_file():
+        summary["face_expiry_check"] = face_expiry_check(parse_face_calls(face_path.read_bytes()),
+                                                         ground_rows)
     summary["native_fire_tick"] = fire
     summary["half_extent_bits"] = half_bits
     (args.run_dir / "compare_summary.json").write_text(json.dumps(summary, indent=2) + "\n",

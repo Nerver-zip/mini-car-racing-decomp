@@ -26,9 +26,10 @@ Garage-to-gameplay transfer for all eight models is covered by
 `fun-garage-transfer`. Multi-session isolation, exhaustion and refill,
 protection followed by destruction, and no-fixture defaults are covered by
 `fun-session-lifecycle`. Multiplayer or AI must step `resolve_vehicle_collision`
-per ordered pair, as `CombatScenario` does. The Fun-race writer of the original's
-`+0xb08` flag is still not found, so the Ram-Booster effect in a multi-car race
-is unverified. Open: Plasma and Quantumtorpedo slope behaviour (GOAL section 6),
+per ordered pair, as `CombatScenario` does. The original's `+0xb08` writer is
+`FUN_004229f0`, but the garage special it reads was only observed as -1, so the
+Ram-Booster effect in a multi-car race is unverified. Open: owner-immunity
+timing (D4) and remaining slope geometries (GOAL section 6),
 natural multi-vehicle captures for Disruptor, EMP-Missile, Swarmer and Homing,
 the rear and extra charge model for items beyond the standard mine (one charge
 per level is extrapolated), full-pool eviction, and collision spark. The

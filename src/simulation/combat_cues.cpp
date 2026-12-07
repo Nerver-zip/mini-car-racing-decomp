@@ -1,0 +1,92 @@
+#include "mcr/simulation/combat_cues.hpp"
+
+namespace mcr::simulation {
+namespace {
+
+void append(CombatCueLog* log, audio::CombatCue cue, std::int32_t weapon_id, std::uint64_t tick,
+            bool has_position, std::array<float, 2U> position) noexcept {
+    if (!log) return;
+    log->push({cue, weapon_id, tick, has_position, position});
+}
+
+} // namespace
+
+bool CombatCueLog::push(const CombatCueEvent& event) noexcept {
+    if (count_ >= capacity) {
+        ++dropped_;
+        return false;
+    }
+    events_[count_++] = event;
+    return true;
+}
+
+void CombatCueLog::clear() noexcept {
+    count_ = 0U;
+    dropped_ = 0U;
+}
+
+void emit_rear_cues(CombatCueLog* log, const FunRearMineWorld::Update& update,
+                    std::optional<std::int32_t> created_definition,
+                    std::array<float, 2U> car_position, std::uint64_t tick) noexcept {
+    if (!log) return;
+    if (update.mine_created && created_definition) {
+        // Same selection as the drive loop: definitions 0 and >= 3 use the mine
+        // drop, 1 the oil drop and 2 the glue drop.
+        const auto definition = *created_definition;
+        const auto cue = (definition == 0 || definition >= 3) ? audio::CombatCue::rear_drop_mine
+                       : definition == 1                       ? audio::CombatCue::rear_drop_oil
+                                                               : audio::CombatCue::rear_drop_glue;
+        append(log, cue, definition, tick, true, car_position);
+    }
+    for (const auto& position : update.impact_positions)
+        append(log, audio::CombatCue::rear_explode, -1, tick, true, position);
+    for (const auto& position : update.cluster_expirations)
+        append(log, audio::CombatCue::rear_explode, -1, tick, true, {position[0], position[1]});
+    for (const auto& position : update.oil_contact_positions)
+        append(log, audio::CombatCue::rear_contact_oil, -1, tick, true, position);
+    for (const auto& position : update.glue_contact_positions)
+        append(log, audio::CombatCue::rear_contact_glue, -1, tick, true, position);
+}
+
+void emit_projectile_hit_cues(CombatCueLog* log,
+                              std::span<const FunFrontProjectileWorld::Hit> hits,
+                              std::uint64_t tick) noexcept {
+    if (!log) return;
+    for (const auto& hit : hits)
+        if (hit.weapon_id == 9 && !hit.blocked)
+            append(log, audio::CombatCue::rear_explode, hit.weapon_id, tick, true, hit.position);
+}
+
+void emit_refill_cues(CombatCueLog* log, std::size_t armor_collected,
+                      std::size_t collected_total, std::span<const FunRefillPlacement> spawned,
+                      std::uint64_t tick) noexcept {
+    if (!log) return;
+    for (std::size_t i = 0; i < armor_collected; ++i)
+        append(log, audio::CombatCue::armor_pickup, -1, tick, false, {});
+    for (std::size_t i = armor_collected; i < collected_total; ++i)
+        append(log, audio::CombatCue::ammo_pickup, -1, tick, false, {});
+    for (const auto& pickup : spawned)
+        append(log, audio::CombatCue::pickup_spawn, -1, tick, true,
+               {static_cast<float>(pickup.position.x), static_cast<float>(pickup.position.y)});
+}
+
+void emit_front_fire_cues(CombatCueLog* log, const std::array<FunRefillSlot, 3U>& before,
+                          const std::array<FunRefillSlot, 3U>& after,
+                          const std::array<std::int32_t, 3U>& weapon_ids,
+                          std::uint64_t tick) noexcept {
+    if (!log) return;
+    for (std::size_t slot = 0; slot < before.size(); ++slot) {
+        if (weapon_ids[slot] < 0 || after[slot].remaining >= before[slot].remaining) continue;
+        const auto shots = before[slot].remaining - after[slot].remaining;
+        for (std::uint32_t i = 0; i < shots; ++i)
+            append(log, audio::CombatCue::front_fire, weapon_ids[slot], tick, false, {});
+    }
+}
+
+void emit_single_cue(CombatCueLog* log, audio::CombatCue cue, std::uint64_t tick,
+                     std::optional<std::array<float, 2U>> position) noexcept {
+    if (!log) return;
+    append(log, cue, -1, tick, position.has_value(), position.value_or(std::array<float, 2U>{}));
+}
+
+} // namespace mcr::simulation

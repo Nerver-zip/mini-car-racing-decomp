@@ -4,6 +4,7 @@
 #include "mcr/app/native_drive_loop.hpp"
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/audio/audio_clip.hpp"
+#include "mcr/audio/combat_cues.hpp"
 #include "mcr/audio/original_volume.hpp"
 #include "mcr/render/frontend_pointer.hpp"
 #include "mcr/audio/race_audio_controls.hpp"
@@ -29,6 +30,7 @@
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include "mcr/render/scene_state.hpp"
 #include "mcr/render/vehicle_mesh.hpp"
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
@@ -2228,7 +2230,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    constexpr std::array<std::size_t, 23U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U};
+    constexpr std::array<std::size_t, 24U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U, 398U};
     std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
@@ -2293,6 +2295,16 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             options.master_volume)),
                         positional};
             }
+        }
+    };
+    // Cue events resolve through the MCR-13 table; unwired cues are silent.
+    const auto play_cues = [&](std::span<const simulation::CombatCueEvent> events) {
+        for (const auto& event : events) {
+            const auto id = audio::wired_sound_for(event.cue, event.weapon_id);
+            if (!id) continue;
+            play_sound(*id, event.tick, std::nullopt,
+                       event.has_position ? std::optional<std::array<float, 2U>>(event.position)
+                                          : std::nullopt);
         }
     };
     audio::RaceAudioControls loop_controls;
@@ -4923,27 +4935,26 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 }
                 if (fun_banners.armor_up_ticks > 0) --fun_banners.armor_up_ticks;
                 if (fun_banners.ammo_up_ticks > 0) --fun_banners.ammo_up_ticks;
+                const auto armor = collected ? world.armor_collected() : std::size_t{0};
+                simulation::CombatCueLog pickup_cues;
+                simulation::emit_refill_cues(&pickup_cues, armor, collected, spawned, fun_audio_tick);
+                play_cues(pickup_cues.events());
                 if (collected) {
-                    const auto armor = world.armor_collected();
-                    for (std::size_t i = 0; i < armor; ++i)
-                        play_sound(audio::SoundId::armor_pickup, fun_audio_tick);
-                    for (std::size_t i = armor; i < collected; ++i)
-                        play_sound(audio::SoundId::ammo_pickup, fun_audio_tick);
                     if (armor > 0U) fun_banners.armor_up_ticks = 180;
                     if (collected > armor) fun_banners.ammo_up_ticks = 180;
                 }
-                for (const auto& pickup : spawned)
-                    play_sound(audio::SoundId::pickup_spawn, fun_audio_tick, std::nullopt,
-                               std::array{pickup.position.x, pickup.position.y});
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
                 fun_projectile_shots.clear();
                 for (const auto& shot : shots) fun_projectile_shots.push_back(shot.motion);
             };
             original_callbacks.on_fun_projectile_hits = [&](std::span<const simulation::FunFrontProjectileWorld::Hit> hits) {
-                for (const auto& hit : hits)
-                    if (hit.weapon_id == 9 && !hit.blocked)
-                        play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, hit.position);
+                simulation::CombatCueLog hit_cues;
+                simulation::emit_projectile_hit_cues(&hit_cues, hits, fun_audio_tick);
+                play_cues(hit_cues.events());
+            };
+            original_callbacks.on_fun_combat_cues = [&](std::span<const simulation::CombatCueEvent> events) {
+                play_cues(events);
             };
             original_callbacks.on_fun_jumpjet = [&](const simulation::OriginalVehicleState& state) {
                 play_sound(audio::SoundId::jumpjet, state.tick ? state.tick - 1U : 0U,
@@ -4959,19 +4970,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 const simulation::FunRearMineWorld::Update& update,
                 const simulation::OriginalVehicleState& car) {
                 fun_rear_mines = world.mines();
-                if (update.mine_created)
-                    play_sound((world.mines().back().definition == 0 || world.mines().back().definition >= 3) ? audio::SoundId::mine_drop :
-                               world.mines().back().definition == 1 ? audio::SoundId::oil_drop : audio::SoundId::glue_drop, fun_audio_tick, std::nullopt,
-                               std::array{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
-                for (const auto& position : update.impact_positions)
-                    play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt, position);
-                for (const auto& position : update.cluster_expirations)
-                    play_sound(audio::SoundId::mine_explode, fun_audio_tick, std::nullopt,
-                               std::array{position[0], position[1]});
-                for (const auto& position : update.oil_contact_positions)
-                    play_sound(audio::SoundId::oil, fun_audio_tick, std::nullopt, position);
-                for (const auto& position : update.glue_contact_positions)
-                    play_sound(audio::SoundId::glue, fun_audio_tick, std::nullopt, position);
+                const std::optional<std::int32_t> placed_definition = update.mine_created && !world.mines().empty()
+                    ? std::optional<std::int32_t>(world.mines().back().definition) : std::nullopt;
+                simulation::CombatCueLog rear_cues;
+                simulation::emit_rear_cues(&rear_cues, update, placed_definition,
+                                           std::array{static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)},
+                                           fun_audio_tick);
+                play_cues(rear_cues.events());
             };
             original_callbacks.on_reset = [&] {
                 fun_projectile_shots.clear();

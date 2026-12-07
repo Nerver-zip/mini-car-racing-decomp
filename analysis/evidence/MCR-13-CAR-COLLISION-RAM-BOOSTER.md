@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 car-to-car collision and Ram-Booster evidence"
-summary: "Static x86 reconstruction of the pairwise car collision FUN_0040d9b0 and its geometry helper FUN_0040d850, the damage and impulse formulas, the Ram-Booster source flag and every observed store and read of the special fields. Standalone native port with deterministic tests; no runtime parity claim."
+summary: "Static x86 reconstruction of the pairwise car collision FUN_0040d9b0 and its geometry helper FUN_0040d850, the damage and impulse formulas, the Ram-Booster source flag and the observed writers of its special fields. The Fun setup writer is found but its input is never observed as cell 0 or 1. Standalone native port with deterministic tests; no runtime parity claim."
 category: evidence
 status: current
 tags:
@@ -20,16 +20,27 @@ x86, **inferred** = a reasoned conclusion from observed code, **unverified** =
 not established by any evidence here.
 
 Summary: the car-to-car routine is decoded and ported as a standalone native
-function. It is not called by the native race loop. Ram-Booster is equipped in
-the garage and mapped to a loadout flag, but **no store that links the garage
-special to the collision's source flag (`+0xb08`) is observed in the Fun race
-setup**. The Ram-Booster branch is therefore implemented but unverified as a
-gameplay path.
+function. It is not called by the native race loop. The Fun setup
+`FUN_004229f0` **does contain** the store that maps a participant special value
+to the vehicle bytes: value 0 sets `+0xb08` (Ram-Booster source) and value 1
+sets `+0xb09` (Active armor charge source), at `0x422c72` and `0x422c80`. The
+earlier bracket search missed them because they are written through a computed
+pointer (vehicle `+0x974`). The value it tests, however, is always `-1` in every
+writer of that field found in the image, so **the garage cell is not observed
+reaching the vehicle in the Fun setup**. Ram-Booster and Active armor are
+therefore implemented natively but unverified as gameplay paths. Time Trial
+(`FUN_00422290`) stores `+0xb08 = 1` unconditionally for its single car.
+
+Session 2 (static only, objdump; REA `open_binary` succeeded and the hash
+matched, `procedure_assembly` returned `provider_unavailable` from the Ghidra
+Java probe again). Commands and scratch output stayed under `/tmp/mcr13b/`.
 
 ## Evidence basis and tool blocker
 
-- **Observed:** REA `procedure_assembly` and `open_binary` returned
-  `provider_unavailable`. The Ghidra runtime failed with a Java probe error
+- **Observed (session 1):** REA `procedure_assembly` and `open_binary` returned
+  `provider_unavailable`. Session 2: `open_binary` succeeded and reported the
+  pinned hash, but `procedure_assembly` still returned `provider_unavailable`.
+  The Ghidra runtime failed with a Java probe error
   (`Could not determine current working directory`) from the REA subprocess,
   although `java` works from the shell. One retry failed the same way. Other
   REA providers were not configured.
@@ -135,38 +146,78 @@ re-verified. Unverified for that reason.
 
 ## Special-field store and read map
 
-Reads and stores were located by searching the disassembly for each
-displacement in bracket form (`[reg+0xb08]`, `[reg+0xb09]`). The search does
-not cover stores through computed pointers, `memcpy`, or `rep movs`.
+The first pass searched for each displacement in bracket form (`[reg+0xb08]`).
+That missed the Fun writers, which use a computed base. Session 2 scanned
+(a) every displacement that reaches vehicle `+0xb08/+0xb09/+0xb8c` for each
+driver slot, (b) the computed-base forms `+0x194/+0x195/+0x218` and
+`+0x198/+0x199/+0x21c`, and (c) `rep movs` sites that touch the coordinator
+block at `+0x33a0`.
 
-| Address | Owner | Access | Note |
+**Vehicle addressing (observed).** The Fun loop passes `ECX = this+0x234b8+i*0xbb8`
+to `FUN_00407ce0` (`0x422b20`, stride `add ecx,0xbb8` at `0x422b33`). In
+`FUN_004229f0` the row loop keeps `eax = vehicle_i+0x974` (`lea edx`/`lea ecx,[edx-0x974]`
+at `0x422c51`, `add eax,0xbb8` at `0x422c8a`), so the flags are `[eax+0x194]`
+(`+0xb08`), `[eax+0x195]` (`+0xb09`) and `[eax+0x218]` (`+0xb8c`).
+
+| Address | Owner | Access | Condition and encoding |
 | --- | --- | --- | --- |
-| `0x4080c6` | `FUN_00407ce0` | store `bl` (zero) to `+0xb08` | Reset block; `ebx` is zero from `0x407cf8` (observed) |
-| `0x4080ba` | `FUN_00407ce0` | store `bl` (zero) to `+0xb09` | Reset |
-| `0x4080c0` | `FUN_00407ce0` | store `bl` (zero) to `+0xb8c` | Reset |
-| `0x42287e` | `FUN_00422290` | store `1` to `+0xb08`, unconditional | **Only nonzero store to `+0xb08` found.** Time-trial (selector 3) path |
-| `0x40cd95` | `FUN_0040c9f0` | read `+0xb09` | Ammo Up path (per earlier evidence) |
-| `0x40ed54` | `FUN_0040ed20` | read `+0xb09`, copy to `+0xb8c` | Protection copy |
+| `0x4080c6` | `FUN_00407ce0` | store `bl` (0) to `+0xb08` | Reset; `ebx = 0` from `0x407cf8` (observed) |
+| `0x4080ba` | `FUN_00407ce0` | store `bl` (0) to `+0xb09` | Reset |
+| `0x4080c0` | `FUN_00407ce0` | store `bl` (0) to `+0xb8c` | Reset |
+| `0x422c72` | `FUN_004229f0` | `c6 80 94 01 00 00 01`: `mov byte [eax+0x194],1` | Fun (selectors 7/8/9), row `i` special `== 0`. Loop `0x422bf4–0x422ca3`, executed after the reset loop at `0x422b07–0x422b3f` |
+| `0x422c80` | `FUN_004229f0` | `88 88 95 01 00 00`: `mov [eax+0x195],cl` | Same loop, special `== 1`; `cl` is that value (1). Other values store nothing |
+| `0x422201` | `FUN_00422290` | `mov byte [eax+0x194],1` | Selector 3 (Time Trial), same row rule, in loop `0x422188–0x422230` |
+| `0x42220f` | `FUN_00422290` | `mov [eax+0x195],cl` | Same, special `== 1` |
+| `0x422492` | `FUN_00422290` | `mov byte [ebp+0x194],1` | Selector 3, **unconditional**, loop `0x42245c–0x4224ac`; count 1 at `0x4222eb`, so it runs once before the observed `0x4224bd` |
+| `0x42287e` | `FUN_00422290` | `mov byte [edi+0xb08],1` | Selector 3, **unconditional**, loop `0x42284a–0x422898` (after the observed call site; reachability unverified) |
+| `0x40ed54`, `0x40ed60` | `FUN_0040ed20` | read `+0xb09`, store to `+0xb8c` | Protection copy. Called per vehicle from the Fun loop `0x422d02–0x422d2d` at `0x422d19` |
 | `0x40e32d` | `FUN_0040d9b0` | read `+0xb08` | Collision source flag |
+| `0x40cd95` | `FUN_0040c9f0` | read `+0xb09` | Ammo Up path (per earlier evidence) |
 
-- **Observed:** `FUN_004229f0` (Fun setup, selectors 7/8/9) has **no** store to
-  `+0xb08` and none to `+0xb09`. Its direct body does not set either field.
-- **Observed:** no nonzero store to `+0xb09` appears anywhere in the bracket
-  search. The only writes are the zero reset at `0x4080ba`.
-- **Observed:** `FUN_0040d440` (upgrade arithmetic) and `FUN_0040d1f0` (impact
-  impulse) do not touch these fields.
-- **Inferred:** the garage special (saved `special` value 0 = Ram-Booster,
-  1 = Active armor) does not reach `+0xb08` or `+0xb09` through any direct
-  store in the pinned image. Either a writer exists outside the displacement
-  forms searched, or the Fun race does not use the garage special for these
-  fields.
-- **Unverified:** the Fun-race writer of `+0xb08` (Ram-Booster) and of `+0xb09`
-  (special capacity, Active armor) is not found. The Time-trial store at
-  `0x42287e` is the only nonzero one.
-- **Consequence:** the Ram-Booster branch (`J * 3`, no `−0.3`) is implemented
-  and tested natively, but its reachability in a multi-car Fun race is
-  **unverified** in the pinned image. The same gap affects the protection charge
-  for Active armor, which the native code currently injects.
+- **Observed (Fun input field):** the loop at `0x422bf4–0x422ca3` reads the
+  row special at `[ebx-0x24]` (`0x422c6b`), where `ebx = input+0x40+0x6c*i`,
+  so the field is row `R(i)+0x14`, with `R(i) = input+8+0x6c*i` and `input` the
+  dispatcher's `[esp+0x8c]` (`lea edx,[esp+0x8c]` at `0x41af29`, `0x41af3a`,
+  `0x41af4f`). Selector `7/8/9` is passed in descriptor `+0x368` as 0/1/2.
+- **Observed (input source):** the 216-byte `rep movs` at `0x41ad55–0x41ad67`
+  copies coordinator block `[ebp+0x33a0]` to `input+4`. So `R(i)+0x14` equals
+  block row `i` at `+0x18`, that is `[ebp+0x33b8+0x6c*i]`. The copy fills only rows
+  0 and 1 (216 = 2×108). Rows 2 and up, and their origin, were not traced.
+- **Observed (writers of that field):** only constant `-1` stores were found.
+  `FUN_0041bfa0` writes `mov [ebp+0x33b8],0xffffffff` at `0x41c02d`; it is
+  called from `FUN_00419580` at `0x4192b2`, `0x4192e9`, `0x4198c7`, `0x41a119`
+  and `0x41a4ee`. The reset loop in `FUN_00419580` writes `-1` to the same
+  offset at `0x41a68d` for rows `k >= [ebp+0x304c]`. The row-id reset at
+  `0x4190f5` and the `+0x33a8` reset at `0x419124` write other fields. No
+  store of `0` or `1` to `0x33b8+0x6c*k` was found by displacement search or by
+  scanning `lea`-based pointers into `0x33a4–0x33c4` for the next 60 instructions.
+- **Inferred:** with the observed writers, the row special is always `-1`, so
+  neither branch at `0x422c72` or `0x422c80` runs. Garage cell 0 is **not
+  passively** setting Ram-Booster in the observed Fun setup. Active armor is
+  likewise not set through this path.
+- **Unverified:** rep-movs copy-back (`0x41af84`) and the selector 1/5/6 copy-in
+  (`0x41af25`, source output of `FUN_00421f10` at `[esp+0x428]`) also write the
+  block. They were not traced for row `+0x18`, and the Fun path does not call
+  `0x41af25`. Rows 2 and up, and the count `[input+0]`, were not traced. A
+  computed-pointer writer not reached by the scans would change the conclusion.
+- **Time Trial (observed stores, inferred execution):** `0x422492` and `0x42287e`
+  set `+0xb08 = 1` unconditionally in count-1 loops. The row-conditional writers
+  at `0x422201`/`0x42220f` read input `+0x1c` (a `108`-byte block row 0 copy at
+  `0x41ae9d`), whose layout was not fully traced. With one car there is no
+  collision, so the Time Trial flag has no observable effect.
+- **Purchased-item premise:** `FUN-MODE-RULE-STATIC.md` states that the purchased
+  Active armor run **did not record** the protection byte. The `+0xb09` value
+  and the charge of 1 are therefore not observed in any run. They come from the
+  native fixture and the separately prepared protection-byte run.
+- **Native mismatch to note:** the binary tests the special value with no level
+  check. `fun_ram_booster_equipped` requires `level > 0` (`include/mcr/app/fun_loadout.hpp`).
+  This cannot be checked statically, because the cell-to-row producer is not
+  established.
+- **Consequence:** the Ram-Booster branch (`J * 3`, no `−0.3`) remains
+  implemented and tested natively, with **no** verified reachability in a Fun
+  race. The Active armor charge from `+0xb09` is likewise unverified. Native
+  code was not changed: the static evidence is not conclusive enough to adjust
+  `fun_loadout` or `fun_apply_ram_booster`.
 
 ## Native implementation
 
@@ -214,9 +265,14 @@ not cover stores through computed pointers, `memcpy`, or `rep movs`.
 
 ## Open unknowns
 
-1. **Fun-race writer of `+0xb08` and `+0xb09` is not found** (see above). The
-   Ram-Booster branch and Active armor capacity are unverified in the race.
-2. The bracket search misses computed-pointer and block-copy writes.
+1. **The Fun setup writes `+0xb08`/`+0xb09` only when row `R(i)+0x14` is 0 or 1,
+   and every writer found stores `-1` there.** The producer of a garage cell in
+   that field is not found. Whether the garage cell reaches it (or is set to 0
+   by a default in an untraced path) is open. The Ram-Booster branch and the
+   Active armor charge are unverified in the race.
+2. Computed-pointer and block-copy writers outside the scanned forms (rep-movs
+   copy-back `0x41af84`, selector 1/5/6 copy-in `0x41af25`, rows 2 and up of the
+   Fun input, and the count `[input+0]`) are not fully traced.
 3. x87 precision is approximated; results are not bit-exact.
 4. No runtime capture of a car-to-car contact, damage amount or spark.
 5. The spin changes yaw only. Whether the original updates `+0x750`/`+0x758`

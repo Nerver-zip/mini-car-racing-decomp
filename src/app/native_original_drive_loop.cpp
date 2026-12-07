@@ -1,4 +1,5 @@
 #include "mcr/app/native_original_drive_loop.hpp"
+#include "mcr/audio/combat_cues.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_extra.hpp"
@@ -1104,7 +1105,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         state.pos_x = static_cast<double>(shot.x) + 0.06;
                         state.pos_y = shot.y;
                     }
-                    const auto prior_ammo = fun_equipment->front[0].remaining;
+                    const auto prior_front = fun_equipment->front;
                     if (state.car_active && !fun_session->finished() &&
                         state.emp.mask == 0U && callbacks.on_fun_empty_weapon) {
                         for (std::size_t i = 0; i < pressed.size(); ++i) {
@@ -1125,10 +1126,18 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (qa_fun_telemetry && !expired_clusters.empty())
                         std::cout << "fun_qa_cluster tick=" << fun_session->ticks()
                                   << " projectiles=" << fun_projectiles->shots().size() << std::endl;
-                    if (qa_fun_telemetry && prior_ammo != fun_equipment->front[0].remaining)
+                    if (qa_fun_telemetry && prior_front[0].remaining != fun_equipment->front[0].remaining)
                         std::cout << "fun_qa_fire tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->front[0].remaining
                                   << " projectiles=" << fun_projectiles->shots().size() << std::endl;
+                    if (callbacks.on_fun_combat_cues) {
+                        // Read-only: one fire cue per unit of front ammunition removed this tick.
+                        simulation::CombatCueLog fire_cues;
+                        simulation::emit_front_fire_cues(&fire_cues, prior_front, fun_equipment->front,
+                                                         options.fun_front_weapon_ids, fun_session->ticks());
+                        if (!fire_cues.events().empty())
+                            callbacks.on_fun_combat_cues(fire_cues.events());
+                    }
                     fun_combat->observe(fun_projectiles->hits());
                     if (qa_fun_telemetry && qa_participants)
                         for (const auto& hit : fun_projectiles->hits())
@@ -1208,6 +1217,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const bool eligible = fun_combat->self_source_eligible(
                         kLocalParticipant, state.finish_lock);
                     fun_combat->destroyed(kLocalParticipant, *fun_session, eligible);
+                    if (callbacks.on_fun_combat_cues) {
+                        // FUN_0040d380 enqueues key 364 with the driver position (MCR-13).
+                        simulation::CombatCueLog death_cues;
+                        simulation::emit_single_cue(
+                            &death_cues, audio::CombatCue::destruction, state.tick ? state.tick - 1U : 0U,
+                            std::array<float, 2U>{static_cast<float>(state.pos_x),
+                                                  static_cast<float>(state.pos_y)});
+                        callbacks.on_fun_combat_cues(death_cues.events());
+                    }
                 }
                 if (qa_participants) {
                     const auto destroyed = qa_participants->post_step(*fun_session, *fun_combat);

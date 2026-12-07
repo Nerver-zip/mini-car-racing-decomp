@@ -929,7 +929,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
    {
@@ -959,6 +960,7 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -1043,7 +1045,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -1107,7 +1110,8 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -1172,7 +1176,6 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -1208,7 +1211,8 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -1223,7 +1227,6 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-UPGRADE-FORMULAS.md"
     ]
@@ -1298,6 +1301,7 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
@@ -1344,7 +1348,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-     "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -1403,6 +1408,7 @@
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
@@ -1428,7 +1434,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-11-2-RACE-AUDIO.md"
+     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -1441,6 +1448,7 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -1481,6 +1489,7 @@
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -1502,6 +1511,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -1594,6 +1604,7 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
@@ -1612,7 +1623,8 @@
      "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
    {
@@ -1662,7 +1674,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
    {
@@ -1683,7 +1696,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-     "analysis/evidence/MCR-10-COURSE-CONTACT.md"
+     "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -1695,6 +1709,7 @@
     "mentions": [
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
@@ -1891,7 +1906,8 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
-     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -2340,6 +2356,7 @@
      "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "formats/ASPHALT-DUELL-VISIBILITY-MAP.md"
     ]
    },
@@ -2455,7 +2472,8 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
     ]
    },
    {
@@ -2505,6 +2523,16 @@
     "mentions": [
      "analysis/evidence/MCR-02-STRUCTURED-RESOURCE-MAP.md",
      "analysis/evidence/MCR-03-RECORD-LINEAGE.md"
+    ]
+   },
+   {
+    "address": "0x0041d5f0",
+    "function_id": "fn_0041d5f0",
+    "function_name": "FUN_0041d5f0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -2671,6 +2699,7 @@
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
      "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -2790,6 +2819,7 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
     ]
    },
@@ -2832,7 +2862,8 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
    {
@@ -2842,7 +2873,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -3975,7 +4007,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -4622,6 +4655,7 @@
      "analysis/evidence/MCR-11-2-COLLISION-SPARK.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -4718,7 +4752,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -4808,7 +4843,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
     ]
    },
    {
@@ -5323,10 +5359,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 11,
-   "one_to_one": 401,
+   "one_to_one": 402,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 417
+  "unique_addresses": 418
  },
  "evidence_only_addresses": [
   {
@@ -6407,7 +6443,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for static attribute mapping; `NONE` against full initialization",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Applies `FUN_0040d440` Quick Race engine/tire upgrade scaling (`1.17^2`, `0.85^2`). For row 0 the first-update gate calls `FUN_0040ab00`, clearing planar velocity before `FUN_00408590`; its conditional XYZ rewrite and setup-field alias effects remain unresolved. It zeroes `+0xb08`, `+0xb09` and `+0xb8c` at `0x4080ba..0x4080c6` (R13C). Native start contact-state assignments are not verified against original runtime. The model-record scope is documented by the MCR-04 row for the same address; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
+     "limitations": "Applies `FUN_0040d440` Quick Race engine/tire upgrade scaling (`1.17^2`, `0.85^2`). For row 0 the first-update gate calls `FUN_0040ab00`, clearing planar velocity before `FUN_00408590`; its conditional XYZ rewrite and setup-field alias effects remain unresolved. It zeroes `+0xb08`, `+0xb09` and `+0xb8c` at `0x4080ba..0x4080c6` (R13C). The Fun setup sets `+0xb08`/`+0xb09` after this reset, in `FUN_004229f0` at `0x422c72`/`0x422c80`, and the row special it tests is `-1` in every writer found (R13C). Native start contact-state assignments are not verified against original runtime. The model-record scope is documented by the MCR-04 row for the same address; the status conflict is adjudicated in `analysis/inventory/manual_review.json`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -7181,7 +7217,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE` against the original; no collision capture",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Wired only into the opt-in `CombatScenario` pairwise step (R13R). The native race loop never calls it in solo play, since no other car moves. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source. x87 precision is approximated and results are not bit-exact. The Fun-race writer of the Ram-Booster flag `+0xb08` is not found; the only nonzero store is the Time-trial `FUN_00422290`. Spark handle gating is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
+     "limitations": "Wired only into the opt-in `CombatScenario` pairwise step (R13R). The native race loop never calls it in solo play, since no other car moves. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source. x87 precision is approximated and results are not bit-exact. The Fun-race writer is `FUN_004229f0` at `0x422c72` (`+0xb08 = 1`) and `0x422c80` (`+0xb09 = 1`). It fires only when the row special is 0 or 1, and every writer of that row field found in the image stores `-1` (R13C). Time Trial (`FUN_00422290`) stores `+0xb08 = 1` unconditionally (`0x422492`, `0x42287e`). Spark handle gating is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/vehicle_collision.hpp",
@@ -7373,7 +7409,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the theme-9 off-road `amount = 2` caller on course 27 (health trace matches 80\u219278\u219276\u219274 and later samples; `MCR-10-VOLCANIC-SURFACE.md`); one target-guided world-41 Keep route observes self source on damage, destruction and source reset on respawn, but the damage caller/amount sequence is not isolated",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The native Fun projectile, lava, barrier and type-2 hazard paths update the self-damage penalty latch, and below-heightfield destruction clears it; environmental protection follows the static damage bounds and environmental self-source feeds native Fun attribution, with native fixtures for a type-2 hazard and falling. One prepared original projectile block logs sound 416 and a native prepared frontend smoke requests it; environmental-protection audio and matrix outcomes, other damage writers, the Keep damage caller, and remaining `+0xb0c/+0xb90/+0xa0c` bookkeeping remain open. `FUN_0040d9b0` also calls this function for each collision victim with `trunc(10*J+0.5)` (R13C). One prepared world-41 Laser self-hit matches original health -10, score 0 from a prepared score 1 and inactive state; other penalty sources and natural scoring remain unverified.",
+     "limitations": "The native Fun projectile, lava, barrier and type-2 hazard paths update the self-damage penalty latch, and below-heightfield destruction clears it; environmental protection follows the static damage bounds and environmental self-source feeds native Fun attribution, with native fixtures for a type-2 hazard and falling. One prepared original projectile block logs sound 416 and a native prepared frontend smoke requests it; environmental-protection audio and matrix outcomes, other damage writers, the Keep damage caller, and remaining `+0xb0c/+0xb90/+0xa0c` bookkeeping remain open. `FUN_0040d9b0` also calls this function for each collision victim with `trunc(10*J+0.5)` (R13C). Protection `+0xb8c` is set from `+0xb09` by `FUN_0040ed20` (`0x422d19`). That path is set only when the Fun row special is 1, which is not observed (R13C). One prepared world-41 Laser self-hit matches original health -10, score 0 from a prepared score 1 and inactive state; other penalty sources and natural scoring remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp",
@@ -7404,7 +7440,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for all 5 rear-object and 2 pickup `BM15` banks against canonical `datfile.dat`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Decodes and composites all 7 `BM15` banks; depth-sorted occlusion with world geometry remains open.",
+     "limitations": "Decodes and composites all 7 `BM15` banks; depth-sorted occlusion with world geometry remains open. The 32-byte rows carry placement (`+0x14`) and contact (`+0x18`) sound keys; see [combat presentation evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp",
@@ -7731,7 +7767,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser (including natural 2P Deathmatch kill `20261207T010353Z-2318028`), ID-0 machine-gun, and ID-3 Missile (including natural 2P kill `20261206T204933Z-2050161`) plus one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 launch and one direction change have four matched world-41 samples; ID-8 stationary launch matches both slots at ticks 504\u2013510; one prepared ID-5 launch matches all six slots at ticks 504 and 510, one prepared ID-5 self-hit matches aggregate damage and projectile removal, and one prepared ID-7 launch matches five XY/direction/speed/lifetime samples through a direction change, and one prepared self-hit matches health, source and removal",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native paths support IDs 0\u20138; ID 1 has statically supported targeting and one prepared solo launch comparison; ID 6 has one original prepared self-hit: damage 10, bit 1 and a 360-to-zero-to-clear sequence match bounded native state tests; one prepared protected self-hit also shows damage 10, protection consumption and no mask; natural 2P EMP/ID-8 multi-hit and moving-target combat remain unverified. ID-3 edge-contact tick and XY match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510 plus one prepared self-impact; natural and opponent ID-8 impacts remain uncaptured. Z, selected edge, unknown row fields, other spread states, homing definitions, natural and opponent ID-5 impacts, ID-7 natural/opponent impact, Z and edge identity, other IDs and broader Plasma launch behavior remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md), [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md), and [natural Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-id-4-laser-kill-and-respawn).",
+     "limitations": "Native paths support IDs 0\u20138; ID 1 has statically supported targeting and one prepared solo launch comparison; ID 6 has one original prepared self-hit: damage 10, bit 1 and a 360-to-zero-to-clear sequence match bounded native state tests; one prepared protected self-hit also shows damage 10, protection consumption and no mask; natural 2P EMP/ID-8 multi-hit and moving-target combat remain unverified. ID-3 edge-contact tick and XY match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510 plus one prepared self-impact; natural and opponent ID-8 impacts remain uncaptured. Z, selected edge, unknown row fields, other spread states, homing definitions, natural and opponent ID-5 impacts, ID-7 natural/opponent impact, Z and edge identity, other IDs and broader Plasma launch behavior remain open. Fire sound keys come from this routine's stack table (MCR-13): entry `W` is `398` for Laser (logged), and the other static entries are not wired (see [combat presentation evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md)). See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md), [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md), and [natural Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-id-4-laser-kill-and-respawn).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
@@ -9760,15 +9796,17 @@
     {
      "address": "0x00422290",
      "evidence_codes": [
-      "R10Q"
+      "R10Q",
+      "R13C"
      ],
      "evidence_docs": [
-      "analysis/evidence/MCR-10-START-GRID-QA.md"
+      "analysis/evidence/MCR-10-START-GRID-QA.md",
+      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the post-race box and both buttons; `NONE` against full initialization",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The C2/resource-11 trace hit VA `0x4224bd` and observed descriptor dword 1, count 1, map[0]=0 and flags[0]=1. The route targeted Zeitfahren, associating that mode with selector 3; the event ID/result was not sampled. The trace stopped before post-seed pose and first update. Post-race evidence: [frontend finish note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md); profile writes are not reconstructed.",
+     "limitations": "The C2/resource-11 trace hit VA `0x4224bd` and observed descriptor dword 1, count 1, map[0]=0 and flags[0]=1. The route targeted Zeitfahren, associating that mode with selector 3; the event ID/result was not sampled. The trace stopped before post-seed pose and first update. Post-race evidence: [frontend finish note](../analysis/evidence/FRONTEND-TIME-TRIAL-FINISH.md); profile writes are not reconstructed. Its row loop at `0x422201`/`0x42220f` applies the same special 0/1 rule as the Fun setup, and the unconditional stores at `0x422492` and `0x42287e` set `+0xb08 = 1` for its single car (no collision partner; R13C).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
@@ -9804,7 +9842,7 @@
      "fidelity_status": "INDIRECT",
      "fidelity_text": "`VERIFIED_INDIRECT` for purchased Jumpjet ID/capacity and one-level upgrade attributes in one Fun race; direct setup-call trace remains absent",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture. Native setup models one human, score/minute limits, flags and respawn. Full participant setup, winner/tie outcomes, RNG state, and original event flow remain unreconstructed or unverified. It has no store to `+0xb08` or `+0xb09`; the Ram-Booster flag and special capacity writers are not found (R13C).",
+     "limitations": "Only its participant-map and descriptor-building path is documented here; the full routine is not reconstructed. Descriptor values are input-dependent, and no evidence maps this route to Zeitfahren or the C2 capture. Native setup models one human, score/minute limits, flags and respawn. Full participant setup, winner/tie outcomes, RNG state, and original event flow remain unreconstructed or unverified. It stores `+0xb08 = 1` for row special 0 (`0x422c72`) and `+0xb09 = 1` for special 1 (`0x422c80`) in the loop `0x422bf4\u20130x422ca3`, and copies `+0xb09` to `+0xb8c` through `FUN_0040ed20` (`0x422d19`). The row special is read at `R(i)+0x14`, which equals the coordinator's `[0x33b8+0x6c*i]`; every writer of that field found in the image stores `-1`, so the garage cell is not observed reaching it (R13C).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector-value-7/8/9 setup route. It checks per-row participant records at input `+0x08` with stride `0x6c`, copies descriptor dwords from input `+0x378` into a local array, then calls `FUN_0041fce0` at VA `0x422cb8`.",

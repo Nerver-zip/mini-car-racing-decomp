@@ -227,8 +227,9 @@ Existing owner-only tests are unchanged: `fun-mode-session` (the owner-only
 5. **Definition mapping:** the original dispatches by `kind * 32` definition rows
    (`+0x00` interaction case). The native port keeps the definition-keyed
    behaviour and does not decode that data table.
-6. **Ram-Booster writer:** the Fun-race writer of `+0xb08` is still not found (see
-   `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`, open unknown 1). The flag is
+6. **Ram-Booster writer:** the writer of `+0xb08` is `FUN_004229f0` (`0x422c72`), but the garage
+   special it reads was only ever observed as -1, so Ram-Booster in a Fun race is
+   unverified (see `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). The flag is
    caller-provided here.
 7. **Collision inputs:** the extents `+0x800..+0x80c` and mass `+0xaa8` have no
    native source. The mass name is inferred from its use in the impulse.

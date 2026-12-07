@@ -3937,6 +3937,7 @@
    "entry_va": "0x00422290",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
     "src/app/native_race_viewer.cpp"
    ],
    "fidelity": "verified_bounded",

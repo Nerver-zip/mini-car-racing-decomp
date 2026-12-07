@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
@@ -75,6 +76,9 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
     std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
                        const simulation::OriginalVehicleState&)> on_fun_rear_mines;
+    // Front-fire and destruction cues from the Fun drive path (MCR-13). Null
+    // consumers record nothing; the drive loop only builds events when set.
+    std::function<void(std::span<const simulation::CombatCueEvent>)> on_fun_combat_cues;
     std::function<void(const simulation::OriginalVehicleState&)> on_fun_jumpjet;
     std::function<void(const simulation::OriginalVehicleState&)> on_fun_empty_weapon;
     std::function<NativeDriveFinishChoice()> on_fun_finish;

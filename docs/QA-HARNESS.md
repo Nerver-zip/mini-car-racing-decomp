@@ -470,6 +470,19 @@ quantised right after the pose write (for example 0.4 rad became 0.3999855 rad).
 `FUN_PREPARE_HOMING=1` prepares the same fields for ID 1. A one-player run
 can capture its no-target trajectory; it cannot verify acquisition or pursuit.
 
+`FUN_HOMING_TARGET_XY=<six micro-unit values>` (MCR-13, research-only) overrides
+the three fixture positions of the homing probe above. The default fixtures lie
+behind the shot in the world-42 pose and do not steer it; the MCR-13 run
+`mcr13-w42-homing-target` uses `5600000,3900000,5800000,-1800000,5480000,-3000000`.
+
+`FUN_FACE_TRACE=1` (MCR-13, research-only) installs a call-site hook at
+`0x41225f` (call to the height helper `FUN_00412430` on the containing-face path).
+It writes `fun_proj_face_calls.bin` (32-byte rows: tick, slot index, third argument,
+table entry before the call, returned height, stored ground before the routine,
+table entry after the call, reserved). The hook does not change the original's
+control flow; the state trace of a face-traced run is byte-identical to the
+untraced run.
+
 `FUN_HOMING_TARGET_PROBE=1`, together with `FUN_PREPARE_HOMING=1`, enables
 a research-only call-site hook during ticks 504–510. It supplies three fixed
 active synthetic target records to the original homing step and immediately

@@ -16,12 +16,21 @@
 // one line: DAT WORLD WEAPON X Y Z YAW FX FY POSE_TICK FIRE_TICK HOLD_UNTIL
 // END_TICK HALF_EXTENT_BITS [GROUND_Z]
 //
+// Optional environment (MCR-13 probes; unset means none):
+//   FUN_PROJ_HOMING_FIXTURES=1  substitute the three fixture targets of the original
+//       FUN_HOMING_TARGET_PROBE for guidance only, ticks 504..510 (no vehicle hit).
+//   FUN_PROJ_CLUSTER_TICK=T and FUN_PROJ_CLUSTER_POS=x,y,z  spawn the eight ID-9
+//       fragments at the clustermine position after the update of tick T (owner 0).
+//       Use WEAPON -1 for such a run (no front trigger).
+//
 // Limits: the car is held at its prepared state (no car physics). Only the
 // shooter muzzle and the owner-immunity path read the car, so a stationary car
 // is exact for the projectile-only comparison; hits on other participants are
 // not modelled.
 
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_refill.hpp"
@@ -34,6 +43,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -126,24 +136,104 @@ int main(int argc, char** argv) {
     car.vel_x = 0.0;
     car.vel_y = 0.0;
     car.ground_z = ground_z;
-    OriginalVehicleParameters params{};
+    // Canonical vehicle model 2, variant 8 (shim canonical_vehicle_model / native
+    // canonical_vehicle_variant), loaded as the native viewer does: collision ellipse
+    // and original contact anchors from the model payload.
+    const auto vehicle_resource = mcr::formats::asphalt_duell_vehicle_model_resource_id(2U, 8);
+    if (!vehicle_resource) {
+        std::cerr << "FAIL: vehicle resource\n";
+        return 1;
+    }
+    const auto vehicle_extent = index->entry(*vehicle_resource);
+    if (!vehicle_extent || vehicle_extent->length > mcr::formats::asphalt_duell_mesh_max_payload_size) {
+        std::cerr << "FAIL: vehicle extent\n";
+        return 1;
+    }
+    std::vector<std::byte> vehicle_bytes(vehicle_extent->length);
+    file.clear();
+    file.seekg(vehicle_extent->offset);
+    if (!file.read(reinterpret_cast<char*>(vehicle_bytes.data()), vehicle_bytes.size())) {
+        std::cerr << "FAIL: vehicle read\n";
+        return 1;
+    }
+    const auto vehicle_decoded = mcr::formats::decode_asphalt_duell_mesh_payload(vehicle_bytes);
+    const auto* vehicle_payload = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&vehicle_decoded);
+    if (!vehicle_payload) {
+        std::cerr << "FAIL: vehicle decode\n";
+        return 1;
+    }
+    OriginalVehicleParameters params = OriginalVehicleParameters::from_model_index(2U);
+    if (!apply_original_model_collision_ellipse(params, *vehicle_payload)) {
+        std::cerr << "FAIL: collision ellipse\n";
+        return 1;
+    }
+    params.model_contact_anchors = original_model_contact_anchors(*vehicle_payload);
+    if (!params.model_contact_anchors) {
+        std::cerr << "FAIL: contact anchors\n";
+        return 1;
+    }
     FunRefillState equipment{};
     equipment.front[0] = {1U, 1U, 1U};
 
     FunFrontProjectileWorld projectiles(world_course);
     projectiles.reset({weapon, -1, -1});
 
-    std::printf("tick,count,slot,x,y,z,dx,dy,dz,speed,ground,id,layer,lifetime\n");
-    for (std::uint32_t tick = pose_tick; tick <= end_tick; ++tick) {
+    // Fixtures of the original homing probe (ticks 504..510): participants 1..3 at
+    // fixed XY, active, with no vehicle parameters, so they guide but never hit.
+    const bool fixtures = std::getenv("FUN_PROJ_HOMING_FIXTURES") != nullptr;
+    double fixture_xy[3][2] = {{5.1, -1.2}, {5.8, -1.8}, {5.48, -3.0}};
+    std::array<OriginalVehicleState, 3> fixture_cars{};
+    std::vector<FunFrontProjectileWorld::Target> fixture_targets;
+    if (const char* xy = std::getenv("FUN_PROJ_HOMING_XY")) {
+        if (std::sscanf(xy, "%lf,%lf,%lf,%lf,%lf,%lf", &fixture_xy[0][0], &fixture_xy[0][1],
+                        &fixture_xy[1][0], &fixture_xy[1][1], &fixture_xy[2][0],
+                        &fixture_xy[2][1]) != 6) {
+            std::cerr << "FAIL: FUN_PROJ_HOMING_XY needs six values\n";
+            return 1;
+        }
+    }
+    for (std::size_t k = 0; k < 3; ++k) {
+        fixture_cars[k] = car;
+        fixture_cars[k].car_active = true;
+        fixture_cars[k].pos_x = fixture_xy[k][0];
+        fixture_cars[k].pos_y = fixture_xy[k][1];
+        fixture_targets.push_back({&fixture_cars[k], nullptr, nullptr,
+                                   static_cast<std::uint8_t>(k + 1U)});
+    }
+    // Clustermine expiry: spawn position from the original clustermine record.
+    const char* cluster_tick_text = std::getenv("FUN_PROJ_CLUSTER_TICK");
+    const auto cluster_tick = cluster_tick_text
+        ? static_cast<std::uint32_t>(std::strtoul(cluster_tick_text, nullptr, 10)) : 0xFFFFFFFFU;
+    std::array<float, 3> cluster_position{};
+    if (cluster_tick_text) {
+        const char* text = std::getenv("FUN_PROJ_CLUSTER_POS");
+        if (!text || std::sscanf(text, "%f,%f,%f", &cluster_position[0], &cluster_position[1],
+                                 &cluster_position[2]) != 3) {
+            std::cerr << "FAIL: FUN_PROJ_CLUSTER_POS needs x,y,z\n";
+            return 1;
+        }
+    }
+
+    std::printf("tick,count,slot,x,y,z,dx,dy,dz,speed,ground,id,layer,lifetime,immunity\n");
+    // Ticks before the pose run with no shot in flight. They let the trigger's
+    // cadence counter (FunWeaponTrigger::elapsed) accumulate as in the original,
+    // which had already passed a 24-update cadence when the MG key first fired.
+    for (std::uint32_t tick = 0; tick <= end_tick; ++tick) {
         const bool held = tick >= fire_tick && tick <= hold_until;
         const bool pressed = tick == fire_tick;
+        const bool fixture_window = fixtures && tick >= 504U && tick <= 510U;
         projectiles.update(car, params, half_extent, equipment, {held, false, false},
-                           {pressed, false, false});
+                           {pressed, false, false},
+                           fixture_window ? std::span<const FunFrontProjectileWorld::Target>(
+                                                fixture_targets)
+                                          : std::span<const FunFrontProjectileWorld::Target>{});
+        if (tick == cluster_tick) projectiles.spawn_cluster(cluster_position, 0U);
+        if (tick < pose_tick) continue;
         const auto shots = projectiles.shots();
         const std::size_t live = shots.size() < 8U ? shots.size() : 8U;
         for (std::size_t i = 0; i < live; ++i) {
             const auto& s = shots[i];
-            std::printf("%u,%zu,%zu,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%d,%d\n",
+            std::printf("%u,%zu,%zu,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%d\n",
                         tick, shots.size(), i,
                         static_cast<double>(s.motion.position.x),
                         static_cast<double>(s.motion.position.y),
@@ -154,9 +244,9 @@ int main(int argc, char** argv) {
                         static_cast<double>(s.motion.speed),
                         static_cast<double>(s.ground_height),
                         static_cast<int>(s.weapon_id), static_cast<int>(s.layer),
-                        static_cast<int>(s.lifetime));
+                        static_cast<int>(s.lifetime), static_cast<int>(s.owner_immunity));
         }
-        if (live == 0U) std::printf("%u,0,-1,,,,,,,,,,,\n", tick);
+        if (live == 0U) std::printf("%u,0,-1,,,,,,,,,,,,\n", tick);
     }
     return 0;
 }

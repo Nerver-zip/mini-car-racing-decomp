@@ -79,7 +79,7 @@ tags:
 - Missing addresses: 0
 - Addresses mentioned only in FUNCTION_MAP prose: 27
 - Evidence-note addresses without a FUNCTION_MAP row: 6
-- Unique FUN_ addresses in evidence notes: 417 (401 exact, 11 contained, 5 in code gaps, 0 stale)
+- Unique FUN_ addresses in evidence notes: 418 (402 exact, 11 contained, 5 in code gaps, 0 stale)
 - Duplicate addresses: 7
 - Conflicting status addresses: 4 (4 adjudicated, 0 unresolved)
 

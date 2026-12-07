@@ -39,8 +39,10 @@ MICRO = 1_000_000
 # on the flat approach (z=0) east of the ramp. Yaw 0.4 rad aims the shot at the
 # y=3.422 wall near x about 5.2, on the ramp (ground z about 0.10).
 DEFAULT_POSE_UM = (4_200_000, 3_000_000, 0, 400_000, 921_061, 389_418)
-WEAPON_IDS = {2, 3, 7}
+WEAPON_IDS = set(range(9))  # front IDs 0..8; the shim writes ID <= 8 into front slot 1
 FRONT1_MASK = 0x40
+REAR_MASK = 0x80  # original default left-Alt rear-weapon key
+REAR_CLUSTERMINE = 4
 
 
 def sha256(path: Path) -> str:
@@ -66,7 +68,15 @@ def pose_check(values: tuple[int, ...]) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--world", type=int, default=42)
-    ap.add_argument("--weapon", type=int, required=True, choices=sorted(WEAPON_IDS))
+    ap.add_argument("--weapon", type=int, choices=sorted(WEAPON_IDS),
+                    help="front ID prepared in slot 1 (omit with --rear-mine)")
+    ap.add_argument("--rear-mine", action="store_true",
+                    help="prepare the clustermine (rear ID 4) and press the rear key instead")
+    ap.add_argument("--face-trace", action="store_true", help="FUN_FACE_TRACE=1 (D2 probe)")
+    ap.add_argument("--homing-probe", action="store_true",
+                    help="FUN_HOMING_TARGET_PROBE=1 (fixture targets during guidance, ticks 504-510)")
+    ap.add_argument("--homing-xy", default="",
+                    help="six micro-unit fixture XY values x1,y1,x2,y2,x3,y3 (with --homing-probe)")
     ap.add_argument("--name", required=True)
     ap.add_argument("--pose-tick", type=int, default=499)
     ap.add_argument("--fire-tick", type=int, default=500)
@@ -78,6 +88,10 @@ def main() -> int:
     ap.add_argument("--timeout", default="900")
     args = ap.parse_args()
 
+    if args.rear_mine == (args.weapon is not None):
+        raise SystemExit("give exactly one of --weapon or --rear-mine")
+    if args.homing_probe and args.weapon != 1:
+        raise SystemExit("--homing-probe requires --weapon 1")
     values = tuple(int(v) for v in args.pose_um.split(","))
     if len(values) != 6:
         raise SystemExit("--pose-um needs six values")
@@ -93,26 +107,36 @@ def main() -> int:
     qa_io = session / "qa-io"
     qa_io.mkdir(parents=True)
     config = session / "config.txt"
-    config.write_text(
-        "\n".join([
-            "MODE=batch",
-            "FUN_TRACE=1",
-            "ALLOW_FALSE_START=1",
-            "EXIT_ON_DONE=1",
-            f"MAX_SIM_TICKS={args.end_tick + 10}",
-            "MAX_TOTAL_STEPS=3000",
-            "RENDER_STRIDE=1000000",
-            "CAPTURE_EVERY=0",
-            f"FUN_PREPARE_POSE_TICK={args.pose_tick}",
-            f"FUN_PREPARE_POSE={pose_text(values)}",
-            f"FUN_PREPARE_POSE_WEAPON={args.weapon}",
-            f"FUN_PROJ_STATE_FROM={args.pose_tick}",
-            f"FUN_PROJ_STATE_TRACE={args.end_tick}",
-            f"KEY={args.fire_tick}:{args.fire_hold_until}:0x{FRONT1_MASK:02x}",
-            "",
-        ]),
-        encoding="ascii",
-    )
+    lines = [
+        "MODE=batch",
+        "FUN_TRACE=1",
+        "ALLOW_FALSE_START=1",
+        "EXIT_ON_DONE=1",
+        f"MAX_SIM_TICKS={args.end_tick + 10}",
+        "MAX_TOTAL_STEPS=3000",
+        "RENDER_STRIDE=1000000",
+        "CAPTURE_EVERY=0",
+        f"FUN_PREPARE_POSE_TICK={args.pose_tick}",
+        f"FUN_PREPARE_POSE={pose_text(values)}",
+        f"FUN_PROJ_STATE_FROM={args.pose_tick}",
+        f"FUN_PROJ_STATE_TRACE={args.end_tick}",
+    ]
+    if args.rear_mine:
+        # Rear ID 4 is the clustermine (Mine 0, Oil 1, Glue 2, EMP-Mine 3, Clustermine 4).
+        lines += [f"FUN_PREPARE_REAR={REAR_CLUSTERMINE + 1}",
+                  f"KEY={args.fire_tick}:{args.fire_tick + 5}:0x{REAR_MASK:02x}"]
+    else:
+        lines += [f"FUN_PREPARE_POSE_WEAPON={args.weapon}",
+                  f"KEY={args.fire_tick}:{args.fire_hold_until}:0x{FRONT1_MASK:02x}"]
+    if args.face_trace:
+        lines.append("FUN_FACE_TRACE=1")
+    if args.homing_probe:
+        lines.append("FUN_HOMING_TARGET_PROBE=1")
+    if args.homing_xy:
+        if len(args.homing_xy.split(",")) != 6:
+            raise SystemExit("--homing-xy needs six micro-unit values")
+        lines.append(f"FUN_HOMING_TARGET_XY={args.homing_xy}")
+    config.write_text("\n".join(lines + [""]), encoding="ascii")
 
     clicks = route_clicks(args.world, "ctf")
     last_click = max(int(clicks[i + 1]) for i in range(0, len(clicks), 4))
@@ -132,7 +156,11 @@ def main() -> int:
     manifest = {
         "run": args.name,
         "world": args.world,
-        "weapon_id": args.weapon,
+        "weapon_id": args.weapon if args.weapon is not None else "rear-clustermine",
+        "rear_mine": args.rear_mine,
+        "face_trace": args.face_trace,
+        "homing_probe": args.homing_probe,
+        "homing_xy_um": args.homing_xy,
         "pose_tick": args.pose_tick,
         "fire_tick": args.fire_tick,
         "fire_hold_until": args.fire_hold_until,
@@ -145,7 +173,9 @@ def main() -> int:
                            or "verified QA hooks" in line or "error" in line.lower()][:20],
         "outputs": {},
     }
-    for name in ("fun_proj_state.bin", "fun_proj_edge_calls.bin", "telemetry.bin", "fun_state.bin"):
+    for name in ("fun_proj_state.bin", "fun_proj_edge_calls.bin", "fun_proj_ground_calls.bin",
+                 "fun_proj_face_calls.bin", "fun_homing_target.bin", "fun_launch_car.bin",
+                 "fun_rear_objects.bin", "telemetry.bin", "fun_state.bin"):
         path = qa_io / name
         if path.is_file():
             manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}

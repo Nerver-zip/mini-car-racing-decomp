@@ -11,6 +11,7 @@ enum class SoundId : std::uint16_t {
     jumpjet = 366,
     barrier = 368,
     nitro_loop = 380,
+    laser_fire = 398, // FUN_00411390 fire table entry 4 (ID-4 Laser); logged at 0x4117ab.
     mine_drop = 408,
     mine_explode = 409,
     oil_drop = 410,
