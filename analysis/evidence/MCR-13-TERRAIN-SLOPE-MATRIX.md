@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 terrain and slope matrix (prepared-pose Original runs on worlds 42 and 43)"
-summary: "Pinned-x86 reading of the ground-follow and edge-reflection routines, the world 42 and 43 ramp geometry, a weapon-by-terrain matrix labelled observed, prepared, static or inferred, and prepared-pose Original runs for front IDs 0-8, the clustermine fragments (ID 9) and a homing fixture target, compared with the native FunFrontProjectileWorld. The ground-expiry operand (D2) is the shot's own Z after the follow adjustment and agrees with the native; the owner-immunity contact predicate (D4) is the only runtime divergence and remains open."
+summary: "Pinned-x86 reading of the ground-follow and edge-reflection routines, the world 42 and 43 ramp geometry, a weapon-by-terrain matrix labelled observed, prepared, static or inferred, and prepared-pose Original runs for front IDs 0-8, the clustermine fragments (ID 9) and a homing fixture target, compared with the native FunFrontProjectileWorld. The ground-expiry operand (D2) is the shot's own Z after the follow adjustment and agrees with the native; the owner-immunity contact predicate (D4) and the Quantumtorpedo reflection drift (D5) are resolved: D4 was the replay's vehicle model (model 2 instead of the original car's model 0), and D5 was float32 rounding where the original keeps extended precision."
 category: evidence
 status: current
 tags:
@@ -75,11 +75,20 @@ The constant `ds:0x45c488` is the double `0.05`; `ds:0x45c358` is `0.0f`.
 
 The participant walk in `FUN_004117c0` calls it (`0x4118f8`). When the predicate is
 **false** for the shot's owner car and the immunity byte is above zero, the byte is
-decremented (`0x41191e..0x41192c`). When true, the byte is not decremented. The predicate
-reads the car's active byte `+0x795`, the position `+0x6f8/+0x700`, the forward
-`+0x750/+0x758`, an aspect scale `+0x7e4`, and four car-local points at `+0x798`, then
-tests the vertical band `0 <= v <= 0.05` before the planar test. Only the call site and
-the decrement branch were read in this session; the planar test was not decoded.
+decremented (`0x41191e..0x41192c`); when true, it is kept. The spawn value is set in
+`FUN_00411390`: `rate / 20` (6) for a ground-following row, otherwise 1. The ground
+adjustment of `FUN_00412190` is blocked while the byte is above zero and the adjustment is
+<= 0 (the native gate is `adjustment >= 0 || owner_immunity == 0`).
+
+The predicate reads the car's active byte `+0x795`, the position `+0x6f8/+0x700`, the
+forward `+0x750/+0x758` and the aspect scale `+0x7e4`. It is true when the shot lies in
+the vertical band `0 <= dot(shot - car, up) <= 0.05` and the segment from the previous to
+the current shot position comes within the car's ellipse in mapped planar coordinates
+(forward scaled by the aspect, lateral divided by 1.3). The ellipse is the car
+record's `+0x7e0` radius, `+0x7e4` stretch and `+0x7e8` wheel radius, derived from the model
+by `FUN_00408110`. For a flat car,
+`original_projectile_vehicle_contact` and `apply_original_model_collision_ellipse` reproduce
+the predicate; the tilted-car `up` vector (`FUN_0040c850`) is not verified.
 
 ### 1.4 Captured definition flags for the relevant IDs
 
@@ -114,7 +123,7 @@ The raw `fun_weapon_defs.bin` is not present in this checkout; the native table 
 | Height test (edge) | table entry minus slot ground `+0x314` vs 0.05 (1.2) | `p.z - shot.ground_height < 0.05` | **same operand by static addressing; not probed** (D1 open, no mismatch observed) |
 | Follow offset | `0.03f`; `0.02f` for ID 9 (static) | `0.03F` for every follower | matches for ID 9 at runtime: fragments at Z 0.03 over ground 0.0 (D3) |
 | Ground expiry | post-adjust table entry `<` stored ground `+0x314` (1.1) | `position.z < new ground.height` after the adjustment | **same operand and order** (D2 resolved); observed at tick 525 (Plasma) and 537 (world 43) |
-| Owner-immunity decrement | predicate `FUN_0040a680` (1.3) | circle of `bounding_radius` from the collision ellipse (`original_projectile_vehicle_contact`) | **differs** (D4, section 5) |
+| Owner-immunity decrement | predicate `FUN_0040a680` (1.3) | segment test against the model collision ellipse (`original_projectile_vehicle_contact`) | **matches** for a flat car once the model is the original car's (D4 resolved, section 5) |
 | Reflection | XY only, normalised edge direction | XY only, edge direction | matches (Quantumtorpedo, world 42; section 6) |
 
 ## 3. Geometry survey (world = course resource; DAT read-only)
@@ -153,8 +162,11 @@ and meets the x = −2.871 wall near y ≈ 4.5, on the ramp.
 
 ## 4. Weapon-by-terrain matrix (second session, prepared runs)
 
+> **Superseded.** The runtime columns below were recorded under the model-2 replay. The D4
+> and D5 labels in them are resolved; the current results are in 6.3.
+
 Columns: follow (static, row `+05`), reflect (static, row `+04`), and the runtime outcome
-on the world-42 ramp and the world-43 ramp under the **canonical replay** (section 6.2).
+on the world-42 ramp and the world-43 ramp under the replay of that session (section 6.2, old).
 "Expiry" names the routine that set lifetime −1 (observed). Max XY and Z are over ticks
 504–1100 (602 ticks per run). The flat-ground column is not part of this session.
 
@@ -204,34 +216,36 @@ both geometries for the follow behaviour. Plasma's wall bounce on a slope is sti
 - **D3, ID-9 ground offset: closed.** Fragments of the observed clustermine run sit at
   Z 0.03 over ground 0.0 (tick 613), matching the native `+0.03`. The static `+0.02`
   reading is not the runtime value.
-- **D4, owner-immunity contact (open).** The original decrements the owner's immunity
-  byte on every tick the predicate is false (1.3). The native keeps its spawn value
-  (no decrement, and the ground adjustment stays gated off) on the ticks it treats as
-  contact. Observed immunity bytes (`fun_proj_state.bin` slot byte `+0x2A`, and the
-  native `immunity` column of `native_replay.csv`, canonical replay):
+- **D4, owner-immunity contact (resolved: harness model, not projectile logic).** The
+  mismatch came from the replay, which loaded vehicle model 2 (variant 8). Its collision
+  ellipse (radius 0.0603818, stretch 0.402679) is not the prepared run's car. The original
+  car is model 0; its ellipse equals the launch snapshot words (`fun_launch_car.bin`
+  `+0x7e0/+0x7e4/+0x7e8` = 0.0452568382, 0.50728476, 0.0166375022), which the native
+  `apply_original_model_collision_ellipse` reproduces for model 0. The native decrement
+  (1.3) and the gate were already the original's. With model 0 the owner byte and the Z at
+  511 agree with the original:
 
-  | Run | Original (tick: value) | Native (tick: value) | First Z mismatch |
+  | Run | Original immunity, ticks 504–510 (`fun_proj_state.bin` +0x2A) | Native immunity, ticks 504–510 | Z at 511 (original / native) |
   | --- | --- | --- | --- |
-  | w42 Quantumtorpedo | 504: 6, 505: 5, 506: 4, 507: 3, 508: 2, 509: 1, 510: 0 | 504–510: 6; 511: 5 | 511: original 0.035556, native 0.04000 |
-  | w42 Missile | 504: 6, 505: 5, ..., 509: 1, 510: 0 | 504–509: 6; 510: 5; 511: 4 | 511: original 0.034444, native 0.04000 |
-  | w43 Quantumtorpedo | 504: 5, 505: 4, ..., 508: 1, 509: 0 | 504–510: 6; 511: 5 | 510: original 0.035694, native 0.04000 |
+  | w42 Quantumtorpedo | 6, 5, 4, 3, 2, 1, 0 | 6, 5, 4, 3, 2, 1, 0 | 0.035556 / 0.035556 |
+  | w42 Missile | 6, 5, 4, 3, 2, 1, 0 | 6, 5, 4, 3, 2, 1, 0 | 0.034444 / 0.034444 |
+  | w43 Quantumtorpedo | 5, 4, 3, 2, 1, 0 (504–509) | 5, 4, 3, 2, 1, 0 (504–509) | Z at 510: 0.035694 / 0.035694 |
 
-  The w43 spawn value differs at tick 504 (original 5, native 6). The ground adjustment
-  stops once the original byte is 0, so the original pushes the shot down from 510 or 511
-  while the native, still at immunity above zero, holds it at 0.04. Earlier-session runs
-  under the fallback `OriginalVehicleParameters` circle reported Z matches on world 42
-  (Quantumtorpedo, Missile, Swarmer, Homing); those runs were not repeated in this session,
-  so the immunity bytes under the fallback were not recorded. The canonical ellipse, which
-  the viewer uses, is the replay used for every row above.
-  A fix is **not** implemented. The original predicate is anchor-based (1.3), and only
-  its call site and decrement branch were decoded. Next step: decode the planar test and
-  implement it as an owner-immunity predicate, with regression tests on the world-42 and
-  world-43 spawns (the table above).
-- **D5, float drift after reflection (open, small).** Quantumtorpedo on world 42: the
-  Y difference is 2.4e-7 at the tick-627 reflection, 2.0e-5 at tick 699 (original
-  6.553636, native 6.553656, the first sample over the 2e-5 tolerance), and reaches 3.1e-5
-  as the run maximum. Reflection ticks, lifetimes and ground heights are unchanged. Likely
-  float32 operation order in the reflection; not changed.
+  The earlier w43 "original 5, native 6" entry and the model-2 Z mismatches came from the
+  wrong ellipse. Regression: `tests/fun_projectile_original_trace_test.cpp` (immunity 6 at
+  504, 0 after 510, Z at 511) and `analysis/qa_harness/fun_proj_compare.py` (selects the
+  model from the snapshot).
+- **D5, float drift after reflection (resolved).** Quantumtorpedo on world 42 drifted to
+  2.0e-5 in Y at tick 699 (original 6.553636). The original computes the step (speed / 120),
+  the normal's y component, `f1`, `f2` and the advanced position in x87 extended precision,
+  rounding only on store (`FUN_00412ad0` 0x412cf7..0x412db7 for the reflection, and
+  `FUN_00411b40` 0x411d9a..0x411dc2 for the advance). The native now keeps those expressions
+  in `long double`, and stores the normal's x component, the reflected direction, the step
+  and the position as `float`, as the original does. Current Y at 699 is within 5e-9 of the
+  original on world 42 and 4.8e-7 max on X for world 43. Platform: `long double` is the
+  80-bit x87 format only on GCC and Clang for x86; on MSVC it is `double`, so the last ulp
+  can differ there. Reflection and advance were changed together; their separate
+  contributions were not ablated.
 
 Launch yaw (unchanged): the commanded yaw 0.4 rad becomes 0.3999855 rad in the original
 car before the fire. The native is fed the recorded car words, so this is a replay-input
@@ -263,9 +277,12 @@ fact, not a shot discrepancy.
 - Trigger priming: the replay runs ticks 0 to `pose_tick − 1` with no shot in flight.
   The MG trigger's cadence counter needed this: without it the native MG first fired at 522,
   the original at 504.
-- Owner contact: the canonical vehicle (model 2, variant 8) is loaded from the DAT, with
-  `apply_original_model_collision_ellipse` and `original_model_contact_anchors`, as in the
-  viewer. Earlier numbers used the fallback `OriginalVehicleParameters`.
+- Owner contact: the vehicle model is selected from the launch snapshot. The compare
+  script reads the car's `+0x7e0/+0x7e4/+0x7e8` words from `fun_launch_car.bin`, runs the
+  replay with `FUN_PROJ_PRINT_ELLIPSE=1` for models 0–7, and requires exactly one model whose
+  derived ellipse matches. It passes that index as `FUN_PROJ_VEHICLE_MODEL` and records
+  `vehicle_model` and `snapshot_ellipse` in `compare_summary.json`. Every stored run selects
+  model 0. The car is the recorded tick-503 pose (`native_car_source`).
 - Opt-in inputs: homing fixtures (`FUN_PROJ_HOMING_FIXTURES`, `FUN_PROJ_HOMING_XY`) and the
   clustermine spawn (`FUN_PROJ_CLUSTER_TICK`, `FUN_PROJ_CLUSTER_POS`).
 - The `immunity` column (native owner immunity) is printed for diagnosis.
@@ -277,21 +294,26 @@ fact, not a shot discrepancy.
 | mcr13-w42-mg | 42 | 0 | 80a97c81 | 0 | match; max XY 4.6e-9 |
 | mcr13-w42-laser | 42 | 4 | 80a97c81 | 0 | match; max XY 4.9e-9 |
 | mcr13-w42-disruptor | 42 | 8 | 80a97c81 | 0 | match; max XY 5.0e-9 |
-| mcr13-w42-swarmer | 42 | 5 | 80a97c81 | 0 | z 511 (D4); XY 4.8e-7 |
-| mcr13-w42-emp | 42 | 6 | 80a97c81 | 0 | z 511 (D4) |
-| mcr13-w42-missile | 42 | 3 | 80a97c81 | 0 | z 511 (D4) |
+| mcr13-w42-swarmer | 42 | 5 | 80a97c81 | 0 | match; max X 4.8e-7, Z 3.0e-7 |
+| mcr13-w42-emp | 42 | 6 | 80a97c81 | 0 | match; max Z 8.9e-8 |
+| mcr13-w42-missile | 42 | 3 | 80a97c81 | 0 | match; max Z 8.9e-8 |
 | mcr13-w42-plasma | 42 | 2 | 80a97c81 | 0 | match; max XY 4.9e-9 |
-| mcr13-w42-quantum | 42 | 7 | 80a97c81 | 0 | z 511 (D4); XY 3.1e-5 (D5) |
-| mcr13-w42-homing | 42 | 1 | 80a97c81 | 1 | **invalid run**: pose not applied, race not entered; replaced by `homing2` |
-| mcr13-w42-homing2 | 42 | 1 | 1cadb7a4 | 0 | z 511 (D4); XY 4.9e-9 |
-| mcr13-w42-homing-probe | 42 | 1 | 1cadb7a4 | 0 | trace identical to `homing2` (no steering with the default fixtures) |
-| mcr13-w42-homing-target | 42 | 1 | bf5d0a00 | 0 | steering 504–510 observed; native direction agrees to 5e-9; z 511 (D4) |
+| mcr13-w42-quantum | 42 | 7 | 80a97c81 | 0 | match; max XY 5.0e-9, Z 1.3e-7 |
+| mcr13-w42-homing | 42 | 1 | 80a97c81 | 1 | **invalid run**: pose not applied, race not entered; no state file; replaced by `homing2` |
+| mcr13-w42-homing2 | 42 | 1 | 1cadb7a4 | 0 | match; max Z 7.4e-8 |
+| mcr13-w42-homing-probe | 42 | 1 | 1cadb7a4 | 0 | match; trace identical to `homing2` (no steering with the default fixtures) |
+| mcr13-w42-homing-target | 42 | 1 | bf5d0a00 | 0 | match; steering 504–510 observed; max Z 6.7e-8 |
 | mcr13-w42-clustermine | 42 | ID 9 (rear 4) | 1cadb7a4 | 0 | match; 8 slots, expiry 612, max 5.0e-9 |
 | mcr13-w42-plasma-face | 42 | 2 | 1cadb7a4 | 0 | match; state trace byte-identical to `mcr13-w42-plasma` (hook inert) |
-| mcr13-w42-quantum-face | 42 | 7 | 1cadb7a4 | 0 | same as `mcr13-w42-quantum` |
-| mcr13-w42-swarmer-face | 42 | 5 | 1cadb7a4 | 0 | 331 face rows, ticks 504–568; index equals slot in all rows |
-| mcr13-w43-plasma | 43 | 2 | 1cadb7a4 | 0 | match; max XY 2.4e-7; removed at 537 (ground) |
-| mcr13-w43-quantum | 43 | 7 | 1cadb7a4 | 0 | z 510 (D4); XY 1.1e-5; reflects on the ramp wall at 569 |
+| mcr13-w42-plasma-try2 | 42 | 2 | 339c4649 | 0 | match; max XY 4.9e-9 |
+| mcr13-w42-quantum-face | 42 | 7 | 1cadb7a4 | 0 | match; same as `mcr13-w42-quantum` |
+| mcr13-w42-swarmer-face | 42 | 5 | 1cadb7a4 | 0 | match; 331 face rows, ticks 504–568; index equals slot in all rows |
+| mcr13-w43-plasma | 43 | 2 | 1cadb7a4 | 0 | match; max X 2.4e-7; removed at 537 (ground) |
+| mcr13-w43-quantum | 43 | 7 | 1cadb7a4 | 0 | match; max X 4.8e-7, Z 6.0e-8; reflects on the ramp wall at 569 |
+
+Each run was compared with `fun_proj_compare.py` (602 ticks from the first live tick 504,
+tolerance 2e-5, vehicle model 0). The `plasma-try2` and `homing-probe` rows were added to
+the table in this pass; the earlier model-2 numbers are superseded.
 
 Runs are in the ignored `analysis/raw/qa-harness/<name>/` directories (`manifest.json`,
 `qa-io/fun_proj_state.bin`, `fun_proj_ground_calls.bin`, `fun_proj_edge_calls.bin`,
@@ -325,9 +347,9 @@ path produces, and it is the result recorded above.
 - Every shot is prepared (pose and slot written by the shim). The car is held at its
   recorded state; hits on other participants are not modelled, except the fixture target,
   which is guidance-only.
-- Owner-immunity contact (D4) is the only confirmed runtime divergence for the
-  follow-ground shots; its predicate (1.3) is decoded only at the call site and the
-  decrement branch.
+- Owner-immunity contact was confirmed against the original immunity bytes and Z values on
+  the w42 Quantumtorpedo, w42 Missile and w43 Quantumtorpedo runs. The predicate's planar
+  test is verified for flat cars only.
 - The first session's Missile, Plasma and Quantumtorpedo numbers were recomputed under the
   canonical replay in this session (6.3).
 - One pose per world, one approach direction. Natural driving onto the ramp, other slopes
@@ -335,11 +357,17 @@ path produces, and it is the result recorded above.
 
 ## 7. Open items
 
-- D4: decode the planar test of `FUN_0040a680` (anchor points, aspect scale) and implement
-  it as the owner-immunity predicate in `fun_projectile.hpp`, with a regression test on the
-  world-42 and world-43 spawns (table in 5, D4).
-- D5: float drift after reflection (2.0e-5 at 699, 3.1e-5 maximum); check the reflection
-  arithmetic order.
+- Product finding (not changed here): `src/simulation/combat_scenario.cpp` (lines ~127–146,
+  `production_participant` and `CombatScenario::Participant`) builds vehicle parameters with
+  `from_model_index` and no collision ellipse, so its owner-contact predicate uses the
+  fallback circle (0.135 radius, 1.5 stretch). The viewer applies the ellipse
+  (`src/app/native_race_viewer.cpp`).
+- Tilted car: the native `up` vector comes from roll and pitch; the `FUN_0040c850` tilt
+  behaviour is not verified. Every prepared run is flat.
+- Contact point in `FUN_00412650`: how the contact anchors are used after the predicate is
+  not decoded.
+- D5: reflection and advance were changed together; a separate ablation is not done.
+  Platform behaviour of `long double` is documented in 5.
 - D1: probe the edge-gate table entry directly (not done).
 - Plasma's wall bounce on a slope is not exercised (removed one tick before the world-43
   wall, and before the world-42 wall). A pose that reaches the wall while the ground is

@@ -62,6 +62,9 @@ public:
             initial.vel_x = initial.vel_y = initial.vel_z = 0.0;
             initial.speed = initial.speed_2d = initial.signed_speed = 0.0;
             initial.current_health = initial.max_health;
+            initial.fun_self_index = static_cast<std::int32_t>(i + 1U);  // original +0xaa4
+            initial.fun_last_damage_source = -1;
+            initial.fun_recent_damage_ticks = 0;
             initial.car_active = true;
             initial.respawn_timer = 0;
             initial.fun_self_damage_penalty = false;

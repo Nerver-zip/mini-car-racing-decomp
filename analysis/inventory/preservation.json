@@ -998,6 +998,7 @@
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -1147,16 +1148,23 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000a680",
    "entry_va": "0x0040a680",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
+    "include/mcr/simulation/fun_front_projectile_world.hpp",
+    "include/mcr/simulation/fun_projectile.hpp",
+    "src/simulation/original_physics.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Owner-contact predicate called by `FUN_004117c0` (`0x4118f8`). True when the shot is in the vertical band `0 <= dot(shot - car, up) <= 0.05` and the previous-to-current segment comes within the car's ellipse in mapped planar coordinates (forward scaled by the aspect, lateral divided by 1.3). A true result leaves the owner immunity byte unchanged; a false result decrements it while it is above zero.",
    "id": "fn_0040a680",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040a680",
    "primary_category": "game_logic"
   },
@@ -1588,30 +1596,34 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000e550",
    "entry_va": "0x0040e550",
-   "evidence": [],
+   "evidence": [
+    "src/simulation/original_physics.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Type-2 hazard handler (object kind 12): if `+0x7a8 == 0`, applies `FUN_0040ef00(20, self)` (result ignored) and arms `+0x7a8 = 24`; returns `+0x7ac == 0` for the sound gate.",
    "id": "fn_0040e550",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040e550",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0000e5a0",
    "entry_va": "0x0040e5a0",
-   "evidence": [],
+   "evidence": [
+    "include/mcr/simulation/fun_emp_state.hpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "EMP effect: index `ftol(low16(ftol((+0x750 * 687 + +0x740) * 65536)) / 65536 * 3.9999)` in 0..3 (inputs `+0x750`, `+0x740`); protection check first (blocks and consumes `+0xb8c`, sound 416), otherwise assigns the 360-tick timer and sets the mask bit, returning whether the mask was previously empty.",
    "id": "fn_0040e5a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040e5a0",
    "primary_category": "game_logic"
   },
@@ -1758,7 +1770,6 @@
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-    "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
     "src/simulation/original_physics.cpp",
     "src/simulation/time_trial_session.cpp"
    ],
@@ -2050,6 +2061,7 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
     "include/mcr/simulation/fun_projectile.hpp"
    ],
@@ -2072,6 +2084,7 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
     "src/simulation/original_physics.cpp"
    ],
@@ -2093,6 +2106,7 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
     "include/mcr/simulation/fun_projectile.hpp"
    ],
@@ -2129,6 +2143,7 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -2208,6 +2223,7 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp"
    ],
    "fidelity": "verified_bounded",

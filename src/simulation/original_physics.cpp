@@ -1,4 +1,5 @@
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 
 #include <algorithm>
@@ -1158,10 +1159,13 @@ static void original_barrier_pass(
                 static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
             return;
         }
+        // Source per FUN_00409650 0x409cfb..0x409d05: the last hit source inside
+        // the 40-tick window, otherwise the car itself.
+        const std::int32_t source = fun_barrier_damage_source(state);
         state.current_health = std::bit_cast<std::int32_t>(
             std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
-        state.fun_self_source_this_tick = true;
-        state.fun_self_damage_penalty = state.current_health < 0;
+        record_fun_damage_penalty(state, source, state.fun_self_index);
+        if (source == state.fun_self_index) state.fun_self_source_this_tick = true;
     };
     // 4. FUN_00409650 Barrier / Road Edge Collision (neighbor < 0 on same layer).
     // Pinned AsphaltDuell.exe VA 0x409650..0x409ee0:
@@ -1393,9 +1397,13 @@ bool step_original_vehicle(
 
     state.fun_self_source_this_tick = false;
     state.fun_shield_block_position.reset();
+    // FUN_00408470 decrements the recent-hit window once per tick, before the
+    // physics step (0x408491..0x408497).
+    if (state.fun_recent_damage_ticks > 0) --state.fun_recent_damage_ticks;
 
     // FUN_0040ef00 consumes one protection charge for damage in (15, 1000).
-    // A blocked hit leaves health and the self-damage latch untouched.
+    // A blocked hit leaves health and the self-damage latch untouched. Callers
+    // here are self-sourced (lava, type-2 hazard, Time Trial hazards).
     const auto self_damage = [&](std::int32_t amount) {
         if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
             *fun_protection = 0U;
@@ -1405,8 +1413,8 @@ bool step_original_vehicle(
         }
         state.current_health = std::bit_cast<std::int32_t>(
             std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
+        record_fun_damage_penalty(state, state.fun_self_index, state.fun_self_index);
         state.fun_self_source_this_tick = true;
-        state.fun_self_damage_penalty = state.current_health < 0;
     };
 
     // 0. Control sampling (every 6 ticks in FUN_00447f50 -> FUN_0040d2b0).

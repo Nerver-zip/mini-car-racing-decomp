@@ -29,6 +29,7 @@ import csv
 import io
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -42,6 +43,10 @@ EDGE = struct.Struct("<8I")
 EXPECTED_DAT_SIZE = 475009693
 FIELDS = ("x", "y", "z", "dx", "dy", "dz", "speed", "ground")
 HALF_EXTENT_OFFSET = 0x80C - 0x560  # fun_launch_car.bin starts at car offset 0x560
+# Collision ellipse words of the original car (FUN_00408110): radius +0x7e0, stretch
+# +0x7e4, wheel radius +0x7e8. They identify the vehicle model of the run.
+ELLIPSE_OFFSET = 0x7E0 - 0x560
+ELLIPSE_LINE = re.compile(r"ELLIPSE model=(\d+) radius=(\S+) aspect=(\S+) wheel=(\S+)")
 
 
 def parse_proj_state(data: bytes) -> dict[int, dict]:
@@ -188,6 +193,37 @@ def face_expiry_check(face_rows: list[dict], ground_rows: list[dict]) -> dict:
             "missing_ground_row": missing, "samples": samples}
 
 
+def snapshot_ellipse(launch_car: bytes) -> tuple[float, float, float]:
+    """Radius, stretch and wheel radius of the original car at the launch tick."""
+    if len(launch_car) < ELLIPSE_OFFSET + 12:
+        raise ValueError("fun_launch_car.bin too short for the ellipse words")
+    return struct.unpack_from("<3f", launch_car, ELLIPSE_OFFSET)
+
+
+def select_vehicle_model(native_bin: Path, cmd: list[str], env: dict, snapshot: tuple) -> int:
+    """Return the one vehicle model whose model-derived ellipse equals the snapshot.
+
+    Runs the replay once per model with FUN_PROJ_PRINT_ELLIPSE=1 (it exits after the
+    ellipse line). The match is exact to float32 precision; zero or several matches
+    stop the comparison."""
+    matches = []
+    for model in range(8):
+        probe_env = dict(env, FUN_PROJ_VEHICLE_MODEL=str(model), FUN_PROJ_PRINT_ELLIPSE="1")
+        probe = subprocess.run([str(native_bin), *cmd[1:]], capture_output=True, text=True,
+                               check=False, env=probe_env)
+        if probe.returncode != 0:
+            raise SystemExit(f"ellipse probe failed for model {model}: {probe.stderr.strip()}")
+        found = ELLIPSE_LINE.search(probe.stdout)
+        if not found:
+            raise SystemExit(f"no ELLIPSE line for model {model}")
+        values = tuple(float(found.group(i)) for i in (2, 3, 4))
+        if all(abs(v - s) <= 2e-7 * max(1.0, abs(s)) for v, s in zip(values, snapshot)):
+            matches.append(model)
+    if len(matches) != 1:
+        raise SystemExit(f"snapshot ellipse {snapshot} matches models {matches}; expected one")
+    return matches[0]
+
+
 def half_extent_bits(launch_car: bytes) -> int:
     """Read the +0x80c float32 from the tick-504 launch-car snapshot (0x520 bytes)."""
     if len(launch_car) < HALF_EXTENT_OFFSET + 4:
@@ -302,6 +338,9 @@ def main() -> int:
            str(manifest["fire_hold_until"]),
            str(manifest["end_tick"]), str(half_bits), hexes[6]]
 
+    snapshot = snapshot_ellipse(launch.read_bytes())
+    vehicle_model = select_vehicle_model(args.native_bin, cmd, env, snapshot)
+    env["FUN_PROJ_VEHICLE_MODEL"] = str(vehicle_model)
     native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
     if native.returncode != 0:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")
@@ -328,6 +367,8 @@ def main() -> int:
         summary["face_expiry_check"] = face_expiry_check(parse_face_calls(face_path.read_bytes()),
                                                          ground_rows)
     summary["native_fire_tick"] = fire
+    summary["vehicle_model"] = vehicle_model
+    summary["snapshot_ellipse"] = list(snapshot)
     summary["half_extent_bits"] = half_bits
     (args.run_dir / "compare_summary.json").write_text(json.dumps(summary, indent=2) + "\n",
                                                        encoding="utf-8")

@@ -217,25 +217,39 @@ public:
                         const auto& b = course_.vertices()[static_cast<std::size_t>(second)];
                         const float edge_x = b.x - a.x;
                         const float edge_y = b.y - a.y;
-                        const float edge_length = std::sqrt(edge_x * edge_x + edge_y * edge_y);
-                        if (edge_length > 0.0F) {
-                            const float normal_x = -edge_y / edge_length;
-                            const float normal_y = edge_x / edge_length;
-                            const float f1 = normal_x * shot.motion.direction.y -
-                                             normal_y * shot.motion.direction.x;
-                            const float f2 = -(normal_x * shot.motion.direction.x +
-                                               normal_y * shot.motion.direction.y);
-                            const float reflected_x = f2 * normal_x - f1 * normal_y;
-                            const float reflected_y = f1 * normal_x + f2 * normal_y;
-                            const float step = shot.motion.speed / 120.0F;
-                            // The original returns to the pre-step XY, reflects, then
-                            // advances one complete step in the reflected direction.
+                        // FUN_00412ad0 0x412cf7..0x412db7 (x87). The normal's x
+                        // component, the reflected direction and the position are
+                        // stored as float; the normal's y component, f1 and f2 are
+                        // extended-precision intermediates in the original.
+                        const long double ex = edge_x, ey = edge_y;
+                        const long double edge_length = std::sqrt(ex * ex + ey * ey);
+                        if (edge_length > 0.0L) {
+                            const float normal_x_stored = static_cast<float>(-ey / edge_length);
+                            const long double normal_x = normal_x_stored;
+                            const long double normal_y = ex / edge_length;
+                            const long double dir_x = shot.motion.direction.x;
+                            const long double dir_y = shot.motion.direction.y;
+                            const long double f1 = normal_x * dir_y - normal_y * dir_x;
+                            const long double f2 = -(normal_x * dir_x + normal_y * dir_y);
+                            const float reflected_x = static_cast<float>(f2 * normal_x - f1 * normal_y);
+                            const float reflected_y = static_cast<float>(f1 * normal_x + f2 * normal_y);
+                            // The step is the stored float speed / rate (FUN_00412ad0
+                            // 0x412aea..0x412b17). The original returns to the pre-step
+                            // XY, reflects, then advances one complete step in the
+                            // reflected direction (its final sum stays extended).
+                            const float step = static_cast<float>(
+                                static_cast<long double>(shot.motion.speed) /
+                                static_cast<long double>(fun_projectile_manager_rate));
                             shot.motion.position.x -= step * shot.motion.direction.x;
                             shot.motion.position.y -= step * shot.motion.direction.y;
                             shot.motion.direction.x = reflected_x;
                             shot.motion.direction.y = reflected_y;
-                            shot.motion.position.x += step * shot.motion.direction.x;
-                            shot.motion.position.y += step * shot.motion.direction.y;
+                            shot.motion.position.x = static_cast<float>(
+                                static_cast<long double>(step) * shot.motion.direction.x +
+                                shot.motion.position.x);
+                            shot.motion.position.y = static_cast<float>(
+                                static_cast<long double>(step) * shot.motion.direction.y +
+                                shot.motion.position.y);
                             reflected = true;
                         }
                     }

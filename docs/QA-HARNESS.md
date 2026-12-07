@@ -467,6 +467,14 @@ input-poll alignment: a key at tick F first acts at the next multiple of 6. The
 commanded pose is not the car state the original holds, because its yaw is
 quantised right after the pose write (for example 0.4 rad became 0.3999855 rad).
 
+The owner-contact ellipse comes from the vehicle model, and the model is selected,
+not assumed. `fun_proj_compare.py` reads the car's collision-ellipse words
+(`+0x7e0/+0x7e4/+0x7e8`) from `fun_launch_car.bin`, probes models 0–7 with the replay
+(`FUN_PROJ_PRINT_ELLIPSE=1`) and requires exactly one match. It passes that index as
+`FUN_PROJ_VEHICLE_MODEL`, and `compare_summary.json` records `vehicle_model` and
+`snapshot_ellipse`. The prepared runs select model 0; a model-2 ellipse breaks the owner
+immunity sequence (MCR-13 D4).
+
 `FUN_PREPARE_HOMING=1` prepares the same fields for ID 1. A one-player run
 can capture its no-target trajectory; it cannot verify acquisition or pursuit.
 

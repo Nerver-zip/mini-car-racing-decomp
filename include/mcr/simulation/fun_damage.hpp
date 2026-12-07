@@ -9,9 +9,33 @@
 
 namespace mcr::simulation {
 
+// FUN_0040ef00 on every accepted (non-shield) hit: `+0xa0c = source` and
+// `+0xb0c = (+0x8b8 + sign) / 3 = 120 / 3 = 40`. FUN_00408470 decrements
+// `+0xb0c` once per tick (0x408491..0x408497), so the window is 40 ticks.
+inline constexpr std::int32_t kFunRecentDamageTicks = 40;
+
+inline void record_fun_damage_source(OriginalVehicleState& car,
+                                     std::int32_t source) noexcept {
+    car.fun_last_damage_source = source;
+    car.fun_recent_damage_ticks = kFunRecentDamageTicks;
+}
+
+// Source attributed to a barrier impact (FUN_00409650, 0x409cfb..0x409d05):
+// the last hit source while the window is open, otherwise the car itself
+// (`+0xaa4`, loaded at 0x4099de).
+[[nodiscard]] inline std::int32_t fun_barrier_damage_source(
+    const OriginalVehicleState& car) noexcept {
+    return car.fun_recent_damage_ticks > 0 ? car.fun_last_damage_source
+                                           : car.fun_self_index;
+}
+
+// FUN_0040ef00 tail (0x40efa2..0x40efb8): the latch is set only when the
+// damage destroys the car and the source is the car itself. Callers invoke
+// this only for accepted hits (shield-blocked hits leave it untouched).
 inline void record_fun_damage_penalty(OriginalVehicleState& car,
-                                      std::uint8_t source,
-                                      std::uint8_t victim) noexcept {
+                                      std::int32_t source,
+                                      std::int32_t victim) noexcept {
+    record_fun_damage_source(car, source);
     car.fun_self_damage_penalty = car.current_health < 0 && source == victim;
 }
 

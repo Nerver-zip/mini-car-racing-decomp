@@ -23,6 +23,12 @@
 //       fragments at the clustermine position after the update of tick T (owner 0).
 //       Use WEAPON -1 for such a run (no front trigger).
 //
+//   FUN_PROJ_VEHICLE_MODEL=m  vehicle model of the original car (default 0). The owner
+//       contact ellipse (+0x7e0 radius, +0x7e4 stretch) comes from this model payload.
+//       The compare script selects m from fun_launch_car.bin; model 2 is NOT the car of
+//       the MCR-13 prepared runs (see analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md, D4).
+//   FUN_PROJ_PRINT_ELLIPSE=1  print the model's ELLIPSE line and exit (ellipse probe).
+
 // Limits: the car is held at its prepared state (no car physics). Only the
 // shooter muzzle and the owner-immunity path read the car, so a stationary car
 // is exact for the projectile-only comparison; hits on other participants are
@@ -136,10 +142,14 @@ int main(int argc, char** argv) {
     car.vel_x = 0.0;
     car.vel_y = 0.0;
     car.ground_z = ground_z;
-    // Canonical vehicle model 2, variant 8 (shim canonical_vehicle_model / native
-    // canonical_vehicle_variant), loaded as the native viewer does: collision ellipse
-    // and original contact anchors from the model payload.
-    const auto vehicle_resource = mcr::formats::asphalt_duell_vehicle_model_resource_id(2U, 8);
+    // Vehicle model of the original car in the prepared run. FUN_PROJ_VEHICLE_MODEL
+    // (set by fun_proj_compare.py from the car snapshot) selects it; the default is
+    // model 0, the model whose collision ellipse matches fun_launch_car.bin +0x7e0.
+    // Variant 8 is loaded only for its payload; the ellipse does not depend on it.
+    const std::size_t vehicle_model = std::getenv("FUN_PROJ_VEHICLE_MODEL")
+        ? static_cast<std::size_t>(std::strtoul(std::getenv("FUN_PROJ_VEHICLE_MODEL"), nullptr, 10))
+        : 0U;
+    const auto vehicle_resource = mcr::formats::asphalt_duell_vehicle_model_resource_id(vehicle_model, 8);
     if (!vehicle_resource) {
         std::cerr << "FAIL: vehicle resource\n";
         return 1;
@@ -162,7 +172,7 @@ int main(int argc, char** argv) {
         std::cerr << "FAIL: vehicle decode\n";
         return 1;
     }
-    OriginalVehicleParameters params = OriginalVehicleParameters::from_model_index(2U);
+    OriginalVehicleParameters params = OriginalVehicleParameters::from_model_index(vehicle_model);
     if (!apply_original_model_collision_ellipse(params, *vehicle_payload)) {
         std::cerr << "FAIL: collision ellipse\n";
         return 1;
@@ -171,6 +181,14 @@ int main(int argc, char** argv) {
     if (!params.model_contact_anchors) {
         std::cerr << "FAIL: contact anchors\n";
         return 1;
+    }
+    if (std::getenv("FUN_PROJ_PRINT_ELLIPSE")) {
+        // Ellipse probe for fun_proj_compare.py: the model-derived +0x7e0/+0x7e4/+0x7e8.
+        std::printf("ELLIPSE model=%zu radius=%.9g aspect=%.9g wheel=%.9g\n", vehicle_model,
+                    static_cast<double>(params.bounding_radius),
+                    static_cast<double>(params.aspect_scale),
+                    static_cast<double>(params.wheel_radius));
+        return 0;
     }
     FunRefillState equipment{};
     equipment.front[0] = {1U, 1U, 1U};

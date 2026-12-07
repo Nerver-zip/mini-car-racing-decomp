@@ -20,11 +20,17 @@ struct FunProjectileMotion {
     float speed{};
 };
 
+// FUN_00411b40 0x411d9a..0x411dc2 (x87): step = speed / rate, then
+// pos += dir * step, with the step, product and sum in extended precision and
+// one rounding to float on store. `long double` is the 80-bit x87 format on
+// GCC/Clang x86 targets; where it is wider than float only in value, not in
+// format (MSVC long double == double), the rounding may differ by an ulp.
 inline void advance_fun_projectile(FunProjectileMotion& shot) noexcept {
-    constexpr float tick = 1.0F / fun_projectile_manager_rate;
-    shot.position.x += shot.direction.x * shot.speed * tick;
-    shot.position.y += shot.direction.y * shot.speed * tick;
-    shot.position.z += shot.direction.z * shot.speed * tick;
+    const long double step = static_cast<long double>(shot.speed) /
+                             static_cast<long double>(fun_projectile_manager_rate);
+    shot.position.x = static_cast<float>(step * shot.direction.x + shot.position.x);
+    shot.position.y = static_cast<float>(step * shot.direction.y + shot.position.y);
+    shot.position.z = static_cast<float>(step * shot.direction.z + shot.position.z);
 }
 
 // FUN_00411b40 turns toward a selected forward target before acceleration.

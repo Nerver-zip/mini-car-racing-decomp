@@ -132,6 +132,7 @@ CombatParticipantSpec production_participant(std::uint8_t id, std::size_t model_
         model_index, spec.engine_upgrade_level, spec.tire_upgrade_level, spec.armor_upgrade_level);
     spec.initial.max_health = params.max_health;
     spec.initial.current_health = params.max_health;
+    spec.initial.fun_self_index = static_cast<std::int32_t>(id);  // original +0xaa4
     return spec;
 }
 

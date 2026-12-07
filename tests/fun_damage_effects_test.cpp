@@ -1,0 +1,153 @@
+// Deterministic checks for the damage, Active-armor, EMP and recent-hit
+// attribution rules. Expected values come from the x86 decode recorded in
+// analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md (FUN_0040ef00,
+// FUN_0040e5a0, FUN_00409650 source selection, FUN_00408470 window decrement),
+// not from the implementation output.
+
+#include "mcr/simulation/fun_damage.hpp"
+#include "mcr/simulation/fun_emp_state.hpp"
+
+#include <cstdlib>
+#include <iostream>
+
+using namespace mcr::simulation;
+
+namespace {
+
+int failures = 0;
+
+void check(bool ok, const char* label) {
+    if (!ok) {
+        std::cerr << "FAIL: " << label << "\n";
+        ++failures;
+    }
+}
+
+// FUN_0040ef00: the armor window is strictly 15 < amount < 1000.
+void test_armor_window_boundaries() {
+    const std::int32_t cases[] = {15, 16, 999, 1000};
+    const bool blocked_expected[] = {false, true, true, false};
+    for (std::size_t i = 0; i < 4; ++i) {
+        OriginalVehicleState car{};
+        car.current_health = 500;
+        FunRefillState armor{};
+        armor.special_remaining = 1U;
+        const bool applied = apply_fun_projectile_damage(car, armor, cases[i]);
+        const bool blocked = !applied;
+        check(blocked == blocked_expected[i], "armor window boundary decision");
+        if (blocked) {
+            check(car.current_health == 500, "blocked hit leaves health unchanged");
+            check(armor.special_remaining == 0U, "blocked hit consumes the one charge");
+            check(car.fun_shield_block_position.has_value(),
+                  "blocked hit records the shield position");
+        } else {
+            check(car.current_health == 500 - cases[i], "accepted hit subtracts the amount");
+            check(armor.special_remaining == 1U, "accepted hit keeps the charge");
+            check(!car.fun_shield_block_position.has_value(),
+                  "accepted hit has no shield position");
+        }
+    }
+}
+
+// FUN_0040ef00 writes +0xa0c and +0xb0c on accepted hits only; a shield block
+// writes neither, so the recent-hit window stays closed.
+void test_window_written_only_on_accepted_hits() {
+    OriginalVehicleState car{};
+    car.current_health = 500;
+    FunRefillState armor{};
+    armor.special_remaining = 1U;
+    check(!apply_fun_projectile_damage(car, armor, 20), "setup: 20 is blocked");
+    check(car.fun_recent_damage_ticks == 0 && car.fun_last_damage_source == -1,
+          "shield-blocked hit does not open the recent-hit window");
+
+    record_fun_damage_penalty(car, 2, 0);
+    check(car.fun_last_damage_source == 2 && car.fun_recent_damage_ticks == 40,
+          "accepted hit records source 2 and a 40-tick window");
+}
+
+// Latch: `health < 0 && source == victim`, evaluated on the post-damage health.
+void test_self_damage_latch() {
+    OriginalVehicleState car{};
+    car.fun_self_index = 0;
+    car.current_health = -5;
+    record_fun_damage_penalty(car, 2, 0);
+    check(!car.fun_self_damage_penalty, "other-source lethal hit clears the latch");
+    record_fun_damage_penalty(car, 0, 0);
+    check(car.fun_self_damage_penalty, "self-source lethal hit sets the latch");
+    car.current_health = 10;
+    record_fun_damage_penalty(car, 0, 0);
+    check(!car.fun_self_damage_penalty, "self hit that leaves health positive clears the latch");
+}
+
+// FUN_00409650 0x409cfb..0x409d05: the last hit source while the window is
+// open, otherwise the car's own index. The window is 40 ticks (+0xb0c).
+void test_barrier_source_window() {
+    OriginalVehicleState car{};
+    car.fun_self_index = 0;
+    check(fun_barrier_damage_source(car) == 0, "no hit: barrier impact is self");
+
+    record_fun_damage_source(car, 3);
+    check(fun_barrier_damage_source(car) == 3, "recent hit: barrier impact uses the hit source");
+    check(kFunRecentDamageTicks == 40, "recent-hit window is 40 ticks");
+
+    // The physics step decrements the window once per tick before the barrier pass.
+    for (int tick = 0; tick < 39; ++tick) {
+        if (car.fun_recent_damage_ticks > 0) --car.fun_recent_damage_ticks;
+    }
+    check(fun_barrier_damage_source(car) == 3, "window still open after 39 decrements");
+    if (car.fun_recent_damage_ticks > 0) --car.fun_recent_damage_ticks;
+    check(fun_barrier_damage_source(car) == 0, "window closed after 40 decrements");
+}
+
+// Barrier damage from another source sets no latch even when lethal.
+void test_barrier_other_source_no_latch() {
+    OriginalVehicleState car{};
+    car.fun_self_index = 0;
+    car.current_health = 4;
+    record_fun_damage_source(car, 2);
+    const auto source = fun_barrier_damage_source(car);
+    car.current_health -= 10;
+    record_fun_damage_penalty(car, source, car.fun_self_index);
+    check(!car.fun_self_damage_penalty, "lethal barrier hit from another source: no latch");
+}
+
+// FUN_0040e5a0 (0x40e664..0x40e68e): the timer is assigned 360 on every
+// activation (renewal) and the return value means "the mask was previously
+// zero". FUN_00408590 0x409600..0x40963f: a live slot decrements while greater
+// than 0 and clears on the first tick it is already 0.
+void test_emp_renewal_and_expiry() {
+    FunEmpState emp{};
+    check(emp.activate(2U, 360), "first activation reports an empty mask");
+    check(emp.mask == 4U && emp.remaining[2] == 360, "activation sets bit 2 and 360 ticks");
+
+    for (int tick = 1; tick <= 360; ++tick) emp.tick();
+    check(emp.mask == 4U && emp.remaining[2] == 0,
+          "bit stays set for 360 decrements, timer reaches 0");
+    emp.tick();
+    check(emp.mask == 0U, "bit clears on the 361st tick");
+
+    FunEmpState renewed{};
+    (void)renewed.activate(1U, 360);
+    for (int tick = 0; tick < 100; ++tick) renewed.tick();
+    check(!renewed.activate(1U, 360), "re-activation while active reports a non-empty mask");
+    check(renewed.remaining[1] == 360, "re-activation renews to 360, not additive");
+    for (int tick = 0; tick < 360; ++tick) renewed.tick();
+    check(renewed.mask == 2U, "renewed bit stays set for a full 360 decrements");
+}
+
+}  // namespace
+
+int main() {
+    test_armor_window_boundaries();
+    test_window_written_only_on_accepted_hits();
+    test_self_damage_latch();
+    test_barrier_source_window();
+    test_barrier_other_source_no_latch();
+    test_emp_renewal_and_expiry();
+    if (failures != 0) {
+        std::cerr << failures << " damage effect check(s) failed\n";
+        return EXIT_FAILURE;
+    }
+    std::cout << "fun damage effects tests passed\n";
+    return EXIT_SUCCESS;
+}

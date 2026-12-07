@@ -419,6 +419,12 @@ struct OriginalVehicleState {
     bool fun_self_damage_penalty{};
     // Transient notification: physics wrote this participant as damage source.
     bool fun_self_source_this_tick{};
+    // Original `+0xaa4` (participant index) and the last accepted hit cause
+    // `+0xa0c` with its 40-tick window `+0xb0c` (see fun_damage.hpp). The
+    // window is decremented once per tick at the start of the physics step.
+    std::int32_t fun_self_index{};
+    std::int32_t fun_last_damage_source{-1};
+    std::int32_t fun_recent_damage_ticks{};
     // Position of a blocked Fun damage request during this update.
     std::optional<std::array<float, 2U>> fun_shield_block_position;
     // Garage Ram-Booster as the collision source flag (+0xb08), set from the
