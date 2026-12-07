@@ -119,6 +119,26 @@ require Ghidra, Wine or differential gameplay runs. Detailed procedure:
   bounded execution, and per-run cleanup. Keep screenshots and traces under
   ignored local paths; do not commit them.
 
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) for every
+commit and every PR title:
+
+- Format: `type(scope): imperative summary` (summary at most 72 characters, no
+  trailing period). The scope is optional but preferred, for example
+  `feat(fun-modes): ...`, `fix(sim): ...`, `docs(agents): ...`.
+- Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`,
+  `chore`, `revert`. Reverse-engineering evidence-only changes use `docs`
+  (notes, specs) or `test` (regression fixtures).
+- Mark breaking changes with `!` after the type/scope or a `BREAKING CHANGE:`
+  footer.
+- Use the body to state what was observed versus inferred and to cite
+  milestone, evidence note, or function RVA references; keep milestone labels
+  (for example `MCR-12`) in the body or scope, not as the type.
+- Keep any required attribution trailers at the end of the message.
+- Do not rewrite already-merged history to apply this rule; it governs new
+  commits and unmerged feature branches.
+
 ## Local test execution and validation policy
 
 - Run local builds and tests before committing, pushing, or opening pull requests:
