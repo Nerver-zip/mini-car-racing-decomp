@@ -3,12 +3,14 @@
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -65,6 +67,8 @@ public:
             initial.fun_self_damage_penalty = false;
             initial.finish_lock = false;
             initial.emp = {};
+            // The garage Ram-Booster belongs to the local owner's loadout only.
+            initial.fun_ram_booster_source = false;
             entries_.push_back(Entry{
                 static_cast<std::uint8_t>(i + 1U), initial, initial, params, {},
                 FunVehicleLifecycle(initial, world)});
@@ -89,6 +93,12 @@ public:
     // inactive cars. Spans are valid until the next pre_step/post_step/reset.
     [[nodiscard]] std::span<const FunFrontProjectileWorld::Target> targets() const noexcept {
         return targets_;
+    }
+    // Appends one rear-contact target per fixture participant (ascending ids),
+    // for the same shared object pass the local owner uses. Fixtures never deploy.
+    void append_rear_targets(std::vector<RearContactTarget>& out) {
+        for (auto& entry : entries_)
+            out.push_back({entry.id, entry.car, entry.params, entry.equipment});
     }
 
     // Restores the fixture poses, equipment and lifecycle. The caller resets
@@ -150,5 +160,32 @@ private:
     std::vector<Entry> entries_;
     std::vector<FunFrontProjectileWorld::Target> targets_;
 };
+
+// QA/TEST-ONLY env parsing. An unset or empty value means no fixture. These
+// are pure functions so that the production default (no fixture) is testable.
+// MCR_QA_FUN_CONTROLLED_PARTICIPANT=<0..7>: stationary participants to add.
+[[nodiscard]] inline std::size_t parse_qa_stationary_count(const char* text) {
+    if (text == nullptr || *text == '\0') return 0U;
+    char* end = nullptr;
+    const auto value = std::strtoul(text, &end, 10);
+    if (end == text || *end != '\0' ||
+        value > FunQaStationaryParticipants::maximum_count) {
+        throw std::invalid_argument("MCR_QA_FUN_CONTROLLED_PARTICIPANT must be 0..7");
+    }
+    return static_cast<std::size_t>(value);
+}
+
+// MCR_QA_FUN_CONTROLLED_ROUNDS=<0..99>: rounds for the owner's first slot, used
+// only when `qa_stationary_count` is nonzero.
+[[nodiscard]] inline std::uint32_t parse_qa_controlled_rounds(const char* text,
+                                                              std::size_t qa_stationary_count) {
+    if (qa_stationary_count == 0U || text == nullptr || *text == '\0') return 0U;
+    char* end = nullptr;
+    const auto value = std::strtoul(text, &end, 10);
+    if (end == text || *end != '\0' || value > 99U) {
+        throw std::invalid_argument("MCR_QA_FUN_CONTROLLED_ROUNDS must be 0..99");
+    }
+    return static_cast<std::uint32_t>(value);
+}
 
 } // namespace mcr::simulation

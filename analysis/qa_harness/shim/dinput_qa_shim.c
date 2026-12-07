@@ -463,6 +463,21 @@ static uint32_t g_fun_prepare_disruptor = 0U;
 static uint32_t g_fun_prepare_missile = 0U;
 static uint32_t g_fun_prepare_quantum = 0U;
 static uint32_t g_fun_prepare_homing = 0U;
+/* MCR-13 prepared-pose hook (research only). FUN_PREPARE_POSE_TICK names the
+ * coordinator tick before whose original update the car is placed at the
+ * FUN_PREPARE_POSE micro-unit tuple, and FUN_PREPARE_POSE_WEAPON prepares front
+ * slot 1 with that ID. The original trigger and FUN_00411390 still fire it. */
+static uint32_t g_fun_pose_tick = 0U;
+static uint32_t g_fun_pose_applied = 0U;
+static uint32_t g_fun_pose_valid = 0U;
+static int64_t  g_fun_pose_um[6] = {0, 0, 0, 0, 0, 0};
+static uint32_t g_fun_pose_weapon = 0xFFFFFFFFU;
+/* Per-tick projectile/car state window (FUN_PROJ_STATE_TRACE=end tick). */
+static uint32_t g_fun_proj_state_end = 0U;
+static uint32_t g_fun_proj_state_from = 0U;
+static uint32_t g_fun_proj_state_rows = 0U;
+static uint32_t g_fun_proj_edge_rows = 0U;
+static uint32_t g_fun_proj_ground_rows = 0U;
 static uint32_t g_fun_homing_target_probe = 0U;
 static uint32_t g_fun_prepare_limit_pickup = 0U;
 static uint32_t g_fun_prepare_time_expiry = 0U;
@@ -732,6 +747,23 @@ static int should_capture_sim_tick(uint32_t sim_tick) {
     return 0;
 }
 
+/* FUN_PREPARE_POSE=x,y,z,yaw,fx,fy as signed decimal micro-units (yaw in
+ * micro-radians). Each value is converted as (double)v / 1000000.0, so the
+ * Python side can reproduce the exact doubles. Exactly six values are required. */
+static void parse_pose_list(const char* s) {
+    uint32_t n = 0U;
+    while (n < 6U && *s) {
+        int neg = 0;
+        int64_t v = 0;
+        if (*s == '-') { neg = 1; ++s; }
+        while (*s >= '0' && *s <= '9') { v = v * 10 + (int64_t)(*s - '0'); ++s; }
+        g_fun_pose_um[n++] = neg ? -v : v;
+        if (*s == ',') ++s;
+        else break;
+    }
+    g_fun_pose_valid = (n == 6U && *s == '\0') ? 1U : 0U;
+}
+
 static void parse_config_line(const char* key, const char* val) {
     if (c_streq(key, "MODE")) {
         if (c_streq(val, "interactive")) g_mode = QA_MODE_INTERACTIVE;
@@ -800,6 +832,16 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_missile = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_QUANTUM")) {
         g_fun_prepare_quantum = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_POSE_TICK")) {
+        g_fun_pose_tick = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_POSE")) {
+        parse_pose_list(val);
+    } else if (c_streq(key, "FUN_PREPARE_POSE_WEAPON")) {
+        g_fun_pose_weapon = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PROJ_STATE_TRACE")) {
+        g_fun_proj_state_end = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PROJ_STATE_FROM")) {
+        g_fun_proj_state_from = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_HOMING")) {
         g_fun_prepare_homing = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_HOMING_TARGET_PROBE")) {
@@ -1478,9 +1520,11 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
     uint32_t tick = g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0U;
     uint32_t before = 0U, after = 0U;
     uint32_t pre_motion[6] = {0U, 0U, 0U, 0U, 0U, 0U};
+    int32_t life_before = 0;
     if (index >= 0 && index < 500) {
         const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
         before = rd_u32(rec, 44U);
+        life_before = (int16_t)(uint16_t)(rec[46] | (rec[47] << 8));
         if (g_fun_trace && ((tick >= 559U && tick <= 561U) ||
             (g_fun_cluster_edge_trace && tick >= 612U && tick <= 720U))) {
             for (uint32_t i = 0; i < 6U; ++i) pre_motion[i] = rd_u32(rec, i * 4U);
@@ -1510,6 +1554,28 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
         }
     }
     ((fn_projectile_edges_t)(uintptr_t)0x00412ad0U)(manager, faces, count, vertices, index);
+    /* MCR-13 edge-call rows inside the FUN_PROJ_STATE_TRACE window: tick,
+     * slot, candidate count, lifetime before and after the original call,
+     * then the post-call XYZ. The routine itself is not altered. */
+    if (g_fun_proj_state_end && g_fun_trace && index >= 0 && index < 500 &&
+        tick >= (g_fun_proj_state_from ? g_fun_proj_state_from
+                                       : (g_fun_pose_tick ? g_fun_pose_tick : 499U)) &&
+        tick <= g_fun_proj_state_end && g_fun_proj_edge_rows < 8000U) {
+        const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
+        const int32_t life_after = (int16_t)(uint16_t)(rec[46] | (rec[47] << 8));
+        const uint32_t row[8] = {tick, (uint32_t)index, (uint32_t)count,
+                                 (uint32_t)life_before, (uint32_t)life_after,
+                                 rd_u32(rec, 0U), rd_u32(rec, 4U), rd_u32(rec, 8U)};
+        static HANDLE edge_file = INVALID_HANDLE_VALUE;
+        if (edge_file == INVALID_HANDLE_VALUE)
+            edge_file = CreateFileA(QA_IO_DIR "\\fun_proj_edge_calls.bin", GENERIC_WRITE,
+                                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (edge_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(edge_file, row, sizeof(row), &written, 0);
+            ++g_fun_proj_edge_rows;
+        }
+    }
     if (g_fun_cluster_edge_trace && g_fun_trace && tick >= 612U && tick <= 720U &&
         index >= 0 && index < 500) {
         const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)index * 48U;
@@ -1558,6 +1624,43 @@ static void __fastcall hook_projectile_edges(void* manager, uint32_t unused,
     }
 }
 
+/* MCR-13 ground-routine call-through at 0x4118c5 (FUN_00412190, ret 0x10). It
+ * logs the slot's lifetime and stored ground height before and after the
+ * original call, so a removal can be attributed to the ground or edge routine.
+ * Rows: tick, slot, count, lifetime before, lifetime after, stored ground before
+ * (float bits), stored ground after (float bits), slot Z after (float bits). */
+typedef void (__thiscall *fn_projectile_ground_t)(void*, void*, int32_t, void*, int32_t);
+
+static void __fastcall hook_projectile_ground(void* manager, uint32_t unused,
+                                               void* faces, int32_t count,
+                                               void* vertices, int32_t index) {
+    (void)unused;
+    uint32_t tick = g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0U;
+    const int in_window = g_fun_proj_state_end && g_fun_trace && index >= 0 && index < 500 &&
+        tick >= (g_fun_proj_state_from ? g_fun_proj_state_from
+                                       : (g_fun_pose_tick ? g_fun_pose_tick : 499U)) &&
+        tick <= g_fun_proj_state_end && g_fun_proj_ground_rows < 8000U;
+    const uint8_t* rec = (const uint8_t*)manager + 0x2f8U + (uint32_t)(index >= 0 && index < 500 ? index : 0) * 48U;
+    const int32_t life_before = (int16_t)(uint16_t)(rec[46] | (rec[47] << 8));
+    const uint32_t ground_before = in_window ? rd_u32(rec, 0x1cU) : 0U;
+    ((fn_projectile_ground_t)(uintptr_t)0x00412190U)(manager, faces, count, vertices, index);
+    if (in_window) {
+        const int32_t life_after = (int16_t)(uint16_t)(rec[46] | (rec[47] << 8));
+        const uint32_t row[8] = {tick, (uint32_t)index, (uint32_t)count,
+                                 (uint32_t)life_before, (uint32_t)life_after,
+                                 ground_before, rd_u32(rec, 0x1cU), rd_u32(rec, 8U)};
+        static HANDLE ground_file = INVALID_HANDLE_VALUE;
+        if (ground_file == INVALID_HANDLE_VALUE)
+            ground_file = CreateFileA(QA_IO_DIR "\\fun_proj_ground_calls.bin", GENERIC_WRITE,
+                                      FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (ground_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(ground_file, row, sizeof(row), &written, 0);
+            ++g_fun_proj_ground_rows;
+        }
+    }
+}
+
 typedef struct HookSite {
     const char* name;
     uint32_t    call_va;
@@ -1578,6 +1681,7 @@ static const HookSite g_hook_sites[] = {
     { "fun_rng_item2", 0x00422E94U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_rng_item3", 0x00422EB1U, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_edges", 0x004118A2U, 0x00412AD0U, (void*)hook_projectile_edges },
+    { "fun_ground", 0x004118C5U, 0x00412190U, (void*)hook_projectile_ground },
     { "fun_homing", 0x004117FFU, 0x00411B40U, (void*)hook_homing_probe },
     { "audio_409da7", 0x00409DA7U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_40b12e", 0x0040B12EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
@@ -1658,6 +1762,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
+        if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
@@ -1694,6 +1799,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
+        if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
@@ -2256,6 +2362,37 @@ static char __fastcall hook_loop_step(void* coord) {
         write_log_line("INFO FUN_PREPARE_HOMING prepared front-1 id=1 count=1 interval=-1");
     }
 
+    /* MCR-13 prepared pose: place the car (position, yaw, forward XY, zero
+     * planar velocity) and prepare front slot 1 before the original update.
+     * The original trigger, FUN_00411390 and the projectile manager run
+     * unchanged; a scripted front-1 press fires the prepared slot. */
+    if (g_fun_pose_tick && g_fun_pose_valid && !g_fun_pose_applied && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == g_fun_pose_tick) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(double*)(car + OFF_CAR_POS_X) = (double)g_fun_pose_um[0] / 1000000.0;
+        *(double*)(car + OFF_CAR_POS_Y) = (double)g_fun_pose_um[1] / 1000000.0;
+        *(double*)(car + OFF_CAR_POS_Z) = (double)g_fun_pose_um[2] / 1000000.0;
+        *(double*)(car + OFF_CAR_YAW)   = (double)g_fun_pose_um[3] / 1000000.0;
+        *(double*)(car + OFF_CAR_FWD_X) = (double)g_fun_pose_um[4] / 1000000.0;
+        *(double*)(car + OFF_CAR_FWD_Y) = (double)g_fun_pose_um[5] / 1000000.0;
+        *(double*)(car + OFF_CAR_FWD_Z) = 0.0;
+        *(double*)(car + OFF_CAR_PLANAR_VX) = 0.0;
+        *(double*)(car + OFF_CAR_PLANAR_VY) = 0.0;
+        if (g_fun_pose_weapon <= 8U) {
+            *(int32_t*)(car + 0x910U) = (int32_t)g_fun_pose_weapon;
+            *(int32_t*)(car + 0x91cU) = 1;
+            *(int32_t*)(car + 0x920U) = -1;
+        }
+        g_fun_pose_applied = 1U;
+        char msg[96];
+        char* p = append_str(msg, "INFO FUN_PREPARE_POSE applied tick=");
+        p = append_u32(p, g_fun_pose_tick);
+        p = append_str(p, " weapon=");
+        p = append_u32(p, g_fun_pose_weapon);
+        *p = '\0';
+        write_log_line(msg);
+    }
+
     /* Research-only: separate and return the owner to the selected rear
      * object's position without touching the object state. */
     if (g_fun_prepare_rear_contact && g_fun_trace && g_in_race && coord &&
@@ -2751,6 +2888,46 @@ static char __fastcall hook_loop_step(void* coord) {
                 DWORD n = 0;
                 WriteFile(f, head, sizeof(head), &n, 0);
                 WriteFile(f, mgr + 0x2f8U, 96U, &n, 0);
+            }
+        }
+    }
+
+    /* MCR-13 per-tick projectile state (research only, after the original
+     * update). Row: tick, active count, slots written, reserved; car pos XYZ,
+     * yaw, ground Z, planar velocity XY, forward XY (doubles); then the first
+     * eight raw 48-byte manager slots (zero-filled beyond the count). */
+    if (g_fun_proj_state_end && g_in_race && coord) {
+        const uint32_t tick = rd_u32(cptr, OFF_COORD_TICK);
+        const uint32_t from = g_fun_proj_state_from ? g_fun_proj_state_from
+                              : (g_fun_pose_tick ? g_fun_pose_tick : 499U);
+        if (tick >= from && tick <= g_fun_proj_state_end &&
+            g_fun_proj_state_rows < MAX_FUN_TRACE_ROWS) {
+            static HANDLE f = INVALID_HANDLE_VALUE;
+            if (f == INVALID_HANDLE_VALUE)
+                f = CreateFileA(QA_IO_DIR "\\fun_proj_state.bin", GENERIC_WRITE,
+                                FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                const uint8_t* mgr = cptr + 0x2dd4cU;
+                const uint8_t* car = cptr + OFF_COORD_CAR0;
+                const uint32_t count = rd_u32(mgr, 0x60b8U);
+                const uint32_t written = count < 8U ? count : 8U;
+                uint8_t row[16U + 72U + 8U * 48U];
+                memset(row, 0, sizeof(row));
+                memcpy(row + 0, &tick, 4U);
+                memcpy(row + 4, &count, 4U);
+                memcpy(row + 8, &written, 4U);
+                const uint32_t car_offsets[9] = {
+                    OFF_CAR_POS_X, OFF_CAR_POS_Y, OFF_CAR_POS_Z, OFF_CAR_YAW,
+                    OFF_CAR_GROUND_Z, OFF_CAR_PLANAR_VX, OFF_CAR_PLANAR_VY,
+                    OFF_CAR_FWD_X, OFF_CAR_FWD_Y};
+                for (uint32_t i = 0; i < 9U; ++i) {
+                    const double v = rd_f64(car, car_offsets[i]);
+                    memcpy(row + 16U + i * 8U, &v, 8U);
+                }
+                if (written) memcpy(row + 16U + 72U, mgr + 0x2f8U, written * 48U);
+                DWORD n = 0;
+                WriteFile(f, row, sizeof(row), &n, 0);
+                ++g_fun_proj_state_rows;
             }
         }
     }

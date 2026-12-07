@@ -1,6 +1,6 @@
 ---
 title: "Project Handoff"
-summary: "Current MCR-12 offline Fun capabilities, validation, limits, and next evidence needed."
+summary: "Current MCR-13 combat and equipment parity state, validation, limits, and next evidence needed."
 category: handoff
 status: current
 tags:
@@ -11,22 +11,31 @@ tags:
 
 # Project handoff
 
-**Current milestone: MCR-12 - offline Fun modes (2026-12-04).** Branch
-`feat/offline-fun-modes` is PR #22,
-[MCR-12: Reconstruct offline solo Fun Mode gameplay](https://github.com/Nerver-zip/mini-car-racing-decomp/pull/22),
-closed out as ready for owner review. Do not merge it without the owner.
-
-**MCR-12 scope.** One human plays all three original Fun Modes offline on
-all eleven Fun tracks (33 combinations, DAT worlds 41-51). Capture and Keep the
-Flag are complete within the solo scope. Deathmatch is a bounded
-implementation: rules, weapons, elimination attribution, respawn, limits and
-results exist, but normal play has no opponent (no AI); the two-participant
-cases are QA fixtures (D-20). Excluded and deferred: local split-screen and
-network multiplayer, opponent AI, full weapon fidelity, multiplayer HUD and
-ranking parity (D-23), exhaustive original-runtime comparison (Keep was
-observed naturally on six tracks; native tests cover all eleven). Open
-deviations stay in [DEVIATIONS.md](DEVIATIONS.md). Suggested next milestone:
-local multiplayer participants or combat fidelity, separately approved.
+**Current milestone: MCR-13 - combat and equipment parity (branch
+`feat/combat-equipment-parity`, not yet merged).** Solo Fun Mode runs the local
+human as participant 0 through the owner-aware code that `CombatScenario`
+uses: front shots carry the owner, rear objects are deployed by it and tested
+against every active participant, and attribution records each unblocked cause.
+QA fixtures (IDs 1..7) remain targets only and never shoot, deploy or steer.
+The 33-selection Fun smoke matrix passes on the base and changed binaries, and
+their gameplay logs match apart from wall-clock perf and harness timing lines.
+The garage Ram-Booster is carried into vehicle state as
+`fun_ram_booster_source` (`fun_apply_ram_booster`). Only the car-to-car routine
+reads it, and solo play never calls that routine because no other car moves.
+Garage-to-gameplay transfer for all eight models is covered by
+`fun-garage-transfer`. Multi-session isolation, exhaustion and refill,
+protection followed by destruction, and no-fixture defaults are covered by
+`fun-session-lifecycle`. Multiplayer or AI must step `resolve_vehicle_collision`
+per ordered pair, as `CombatScenario` does. The Fun-race writer of the original's
+`+0xb08` flag is still not found, so the Ram-Booster effect in a multi-car race
+is unverified. Open: Plasma and Quantumtorpedo slope behaviour (GOAL section 6),
+natural multi-vehicle captures for Disruptor, EMP-Missile, Swarmer and Homing,
+the rear and extra charge model for items beyond the standard mine (one charge
+per level is extrapolated), full-pool eviction, and collision spark. The
+`native-race-projection-local-capture` test is skipped without a local raw
+capture. Details: [MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md)
+and [Ram-Booster evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md).
+Next milestone: local multiplayer participants or combat fidelity, separately approved.
 
 ## Current implementation
 

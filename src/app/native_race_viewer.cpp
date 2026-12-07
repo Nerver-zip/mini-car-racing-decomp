@@ -5414,6 +5414,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     static_cast<std::int32_t>(options.time_trial_start_stage);
                 drive_options.time_trial->best_record_ticks = record_ticks;
             }
+            // Garage Ram-Booster becomes the local vehicle's collision source flag.
+            // Only the car-to-car routine reads it; the solo loop never calls it.
+            if (drive_options.fun_session && frontend_record != nullptr &&
+                frontend_record->fun_loadout)
+                app::fun_apply_ram_booster(original_context.initial_state,
+                                           *frontend_record->fun_loadout);
             const auto drive_exit = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),
                 std::move(original_callbacks), std::move(drive_options));

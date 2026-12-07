@@ -147,6 +147,9 @@ CombatScenario::Participant::Participant(const CombatParticipantSpec& source,
       lifecycle(source.initial, course),
       world(course),
       rear_sampler() {
+    // The caller's Ram-Booster input becomes the vehicle's source flag. Only
+    // collision_body() reads it; the physics steps do not.
+    if (source.ram_booster) car.fun_ram_booster_source = true;
     world.reset(source.front_weapon_ids, source.id);
 }
 
@@ -485,7 +488,7 @@ VehicleCollisionBody collision_body(const OriginalVehicleState& car, const Comba
     body.participant = static_cast<std::int32_t>(spec.id);
     body.alive = car.car_active;
     body.grip = car.grip_state != 0U;
-    body.ram_booster = spec.ram_booster;
+    body.ram_booster = car.fun_ram_booster_source;
     body.geometry_dirty = true;
     return body;
 }

@@ -176,13 +176,17 @@ not cover stores through computed pointers, `memcpy`, or `rep movs`.
   SDL. Store points use `float` (`fstp DWORD`) or `double` (`fstp QWORD`)
   rounding. x87 80-bit intermediates are approximated with double.
 - **Not bit-exact** with the original. No runtime parity is claimed.
-- Not called from `original_physics` or the native race loop. Since the
-  MCR-13 rear-contact work (`MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`), it is
-  called only by the opt-in `CombatScenario` pairwise step
-  (`CombatScenarioConfig::vehicle_collisions`, default off). The race-loop wiring
-  would change existing race outcomes and is still out of scope.
-- `include/mcr/app/fun_loadout.hpp`: `fun_ram_booster_equipped` returns
-  `special.cell == 0 && special.level > 0`. Existing functions are unchanged.
+- Not called from `original_physics` or the native race loop. It is called only
+  by the opt-in `CombatScenario` pairwise step
+  (`CombatScenarioConfig::vehicle_collisions`, default off). The solo race loop
+  keeps it off: with one car there are no pairs, so a call would change nothing.
+- Garage carry-over (`include/mcr/app/fun_loadout.hpp`): `fun_ram_booster_equipped`
+  returns `special.cell == 0 && special.level > 0`. `fun_apply_ram_booster`
+  copies that into `OriginalVehicleState::fun_ram_booster_source`, and the race
+  viewer calls it for Fun sessions. The field is read only by
+  `CombatScenario`'s collision adapter. `step_original_vehicle` never reads it,
+  which `fun-session-lifecycle` checks (identical telemetry with the flag on and
+  off). Fixture participants clear the flag.
   `src/app/frontend_profile.cpp` maps a saved special `>= 0` to
   `{level(special), 1}`, so Ram-Booster is cell 0 and Active armor cell 1.
 
@@ -196,6 +200,14 @@ not cover stores through computed pointers, `memcpy`, or `rep movs`.
   flag (amount 45, intensity 1058); stationary overlap (zero amounts, no
   spark); protection window (15 applied, 45 blocked and consumes the charge);
   loadout helper and unchanged refill mapping.
+- `tests/fun_session_lifecycle_test.cpp`, ctest `fun-session-lifecycle`: the
+  Ram-Booster flag is inert without collisions; defaults have no fixture,
+  flag or collision; owner-only rear equivalence (`deploy` + `contact_pass`
+  equals `step`); multiple sessions in one process reproduce standalone
+  telemetry; exhaustion and refill for front and rear items; protection
+  followed by a credited kill and a 120-update respawn.
+- `tests/fun_garage_transfer_test.cpp`, ctest `fun-garage-transfer`: all eight
+  models, driven through the garage purchase and upgrade functions.
 - The head-on expectations were re-derived by hand from the decoded formulas
   and agree with the implementation.
 - Build and ctest results are recorded in the final report, not here.

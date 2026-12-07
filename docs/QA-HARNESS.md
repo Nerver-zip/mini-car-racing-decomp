@@ -433,6 +433,40 @@ prepared states and do not verify a natural purchase or hit.
 and interval -1 before tick 499; the original trigger and projectile manager
 then execute the scripted press. This is a prepared slot, not a garage purchase.
 
+`FUN_PREPARE_POSE_TICK=<n>`, `FUN_PREPARE_POSE=<x,y,z,yaw,fx,fy>` and
+`FUN_PREPARE_POSE_WEAPON=<id>` (MCR-13, research-only) place the car before the
+original update at coordinator tick `n`: the six values are signed decimal
+micro-units (yaw in micro-radians, so each double is `v / 1000000.0`), the car
+position, yaw, forward XY and planar velocity are overwritten, and front slot 1
+receives weapon `id` with one round and interval -1 (valid IDs 0-8). The original
+trigger, `FUN_00411390` and the projectile manager then run unchanged when a
+scripted `front1` press (`KEY=...:0x40`) arrives. The pose is a prepared state:
+the car is not driven there. `FUN_PROJ_STATE_TRACE=<end>` (with
+`FUN_PROJ_STATE_FROM=<tick>`, default the pose tick) writes
+`fun_proj_state.bin`: one 472-byte row per tick after the original update, holding
+tick, active count, slots written, the car pose words (position, yaw, ground Z,
+planar velocity, forward) and the first eight raw 48-byte manager slots. Slot
+layout: float32 position XYZ at `+0`, direction XYZ at `+12`, speed `+24`, ground
+height `+28`, weapon ID (int8) `+40`, layer (int8) `+43`, lifetime (int16) `+46`.
+With `FUN_TRACE=1` the FUN_00412ad0 edge hook also writes
+`fun_proj_edge_calls.bin` (32-byte rows: tick, slot, candidate count, lifetime
+before and after the original call, post-call XYZ). `FUN_PROJ_STATE_TRACE` also
+installs a call-through at the FUN_00412190 ground-routine call site `0x4118c5`
+(`fun_proj_ground_calls.bin`, same 32-byte layout: tick, slot, count, lifetime
+before and after, stored ground height before and after, slot Z after). These
+two logs attribute a lifetime change to the edge or the ground routine; they do
+not expose the face float that the ground routine compares. Both files are
+instrumented research output and the hooks never alter the original's control
+flow. The driver `analysis/qa_harness/fun_prepared_pose_run.py` builds the batch
+config, runs the isolated runner with the world-N CTF route and writes
+`manifest.json`. `analysis/qa_harness/fun_proj_compare.py` decodes the traces and
+compares them with `analysis/qa_harness/fun_proj_native_replay.cpp`. The native
+replay starts from the car words the original recorded at the tick before the
+fire update, passed as exact double bit patterns. It also applies the 6-tick
+input-poll alignment: a key at tick F first acts at the next multiple of 6. The
+commanded pose is not the car state the original holds, because its yaw is
+quantised right after the pose write (for example 0.4 rad became 0.3999855 rad).
+
 `FUN_PREPARE_HOMING=1` prepares the same fields for ID 1. A one-player run
 can capture its no-target trajectory; it cannot verify acquisition or pursuit.
 

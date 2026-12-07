@@ -72,4 +72,14 @@ fun_front_refill_state(const VehicleLoadout& loadout) noexcept {
     return loadout.special.cell == 0U && loadout.special.level > 0U;
 }
 
+// Carries the loadout's collision-only flag into the vehicle state. The flag
+// is read only by the car-to-car routine (via CombatScenario). Normal solo
+// Fun sessions never call that routine, so the flag has no effect there.
+// Future multiplayer/AI must step resolve_vehicle_collision for each ordered
+// pair after vehicle physics, as CombatScenario does.
+inline void fun_apply_ram_booster(simulation::OriginalVehicleState& state,
+                                  const VehicleLoadout& loadout) noexcept {
+    state.fun_ram_booster_source = fun_ram_booster_equipped(loadout);
+}
+
 } // namespace mcr::app

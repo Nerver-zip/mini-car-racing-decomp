@@ -1365,7 +1365,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
+     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md"
     ]
    },
    {
@@ -5168,6 +5169,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FRONTEND-INVESTIGATION.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "formats/ASPHALT-DUELL-DIALOGS.md"
     ]
    },
@@ -5179,6 +5181,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FRONTEND-INVESTIGATION.md",
+     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "formats/ASPHALT-DUELL-DIALOGS.md"
     ]
    },
@@ -7178,7 +7181,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE` against the original; no collision capture",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Wired only into the opt-in `CombatScenario` pairwise step (R13R), not the native race loop. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source; the Ram-Booster flag is caller-set. x87 precision is approximated and results are not bit-exact. The Fun-race writer of the Ram-Booster flag `+0xb08` is not found; the only nonzero store is the Time-trial `FUN_00422290`. Spark handle gating is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
+     "limitations": "Wired only into the opt-in `CombatScenario` pairwise step (R13R). The native race loop never calls it in solo play, since no other car moves. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source. x87 precision is approximated and results are not bit-exact. The Fun-race writer of the Ram-Booster flag `+0xb08` is not found; the only nonzero store is the Time-trial `FUN_00422290`. Spark handle gating is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/vehicle_collision.hpp",

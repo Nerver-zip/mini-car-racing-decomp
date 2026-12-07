@@ -81,8 +81,10 @@ struct CombatParticipantSpec {
     float muzzle_half_extent{};
     // When false the participant stays destroyed after its first destruction.
     bool respawns{true};
-    // MCR-13 Ram-Booster source flag (+0xb08) read by the collision routine.
-    // Caller-provided: no native writer for it is observed in the Fun race
+    // MCR-13 Ram-Booster source flag (+0xb08). Copied into the vehicle state
+    // (OriginalVehicleState::fun_ram_booster_source) at construction, and read
+    // only by the collision routine. Fun loadouts supply it via
+    // fun_apply_ram_booster; the native race has no other writer
     // (MCR-13-CAR-COLLISION-RAM-BOOSTER.md, open unknown 1).
     bool ram_booster{false};
     // Collision body inputs, required when CombatScenarioConfig::vehicle_collisions

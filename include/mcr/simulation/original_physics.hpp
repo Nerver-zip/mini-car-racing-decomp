@@ -421,6 +421,13 @@ struct OriginalVehicleState {
     bool fun_self_source_this_tick{};
     // Position of a blocked Fun damage request during this update.
     std::optional<std::array<float, 2U>> fun_shield_block_position;
+    // Garage Ram-Booster as the collision source flag (+0xb08), set from the
+    // loadout by fun_loadout.hpp. Consumed ONLY by the car-to-car routine
+    // (resolve_vehicle_collision via CombatScenario). step_original_vehicle and
+    // the other physics steps never read it. Solo sessions never call the
+    // collision routine, so the flag is inert there. See
+    // MCR-13-CAR-COLLISION-RAM-BOOSTER.md (reachability in the Fun race unverified).
+    bool fun_ram_booster_source{};
     bool car_active{true};
     std::int32_t respawn_timer{};
     std::int32_t booster_timer{};
