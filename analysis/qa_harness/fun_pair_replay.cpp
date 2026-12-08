@@ -49,6 +49,7 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <variant>
@@ -127,6 +128,7 @@ Pose read_pose(char** argv, int first) {
 // Returns false on a malformed spec.
 bool apply_key_spans(const char* text, std::vector<CombatScriptInput>& script,
                      std::uint64_t end_tick) {
+    std::map<std::uint64_t, std::uint32_t> tick_masks;
     const char* cursor = text;
     while (*cursor) {
         char* end = nullptr;
@@ -140,16 +142,26 @@ bool apply_key_spans(const char* text, std::vector<CombatScriptInput>& script,
         if (end == cursor) return false;
         cursor = end;
         for (auto t = start; t < last && t <= end_tick; ++t) {
-            auto& input = script[t];
-            if (mask & 0x01U) input.vehicle.throttle = 1.0F;
-            if (mask & 0x02U) input.vehicle.throttle = -1.0F;
-            if (mask & 0x04U) input.vehicle.steering = -1.0F;
-            if (mask & 0x08U) input.vehicle.steering = 1.0F;
-            if (mask & 0x40U) input.fire_held[0] = true;
-            if (mask & 0x80U) input.rear_held = true;
+            // Accumulate the masks of all spans on this tick first (the shim ORs them in
+            // lookup_batch_mask / lookup_p1_key_mask); the direction is applied below.
+            tick_masks[t] |= mask;
         }
         if (*cursor == ',') ++cursor;
         else if (*cursor != '\0') return false;
+    }
+    // Opposite keys of one axis held together give 0 (original_input_from_drive_keys:
+    // throttle = up - down, steering = right - left), so an overlap cancels rather than
+    // letting the later span win.
+    for (const auto& [t, mask] : tick_masks) {
+        auto& input = script[t];
+        const bool up = (mask & 0x01U) != 0U;
+        const bool down = (mask & 0x02U) != 0U;
+        const bool left = (mask & 0x04U) != 0U;
+        const bool right = (mask & 0x08U) != 0U;
+        if (up || down) input.vehicle.throttle = (up ? 1.0F : 0.0F) - (down ? 1.0F : 0.0F);
+        if (left || right) input.vehicle.steering = (right ? 1.0F : 0.0F) - (left ? 1.0F : 0.0F);
+        if (mask & 0x40U) input.fire_held[0] = true;
+        if (mask & 0x80U) input.rear_held = true;
     }
     return true;
 }

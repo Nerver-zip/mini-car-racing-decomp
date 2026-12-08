@@ -318,6 +318,29 @@ CombatParticipantSpec micro_right_steer_capture_car() {
     return spec;
 }
 
+// Reverse from rest, P0 of mcr13-rev-both-a (MCR-13-PAIR-REPLAY-STEERING.md, reverse and brake):
+// the same model 0 start (micro_right_steer_capture_car), down (-1 throttle) on polls 500..579,
+// no steer key. Original planar positions and velocities, full DAT replay. The fixture is flat;
+// it reproduces the full-course replay within 1e-6, which implies no barrier contact in this window
+// (inferred from the agreement, not from a barrier probe).
+constexpr std::array<OriginalSteerRow, 5> kOriginalReverseTrace{{
+    {520, 5.4826454737637418, -2.4908215189414529, -3.5817437977482836e-06, -0.68356340617171241},
+    {540, 5.48264491107195, -2.6680958519253544, -3.132113684673008e-06, -1.3721065203464242},
+    {580, 5.4826441193751467, -3.2483476837304779, -1.6609626360332495e-06, -1.9348996654494746},
+    {600, 5.4826438859253095, -3.5262727540375098, -1.2249248705842381e-06, -1.4582890177400227},
+    {640, 5.4826435470188137, -3.9297453573183887, -8.7085948745351954e-07, -1.0367695660734304},
+}};
+
+// Brake while moving forward, P0 of mcr13-rev-both-b: up (+1) on polls 500..559, then down (-1)
+// on polls 560..619 (half-open spans, one key per tick). Same fixture and barrier note as above.
+constexpr std::array<OriginalSteerRow, 5> kOriginalBrakeTrace{{
+    {520, 5.482646526236258, -2.3876064810585476, 3.5817437977482836e-06, 0.68356340617171241},
+    {540, 5.4826470889280499, -2.2103321480746461, 3.132113684673008e-06, 1.3721065203464242},
+    {580, 5.4826478950595741, -1.7173971183512451, 1.9130055275255585e-06, 0.85855541192391072},
+    {600, 5.4826481987950944, -1.6515725737530282, 1.6540155761219418e-06, -0.014898732375565063},
+    {620, 5.4826484359671568, -1.7244551463102125, 1.3650532638701492e-06, -0.81228350993017751},
+}};
+
 // P0 of the capture: model 4 with no upgrades. The ellipse and contact anchors are the
 // values the production routines return for that model (apply_original_model_collision_ellipse,
 // original_model_contact_anchors): wheelbase 0.19541502, which the original's yaw update implies.
@@ -1011,6 +1034,52 @@ int main() {
         }
         check(right_next == kOriginalRightSteerTrace.size() && right_worst < 1e-6,
               "right steer capture: P0 (model 0) position and planar velocity match, ticks 504..623");
+
+        // Reverse from rest and brake while moving (MCR-13 reverse and brake capture): the same
+        // fixture with the throttle script of each run. Only the throttle sign and magnitude
+        // change; steering is neutral. Tolerance 1e-6 on planar position and velocity.
+        const auto run_throttle_trace = [&](auto throttle_at,
+                                            const std::array<OriginalSteerRow, 5>& trace,
+                                            const char* label) {
+            auto spec = micro_right_steer_capture_car();
+            // The pair replay starts P0 at the micro-unit yaw the shim writes (1570796), not the
+            // exact atan2 used by the steer fixture; the 3.3e-7 rad difference moves vx by ~3.6e-6.
+            spec.initial.yaw = 1.570796;
+            spec.script.assign(700U, CombatScriptInput{});
+            for (std::size_t t = 500U; t < 700U; ++t) {
+                spec.script[t].vehicle.throttle = throttle_at(t);
+            }
+            CombatScenarioConfig cfg;
+            cfg.participants = {spec};
+            CombatScenario sc(steer_course, cfg);
+            double worst = 0.0;
+            std::size_t next = 0U;
+            for (std::uint64_t t = 0U; t <= 640U; ++t) {
+                sc.step();
+                if (next < trace.size() && trace[next].tick == t) {
+                    const auto& row = trace[next++];
+                    const auto& car_state = sc.car(0U);
+                    worst = std::max({worst, std::abs(car_state.pos_x - row.x),
+                                      std::abs(car_state.pos_y - row.y),
+                                      std::abs(car_state.vel_x - row.vx),
+                                      std::abs(car_state.vel_y - row.vy)});
+                }
+            }
+            check(next == trace.size() && worst < 1e-6, label);
+        };
+        // Reverse: down on polls 500..579 (throttle -1), nothing else.
+        run_throttle_trace(
+            [](std::size_t t) { return t < 580U ? -1.0F : 0.0F; }, kOriginalReverseTrace,
+            "reverse from rest: P0 (model 0) moves backward, DOWN 500..579, matches ticks 520..640");
+        // Brake: up 500..559, then down 560..619 (the down span reverses the forward velocity).
+        run_throttle_trace(
+            [](std::size_t t) {
+                if (t < 560U) return 1.0F;
+                if (t < 620U) return -1.0F;
+                return 0.0F;
+            },
+            kOriginalBrakeTrace,
+            "brake while moving: P0 (model 0) decelerates on DOWN after UP, matches ticks 520..620");
     }
 
     if (failures != 0) {

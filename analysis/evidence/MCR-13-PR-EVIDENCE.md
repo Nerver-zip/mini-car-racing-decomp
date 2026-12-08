@@ -173,8 +173,9 @@ Asset-gated tests ran against the local canonical DAT (`extracted/asphalt-duell/
 size 475009693 bytes), so `*-local-asset` tests are not skipped in this checkout. The
 `native-race-projection-local-capture` test is skipped (asset-gated, needs a local raw capture).
 
-Not run: Wine, Xvfb, any race with the car-to-car pass enabled, the 33-session frontend smoke
-matrix, the GUI viewer, and the canonical-asset differential captures.
+Round 8 ran the 33-session frontend smoke (33 of 33 PASS) and six Original launches (five captured:
+reverse and brake, world-47 crest; section 4.2). Not run: any race with the car-to-car pass enabled, the GUI viewer, and
+the remaining canonical-asset differential captures.
 
 ### 4.1 Results
 
@@ -192,6 +193,27 @@ matrix, the GUI viewer, and the canonical-asset differential captures.
 - **First dev run (before regeneration):** 100 of 101 passed; the only failure was `inventory-audit-check`
   (stale generated artifact after the evidence edits), fixed by the regeneration above.
 - **Whitespace:** `git diff --check` clean.
+
+### 4.2 Round 8 (2026-12-08): reverse, brake and a world-47 crest
+
+- **Frontend smoke, current tree:** `mcr-fun-frontend-smoke.py --mode all` under `xvfb-run`, 33 of 33 PASS,
+  0 FAIL (`analysis/raw/fun-smoke-matrix/smoke-r8-tree.log`, ignored). Not a parity proof.
+- **Reverse and brake, both drivers:** two captured pilots (`mcr13-rev-both-a`, `-b`) and one launch that
+  never entered the race (`mcr13-rev-p0-rest-a`). Native `fun_pair_compare` matches planar position and
+  velocity on both cars to 1e-15. Evidence: `MCR-13-PAIR-REPLAY-STEERING.md` (round 8). No native change.
+  Replay tool: overlapping key spans now combine per tick (`fun_pair_replay.cpp`); the EMP and rear
+  captures compare identically before and after.
+- **World-47 crest and rising slope, three pilots:** `mcr13-t-w47-missile-crest-a`,
+  `mcr13-t-w47-plasma-crest-a`, `mcr13-t-w47-missile-descend-a`. All three match `fun_proj_compare.py`
+  over 602 ticks (max z 6e-8, immunity rows 0 mismatches). Evidence: `MCR-13-TERRAIN-COVERAGE.md` section 4.3.
+- **Tests:** `combat-scenario` gained two embedded Original traces (reverse from rest, brake through zero),
+  each at 1e-6 tolerance on the model 0 fixture.
+- **Checks on this tree (final):** dev ctest 100% of 102 executed (`native-race-projection-local-capture`
+  skipped, four display tests excluded); core ctest 100% of 99 executed (`msd-local-asset` disabled);
+  `check_docs.py` passed; `mcr_preservation_audit.py` regenerated and `--check` current. The first dev run
+  failed only `inventory-audit-check` (stale generated data after the evidence edits); fixed by regeneration.
+- **Blockers:** pitched (downward or upward) shots cannot be staged (the prepared pose has no pitch);
+  lateral banks not run (no pilot left); the world-40 bridge and overpass remain unreachable.
 
 ## 5. Storage
 

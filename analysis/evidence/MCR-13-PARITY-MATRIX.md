@@ -151,7 +151,7 @@ Native: `include/mcr/simulation/original_physics.hpp` (`original_input_from_driv
 
 | Path | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- |
-| Steer, throttle and reverse (keys to the 6-tick poll to physics) | Poll `0x447f50` (steer `key(0) - key(2)`, throttle `key(1) - key(3)`), key query `0x42aa70`, default bindings `0x42a000` (RIGHT, UP, LEFT, DOWN), latch `0x40d2b0`, throttle direction `0x409185` (static, `MCR-13-PAIR-REPLAY-STEERING.md`) | Right = +1, left = -1, up = +1 throttle, down = -1 (brake or reverse), latched on every sixth tick; opposite keys cancel | `combat-scenario` (left steer window, model 4; right steer window, model 0, embedded trace), `original-physics` (`test_steer_mirror_and_drive_key_mapping`, mirror and key mapping, existing steering and reverse directions) | direct observation (right steer, P0, `mcr13-mine-buy-b` polls 546..623; left steer, `mcr13-mine-m4-rear-b`) + static (decode of the poll, bindings and consumers) | partial | Right steer matches the Original to 6e-8 over 546..700 in the full-course replay (embedded check 1e-6). Reverse and brake: no captured DOWN span, so reverse is compared only statically (course-24 reverse-phase drift is still open in `docs/DEVIATIONS.md`). The byte-to-float scale is not located (observed values are exactly ±1.0). Analog input not decoded. |
+| Steer, throttle and reverse (keys to the 6-tick poll to physics) | Poll `0x447f50` (steer `key(0) - key(2)`, throttle `key(1) - key(3)`), key query `0x42aa70`, default bindings `0x42a000` (RIGHT, UP, LEFT, DOWN), latch `0x40d2b0`, throttle direction `0x409185` (static, `MCR-13-PAIR-REPLAY-STEERING.md`) | Right = +1, left = -1, up = +1 throttle, down = -1 (brake or reverse), latched on every sixth tick; opposite keys cancel | `combat-scenario` (left steer window, model 4; right steer window, model 0, embedded trace), `original-physics` (`test_steer_mirror_and_drive_key_mapping`, mirror and key mapping, existing steering and reverse directions) | direct observation (right steer, P0, `mcr13-mine-buy-b` polls 546..623; left steer, `mcr13-mine-m4-rear-b`) + static (decode of the poll, bindings and consumers) | partial | Right steer matches the Original to 6e-8 over 546..700 in the full-course replay (embedded check 1e-6). Reverse and brake (round 8, `mcr13-rev-both-a` and `-b`, world 41, both drivers): reverse from rest and brake through zero match the Original to 1e-15 on planar velocity and position; still open are reverse on the course-24 solo drift (`docs/DEVIATIONS.md`) and reverse at higher speed or into barriers. The byte-to-float scale is not located (observed values are exactly ±1.0). Analog input not decoded. |
 
 ## 5. Pickups
 
@@ -182,7 +182,7 @@ Native: `include/mcr/simulation/original_physics.hpp` (`original_input_from_driv
 | Vehicle models | All 8 | partial (formula covers all 8; runtime on all 8 models at purchased levels, models 4 and 6 at 2/4/1 and 4/1/3; model 4 also in Time Trial) | Section 4 |
 | Upgrade levels | 0-5 | partial (formula covers 0-5; runtime levels 1 through 5 in each category) | Section 4 |
 | Projectile targets | None, one, multiple, protected, moving | none, one, protected: verified (bounded). moving: partial (Homing vs a scripted moving P1, `mcr13-homing-m4-mov-a` and `mcr13-homing-p1mov-a`; one run each). multiple (two or more opponents): native-only | Sections 1, 6 |
-| Geometry | Flat, slopes, ramps, walls, layered terrain | flat: verified (bounded). slopes and ramps: partial (prepared runs on worlds 42 and 43 and one descending slope; D1 static only). walls: partial (world 43 ramp walls; the course-edge removal). layered terrain: missing (world 40 bridges not on any route) | `MCR-13-TERRAIN-SLOPE-MATRIX.md`, `MCR-13-TERRAIN-COVERAGE.md` |
+| Geometry | Flat, slopes, ramps, walls, layered terrain | flat: verified (bounded). slopes and ramps: partial (prepared runs on worlds 42 and 43, one descending slope, and round 8 on world 47: a ramp-to-plateau crest in both directions; D1 static only; lateral banks and pitched shots not run). walls: partial (world 43 ramp walls; the course-edge removal). layered terrain: missing (world 40 bridges not on any route) | `MCR-13-TERRAIN-SLOPE-MATRIX.md`, `MCR-13-TERRAIN-COVERAGE.md` |
 | Projectile outcomes | Flight, impact, reflection, expiration, penetration | flight and impact: partial (observed on ramps; vehicle impact for MG, Laser, Missile, Disruptor, EMP-Missile, Swarmer, Homing). reflection: partial (Plasma: five consecutive bounces on flat ground in world 41, round 6; Plasma and Quantumtorpedo on ramp walls; fragments). expiration: partial (ground and edge routines on worlds 42 and 43; cluster expiry 612). penetration: partial (Disruptor: both projectiles hit a parked car; no penetration of a moving car) | Section 1 |
 | Damage | Direct, self, environmental, vehicle collision | partial (section 6) | Section 6 |
 | Equipment lifecycle | Install, activate, consume, refill, reset | partial: install and purchase counts static-verified and observed for mine, oil, glue, EMP mine, cluster, Ram-Booster and Active armor flags; consume and refill observed for purchased items (Jumpjet 1 to 0 to 1, Ammo Up natural run); reset in `fun-session-lifecycle` | Sections 2, 3, 5 |
@@ -242,11 +242,12 @@ cases are sufficient. The selection here is:
   contacts on two worlds). This covers each code branch once for the weapons listed in
   section 1. It does not cover moving targets, bank, crest or bridge terrain, or
   multi-vehicle combinations, so those rows stay partial.
-- **Steering: one left window and one right window on one lane.** Reverse and brake have
-  no original capture.
+- **Steering: one left window and one right window on one lane.** Reverse and brake are
+  observed in round 8 (world 41, both drivers, from rest and while moving); see
+  `MCR-13-PAIR-REPLAY-STEERING.md`.
 
 What the selection does **not** justify: that the driving physics matches for
-every model and level, or for reverse and brake. The runtime upgrade runs stop at
+every model and level, or for reverse and brake at higher speed or on slopes. The runtime upgrade runs stop at
 tick 504, and section 11's dynamic measurements are not recorded.
 
 ## 10. Unmet GOAL section 22 items (honest list)
@@ -277,7 +278,7 @@ Each item below stays open. None is marked done in this matrix.
 - Actual driving physics reflects purchased upgrades: only tick 504 in the purchased runs and two Time Trial snapshots.
 
 **Input**
-- Reverse and brake against the original: not captured. Course-24 reverse-phase drift (solo physics) is still open in `docs/DEVIATIONS.md`.
+- Reverse and brake: captured in round 8 on world 41 (both drivers); not captured at higher speed, into barriers or on slopes. Course-24 reverse-phase drift (solo physics) is still open in `docs/DEVIATIONS.md`.
 
 **Integration**
 - Ammunition and pickup behavior: Ammo Up has no raw output in this checkout and no tolerance comparison; Armor Up has no original pickup comparison.
@@ -286,7 +287,7 @@ Each item below stays open. None is marked done in this matrix.
 **Evidence**
 - Every major weapon or item has original evidence: not true for Homing (multi-opponent), Plasma (vehicle hit), Swarmer (moving), EMP-Missile (moving), rear items on moving cars, Ram-Booster (live race), Ammo Up (raw output absent) and Armor Up.
 - Each weapon has complete lifecycle coverage: not true (flight and impact on terrain are observed on ramps for several weapons; vehicle-hit and fire-cue lifecycle are not).
-- Every material discrepancy is resolved or identified as a blocker: open items are D-25 (fire cues), D1 (static only), D3 (hazard audio), the `+0xa14` presentation consumer, the spark (`FUN_00443fc0`), the `c > 0` restitution branch, the theme-5 branch, the second caller's stack imbalance, the solo course-24 reverse-phase drift, and the QA replay tool's per-span key combination (`analysis/qa_harness/fun_pair_replay.cpp`; see `MCR-13-PAIR-REPLAY-STEERING.md`). D-29 is fixed and D-31 closed. D-27 (stored ground for a new shot's first pass) and D-28 (53-bit edge arithmetic) are resolved in native with neutral capture results (2026-12-08; `MCR-13-PROJECTILE-SLOT-STATE.md` section 12).
+- Every material discrepancy is resolved or identified as a blocker: open items are D-25 (fire cues), D1 (static only), D3 (hazard audio), the `+0xa14` presentation consumer, the spark (`FUN_00443fc0`), the `c > 0` restitution branch, the theme-5 branch, the second caller's stack imbalance, the solo course-24 reverse-phase drift, and the replay's per-span key combination (fixed in round 8; `analysis/qa_harness/fun_pair_replay.cpp`, see `MCR-13-PAIR-REPLAY-STEERING.md`). D-29 is fixed and D-31 closed. D-27 (stored ground for a new shot's first pass) and D-28 (53-bit edge arithmetic) are resolved in native with neutral capture results (2026-12-08; `MCR-13-PROJECTILE-SLOT-STATE.md` section 12).
 
 **Not complete:** GOAL section 22 is not satisfied. Per its own wording, a
 native-only test does not establish Original parity, and this matrix does not

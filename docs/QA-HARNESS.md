@@ -1352,3 +1352,46 @@ current tool reports 402 rows (ticks 499 to 900, the pose tick to the end tick),
 notes say 403 ticks. The maxima are unchanged (vx 1.3e-16, all other fields 0 or below 1e-8), so the
 earlier figure is a counting difference from an older tick range, not a numerical change. The
 earlier "403" notes are left as written.
+
+## Reverse, brake and crest pilots, round 8 (MCR-13, 2026-12-08)
+
+Order and gates: (0) the 33-session Fun frontend smoke on the current tree, (1) reverse and brake
+for both drivers, (2) the terrain pilots on world 47. One Wine session at a time, headless only
+(`env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY`, no SDL driver). Before each start the 1-minute
+load was below 3 and the prefix profile hash was `4cf7647c...`; the hash was checked again after each
+restore. No Monitor watchers were used.
+
+**Step 0, frontend smoke (not a parity proof).** `xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py
+--mode all` on the rebuilt dev tree: **33 of 33 PASS, 0 FAIL**, exit 0 (deathmatch, capture and keep
+over tracks 0 to 10). Log: `analysis/raw/fun-smoke-matrix/smoke-r8-tree.log` (ignored).
+
+**Step 1, reverse and brake (both drivers).** Pilot budget for this path: 3 new pilots, all used.
+
+| Run | Purchase, model | Keys (half-open) | Outcome |
+| --- | --- | --- | --- |
+| `mcr13-rev-p0-rest-a` | `none`, Micro | P0 down 500:580 | **no race** (runner timeout 600 s; the shim logged only the hook install). Cause not identified; the same route with model 4 captured in round 2 |
+| `mcr13-rev-both-a` | `defense:1`, Micro | P0 down 500:580; P1 up 500:560, down 560:620 | captured; native match to 1e-15 (both cars) |
+| `mcr13-rev-both-b` | `defense:1`, Micro | P0 up 500:560, down 560:620; P1 down 500:580 | captured; native match to 1e-15 (both cars) |
+
+Setup for both captured runs: `fun_purchase_contact_run.py --pose-um 5482646,-2439214,0,1570796,0,1000000
+--pose-tick 499 --end-tick 700`, P0 facing +Y, P1 at its grid cell. Compare: `fun_pair_compare.py RUN
+--native-bin /tmp/mcr13/fun_pair_replay --model0 0 --weapon -1 --rounds 0 --model1 0 --fire-tick 504
+--hold-until 504 --end-tick 700 --world 41`. Evidence: [MCR-13 pair replay steering, round 8](../analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md#reverse-and-brake-round-8-2026-12-08-observed-and-native-compared).
+No native change was needed. The replay tool (`analysis/qa_harness/fun_pair_replay.cpp`) now ORs the
+masks of overlapping spans per tick before mapping to input (opposite keys cancel); the EMP and rear
+captures compare identically before and after. Embedded regression: `combat-scenario`
+(`kOriginalReverseTrace`, `kOriginalBrakeTrace`).
+
+**Step 2, terrain (world 47, prepared poses).** Three new pilots, all used. Compare: `fun_proj_compare.py RUN
+--native-bin /tmp/mcr13/fun_proj_native_replay --dat extracted/asphalt-duell/datfile.dat`.
+
+| Run | Weapon | Pose (um) | Outcome (602 ticks) |
+| --- | --- | --- | --- |
+| `mcr13-t-w47-missile-crest-a` | 3 Missile | 0, 2400000, 0, 0, 1000000, 0 | match; climbs the ramp to the z 0.5 plateau; max z 5.9e-8 |
+| `mcr13-t-w47-plasma-crest-a` | 2 Plasma | same | match; z held at 0.04 while the ground rises; removed after tick 600 on both sides |
+| `mcr13-t-w47-missile-descend-a` | 3 Missile | 7000000, 2400000, 500000, 3141593, -1000000, 0 | match; down the crest, up the far ramp; alive to tick 781 |
+
+Blockers recorded in [MCR-13 terrain coverage](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#43-round-8-world-47-crest-and-rising-slope-pilots-observed-prepared):
+a pitched (downward or upward) shot cannot be staged, because the prepared pose has only yaw and
+horizontal forward (`dz` is 0 in every capture); a lateral bank was not run (no pilot left); the
+world-40 bridge and overpass remain unreachable through the Fun track list.

@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 terrain coverage: static edge-gate decode, native wall matrix and coverage table"
-summary: "Static x86 decode of the edge routine FUN_00412ad0 (height-gate operand, reflection and expiry branches, call order), a native-only wall-hit matrix over real course geometry (worlds 40-43) compared with that reading, the GOAL section 6 terrain coverage table, and the divergences found (first-tick stored ground, ulp-level arithmetic). Native-only; no new Original runtime capture."
+summary: "Static x86 decode of the edge routine FUN_00412ad0 (height-gate operand, reflection and expiry branches, call order), a native-only wall-hit matrix over real course geometry (worlds 40-43), the GOAL section 6 terrain coverage table and the divergences found (first-tick stored ground, ulp-level arithmetic). Round 8 adds three prepared Original runs on world 47 (ramp-to-plateau crest in both directions, a z-held Plasma intercepted by a rising slope), all native-matched."
 category: evidence
 status: current
 tags:
@@ -269,11 +269,11 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Flat ground | MCR-13 matrix runs on world 42 approach and world 41 shots | observed (prepared) | none |
 | Gentle ascending slope | World-42 ramp approach, prepared runs ID 0-8 | observed (prepared) | none |
 | Steep ascending slope | World-43 ramp, Quantumtorpedo to plateau Z 0.78 | observed (prepared); native-test (steep wall, 11.8 deg) | probe a prepared Plasma and Missile on the world-43 slope |
-| Descending slope | World-43 plateau edge, prepared Plasma (`mcr13-t-w43-plasma-desc`, round 5): ground falls from 0.75 to -0.28 under a z-held shot | observed (prepared): 602 ticks match (max XY 4.9e-8, z 4.6e-10); descending-edge D-27 probe (section 1.1) | none for Plasma; a second descending weapon is optional |
-| Slope crest | none | uncovered | prepared shot across the world-43 crest between flat and plateau (not run in round 5) |
+| Descending slope | World-43 plateau edge, prepared Plasma (`mcr13-t-w43-plasma-desc`, round 5): ground falls from 0.75 to -0.28 under a z-held shot. Round 8: Missile from the world-47 plateau (z 0.5) down the ramp to flat ground (`mcr13-t-w47-missile-descend-a`) | observed (prepared): 602 ticks match (max XY 4.9e-8, z 4.6e-10); Missile: 278 immunity rows, max z 6e-8, ground 5.9e-8 | none |
+| Slope crest | World 47 ramp to plateau: ramp from x 3.25 to 6.5 (z 0 to 0.5), plateau at z 0.5 beyond x 6.5, and the mirror on the -X side (round 8, section 4.3) | observed (prepared, round 8): Missile up over the crest (T1, 602 ticks native-compared), Missile down the crest and up the far side (T3); Plasma intercepted by the rising ramp before the crest (T2) | none for the ground follower; a Plasma (z-held) across the crest itself is not run (T2 was intercepted at x 3.8) |
 | Slope transition | World-42 flat-to-ramp at x 4.64 | observed (prepared) | none |
 | Ramp | Worlds 42 and 43 | observed (prepared); native-test | none |
-| Banked or tilted surface (lateral) | Survey only: tilted faces exist; no lateral bank sampled. Round-5 pilot B (`mcr13-t-w43-quantum-bank`) is named for a bank but stays on flat ground (car ground 0, shot ground 0 to -0.25), so it does not cover a lateral bank | static | prepared shot across a laterally tilted face, found by the census |
+| Banked or tilted surface (lateral) | Survey only: tilted faces exist; no lateral bank sampled. Round-5 pilot B (`mcr13-t-w43-quantum-bank`) is named for a bank but stays on flat ground (car ground 0, shot ground 0 to -0.25), so it does not cover a lateral bank. Round 8: world 47 at x 5 has a constant height along y (the strip slopes only in X), so a shot along Y would be a lateral case, but the strip has side walls and no pilot was left | static | prepared shot along a world-47 strip at x about 5 (lateral to the slope), with the side-wall distance checked first; not run (path budget used) |
 | Vertical wall (axis-aligned) | Worlds 41 and 42 walls; world-41 Laser, Missile and Plasma edge events | observed (runtime, MCR-13 edge notes); native-test (all 9 IDs) | none |
 | Oblique wall | World 41 oblique wall | native-test (all 9 IDs) | prepared Plasma and Quantumtorpedo into the oblique wall |
 | Boundary corner | 242 boundary vertices; corner finder test | native-test | prepared shot aimed into a corner |
@@ -283,8 +283,8 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Multiple terrain layers | World 40 layers 0 and 1 | native-test (layer filter) | as bridge |
 | Overpass or underpass | none | static (layer gate decode only) | prepared shot beneath and above a world-40 upper-layer face. Same world-40 blocker as the bridge row |
 | Airborne firing | Gate closed, non-follower rows cross the wall | native-test (airborne walls, 4 rows) | prepared airborne shot from the course-4 jump pose (MCR-10 airborne evidence) |
-| Firing downward into terrain | none | uncovered | prepared shot from altitude into a slope |
-| Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2) | observed (prepared, one pose) | second approach direction |
+| Firing downward into terrain | none (round 8 T3 starts on the plateau at z 0.5 and fires horizontally, which is altitude but not a downward shot) | uncovered (blocker, below) | prepared shot from altitude with a downward direction. Blocker: the prepared pose has yaw and horizontal forward only (`FUN_PREPARE_POSE` takes x, y, z, yaw, fx, fy; `dz` is 0 in every capture), so a pitched shot cannot be staged with the current shim |
+| Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2); round 8 T1 fires up the world-47 ramp from flat ground | observed (prepared, two poses) | a pitched upward shot (blocker as above) |
 | Firing near the course boundary | Round 5 (`mcr13-t-w43-missile-bound`): Missile toward the south boundary, removed by the edge routine at tick 543 (y -9.3, z -0.22) on both sides; 602 ticks match (max Y 4.3e-8) | observed (prepared, round 5). The `|p| > world half extent` expiry in `FUN_00411b40` is not exercised | prepared shot that reaches the half-extent expiry |
 | Stored-ground first tick (D-27) | Round 5 (`mcr13-t-w43-plasma-desc`, `--d27-probe`): stored `+0x314 = 0` with car ground 0.75 at tick 504; no output difference | observed (stored value differs from the seed); consequence not separated by captures; native seed now from the slot memory (resolved, section 1.1) | a first advance that crosses a boundary within 0.05 of the stored ground (synthetic pin only) |
 | Plasma reflection on flat ground (wall bounce) | Round 6 (`mcr13-t-w41-plasma-bounce-a`, world 41, ground 0): five XY reflections at ticks 526, 618, 740, 849 and 959; native matches all 480 live ticks (XY within 5e-9, direction within 4e-10, z within 6e-12, immunity 480 rows) | observed (prepared, round 6); the reflection is the edge routine's `+04` row path (section 1 of this note) | none for this pose; a wall at a steeper angle or a Plasma on a slope is still open |
@@ -353,6 +353,29 @@ rows compared, 0 mismatches. Status: **observed** (Original reflections and posi
 **native-compared** on this run. The native-test matrix of section 2 checks a single turn at a wall the car faces; it does not
 run a multi-bounce sequence like this one.
 
+### 4.3 Round 8: world-47 crest and rising-slope pilots (observed, prepared)
+
+Geometry (native, `course_graph_dump` on the canonical DAT, scratch scripts not committed): world 47
+has a raised strip along X at y about 2.07..2.74 (and its mirror at y -2.42..-1.76). Sampled along
+y = 2.4 the height is 0 for x in [-3.25, 3.25], rises linearly to 0.5 between |x| 3.25 and 6.5
+(face tilts 8.4 to 9.6 degrees from the triangle normals), and is flat at 0.5 beyond |x| 6.5. The strip
+is bounded by boundary edges. Pose words are micro-units; the shim writes horizontal shots only.
+
+| Run | Weapon | Pose (um, x y z yaw fx fy) | Result (602 ticks, `fun_proj_compare.py`) |
+| --- | --- | --- | --- |
+| `mcr13-t-w47-missile-crest-a` (T1) | 3 Missile | 0, 2400000, 0, 0, 1000000, 0 (flat, facing +X) | match; 169 immunity rows, 0 mismatches; max z 5.9e-8, ground 3.0e-8. Native track: z 0.03 at x 1.6 (tick 557), 0.31 at x 5.1 (617), 0.53 at x 7.0 (647): the missile climbs the ramp and levels on the plateau |
+| `mcr13-t-w47-plasma-crest-a` (T2) | 2 Plasma | same as T1 | match; 97 immunity rows, 0 mismatches; max z 5.9e-12, x 5.0e-9. Z held at 0.04 while the ground rises; the shot is removed on both sides after tick 600 at x about 3.8, where the ground reaches about 0.04 (inferred from the ground values; the routine is not separated) |
+| `mcr13-t-w47-missile-descend-a` (T3) | 3 Missile | 7000000, 2400000, 500000, 3141593, -1000000, 0 (plateau, z 0.5, facing -X) | match; 278 immunity rows, 0 mismatches; max z 6.0e-8, ground 5.9e-8. The missile follows the ground down the crest to flat ground (z 0.03 from tick 600), up the far ramp to the -X plateau (z 0.53 at x -7.07, tick 760), and stays alive to tick 781 |
+
+Results: the ground-follower path (Missile) follows a crest in both directions on a 0.5-high ramp
+with native-matched altitude, and the rising-slope intercept of a z-held Plasma matches the
+Original's removal tick. No native change was needed. Captures are in the ignored
+`analysis/raw/qa-harness/mcr13-t-w47-*` runs.
+
+Pilot budget (round 8, terrain path): 3 of 3 new pilots (T1, T2, T3). Not run: a lateral bank (see the
+row above), a pitched shot (blocked: the shim pose has no pitch), a shot fired from a sloped surface
+(T3 starts on the plateau, which is level), and the world-40 bridge and overpass (blocked as before).
+
 ## 5. Limits
 
 - Native-test results use fixed pose and fire direction. They test the native against the
@@ -362,9 +385,9 @@ run a multi-bounce sequence like this one.
   0.05. The native change is pinned by synthetic asset-free tests only.
 - D-28 is not probed by any capture. The native arithmetic change is pinned by asset-free tests
   on float32 inputs found by search, and verified neutral on the stored captures.
-- Downward and upward firing, crests, lateral banks, bridges and overpasses have no runs
-  (world 40 is not in the Fun track list; see the bridge row). Descending slope and near-boundary shots have
-  one run each.
+- Downward and upward (pitched) firing, lateral banks, bridges and overpasses have no runs
+  (world 40 is not in the Fun track list; see the bridge row). Round 8 added a crest in both
+  directions (world 47, section 4.3); the pitch of a shot cannot be staged with the current shim pose.
 - Owner-immunity start (D-32): resolved in round 6 (sections 1.2 and 4.1). The rounding decision
   is at the muzzle's exact boundary; a pose that moves the boundary by more than one float ulp
   would not exercise the same path.
