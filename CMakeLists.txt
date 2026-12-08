@@ -17,6 +17,7 @@ add_library(mcr_core STATIC
   src/audio/audio_mixer.cpp
   src/audio/combat_cues.cpp
   src/audio/race_audio_controls.cpp
+  src/audio/race_voice.cpp
   src/core/version.cpp
   src/formats/asphalt_duell_record_chain.cpp
   src/formats/asphalt_duell_resource139.cpp
@@ -449,6 +450,15 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_combat_cues_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME combat-cues COMMAND mcr_combat_cues_tests)
+
+    add_executable(mcr_combat_audio_playback_tests tests/combat_audio_playback_test.cpp)
+    target_link_libraries(mcr_combat_audio_playback_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_combat_audio_playback_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_combat_audio_playback_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME combat-audio-playback COMMAND mcr_combat_audio_playback_tests)
 
     add_executable(mcr_fun_participant_combat_tests tests/fun_participant_combat_test.cpp)
     target_link_libraries(mcr_fun_participant_combat_tests PRIVATE mcr_vehicle_simulation)
@@ -959,6 +969,16 @@ if(MCR_BUILD_TESTS)
       add_test(NAME record-chain-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_record_chain_asset_tests>" "${MCR_DAT_ASSET}")
+      add_executable(mcr_combat_audio_asset_tests tests/combat_audio_asset_test.cpp)
+      target_link_libraries(mcr_combat_audio_asset_tests PRIVATE mcr_core)
+      if(MSVC)
+        target_compile_options(mcr_combat_audio_asset_tests PRIVATE /W4)
+      else()
+        target_compile_options(mcr_combat_audio_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+      endif()
+      add_test(NAME combat-audio-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_combat_audio_asset_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME mesh-payload-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")

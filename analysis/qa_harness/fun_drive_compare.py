@@ -23,6 +23,10 @@ Usage:
   fun_drive_compare.py RUN_DIR --native-bin BIN [--levels E,T,A] [--world 41] [--end-tick N]
                        [--tolerance 2e-5] [--extra-id -1|0|1]
 
+Round 17: a run with a prepared P0 pose (manifest prepared_pose, or --pose-um) starts the native car at
+that pose and compares from its tick. The output has a jump_term block: at the charge-spend tick, the
+observed vel_z minus 0.88 against dot(forward, planar velocity) * sin(pitch) from the telemetry pitch.
+
 Labels: the Original side is observed (telemetry); the native side is the replay of the
 production library. Output is JSON on stdout.
 """
@@ -31,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import struct
 import subprocess
@@ -72,8 +77,12 @@ def read_extra_charge(path: Path) -> dict[int, tuple[int, int]]:
 def parse_p0_keys(manifest: dict) -> str:
     spans = []
     for spec in manifest.get("p0_keys", []):
-        start, end, mask = spec.split(":")
-        spans.append(f"{int(start, 0)}:{int(end, 0)}:{int(mask, 0)}")
+        # upgrade runs store "START:END:0xMASK" strings; purchase-runner runs store [start, end, mask] lists
+        if isinstance(spec, str):
+            start, end, mask = (int(v, 0) for v in spec.split(":"))
+        else:
+            start, end, mask = (int(v) for v in spec)
+        spans.append(f"{start}:{end}:{mask}")
     return ",".join(spans)
 
 
@@ -87,6 +96,9 @@ def main() -> int:
     ap.add_argument("--tolerance", type=float, default=2e-5)
     ap.add_argument("--extra-id", type=int, default=-1, choices=(-1, 0, 1),
                     help="native extra id (0 Jumpjets, 1 Nitro); default: from the run's special cell")
+    ap.add_argument("--pose-um", default="", metavar="X,Y,Z,YAW,FX,FY",
+                    help="P0 prepared pose (micro-units) applied at the manifest's pose tick; default: "
+                         "the manifest's prepared_pose if any, else the tick-0 telemetry pose (MCR-13 round 17)")
     args = ap.parse_args()
 
     run = Path(args.run_dir)
@@ -96,7 +108,24 @@ def main() -> int:
     end_tick = args.end_tick or max(by_tick)
     first = by_tick[0]
 
-    pose0 = [first.pos_x, first.pos_y, first.pos_z, first.yaw, first.fwd_x, first.fwd_y]
+    # A prepared pose (FUN_PREPARE_POSE, purchase runner --pose-um) is written at its race tick, so the
+    # native car starts there and the comparison begins at that tick (before it the car is at its grid pose).
+    prepared = manifest.get("prepared_pose") or {}
+    pose_tick = 0
+    if args.pose_um:
+        pose_um = [int(v) for v in args.pose_um.split(",")]
+        pose_tick = int(prepared.get("tick", 0))
+        if len(pose_um) != 6:
+            raise SystemExit("--pose-um needs six values: x,y,z,yaw,fx,fy")
+    elif prepared:
+        pose_um = prepared["p0_pose_um_x_y_z_yaw_fx_fy"]
+        pose_tick = int(prepared["tick"])
+    else:
+        pose_um = None
+    if pose_um is not None:
+        pose0 = [v / 1_000_000 for v in pose_um]
+    else:
+        pose0 = [first.pos_x, first.pos_y, first.pos_z, first.yaw, first.fwd_x, first.fwd_y]
     pose0_args = [dbits(v) for v in pose0]
     # Participant 1 parked far off the course, out of P0's reach (the Original run has no P1).
     pose1_args = [dbits(v) for v in (60.0, 60.0, 0.0, 0.0, 0.0, 1.0)]
@@ -142,7 +171,7 @@ def main() -> int:
     compared = 0
     speed_trace = []
     charge_diff = {"first_diff_tick": None, "original_charges": {}, "native_charges": {}}
-    for tick in range(0, end_tick + 1):
+    for tick in range(pose_tick, end_tick + 1):
         if tick not in by_tick or tick not in native:
             continue
         rec = by_tick[tick]
@@ -172,11 +201,34 @@ def main() -> int:
                                 "original_speed": round((rec.planar_vx ** 2 + rec.planar_vy ** 2) ** 0.5, 6),
                                 "native_speed": round((nvx ** 2 + nvy ** 2) ** 0.5, 6),
                                 "original_xy": [round(rec.pos_x, 6), round(rec.pos_y, 6)]})
+    # Jumpjets launch term (static +0x748 = dot(forward, planar velocity) * sin(pitch) + 0.88, FUN_0040d190):
+    # the tick where the live charge is spent, from the Original telemetry (observed pitch and velocity).
+    jump_term = None
+    if extra_id == 0 and charges:
+        ticks = sorted(charges)
+        for before, after in zip(ticks, ticks[1:]):
+            if charges[after][1] < charges[before][1] and after in by_tick:
+                rec = by_tick[after]
+                dot = rec.fwd_x * rec.planar_vx + rec.fwd_y * rec.planar_vy
+                term = dot * math.sin(rec.pitch)
+                jump_term = {
+                    "activation_tick": after,
+                    "pitch_rad": rec.pitch,
+                    "dot_forward_planar": dot,
+                    "dot_sin_pitch": term,
+                    "observed_vel_z": rec.vel_z,
+                    "observed_vel_z_minus_0p88": rec.vel_z - 0.88,
+                    "observed_term_minus_formula": (rec.vel_z - 0.88) - term,
+                    "planar_speed": math.hypot(rec.planar_vx, rec.planar_vy),
+                }
+                break
     result = {
         "run": run.name,
         "levels": args.levels,
         "extra_id": extra_id,
         "extra_charge": charge_diff,
+        "jump_term": jump_term,
+        "pose_tick": pose_tick,
         "p0_keys": keys,
         "ticks_compared": compared,
         "tolerance": args.tolerance,

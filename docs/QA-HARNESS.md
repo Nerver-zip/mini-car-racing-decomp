@@ -2210,3 +2210,95 @@ were run on them.
 - `cmake --build --preset dev` and `--preset core` pass. `ctest --preset dev -E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local"`: 101 of 101 passed. `ctest --preset core` with the same exclusions: 98 of 98 passed (`msd-local-asset` disabled by design).
 - `check_docs.py` passes. `mcr_preservation_audit.py` regenerated; `--check` passes.
 - The tree also contains the other session's uncommitted source, test and documentation edits; the builds and tests above include them. Nothing is committed.
+
+## Unequal-model separation, Jumpjets on a ramp, course-24 recapture and the final smoke, round 17 (MCR-13, 2026-12-08)
+
+Labels: **observed** = Original trace or native comparison in a run; **static** = pinned x86 read or the
+static formula; **inferred** = reasoned from observed rows. Path budget: A 1 of 3 new pilots, B 1 of 3, C 1 of 3.
+Every Wine launch passed the 1-minute load gate below 3 and the prefix profile hash `4cf7647c` check before it,
+and the post-run check logged `4cf7647c ok` (`/tmp/mcr13/pilot-gates.log`, not committed). Loads after runs were
+3 to 18 (Wine, Xvfb and the build). Native builds were refreshed from the final tree before the compares.
+
+### Summary
+
+- **Task 1, separating contact with unequal models: observed and native-compared; higher speed not reached.**
+  Run `mcr13-r17-sep-m7-a`: P0 (follower) on model 7, P1 (leader) on model 0, the round-16 geometry. `c = +1` for
+  victim 0 at tick 499 and `c = -1` for both victims at 500 (`fun_collision_sign.py`: 711 calls, 2 positive, 2 negative).
+  Native `fun_pair_compare --collision --model0 7 --model1 0`: health exact on both (P0 80, model 7's health), positions
+  within 4.4e-9, velocities within 1.5e-8. The leader is still at planar speed about 0.78 at contact, the same as
+  round 16. **Not done: a leader at higher speed.** See Blockers.
+- **Task 2, Jumpjets on a pitched ramp start: observed and native-compared; the vertical term is isolated.** Run
+  `mcr13-r17-jump-slope-a` (world 47, ramp x 3.25 to 6.5, z 0 to 0.5): Jumpjets bought, model 0, levels 0, SPACE at 798
+  while climbing at pitch 0.1655 rad. `fun_drive_compare` (502 ticks, 499 to 1000): x 1.5e-8, y exact, vx 1.0e-7,
+  vy exact, z 9e-8, vz 2.9e-8, health exact, charge exact. At the charge-spend tick the observed `vel_z - 0.88` is
+  0.311250 against `dot(forward, planar velocity) * sin(pitch) = 0.311250` (residual -1.1e-8).
+- **Task 3, course-24 reverse drift: not reproduced in a fresh original capture.** The run named in
+  `docs/DEVIATIONS.md` (`batch-c24-m7-left_turn`, absent since round 14) was recaptured. The native replay
+  (`mcr_qa_harness.py compare --original-run`, no Wine) matches over 360 ticks: raw pose 4.9e-6 at most, speed 5.0e-6,
+  `vel_z` 5.2e-7. The signed speed is negative from the reverse phase (-0.596 at tick 223), and the native matches
+  there too. Over ticks 200 to 300 the positions agree within 6.8e-7, including the tick-283 wall window. The
+  round-14 drift of about 0.001 per tick is therefore not present in this capture. What produced the older
+  discrepancy is not known: the old file is not in this checkout, so it cannot be compared.
+- **Task 4, final smoke on the final native tree: 33 of 33 PASS, 0 FAIL.** See the validation section.
+
+### Pilots (round 17)
+
+| Run | Route | Key facts | Native comparison |
+| --- | --- | --- | --- |
+| `mcr13-r17-sep-m7-a` | P0 model 7 (follower, parked, pose at 499 `4852646,-2490000,0,1570796,0,1000000`), P1 model 0 leader, `--p1-key 480:600:0x01`, no garage purchase | `c = +1` victim 0 at 499; `c = -1` both at 500; P1 60 to 59 at 500 in the native rows (P0 starts at 80, model 7) | `fun_pair_compare --collision --model0 7 --model1 0 --levels 0,0,0 --world 41`, 202 rows |
+| `mcr13-r17-jump-slope-a` | Jumpjets bought (`--buy special:3`), model 0, world 47, pose `0,2400000,0,0,1000000,0` at 499 (ramp foot, facing +X), P1 parked at `-7000000,2400000,500000,...` on the far plateau (`FUN_PREPARE_POSE_CAR1`), keys `500:798:0x01`, `798:804:0x101`, `804:1000:0x01`, `FUN_EXTRA_DIK=0x39` | captured, race entered; no health change; the pitch at the press is 0.1655 rad | `fun_drive_compare --extra-id 0 --levels 0,0,0 --world 47 --end-tick 1000` (new pose and jump-term options, below) |
+| `batch-c24-m7-left_turn` | solo time trial, course 24, model 7, scenario `left_turn` (the run named in DEVIATIONS) | `valid_drive`, 360 green ticks, max speed 3.33; signed speed negative from the reverse phase | `mcr_qa_harness.py compare --original-run`, diff report `batch-c24-m7-left_turn-native-r17` |
+
+Runs with a parked P1 or a slope route: no native change was needed for any of them. Ignored raw captures are under
+`analysis/raw/qa-harness/`.
+
+### Native and tool changes (round 17)
+
+- **No `src/` or `include/` change in this round.** The native changes in the tree (`race_voice.*`,
+  `native_race_viewer.cpp` default car-to-car pass, `fun_vehicle_collision_pass.hpp`) were made by another session
+  and are final; the quiet window below was measured after them.
+- **`analysis/qa_harness/fun_drive_compare.py`, three additions (QA tool only):**
+  1. `--pose-um X,Y,Z,YAW,FX,FY` or the manifest's `prepared_pose`: the native P0 starts at the prepared pose and the
+     comparison begins at the pose tick. Before, the start was the tick-0 telemetry pose (the grid), which is wrong for a
+     run that prepares a pose at 499.
+  2. `parse_p0_keys` accepts the purchase runner's `[start, end, mask]` lists as well as the upgrade runner's strings.
+     Before, the purchase manifests failed the compare.
+  3. A `jump_term` block: at the charge-spend tick, observed `vel_z - 0.88` against `dot(forward, planar velocity) *
+     sin(pitch)` from the telemetry pitch.
+- **Collision default.** `MCR_FUN_VEHICLE_COLLISIONS` was left unset for all round-17 runs. A1 uses `fun_pair_replay`
+  with `--collision` (the replay does not read that variable). B1 is a single car. The course-24 compare uses the viewer,
+  and I recompared it with `MCR_FUN_VEHICLE_COLLISIONS=0`: `diff_report.json` `max_abs` is identical to the default run
+  (raw pose 4.918e-6 both). The course is solo, so the pass has no partner.
+
+### Blockers (round 17, exact)
+
+1. **Higher leader speed (task 1) not reached.** P1 key spans start at 480 (the countdown ends there, inferred from the
+   480 start), and the pose of the follower is applied at its tick (499 here). The leader is at about 0.78 units/s at
+   that tick, the same as round 16. A faster leader needs the follower placed at the leader's later position, and the
+   native replay applies the follower pose at tick 0. The replay would then have the follower on the leader's path
+   before the pose tick, so it cannot match the Original without a pose-at-tick path. That needs a `CombatScenario`
+   state setter (no public API exists), which is a library change and was not made after the native freeze.
+2. **Separating contact at speed with a second unequal pair** not run: budget A 1 of 3 used; the blocker above applies.
+3. **Jumpjets on the ramp:** the descent, the landing and a higher-speed launch are not run. The pose is at the ramp
+   foot (flat), so the slope is reached while the car climbs (inferred from the pitch of 0.1655 rad at the press).
+4. **Course-24 drift cause:** not located. The fresh capture does not show it, so there is nothing to fix from it.
+
+### Validation (round 17)
+
+- **Quiet window.** The coordinator's native freeze was at 16:23:14 UTC (marker `/tmp/mcr13/r17/quiet-start.marker`).
+  `find src include -newer <marker>` returned 0 files at 16:33:20 (after 10 minutes), and 0 again after the smoke.
+- **Dev rebuild.** `cmake --build --preset dev` rc 0 at 16:35 (after the window opened, no source change). Binary
+  `build/dev/mini-car-racing` SHA-256 `740e628c58fec099937c39c0ad82b3f05894095727ef775d4e9145395bd71c4e`.
+  The build printed `ninja: warning: premature end of file; recovering` and one `-Wunused-function` warning in
+  `tests/fun_damage_effects_test.cpp` (not in this round's files).
+- **Smoke matrix.** `env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3
+  analysis/scripts/mcr-fun-frontend-smoke.py --mode all`: **33 of 33 PASS, 0 FAIL** (11 deathmatch, 11 capture, 11
+  keep), exit 0, on the binary above. Profile hash `4cf7647c` before and after. Log `/tmp/mcr13/r17/smoke.log` (not
+  committed). The smoke is not a parity proof.
+- **Native builds.** `fun_pair_replay` rebuilt from `analysis/qa_harness/fun_pair_replay.cpp` against
+  `build/dev/libmcr_vehicle_simulation.a` and `libmcr_core.a` after the final dev build.
+- **Tests and documents.** `ctest --preset dev -E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local"`:
+  102 of 103 passed, 1 skipped by design (`native-race-projection-local-capture`), exit 0. `ctest --preset core` with the
+  same exclusions: 100 of 100 passed (`msd-local-asset` disabled by design), exit 0. `check_docs.py` passes.
+  `mcr_preservation_audit.py` regenerated; `--check` passes.
+- Nothing is committed.

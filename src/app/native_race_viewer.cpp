@@ -9,6 +9,7 @@
 #include "mcr/audio/sound_record_queue.hpp"
 #include "mcr/render/frontend_pointer.hpp"
 #include "mcr/audio/race_audio_controls.hpp"
+#include "mcr/audio/race_voice.hpp"
 #include "mcr/platform/sdl_audio_backend.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
@@ -2297,19 +2298,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 // FUN_00443fc0: the request's volume byte is stored on its record.
                 records.set_volume(handle, level.value_or(audio::original_queued_level(options.master_volume)));
                 const auto volume = records.volume(handle).value_or(0U);
-                audio::AudioMixer::Parameters parameters;
-                // Countdown, green and finish requests carry no coordinates.
-                const bool positional = id == audio::SoundId::barrier ||
-                    id == audio::SoundId::segment_tracked ||
-                    id == audio::SoundId::destruction || id == audio::SoundId::jumpjet ||
-                    id == audio::SoundId::oil || id == audio::SoundId::glue ||
-                    id == audio::SoundId::ammo_pickup || id == audio::SoundId::armor_pickup ||
-                    id == audio::SoundId::pickup_spawn || id == audio::SoundId::shield_block ||
-                    id == audio::SoundId::mine_drop || id == audio::SoundId::mine_explode ||
-                    id == audio::SoundId::oil_drop || id == audio::SoundId::glue_drop ||
-                    id == audio::SoundId::empty_weapon;
-                parameters.gain = audio::original_race_voice_gain(volume, options.master_volume, positional);
-                const int slot = sound_backend->play(*sound_clips[i], parameters);
+                // Countdown, green, finish and flag requests carry no coordinates (audio::race_one_shot_voice).
+                const auto voice = audio::race_one_shot_voice(id, volume, options.master_volume);
+                const bool positional = voice.positional;
+                const int slot = sound_backend->play(*sound_clips[i], voice.parameters);
                 if (slot >= 0) {
                     placed[static_cast<std::size_t>(slot)] = {
                         source ? (*source)[0] : listener[0], source ? (*source)[1] : listener[1],
@@ -5067,11 +5059,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     const auto hazard_action = hazard_loop.observe(state.car_active, state.hazard_cooldown);
                     if (sound_backend && hazard_clip < sound_clips.size()) {
                         if (hazard_slot >= 0) {
-                            audio::AudioMixer::Parameters p;
-                            // The loop is at the car, which is the listener (FUN_0040c280 updates its position).
-                            p.gain = audio::original_race_voice_gain(255U, options.master_volume, true);
-                            p.priority = 1;
-                            p.loop = true;
+                            // The loop is at the car, which is the listener (audio::race_hazard_loop).
+                            const auto p = audio::race_hazard_loop(options.master_volume);
                             if (hazard_action == simulation::HazardLoopPresenter::Action::stop) {
                                 sound_backend->stop(hazard_slot);
                                 hazard_slot = -1;
@@ -5080,11 +5069,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                         } else if (hazard_action == simulation::HazardLoopPresenter::Action::start &&
                                    sound_clips[hazard_clip]) {
-                            audio::AudioMixer::Parameters p;
-                            // The loop is at the car, which is the listener (FUN_0040c280 updates its position).
-                            p.gain = audio::original_race_voice_gain(255U, options.master_volume, true);
-                            p.priority = 1;
-                            p.loop = true;
+                            const auto p = audio::race_hazard_loop(options.master_volume);
                             hazard_slot = sound_backend->play(*sound_clips[hazard_clip], p);
                             if (hazard_slot >= 0)
                                 placed[static_cast<std::size_t>(hazard_slot)] = {};
@@ -5509,17 +5494,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 frontend_record->fun_loadout)
                 app::fun_apply_ram_booster(original_context.initial_state,
                                            *frontend_record->fun_loadout);
-            // Opt-in car-to-car pass (MCR-13): off unless MCR_FUN_VEHICLE_COLLISIONS=1 is set
-            // in a Fun sandbox session with equipment. The owner's box extents come from the
-            // model payload and the mass slot (+0xaa8, nominal speed) from the car's
-            // parameters, which include the purchased upgrade levels.
-            // Default on, as the original runs the routine every frame. A solo Fun car has no pair,
-            // so the pass writes nothing for it. MCR_FUN_VEHICLE_COLLISIONS=0 turns it off, =1
-            // forces it on. With the QA controlled participant (not original) the default stays
-            // off so the QA fixtures keep their baseline.
+            // Car-to-car pass (MCR-13): on by default in a Fun sandbox session with equipment; the
+            // owner's box extents come from the model payload and the mass slot (+0xaa8, nominal
+            // speed) from the car's parameters, which include the purchased upgrade levels.
+            // MCR_FUN_VEHICLE_COLLISIONS=0 turns it off, =1 forces it on (simulation::
+            // fun_vehicle_collisions_requested). A solo car has no pair, so the pass writes nothing.
             const char* collisions_env = std::getenv("MCR_FUN_VEHICLE_COLLISIONS");
-            const bool qa_controlled = std::getenv("MCR_QA_FUN_CONTROLLED_PARTICIPANT") != nullptr;
-            const bool collisions_requested = collisions_env ? collisions_env[0] == '1' : !qa_controlled;
+            const bool collisions_requested = simulation::fun_vehicle_collisions_requested(collisions_env);
             if (collisions_requested && drive_options.fun_session &&
                 drive_options.fun_equipment) {
                 drive_options.fun_local_collision =

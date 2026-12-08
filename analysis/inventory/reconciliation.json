@@ -1120,7 +1120,8 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
+     "analysis/evidence/MCR-13-ROUND17-NATIVE.md"
     ]
    },
    {
@@ -1345,7 +1346,8 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-ROUND17-NATIVE.md"
     ]
    },
    {
@@ -4701,7 +4703,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/FRONTEND-AUDIO.md"
+     "analysis/evidence/FRONTEND-AUDIO.md",
+     "analysis/evidence/MCR-13-ROUND17-NATIVE.md"
     ]
    },
    {
@@ -7528,7 +7531,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "Runtime: one natural two-car contact pair (2 contacts, ticks 468 and 497) matches the original's damage amounts exactly and positions, yaw and grip to 2.2e-8; velocities match after the restitution fix `e = 0.95 + 0.5c` for `c < 0` (`fun-duel-contact-b`). Ram-Booster branch checked with a prepared `+0xb08` flag (damage 22 and 6, both matched). Round 3 (2026-12-07): a purchased Ram-Booster pair (`mcr13-ram-buy-m4-a`, control `mcr13-ram-control-m4-a`) matches the native routine at ticks 598 and 654: victim damage 31 and 8 with the flag, 7 and 0 without, the owner's own damage 1 in both, positions and yaw exact, velocities within 3e-8 (the victim is the car whose slot is `this`, and the source is the other car's flag). Round 5 (2026-12-07): the frag-a overlap (`mcr13-cluster-m6-frag-a`, one call per tick for the pair) matches on the pre-call bodies at tick 499 (depth 0.030436, each car moved 0.015218, damage 0); the earlier 0.0076 gap was a replay start-pose error (MCR-13 R13R round 5), and the integrated compare of frag-a, frag-b and both Ram-Booster runs now matches the original within 2e-5. `c > 0` restitution, spark and other speeds/angles unverified",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Wired into the opt-in Fun drive-loop pass (`NativeOriginalDriveLoopOptions::fun_vehicle_collisions`, default off, `resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step (R13R). Default sessions never run it: the race viewer does not enable the pass, and solo play has no second car. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source. x87 precision is approximated and results are not bit-exact. The Fun-race writer is `FUN_004229f0` at `0x422c72` (`+0xb08 = 1`) and `0x422c80` (`+0xb09 = 1`). It fires only when the row special is 0 or 1, and every writer of that row field found in the image stores `-1` (R13C). Time Trial (`FUN_00422290`) stores `+0xb08 = 1` unconditionally (`0x422492`, `0x42287e`). The spark request (key 368, `push 0x170` at `0x40e439`, call `0x40e43e`, gated on a positive maximum impulse at `0x40e3fe`) is emitted as the `collision_barrier` cue in the Fun loop; the `FUN_00443fc0` intensity call is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
+     "limitations": "Wired into the opt-in Fun drive-loop pass (`NativeOriginalDriveLoopOptions::fun_vehicle_collisions`, default off, `resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step (R13R). Since round 17 the race viewer enables the pass in every Fun sandbox session with equipment, so the QA stationary fixture runs it live by default (not captured against the original); solo play has no second car and no pair. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source. x87 precision is approximated and results are not bit-exact. The Fun-race writer is `FUN_004229f0` at `0x422c72` (`+0xb08 = 1`) and `0x422c80` (`+0xb09 = 1`). It fires only when the row special is 0 or 1, and every writer of that row field found in the image stores `-1` (R13C). Time Trial (`FUN_00422290`) stores `+0xb08 = 1` unconditionally (`0x422492`, `0x42287e`). The spark request (key 368, `push 0x170` at `0x40e439`, call `0x40e43e`, gated on a positive maximum impulse at `0x40e3fe`) is emitted as the `collision_barrier` cue in the Fun loop; the `FUN_00443fc0` intensity call is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/vehicle_collision.hpp",

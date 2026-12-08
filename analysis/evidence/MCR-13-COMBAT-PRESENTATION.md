@@ -313,3 +313,14 @@ python3 -I analysis/scripts/mcr13_combat_callsites.py \
   --dis analysis/raw/mcr13-combat/text.dis \
   --functions analysis/inventory/functions.json > analysis/raw/mcr13-combat/callsites-443e10.json
 ```
+
+## Round 17 addendum (native, 2026-12-08)
+
+- Key 417 (hazard loop): the Original loop log of `mcr13-r13-haz46-audio-a` shows the loop playing (flags `0x20`, read as
+  playing) on ticks 540 to 563, 24 ticks after the type-2 hit at 539, with gain 255, pitch 1 and looping; the
+  `mcr13-r13-haz46-parked-a` run matches the presenter from tick 500. The native presenter reproduces both windows
+  (`test_hazard_loop_matches_original_windows`). Audible output is not observed.
+- Type-2 hazard contact: the Original enqueue at tick 539 carries `id=-1` (no key), so the contact plays no sound.
+- Keys 362, 368, 421 and the terrain keys: no Original audio record exists in the checkout. Their routing, volume, gain and
+  loop policy are tested offline (`combat-audio-playback`) and on the canonical DAT (`combat-audio-local-asset`).
+- Details and the partial-row audit: `MCR-13-ROUND17-NATIVE.md`.

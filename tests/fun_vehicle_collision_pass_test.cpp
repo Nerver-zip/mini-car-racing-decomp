@@ -589,6 +589,16 @@ void test_two_participants_match_combat_scenario_pair() {
           "a Ram-Booster source raises the victim's damage in both paths");
 }
 
+void test_viewer_default_policy() {
+    // MCR_FUN_VEHICLE_COLLISIONS: unset is on (including the QA stationary fixture, which is
+    // now live-tested by default), "1" is on, "0" and any other value are off.
+    check(fun_vehicle_collisions_requested(nullptr), "unset environment enables the pass");
+    check(fun_vehicle_collisions_requested("1"), "=1 enables the pass");
+    check(!fun_vehicle_collisions_requested("0"), "=0 disables the pass");
+    check(!fun_vehicle_collisions_requested(""), "an empty value disables the pass");
+    check(!fun_vehicle_collisions_requested("yes"), "a non-1 value disables the pass");
+}
+
 int main() {
     test_inputs_are_validated();
     test_pass_matches_production_routine();
@@ -601,6 +611,7 @@ int main() {
     test_loop_order_is_deterministic_with_collisions();
     test_single_member_is_a_no_op();
     test_two_participants_match_combat_scenario_pair();
+    test_viewer_default_policy();
     if (failures != 0) {
         std::cerr << failures << " fun vehicle collision pass check(s) failed\n";
         return 1;

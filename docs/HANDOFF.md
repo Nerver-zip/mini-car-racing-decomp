@@ -22,10 +22,9 @@ targets and never shoot, deploy or steer. Hosted extra participants
 empty by default) are native-only fixtures with their own front world, trigger,
 equipment and rear trigger; their shots and rear objects damage the owner and
 the other cars through the production path. A spec may carry a scripted drive
-input. Default sessions are unchanged: no hosted spec, no car-to-car pass, no drive script.
+input. Default sessions: no hosted spec and no drive script. The car-to-car pass runs in every Fun sandbox session with equipment (round 17; `MCR_FUN_VEHICLE_COLLISIONS=0` turns it off).
 
-Car-to-car: the Fun drive loop has an opt-in pass (`fun_vehicle_collisions`, default off,
-not set by the race viewer). The owner's extents are derived from the model payload and
+Car-to-car: the Fun drive loop has a pass (`fun_vehicle_collisions`; off by default in the loop options, and set by the race viewer in every Fun sandbox session with equipment, including the QA fixture since round 17). The owner's extents are derived from the model payload and
 the purchased levels (`original_vehicle_collision_inputs`, D-30); the `+0xaa8` term is the
 nominal speed, not a mass. A purchased Ram-Booster sets `+0xb08` and reaches the routine; a
 purchased pair matches the native routine (P1 takes 31 against 7 in the control). No live race
@@ -55,7 +54,7 @@ press of `mcr13-r15-emp-nitro-c2` matches the Original end to end (`analysis/evi
 
 Main open items: moving targets (only Homing observed); two or more opponents (native-only);
 D-32; fire cues for Swarmer and EMP-Missile (D-25, static only); terrain impact cues need the front projectile world to report the expiry reason (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
-D1 edge-height operand (static only); a live race with the car-to-car pass; the spark and the `c > 0`
+D1 edge-height operand (static only); a live race with the car-to-car pass (on by default in the QA fixture since round 17, not captured); the spark and the `c > 0`
 restitution branch; reverse and brake against the original; the `+0xa14` latch presentation consumer;
 an original full-pool capture for the rear pool; raw output and tolerance comparisons for Ammo Up and
 Armor Up; a run that logs key 421 at a flag pickup; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24

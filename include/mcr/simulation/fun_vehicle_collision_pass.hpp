@@ -89,4 +89,15 @@ struct FunVehicleCollisionReport {
 FunVehicleCollisionReport resolve_fun_vehicle_collisions(std::span<FunCollisionMember> members,
                                                          FunCombatAttribution& combat);
 
+// Viewer policy for the car-to-car pass in a Fun session with equipment. `env` is the raw
+// MCR_FUN_VEHICLE_COLLISIONS value (nullptr when unset): "1" forces the pass on, "0" or any
+// other value turns it off. Unset means on, in every Fun sandbox, including the QA stationary
+// fixture (MCR_QA_FUN_CONTROLLED_PARTICIPANT): the original runs the routine on every frame, so
+// a live multi-car session is the case the pass exists for. A solo car has no pair and is
+// unaffected. Earlier rounds defaulted to off with the fixture to keep its baseline; see
+// docs/DEVIATIONS.md (D-30).
+[[nodiscard]] constexpr bool fun_vehicle_collisions_requested(const char* env) noexcept {
+    return env == nullptr || env[0] == '1';
+}
+
 } // namespace mcr::simulation
