@@ -5,6 +5,7 @@
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_vehicle_collision_pass.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -102,6 +103,15 @@ public:
     void append_rear_targets(std::vector<RearContactTarget>& out) {
         for (auto& entry : entries_)
             out.push_back({entry.id, entry.car, entry.params, entry.equipment});
+    }
+
+    // Appends one car-to-car member per fixture (ascending ids). The fixtures are
+    // copies of the owner's model, so they take the owner's collision inputs. They
+    // are never physics-stepped, but the pass can push them.
+    void append_collision_members(std::vector<FunCollisionMember>& out,
+                                  const FunCollisionInputs& inputs) {
+        for (auto& entry : entries_)
+            out.push_back({entry.id, &entry.car, &entry.equipment, inputs});
     }
 
     // Restores the fixture poses, equipment and lifecycle. The caller resets

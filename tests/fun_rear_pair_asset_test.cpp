@@ -18,6 +18,12 @@
 //     (damage 8); P0 100 -> 99 at tick 598 (damage 1, the booster owner's own impulse is not
 //     tripled). mcr13-ram-control-m4-a (same geometry, no purchase): P1 60 -> 53 (damage 7), no
 //     change at 654, P0 100 -> 99.
+//   * mcr13-glue-m4-rear-b (defense:3, Van, P1 scripted up over 500..598): the glue flag is set at
+//     tick 601 and P1's planar speed falls from 1.907 to 0 at tick 602 (the 2*v^5 term).
+//   * mcr13-cluster-m6-frag-b (defense:5, model 6, P0 at y -2.139214, P1 parked): the fragment
+//     aimed at P1 hits it at tick 739 (60 -> 40); P0 and P1 are otherwise unchanged.
+//   * mcr13-homing-m4-mov-a (weapon:8, Van, P0 at y -2.139 firing at 504, P1 scripted up over
+//     500..559): Homing hits the moving P1 at tick 537 (60 -> 20) and does not hit again.
 // The native runs use CombatScenario with the same initial conditions; the Ram-Booster case
 // enables the car-to-car step with the original's box offsets, masses and source flag.
 // The canonical DAT (argv[1]) is required; the test exits with status 77 when absent.
@@ -51,9 +57,10 @@ constexpr std::size_t course_world = 41U;
 constexpr std::size_t model_van = 4U;     // Van: mounts mine, oil, glue, EMP mine, Ram-Booster
 constexpr std::size_t model_cluster = 6U; // mounts all five defense items
 constexpr std::size_t model_micro = 0U;   // P1 in every run
-constexpr std::uint64_t end_tick = 700U;
+constexpr std::uint64_t end_tick = 900U;  // longest pilot end (homing 900)
 constexpr std::int32_t rear_mine_emp = 3;   // rear IDs: 0 mine, 1 oil, 2 glue, 3 EMP mine, 4 cluster
 constexpr std::int32_t rear_cluster = 4;
+constexpr std::int32_t rear_glue = 2;
 
 double from_bits(std::uint64_t bits) {
     double value = 0.0;
@@ -95,6 +102,19 @@ constexpr Pose p0_ram_pose{0x4013691c087442c8ULL, 0xc00c000000000000ULL, 0x00000
 constexpr Pose p1_grid_pose{0x4013691c2042fee5ULL, 0xc003838263000000ULL, 0x0000000000000000ULL,
                             0xbdec306f72d00000ULL, 0x3ff0000000000000ULL, 1.5707963267948966};
 
+// MCR-13 fragment-hit pilot (mcr13-cluster-m6-frag-b): P0 drops the cluster 0.30 north of
+// the parked P1, so the fragment aimed at P1 (ID 9, slot 6 at -Y) reaches it at tick 739.
+// The recorded P0 pose at tick 499 equals the requested one: no car-to-car overlap.
+constexpr Pose p0_cluster_hit_pose{0x4013691c087442c8ULL, 0xc0011d1c3ac929aaULL, 0x0000000000000000ULL,
+                                   0x3f1921f7cd9ef404ULL, 0x3feffffffd885918ULL, 1.570796};
+// MCR-13 moving-Homing pilot (mcr13-homing-m4-mov-a): P0 (Van) faces -X at y = -2.139 and
+// fires at 504; P1 (Micro) drives +Y over 500..559 and is hit at tick 537 (60 -> 20).
+// fx and fy are the recorded doubles at tick 499 (fy is the post-update value -4.1e-10).
+constexpr Pose p0_homing_pose{0x4015ee3ac0c62e4dULL, 0xc0011cac083126e9ULL, 0x0000000000000000ULL,
+                              0xbff0000000000000ULL, 0xbdfc306f72d00000ULL, 3.141593};
+constexpr std::int32_t front_homing = 1;   // ID 1 (Homing), bought as weapon:8 in the garage
+constexpr float homing_muzzle_half_extent = 0.13624316453933716F;  // float bits 1040941908 (Van)
+
 // Car-to-car bodies of the Ram-Booster run (original pre-call bytes at tick 598).
 constexpr std::array<float, 4> p1_extents{-0.04513867571949959F, 0.04537500441074371F,
                                           -0.08921387046575546F, 0.08921387046575546F};
@@ -108,6 +128,7 @@ struct Run {
     std::vector<double> p1_vx, p1_vy, p1_x, p1_y;
     std::vector<std::uint32_t> p1_emp_mask;
     std::vector<std::int32_t> p1_emp3;
+    std::vector<bool> p1_glue;
     std::vector<std::size_t> rear_items;
     std::vector<std::size_t> p0_shots;
 };
@@ -122,6 +143,10 @@ struct Setup {
     std::optional<std::pair<std::uint64_t, std::uint64_t>> p1_throttle;
     bool ram_booster;
     bool vehicle_collisions;
+    // Front weapon (homing case): ID, and the inclusive fire span [fire_start, fire_last].
+    std::int32_t front_weapon_id{-1};
+    std::uint64_t fire_start{}, fire_last{};
+    float muzzle_half_extent{};
 };
 
 CombatParticipantSpec make_spec(std::uint8_t id, std::size_t model_index,
@@ -151,6 +176,16 @@ Run run_pair(const CourseCollisionWorld& course,
              const mcr::formats::AsphaltDuellMeshPayloadView& view_p1, const Setup& setup) {
     CombatParticipantSpec p0 = make_spec(0, setup.model0, view_p0, setup.pose0);
     CombatParticipantSpec p1 = make_spec(1, model_micro, view_p1, p1_grid_pose);
+    // The purchase profiles have no upgrades bought (levels 0,0,0, as fun_pair_replay's
+    // FUN_PAIR_LEVELS); the production default 2,2,0 shifts post-hit velocity by up to 0.029.
+    for (CombatParticipantSpec* spec : {&p0, &p1}) {
+        spec->engine_upgrade_level = 0;
+        spec->tire_upgrade_level = 0;
+        spec->armor_upgrade_level = 0;
+        const auto params = OriginalVehicleParameters::from_model_index(spec->model_index, 0, 0, 0);
+        spec->initial.max_health = params.max_health;
+        spec->initial.current_health = params.max_health;
+    }
     if (setup.rear_id >= 0) {
         p0.rear_weapon_id = setup.rear_id;
         p0.equipment.rear_remaining = 1U;  // one charge bought in the garage
@@ -167,6 +202,14 @@ Run run_pair(const CourseCollisionWorld& course,
     }
     if (setup.p1_throttle) {
         apply_span(p1.script, setup.p1_throttle->first, setup.p1_throttle->second, 0x01U);
+    }
+    if (setup.front_weapon_id >= 0) {
+        // One round, as the replay does for FUN_PAIR_* front-weapon runs.
+        p0.front_weapon_ids = {setup.front_weapon_id, -1, -1};
+        p0.equipment.front[0] = {1U, 1U, 1U};
+        p0.muzzle_half_extent = setup.muzzle_half_extent;
+        for (auto t = setup.fire_start; t <= setup.fire_last && t < p0.script.size(); ++t)
+            p0.script[t].fire_held[0] = true;
     }
     if (setup.ram_booster) {
         p0.ram_booster = true;
@@ -193,6 +236,7 @@ Run run_pair(const CourseCollisionWorld& course,
         out.p1_y.push_back(record.participants[1].position[1]);
         out.p1_emp_mask.push_back(record.participants[1].emp_mask);
         out.p1_emp3.push_back(scenario.car(1U).emp.remaining[3]);
+        out.p1_glue.push_back(scenario.car(1U).glue_active);
         out.rear_items.push_back(scenario.all_rear_objects().size());
         out.p0_shots.push_back(scenario.shots(0U).size());
     }
@@ -334,6 +378,51 @@ int main(int argc, char** argv) {
         check(r.p1_health[700] == 53, "Ram control: no second contact for the plain impulse");
         check(r.p0_health[598] == 99 && r.p0_health[700] == 99,
               "Ram control: P0 takes damage 1, the same as the purchased run");
+    }
+
+    // Case 4: glue (P0 Van drops glue at 504; P1 scripted up over 500..598). The original sets
+    // the glue flag at tick 601 and P1's planar speed falls from 1.907 to 0 at tick 602.
+    {
+        Setup setup{model_van, p0_rear_pose, rear_glue, 500U, 506U, 0x85U, 545U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{500U, 599U},
+                    false, false};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(!r.p1_glue[600] && r.p1_glue[601], "glue: P1 glue flag first set at tick 601");
+        check(r.p1_health[900] == 60, "glue: glue deals no damage to P1");
+        check(std::fabs(r.p1_vy[601] - 1.9070137202868294) < 1e-7,
+              "glue: P1 vy at tick 601 matches the original (1.9070137)");
+        check(std::fabs(r.p1_vx[602]) < 1e-12 && std::fabs(r.p1_vy[602]) < 1e-12,
+              "glue: P1 planar speed is zero at tick 602 (2*v^5 loss, one tick)");
+        check(std::fabs(r.p1_y[602] - (-1.2866908458585609)) < 1e-8,
+              "glue: P1 stays at y -1.2866908 on the glue");
+    }
+    // Case 5: fragment hit on the parked P1 (P0 model 6 drops the cluster at 504, 0.30 north
+    // of P1). The fragment aimed at -Y reaches P1 at tick 739 (60 -> 40, 20 damage).
+    {
+        Setup setup{model_cluster, p0_cluster_hit_pose, rear_cluster, 500U, 506U, 0x85U, 545U,
+                    std::nullopt, std::nullopt, false, false};
+        const auto r = run_pair(course, *view_cluster, *view_micro, setup);
+        check(r.p1_health[738] == 60 && r.p1_health[739] == 40,
+              "fragment hit: P1 60 -> 40 at tick 739 (one 20-damage fragment)");
+        check(r.p1_health[900] == 40, "fragment hit: no further fragment hits P1");
+        check(r.p0_health[900] == 80, "fragment hit: the deployer P0 takes no damage");
+        check(std::fabs(r.p1_y[499] - (-2.4392135366797447)) < 1e-12,
+              "fragment hit: P1 is not displaced at tick 499 (no car-to-car overlap)");
+    }
+    // Case 6: moving-target Homing (P0 Van at y -2.139 fires at 504; P1 Micro drives +Y over
+    // 500..559). The original hits P1 at tick 537 (60 -> 20) and the shot does not hit again.
+    {
+        Setup setup{model_van, p0_homing_pose, -1, 0U, 0U, 0U, 0U, std::nullopt,
+                    std::pair<std::uint64_t, std::uint64_t>{500U, 560U}, false, false,
+                    front_homing, 504U, 506U, homing_muzzle_half_extent};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[536] == 60 && r.p1_health[537] == 20,
+              "homing: moving P1 is hit at tick 537 (one 40-damage hit)");
+        check(r.p1_health[900] == 20, "homing: no second hit on the moving P1");
+        check(std::fabs(r.p1_y[537] - (-2.2439186991496545)) < 1e-9,
+              "homing: P1 y at tick 537 matches the original");
+        check(std::fabs(r.p1_vy[537] - 0.9656289302606276) < 1e-9,
+              "homing: P1 vy at tick 537 matches the original");
     }
 
     if (failures == 0) std::cout << "PASS: fun_rear_pair_asset\n";

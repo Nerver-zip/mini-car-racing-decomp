@@ -236,15 +236,17 @@ at `0x422c51`, `add eax,0xbb8` at `0x422c8a`), so the flags are `[eax+0x194]`
   SDL. Store points use `float` (`fstp DWORD`) or `double` (`fstp QWORD`)
   rounding. x87 80-bit intermediates are approximated with double.
 - **Not bit-exact** with the original. No runtime parity is claimed.
-- Not called from `original_physics` or the native race loop. It is called only
-  by the opt-in `CombatScenario` pairwise step
-  (`CombatScenarioConfig::vehicle_collisions`, default off). The solo race loop
-  keeps it off: with one car there are no pairs, so a call would change nothing.
+- Not called from `original_physics`. It is called only by the opt-in pair
+  passes: the `CombatScenario` pairwise step (`CombatScenarioConfig::vehicle_collisions`,
+  default off) and the Fun drive-loop pass `resolve_fun_vehicle_collisions`
+  (`NativeOriginalDriveLoopOptions::fun_vehicle_collisions`, default off, not set
+  by the race viewer). Solo play never runs a pair, so default sessions are unchanged.
 - Garage carry-over (`include/mcr/app/fun_loadout.hpp`): `fun_ram_booster_equipped`
   returns `special.cell == 0 && special.level > 0`. `fun_apply_ram_booster`
   copies that into `OriginalVehicleState::fun_ram_booster_source`, and the race
-  viewer calls it for Fun sessions. The field is read only by
-  `CombatScenario`'s collision adapter. `step_original_vehicle` never reads it,
+  viewer calls it for Fun sessions. The field is read only by the two pair
+  passes (`CombatScenario`'s adapter and `resolve_fun_vehicle_collisions`).
+  `step_original_vehicle` never reads it,
   which `fun-session-lifecycle` checks (identical telemetry with the flag on and
   off). Fixture participants clear the flag.
   `src/app/frontend_profile.cpp` maps a saved special `>= 0` to

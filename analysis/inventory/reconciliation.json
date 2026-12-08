@@ -4781,6 +4781,7 @@
     "mentions": [
      "analysis/evidence/MCR-11-2-COLLISION-SPARK.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -7343,9 +7344,9 @@
       "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`; standalone fixtures only (`tests/vehicle_collision_test.cpp`)",
+     "fidelity_text": "`NONE` by default; opt-in fixtures (`tests/vehicle_collision_test.cpp`, `tests/fun_vehicle_collision_pass_test.cpp`)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Standalone; no native race path calls it. The corner values come from the instruction decode; no runtime capture.",
+     "limitations": "Called only by the opt-in pair paths: the Fun drive-loop pass (`resolve_fun_vehicle_collisions`, default off) and the opt-in `CombatScenario` step. The corner values come from the instruction decode; no runtime capture.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/vehicle_collision.hpp",
@@ -7378,7 +7379,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "Runtime: one natural two-car contact pair (2 contacts, ticks 468 and 497) matches the original's damage amounts exactly and positions, yaw and grip to 2.2e-8; velocities match after the restitution fix `e = 0.95 + 0.5c` for `c < 0` (`fun-duel-contact-b`). Ram-Booster branch checked with a prepared `+0xb08` flag (damage 22 and 6, both matched). Round 3 (2026-12-07): a purchased Ram-Booster pair (`mcr13-ram-buy-m4-a`, control `mcr13-ram-control-m4-a`) matches the native routine at ticks 598 and 654: victim damage 31 and 8 with the flag, 7 and 0 without, the owner's own damage 1 in both, positions and yaw exact, velocities within 3e-8 (the victim is the car whose slot is `this`, and the source is the other car's flag). `c > 0` restitution, spark and other speeds/angles unverified",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Wired only into the opt-in `CombatScenario` pairwise step (R13R). The native race loop never calls it in solo play, since no other car moves. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source. x87 precision is approximated and results are not bit-exact. The Fun-race writer is `FUN_004229f0` at `0x422c72` (`+0xb08 = 1`) and `0x422c80` (`+0xb09 = 1`). It fires only when the row special is 0 or 1, and every writer of that row field found in the image stores `-1` (R13C). Time Trial (`FUN_00422290`) stores `+0xb08 = 1` unconditionally (`0x422492`, `0x42287e`). Spark handle gating is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
+     "limitations": "Wired into the opt-in Fun drive-loop pass (`NativeOriginalDriveLoopOptions::fun_vehicle_collisions`, default off, `resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step (R13R). Default sessions never run it: the race viewer does not enable the pass, and solo play has no second car. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and mass `+0xaa8` are caller inputs with no native source. x87 precision is approximated and results are not bit-exact. The Fun-race writer is `FUN_004229f0` at `0x422c72` (`+0xb08 = 1`) and `0x422c80` (`+0xb09 = 1`). It fires only when the row special is 0 or 1, and every writer of that row field found in the image stores `-1` (R13C). Time Trial (`FUN_00422290`) stores `+0xb08 = 1` unconditionally (`0x422492`, `0x42287e`). The spark request (key 368, `push 0x170` at `0x40e439`, call `0x40e43e`, gated on a positive maximum impulse at `0x40e3fe`) is emitted as the `collision_barrier` cue in the Fun loop; the `FUN_00443fc0` intensity call is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/vehicle_collision.hpp",
@@ -7787,7 +7788,7 @@
       "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, one prepared EMP-mine hit, and one prepared cluster contact on world 41; round 3 (2026-12-07): one purchased EMP-mine contact on a scripted opponent (`mcr13-emp-mine-m4-rear-a`: 10 damage at tick 600, mask 8, counter 360, P1 velocity matched to 1e-8; the glue flag is not observed)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, round 4 (2026-12-07) one purchased glue contact on a scripted P1 (`mcr13-glue-m4-rear-b`: flag at 601, speed 0 at 602, native exact), one prepared EMP-mine hit, and one prepared cluster contact on world 41; round 3 (2026-12-07): one purchased EMP-mine contact on a scripted opponent (`mcr13-emp-mine-m4-rear-a`: 10 damage at tick 600, mask 8, counter 360, P1 velocity matched to 1e-8; the glue flag is not observed)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the deployer and, from static R13R, for every other active participant (cause, attribution and the self-damage latch stay with the deployer); mine protection and impulse are static-derived; oil contact with other hazards and non-deployer runtime contact remain unverified. A garage-bought standard mine (model 4 P0, prepared pose) hit a second driver on 2026-12-07 at tick 600 (`mcr13-mine-m4-rear-b`); the earlier blocked attempts used a model that cannot mount it ([QA harness](QA-HARNESS.md#garage-purchase-contact-pilots-mcr-13-2026-12-07-the-mine-path-was-unblocked)). Natural runs verify flag and `Ammo Up` outcomes (`id=419`/`423`), while rear-hazard contacts use prepared runs.",
      "mapping": "one_to_one",
@@ -7822,7 +7823,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one prepared expiry: all eight initial directions, speed and lifetime, and first-update XY/lifetime samples. Round 3: a purchased cluster (`mcr13-cluster-m6-rear-a`) expires at tick 612 and eight front shots match the native fragments on every tick through 700 (within 5e-9); the parked opponent is not hit",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Fragment impacts on a car, projectile bounce, x87 precision, shared-pool allocation and effect presentation remain unverified. Static R13R: fragments are created only on natural expiry (lifetime reaching -1 at `0x4101c0`) and are owned by the deployer (`+0x14`); a hit-consumed cluster creates none. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-cluster-mine-prepared-contact-and-timed-split).",
+     "limitations": "A fragment hit on a parked car is observed (round 4, `mcr13-cluster-m6-frag-b`: tick 739, 20 damage, native exact); fragment impacts on a moving car, projectile bounce, x87 precision, shared-pool allocation and effect presentation remain unverified. Static R13R: fragments are created only on natural expiry (lifetime reaching -1 at `0x4101c0`) and are owned by the deployer (`+0x14`); a hit-consumed cluster creates none. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-cluster-mine-prepared-contact-and-timed-split).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "On cluster-mine expiration, requests sound and creates eight radial ID-9 projectiles.",
@@ -8085,7 +8086,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser and machine-gun trajectories and one world-41 ID-3 speed/position sequence at ticks 504\u2013510; the x87 extended-precision advance (D5) matches prepared w42 Quantumtorpedo, Swarmer and w43 Quantumtorpedo over 602 ticks, XY within 5e-7",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native supports a statically reconstructed ID-1 steering path and matches one original no-target launch and seven original samples with one injected three-target geometry; natural pursuit and other target geometries remain unverified. Native advances straight IDs 0, 2, 3, 4, 5, 6, 7 and 8, including captured ID-3 acceleration and speed cap; ID-8's stationary launch and initial acceleration now match original samples through tick 510; its speed clamp remains native-only. ID-3 edge expiry is observed in the following `FUN_00412ad0` call; natural homing pursuit, broad bounds behavior and broader Plasma trajectories remain unverified. Four original ID-2 world-41 samples match native. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "Native supports a statically reconstructed ID-1 steering path and matches one original no-target launch and seven original samples with one injected three-target geometry; one moving-target pursuit is observed (round 4, `mcr13-homing-m4-mov-a`: P1 driven +Y, hit at tick 537, native exact); natural multi-car pursuit and other target geometries remain unverified. Native advances straight IDs 0, 2, 3, 4, 5, 6, 7 and 8, including captured ID-3 acceleration and speed cap; ID-8's stationary launch and initial acceleration now match original samples through tick 510; its speed clamp remains native-only. ID-3 edge expiry is observed in the following `FUN_00412ad0` call; natural homing pursuit, broad bounds behavior and broader Plasma trajectories remain unverified. Four original ID-2 world-41 samples match native. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_projectile.hpp",
@@ -9829,7 +9830,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the arrow alpha sequences, one-player natural CTF minute expiry, target-guided natural world-41 Keep pickup/thirteen periodic points, one further periodic award from a prepared score-14 baseline, and one natural plus one prepared Keep loss/replacement sequence, with the prepared carrier/score/counter timing now replayed natively, a prepared pre-green solo self-destruction matrix update, one prepared Keep contact followed by same-update destruction, and a prepared Keep periodic sound request 424",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Capture score sound 422 is statically supported and tested natively only; audio playback parity is unverified. The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. The natural loss trace observes a 120-update respawn in this one world; uninterrupted natural awards after the thirteenth, other loss causes/worlds, finish guards and pause remain unverified. The pair loop calls `FUN_0040d9b0` at `0x4202bd`; the native collision routine is standalone and is not called here (R13C).",
+     "limitations": "Capture score sound 422 is statically supported and tested natively only; audio playback parity is unverified. The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. The natural loss trace observes a 120-update respawn in this one world; uninterrupted natural awards after the thirteenth, other loss causes/worlds, finish guards and pause remain unverified. The pair loop calls `FUN_0040d9b0` at `0x4202bd`. The opt-in native pass (`resolve_fun_vehicle_collisions`) follows the same pair order inside the Fun drive loop when `fun_vehicle_collisions` is set (default off) (R13C).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/time_trial_hud.hpp",
@@ -13776,6 +13777,13 @@
    "address": "0x004434f0",
    "function_id": "fn_004434f0",
    "function_name": "FUN_004434f0",
+   "gap_start": null,
+   "mapping": "one_to_one"
+  },
+  {
+   "address": "0x00443fc0",
+   "function_id": "fn_00443fc0",
+   "function_name": "FUN_00443fc0",
    "gap_start": null,
    "mapping": "one_to_one"
   },

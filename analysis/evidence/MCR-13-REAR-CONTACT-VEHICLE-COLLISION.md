@@ -311,16 +311,61 @@ P0 keys and equips the rear item; `fun_pair_replay` prints the glue flag and the
   when the DAT is absent) checks the EMP mine rows, the cluster expiry and eight fragments, and the
   Ram-Booster pair below.
 
-**Not observed:** glue on P1 (the flag and the contact boundary are native-only); the cluster
-fragments hitting a car (P1 was parked two units away and no fragment reached it); fragment damage.
+**Superseded by round 4 (below):** glue on P1 and a fragment hit on a parked P1 are observed.
+Round 3 left both open.
+
+## Observed glue, fragment hit and car-to-car overlap (round 4, 2026-12-07)
+
+Labels: **observed** = original runtime rows; **prepared** = P0 pose and rear charge set by the
+pilot (the garage purchase is the only weapon source); **inferred** = from the observed rows.
+Pilots (`fun_purchase_contact_run.py --rear-trace`, `--pose-tick 499`, P0 keys as in round 3
+unless stated). Pilot budget this round: glue 1 of 3, cluster 2 of 3, Homing 1 of 3. One cluster
+launch was refused by the load gate (1-minute load 5.06) before the runner started and is not
+counted.
+
+| Run | Purchase, P0 model | P1 | Outcome |
+| --- | --- | --- | --- |
+| `mcr13-glue-m4-rear-b` | `defense:3` glue, Van (4); P0 pose (4.852646, -1.2) | scripted `500:599:0x01` | Captured (runner exit 0). Glue charge 1 to 0 at 504 and the object persists. P1 enters the glue: flag `glue` 0 at 600, 1 from 601, planar speed 1.907 at 601 and exactly 0 at 602. P1 stays at y -1.2867 with health 60 through 649. P0 untouched. |
+| `mcr13-cluster-m6-frag-a` | `defense:5` cluster, model 6; P0 pose (4.852646, -2.239214) | parked | Captured, but the prepared P0 pose overlaps P1's car-to-car envelope. The original moves P0 to y -2.2239958 (+0.015218) and P1 to y -2.454432 (-0.015218) at tick 499. The fragment aimed at P1 removes P1 60 to 40 at 697. |
+| `mcr13-cluster-m6-frag-b` | `defense:5` cluster, model 6; P0 pose (4.852646, -2.139214) | parked | Captured, no overlap: the recorded P0 and P1 poses at 499 equal the request. The fragment aimed at -Y (slot 6) reaches P1 and removes it at 739: P1 60 to 40 (source 0, the deployer), one hit only. P0 stays 80. |
+| `mcr13-homing-m4-mov-a` | `weapon:8` Homing, Van (4); P0 pose (5.482646, -2.139) facing -X | scripted `500:560:0x01` (P1 drives to y -1.987 by 560) | Captured. The shot fires at 504 (key span 500:506 with the poll tick 504). Homing hits the moving P1 once, at tick 537: 60 to 20. |
+
+Native comparison (`fun_pair_compare.py`, purchase-profile levels 0,0,0; no collision option
+unless stated):
+
+- **Glue:** the glue flag column, P1 position and velocity match the original on every tick
+  (vx within 4e-21, vy and y exact). P0 agrees within 1.2e-9 and the rear pool within 4e-9. The
+  native speed loss is the existing `dv_loss` term (`+= 2 v^5` when `glue_active`, set by
+  `FunRearMineWorld::dispatch` in the object pass and read at the next tick), so **no native change
+  was needed**. The regression is `fun-rear-pair-local-asset` (glue case): flag timing, speed 1.907
+  at 601, zero speed at 602, and P1 health 60.
+- **Fragment hit (`frag-b`):** P1 and P0 positions and velocities match within 1.1e-8, every
+  fragment slot within 5e-9 and the hit tick 739 identical. Regression: the fragment-hit case.
+- **Moving Homing (`homing-m4-mov-a`):** P0 and P1 match with position and velocity within 3e-16,
+  ammunition identical, shot slots within 5e-9, hit tick 537 identical. Regression: the homing case.
+
+**Car-to-car overlap (open, not fixed).** The prepared P0 pose of `frag-a` lies 0.20 north of
+P1 (model 6 against model 0), inside the original's car-to-car envelope, so the original
+resolves the overlap at tick 499: P0 +0.015218 and P1 -0.015218 in y. The `frag-b` pose at
+0.30 does not overlap and shows no displacement. Native replay without the opt-in step keeps P1
+still, which moves the fragment hit 9 ticks later in the original than native (697 against 688).
+With `--collision` (original extents, mass and flag from `fun_collision_calls.bin`) the hit tick
+matches, but each car moves only 0.0076 (half the original's 0.0152), so the positions differ
+by that amount from tick 499. The static reading (FUNCTION_MAP, `FUN_0040d9b0`) is one call per
+ordered pair; the native step is one call per unordered pair (`resolve_vehicle_pair`, `j < i`).
+This is the likely cause and is **inferred**. The fix belongs to the opt-in car-to-car step and
+must keep the Ram-Booster pair (P0 damage 1, P1 damage 31 at tick 598). Recorded as deviation
+D-31 and left open. The viewer's default sessions do not run this step (D-30).
 
 ## Limits and open unknowns
 
 1. **Runtime:** non-deployer contacts are observed for the standard mine, oil, EMP mine
    (round 3) and the cluster expiry with its eight fragments (round 3), on one prepared lane
-   (section above). Glue (its P1 flag) and a fragment hit on a car are unobserved. The
+   (section above). Glue on P1 (round 4) and a fragment hit on a parked P1 (round 4) are
+   observed; a fragment hit on a moving car, glue on a faster car and glue on P0 are not. The
    car-to-car pair with a purchased Ram-Booster is observed (see
-   `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). The spark is not observed.
+   `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). The spark is not observed. The car-to-car
+   displacement of an overlapping pair is open (round 4, section below).
 2. **Eviction:** the search order is resolved (index order; see the pool note). The
    meaning of kind 11 and its producer remain unverified, so the native refusal
    path is unreachable through the world.

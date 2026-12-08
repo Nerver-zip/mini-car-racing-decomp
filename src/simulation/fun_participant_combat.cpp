@@ -26,7 +26,8 @@ FunExtraFrontHost::Hosted::Hosted(const CourseCollisionWorld& course, FunExtraFr
 }
 
 FunExtraFrontHost::FunExtraFrontHost(const CourseCollisionWorld& course,
-                                     std::vector<FunExtraFrontSpec> specs) {
+                                     std::vector<FunExtraFrontSpec> specs)
+    : course_(course) {
     for (std::size_t i = 0; i < specs.size(); ++i) {
         const auto& spec = specs[i];
         if (spec.id == 0U)
@@ -68,6 +69,35 @@ std::size_t FunExtraFrontHost::pre_step(FunCombatAttribution& combat) {
         }
     }
     return respawned;
+}
+
+void FunExtraFrontHost::step_vehicles() {
+    const std::uint64_t index = vehicle_updates_++;
+    for (auto& hosted : hosted_) {
+        if (hosted.spec.drive_script.empty()) continue;
+        OriginalVehicleInput input{};
+        if (inputs_enabled_ && index < hosted.spec.drive_script.size())
+            input = hosted.spec.drive_script[static_cast<std::size_t>(index)];
+        if (hosted.car.car_active) {
+            if (!step_original_vehicle(hosted.car, input, hosted.spec.params, course_, nullptr, nullptr,
+                                       true, &hosted.equipment.special_remaining))
+                throw std::runtime_error("extra front host: original physics rejected a fixed step");
+        } else if (!step_inactive_original_barriers(hosted.car, hosted.spec.params, course_,
+                                                    &hosted.equipment.special_remaining)) {
+            throw std::runtime_error("extra front host: inactive barrier pass rejected state");
+        }
+    }
+}
+
+void FunExtraFrontHost::append_collision_members(std::vector<FunCollisionMember>& out) {
+    for (auto& hosted : hosted_) {
+        FunCollisionMember member;
+        member.id = hosted.spec.id;
+        member.car = &hosted.car;
+        member.equipment = &hosted.equipment;
+        member.inputs = hosted.spec.collision.value_or(FunCollisionInputs{});
+        out.push_back(member);
+    }
 }
 
 void FunExtraFrontHost::append_targets(std::vector<FunFrontProjectileWorld::Target>& out) {

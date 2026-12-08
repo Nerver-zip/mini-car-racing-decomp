@@ -297,6 +297,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     simulation::FunModeSessionConfig fun_config{};
     if (!options.fun_session && !options.extra_front_participants.empty())
         throw std::invalid_argument("extra front participants require a Fun session");
+    if (options.fun_vehicle_collisions) {
+        if (!options.fun_session || !options.fun_equipment)
+            throw std::invalid_argument("vehicle collisions require a Fun session with equipment");
+        if (!options.fun_local_collision || !options.fun_local_collision->valid())
+            throw std::invalid_argument("vehicle collisions need valid collision inputs for the owner");
+        for (const auto& spec : options.extra_front_participants) {
+            if (!spec.collision || !spec.collision->valid())
+                throw std::invalid_argument(
+                    "vehicle collisions need valid collision inputs for every hosted car");
+        }
+    }
     if (options.fun_session) {
         fun_config = *options.fun_session;
         fun_config.participants += qa_stationary_count + options.extra_front_participants.size();
@@ -976,6 +987,39 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             if (fun_session) {
+                // Scripted hosted vehicles step after the owner's physics above. Then the
+                // opt-in car-to-car pass runs (CombatScenario order: physics, collisions,
+                // rear, front). Both are no-ops in a default session.
+                if (extra_front) {
+                    // Hosted controls lock with the owner's after the finish, as for fire and rear.
+                    extra_front->set_inputs_enabled(!fun_session->finished());
+                    extra_front->step_vehicles();
+                }
+                if (options.fun_vehicle_collisions && fun_equipment) {
+                    std::vector<simulation::FunCollisionMember> members;
+                    members.push_back({kLocalParticipant, &state, &*fun_equipment,
+                                       *options.fun_local_collision});
+                    if (qa_participants)
+                        qa_participants->append_collision_members(members, *options.fun_local_collision);
+                    if (extra_front) extra_front->append_collision_members(members);
+                    const auto collisions = simulation::resolve_fun_vehicle_collisions(members, *fun_combat);
+                    if (callbacks.on_fun_combat_cues && !collisions.sparks.empty()) {
+                        // One collision_barrier cue per pair with a positive max impulse
+                        // (the enqueue at FUN_0040d9b0 0x40e43e, key 368).
+                        simulation::CombatCueLog spark_cues;
+                        for (const auto& spark : collisions.sparks)
+                            simulation::emit_single_cue(&spark_cues, audio::CombatCue::collision_barrier,
+                                                        fun_session->ticks(), spark.position);
+                        callbacks.on_fun_combat_cues(spark_cues.events());
+                    }
+                    if (qa_fun_telemetry)
+                        for (const auto& damage : collisions.damage)
+                            std::cout << "fun_qa_vehicle_collision tick=" << fun_session->ticks()
+                                      << " victim=" << static_cast<unsigned>(damage.victim)
+                                      << " source=" << static_cast<unsigned>(damage.source)
+                                      << " amount=" << damage.amount
+                                      << " blocked=" << (damage.blocked ? 1 : 0) << std::endl;
+                }
                 std::vector<std::array<float, 3U>> expired_clusters;
                 std::vector<std::uint8_t> expired_cluster_deployers;
                 if (fun_equipment) {

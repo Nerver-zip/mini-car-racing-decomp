@@ -127,6 +127,14 @@ struct NativeOriginalDriveLoopOptions {
     // and the QA participants (simulation::validate_extra_front_layout). Empty
     // (the default) keeps the session unchanged. See simulation::FunExtraFrontHost.
     std::vector<simulation::FunExtraFrontSpec> extra_front_participants{};
+    // Opt-in car-to-car pass (MCR-13): after vehicle physics, every pair of the
+    // owner, the QA fixtures and the hosted cars runs the production routine
+    // (simulation::resolve_fun_vehicle_collisions). Requires a Fun session with
+    // equipment, and collision inputs for the owner (fun_local_collision) and for
+    // every hosted spec. Default false: the pass never runs and sessions are unchanged.
+    // The owner's Ram-Booster flag is read from the initial state (fun_apply_ram_booster).
+    bool fun_vehicle_collisions{};
+    std::optional<simulation::FunCollisionInputs> fun_local_collision{};
     // Owned by the caller for the whole process. The drive loop seeds it only
     // on the first Fun launch and then continues the stream. Null uses a
     // loop-local state, which suits a single standalone run.

@@ -77,7 +77,7 @@ tags:
 - Addresses contained in a larger recognized function: 0
 - Addresses outside any recognized function: 4
 - Missing addresses: 0
-- Addresses mentioned only in FUNCTION_MAP prose: 29
+- Addresses mentioned only in FUNCTION_MAP prose: 30
 - Evidence-note addresses without a FUNCTION_MAP row: 6
 - Unique FUN_ addresses in evidence notes: 423 (406 exact, 12 contained, 5 in code gaps, 0 stale)
 - Duplicate addresses: 7

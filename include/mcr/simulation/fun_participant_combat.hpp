@@ -10,8 +10,9 @@
 // host only when NativeOriginalDriveLoopOptions lists extra participants, and an
 // empty list leaves the session unchanged.
 //
-// Hosted participants follow fixed poses and explicit per-update scripts (fire
-// and rear levels); they never steer or choose inputs. They are two-way: their
+// Hosted participants follow explicit per-update scripts (fire and rear levels,
+// and an optional drive input); they never choose inputs. A hosted car without a
+// drive script stays at its fixed pose. They are two-way: their
 // front shots and rear objects test the local car (and the other participants
 // the caller passes in) through the production FunFrontProjectileWorld and
 // FunRearMineWorld contact code, and the local car's shots and rear objects test
@@ -24,12 +25,14 @@
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
+#include "mcr/simulation/fun_vehicle_collision_pass.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -94,11 +97,20 @@ struct FunExtraFrontSpec {
     std::array<std::int32_t, 3U> front_weapon_ids{-1, -1, -1};
     float muzzle_half_extent{};
     OriginalVehicleParameters params{};
+    // Initial pose, Ram-Booster source flag (fun_apply_ram_booster for a purchased
+    // loadout) and health of the hosted car.
     OriginalVehicleState car{};
     FunRefillState equipment{};
     std::vector<std::array<bool, 3U>> fire_script{};
     std::int32_t rear_weapon_id{-1};
     std::vector<bool> rear_script{};
+    // Scripted drive input per update (MCR-13). Empty keeps the car fixed-pose, as
+    // before. Non-empty: the car runs the original vehicle physics with these inputs
+    // (neutral after the end of the script), through FunExtraFrontHost::step_vehicles.
+    std::vector<OriginalVehicleInput> drive_script{};
+    // Collision body inputs for the car-to-car pass. Required when the drive loop
+    // runs that pass; the pass rejects a member without them.
+    std::optional<FunCollisionInputs> collision{};
 };
 
 // Checks hosted ids against the session layout used by the drive loop: the local
@@ -133,6 +145,15 @@ public:
     // A respawned participant starts with a clean attribution record. Returns the
     // number of hosted participants respawned by this call.
     std::size_t pre_step(FunCombatAttribution& combat);
+
+    // Vehicle physics for hosted cars that have a drive script, one update per call
+    // (the same step and barrier pass CombatScenario uses). Cars without a script
+    // are not stepped. Throws std::runtime_error when the physics rejects a step.
+    void step_vehicles();
+
+    // Appends a collision member for every hosted car (spec order). A car without
+    // collision inputs gets empty inputs, which resolve_fun_vehicle_collisions rejects.
+    void append_collision_members(std::vector<FunCollisionMember>& out);
 
     // Appends a mutable target for every active hosted car (ascending spec order),
     // so the caller's projectile world can hit them.
@@ -177,8 +198,10 @@ private:
         std::vector<std::array<float, 3U>> pending_clusters;
     };
 
+    const CourseCollisionWorld& course_;
     std::vector<Hosted> hosted_;
     std::uint64_t updates_{};
+    std::uint64_t vehicle_updates_{};
     bool inputs_enabled_{true};
 };
 

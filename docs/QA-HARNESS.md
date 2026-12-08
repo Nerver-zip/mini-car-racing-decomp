@@ -1086,7 +1086,7 @@ wall within 0.05 of the first advance, or a reused slot. No native change was ma
 Not run in round 2:
 
 - **Homing against a moving P1** (`FUN_P1_INPUT_SCRIPT`): needs the native replay to drive P1
-  from its recorded keys. Not attempted.
+  from its recorded keys. Not attempted in round 2; round 4 ran it (`mcr13-homing-m4-mov-a`, hit at 537, native exact).
 - **Mine contact on P1**: not attempted. The mine drop must land inside P1's ellipse, which needs
   a P0 pose behind P1 facing away. No pilot was run on the mine path in round 2.
 - **Swarmer volley timing (D-29)**: the cause needs a per-shot probe in the hit routine for ticks
@@ -1137,6 +1137,10 @@ Runs (prepared pose, P0 purchase as listed, end tick as listed):
 | `mcr13-emp-mine-m4-rear-a` | `defense:4`, model 4 | scripted `500:599:0x01`, end 640 | captured: EMP object consumed at 600 on P1, P1 60 to 50 (source 0), EMP mask 8 and counter 360 from 600, P1 velocity at 601 matched by native to 1e-8 |
 | `mcr13-cluster-m6-rear-a` | `defense:5`, model 6 | parked (no keys), end 700 | captured: cluster live from 504 (lifetime 108), freed at 612 with eight front shots (fragments, deployer 0); no car hit |
 | `mcr13-glue-m4-rear-a` | `defense:3`, model 4 | scripted, end 640 | `runner_failed` after 449 s: the game stayed at the main menu under host load (up to 8.4). Not contact evidence; counted against the pilot budget |
+| `mcr13-glue-m4-rear-b` (round 4) | `defense:3`, model 4 | scripted `500:599:0x01`, end 640 | captured: glue charge 1 to 0 at 504; P1 glue flag at 601; P1 speed 1.907 at 601 and 0 at 602; health 60; native exact (MCR-13 rear-contact note, round 4) |
+| `mcr13-cluster-m6-frag-a` (round 4) | `defense:5`, model 6; P0 pose 0.20 north of P1 | parked, end 760 | captured, but P0 overlaps P1's car-to-car envelope: the original moves P0 +0.015218 and P1 -0.015218 at tick 499 (D-31); P1 60 to 40 at 697 |
+| `mcr13-cluster-m6-frag-b` (round 4) | `defense:5`, model 6; P0 pose (4.852646, -2.139214), 0.30 north of P1 | parked, end 800 | captured, no overlap: a fragment hits P1 at 739 (60 to 40, source 0); P0 unchanged; native exact |
+| `mcr13-homing-m4-mov-a` (round 4) | `weapon:8` Homing, model 4; P0 pose (5.482646, -2.139) facing -X, fire 504 | scripted `500:560:0x01`, end 900 | captured: Homing hits the moving P1 once at 537 (60 to 20); native exact (position and velocity within 3e-16) |
 
 Native comparison (`analysis/qa_harness/fun_pair_replay.cpp` and
 `fun_pair_compare.py`, not in ctest except through the asset test):
@@ -1175,3 +1179,22 @@ section "Observed purchased EMP mine and cluster" and "Observed non-owner contac
 Pilot budget (this round): rear path 3 of 3 used (`mcr13-glue-m4-rear-a` failed, glue not
 captured); Ram path 2 of 3 used. One cluster launch started at host load 4.15 (gate is below 4);
 this is a recorded process deviation.
+
+Round 4 (MCR-13, 2026-12-07; glue, fragment hit and moving Homing, one session). Pilot
+budget: glue 1 of 3, cluster 2 of 3, Homing 1 of 3. Each pilot was started only after a gate
+passed: 1-minute load below 3 (the value was logged) and the clean prefix profile hash
+`4cf7647c...`, checked again after the restore. A launch at load 5.06 was refused by the gate
+before the runner started (no manifest, not counted). The gate script is a local wrapper that
+loops on `/proc/loadavg`; it is not committed.
+
+- Replay rule for compare runs: `fun_pair_compare.py` drops the 0x40 (front) bit from the
+  manifest P0 spans and fires only in the `--fire-tick`..`--hold-until` window. A hand-typed
+  replay that keeps 0x40 in `FUN_PAIR_P0_KEYS` fires early and does not match the original.
+- Pose pitfall: a prepared P0 pose within about 0.2 of a parked P1 can overlap its car-to-car
+  envelope. The original then moves both cars at tick 499 (D-31). Check the recorded pose rows
+  (`fun_duel_pose.bin`) at 499 for both cars before using a prepared pose.
+- Replay arguments: `fun_pair_replay` parses pose values as decimal micro-units unless they
+  begin with `0x`. Pass floating-point values as exact bit patterns (`compare` does this).
+- Regression: `tests/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`) now
+  covers the glue, fragment-hit and moving-Homing cases, with the purchase-profile levels
+  0,0,0 (the default 2,2,0 is wrong for these purchases).

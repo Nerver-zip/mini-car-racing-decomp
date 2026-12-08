@@ -49,6 +49,7 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/combat_scenario.cpp
   src/simulation/combat_cues.cpp
   src/simulation/fun_participant_combat.cpp
+  src/simulation/fun_vehicle_collision_pass.cpp
   src/simulation/course_segment_crossing.cpp
   src/simulation/ghost_track.cpp
   src/simulation/original_vehicle_replay.cpp
@@ -430,6 +431,15 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_fun_participant_combat_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME fun-participant-combat COMMAND mcr_fun_participant_combat_tests)
+
+    add_executable(mcr_fun_vehicle_collision_pass_tests tests/fun_vehicle_collision_pass_test.cpp)
+    target_link_libraries(mcr_fun_vehicle_collision_pass_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_vehicle_collision_pass_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_vehicle_collision_pass_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-vehicle-collision-pass COMMAND mcr_fun_vehicle_collision_pass_tests)
 
     add_executable(mcr_original_object_contact_tests tests/original_object_contact_test.cpp)
     target_link_libraries(mcr_original_object_contact_tests PRIVATE mcr_vehicle_simulation)
