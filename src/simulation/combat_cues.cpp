@@ -64,6 +64,30 @@ void emit_projectile_hit_cues(CombatCueLog* log,
     }
 }
 
+void emit_terrain_expiry_cues(CombatCueLog* log,
+                              std::span<const FunProjectileExpiryEvent> expired,
+                              std::uint64_t tick) noexcept {
+    if (!log) return;
+    const auto terrain = [&](const FunProjectileExpiryEvent& shot, audio::TerrainExpiry reason) {
+        CombatCueEvent event;
+        event.cue = audio::CombatCue::terrain_impact;
+        event.weapon_id = shot.weapon_id;
+        event.tick = tick;
+        event.has_position = true;
+        event.position = {shot.position.x, shot.position.y};
+        event.terrain_reason = reason;
+        log->push(event);
+    };
+    for (const auto& shot : expired) {
+        if (shot.reason == FunProjectileExpiry::ground)
+            terrain(shot, audio::TerrainExpiry::ground);
+        else if (shot.reason == FunProjectileExpiry::edge)
+            terrain(shot, audio::TerrainExpiry::edge);
+    }
+    for (const auto& shot : expired)
+        if (shot.weapon_id == 6) terrain(shot, audio::TerrainExpiry::lifetime);
+}
+
 void emit_refill_cues(CombatCueLog* log, std::size_t armor_collected,
                       std::size_t collected_total, std::span<const FunRefillPlacement> spawned,
                       std::uint64_t tick) noexcept {

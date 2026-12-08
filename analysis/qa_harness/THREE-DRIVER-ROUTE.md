@@ -1,6 +1,6 @@
 ---
 title: "Three-driver Fun route and three-car Disruptor pilot"
-summary: "Menu route, profile seed, key bindings and grid for three local drivers in Fun Deathmatch; the shim, replay and route changes for a three-car capture; the captured Disruptor pass through two parked cars (observed, native-compared on every car); the first launch that timed out in the menus; and what remains unverified."
+summary: "Menu route, profile seed, key bindings and grid for three local drivers in Fun Deathmatch; the shim, replay and route changes for a three-car capture; the captured Disruptor pass through two parked cars (observed, native-compared on every car); driver-2 steering with throttle, left steer and reverse (observed, native-compared, round 10); the launches that timed out in the menus; and what remains unverified."
 category: evidence
 status: current
 tags:
@@ -30,8 +30,11 @@ against the Original trace, exact field values listed in the run record).
   clicks timed out in the menus (`mcr13-three-disruptor-a`, no race). The cause of the
   timeout is not identified. The driver-1 and driver-2 turns (route rows 12 to 16) are
   therefore **observed** in one run, no longer inferred.
-- The shim has a driver-2 key path (`P2KEY`, batch mode, DIK I/J/K/L, U, O). It is
-  implemented but **not exercised**: no run steers driver 2, and the victims are parked.
+- The shim's driver-2 key path (`P2KEY`, batch mode, DIK I/J/K/L, U, O) is **observed** (round 10,
+  `mcr13-p2-steer-a`): driver 2 is steered through throttle, left steer, brake and reverse with left
+  steer, and the native three-car replay matches its position and planar velocity on 207 ticks
+  (largest difference 1.4e-8). Front and rear keys for driver 2, and right steer, are not run. Driver 0 and
+  driver 1 stay parked there. See [QA-HARNESS round 10](../../docs/QA-HARNESS.md#driver-1-active-armor-and-driver-2-steering-pilots-round-10-mcr-13-2026-12-08).
 - The shim places any participant at a prepared pose (`FUN_PREPARE_POSE_CAR1` to `7`,
   parked, no weapon), and the duel traces cover every participant (capped at eight).
 - The native replay takes extra parked cars (`FUN_PAIR_EXTRA_CARS`), and the pair
@@ -65,7 +68,7 @@ from 76 s; 4-second gaps stalled on the second driver's `Choose your car` screen
 | 10 | 91 | Driver 0 Buy car (439,432) | Championship menu, driver 0 | **observed** (`mcr13-disruptor-m3-a`) |
 | 11 | 97, 103, 109 | Garage (170,441); Weapon cell 5 (318,402) = Disruptor; Back (596,456) | Championship menu, driver 0 | **observed** (`mcr13-disruptor-m3-a`) |
 | 12 | 115 | Driver 0 Start (55,440) | Vehicle selector, driver 1 | **observed** (`fun_duel_run.py`, two-driver Fun capture) |
-| 13 | 121 | Driver 1 Buy car (439,432) | Championship menu, driver 1 | **observed** (`fun_duel_run.py`; `mcr13-disruptor-m3-a`) |
+| 13 | 121 | Driver 1 Buy car (439,432) | Championship menu, driver 1 | **observed** (`fun_duel_run.py`; `mcr13-disruptor-m3-a`). Round 10: with `model1 = N` (`--model1 N`) the driver-1 selector takes N `>` clicks (528,368) at 3 s steps before this click; a garage Special needs a model with a Special slot, so N from 1 to 7 (N = 2 in `mcr13-p1-armor-m2-a`; the Micro, N = 0, has none). |
 | 14 | 127 | Driver 1 Start (55,440) | Vehicle selector, driver 2 | **observed** (`mcr13-three-disruptor-diag-b`). The same click is **observed** for every non-last Start in four-player Versus (local-players steps 40, 52, 57). |
 | 15 | 133 | Driver 2 Buy car (439,432) | Championship menu, driver 2 | **observed** (`mcr13-three-disruptor-diag-b`); **observed** for the last driver in four-player Versus (local-players step 58). |
 | 16 | 139 | Driver 2 Start (55,440) | Course selector, "Fun tracks" | **observed** (`mcr13-three-disruptor-diag-b`); the same click is observed for the last driver in Versus (step 61). |
@@ -75,13 +78,15 @@ Rows 1 to 7 and 17 are the two-driver route; rows 9 to 16 are the purchase route
 `--drivers 3` (`build_route` in `fun_duel_run.py`). Rows 14 to 16 are the third-driver turn.
 The clicks and times are those of the captured run's manifest route.
 
-Launch record (both use `fun_purchase_contact_run.py --buy weapon:5 --drivers 3 --model 3`,
-P0 pose `5482646,-2439214,0,3141593,-1000000,0` at tick 499, P0 front tap 500:506):
+Launch record (the first two rows use `fun_purchase_contact_run.py --buy weapon:5 --drivers 3 --model 3`,
+P0 pose `5482646,-2439214,0,3141593,-1000000,0` at tick 499, P0 front tap 500:506; the third uses
+`--buy none --drivers 3`, the same route without the P0 garage visit):
 
 | Run | Captures | Outcome |
 | --- | --- | --- |
-| `mcr13-three-disruptor-a` | none | **no race**. Runner timeout 600 s; the shim log holds only the hook install, and no pose line. Cause not identified (no menu frame was saved). |
+| `mcr13-three-disruptor-a` | none | **no race**. Runner timeout 600 s; the shim log holds only the hook install, and no pose line. Cause not identified (no menu frame was saved). Round 10: the executable opened at +35 s from the runner start, the same as the first click (`QA-HARNESS.md` round 10). |
 | `mcr13-three-disruptor-diag-b` | 66, 74, 98, 116, 128, 136 s | **captured**, race entered, 181.8 s, profile restored by hash. The runner wrote one frame (the race screen); no menu frame was kept. |
+| `mcr13-p2-steer-a` (round 10) | none | **captured**, race entered, profile restored by hash. Three drivers, no garage visit, P2 keys as in the Key bindings section; driver 2 was steered and native-compared (see round 10). |
 
 Capture window: the prepared poses are written at tick 499 and the capture ends at tick
 900. The race start tick is not measured (**unverified**; the trace starts at tick 0 with
@@ -113,7 +118,8 @@ three-driver seed is `SEED3` in `analysis/qa_harness/fun_duel_run.py`
 - Driver 1 values are the existing `P1_ISOLATED_BINDINGS` (W/A/S/D, Z, X; DIK 0x11, 0x1E, 0x1F,
   0x20, 0x2C, 0x2D). Driver 2 uses I/J/K/L, U (front 1) and O (rear): DIK 0x17 up, 0x24 left,
   0x25 down, 0x26 right, 0x16 front 1, 0x18 rear. **Inferred**: these codes are free in the
-  shim's key map, and no route rebinds keys (driver 2 is not steered in any run).
+  shim's key map, and no route rebinds keys. Round 10: up, left and down moved driver 2 in
+  `mcr13-p2-steer-a` (**observed**); right (0x26) and the front and rear codes (0x16, 0x18) are not yet observed.
 - Emblem: Charlie 8 avoids the Alpha/Bravo values. **Inferred**: the collision rule moves
   duplicates to the next free value (FRONTEND-LOCAL-PLAYERS, `0x2e377..0x2e45a`).
 - Prefix profile: the clean hash (`4cf7647c…`) was checked before and after each run and
@@ -125,7 +131,7 @@ three-driver seed is `SEED3` in `analysis/qa_harness/fun_duel_run.py`
 | ---: | --- | --- |
 | 0 | Arrows, Left Ctrl (front 1), Left Alt (rear): `QA_KEY_*` mask, `kbd_GetDeviceState` | **observed** (default bindings; `shim/dinput_qa_shim.c`) |
 | 1 | `P1KEY` spans, DIK W/A/S/D/Z/X (batch only) | **observed** (`fun-duel-contact` runs) |
-| 2 | `P2KEY` spans, DIK I/J/K/L/U/O (batch only) | **implemented, not exercised** (round 9); victims are parked in every run |
+| 2 | `P2KEY` spans, DIK I/J/K/L/U/O (batch only) | **observed** (round 10, `mcr13-p2-steer-a`: throttle, left steer, brake, reverse with left steer). Front and rear keys (U, O) are still not run. |
 
 One DirectInput keyboard device is shared by all drivers. The game reads each driver's
 bound DIK codes from the same `GetDeviceState` buffer, so every driver can be steered
@@ -157,7 +163,7 @@ are 0.63 units apart, and the parked cars never came into contact in the capture
 | Versus computer opponents | `8 - players` | **static** only (`0x4d800`); Versus, not Fun |
 | Participant records in the coordinator | 8 (`FUN_0042e2b0`, `FUN_0041c220`, `FUN_004229f0` start map 0..7) | **static** (FUN-TRACK-WORLD-MAPPING) |
 | Fun with 2 local players | works | **observed** |
-| Fun with 3 local players | works in one run (`mcr13-three-disruptor-diag-b`); one launch with the same clicks timed out in the menus | **observed** (one captured run) |
+| Fun with 3 local players | works in two captured runs (`mcr13-three-disruptor-diag-b` with a P0 Disruptor; `mcr13-p2-steer-a` with no garage visit). The three-driver launch `mcr13-three-disruptor-a` timed out in the menus (cause not identified). | **observed** (two captured runs, one timeout) |
 | Fun with 4 local players | expected to work | **unverified**; not run in Fun (observed only in Versus) |
 | Native harness | `combat_scenario_max_participants = 8` | **implemented** (`combat_scenario.hpp`); the replay and compare now take N cars |
 
@@ -168,7 +174,7 @@ participant count, so its traces are unchanged. Built with `build_shim.py`; the 
 (`analysis/raw/qa-harness/bin/dinput.dll`) is SHA-256 `65957c8b…6901896`, replacing the
 round-7 build `f129c92c…` (the previous DLL is not kept in the repository).
 
-1. **Per-driver key state for driver 2 (done, not exercised).** `P2KEY=START:END:0xMASK`
+1. **Per-driver key state for driver 2 (done, exercised in round 10).** `P2KEY=START:END:0xMASK`
    (`g_p2_key_spans`, `lookup_p2_key_mask`); `kbd_GetDeviceState` sets DIK I, J, K, L, U and
    O from the mask bits, in batch mode only, as `P1KEY`.
 2. **Prepared pose for cars 1 to 7 (done, exercised).** `FUN_PREPARE_POSE_CAR<N>=x,y,z,yaw,fx,fy`
@@ -203,20 +209,54 @@ round-7 build `f129c92c…` (the previous DLL is not kept in the repository).
 - `CombatScenario` (`combat_scenario.hpp`): **no change**. `tests/combat_three_car_disruptor_test.cpp`
   (CTest `combat-three-car-disruptor`) is unchanged and still passes.
 
+## Native and tool changes (round 10)
+
+- `analysis/qa_harness/fun_pair_replay.cpp`: `FUN_PAIR_EXTRA_KEYS=ID=START:END:MASK[,...][;ID=...]` scripts
+  extra participants (ID 2 and up) with the shim's key masks, so driver 2 can be steered natively. Unset, the
+  extra cars stay neutral. Regression: `mcr13-three-disruptor-diag-b` re-run through the new binary gives the
+  recorded result (players identical, projectiles 4.9e-9, special identical).
+- `analysis/qa_harness/fun_pair_compare.py`: runs without a prepared P0 pose (each car starts at its traced tick-0
+  pose; the window starts at tick 0). Manifest `p2_keys` become `FUN_PAIR_EXTRA_KEYS` for participant 2
+  (`--extra-models 0`).
+- `analysis/qa_harness/fun_duel_run.py` and `fun_purchase_contact_run.py`: `model1` / `--model1` steps participant 1's
+  selector before its Buy car. With `model1 = 0` the route is unchanged.
+- `original_physics`, `CombatScenario` and the damage and projectile files: no change. Both round-10 pilots matched
+  without one.
+
 ## What is verified and what is not
 
-- **Verified (observed, native-compared):** the three-driver Fun route to the race in one run;
+- **Verified (observed, native-compared):** the three-driver Fun route to the race in two runs (round 9 and round 10);
   the Disruptor passing through two parked cars with each victim's health change at its
-  own tick, the shooter untouched, and the native replay exact on every car (402 ticks).
+  own tick, the shooter untouched, and the native replay exact on every car (402 ticks); driver 2 steered through
+  throttle, left steer, brake and reverse with left steer, native exact on 207 ticks (`mcr13-p2-steer-a`, round 10).
 - **Not verified:**
-  - the reproducibility of the three-driver launch: one of two launches with the same clicks
-    timed out in the menus, and the difference between them (the captures in the second
-    run) is not explained;
-  - steering of driver 2 (`P2KEY` is implemented but no run uses it, and the native replay
-    has no driver-2 input);
+  - the reproducibility of the three-driver launch: of three three-driver launches (`-a`, `diag-b`, `p2-steer-a`),
+    one timed out in the menus (`-a`, same clicks as `diag-b`); the cause is not established (launch timing in
+    QA-HARNESS round 10). The two-driver P1 armor launches of round 10 also failed twice (`-a`, `-b`);
+  - driver 2 right steer, front and rear keys; driver 2 near another car (no contact is visible, but it was not searched);
   - car-to-car damage between moving cars: the parked cars never moved, so the car-to-car
     step (`FUN_PAIR_VEHICLE_COLLISIONS`) was not enabled and no car-to-car effect is claimed;
-  - Active armor for participant 1 by garage purchase (see
-    [QA-HARNESS round 9](../../docs/QA-HARNESS.md#three-car-disruptor-and-p1-armor-pilots-round-9-mcr-13-2026-12-08)):
-    three launches, the armor state never set;
+  - Active armor for participant 1 by garage purchase: **observed** in round 10 (`mcr13-p1-armor-m2-a`, native-compared;
+    the purchase needs participant 1 on a model with a Special slot, see
+    [QA-HARNESS round 10](../../docs/QA-HARNESS.md#driver-1-active-armor-and-driver-2-steering-pilots-round-10-mcr-13-2026-12-08));
+    the round-9 failures (`mcr13-armor-p1-*`, Micro) are explained by the Micro's missing Special slot;
   - four local drivers in Fun.
+
+## Driver 2 steering (round 10)
+
+Run `mcr13-p2-steer-a` (`fun_purchase_contact_run.py --buy none --drivers 3 --model 0 --p2-key 500:520:0x01
+--p2-key 520:560:0x05 --p2-key 560:600:0x01 --p2-key 600:640:0x02 --p2-key 640:680:0x06 --end-tick 700`).
+Driver 2 is participant 2 at its grid cell (4.222646, -2.439214), heading +Y. Its keys are the seeded I/J/K/L
+codes (up 0x17, left 0x24, down 0x25) and the shim's `P2KEY` (batch mode). Drivers 0 and 1 are parked.
+
+- Observed: driver 2 accelerates from rest, turns left while throttling (x falls from 4.22 to 3.51 at tick 640),
+  brakes at 600 (vy 1.41 to -0.02 by 640), reverses with left steer from 640 and coasts from 680. Drivers 0 and 1
+  keep their grid positions and 60 health. Captured, race entered, profile restored by hash.
+- Native (`fun_pair_compare.py … --extra-models 0 --fire-tick 500 --hold-until 500 --end-tick 700 --world 41`, the
+  replay reads the same spans through `FUN_PAIR_EXTRA_KEYS`): driver 2 position and planar velocity equal the Original
+  on 207 ticks (494 to 700), largest difference 1.1e-8 (x), 5.6e-9 (y), 1.4e-8 (vx), 1.2e-8 (vy). Health, EMP and glue
+  rows equal for all three cars, and the P0 ammunition rows are equal.
+- Not checked here: front (`0x40`) and rear (`0x80`) keys for driver 2, right steer (`0x08`, which would turn it toward
+  driver 1), and contact with another car. The native car-to-car step is off; the Original shows no health change in
+  any car.
+- Full record: [QA-HARNESS round 10](../../docs/QA-HARNESS.md#driver-1-active-armor-and-driver-2-steering-pilots-round-10-mcr-13-2026-12-08).

@@ -224,3 +224,17 @@ player's selector. Championship player 1's `Upgrade`, `Options`, `Controls`,
 `Escape` and `Quit` frames are not in the rerunnable scenario; they were
 compared once, before the focus correction, and differed after `Escape`/`Quit`
 `No` only in that focus.
+
+## Garage money and car slots for participant 1 (round 10, 2026-12-08)
+
+Observed in the two-driver Fun runs of the MCR-13 harness (`mcr13-armor-p1-diag-b`, captures at 121 to 139 s;
+`mcr13-p1-armor-m2-a`, captures at 127 to 141 s; runtime-traces `followup/20261208T060529Z-389391` and
+`20261208T063542Z-422202`, ignored):
+
+- Participant 1's garage shows its own credits: 150200 after a Micro (9800) bought from 160000, and 141000 after a
+  Streetcruiser (15000) and Active armor (4000). The seed writes credits only for championship records, so these
+  Fun records do not depend on it.
+- A Micro has no Special slot (the bottom slots are "Extra position only"). Special cell 2 (Active armor) on a
+  Micro reads `Not available for this car!`; on a Streetcruiser (model 2) the purchase registers.
+- The harness steps participant 1's selector with `>` before `Buy car` (`--model1`), so a Special purchase for
+  participant 1 needs `--model1 2`.

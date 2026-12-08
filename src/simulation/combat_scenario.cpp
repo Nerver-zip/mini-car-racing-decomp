@@ -11,6 +11,8 @@
 #include <string>
 #include <utility>
 
+#include "mcr/simulation/combat_cues.hpp"
+
 namespace mcr::simulation {
 namespace {
 
@@ -408,6 +410,7 @@ const CombatTickRecord& CombatScenario::step() {
         p.front.update_scripted(p.car, p.params, p.spec.muzzle_half_extent, p.equipment, held,
                                 targets);
         const std::size_t live_after = p.front.world().shots().size();
+        emit_terrain_expiry_cues(cue_sink_, p.front.world().expired(), tick_);
 
         const auto hits = p.front.world().hits();
         combat_.observe(hits);

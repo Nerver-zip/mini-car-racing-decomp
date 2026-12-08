@@ -73,11 +73,24 @@ struct FunWeaponMuzzle {
     formats::AsphaltDuellCoursePoint direction{};
 };
 
+// The orientation the muzzle reads. The original builds its orientation matrix
+// (the 3x4 block at car+0x56c) in the movement step from roll, -pitch and yaw
+// (FUN_00408590 at 0x409404..0x40948c, same order as FUN_0040ab00 at 0x40adb0), so
+// the muzzle uses the pitch and roll of the previous tick, not the values the
+// current step has just written (MCR-13-TERRAIN-COVERAGE.md section 4.4). Callers
+// that run the step first pass that earlier orientation here.
+struct FunMuzzleOrientation {
+    double yaw{};
+    double pitch{};
+    double roll{};
+};
+
 [[nodiscard]] inline FunWeaponMuzzle fun_weapon_muzzle(
-    const OriginalVehicleState& car, float model_half_extent) noexcept {
-    const float roll = static_cast<float>(car.roll);
-    const float pitch = -static_cast<float>(car.pitch);
-    const float yaw = static_cast<float>(car.yaw);
+    const OriginalVehicleState& car, float model_half_extent,
+    const FunMuzzleOrientation& orientation) noexcept {
+    const float roll = static_cast<float>(orientation.roll);
+    const float pitch = -static_cast<float>(orientation.pitch);
+    const float yaw = static_cast<float>(orientation.yaw);
     const float cr = std::cos(roll), sr = std::sin(roll);
     const float cp = std::cos(pitch), sp = std::sin(pitch);
     const float cy = std::cos(yaw), sy = std::sin(yaw);
@@ -101,6 +114,13 @@ struct FunWeaponMuzzle {
         static_cast<float>(static_cast<float>(car.pos_z) + local.z)};
     return {origin, {origin.x + lateral.x, origin.y + lateral.y, origin.z + lateral.z},
             direction};
+}
+
+// The muzzle from the car's current orientation (the same step's values).
+[[nodiscard]] inline FunWeaponMuzzle fun_weapon_muzzle(
+    const OriginalVehicleState& car, float model_half_extent) noexcept {
+    return fun_weapon_muzzle(car, model_half_extent,
+                             FunMuzzleOrientation{car.yaw, car.pitch, car.roll});
 }
 
 // FUN_00411390 non-homing branch: expand the two muzzle endpoints around

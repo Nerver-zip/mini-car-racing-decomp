@@ -239,43 +239,61 @@ int main(int argc, char** argv) {
     // Ticks before the pose run with no shot in flight. They let the trigger's
     // cadence counter (FunWeaponTrigger::elapsed) accumulate as in the original,
     // which had already passed a 24-update cadence when the MG key first fired.
-    // Probe-only FUN_PROJ_CAR_TRACE=<fun_proj_state.bin>: the car takes the Original's per-tick
-    // position, ground, planar velocity and planar forward from that trace (row tick minus
-    // FUN_PROJ_CAR_LAG, default 0). The trace has no forward z, so it is rebuilt as
-    // FUN_PROJ_FWD_Z_SIGN (+1 or -1, default +1) times sqrt(1 - fx^2 - fy^2); the pitch is not
-    // traced. Unset means the car stays at the pose (the default replay).
-    struct CarRow { double px, py, pz, yaw, ground, vx, vy, fx, fy; };
+    // Per-tick car pose from the Original's own telemetry (FUN_PROJ_CAR_TELEMETRY=<telemetry.bin>,
+    // qa_telemetry.h v2 records of 512 bytes, keyed by sim_tick_index at +0xe4). The record
+    // holds position, planar velocity, forward vector (+0x750/+0x758/+0x760), yaw, pitch
+    // (+0x780), roll (+0x788) and ground z. The muzzle origin reads the orientation matrix
+    // that FUN_00408590 rebuilds from roll, -pitch and yaw each tick (0x409404..0x40948c), so
+    // pitch and roll move the origin; the earlier fun_proj_state probe carried neither.
+    // FUN_PROJ_CAR_LAG (default 0) selects the record `tick - lag` for the whole car pose. The
+    // muzzle orientation is not taken from this record: FunFrontProjectileWorld keeps the
+    // orientation of the previous update, as the Original's movement step does (see
+    // fun_projectile.hpp). Unset means the car stays at the pose arguments (the static replay).
+    struct CarRow { double px, py, pz, yaw, ground, vx, vy, fx, fy, fz, pitch, roll; };
     std::vector<std::pair<std::uint32_t, CarRow>> car_rows;
     int car_lag = 0;
-    double fwd_z_sign = 1.0;
-    if (const char* path = std::getenv("FUN_PROJ_CAR_TRACE")) {
-        if (const char* lag = std::getenv("FUN_PROJ_CAR_LAG")) car_lag = std::atoi(lag);
-        if (const char* sign = std::getenv("FUN_PROJ_FWD_Z_SIGN")) fwd_z_sign = std::atoi(sign) < 0 ? -1.0 : 1.0;
+    if (const char* lag = std::getenv("FUN_PROJ_CAR_LAG")) car_lag = std::atoi(lag);
+    if (const char* path = std::getenv("FUN_PROJ_CAR_TELEMETRY")) {
+        constexpr std::size_t kTelemetryRecord = 512;
         std::ifstream trace(path, std::ios::binary);
         std::vector<char> bytes((std::istreambuf_iterator<char>(trace)), std::istreambuf_iterator<char>());
-        constexpr std::size_t kRow = 472;  // u32 tick, count, written, reserved; 9 f64 car words; slots
-        for (std::size_t off = 0; off + kRow <= bytes.size(); off += kRow) {
-            std::uint32_t tick_word = 0;
-            std::memcpy(&tick_word, bytes.data() + off, 4);
-            double w[9];
-            std::memcpy(w, bytes.data() + off + 16, sizeof(w));
-            car_rows.push_back({tick_word, CarRow{w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8]}});
+        if (bytes.size() % kTelemetryRecord != 0) {
+            std::cerr << "FAIL: telemetry size is not a multiple of 512\n";
+            return 1;
+        }
+        for (std::size_t off = 0; off + kTelemetryRecord <= bytes.size(); off += kTelemetryRecord) {
+            const char* rec = bytes.data() + off;
+            std::uint32_t magic = 0;
+            std::memcpy(&magic, rec, 4);
+            if (magic != 0x3141514dU) {
+                std::cerr << "FAIL: telemetry magic at record " << off / kTelemetryRecord << '\n';
+                return 1;
+            }
+            const auto word = [rec](std::size_t at) {
+                double value = 0.0;
+                std::memcpy(&value, rec + at, sizeof(value));
+                return value;
+            };
+            std::uint32_t sim_tick = 0;
+            std::memcpy(&sim_tick, rec + 0xe4, 4);
+            car_rows.push_back({sim_tick, CarRow{word(0x30), word(0x38), word(0x40), word(0x88),
+                                                 word(0xa0), word(0x60), word(0x68), word(0x70),
+                                                 word(0x78), word(0x80), word(0x90), word(0x98)}});
         }
     }
     auto row_for = [&](std::uint32_t tick) -> const CarRow* {
-        for (const auto& [t, row] : car_rows) {
-            if (t == tick - static_cast<std::uint32_t>(car_lag) && tick >= static_cast<std::uint32_t>(car_lag)) return &row;
-        }
+        const auto wanted = static_cast<std::int64_t>(tick) - car_lag;
+        for (const auto& [t, row] : car_rows)
+            if (static_cast<std::int64_t>(t) == wanted) return &row;
         return nullptr;
     };
     for (std::uint32_t tick = 0; tick <= end_tick; ++tick) {
         if (!car_rows.empty()) {
             if (const CarRow* row = row_for(tick)) {
-                car.pos_x = row->px; car.pos_y = row->py; car.pos_z = row->pz; car.yaw = row->yaw;
+                car.pos_x = row->px; car.pos_y = row->py; car.pos_z = row->pz;
                 car.ground_z = row->ground; car.vel_x = row->vx; car.vel_y = row->vy;
-                car.forward_x = row->fx; car.forward_y = row->fy;
-                const double rest = 1.0 - row->fx * row->fx - row->fy * row->fy;
-                car.forward_z = fwd_z_sign * std::sqrt(rest > 0.0 ? rest : 0.0);
+                car.yaw = row->yaw; car.pitch = row->pitch; car.roll = row->roll;
+                car.forward_x = row->fx; car.forward_y = row->fy; car.forward_z = row->fz;
             }
         }
         const bool held = tick >= fire_tick && tick <= hold_until;

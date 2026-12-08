@@ -239,6 +239,9 @@ def main() -> int:
                     help="local drivers in the route (3 adds the inferred third-driver turn)")
     ap.add_argument("--buy1", default=None, metavar="weapon:N|defense:N|special:N",
                     help="garage purchase for participant 1 (after its Buy car click)")
+    ap.add_argument("--model1", type=int, default=0,
+                    help="participant 1 car model 0..7 ('>' steps before its Buy car; a Special "
+                         "purchase needs 1..7, the Micro has no Special slot)")
     ap.add_argument("--end-tick", type=int, default=900)
     ap.add_argument("--timeout", type=int, default=600, help="hard runner timeout, seconds")
     ap.add_argument("--pose-um", default="", metavar="X,Y,Z,YAW,FX,FY",
@@ -275,7 +278,8 @@ def main() -> int:
         raise SystemExit("--buy must be weapon:N (1..9), defense:N (1..5), special:N (1..4) "
                          "or none (control: no garage purchase)")
     try:
-        route = build_route(args.buy, args.gap, args.model, drivers=args.drivers, buy1=args.buy1)
+        route = build_route(args.buy, args.gap, args.model, drivers=args.drivers, buy1=args.buy1,
+                            model1=args.model1)
     except ValueError as err:
         raise SystemExit(f"route: {err}")
     seed = SEED3 if args.drivers == 3 else SEED
@@ -388,6 +392,7 @@ def main() -> int:
         "seed_profile": seed,
         "drivers": args.drivers,
         "buy1": args.buy1,
+        "model1": args.model1,
         "p2_keys": [list(s) for s in p2_spans],
         "seeded_profile_sha256": sha256(PROFILE),
         "profile_before_sha256": before_hash,

@@ -42,7 +42,7 @@ enum class CombatCue : std::uint8_t {
     pickup_spawn,       // Pickup placed on the course.
     ammo_pickup,        // Ammo Up collected.
     armor_pickup,       // Armor Up / Repair collected.
-    terrain_impact,     // Front projectile ground or wall impact (FUN_004128f0). Table only; no emitter yet.
+    terrain_impact,     // Front projectile ground, edge or lifetime impact (FUN_004128f0); see terrain_impact_sound_for_expiry.
 };
 
 // Evidence status. Only the statuses accepted by combat_cue_status_is_wired are
@@ -116,8 +116,8 @@ struct FrontImpactRow {
 [[nodiscard]] const FrontImpactRow* find_front_impact(std::int32_t weapon_id) noexcept;
 
 // Ground and wall impact table (FUN_00410860 rows at manager+0x61a8, read by
-// FUN_004128f0). Same layout; row 0 has seven variants. Not emitted by the native
-// consumers: the front world reports no ground-expiry or edge-reflection events.
+// FUN_004128f0). Same layout; row 0 has seven variants. The events come from
+// FunFrontProjectileWorld::expired() through simulation::emit_terrain_expiry_cues.
 [[nodiscard]] std::span<const FrontImpactRow> terrain_impact_rows() noexcept;
 [[nodiscard]] const FrontImpactRow* find_terrain_impact(std::int32_t weapon_id) noexcept;
 
@@ -131,8 +131,9 @@ enum class TerrainExpiry : std::uint8_t { ground, edge, lifetime };
 // Ground and edge expiries play the terrain row of the projectile's weapon id.
 // Lifetime expiry plays it only for weapon 6 (EMP-missile); FUN_004125c0 gates the
 // call with `cmpb $0x6`. Rows with several variants (weapon 0) stay silent, as in
-// wired_sound_for. No native emitter calls this yet: FunFrontProjectileWorld does not
-// report the expiry reason (see analysis/evidence/MCR-13-COMBAT-PRESENTATION.md).
+// wired_sound_for. The reason is reported per expired shot by FunFrontProjectileWorld;
+// the sweep's lifetime event applies to every removed weapon-6 shot, not only the
+// countdown (see analysis/evidence/MCR-13-COMBAT-PRESENTATION.md).
 [[nodiscard]] std::optional<SoundId> terrain_impact_sound_for_expiry(TerrainExpiry reason,
                                                                      std::int32_t weapon_id) noexcept;
 

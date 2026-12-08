@@ -61,6 +61,21 @@ struct FunFrontWeaponDefinition {
     return nullptr;
 }
 
+// Why a front shot left the pool during an update. `ground` and `edge` are the two
+// terrain expiries (FUN_00412190 at 0x412410, FUN_00412ad0 at 0x412e35). `lifetime` is
+// the countdown reaching zero. `other` covers a vehicle hit with the removal rule (row
+// byte +0x07) and leaving the course bounds. A shot has at most one reason: the first
+// mechanism of the update that sets its lifetime negative.
+enum class FunProjectileExpiry : std::uint8_t { ground, edge, lifetime, other };
+
+struct FunProjectileExpiryEvent {
+    // Pool index during the update that expired the shot (compaction runs after).
+    std::uint32_t slot{};
+    std::int32_t weapon_id{-1};
+    formats::AsphaltDuellCoursePoint position{};
+    FunProjectileExpiry reason{FunProjectileExpiry::other};
+};
+
 // This bounded solo world handles the local owner and explicit test targets.
 // ID 6 includes statically recovered EMP state; original impact, precision,
 // moving-target, sound and visual-effect comparisons remain open.
@@ -90,8 +105,10 @@ public:
     void reset(const std::array<std::int32_t, 3U>& weapon_ids, std::uint8_t owner = 0U) {
         shots_.clear();
         hits_.clear();
+        expired_.clear();
         triggers_ = {};
         car_participant_ = owner;
+        muzzle_orientation_known_ = false;
         for (std::size_t i = 0; i < triggers_.size(); ++i) {
             const auto* definition = fun_front_weapon_definition(weapon_ids[i]);
             triggers_[i].weapon_id = definition ? definition->id : -1;
@@ -119,11 +136,21 @@ public:
         }
     }
 
+    // Muzzle orientation: the Original's muzzle reads the orientation matrix of the
+    // movement step, which holds the pitch and roll of the previous tick (MCR-13-TERRAIN-
+    // COVERAGE.md section 4.4). The caller steps the car before each update, so this
+    // world keeps the orientation it saw at the end of the previous update and uses that
+    // for trigger spawns. The first update after reset() has no earlier value and uses
+    // the car's current orientation.
     void update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
                 float half_extent, FunRefillState& equipment, const std::array<bool, 3U>& held,
                 const std::array<bool, 3U>& pressed,
                 std::span<const Target> extra_targets = {}) {
         hits_.clear();
+        expired_.clear();
+        const FunMuzzleOrientation muzzle_orientation = muzzle_orientation_known_
+            ? muzzle_orientation_
+            : FunMuzzleOrientation{car.yaw, car.pitch, car.roll};
         // FUN_0040aef0 returns before producing any action while +0xa1c
         // contains an active EMP effect.
         if (car.car_active && car.emp.mask == 0U) {
@@ -134,7 +161,7 @@ public:
                 if (!definition) continue;
                 if (triggers_[i].update(held[i], pressed[i], equipment.front[i]) !=
                     FunWeaponTriggerResult::fired) continue;
-                const auto muzzle = fun_weapon_muzzle(car, half_extent);
+                const auto muzzle = fun_weapon_muzzle(car, half_extent, muzzle_orientation);
                 const float initial_speed = definition->acceleration == 0.0F
                     ? definition->maximum_speed
                     : static_cast<float>(std::sqrt(
@@ -195,11 +222,16 @@ public:
             }
             const auto previous = shot.motion.position;
             advance_fun_projectile(shot.motion);
-            --shot.lifetime;
+            // The countdown is decremented once per tick after the shot's own passes
+            // (see the end of this iteration), as FUN_004125c0 does; the ground routine
+            // below is gated on the value before that decrement.
+            std::optional<FunProjectileExpiry> cause;
             const auto& p = shot.motion.position;
             if (std::abs(p.x) > course_.world_half_extent() ||
                 std::abs(p.y) > course_.world_half_extent()) {
                 shot.lifetime = -1;
+                expired_.push_back({static_cast<std::uint32_t>(slot), shot.weapon_id,
+                                    shot.motion.position, FunProjectileExpiry::other});
                 continue;
             }
             // The edge routine takes the segment from the advanced point along the
@@ -253,6 +285,7 @@ public:
                 if (!reflected) {
                     shot.motion.position = hit->position;
                     shot.lifetime = -1;
+                    cause = FunProjectileExpiry::edge;
                 }
             }
             if (shot.lifetime >= 0 && (!hit || reflected ||
@@ -274,7 +307,10 @@ public:
                         shot.motion.position.z += adjustment;
                     shot.motion.position.z = std::max(shot.motion.position.z, ground.height + 0.03F);
                 }
-                if (shot.motion.position.z < ground.height) shot.lifetime = -1;
+                if (shot.motion.position.z < ground.height) {
+                    shot.lifetime = -1;
+                    if (!cause) cause = FunProjectileExpiry::ground;
+                }
             }
             // The original proceeds to participant checks even when the edge
             // or ground routine has marked the projectile for removal.
@@ -316,7 +352,10 @@ public:
                 // FUN_004117c0 records one hit per participant in the shot's
                 // mask. Definition byte +0x07 decides whether a vehicle hit
                 // also expires the projectile; ID 8 clears that flag.
-                if (shot.removes_after_vehicle_hit) shot.lifetime = -1;
+                if (shot.removes_after_vehicle_hit) {
+                    shot.lifetime = -1;
+                    if (!cause) cause = FunProjectileExpiry::other;
+                }
                 return true;
             };
             // Original walks participant IDs in ascending order; the `car`
@@ -335,6 +374,14 @@ public:
                     }
                 }
             }
+            // FUN_004125c0: the countdown word is decremented once per tick; it turns
+            // negative only from zero, and a shot already expired by another pass keeps
+            // that reason.
+            if (shot.lifetime >= 0 && --shot.lifetime < 0 && !cause)
+                cause = FunProjectileExpiry::lifetime;
+            if (cause)
+                expired_.push_back({static_cast<std::uint32_t>(slot), shot.weapon_id,
+                                    shot.motion.position, *cause});
         }
         // FUN_004125c0 compacts the pool by moving its last active record
         // into each expired slot, then examines that slot again.
@@ -351,6 +398,8 @@ public:
                 ++i;
             }
         }
+        muzzle_orientation_ = {car.yaw, car.pitch, car.roll};
+        muzzle_orientation_known_ = true;
     }
 
     struct Shot {
@@ -373,6 +422,12 @@ public:
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }
+    // Shots that left the pool in the last update(), in slot order. Empty before the
+    // first update and after reset(). The ground and edge expiries are the terrain
+    // events of FUN_004128f0; see terrain_impact_sound_for_expiry for the sound policy.
+    [[nodiscard]] std::span<const FunProjectileExpiryEvent> expired() const noexcept {
+        return expired_;
+    }
 
 private:
     const CourseCollisionWorld& course_;
@@ -385,6 +440,9 @@ private:
     // reset do not clear it. Live records mirror it; a move copies the record's value.
     std::array<float, 500U> slot_memory_ground_{};
     std::vector<Hit> hits_;
+    std::vector<FunProjectileExpiryEvent> expired_;
+    FunMuzzleOrientation muzzle_orientation_{};
+    bool muzzle_orientation_known_{false};
 };
 
 } // namespace mcr::simulation

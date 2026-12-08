@@ -31,6 +31,9 @@ struct CombatCueEvent {
     std::uint64_t tick{};
     bool has_position{};
     std::array<float, 2U> position{};
+    // terrain_impact events only: the expiry the sound is chosen from through
+    // audio::terrain_impact_sound_for_expiry(terrain_reason, weapon_id).
+    audio::TerrainExpiry terrain_reason{audio::TerrainExpiry::ground};
 };
 
 // Bounded, in-order event list. Overflow is counted, never silently ignored.
@@ -71,6 +74,16 @@ void emit_refill_cues(CombatCueLog* log, std::size_t armor_collected,
                       std::size_t collected_total,
                       std::span<const FunRefillPlacement> spawned,
                       std::uint64_t tick) noexcept;
+
+// Terrain impact events for the front shots that left the pool in the update, in the
+// original's emission order: first the ground and edge expiries in slot order (the
+// per-shot routines FUN_00412190 and FUN_00412ad0), then one lifetime event for every
+// weapon-6 shot removed in the update. The last part follows FUN_004125c0, which calls
+// FUN_004128f0 for each negative weapon-6 record in its sweep, whatever removed it. The
+// caller plays the sound of each event with audio::terrain_impact_sound_for_expiry.
+void emit_terrain_expiry_cues(CombatCueLog* log,
+                              std::span<const FunProjectileExpiryEvent> expired,
+                              std::uint64_t tick) noexcept;
 
 // One front-fire cue per unit of ammunition removed from a slot in the tick.
 // A refill and a shot in the same tick net to an increase and are not seen.

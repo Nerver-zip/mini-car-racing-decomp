@@ -13,6 +13,14 @@ FUN_PROJ_STATE_TRACE). Each 472-byte little-endian row holds:
 Edge-call rows (fun_proj_edge_calls.bin, 32 bytes): tick, slot, candidate count,
 lifetime before and after the original FUN_00412ad0 call, post-call XYZ (float32 bits).
 
+Car pose: the per-tick telemetry (qa-io/telemetry.bin, qa_telemetry.h v2, 512-byte records)
+carries the full car state the projectile routines read: position, planar velocity, forward
+vector including z, yaw, pitch (+0x780), roll (+0x788) and ground z. The default comparison
+replays that per-tick pose (car_source "telemetry"), so a moving car (slope slide, bank sink,
+pitch) is replayed as the Original had it. The fun_proj_state car words equal the telemetry
+words on every shared tick. A run without telemetry.bin falls back to the static pose of the
+tick before the fire update (pitch and roll zero; refused when the car has planar velocity).
+
 The native side is analysis/qa_harness/fun_proj_native_replay.cpp, which prints the
 same slot fields as CSV. Comparison is by tick label; the first divergent tick and
 the per-field maximum absolute difference are reported.
@@ -307,6 +315,10 @@ def main() -> int:
     ap.add_argument("--native-bin", type=Path, required=True)
     ap.add_argument("--dat", type=Path, default=Path("/mnt/asphalt/datfile.dat"))
     ap.add_argument("--tolerance", type=float, default=2e-5)
+    ap.add_argument("--car-source", choices=("auto", "telemetry", "static"), default="auto",
+                    help="car pose per tick: telemetry (default when telemetry.bin exists) or the static pose")
+    ap.add_argument("--car-lag", type=int, default=0,
+                    help="the car pose of tick t comes from telemetry record t minus LAG (0 = the post-step pose)")
     args = ap.parse_args()
 
     manifest = json.loads((args.run_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -323,8 +335,13 @@ def main() -> int:
     # pose write (the commanded yaw is not kept), so the native car takes the recorded
     # pose words of the tick before the fire update, as exact double bit patterns.
     car = original[fire - 1]["car"]
-    if car["vx"] != 0.0 or car["vy"] != 0.0:
-        raise SystemExit("car has planar velocity before fire; native replay assumes rest")
+    telemetry_path = qa_io / "telemetry.bin"
+    source = args.car_source
+    if source == "auto":
+        source = "telemetry" if telemetry_path.is_file() else "static"
+    if source == "static" and (car["vx"] != 0.0 or car["vy"] != 0.0):
+        raise SystemExit("car has planar velocity before fire; static replay assumes rest "
+                         "(use --car-source telemetry)")
     words = [car[k] for k in ("pos_x", "pos_y", "pos_z", "yaw", "fwd_x", "fwd_y", "ground_z")]
     hexes = ["0x%016x" % struct.unpack("<Q", struct.pack("<d", v))[0] for v in words]
     rear_mine = bool(manifest.get("rear_mine"))
@@ -345,6 +362,11 @@ def main() -> int:
         expiry = clustermine_expiry(parse_rear_objects(rear_path.read_bytes()))
         env["FUN_PROJ_CLUSTER_TICK"] = str(expiry["expiry_tick"])
         env["FUN_PROJ_CLUSTER_POS"] = ",".join(repr(v) for v in expiry["position"])
+    if source == "telemetry":
+        if not telemetry_path.is_file():
+            raise SystemExit("telemetry.bin missing: the per-tick car pose needs FUN_TRACE telemetry")
+        env["FUN_PROJ_CAR_TELEMETRY"] = str(telemetry_path)
+        env["FUN_PROJ_CAR_LAG"] = str(args.car_lag)
     cmd = [str(args.native_bin), str(args.dat), str(manifest["world"]), weapon_arg,
            *hexes[:6], str(manifest["pose_tick"]), str(fire),
            str(manifest["fire_hold_until"]),
@@ -372,7 +394,8 @@ def main() -> int:
         [{"routine": "ground", "tick": r["tick"], "slot": r["slot"], "z": r["z_after"],
           "ground_before": r["ground_before"], "ground_after": r["ground_after"]}
          for r in ground_rows if r["lifetime_before"] >= 0 and r["lifetime_after"] < 0])
-    summary["native_car_source"] = f"recorded car words at tick {fire - 1}"
+    summary["native_car_source"] = (f"telemetry per tick, lag {args.car_lag}" if source == "telemetry"
+                                    else f"static: recorded car words at tick {fire - 1}")
     summary["clustermine_expiry"] = expiry
     face_path = qa_io / "fun_proj_face_calls.bin"
     if face_path.is_file():

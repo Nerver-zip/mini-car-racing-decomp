@@ -1479,12 +1479,147 @@ and is constant along Y, so a shot along +Y is lateral to the slope. The Origina
 - Plasma lateral: not run (the third pilot of this path was not used, because a repeat would not separate the
   car-motion question).
 
-### Blockers (round 9, exact)
+### Blockers (round 9, exact; items 1 and 5 resolved in round 10 below)
 
-1. P1 garage Active armor: not registered in three launches (`+0xb09` 0). Cause not determined; money suspected.
+1. P1 garage Active armor: not registered in three launches (`+0xb09` 0). Cause not determined; money suspected. (Round 10: cause found, the Micro has no Special slot; resolved.)
 2. Three-driver launch reproducibility: one of two launches with the same clicks reached the race.
 3. Sloped and lateral shots: the native projectile replay holds the car static, and prepared cars on the slope
    sink or slide within 1 to 5 ticks. The lateral run mismatches at 8.0e-4 (tick 504, y), with the cause not
    isolated. The ramp run is refused by the comparator.
 4. Pitched shots: the shim pose has no pitch or forward z.
-5. Driver 2 steering: `P2KEY` is implemented and not exercised.
+5. Driver 2 steering: `P2KEY` is implemented and not exercised. (Round 10: exercised, native-compared; see below.)
+
+## Driver-1 Active armor and driver-2 steering pilots, round 10 (MCR-13, 2026-12-08)
+
+Two paths, one Wine session at a time, headless (`env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER
+-u SDL_AUDIODRIVER`, the runner's Xvfb). Before each launch the 1-minute load was read below 3 and logged
+(`/tmp`, not committed), and the prefix profile hash `4cf7647c…` was checked before and after each run. No
+Monitor watchers. Shim DLL unchanged (`65957c8b…`). Pilot budget: path A 3 of 3 used; path B 1 of 3 used.
+
+### Diagnosis: why P1's garage Active armor did not register (round 9 blocker 1)
+
+Not the money and not the click. The garage shows the player's own credits: Bravo's garage reads 150200 after its
+Micro (9800) was bought from 160000 (`picker-121s` and `picker-133s` of `mcr13-armor-p1-diag-b`, runtime-traces
+`followup/20261208T060529Z-389391`). The seed's
+`credits` only apply to championship records, and the Fun money is per player, so the seed is not involved.
+
+The cause is the car. P1's default car is the Micro (model 0), and the Micro has no Special slot (bottom slots
+"Extra position only", [FRONTEND-GARAGE-ROUTES.md](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md#car-selector-0x78)).
+Special cell 2 (Active armor) therefore reads `Not available for this car!` after the click at 130 s
+(`picker-133s`: the status line shows the message and no item is installed). The round-9 launches all bought Active armor
+on the Micro. The P0 purchase that did register (`mcr13-special-armor-m2-a`) used model 2 (Streetcruiser, two
+bottom slots). The same reason explains the round-6 EMP-Missile refusal on the Micro.
+
+**Harness fix (configuration, not a physics change).** `fun_duel_run.build_route(..., model1=N)` and
+`fun_purchase_contact_run.py --model1 N` step participant 1's vehicle selector with `>` (`(528,368)`, 3 s apart)
+before its `Buy car` click. The route with `model1=0` is unchanged (checked against `ROUTE`). The manifest records
+`model1`. The round-10 route for P1 is: Start 106, `>` 109 and 112, Buy car 118, garage 124, Special tab 130,
+cell 2 at 136, Back 142, Start 148, course Ok 154.
+
+### Pilots
+
+| Run | Path | Setup | Outcome |
+| --- | --- | --- | --- |
+| `mcr13-p1-armor-m2-a` | A | `--buy weapon:3 --model 0 --buy1 special:2 --model1 2`; P0 front tap 500:506 and a second prepared Missile round (`FUN_PREPARE_FRONT_TICK=600`, `FUN_PREPARE_FRONT_ID=3`) with P0 front tap 620:626; prepared P0 pose of the round-7 standoff; `--special-trace`; captures 127, 133, 137, 141 s | **captured** (runner exit 0, 183 s, profile restored). Purchase registered (below). |
+| `mcr13-p1-control-m2-a` | A | same, `--buy1 none` (control) | **no race**: the bounded run reached its 420 s limit (Wine exit 124). Final frame at the main menu. The executable opened at +35 s; the first click (intro skip) is at 35 s. 1-minute load 2.2 at launch, 5.3 at the end. |
+| `mcr13-p1-control-m2-b` | A | same as `-a` (the third path-A pilot) | **no race**: the same 420 s limit (Wine exit 124, 441 s). Final frame at P1's `Choose your car` on the Micro, so the route was behind by about one screen. The executable opened at +10 s; 1-minute load 2.5 at launch, 3.1 at the end (5-minute average 4.9). |
+| `mcr13-p2-steer-a` | B | `--buy none --drivers 3 --model 0`, P2 spans `500:520:0x01`, `520:560:0x05`, `560:600:0x01`, `600:640:0x02`, `640:680:0x06`, end 700 (P0 and P1 parked) | **captured** (race entered, runner exit 0, profile restored). Native-compared (below). |
+
+The failed launches share one mechanism: the route uses fixed click times, so a menu that is not ready when its click
+fires is never retried, and the route stays one screen behind. Measured from the runner's clock (the executable's
+first `openat` in `file-access.log`, minus the first click's time less 35 s): the captured launches of rounds 9 and 10
+opened the executable at +6.5 to +15.2 s; the five no-race or failed launches at +35.0 (`mcr13-three-disruptor-a`),
++28.7 (`mcr13-emp-buy-c`, runner failed), +35.0 (`-p1-control-m2-a`), +8.8 (`mcr13-rev-p0-rest-a`) and +10.1 s
+(`-p1-control-m2-b`). A late start is therefore associated with three of the five failures, but not with the other two,
+so it is not established as the cause. The 1-minute load was 3 to 5 during the two round-10 failures. Not fixed here:
+readiness-gated clicks would be the change (see blockers).
+
+### Result 1: P1 garage Active armor (observed, native-compared)
+
+Observed in `mcr13-p1-armor-m2-a` (`qa-io/fun_duel_special.bin`, manifest `summary_special`):
+
+| Tick | Event (original) | P1 health | P1 `+0xb09` | P1 `+0xb8c` |
+| ---: | --- | ---: | ---: | ---: |
+| 480 | garage purchase present (first row; Streetcruiser max health 80) | 80 | 1 | 1 |
+| 530 | Missile 1 (P0 front tap 500:506) hits P1 and is absorbed | 80 | 1 | 1 to 0 |
+| 650 | Missile 2 (prepared round, front tap 620:626) lands | 80 to 40 | 1 | 0 |
+
+`+0xb09` stays 1 after the absorb, as in round 7 (the flag stays, the charge is spent). The second hit lands on the
+same car after the charge is spent, so the absorb at 530 is attributable to the charge (a within-run control). P1
+is pushed by the second hit: vx -0.31 and vy -0.35 at 650, then a decaying drift to y -3.06 at 900.
+
+Native (`fun_pair_compare.py … --model0 0 --weapon 3 --rounds 1 --model1 2 --levels 0,0,0 --end-tick 900 --world 41`,
+the P1 protection charge set from `buy1 special:2`): P0 and P1 health, protection, EMP words, planar velocity and
+position identical on 402 ticks (max abs diff 0 for position and health; velocity 6e-17), P0 ammunition identical,
+Missile slots within 4.7e-9. No native change was needed. Evidence: [MCR-13 damage handling](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md).
+
+Not run: the unarmored control with the same model-2 route. Both attempts failed to launch (table above). The
+unarmored Micro control in round 9 (`mcr13-armor-p1-prepared-c`, P1 Micro, no armor) took the Missile at 531
+(60 to 20), in the same geometry but on a different model.
+
+### Result 2: driver-2 steering (observed, native-compared)
+
+Observed in `mcr13-p2-steer-a` (`fun_duel_pose.bin` and `fun_duel_emp.bin`, participant 2 is driver 2, Charlie).
+Driver 2 starts on its grid cell (4.222646, -2.439214), heading +Y.
+
+Spans (half-open, shim `P2KEY`): `500:520:0x01` throttle, `520:560:0x05` throttle + left, `560:600:0x01`
+throttle, `600:640:0x02` down (brake, then reverse), `640:680:0x06` down + left, then no key from 680.
+
+| Tick | Original driver 2 (x, y, vx, vy) | Native (identical to 6 decimals) | Key in force at this tick |
+| ---: | --- | --- | --- |
+| 520 | 4.222646, -2.387606, -0.000000, 0.683563 | same | `0x05` (throttle + left) |
+| 540 | 4.200677, -2.214928, -0.373302, 1.287869 | same | `0x05` |
+| 560 | 4.087937, -1.980945, -1.033470, 1.382695 | same | `0x01` (throttle) |
+| 600 | 3.676176, -1.502314, -1.270679, 1.407707 | same | `0x02` (down: brake, speed falls) |
+| 640 | 3.510703, -1.298993, 0.114792, -0.016430 | same | `0x06` (down + left: reverse) |
+| 680 | 3.657998, -1.543155, 0.431714, -1.404821 | same | none (coasting) |
+| 700 | 3.716386, -1.770135, 0.309431, -1.239750 | same | none |
+
+Native (`fun_pair_compare.py … --model0 0 --weapon -1 --rounds 0 --model1 0 --extra-models 0 --fire-tick 500
+--hold-until 500 --end-tick 700 --world 41 --levels 0,0,0`): driver 2 position and planar velocity equal the
+Original on 207 ticks (494 to 700): largest difference 1.1e-8 (x), 5.6e-9 (y), 1.4e-8 (vx), 1.2e-8 (vy). Driver 0
+and driver 1 stayed on their grid cells with no health change, and their native rows match. No car-to-car effect is
+claimed: the native step is off, and the Original shows no health change for any car. The native replay reads the driver-2 spans from the new `FUN_PAIR_EXTRA_KEYS`, so the match is not a
+neutral car matching a moving one (the trajectory above moves).
+
+Evidence: [THREE-DRIVER-ROUTE.md](../analysis/qa_harness/THREE-DRIVER-ROUTE.md#driver-2-steering-round-10).
+
+### Native and tool changes (round 10)
+
+- `analysis/qa_harness/fun_duel_run.py`: `build_route(..., model1=)`; with `model1=0` the output is unchanged.
+- `analysis/qa_harness/fun_purchase_contact_run.py`: `--model1`, manifest `model1`.
+- `analysis/qa_harness/fun_pair_replay.cpp`: `FUN_PAIR_EXTRA_KEYS=ID=START:END:MASK[,...][;ID=...]` (probe-only,
+  extra participants 2 and up, the same half-open grammar and overlap rule as `FUN_PAIR_P1_KEYS`). Regression: the
+  recorded three-car run `mcr13-three-disruptor-diag-b` re-run through the new binary gives identical players and
+  special state and projectile slots within 4.9e-9 (as recorded).
+- `analysis/qa_harness/fun_pair_compare.py`: runs without a prepared P0 pose (every car starts at its traced tick-0
+  pose; the window starts at tick 0); manifest `p2_keys` become `FUN_PAIR_EXTRA_KEYS` for participant 2.
+- No change to `original_physics`, `CombatScenario`, the damage, projectile or front-world files. Both pilot results
+  matched without one.
+- `analysis/qa_harness/fun_proj_compare.py` and `fun_proj_native_replay.cpp` were modified in the same tree by
+  another session during this round; this round does not use or change them (the compare imports
+  `half_extent_bits` and `parse_proj_state` from `fun_proj_compare.py` and ran unchanged).
+
+### Blockers (round 10, exact)
+
+1. Launch reliability on the path-A route: 2 of 3 launches with P1's model-2 purchase route reached no race, with
+   fixed-time clicks falling behind the menus under load 3 to 5. Fix not made: readiness-gated clicks (wait for the
+   screen) in the runner, a change outside this round's budget.
+2. The unarmored model-2 control is missing (see Result 1). The absorb is attributed to the spent charge by the
+   second hit in the same run, not by a matched control run.
+3. Driver 2: one steering run. Right steer (toward driver 1, 0.63 units away on the grid) and the front or rear keys
+   for driver 2 are not run. No car-to-car contact is visible in this run (no health change in any car, and the native
+   rows with the car-to-car step off match), but contact was not searched for directly.
+4. Round-9 blockers 2 and 3 to 4 remain. Blocker 2 (three-driver launch reproducibility) now reads one timeout in three
+   three-driver launches (`mcr13-three-disruptor-a`, `mcr13-three-disruptor-diag-b`, `mcr13-p2-steer-a`); the cause is
+   not established. Blocker 3 (sloped, lateral and pitched shots) and 4 (pitched shots) are unchanged.
+
+### Gates and validation (round 10)
+
+- Gate log (kept in `/tmp`, not committed): 1-minute load and prefix profile `4cf7647c…` before each launch and after each
+  restore. Launch loads: A1 1.85, A2 2.17, A3 2.52, B1 1.54 (all below 3). Profile hash matched after every run.
+- Native build: `c++ -std=c++20 -O1 -Iinclude analysis/qa_harness/fun_pair_replay.cpp build/dev/libmcr_vehicle_simulation.a
+  build/dev/libmcr_core.a` (to `/tmp`). Regression: the recorded `mcr13-three-disruptor-diag-b` compare reproduces.
+- `cmake --build --preset dev` and `core` pass; `ctest --preset dev` 100% of 100 executed and `ctest --preset core` 100%
+  of 97 executed, both excluding the display-backed tests; `check_docs.py` passes; `mcr_preservation_audit.py`
+  regenerated, `--check` passes.

@@ -376,7 +376,7 @@ Pilot budget (round 8, terrain path): 3 of 3 new pilots (T1, T2, T3). Not run: a
 row above), a pitched shot (blocked: the shim pose has no pitch), a shot fired from a sloped surface
 (T3 starts on the plateau, which is level), and the world-40 bridge and overpass (blocked as before).
 
-### 4.4 Round 9: lateral and ramp-face pilots on world 47 (not matched; one comparator refusal)
+### 4.4 Round 9: lateral and ramp-face pilots on world 47 (not matched in round 9; resolved in round 10, section 4.5)
 
 Two of the three pilots of the terrain path used (`mcr13-t-w47-lateral-missile-a`,
 `mcr13-t-w47-ramp-fire-a`). Budget: 2 of 3. The shim pose writes position and horizontal forward only
@@ -393,14 +393,64 @@ Two of the three pilots of the terrain path used (`mcr13-t-w47-lateral-missile-a
   ground 6.0e-8, lifetime 0; immunity 45 rows with 0 mismatches. **Not matched.**
 - **Probe (no pilot):** `FUN_PROJ_CAR_TRACE` (opt-in in `analysis/qa_harness/fun_proj_native_replay.cpp`) sets the
   native car's position, ground and planar forward from the trace each tick, with forward z rebuilt as ±sqrt(1 - fx^2 - fy^2)
-  and a lag of 0 or 1 tick. Every variant leaves the first mismatch at tick 504 (y 2.298242). So the car pose alone does
-  not explain the 8e-4 origin difference. Open.
+  and a lag of 0 or 1 tick. Every variant leaves the first mismatch at tick 504 (y 2.298242). **Superseded in round 10:**
+  that probe never set `car.pitch`, and the muzzle origin reads the orientation, so it could not move the origin. The
+  probe was replaced by a telemetry pose reader (section 4.5).
 - **Ramp-face Missile (`mcr13-t-w47-ramp-fire-a`).** Car at (5.0, 2.2), z 0.255308, facing +X (uphill). The car slides
   before the fire tick (ground 0.255308 at 499, 0.255236 at 504, 0.233438 at 600; planar velocity nonzero), so the
   comparator refuses it with "car has planar velocity before fire; native replay assumes rest". No comparison.
 - **Consequence.** A projectile-only native replay cannot compare shots from a prepared car on a slope, because the
   car moves within 1 to 5 ticks. The comparison needs the car's motion in the native replay (the full
   `CombatScenario` car step, or a per-tick car input with forward z and pitch in the trace). Neither is in place.
+
+### 4.5 Round 10: muzzle orientation (native fix; lateral bank and ramp-face match)
+
+No Original run was made in this pass (no Wine). The stored captures `mcr13-t-w47-lateral-missile-a` and
+`mcr13-t-w47-ramp-fire-a` were replayed with the car pose of each tick taken from the run's own telemetry
+(`qa-io/telemetry.bin`, qa_telemetry.h v2 records: position, planar velocity, forward vector including z, yaw, pitch,
+roll and ground z). The `fun_proj_state.bin` car words equal these values on every shared tick, so the telemetry is
+the complete per-tick source. The comparator (`analysis/qa_harness/fun_proj_compare.py`) now uses it by default.
+
+- **Observed (telemetry, lateral run).** The car pitches up by 0.00393 rad (pi/800) per tick from tick 499. Pitch is
+  0.0196350 at tick 503 and 0.0235619 at tick 504; roll stays 0. The forward vector of record t is built from the pitch
+  of record t-1 (fz(504) = sin(pitch(503)), fy(504) = cos(pitch(503)) times the yaw factor). The ramp car is pitched
+  0.165507 rad from tick 503 on, steady at the fire tick.
+- **Decoded (pinned exe, SHA-256 `75df2508...`).** The muzzle is built in the trigger routine `FUN_0040aef0`, loop
+  `0x40afc5..0x40b08b`: origin = float(car position) + M times the local muzzle (+0x7f0, which is (half, 0, 0.04)), where M
+  is the 3x4 orientation matrix at car+0x56c. The origin is therefore not yaw-only. M is rebuilt every tick by
+  `FUN_00408590` from roll (+0x788), minus pitch (+0x780) and yaw (+0x770), in that order, through `FUN_004250e0` and
+  `FUN_004252c0` (`0x409404..0x40948c`; `FUN_0040ab00` does the same at activation, `0x40adb0`). That rebuild comes
+  before the ground block (`0x40a0a0`) writes the new pitch and position of the tick, so the trigger of tick t reads the
+  pitch and roll of tick t-1 and the position of tick t. `FUN_00411390` receives the finished origin, lateral point and
+  direction and does not read the car.
+- **Replay evidence (lateral, 602 ticks).** Position of tick t with the orientation of tick t-1: no field mismatch
+  (max abs diff: x 0, y 5e-9, z 9e-8, dy 4e-10, speed 5e-9, ground 9e-8; immunity 45 rows, 0 mismatches). Position and
+  orientation both of tick t (the native behaviour before this round): first mismatch at tick 504, slot 0, y
+  (original 2.2974374, native 2.2972722), max abs diff y 2.6e-4, z 3.8e-4. The static pose of round 9 (pitch 0, every
+  tick) gave 2.2982422 at tick 504 (8.0e-4).
+- **Native change.** `FunFrontProjectileWorld` keeps the orientation (yaw, pitch, roll) it saw at the end of the previous
+  update and builds trigger spawns from it (`fun_weapon_muzzle` with a `FunMuzzleOrientation`). The first update after
+  `reset()` uses the current orientation. Every caller steps the car before the update: `CombatScenario` and the native
+  drive loop both do, so the stored value is the previous tick's post-step orientation. The muzzle geometry itself is
+  unchanged (`fun_weapon_muzzle` already rotated by roll, pitch and yaw).
+- **Result.** Lateral bank: 602 ticks match (section above). Ramp-face (refused in round 9 for planar velocity):
+  602 ticks match (max abs diff 6e-8; immunity 87 rows, 0 mismatches); the pitch here moves the origin by about 8 mm in
+  height, so a zero-pitch replay would fail. The other 25 stored projectile-only captures (27 with the two above) still match
+  (max abs diff 4.8e-7, `mcr13-w42-swarmer`), so the change moves none of them. The round-9 probe is superseded (section 4.4).
+- **Expiry reasons (same round, native).** `FunFrontProjectileWorld::expired()` reports one event per expired shot
+  (`ground`, `edge`, `lifetime`, `other`). On the stored captures with a ground or edge routine call, the reasons match
+  the original's calls for every such shot: `mcr13-t-w43-missile-bound` (edge 543), `mcr13-w42-plasma` (ground 525),
+  `mcr13-w43-plasma` (ground 537), `mcr13-w42-emp` (edge 546) and `mcr13-w42-disruptor` (ground 540 slot 1, 541 slot 0)
+  (`tests/fun_projectile_expiry_test.cpp`, asset part).
+- **Remains open.**
+  1. Yaw timing. The stored orientation takes yaw from the previous update too, since the matrix reads yaw in the same
+     build. No capture changes yaw inside a fire window, so the yaw lag is inferred from the decode, not measured.
+  2. Contact. The owner-contact predicate reads the car's current forward vector and pitch. In the replay these are the
+     Original's own telemetry values, which is why the contact matches. Whether the live native forward vector equals the
+     Original's (which is built from the previous pitch) is not separated by any capture.
+  3. Only one lateral and one ramp capture carry a pitch change at the fire tick; no pitched Plasma, no moving-car lateral
+     shot and no yaw change across the fire tick are captured.
+  4. No live pilot of these shots was run in this pass; the evidence is the stored captures and the asset-free tests.
 
 ## 5. Limits
 
@@ -411,7 +461,7 @@ Two of the three pilots of the terrain path used (`mcr13-t-w47-lateral-missile-a
   0.05. The native change is pinned by synthetic asset-free tests only.
 - D-28 is not probed by any capture. The native arithmetic change is pinned by asset-free tests
   on float32 inputs found by search, and verified neutral on the stored captures.
-- Downward and upward (pitched) firing, lateral banks have one run, not matched (section 4.4), and bridges and overpasses have no runs
+- Downward and upward (pitched) firing: the lateral bank run and the ramp-face run are matched from their telemetry pose (section 4.5); bridges and overpasses have no runs
   (world 40 is not in the Fun track list; see the bridge row). Round 8 added a crest in both
   directions (world 47, section 4.3); the pitch of a shot cannot be staged with the current shim pose.
 - Owner-immunity start (D-32): resolved in round 6 (sections 1.2 and 4.1). The rounding decision

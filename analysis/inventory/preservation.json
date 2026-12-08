@@ -2065,7 +2065,6 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
     "include/mcr/simulation/fun_projectile.hpp"
    ],
@@ -2088,7 +2087,6 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
     "src/simulation/original_physics.cpp"
    ],
@@ -2147,7 +2145,6 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
@@ -2178,7 +2175,6 @@
    "entry_rva": "0x000125c0",
    "entry_va": "0x004125c0",
    "evidence": [
-    "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp"
    ],
    "fidelity": "verified_bounded",
@@ -2233,7 +2229,6 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp"
    ],
    "fidelity": "verified_bounded",

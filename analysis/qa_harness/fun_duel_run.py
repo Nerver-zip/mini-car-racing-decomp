@@ -164,7 +164,7 @@ def garage_visit(buy: str, gap: int, t: int) -> tuple[list[tuple[float, int, int
 
 def build_route(buy: str | None, gap: float,
                 model: int = 0, drivers: int = 2,
-                buy1: str | None = None) -> list[tuple[float, int, int]]:
+                buy1: str | None = None, model1: int = 0) -> list[tuple[float, int, int]]:
     """Menu route. Without a purchase this is the MCR-13 two-driver route unchanged.
 
     With a purchase (buy = 'weapon:N', 'defense:N' or 'special:N') the Fun options money is
@@ -181,16 +181,24 @@ def build_route(buy: str | None, gap: float,
     selector, then Buy car. Driver 2 (the third driver) is inferred from the graph and the
     four-player Versus route (THREE-DRIVER-ROUTE.md). `buy1` (same grammar) adds a garage
     visit for participant 1 from its championship menu.
+
+    `model1` (0..7, default 0) steps participant 1's vehicle selector with '>' before its
+    'Buy car'. The Micro (model 0) has no Special slot (FRONTEND-GARAGE-ROUTES.md, "Slots per
+    model"), so a garage Active armor or Ram-Booster for participant 1 needs model 1..7; the
+    garage then answers "Not available for this car!" and nothing is bought. With model1 = 0
+    the route is the same as before.
     """
     if drivers not in (2, 3):
         raise ValueError("drivers must be 2 or 3")
-    if buy is None and buy1 is None and drivers == 2:
+    if buy is None and buy1 is None and drivers == 2 and model1 == 0:
         return list(ROUTE)
     gap = int(gap)  # the runner accepts integer click times only
     if gap < 1:
         raise ValueError("gap must be at least 1 second")
     if not 0 <= model <= 7:
         raise ValueError("model must be 0..7")
+    if not 0 <= model1 <= 7:
+        raise ValueError("model1 must be 0..7")
     head = [step for step in ROUTE if step[0] <= 72]
     head.append(MONEY_HIGH)
     t = 76
@@ -206,6 +214,10 @@ def build_route(buy: str | None, gap: float,
         tail.extend(steps)
     for driver in range(1, drivers):
         tail.append((t, 55, 440))  # previous Start -> participant `driver` vehicle selector
+        if driver == 1:
+            for _ in range(model1):  # participant 1 selector: next car ('>'), before Buy car
+                t += 3
+                tail.append((t, 528, 368))
         t += gap
         tail.append((t, 439, 432))  # participant `driver` championship menu (Buy car)
         t += gap

@@ -20,8 +20,10 @@
 // navigate. Fixtures (courses, placements, scripts) belong to the caller;
 // this header contains only the runtime and production defaults.
 //
-// Known limits: front expiry reasons other than vehicle hits are reported as
-// unclassified; projectile indices are per-tick pool positions, not stable
+// Known limits: front expiry reasons are reported per shot (ground, edge,
+// lifetime, other) through FunFrontProjectileWorld::expired(); terrain cues are
+// emitted only when a sink is set (set_cue_sink), and the live drive loop does
+// not set one; projectile indices are per-tick pool positions, not stable
 // IDs; the car-to-car collision is not bit-exact (x87 approximation), its
 // spark is not represented, and the Ram-Booster flag and collision body
 // inputs are caller-provided because the native race does not yet supply them.
@@ -257,6 +259,8 @@ struct CombatTickRecord {
     std::vector<CombatEvent> events;
 };
 
+class CombatCueLog;
+
 class CombatScenario {
 public:
     // The course must outlive the scenario. Throws std::invalid_argument on
@@ -279,6 +283,12 @@ public:
     // front slot of participant `id` before the next step(), as the shim's
     // FUN_PREPARE_FRONT_TICK write does at a race tick. Not a gameplay path.
     void probe_set_front_remaining(std::uint8_t id, std::size_t slot, std::uint32_t remaining);
+
+    // Opt-in sound sink (MCR-13). When set, each step appends the terrain impact events of
+    // that tick's expired front shots (emit_terrain_expiry_cues) to `log`. The caller owns
+    // the log, clears it when it has consumed the events, and plays each event with
+    // audio::terrain_impact_sound_for_expiry. A null sink (the default) records nothing.
+    void set_cue_sink(CombatCueLog* log) noexcept { cue_sink_ = log; }
 
     [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
     [[nodiscard]] std::size_t participant_count() const noexcept { return participants_.size(); }
@@ -340,6 +350,7 @@ private:
     bool vehicle_collisions_;
     std::uint64_t vehicle_collision_first_tick_{};
     std::uint64_t tick_{};
+    CombatCueLog* cue_sink_{nullptr};
     CombatTickRecord last_;
     std::vector<CombatTickRecord> telemetry_;
 };

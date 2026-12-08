@@ -319,7 +319,8 @@ def main() -> int:
                          "original's extents, mass and P0 Ram-Booster flag from fun_collision_calls.bin")
     ap.add_argument("--extra-models", default="",
                     help="comma list of vehicle model indices for participants 2, 3, ... (parked, "
-                         "each at its FUN_PREPARE_POSE_CAR<N> pose); empty = two-car run")
+                         "each at its FUN_PREPARE_POSE_CAR<N> pose, else its traced tick-0 pose; "
+                         "manifest p2_keys script participant 2); empty = two-car run")
     ap.add_argument("--levels", default="0,0,0",
                     help="engine,tire,armor upgrade levels of both cars (default 0,0,0: the "
                          "purchase profiles have no upgrades bought)")
@@ -328,9 +329,9 @@ def main() -> int:
     qa = args.run_dir / "qa-io"
     manifest = json.loads((args.run_dir / "manifest.json").read_text(encoding="utf-8"))
     prepared = manifest.get("prepared_pose")
-    if not prepared:
-        raise SystemExit("manifest has no prepared P0 pose (pose_um) for the native start")
-    pose_tick = prepared["tick"]
+    # Without a prepared P0 pose (round 10: unprepared grid runs, e.g. the three-driver steering
+    # pilot) every car starts at its traced tick-0 pose and the compare window starts at tick 0.
+    pose_tick = prepared["tick"] if prepared else 0
     pose = read_pose(qa / "fun_duel_pose.bin")
     p0_row = pose[(pose_tick, 0)]  # tick, who, x, y, z, fx, fy (float64 words), ...
     p1_row = pose[(0, 1)]
@@ -338,7 +339,7 @@ def main() -> int:
     # it is atan2 of the traced forward vector, passed as an exact double. A micro-unit
     # rounding here (up to 5e-7 rad) changes the heading that Branch A rebuilds every tick
     # and gave a P1 vx drift of about 4e-6 at speed.
-    yaw0_um = prepared["p0_pose_um_x_y_z_yaw_fx_fy"][3]
+    yaw0_um = prepared["p0_pose_um_x_y_z_yaw_fx_fy"][3] if prepared else None
     half_bits = half_extent_bits((qa / "fun_launch_car.bin").read_bytes())
 
     def dbl_hex(v: float) -> str:
@@ -367,7 +368,8 @@ def main() -> int:
         p0_start = [dbl_hex(v) for v in precall_start(qa, pose_tick, 0)]
         p1_words = [dbl_hex(v) for v in precall_start(qa, pose_tick, 1)] + p1_words[4:]
     else:
-        p0_start = [dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), str(yaw0_um)]
+        yaw0 = str(yaw0_um) if prepared else dbl_hex(math.atan2(p0_row[6], p0_row[5]))
+        p0_start = [dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), yaw0]
     cmd = [str(args.native_bin), str(args.dat), str(args.world), str(args.model0),
            str(args.weapon), str(args.rounds),
            *p0_start, dbl_hex(p0_row[5]), dbl_hex(p0_row[6]),
@@ -382,6 +384,13 @@ def main() -> int:
             ",".join([str(model), *start_words(who)])
             for who, model in enumerate(args.extra_models, start=2))
     participants = 2 + len(args.extra_models)
+    # Driver 2 scripted spans (manifest p2_keys, shim P2KEY, round 10): replayed on participant 2,
+    # the first extra car. Front and rear bits are not used by the driver-2 pilots.
+    p2_keys = manifest.get("p2_keys") or []
+    if p2_keys:
+        if not args.extra_models:
+            raise SystemExit("manifest has p2_keys: pass --extra-models 0 (driver 2 is participant 2)")
+        env["FUN_PAIR_EXTRA_KEYS"] = "2=" + ",".join(f"{s}:{e}:{m}" for s, e, m in p2_keys)
     # Scripted spans of the pilot (manifest [start, end, mask], half-open like the shim's
     # KEY / P1KEY lookup). P0 steering, throttle and rear spans are replayed. The front bit
     # (0x40) is dropped: the front trigger is the --fire-tick window, which the replay sets

@@ -31,6 +31,9 @@
 //   FUN_PAIR_VEHICLE_COLLISIONS=1 with FUN_PAIR_COLLISION_P0/P1="ext0,ext1,ext2,ext3,mass[,ram]"
 //       enables the opt-in car-to-car step; the ram field sets P0's Ram-Booster source flag.
 //   FUN_PAIR_COLLISION_FIRST_TICK=N   the car-to-car step runs for ticks >= N only (default 0).
+//   FUN_PAIR_EXTRA_KEYS=ID=START:END:MASK[,...][;ID=...]   scripts an extra participant (ID 2 and
+//       up, FUN_PAIR_EXTRA_CARS order) with the shim's QA key masks, as FUN_PAIR_P1_KEYS does for
+//       participant 1 (MCR-13 driver-2 steering, round 10). Unset: the extra cars stay neutral.
 //
 // Limits: P1 is a parked participant with the same physics as the original car on a
 // neutral script; it is not a replay of the original P1 input. Prepared poses are
@@ -42,6 +45,7 @@
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -373,6 +377,31 @@ int main(int argc, char** argv) {
             spec.initial.current_health = params.max_health;
             spec.script.assign(end_tick + 1U, CombatScriptInput{});
             extras.push_back(std::move(spec));
+        }
+    }
+    // FUN_PAIR_EXTRA_KEYS=ID=spans[;ID=spans]: masks for extra participants (ID >= 2), applied
+    // with the same half-open grammar and overlap rule as FUN_PAIR_P1_KEYS.
+    if (const char* text = std::getenv("FUN_PAIR_EXTRA_KEYS")) {
+        const std::string all(text);
+        std::size_t begin = 0;
+        while (begin < all.size()) {
+            std::size_t stop = all.find(';', begin);
+            if (stop == std::string::npos) stop = all.size();
+            const std::string entry = all.substr(begin, stop - begin);
+            begin = stop + 1;
+            const std::size_t eq = entry.find('=');
+            if (eq == std::string::npos) {
+                std::cerr << "FAIL: FUN_PAIR_EXTRA_KEYS needs ID=START:END:MASK\n";
+                return 1;
+            }
+            const auto id = static_cast<std::uint8_t>(std::strtoul(entry.substr(0, eq).c_str(), nullptr, 10));
+            auto found = std::find_if(extras.begin(), extras.end(),
+                                      [id](const CombatParticipantSpec& spec) { return spec.id == id; });
+            if (found == extras.end()) {
+                std::cerr << "FAIL: FUN_PAIR_EXTRA_KEYS names no extra participant " << int{id} << '\n';
+                return 1;
+            }
+            if (!apply_key_spans(entry.substr(eq + 1).c_str(), found->script, end_tick)) return 2;
         }
     }
     config.participants = {p0, p1};

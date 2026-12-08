@@ -229,7 +229,8 @@ third pilot was not run). Details, gates and blockers: `docs/QA-HARNESS.md` (rou
   menus (`mcr13-three-disruptor-a`, no race); cause not identified.
 - **P1 garage Active armor (blocker):** the route for participant 1 (`--buy1 special:2`) did not register the
   purchase in three launches (`mcr13-armor-p1-missile-a`, `-diag-b`, `-prepared-c`): `+0xb09` stays 0 and the
-  Missile hit lands at 531. Probable cause (not verified): P1 has no funds (the seed gives credits to driver 0 only).
+  Missile hit lands at 531. The round-9 probable cause (no funds) is wrong: the garage showed 150200 for P1. The cause
+  is the Micro, which has no Special slot (section 4.4).
 - **Lateral bank and ramp (not matched):** `mcr13-t-w47-lateral-missile-a` (shot along the world-47 strip) first
   differs from native at tick 504 (y 8.0e-4) because the car sinks and pitches on the bank and the projectile
   replay holds the car static. `mcr13-t-w47-ramp-fire-a` is refused by the comparator (the car slides before the
@@ -238,6 +239,40 @@ third pilot was not run). Details, gates and blockers: `docs/QA-HARNESS.md` (rou
   unchanged (players identical, projectile max 4.9e-9). `CombatScenario` unchanged; the portable three-car test is
   unchanged. Dev ctest 100% of 98 executed (`native-race-projection-local-capture` skipped, the four display tests
   excluded); core ctest 100% of 95 executed (`msd-local-asset` disabled, the same skip).
+
+### 4.4 Round 10 (2026-12-08): P1 garage Active armor and driver-2 steering
+
+Four new Original launches (budget: path A 3 of 3, path B 1 of 3). Details, gates and blockers:
+`docs/QA-HARNESS.md` (round 10) and `analysis/qa_harness/THREE-DRIVER-ROUTE.md` ("Driver 2 steering").
+
+- **P1 garage Active armor (observed, native-compared):** `mcr13-p1-armor-m2-a` (participant 1 bought a
+  Streetcruiser, model 2, then Active armor in the garage). `+0xb09` and `+0xb8c` are 1 from tick 480; the Missile
+  from P0 hits P1 at 530 and is absorbed (`+0xb8c` 1 to 0, health 80); a second prepared Missile lands at 650
+  (80 to 40). Native (`fun_pair_compare.py --model1 2 --levels 0,0,0`, participant 1's charge from `buy1 special:2`):
+  health, protection, EMP words, position and velocity of P0 and P1 identical on 402 ticks; projectile slots within
+  4.7e-9; P0 ammunition identical. The garage frame at 137 s (`picker-137s`, runtime-traces
+  `followup/20261208T063542Z-422202`) shows 141000 credits, the item in a bottom slot and its description on the status line.
+- **Cause of the round-9 failure:** the Micro (P1's default car) has no Special slot; the Active-armor cell reads
+  `Not available for this car!`. The money was not the cause (150200 on P1's garage screen). Harness fix:
+  `--model1 N` in `fun_purchase_contact_run.py` (participant 1's selector steps), with the route unchanged at 0.
+- **Driver-2 steering (observed, native-compared):** `mcr13-p2-steer-a` (three drivers, no garage visit; P2 throttle,
+  left steer, brake, reverse with left steer). Driver 2's position and planar velocity equal the native replay on
+  207 ticks (largest difference 1.4e-8); drivers 0 and 1 unchanged. The native replay reads the driver-2 keys from the
+  new `FUN_PAIR_EXTRA_KEYS` (probe-only).
+- **Not captured:** the unarmored model-2 control of the same route (`mcr13-p1-control-m2-a` and `-b`; both timed out
+  at the 420 s limit without a race). The absorb is attributed to the spent charge by the second hit in the same run.
+  Driver 2's right steer and front and rear keys.
+- **Launch reliability (blocker):** the route uses fixed-time clicks and the runner has no readiness check. Five
+  launches failed without a race (`mcr13-three-disruptor-a`, `mcr13-rev-p0-rest-a`, `mcr13-emp-buy-c`,
+  `mcr13-p1-control-m2-a`, `-b`). The executable's start (`file-access.log`) was late (+28.7 to +35 s) in three of the
+  five and never in a captured launch, but two started early (+8.8 and +10.1 s). Cause not established.
+- **Tests and tools:** `fun_pair_replay` regression on `mcr13-three-disruptor-diag-b` identical (players, special,
+  projectiles 4.9e-9). No native source change in this round. The other session's uncommitted
+  `fun_proj_compare.py` and `fun_proj_native_replay.cpp` edits were neither used nor changed.
+- **Validation (this round):** `cmake --build --preset dev` and `core` pass. `ctest --preset dev` 100% of 100 executed
+  and `ctest --preset core` 100% of 97 executed, both with `-E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local"`
+  (`native-race-projection-local-capture` skipped; `msd-local-asset` disabled in core). `check_docs.py` passes;
+  `mcr_preservation_audit.py` regenerated and `--check` passes.
 
 ## 5. Storage
 
@@ -253,9 +288,9 @@ third pilot was not run). Details, gates and blockers: `docs/QA-HARNESS.md` (rou
 Not captured in an original run (open):
 
 - Plasma reflection on a slope (the shot is removed before the wall on both worlds). Flat-ground multi-bounce is captured (round 6, world 41, five reflections; section 2 row 1).
-- Active armor absorbing a hit: captured in round 7 with a prepared P1 armor state (`mcr13-t-armor-missile-a`). The P1 purchase route is not exercised; the armor state is prepared, not bought by P1.
+- Active armor absorbing a hit: captured in round 7 with a prepared P1 armor state (`mcr13-t-armor-missile-a`), and in round 10 with a P1 garage purchase (`mcr13-p1-armor-m2-a`, section 4.4). The unarmored control of that route did not launch.
 - Machinegun sustained fire: captured in round 7 (`mcr13-t-mg-sustained-b`). The first launch attempt (`-a`) failed with Wine exit 1; its cause is not determined.
-- Disruptor passing through two or more vehicles.
+- Disruptor passing through moving vehicles. It is captured through two parked cars (section 4.3); moving targets are not.
 - Natural (non-prepared) pickups for Ammo Up.
 - Glue on a moving car; EMP mine shield-blocked case; fragment hit on a moving car.
 - Car-to-car pass enabled in a live race (the extents are now derived, but no original run exists
@@ -315,9 +350,11 @@ Draft PR for MCR-13 combat and equipment parity (`feat/combat-equipment-parity`)
 - Prepared-pose projectile captures (worlds 42/43) match native within 4.8e-7 (MG, Laser, Disruptor, Plasma, Quantumtorpedo, Missile, Swarmer, Homing, cluster fragments).
 - Purchased two-car contacts: Ram-Booster (P1 60 to 29, damage 31 vs 7 without), Disruptor and Swarmer hits on a parked car, EMP-Missile, Homing, and rear items (mine, oil, glue, EMP mine, cluster) under prepared poses.
 - Purchased upgrades: six float fields bit-identical at tick 504 across 8 models.
+- Purchased Active armor for participant 1 (garage, model 2): one Missile absorbed and the charge spent, the next hit lands; native exact on 402 ticks (round 10).
+- Driver-2 steering with throttle, left steer, brake and reverse in a three-driver Fun race: native exact on 207 ticks (round 10).
 
 ## Not captured (open)
-Plasma reflection on a slope, Active armor absorbing a hit (blocked, see section 6), MG sustained fire, Disruptor through two or more vehicles, natural Ammo Up pickup, live race with the car-to-car pass enabled. Details in section 6.
+Plasma reflection on a slope, the unarmored control for the P1 Active-armor purchase (launch failures), Disruptor through moving vehicles, natural Ammo Up pickup, live race with the car-to-car pass enabled, driver-2 right steer and front or rear keys. Details in section 6 and section 4.4.
 
 ## Validation
 - `cmake --build --preset dev` and `core`; `ctest` for both presets with the four display tests excluded (results in section 4.1).

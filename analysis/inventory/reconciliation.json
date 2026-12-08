@@ -895,7 +895,8 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
-     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
    {
@@ -983,7 +984,8 @@
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
    {
@@ -999,7 +1001,8 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
    {
@@ -3283,7 +3286,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md"
+     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
+     "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
    {
@@ -3306,7 +3310,8 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
-     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md"
+     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
+     "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
    {
@@ -6741,8 +6746,7 @@
       "R10P",
       "R10R",
       "R10Q",
-      "R10DW",
-      "R10V"
+      "R10DW"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
@@ -6909,12 +6913,10 @@
     {
      "address": "0x0040aef0",
      "evidence_codes": [
-      "FM",
-      "FMA"
+      "FM"
      ],
      "evidence_docs": [
-      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-41 ID-3 shot's zero-velocity launch input and matched projectile samples at ticks 504\u2013510",
@@ -8046,14 +8048,12 @@
      "evidence_codes": [
       "FM",
       "FPL",
-      "FMA",
-      "MT"
+      "FMA"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-PLASMA-EDGE.md",
-      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
-      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
+      "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser (including natural 2P Deathmatch kill `20261207T010353Z-2318028`), ID-0 machine-gun, and ID-3 Missile (including natural 2P kill `20261206T204933Z-2050161`) plus one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 launch and one direction change have four matched world-41 samples; ID-8 stationary launch matches both slots at ticks 504\u2013510; one prepared ID-5 launch matches all six slots at ticks 504 and 510, one prepared ID-5 self-hit matches aggregate damage and projectile removal, and one prepared ID-7 launch matches five XY/direction/speed/lifetime samples through a direction change, and one prepared self-hit matches health, source and removal",
@@ -8083,14 +8083,12 @@
      "evidence_codes": [
       "FM",
       "FPL",
-      "FMA",
-      "MT"
+      "FMA"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-PLASMA-EDGE.md",
-      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
-      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
+      "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser/machine-gun trajectories, Laser edge removal, prepared self-hit/two-participant hits and one world-41 ID-3 trajectory plus edge-handler expiry at tick 570; owner-immunity bytes and Z at tick 511 for prepared w42 Quantumtorpedo, Missile and w43 Quantumtorpedo (`tests/fun_projectile_original_trace_test.cpp`; D4 resolved). Round 5 prepared w43 runs: descending Plasma and Missile near the south boundary match over 602 ticks; w43 Quantumtorpedo over flat ground (bank pose) matches in XY and z after the round-6 owner-immunity fix (D-32, resolved; start 6 as observed). Round 7 (2026-12-08): sustained two-car Standard MG fire (`mcr13-t-mg-sustained-b`, ten rounds at 24-tick spacing, native exact on 1302 rows)",
@@ -8184,13 +8182,11 @@
      "address": "0x00412190",
      "evidence_codes": [
       "FM",
-      "FPL",
-      "MT"
+      "FPL"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/FUN-PLASMA-EDGE.md",
-      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
+      "analysis/evidence/FUN-PLASMA-EDGE.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for sampled world-41 Laser ground height/layer and one ID-3 Z/immunity sequence through tick 569; the owner-immunity gate on the downward adjustment matches prepared w42 and w43 Quantumtorpedo (Z at 511 and 510); layered selection and fallback are native-tested",
@@ -8216,12 +8212,8 @@
    "rows": [
     {
      "address": "0x004125c0",
-     "evidence_codes": [
-      "FM"
-     ],
-     "evidence_docs": [
-      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
-     ],
+     "evidence_codes": [],
+     "evidence_docs": [],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one prepared cluster self-hit: count, replacement slot XY and lifetime match the original",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
@@ -8306,14 +8298,12 @@
      "evidence_codes": [
       "FM",
       "FPL",
-      "FMA",
-      "MT"
+      "FMA"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-PLASMA-EDGE.md",
-      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
-      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
+      "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for original Laser edge removal at world-41 ticks 545/547 and one ID-3 tick-570 expiry; its captured post-call XYZ is inferred to be the edge contact, and native canonical-world replay matches tick and XY; the x87 reflection (D5, read as 53-bit precision) matches prepared w42 Quantumtorpedo Y at tick 699 within 5e-9",

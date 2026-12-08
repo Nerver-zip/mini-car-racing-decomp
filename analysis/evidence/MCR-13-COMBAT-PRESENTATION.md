@@ -211,17 +211,31 @@ three callers, one per expiry reason:
 | edge | `0x412e35` | `FUN_00412ad0`, called from `FUN_004117c0` at `0x4118a2`, before the ground pass | reached on the edge-hit path (`0x412dbf..0x412de3`): the edge flag byte `+0xd` (bit 0x2) and the branch at `0x412cc7` select it. The full predicate is not decoded here; the reflection block subtracts the step, then emits | terrain row, then `+0x326 = -1` |
 | lifetime | `0x4125f1` | `FUN_004125c0`, called from `FUN_004117c0` at `0x411b22` once per tick | `decw +0x326` each tick. The call is made only for a negative word and weapon id 6 (`cmpb $0x6`, `0x4125e8`). The record is then removed | terrain row for ID 6 only |
 
-Native status: `terrain_impact_sound_for_expiry(reason, weapon_id)` returns the single-variant terrain
-key (ground and edge: IDs 1-9 give 382, 397, 382, 400, 382, 397, 397, 397, 409; lifetime: only ID 6,
-397; ID 0 is silent because its seven variants are not reproduced). It is tested and not yet called.
+Native status (round 10, 2026-12-08): `terrain_impact_sound_for_expiry(reason, weapon_id)` returns the
+single-variant terrain key (ground and edge: IDs 1-9 give 382, 397, 382, 400, 382, 397, 397, 397, 409;
+lifetime: only ID 6, 397; ID 0 is silent because its seven variants are not reproduced).
 
-Change needed in `FunFrontProjectileWorld` (not made here; that file belongs to the projectile
-work): report one event per expired shot, `{slot, weapon_id, position, reason}`, with reason ground
-(the ground step, when the test above passes), edge (the reflection block of the edge pass) or
-lifetime (the countdown turning negative). Events follow the original per-shot order: edge, then
-ground in the same iteration, and lifetime after the loop. The consumer then calls
-`terrain_impact_sound_for_expiry`. The native draws no LCG value for single-variant rows, so the shared
-cosmetic stream still differs from the original (see the impact notes above).
+- `FunFrontProjectileWorld::expired()` reports one event per expired shot, `{slot, weapon_id, position,
+  reason}`, with reason `ground`, `edge`, `lifetime` or `other` (out of bounds and vehicle hits). Each shot gets
+  at most one reason, the first cause in the per-shot order: edge, then ground, then the countdown (which
+  runs after the passes, as `FUN_004125c0` does).
+- Weapon 6 (EMP-Missile) is special: `emit_terrain_expiry_cues` adds a second, lifetime terrain event for every
+  expired weapon-6 shot, after the edge and ground events. That models the original's sweep (`FUN_004125c0`
+  calls the emitter for a negative countdown with weapon id 6), which runs after the ground or edge routine has
+  set the countdown to -1. The native also adds it for out-of-bounds and vehicle-hit removals of weapon 6; whether
+  the original's sweep emits for those removal paths is not decoded (open).
+- `simulation::emit_terrain_expiry_cues` turns those events into `terrain_impact` cue events with the
+  reason set. `CombatScenario::set_cue_sink` (opt-in, default off) routes them to a `CombatCueLog`.
+- Not wired: the live native drive loop (`src/app/native_original_drive_loop.cpp`) does not set a cue sink, so
+  no terrain expiry cue is emitted on the live path. That file is outside this round's owned set.
+- Audio policy: `terrain_impact_sound_for_expiry` is unchanged. The lifetime key is wired for weapon 6 only, and
+  the native emits it for every removed weapon-6 shot (see the weapon-6 note above).
+- Evidence: `tests/fun_projectile_expiry_test.cpp` (asset-free cases and an asset-gated check against
+  the stored captures for EMP edge plus sweep, plasma and disruptor ground, and the missile edge). Five
+  stored captures agree with the original's routine per expired shot.
+- Not verified: the ID-6 sweep emission and the ground-plus-lifetime double emission are decode-only; no
+  live run of a terrain cue; the native draws no LCG value for single-variant rows, so the shared cosmetic
+  stream still differs from the original (see the impact notes above).
 
 ## Key defaults and the second local participant (2026-12-08, static)
 
@@ -247,6 +261,10 @@ fixed-pose shooter and target. Its drive and rear keys are not mapped.
   `objdump --start-address` (linear sweep desynchronises before `0x412190`). `combat-cues` adds the
   expiry-policy test. `fun-participant-combat` adds the live-fire host test. Dev and core ctest
   pass with the Wine, renderer and viewer tests excluded.
+- 2026-12-08 round 10 (no Wine, Xvfb or GUI): `fun-projectile-expiry` (asset-free) and
+  `fun-projectile-expiry-local-asset` (against the stored captures) pass. Dev ctest passes all 99 tests with the
+  forbidden patterns excluded (`native-race-projection-local-capture` skipped); core ctest passes 96 with the same
+  exclusions (`msd-local-asset` disabled in the core preset).
 - Not verified: audible playback of any key; the loop is not run (no SDL window), so the
   live second participant is covered only by the host tests and a clean build.
 
