@@ -374,3 +374,15 @@ prefix profile (`4cf7647c...`, checked before and restored by hash after).
 Regression: `tests/fun_emp_missile_pair_asset_test.cpp` (ctest `fun-emp-missile-pair-local-asset`)
 checks the EMP-Missile rows above (health, EMP flag and counter, ammunition, slot x, velocity).
 Native-only; skips with status 77 when the DAT is absent.
+
+### Round 5 terrain pilots (MCR-13, 2026-12-07)
+
+| Run | Weapon | Category (coverage section 4) | Native vs Original, 602 ticks | Status |
+| --- | --- | --- | --- | --- |
+| `mcr13-t-w43-plasma-desc` | 2 Plasma | Descending slope | match (max XY 4.9e-8, z 4.6e-10) | observed; D-27 stored value 0 with car ground 0.75 at tick 504, no output difference |
+| `mcr13-t-w43-quantum-bank` | 7 Quantumtorpedo | Flat ground (not a bank) | x, y, ground match; z one tick early in native (max 0.0043) | D-32 Open: owner-immunity start 6 (original) vs 5 (native) at tick 504 |
+| `mcr13-t-w43-missile-bound` | 3 Missile | Near boundary (south edge) | match; edge removal at 543 both sides | observed |
+
+Not covered in this round: bridge and overpass (world 40 outside route_clicks), crest, lateral
+bank, downward and upward firing, Laser runtime. The D-32 cause is not identified; no native
+change was made. Coverage detail: MCR-13-TERRAIN-COVERAGE.md section 4.

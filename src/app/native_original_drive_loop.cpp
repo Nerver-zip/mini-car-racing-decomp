@@ -273,7 +273,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     // The garage Ram-Booster flag is set on context.initial_state by the caller
     // (fun_apply_ram_booster). Nothing in the solo loop calls the car-to-car
     // routine, so the flag stays inert here. Future multiplayer/AI would step
-    // resolve_vehicle_collision for each ordered pair after vehicle physics.
+    // resolve_vehicle_collision for each unordered pair (j < i) after vehicle physics.
     simulation::OriginalVehicleState state = context.initial_state;
     simulation::OriginalVehicleState hud_shadow_state = context.initial_state;
     bool hud_shadow_initialized = false;

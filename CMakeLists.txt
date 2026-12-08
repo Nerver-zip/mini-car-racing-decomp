@@ -468,6 +468,15 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME vehicle-collision COMMAND mcr_vehicle_collision_tests)
 
+    add_executable(mcr_vehicle_collision_extents_tests tests/vehicle_collision_extents_test.cpp)
+    target_link_libraries(mcr_vehicle_collision_extents_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_vehicle_collision_extents_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_vehicle_collision_extents_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME vehicle-collision-extents COMMAND mcr_vehicle_collision_extents_tests)
+
     add_executable(mcr_fun_rear_contact_tests tests/fun_rear_contact_test.cpp)
     target_link_libraries(mcr_fun_rear_contact_tests PRIVATE mcr_vehicle_simulation)
     if(MSVC)
@@ -950,6 +959,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME fun-rear-pair-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_rear_pair_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME vehicle-collision-extents-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_vehicle_collision_extents_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME fun-capture-zone-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_capture_zone_asset_tests>" "${MCR_DAT_ASSET}")

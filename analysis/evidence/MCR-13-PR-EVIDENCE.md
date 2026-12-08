@@ -1,0 +1,282 @@
+---
+title: "MCR-13 PR evidence package (GOAL section 23)"
+summary: "Gallery map for the combat and equipment Draft PR: each GOAL section 23 item to its original capture directories, comparison outputs, tests and numeric results, with reproduction commands, the parity summary, validation and storage. States which items have no original comparison. Not a faithfulness claim: no parity row is fully verified."
+category: evidence
+status: current
+tags:
+  - evidence
+  - pr-handoff
+  - combat
+  - equipment
+  - mcr-13
+---
+
+# MCR-13 PR evidence package
+
+Branch `feat/combat-equipment-parity`, base commit `f1d6559`, with uncommitted
+changes listed in section 1. Pinned `AsphaltDuell.exe` SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` (verified
+with `sha256sum` in this session).
+
+**Claim boundary.** This package supports a Draft PR. It does not claim full
+faithfulness. Every row in the [parity matrix](MCR-13-PARITY-MATRIX.md) is still
+partial or divergent, and section 6 lists what is not captured.
+
+Labels: **observed** = read from an original run; **prepared** = original run
+from a prepared pose or injected state; **native** = native replay only;
+**static** = pinned-executable reading; **inferred** = a reasoned step.
+
+Paths under `analysis/raw/` are ignored local captures. `analysis/raw/qa-harness/<run>/`
+is written by the QA runner and is not committed.
+
+## 1. Implementation
+
+- **Branch and commit.** `feat/combat-equipment-parity` at `f1d6559` (last commit:
+  `feat(combat): opt-in race-loop car collision and scripted hosted shooters; ...`).
+  Uncommitted at the time of this package:
+  - new `include/mcr/simulation/vehicle_collision_extents.hpp` and
+    `tests/vehicle_collision_extents_test.cpp` (ctest `vehicle-collision-extents`,
+    asset-gated `vehicle-collision-extents-local-asset`);
+  - `src/simulation/original_physics.cpp` (three functions beside the model bounds helpers);
+  - `src/app/native_race_viewer.cpp` (opt-in `MCR_FUN_VEHICLE_COLLISIONS=1`);
+  - `CMakeLists.txt` (two targets, two tests);
+  - `analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md` (section "Static origin of the
+    box extents and `+0xaa8`", open unknown 8 corrected) and `docs/DEVIATIONS.md` (D-30 row).
+  - Other agent's uncommitted edits in the same tree (not part of this evidence and not
+    reviewed here): `analysis/qa_harness/fun_pair_compare.py`, `fun_pair_replay.cpp`,
+    `fun_prepared_pose_run.py`, `include/mcr/simulation/combat_scenario.hpp`,
+    `src/simulation/combat_scenario.cpp`, `tests/combat_vehicle_collision_test.cpp`,
+    `tests/vehicle_collision_test.cpp`.
+- **Draft PR URL.** None. No `gh` command was run in this session, and no PR is recorded in
+  the repository. Open the Draft PR with the body in section 9.
+- **Reconstructed systems.** Front weapons 0-8 and cluster fragments; rear items 0-4; Ram-Booster
+  flag and car-to-car routine; Active armor protection byte; Nitro; Jumpjets; motor, tire and
+  armor arithmetic for 8 models and levels 0-5. Status per row: the parity matrix.
+- **Architecture changes (this package).**
+  - Car-to-car inputs are derived from the model rather than passed by hand. The box extents
+    (`+0x800..+0x80c`) come from the DAT model payload through `FUN_00408110`'s arithmetic,
+    and the `+0xaa8` slot (nominal speed, not mass) from the car's parameters. The two
+    `FunCollisionInputs` fields keep their names.
+  - The opt-in pass can now be enabled for the owner in the race viewer. Default sessions do not
+    enable it.
+
+## 2. Original evidence: gallery (GOAL section 23)
+
+Every row names the original directory, the comparison output, the command or test, and the
+numbers. `pair_compare.json` and `compare_summary.json` are read-only results from the runs.
+The `max_abs_diff` in `pair_compare.json` covers the whole window, which starts at tick 498
+for these runs; the one tick-498 breach (player 0 `y`, about 0.047) is the pre-placement window
+artifact recorded in [MCR-13-PAIR-REPLAY-STEERING.md](MCR-13-PAIR-REPLAY-STEERING.md#comparison-results-pair-captures-native-replay-of-each-capture).
+
+Comparison rule (`analysis/qa_harness/fun_pair_compare.py`): integer fields have tolerance 0,
+double fields 1e-6 for `first_diff_tick`; the global tolerance is 2e-5.
+
+| # | GOAL item | Original capture (`analysis/raw/qa-harness/`) | Native comparison output | Numeric result and event ticks | Original comparison? |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | Plasma wall reflection vs slope collision | `mcr13-w42-plasma` (world 42 ramp), `mcr13-w42-plasma-face`, `mcr13-w42-plasma-try2`, `mcr13-w43-plasma` (world 43, side walls at x = -2.871 and -3.871) | `compare_summary.json` (`fun_proj_compare.py`) | Max error: w42 4.84e-8 (22 edge calls); w43 2.43e-7. Ground-follow removal at 525 (w42) and 537 (w43). Z held at 0.04 while the ground rose. Shot reached x = -2.889 at 536, 0.018 short of the wall, with no wall contact. | **Slope behavior: prepared, observed. Wall reflection: NOT captured.** Open. |
+| 2 | Quantumtorpedo traversing a slope and reflecting | `mcr13-w42-quantum`, `mcr13-w42-quantum-face`, `mcr13-w43-quantum` | `compare_summary.json` | Max error: w42 1.34e-7 (597 edge and ground calls, alive to 1100); w43 4.82e-7. w42 reflections at 559, 627, 724, 830, 856, 882, 908, 997, 1064; w43 reflects off the x = -2.871 wall at 569 while climbing. Z = ground + 0.03 on the ramp. | Yes (prepared pose, one approach direction). Other headings not run. |
+| 3 | Missile terrain following | `mcr13-w42-missile` | `compare_summary.json` | Max error 8.95e-8; 43 edge calls; edge expiry at 546; lifetime matches every tick. Z matches from tick 504 after the immunity-ordering fix (matrix section 5, D4 resolved). | Yes (prepared, world 42). World 43 not run. |
+| 4 | Homing following a moving target | `mcr13-homing-m4-mov-a` (round 4, moving P1); also `mcr13-homing-p1mov-a` (P1 driven, no hit) and `mcr13-homing-m4-a` (parked P1) | `pair_compare.json` (`fun_pair_compare.py`) | `mov-a`: rows 402, max 4.99e-9, no field above 1e-6; hit at tick 537. `p1mov-a`: no hit; P1 vx 3.995e-6 at 504 and x 4.097e-6 at 537 (residual, unexplained). `m4-a`: hit at 536 (P1 60 to 20). | **Yes, one moving-target run.** Other layouts not run. |
+| 5 | Disruptor passing through vehicles | `mcr13-disruptor-m3-a` (Pickup P0, parked Micro P1); terrain run `mcr13-w42-disruptor` (no vehicle) | `pair_compare.json`; `compare_summary.json` (w42 run) | `m3-a`: two projectiles hit P1 together at 529 (60 to 20), no change to 909; max 0.0468 at tick 498 (window artifact), all other fields within 1e-6. w42: max 8.76e-8; ground expiry 540, 541. | **One parked vehicle only.** Penetration of two or more vehicles: NOT captured. |
+| 6 | Machinegun sustained firing | `mcr13-w42-mg` | `compare_summary.json` | Max error 4.94e-8. One prepared round (slot 0) live 504 to 513, ground expiry at 514. | **NOT captured as sustained fire.** One round only; the 24-tick cadence is static. |
+| 7 | Swarmer projectile spread | `mcr13-swarmer-m4-b` (original, parked P1); `mcr13-w42-swarmer`, `mcr13-w42-swarmer-face` (prepared) | `pair_compare.json` for `m4-c` (native after the D-29 fix); `compare_summary.json` for w42 | Original: two hits at 535 (60 to 20), four at 536 (20 to -60). `m4-c`: rows 403, max 0.047 at tick 498 (window artifact), no other field above 1e-6. w42: max 4.81e-7, 337 edge calls, edge expiries from 551. | Yes for hit timing on one parked target (D-29 fixed). Fire cue open (D-25). Moving target not run. |
+| 8a | Rear item: standard mine | `mcr13-mine-m4-rear-b` (prepared P0 pose, scripted P1) | Native replay (notes only; see section 6) | Contact at 600, damage 30, deployer 0, consumed. Native matches P1 exactly over 500 to 640 (matrix row 2). | Yes (prepared, non-owner contact). |
+| 8b | Rear item: oil | `mcr13-oil-m4-rear-a` | Native replay (notes only) | Recovery 180 from 601, no damage, object persists. | Yes (prepared, non-owner contact). |
+| 8c | Rear item: glue | `mcr13-glue-m4-rear-b` | `pair_compare.json` | Glue flag set at 601; P1 speed 1.907 to 0 at 602. Rows 142, max 1.2e-9. | Yes (prepared, non-owner contact). Glue on a moving car not captured. |
+| 8d | Rear item: EMP mine | `mcr13-emp-mine-m4-rear-a` | `pair_compare.json` | P1 60 to 50 at 600; EMP mask 8 and counter 360 on slot 3. Rows 142, max 6.84e-9. | Yes (purchased, non-owner contact). Shield-blocked EMP not captured. |
+| 8e | Rear item: clustermine | `mcr13-cluster-m6-rear-a` (expiry); `mcr13-cluster-m6-frag-b` (fragment hit) | `pair_compare.json` (both) | Expiry: live from 504, freed at 612 with eight front shots; rows 202, max 7.74e-9. Fragment hit on parked P1: 60 to 40 at 739; rows 302, max 1.13e-8. | Yes (purchased expiry; fragment hit on a parked car). Fragment hit on a moving car not captured. |
+| 9 | Ram-Booster collision | `mcr13-ram-buy-m4-a` (`--buy special:1`) and control `mcr13-ram-control-m4-a` (`--buy none`); also natural contact `fun-duel-contact-b` and prepared flag `fun-duel-contact-ram0` | `pair_compare.json` (ram-buy, ram-control); `collision_compare.json` (duel runs) | Flag `+0xb08` = 1 pre-call at 598 (purchased) and 0 (control). Contact 598: P1 60 to 29 (damage 31, impulse 3.0730) purchased vs 60 to 53 (damage 7, impulse 0.7243) control. Contact 654: P1 29 to 21 (purchased only). P0 damage 1 in both. Pair max 2.98e-8 in both. Duel: contacts at 468 and 497, damage 4/2 and 6/0. | **Yes, one purchased pair (two contacts).** Spark not compared. `c > 0` branch not exercised. |
+| 10 | Active armor absorbing an appropriate hit | `mcr13-special-armor-m2-a` (purchased cell 2, model 2) | none | `+0xb09` = 1 and `+0xb8c` = 1 (one charge) at tick 504. **No hit in this run.** | **NOT captured.** Absorption is covered only by native tests and by prepared block-window reasoning (`MCR-13-DAMAGE-HANDLING-EFFECTS.md`). Open. |
+| 11 | Nitro acceleration | `mcr12-nitro-prepared` (run `20261206T145849Z-1675683`, QA fixture with three charges) | recorded in `FUN-MODE-RULE-STATIC.md` (raw directory NOT in this checkout) | Twelve XY and planar samples within 1e-7 (four-dimensional distance) at ticks 504 to 702 (original tick = native tick + 102); charge and timer exact. Original power 5.0, acceleration 9.0, max health 60 at 504. | **Prepared, observed, bounded** (one car, model 0, level 1, flat track). Raw directory not verifiable here. |
+| 12 | Jumpjet launch and landing | `mcr12-upgraded-moving` (purchased, run `20261206T192409Z-1945049`); `mcr12-jumpjet-prepared` (probe) | recorded in `FUN-MODE-RULE-STATIC.md` (raw directories NOT in this checkout) | Charge consumed at 504; vertical velocity 0.8799999952 at 504; sound 366. Samples 498 to 680 within 1.5e-6 per component (native tolerance 3e-6), including takeoff, descent, contact and landing. | **Purchased, observed, bounded** (flat ground). Slope activation not verified. Raw not verifiable here. |
+| 13 | Motor, tire and armor upgrade effects | Twelve purchased runs `mcr13-upgrade-m0-111-control`, `-m0-222`, `-m0-333-gap4`, `-m0-555`, `-m0-235`, `-m2-523`, `-m1-412`, `-m3-143`, `-m5-324`, `-m7-531`, `-m4-241`, `-m6-413`; Time Trial `-tt-m3`, `-tt-m5` | Table in `MCR-13-UPGRADE-FORMULAS.md` (`upgrade_runtime_compare.py`); test `original-upgrade-formula` | At tick 504, six float fields bit-identical to native in every run (top speed `+0x848`, acceleration `+0x868`, max health `+0x904`, nominal speed `+0xaa8`, drag `+0x850`, roll `+0x858`). Extents `+0x800..+0x80c` identical across levels for each model. | **Yes, for the arithmetic at tick 504.** Driving consequences after 504 not measured. |
+| 14 | Ammo Up replenishment | Prepared only: `mcr12-purchased-jumpjet-refill` (run `20261206T195602Z-1983091`, `FUN_PREPARE_REFILL=3`); Laser count 0 to 1 (run `20261203T135714Z-1487922`) | recorded in `FUN-MODE-RULE-STATIC.md` (raw directories NOT in this checkout) | Jumpjet charge 1 to 0 at 504, restored at 650 with sounds 366, 419, 423. Laser count 0 to 1, banner at 650, 656, 662, 674. | **Prepared contact only.** Natural pickup NOT verified. Conflicts with the matrix wording (section 6). |
+
+Other original items in the matrix (no gallery requirement): front items 0-8 terrain runs in
+`mcr13-w42-*` and `mcr13-w43-*` (section 3 of the matrix); Ram-Booster prepared flag runs;
+EMP-Missile `mcr13-emp-m4-a` (P1 60 to 50 at 529, native replay identical on 403 ticks);
+standard mine contact; Armor Up pickup (prepared only, no regression test).
+
+### 2.1 Reproduction commands
+
+Setup (no Wine):
+
+```sh
+cmake --preset dev && cmake --build --preset dev
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr13/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp \
+    build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+```
+
+Comparison of an existing capture (the scripts overwrite `pair_compare.json`, `compare_summary.json`
+or `collision_compare.json` inside the run directory; copy the directory first to keep the raw copy):
+
+```sh
+# Two-car pair (Ram-Booster, EMP-Missile, Disruptor, Homing, Swarmer, rear items).
+python3 -I analysis/qa_harness/fun_pair_compare.py analysis/raw/qa-harness/mcr13-ram-buy-m4-a \
+    --native-bin /tmp/mcr13/fun_pair_replay --model0 4 --weapon 6 --rounds 1 --model1 0 \
+    --fire-tick 504 --hold-until 506 --end-tick 900
+# Projectile (wave 42/43 prepared runs); the default --dat path is /mnt/asphalt, so pass the local DAT.
+python3 -I analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-w42-plasma \
+    --native-bin <built fun_proj_native_replay> --dat extracted/asphalt-duell/datfile.dat
+# Car-to-car routine (duel runs).
+python3 analysis/qa_harness/collision_compare.py analysis/raw/qa-harness/fun-duel-contact-ram0 \
+    --json analysis/raw/qa-harness/fun-duel-contact-ram0/collision_compare.json
+# Purchased-upgrade snapshots.
+python3 analysis/qa_harness/upgrade_runtime_compare.py mcr13-upgrade-m0-222
+```
+
+Asset-free and asset-gated checks in this package:
+
+```sh
+ctest --preset dev -R 'vehicle-collision-extents|fun-vehicle-collision-pass|vehicle-collision|fun-emp-missile-pair-local-asset' --output-on-failure
+build/dev/mcr_vehicle_collision_extents_tests extracted/asphalt-duell/datfile.dat   # 104 of 104 bit-exact
+```
+
+Capture commands that need Wine or Xvfb were **not run** in this session (constraints). They are
+recorded in `docs/QA-HARNESS.md`:
+`analysis/qa_harness/fun_purchase_contact_run.py --name <run> --buy special:1 --model 4 ...` (Ram-Booster),
+`--buy defense:N --rear-trace` (rear items), `analysis/qa_harness/fun_standoff_run.py --weapon N`
+(standoff), `analysis/qa_harness/fun_upgrade_runtime.py --name <run> --model M --motor A --tires B --armor C`
+(upgrades).
+
+## 3. Parity matrix summary (copied from `MCR-13-PARITY-MATRIX.md`, not changed here)
+
+| Area | Rows | Verified (bounded) | Partial | Inferred | Missing or divergent |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Front weapons 0-8 plus fragments (9) | 10 | 3 | 7 | 0 | 0 |
+| Rear items 0-4 | 5 | 0 | 5 | 0 | 0 |
+| Specials | 4 | 2 | 2 | 0 | 0 |
+| Upgrades (3 categories, 8 models, levels 0-5) | 3 | 0 | 3 | 0 | 0 |
+| Pickups | 2 | 1 | 1 | 0 | 0 |
+| Damage paths | 6 | 1 | 4 | 0 | 1 |
+
+The matrix states that no row is fully verified and that GOAL section 22 is not satisfied. The
+"verified (bounded)" rows are limited to the captured cases. This package adds the car-to-car
+extents derivation (section 1) and changes no matrix status.
+
+## 4. Validation (this session)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Dev build | `cmake --build --preset dev` | pass (150 of 150) |
+| New extents test, asset-free and asset-gated | `build/dev/mcr_vehicle_collision_extents_tests <DAT>` | pass; longitudinal worst error 1.49e-8 (asset-free); 104 of 104 model/variant pairs bit-exact |
+| Dev ctest (display tests excluded) | `ctest --preset dev -E '^(native-renderer-smoke\|native-renderer-ghosting\|native-track-renderer-texture-smoke\|mcr06-canonical-appearance-validation)$'` | 100% of 101 passed; one skip (asset-gated); section 4.1 |
+| Core build and ctest (same exclusions) | `cmake --build --preset core`; `ctest --preset core -E ...` | 100% of 98 executed passed; section 4.1 |
+| Docs | `python3 analysis/scripts/check_docs.py` | passed |
+| Preservation audit | `python3 analysis/scripts/mcr_preservation_audit.py` then `--check` | regenerated; `--check` passes |
+| Whitespace | `git diff --check` | clean |
+
+Display tests excluded (no Xvfb, no Wine): `native-renderer-smoke`, `native-renderer-ghosting`,
+`native-track-renderer-texture-smoke`, `mcr06-canonical-appearance-validation`.
+
+Asset-gated tests ran against the local canonical DAT (`extracted/asphalt-duell/datfile.dat`,
+size 475009693 bytes), so `*-local-asset` tests are not skipped in this checkout. The
+`native-race-projection-local-capture` test is skipped (asset-gated, needs a local raw capture).
+
+Not run: Wine, Xvfb, any race with the car-to-car pass enabled, the 33-session frontend smoke
+matrix, the GUI viewer, and the canonical-asset differential captures.
+
+### 4.1 Results
+
+- **Dev ctest (final, current tree):** 100% of 101 tests passed, one skipped
+  (`native-race-projection-local-capture`, asset-gated, needs a local raw capture), the four display
+  tests excluded. Includes `vehicle-collision-extents`, `vehicle-collision-extents-local-asset`,
+  `inventory-audit-check` and the `*-local-asset` tests against the local DAT. Log: 175.6 s.
+- **Core ctest:** 100% of the 98 executed tests passed; `msd-local-asset` is disabled in this preset and
+  `native-race-projection-local-capture` is skipped. The core run used the tree before the second audit
+  regeneration; the core preset does not include `inventory-audit-check`.
+- **check_docs.py:** passed.
+- **Preservation audit:** `mcr_preservation_audit.py` regenerated; `--check` passes. The first regeneration
+  was followed by a second one because another agent edited `docs/FUNCTION_MAP.md` and `docs/QA-HARNESS.md`
+  in the same tree; the regenerated `analysis/inventory/*.json` reflect that current state.
+- **First dev run (before regeneration):** 100 of 101 passed; the only failure was `inventory-audit-check`
+  (stale generated artifact after the evidence edits), fixed by the regeneration above.
+- **Whitespace:** `git diff --check` clean.
+
+## 5. Storage
+
+- Root filesystem (`df -h .`): size 233G, used 174G, available 48G, 79% used.
+- `analysis/raw` (ignored local captures): 2.6G in total (`du -sh`). Largest parts:
+  `runtime-traces` 2.0G, `qa-harness` 234M (79 run directories), `wine-mcr03` 387M,
+  `mcr13-combat` 3.1M, `fun-duel-diag-a-sheet.png` 984K, `fun-smoke-matrix` 12K.
+- Files added by this package: one header, one test file, one evidence file (this document). No raw
+  captures or large artifacts were created.
+
+## 6. Items without an original comparison, and known inconsistencies
+
+Not captured in an original run (open):
+
+- Plasma wall reflection on a slope (the shot is removed before the wall on both worlds).
+- Active armor absorbing a hit in an original run.
+- Machinegun sustained fire (one round only).
+- Disruptor passing through two or more vehicles.
+- Natural (non-prepared) pickups for Ammo Up.
+- Glue on a moving car; EMP mine shield-blocked case; fragment hit on a moving car.
+- Car-to-car pass enabled in a live race (the extents are now derived, but no original run exists
+  with the pass on). Spark (`FUN_00443fc0`) not compared. The earlier overlap-displacement gap (D-31, `mcr13-cluster-m6-frag-a`: original 0.015218 vs native
+  0.0076 per car) was a replay start-pose error, not a native bug; it is closed (see
+  `MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`, round 5).
+- Swarmer fire cue and EMP-Missile fire cue (D-25).
+
+Raw items whose comparison output or raw directory is not in this checkout (reported from notes):
+
+- `mcr13-mine-m4-rear-b` and `mcr13-oil-m4-rear-a` have no `pair_compare.json` here; their native
+  numbers are from `MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md` and the matrix.
+- Nitro, Jumpjet, Ammo Up runs (`mcr12-*`) are not in `analysis/raw/qa-harness`.
+
+Inconsistencies found while building this package (not edited, except where noted):
+
+- `MCR-13-TERRAIN-SLOPE-MATRIX.md` (top table, the rows with "Z mismatch at 511 (D4)") is superseded by
+  its later section ("D4 ... agree with the original") and by the current `compare_summary.json`
+  values. Those rows should be regenerated.
+- `MCR-13-PARITY-MATRIX.md` section 5 (Pickups, Ammo Up) says "natural pickup in one world-41 run". The
+  notes (`FUN-MODE-RULE-STATIC.md`, `HANDOFF.md`) describe prepared contacts.
+- `MCR-13-PARITY-MATRIX.md` and `MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md` say the owner's extents
+  and mass have no native source. Section 1 supersedes that for the owner (D-30 updated).
+- The name `mass` for `+0xaa8` is wrong (it is the nominal speed). The API name is kept.
+- Several pair comparisons show `max_abs_diff` about 0.047 at tick 498. That is the pre-placement
+  window (`MCR-13-PAIR-REPLAY-STEERING.md`), not a result for the window 499 to 640.
+
+## 7. Reconstructed behavior not verified (summary for reviewers)
+
+- No row is fully verified. Partial rows (for example, Homing and Swarmer target layouts,
+  terrain beyond worlds 42 and 43, upgrade dynamics beyond tick 504) are the open GOAL section 22 items.
+- Hosted cars in native fixtures are native-only; they are not Original evidence.
+- The opt-in car-to-car pass is off by default and not enabled by any test that runs the live
+  drive loop (the drive loop has no headless execution).
+
+## 8. Open questions for the owner
+
+1. Accept the nominal-speed interpretation of `+0xaa8` as the pass input, and rename the
+   `FunCollisionInputs::mass` field in a follow-up (the field is owned by the collision-pass change).
+2. Capture a live Fun race with `MCR_FUN_VEHICLE_COLLISIONS=1` and compare the owner's contacts with the original.
+3. Decide whether the Disruptor pass-through and the MG sustained-fire captures are in scope for this PR.
+
+## 9. Ready-to-paste PR description (Draft)
+
+Title (Conventional Commits): `feat(combat): MCR-13 combat and equipment parity evidence package`
+
+```markdown
+## Summary
+Draft PR for MCR-13 combat and equipment parity (`feat/combat-equipment-parity`). Not fully faithful: every parity row is partial or divergent (see `analysis/evidence/MCR-13-PARITY-MATRIX.md`).
+
+## What this adds
+- Car-to-car collision inputs derived from the model: box extents (+0x800..+0x80c) from the DAT payload, and the +0xaa8 nominal speed from the purchased levels (`include/mcr/simulation/vehicle_collision_extents.hpp`). Bit-exact with the captured original for 8 models and 13 variants (asset-gated test).
+- Opt-in race-viewer switch `MCR_FUN_VEHICLE_COLLISIONS=1` for the Fun car-to-car pass. Default sessions unchanged.
+- Evidence package: `analysis/evidence/MCR-13-PR-EVIDENCE.md` (gallery map with numbers, reproduction commands, storage).
+
+## Original evidence
+- Prepared-pose projectile captures (worlds 42/43) match native within 4.8e-7 (MG, Laser, Disruptor, Plasma, Quantumtorpedo, Missile, Swarmer, Homing, cluster fragments).
+- Purchased two-car contacts: Ram-Booster (P1 60 to 29, damage 31 vs 7 without), Disruptor and Swarmer hits on a parked car, EMP-Missile, Homing, and rear items (mine, oil, glue, EMP mine, cluster) under prepared poses.
+- Purchased upgrades: six float fields bit-identical at tick 504 across 8 models.
+
+## Not captured (open)
+Plasma wall reflection, Active armor absorbing a hit, MG sustained fire, Disruptor through two or more vehicles, natural Ammo Up pickup, live race with the car-to-car pass enabled. Details in section 6.
+
+## Validation
+- `cmake --build --preset dev` and `core`; `ctest` for both presets with the four display tests excluded (results in section 4.1).
+- `check_docs.py`, `mcr_preservation_audit.py` (regenerated and `--check`).
+- Not run: Wine, Xvfb, GUI viewer, the 33-session smoke matrix.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```

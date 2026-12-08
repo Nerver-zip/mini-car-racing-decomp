@@ -139,6 +139,10 @@ struct CombatScenarioConfig {
     // existing scenarios are unchanged. Requires collision inputs on every
     // participant.
     bool vehicle_collisions{false};
+    // Probe-only (QA replay): the car-to-car step runs only for ticks >= this value.
+    // Lets a replay start every car at its prepared pose and enable the step at the
+    // tick where the original resolves the contact. Default 0 runs the step every tick.
+    std::uint64_t vehicle_collision_first_tick{0};
 };
 
 // Production defaults for one participant: the original-physics parameters for
@@ -317,7 +321,8 @@ private:
         bool vehicle_collisions);
     [[nodiscard]] const Participant& at(std::uint8_t id) const;
     [[nodiscard]] Participant& at(std::uint8_t id);
-    // FUN_0040d9b0 for the ordered pair (this = `first`, other = `second`), then
+    // FUN_0040d9b0 for the unordered pair (this = `first`, the higher index; other =
+    // `second`, the lower index), then
     // the damage requests it produced, in the original's victim order.
     void resolve_vehicle_pair(std::size_t first, std::size_t second, CombatTickRecord& record);
 
@@ -328,6 +333,7 @@ private:
     FunModeSession session_;
     bool keep_telemetry_;
     bool vehicle_collisions_;
+    std::uint64_t vehicle_collision_first_tick_{};
     std::uint64_t tick_{};
     CombatTickRecord last_;
     std::vector<CombatTickRecord> telemetry_;

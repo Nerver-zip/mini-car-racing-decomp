@@ -370,6 +370,43 @@ from the observed rows.
 - **Limits.** Two contacts, one pair, one speed; the spark (`FUN_00443e10`) is not compared; the
   `c > 0` branch is not exercised. Pilot budget used on this path: two of three.
 
+## Static origin of the box extents and `+0xaa8` (2026-12-07)
+
+Labels: **observed** = objdump of the pinned image or a bit-exact runtime value; **verified** = a
+native test reproduces it; **inferred** = a reasoned step.
+
+- **Observed, extents writers.** The only direct stores to `+0x800..+0x80c` are in
+  `FUN_00408110` (`0x4081ca`, `0x4081e3`, `0x4081ef`, `0x40820e`). Its two callers are `0x41fd78`
+  (in `FUN_0041fce0`) and `0x4228e2` (in `FUN_004229f0`). Both pass the first car (`this+0x234b8`)
+  and the scale argument `17.6f` (`0x418ccccd`).
+- **Observed, formulas.** `FUN_00408110` computes `s = 17.6f / 25.6f * 0.88f` (constants `0x45c42c`,
+  `0x45c428`) and stores `+0x800 = s*minX`, `+0x804 = s*maxX`, `+0x808 = s*minY - mid` and
+  `+0x80c = s*maxY - mid`, where `mid = float((minY + maxY)/2 * s)` is kept at `+0x7dc`.
+- **Observed, bounds source.** `FUN_00417950` writes the bounds as `float(int32 * 1/2560)`
+  (constant `0x45c628`) from the model object's words `+0x5c` (minX), `+0x94` (maxX), `+0x60`
+  (minY) and `+0x7c` (maxY). The model object is `[this+0x22de0 + 4*[this+0x23ca4]]`. It also writes
+  the heading vector (`+0x2b8`, `+0x2b4`, times 0.1) and a size scalar (`+0x2c8 + +0x2c4`, times 0.05).
+- **Verified, DAT source.** `original_vehicle_collision_extents` (`src/simulation/original_physics.cpp`)
+  takes the vertex min/max of the DAT payload, applies the same conversions and the same
+  `FUN_00408110` arithmetic. Its result equals the captured `+0x800..+0x80c` bit for bit for all
+  8 models and all 13 variants (104 of 104 pairs; asset-gated test `vehicle-collision-extents-local-asset`).
+  The word-to-vertex identity is **inferred** from the native decoder comments; the bit match confirms
+  the result. The midpoint cancels in `+0x808`/`+0x80c`, so the captures fix only the longitudinal span.
+- **Observed, `+0xaa8` is the nominal speed.** `FUN_0040d440` writes it (solver output times 1.05f,
+  see MCR-13-UPGRADE-FORMULAS.md). The pair routine reads it at `0x40e347` (`fld [ebx+0xaa8]`) and
+  divides the impulse by `+0xaa8 / 2`, the same use as the barrier in `FUN_00409650`. The value equals
+  `OriginalVehicleParameters::nominal_speed` bit for bit in all 12 purchased-upgrade runs. The name
+  "mass" in `FunCollisionInputs` and `VehicleCollisionBody` is therefore a misnomer kept for the API.
+- **Native.** `include/mcr/simulation/vehicle_collision_extents.hpp`: `original_collision_extents_from_bounds`,
+  `original_vehicle_collision_extents`, `original_vehicle_collision_inputs` (extents plus nominal speed,
+  with the purchased levels). Test `vehicle-collision-extents` (`tests/vehicle_collision_extents_test.cpp`):
+  the eight captured lateral pairs are bit-exact, the longitudinal values agree within 1.5e-8 (asset-free,
+  span-based), the twelve nominal-speed rows are bit-exact, and NaN bounds are rejected.
+- **Viewer (opt-in).** `MCR_FUN_VEHICLE_COLLISIONS=1` in a Fun sandbox session with equipment sets the
+  owner's inputs and `fun_vehicle_collisions`. Unset, the default session is unchanged.
+- **Not shown.** No live race with the pass enabled has been captured against the original. The spark
+  (`FUN_00443fc0`) is not compared, and hosted cars keep explicit inputs.
+
 ## Open unknowns
 
 1. **The Fun setup writes `+0xb08`/`+0xb09` only when row `R(i)+0x14` is 0 or 1,
@@ -392,7 +429,9 @@ from the observed rows.
    The native code yields NaN. The original's behaviour is unverified.
 7. The spark handle from `FUN_00443e10` is not modelled. The original skips
    `FUN_00443fc0` when the handle is negative. Callers must do the same.
-8. The mass term (`+0xaa8`) name is inferred from its use in the impulse.
+8. The `+0xaa8` term is the nominal speed (see "Static origin" above), not a mass. The
+   `FunCollisionInputs::mass` name is kept for the API. Its extents and nominal speed are now derived
+   from the model payload and the purchased levels.
 9. Constant `.rdata` addresses other than the seven in the table are not
    re-verified in this session.
 10. REA Ghidra is unavailable. Re-running the decompilation through REA would

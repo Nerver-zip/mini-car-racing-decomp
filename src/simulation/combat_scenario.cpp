@@ -231,7 +231,8 @@ CombatScenario::CombatScenario(const CourseCollisionWorld& course, CombatScenari
       combat_(participants_.size()),
       session_(session_config(config.session, participants_.size())),
       keep_telemetry_(config.keep_telemetry),
-      vehicle_collisions_(config.vehicle_collisions) {}
+      vehicle_collisions_(config.vehicle_collisions),
+      vehicle_collision_first_tick_(config.vehicle_collision_first_tick) {}
 
 const CombatScenario::Participant& CombatScenario::at(std::uint8_t id) const {
     if (id >= participants_.size()) throw std::out_of_range("combat scenario: unknown participant");
@@ -305,9 +306,9 @@ const CombatTickRecord& CombatScenario::step() {
     }
 
     // 2b. Car-to-car collision (opt-in). FUN_004201b0 calls FUN_0040d9b0 for each
-    //     ordered pair i = 1..N-1, j = 0..i-1 with this = car i, before the action
+    //     unordered pair i = 1..N-1, j = 0..i-1 with this = car i, before the action
     //     and object passes (0x4202bd, 0x4203c9, 0x4204ec).
-    if (vehicle_collisions_) {
+    if (vehicle_collisions_ && tick_ >= vehicle_collision_first_tick_) {
         for (std::size_t i = 1; i < participants_.size(); ++i) {
             for (std::size_t j = 0; j < i; ++j) resolve_vehicle_pair(i, j, record);
         }

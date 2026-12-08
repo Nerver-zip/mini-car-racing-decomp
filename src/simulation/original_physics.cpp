@@ -1,8 +1,10 @@
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
+#include "mcr/simulation/vehicle_collision_extents.hpp"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstdlib>
@@ -10,6 +12,7 @@
 #include <cstdint>
 #include <limits>
 #include <numbers>
+#include <optional>
 
 namespace mcr::simulation {
 namespace {
@@ -935,6 +938,58 @@ bool apply_original_model_collision_ellipse(
     params.aspect_scale = aspect;
     params.wheel_radius = wheel_radius;
     return true;
+}
+
+std::optional<std::array<float, 4U>> original_collision_extents_from_bounds(
+    float min_x, float max_x, float min_y, float max_y) noexcept {
+    // FUN_00408110 0x408110..0x4081f9 (scale argument 17.6f from 0x4228e2 and
+    // 0x41fd78): s = 17.6f / 25.6f * 0.88f (0x408110..0x408120), then
+    // mid = float((maxY + minY) / 2 * s) at 0x408168..0x408178 (+0x7dc),
+    // +0x800 = float(s * minX), +0x804 = float(s * maxX),
+    // +0x808 = float(s * minY - mid) (0x4081bd..0x4081ca) and
+    // +0x80c = float(s * maxY - mid) (0x4081d0..0x4081e3). Each store is a
+    // float, the products are kept in long double as the x87 stack does.
+    const float scale = original_model_update_scale();
+    const float midpoint = store_x87_float(
+        (static_cast<long double>(max_y) + static_cast<long double>(min_y)) /
+        static_cast<long double>(2.0F) * static_cast<long double>(scale));
+    const float lateral_min = store_x87_float(static_cast<long double>(scale) *
+                                              static_cast<long double>(min_x));
+    const float lateral_max = store_x87_float(static_cast<long double>(scale) *
+                                              static_cast<long double>(max_x));
+    const float longitudinal_min = store_x87_float(
+        static_cast<long double>(scale) * static_cast<long double>(min_y) -
+        static_cast<long double>(midpoint));
+    const float longitudinal_max = store_x87_float(
+        static_cast<long double>(scale) * static_cast<long double>(max_y) -
+        static_cast<long double>(midpoint));
+    const std::array<float, 4U> extents{lateral_min, lateral_max, longitudinal_min,
+                                        longitudinal_max};
+    for (const float value : extents) {
+        if (!std::isfinite(value)) return std::nullopt;
+    }
+    return extents;
+}
+
+std::optional<std::array<float, 4U>> original_vehicle_collision_extents(
+    const formats::AsphaltDuellMeshPayloadView& model) noexcept {
+    OriginalModelScaledBounds bounds;
+    if (!original_model_scaled_bounds(model, bounds)) return std::nullopt;
+    return original_collision_extents_from_bounds(
+        bounds.minimum_first, bounds.maximum_first, bounds.minimum_second,
+        bounds.maximum_second);
+}
+
+std::optional<FunCollisionInputs> original_vehicle_collision_inputs(
+    const formats::AsphaltDuellMeshPayloadView& model,
+    const OriginalVehicleParameters& params) noexcept {
+    const auto extents = original_vehicle_collision_extents(model);
+    if (!extents || !(params.nominal_speed > 0.0F)) return std::nullopt;
+    FunCollisionInputs inputs;
+    inputs.extents = *extents;
+    inputs.mass = params.nominal_speed;  // +0xaa8, the nominal speed (see header)
+    if (!inputs.valid()) return std::nullopt;
+    return inputs;
 }
 
 std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(

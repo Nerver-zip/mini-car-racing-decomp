@@ -30,6 +30,7 @@
 //   FUN_PAIR_P1_KEYS=START:END:MASK[,...]   script P1 with shim key masks (see main).
 //   FUN_PAIR_VEHICLE_COLLISIONS=1 with FUN_PAIR_COLLISION_P0/P1="ext0,ext1,ext2,ext3,mass[,ram]"
 //       enables the opt-in car-to-car step; the ram field sets P0's Ram-Booster source flag.
+//   FUN_PAIR_COLLISION_FIRST_TICK=N   the car-to-car step runs for ticks >= N only (default 0).
 //
 // Limits: P1 is a parked participant with the same physics as the original car on a
 // neutral script; it is not a replay of the original P1 input. Prepared poses are
@@ -292,6 +293,8 @@ int main(int argc, char** argv) {
         if (!parse_collision(text, p1)) { std::cerr << "FAIL: FUN_PAIR_COLLISION_P1\n"; return 1; }
     }
     config.vehicle_collisions = std::getenv("FUN_PAIR_VEHICLE_COLLISIONS") != nullptr;
+    if (const char* text = std::getenv("FUN_PAIR_COLLISION_FIRST_TICK"))
+        config.vehicle_collision_first_tick = std::strtoull(text, nullptr, 10);
     config.participants = {p0, p1};
 
     CombatScenario scenario(world_course, config);

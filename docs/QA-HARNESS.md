@@ -1191,10 +1191,44 @@ loops on `/proc/loadavg`; it is not committed.
   manifest P0 spans and fires only in the `--fire-tick`..`--hold-until` window. A hand-typed
   replay that keeps 0x40 in `FUN_PAIR_P0_KEYS` fires early and does not match the original.
 - Pose pitfall: a prepared P0 pose within about 0.2 of a parked P1 can overlap its car-to-car
-  envelope. The original then moves both cars at tick 499 (D-31). Check the recorded pose rows
-  (`fun_duel_pose.bin`) at 499 for both cars before using a prepared pose.
+  envelope. The original then moves both cars at tick 499 (round 4 observed; round 5 shows the
+  pair step is exact). `fun_duel_pose.bin` rows at the pose tick are written **after** the tick's
+  car-to-car call, so they hold post-contact positions. Do not start a native replay from them
+  when a contact occurs at that tick. `fun_pair_compare.py --collision` starts both cars from the
+  pre-call bodies in `fun_collision_calls.bin` and enables the step only from the pose tick
+  (`FUN_PAIR_COLLISION_FIRST_TICK`, round 5). The purchased rear charge is now set in both modes
+  (before round 5, `--collision` dropped it silently). Evidence:
+  [MCR-13 rear contact, round 5](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).
 - Replay arguments: `fun_pair_replay` parses pose values as decimal micro-units unless they
   begin with `0x`. Pass floating-point values as exact bit patterns (`compare` does this).
 - Regression: `tests/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`) now
   covers the glue, fragment-hit and moving-Homing cases, with the purchase-profile levels
   0,0,0 (the default 2,2,0 is wrong for these purchases).
+
+## Terrain projectile pilots, round 5 (MCR-13, 2026-12-07)
+
+Three new prepared-pose Original runs on world 43 (the budget for this round; one Wine session
+at a time, isolated headless Xvfb, profile hash 4cf7647c checked before and after each run,
+1-min load below 3 before each start). Each run uses `fun_prepared_pose_run.py` with pose tick
+499, fire tick 500, fire hold to 620 and end tick 1100, then `fun_proj_compare.py` against the
+native replay.
+
+| Run | Weapon | Pose (um, x y z yaw fx fy) | Result (602 ticks) |
+| --- | --- | --- | --- |
+| `mcr13-t-w43-plasma-desc` | 2 Plasma | -1400000, 7200000, 750000, -1570796, 0, -1000000 | match; max XY 4.9e-8, z 4.6e-10; descending ramp 0.75 to -0.28; `--d27-probe` |
+| `mcr13-t-w43-quantum-bank` | 7 Quantumtorpedo | 4800000, -3300000, 0, 0, 1000000, 0 | x, y, ground match; z one tick early in native (D-32) |
+| `mcr13-t-w43-missile-bound` | 3 Missile | 0, -9200000, -250000, -1570796, 0, -1000000 | match; edge removal at 543 on both sides |
+
+- Flag: `--d27-probe` (`fun_prepared_pose_run.py`) sets `FUN_D27_PROBE=1` in the shim config and
+  records `"d27_probe"` in the manifest. The shim writes `fun_d27_edge.bin` (9 u32 per row:
+  tick, slot, count, stored `+0x314`, `+0x318`, lifetime before, position x, y, z words) at the
+  edge gate call site `0x4118a2`. Read-only; it does not change the Original's output.
+- Only pilot A ran with `--d27-probe`. Pilots B and C did not, so there is no stored-ground row
+  for them.
+- The pilot B name says "bank", but the path stays on flat ground (car ground 0, shot ground 0
+  to -0.25). Use the name as a run label only.
+- Gate waits: the first start waited about 10 minutes for the 1-min load to fall below 3
+  (shared desktop activity and another session's ctest). Later starts passed at 2.80 and 2.39.
+- Not run in round 5: world 40 bridge and overpass (outside the route_clicks set 41-51), the
+  Laser pilot (w42 evidence only), crest, lateral bank, downward and upward firing. Native
+  replay and compare need no Wine and were run on every captured run.

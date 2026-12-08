@@ -299,6 +299,58 @@ void test_captured_original_ram_booster_contact() {
     run(false, 7, 1, "no-purchase control (tick 598)");
 }
 
+void test_captured_original_cluster_overlap() {
+    // MCR-13 round 4 (mcr13-cluster-m6-frag-a, tick 499): P0 is prepared 0.20 north of the parked
+    // P1 and the original resolves the overlap in one call. Both cars move 0.0152182 apart, the
+    // velocities stay zero, no damage is applied and both grips are cleared. The routine is
+    // called once per unordered pair (FUN_004201b0 at 0x4202bd), so one call is the whole step.
+    VehicleCollisionBody a;  // participant 1, first car (`this`)
+    a.pos_x = 0x1.3691c2042fee5p+2;
+    a.pos_y = -0x1.3838263000000p+1;
+    a.pos_z = -0x1.b4e81c71c71c7p-13;
+    a.vel_x = 0.0;
+    a.vel_y = 0.0;
+    a.yaw = 0x1.921fb54524550p+0;
+    a.cos_yaw = -0x1.c306f72d00000p-33;
+    a.sin_yaw = 0x1.0000000000000p+0;
+    a.extents = {-0x1.71c6aa0000000p-5F, 0x1.73b6480000000p-5F,
+                 -0x1.6d6b860000000p-4F, 0x1.6d6b860000000p-4F};
+    a.nominal_mass = 0x1.1fb61e0000000p+1F;
+    a.participant = 1;
+    a.grip = true;
+    a.geometry_dirty = true;
+
+    VehicleCollisionBody b;  // participant 0, second car (prepared pose)
+    b.pos_x = 0x1.3691c087442c8p+2;
+    b.pos_y = -0x1.1e9e90795f677p+1;
+    b.pos_z = -0x1.b4e81c71c71c7p-13;
+    b.vel_x = 0.0;
+    b.vel_y = 0.0;
+    b.yaw = 0x1.92196cc64f407p+0;
+    b.cos_yaw = 0x1.921f7cd9ef404p-14;
+    b.sin_yaw = 0x1.ffffffd885918p-1;
+    b.extents = {-0x1.0b2b020000000p-4F, 0x1.0c22d20000000p-4F,
+                 -0x1.1d8f5e0000000p-3F, 0x1.1d8f5e0000000p-3F};
+    b.nominal_mass = 0x1.a26a7c0000000p+1F;
+    b.participant = 0;
+    b.grip = true;
+    b.geometry_dirty = true;
+
+    const auto out = resolve_vehicle_collision(a, b);
+    check(out.contact && out.crossings == 2U, "overlap is a contact with two edge crossings");
+    check(near(out.best_depth, 0.030436467, 1e-8), "depth is 0.030436 (one call, both cars)");
+    check(out.damage_count == 2U && out.damage[0].amount == 0 && out.damage[1].amount == 0,
+          "zero collision damage on both cars (health unchanged)");
+    check(near(a.pos_y, -0x1.3a2ad1fc00000p+1, 1e-8) && near(b.pos_y, -0x1.1cabe4ad5f677p+1, 1e-8),
+          "post-call y matches the original (P1 -0.0152182 down, P0 +0.0152182 up)");
+    check(near(a.pos_x, 0x1.3691c2212c093p+2, 1e-8) && near(b.pos_x, 0x1.3691c06a4811ap+2, 1e-8),
+          "post-call x matches the original");
+    check(near(a.vel_x, 0.0, 1e-12) && near(a.vel_y, 0.0, 1e-12) &&
+              near(b.vel_x, 0.0, 1e-12) && near(b.vel_y, 0.0, 1e-12),
+          "velocities stay zero (no approach)");
+    check(!a.grip && !b.grip, "both grips are cleared by the contact");
+}
+
 void test_ram_booster_source_flag() {
     // Only the source flag changes the impulse: it removes the -0.3 offset and
     // triples the clamped value. The attacker's flag affects damage it deals.
@@ -372,6 +424,7 @@ int main() {
     test_head_on_contact();
     test_captured_original_contact();
     test_captured_original_ram_booster_contact();
+    test_captured_original_cluster_overlap();
     test_ram_booster_source_flag();
     test_stationary_overlap();
     test_protection_interaction();

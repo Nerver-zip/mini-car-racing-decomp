@@ -152,7 +152,7 @@ Arguments: object (first), participant index (second). The car is
 | Address | Call |
 | --- | --- |
 | `0x4201fd` | `FUN_0040d2b0` (input latch) |
-| `0x4202bd` | `FUN_0040d9b0` (car-to-car, ordered pairs, `this` = car `i`) |
+| `0x4202bd` | `FUN_0040d9b0` (car-to-car, unordered pairs `j < i`, `this` = car `i`; round 5) |
 | `0x4203c9` | `FUN_0040aef0` (action records, rear deployment request) |
 | `0x42046e` | `FUN_0040f630` (object creation) |
 | `0x4204ec` | `FUN_0040f900` (object pass) |
@@ -185,7 +185,7 @@ participants, then front shots, destruction and cluster spawns.
     victim, with `source` = the other car and `blocked` set when protection
     consumed it;
   - `CombatScenarioConfig::vehicle_collisions` (default **false**) enables the
-    ordered-pair step `resolve_vehicle_pair` (`this` = car `i`, other = car `j < i`).
+    pair step `resolve_vehicle_pair` (`this` = car `i`, other = car `j < i`, one call per pair).
     The adapter maps the scenario car to `VehicleCollisionBody` and writes back
     position, velocity, yaw and grip. The forward unit vector stands in for the
     heading, and the spin changes yaw only, as the routine does.
@@ -344,18 +344,56 @@ unless stated):
 - **Moving Homing (`homing-m4-mov-a`):** P0 and P1 match with position and velocity within 3e-16,
   ammunition identical, shot slots within 5e-9, hit tick 537 identical. Regression: the homing case.
 
-**Car-to-car overlap (open, not fixed).** The prepared P0 pose of `frag-a` lies 0.20 north of
-P1 (model 6 against model 0), inside the original's car-to-car envelope, so the original
-resolves the overlap at tick 499: P0 +0.015218 and P1 -0.015218 in y. The `frag-b` pose at
-0.30 does not overlap and shows no displacement. Native replay without the opt-in step keeps P1
-still, which moves the fragment hit 9 ticks later in the original than native (697 against 688).
-With `--collision` (original extents, mass and flag from `fun_collision_calls.bin`) the hit tick
-matches, but each car moves only 0.0076 (half the original's 0.0152), so the positions differ
-by that amount from tick 499. The static reading (FUNCTION_MAP, `FUN_0040d9b0`) is one call per
-ordered pair; the native step is one call per unordered pair (`resolve_vehicle_pair`, `j < i`).
-This is the likely cause and is **inferred**. The fix belongs to the opt-in car-to-car step and
-must keep the Ram-Booster pair (P0 damage 1, P1 damage 31 at tick 598). Recorded as deviation
-D-31 and left open. The viewer's default sessions do not run this step (D-30).
+**Car-to-car overlap (round 4 reading, superseded by round 5 below).** The round-4 note read the
+0.0076 gap as a per-pair factor of two. Round 5 shows it was a replay start-pose error.
+
+## Car-to-car overlap of frag-a: pair order and the 0.0076 gap (round 5, 2026-12-07)
+
+Labels: **observed** = original bytes or static x86 read; **inferred** = from observed rows; the
+native results are from the offline replay (no Wine in this round).
+
+- **Pair order (observed, static).** `FUN_004201b0` runs a double loop at `0x4202a0..0x4202e2`:
+  the outer counter `i` runs from 1 to `n-1`, the inner counter `j` from 0 to `i-1`, and each
+  iteration calls `FUN_0040d9b0` at `0x4202bd` with `ECX = car i` and the stack argument
+  `car j`. That is **one call per unordered pair**, not one per ordered pair.
+- **Pair order (observed, runtime).** `mcr13-cluster-m6-frag-a` `fun_collision_calls.bin` holds
+  771 rows for pair `(i, j) = (1, 0)`: one row for each tick 1..769, plus two rows at tick 0. No
+  pair `(0, 1)` row exists. A second call at tick 499 would have shown as a second row, so the
+  original makes exactly one call per tick.
+- **Which car moves (observed, static and runtime).** The routine's victim `k = 0` is `this`
+  (car `i`, index 1, P1) and `k = 1` is the other car (P0). At tick 499 the original moves P1
+  by -0.015218233690 and P0 by +0.015218233690 in y, and both cars move in the same call. The
+  velocities stay zero, the grips are cleared and no damage is applied.
+- **Isolated routine (native, observed inputs).** `analysis/qa_harness/collision_compare.py` on
+  the 771 pre-call bodies: depth `0.030436467` at 499 (the original's `I`), post-call positions
+  equal the original (no difference above 1e-9), damage 0 and 0. The routine needs no change.
+- **Root cause of the 0.0076 gap (observed, harness).** `fun_pair_compare.py` starts P0 at
+  `fun_duel_pose.bin` row `(499, 0)`. That row is written **after** the tick's car-to-car call, so
+  it holds the post-contact P0 (y -2.2239957), not the prepared pose (y -2.239214). The replay
+  therefore began with the cars 0.2152 apart and resolved a contact at tick 0, which moved each
+  car by 0.0076 before the scripted contact could happen. The per-call routine was not at fault.
+- **Second harness defect (observed).** With `--collision` the purchased cluster charge was not
+  set (`elif` branch), so the native run had no cluster and no fragments. The earlier committed
+  compare hid this because it used a different start.
+- **Harness fix (research only).** `fun_pair_replay` now accepts `FUN_PAIR_COLLISION_FIRST_TICK`
+  (`CombatScenarioConfig::vehicle_collision_first_tick`, default 0 = every tick). The compare
+  starts both cars at their pre-call poses from the collision rows and runs the step only from the
+  prepared tick. The rear charge is set in both modes. Default sessions are unchanged.
+- **Integrated result (native, after the fix).** `frag-a`: P1 health 60 to 40 at 697 (the
+  original's fragment hit) matches on every tick; P0 and P1 positions agree within 1.0e-8,
+  rear items within 4.0e-9 and projectiles within 5.0e-9. `frag-b` (no overlap, end 800) matches
+  on every field. `mcr13-ram-buy-m4-a`: P0 health 100 to 99 at 598 (damage 1) and P1 60 to 29
+  at 598 (damage 31), then 29 to 21 at 654. `mcr13-ram-control-m4-a`: P1 60 to 53 at 598. All
+  four runs agree with the original within 2e-5 on every compared field.
+- **Decision.** D-31 is removed from `docs/DEVIATIONS.md`: the native routine and pair order
+  match the original, and the gap was a reference-replay setup error (kept in
+  `docs/QA-HARNESS.md`). The routine was not changed. The only native change is the probe gate,
+  with a test in `tests/combat_vehicle_collision_test.cpp` (no event or damage before the first tick). Regression for the
+  overlap: `test_captured_original_cluster_overlap` in `tests/vehicle_collision_test.cpp`,
+  asset-free, with the tick-499 pre-call and post-call bodies.
+- **Limits.** One overlap, one speed, zero relative velocity. The spark is not compared. The
+  `FUN_0040d9b0` displacement with a nonzero approach speed is covered only by the two-driver
+  contact capture (`fun-duel-contact-b`, `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`).
 
 ## Limits and open unknowns
 
@@ -365,7 +403,7 @@ D-31 and left open. The viewer's default sessions do not run this step (D-30).
    observed; a fragment hit on a moving car, glue on a faster car and glue on P0 are not. The
    car-to-car pair with a purchased Ram-Booster is observed (see
    `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). The spark is not observed. The car-to-car
-   displacement of an overlapping pair is open (round 4, section below).
+   displacement of an overlapping pair is closed (round 5, section above the limits; it was a replay artifact).
 2. **Eviction:** the search order is resolved (index order; see the pool note). The
    meaning of kind 11 and its producer remain unverified, so the native refusal
    path is unreachable through the world.

@@ -180,6 +180,28 @@ int main() {
               "attribution: a collision damage request records the other car as the source");
     }
     {
+        // Probe gate (QA replay): the car-to-car step does not run before the first tick. The
+        // overlapping pair produces contacts from tick 0 when the gate is 0 (see run_pair above).
+        auto a = car(0, 0.0, 0.0, 1.2, true);
+        auto b = car(1, 0.15, kPi, -1.2, false);
+        CombatScenarioConfig cfg;
+        cfg.participants = {a, b};
+        cfg.vehicle_collisions = true;
+        cfg.vehicle_collision_first_tick = 2;
+        CombatScenario sc(course, cfg);
+        const auto collision_events = [](const CombatTickRecord& r) {
+            std::size_t n = 0;
+            for (const auto& e : r.events)
+                if (e.kind == CombatEventKind::vehicle_collision) ++n;
+            return n;
+        };
+        const auto first = collision_events(sc.step());
+        const auto second = collision_events(sc.step());
+        check(first == 0U && second == 0U && sc.car(0U).current_health == 80 &&
+                  sc.car(1U).current_health == 80,
+              "gate: no car-to-car event or damage before vehicle_collision_first_tick");
+    }
+    {
         // Validation: the opt-in needs collision inputs on every participant.
         bool threw = false;
         try {

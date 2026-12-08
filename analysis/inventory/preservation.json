@@ -1571,7 +1571,7 @@
     "src/simulation/vehicle_collision.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Pairwise car-to-car collision called once per ordered pair from `FUN_004201b0` at `0x4202bd`. Gates on alive flags, dirty geometry, AABB overlap, a crossing edge pair (`s,t` in [0,1]) and `abs(dz) < 0.05`. Splits the depth vector, replaces the victims' velocities, adds a spin term to yaw, clears grip, and calls `FUN_0040ef00(trunc(10*J+0.5), other +0xaa4)` on each victim. The other car's source flag `+0xb08` triples the clamped impulse and skips the `-0.3` offset.",
+   "fidelity_scope": "Pairwise car-to-car collision called once per unordered pair (`j < i`, `this` = car `i`) from `FUN_004201b0` at `0x4202bd` (loop `0x4202a0..0x4202e2`); both cars move by half the impulse vector in each call. Gates on alive flags, dirty geometry, AABB overlap, a crossing edge pair (`s,t` in [0,1]) and `abs(dz) < 0.05`. Splits the depth vector, replaces the victims' velocities, adds a spin term to yaw, clears grip, and calls `FUN_0040ef00(trunc(10*J+0.5), other +0xaa4)` on each victim. The other car's source flag `+0xb08` triples the clamped impulse and skips the `-0.3` offset.",
    "id": "fn_0040d9b0",
    "implementation": "partial",
    "known_divergences": [],

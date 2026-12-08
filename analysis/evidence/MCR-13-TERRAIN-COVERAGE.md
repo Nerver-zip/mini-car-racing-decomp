@@ -113,6 +113,15 @@ conditions would separate them: a pose with nonzero car ground and a wall within
 the first advance, or a slot reused after an earlier occupant (carry-over). No native change
 was made. D-27 stays open.
 
+Round 5 (2026-12-07, `mcr13-t-w43-plasma-desc`, `--d27-probe`): the first case with nonzero
+car ground under the muzzle. The car ground is 0.75 and the Plasma (ID 2, slot 0) reads
+stored `+0x314 = 0` at its first edge pass (tick 504). From tick 505 the stored value is 0.75.
+So the stored value differs from the native seed on the first pass, and the Original
+is consistent with the static reading that spawn does not write it. The output did not differ: the first
+advance does not cross a boundary within 0.05 of the stored ground, and the trajectory matches
+native over 602 ticks. The D-27 consequence is therefore still unseen. Separating it needs a
+first advance that crosses a boundary within 0.05, or a slot reused after an earlier occupant.
+
 The same probe shows that the Swarmer rows (non-follower, `follows_ground` false) keep
 `+0x314 = 0` for their whole life on this flat grid. The static reading of when the ground
 routine stores `+0x314` (only for follower rows, or for every row with a ground layer) is
@@ -207,24 +216,32 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Flat ground | MCR-13 matrix runs on world 42 approach and world 41 shots | observed (prepared) | none |
 | Gentle ascending slope | World-42 ramp approach, prepared runs ID 0-8 | observed (prepared) | none |
 | Steep ascending slope | World-43 ramp, Quantumtorpedo to plateau Z 0.78 | observed (prepared); native-test (steep wall, 11.8 deg) | probe a prepared Plasma and Missile on the world-43 slope |
-| Descending slope | none in the sampled poses | uncovered | prepared shot fired down the world-43 plateau edge (y about 6.6) |
-| Slope crest | none | uncovered | prepared shot across the world-43 crest between flat and plateau |
+| Descending slope | World-43 plateau edge, prepared Plasma (`mcr13-t-w43-plasma-desc`, round 5): ground falls from 0.75 to -0.28 under a z-held shot | observed (prepared): 602 ticks match (max XY 4.9e-8, z 4.6e-10); descending-edge D-27 probe (section 1.1) | none for Plasma; a second descending weapon is optional |
+| Slope crest | none | uncovered | prepared shot across the world-43 crest between flat and plateau (not run in round 5) |
 | Slope transition | World-42 flat-to-ramp at x 4.64 | observed (prepared) | none |
 | Ramp | Worlds 42 and 43 | observed (prepared); native-test | none |
-| Banked or tilted surface (lateral) | Survey only: tilted faces exist; no lateral bank sampled | static | prepared shot across a laterally tilted face, found by the census |
+| Banked or tilted surface (lateral) | Survey only: tilted faces exist; no lateral bank sampled. Round-5 pilot B (`mcr13-t-w43-quantum-bank`) is named for a bank but stays on flat ground (car ground 0, shot ground 0 to -0.25), so it does not cover a lateral bank | static | prepared shot across a laterally tilted face, found by the census |
 | Vertical wall (axis-aligned) | Worlds 41 and 42 walls; world-41 Laser, Missile and Plasma edge events | observed (runtime, MCR-13 edge notes); native-test (all 9 IDs) | none |
 | Oblique wall | World 41 oblique wall | native-test (all 9 IDs) | prepared Plasma and Quantumtorpedo into the oblique wall |
 | Boundary corner | 242 boundary vertices; corner finder test | native-test | prepared shot aimed into a corner |
 | Triangle edge | Edge hits in every matrix run | observed (world 41), native-test | none |
 | Triangle vertex | Corner test (segment ends on a vertex) | native-test only | prepared shot grazing a shared vertex; compare the selected edge |
-| Bridge | Layer-1 faces (4) in world 40, boundary-edge hits | native-test (layer filter) | prepared shot across a world-40 layer-1 edge |
+| Bridge | Layer-1 faces (4) in world 40, boundary-edge hits | native-test (layer filter) | prepared shot across a world-40 layer-1 edge. Blocker: world 40 is outside the route_clicks set (41-51), so no pose was built |
 | Multiple terrain layers | World 40 layers 0 and 1 | native-test (layer filter) | as bridge |
-| Overpass or underpass | none | static (layer gate decode only) | prepared shot beneath and above a world-40 upper-layer face |
+| Overpass or underpass | none | static (layer gate decode only) | prepared shot beneath and above a world-40 upper-layer face. Same world-40 blocker as the bridge row |
 | Airborne firing | Gate closed, non-follower rows cross the wall | native-test (airborne walls, 4 rows) | prepared airborne shot from the course-4 jump pose (MCR-10 airborne evidence) |
 | Firing downward into terrain | none | uncovered | prepared shot from altitude into a slope |
 | Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2) | observed (prepared, one pose) | second approach direction |
-| Firing near the course boundary | `|p| > world half extent` expiry in native; not in matrix | static (FUN_00411b40), uncovered runtime | prepared shot toward the world edge |
-| Stored-ground first tick (D-27) | none | static candidate | probe the slot at `0x4118a2` on the first object pass, with a wall within 0.1 of the muzzle |
+| Firing near the course boundary | Round 5 (`mcr13-t-w43-missile-bound`): Missile toward the south boundary, removed by the edge routine at tick 543 (y -9.3, z -0.22) on both sides; 602 ticks match (max Y 4.3e-8) | observed (prepared, round 5). The `|p| > world half extent` expiry in `FUN_00411b40` is not exercised | prepared shot that reaches the half-extent expiry |
+| Stored-ground first tick (D-27) | Round 5 (`mcr13-t-w43-plasma-desc`, `--d27-probe`): stored `+0x314 = 0` with car ground 0.75 at tick 504; no output difference | observed (stored value differs from the seed); consequence not separated | a first advance that crosses a boundary within 0.05 of the stored ground, or a reused slot |
+
+Round 5 pilot results (prepared poses, `fun_prepared_pose_run.py`, `fun_proj_compare.py`, 602
+ticks each): Plasma descending (`mcr13-t-w43-plasma-desc`) and Missile at the south boundary
+(`mcr13-t-w43-missile-bound`) match. Quantumtorpedo over flat ground (`mcr13-t-w43-quantum-bank`)
+matches in x, y and ground, but its z drop is one tick early in native (original z 0.04 at
+510, native 0.0357; original 0.035556 at 511). Original owner immunity is 6 at tick 504, native
+5, and both reach 0 one tick apart. Canonical w42 and w43 runs start at 6 and 5 and match.
+Cause not identified; recorded as DEVIATIONS D-32 (Open). No native change was made.
 
 Answer to the GOAL section 6 Plasma-versus-Quantumtorpedo question: unchanged from
 MCR-13-TERRAIN-SLOPE-MATRIX section 4. The native test adds that Plasma reflects from the
@@ -235,10 +252,14 @@ ground routine one tick earlier in the prepared run).
 
 - Native-test results use fixed pose and fire direction. They test the native against the
   decoded reading, not against the Original.
-- D-27 and D-28 are not probed. A runtime probe needs a prepared shot whose first advance
-  crosses a boundary within 0.05 of the stored ground.
-- Downward and upward firing, descending slopes, crests and near-boundary shots have no
-  runs and no native test.
+- D-27 is probed with nonzero car ground (round 5, section 1.1) but not separated: no
+  output difference, because the first advance does not cross a boundary within 0.05.
+  D-28 is not probed.
+- Downward and upward firing, crests, lateral banks, bridges and overpasses have no runs
+  (world 40 is outside the route_clicks set). Descending slope and near-boundary shots have
+  one run each.
+- Owner-immunity start (D-32): the round-5 bank-named Quantumtorpedo run differs by one
+  tick in the z drop. The cause is unidentified (section 3 and DEVIATIONS D-32).
 
 ## 6. Reproduction
 

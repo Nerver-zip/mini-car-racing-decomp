@@ -35,6 +35,7 @@
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
+#include "mcr/simulation/vehicle_collision_extents.hpp"
 #include "mcr/simulation/vehicle_replay_codec.hpp"
 
 #include <SDL3/SDL.h>
@@ -5434,6 +5435,19 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 frontend_record->fun_loadout)
                 app::fun_apply_ram_booster(original_context.initial_state,
                                            *frontend_record->fun_loadout);
+            // Opt-in car-to-car pass (MCR-13): off unless MCR_FUN_VEHICLE_COLLISIONS=1 is set
+            // in a Fun sandbox session with equipment. The owner's box extents come from the
+            // model payload and the mass slot (+0xaa8, nominal speed) from the car's
+            // parameters, which include the purchased upgrade levels.
+            if (const char* enable = std::getenv("MCR_FUN_VEHICLE_COLLISIONS");
+                enable != nullptr && enable[0] == '1' && drive_options.fun_session &&
+                drive_options.fun_equipment) {
+                drive_options.fun_local_collision =
+                    simulation::original_vehicle_collision_inputs(vehicle.payload, orig_params);
+                drive_options.fun_vehicle_collisions = drive_options.fun_local_collision.has_value();
+                std::cout << "fun_vehicle_collisions=" << (drive_options.fun_vehicle_collisions ? 1 : 0)
+                          << std::endl;
+            }
             const auto drive_exit = app::run_native_original_drive_loop(
                 renderer.window(), std::move(original_context),
                 std::move(original_callbacks), std::move(drive_options));

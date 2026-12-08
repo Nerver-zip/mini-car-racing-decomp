@@ -72,6 +72,8 @@ def main() -> int:
                     help="front ID prepared in slot 1 (omit with --rear-mine)")
     ap.add_argument("--rear-mine", action="store_true",
                     help="prepare the clustermine (rear ID 4) and press the rear key instead")
+    ap.add_argument("--d27-probe", action="store_true",
+                    help="FUN_D27_PROBE=1: log the slot stored ground (+0x314) at the edge call")
     ap.add_argument("--face-trace", action="store_true", help="FUN_FACE_TRACE=1 (D2 probe)")
     ap.add_argument("--homing-probe", action="store_true",
                     help="FUN_HOMING_TARGET_PROBE=1 (fixture targets during guidance, ticks 504-510)")
@@ -130,6 +132,8 @@ def main() -> int:
                   f"KEY={args.fire_tick}:{args.fire_hold_until}:0x{FRONT1_MASK:02x}"]
     if args.face_trace:
         lines.append("FUN_FACE_TRACE=1")
+    if args.d27_probe:
+        lines.append("FUN_D27_PROBE=1")
     if args.homing_probe:
         lines.append("FUN_HOMING_TARGET_PROBE=1")
     if args.homing_xy:
@@ -159,6 +163,7 @@ def main() -> int:
         "weapon_id": args.weapon if args.weapon is not None else "rear-clustermine",
         "rear_mine": args.rear_mine,
         "face_trace": args.face_trace,
+        "d27_probe": args.d27_probe,
         "homing_probe": args.homing_probe,
         "homing_xy_um": args.homing_xy,
         "pose_tick": args.pose_tick,

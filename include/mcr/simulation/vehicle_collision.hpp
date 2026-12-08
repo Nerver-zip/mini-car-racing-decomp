@@ -2,8 +2,10 @@
 
 // Native port of the original car-to-car collision routine FUN_0040d9b0
 // (RVA 0xd9b0, thiscall, one stack argument). The original calls it once per
-// ordered pair from the per-update coordinator FUN_004201b0 at 0x4202bd, with
-// `this` = car i and the stack argument = car j for j < i.
+// unordered pair (one call per pair, j < i) from the per-update coordinator
+// FUN_004201b0 at 0x4202bd, with `this` = car i and the stack argument = car j.
+// Both cars are moved by each call (runtime rows: one call per tick for the pair;
+// MCR-13 round 5 evidence).
 //
 // Portable: no SDL, graphics, clock or filesystem. The native race loop does not
 // call this yet; CombatScenario calls it as an opt-in pairwise step

@@ -225,6 +225,28 @@ def collision_env(qa: Path) -> dict[str, str]:
     return env
 
 
+def precall_start(qa: Path, tick: int, who: int) -> tuple[float, float, float, float]:
+    """Pre-call pose (x, y, z, yaw) of participant `who` at `tick`, from the first original
+    car-to-car row that holds it.
+
+    fun_pose rows are written after the tick's car-to-car call, so at the prepared tick the
+    pose file holds the post-contact position. The collision rows keep the pre-call bodies.
+    """
+    data = (qa / "fun_collision_calls.bin").read_bytes()
+    for off in range(0, len(data) - COLL_ROW + 1, COLL_ROW):
+        row_tick = struct.unpack_from("<I", data, off)[0]
+        if row_tick != tick:
+            continue
+        for block in (data[off + 16:off + 16 + 0x418], data[off + 16 + 0x418:off + 16 + 2 * 0x418]):
+            if struct.unpack_from("<i", block, 0xAA4 - COLL_BASE)[0] != who:
+                continue
+
+            def at(off_car: int, fmt: str):
+                return struct.unpack_from("<" + fmt, block, off_car - COLL_BASE)[0]
+            return at(0x6F8, "d"), at(0x700, "d"), at(0x708, "d"), at(0x770, "d")
+    raise SystemExit(f"fun_collision_calls.bin has no pre-call row of P{who} at tick {tick}")
+
+
 def compare_ammo(refill_path: Path, native: dict, ticks: range) -> dict:
     data = refill_path.read_bytes()
     orig = {}
@@ -283,12 +305,19 @@ def main() -> int:
     def dbl_hex(v: float) -> str:
         return "0x%016x" % struct.unpack("<Q", struct.pack("<d", v))[0]
 
+    p0_start = [dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), str(yaw0_um)]
+    p1_start = [dbl_hex(p1_row[2]), dbl_hex(p1_row[3]), dbl_hex(p1_row[4]), dbl_hex(yaw1)]
+    if args.collision:
+        # The native run starts at tick 0 and enables the car-to-car step only from pose_tick,
+        # so both cars must start at their pre-call poses (the pose file is post-contact at
+        # pose_tick). The pre-call yaw is the exact double the car held.
+        p0_start = [dbl_hex(v) for v in precall_start(qa, pose_tick, 0)]
+        p1_start = [dbl_hex(v) for v in precall_start(qa, pose_tick, 1)]
     cmd = [str(args.native_bin), str(args.dat), str(args.world), str(args.model0),
            str(args.weapon), str(args.rounds),
-           dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), str(yaw0_um),
-           dbl_hex(p0_row[5]), dbl_hex(p0_row[6]),
+           *p0_start, dbl_hex(p0_row[5]), dbl_hex(p0_row[6]),
            str(args.model1),
-           dbl_hex(p1_row[2]), dbl_hex(p1_row[3]), dbl_hex(p1_row[4]), dbl_hex(yaw1),
+           *p1_start,
            dbl_hex(fx1), dbl_hex(fy1),
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
@@ -308,12 +337,14 @@ def main() -> int:
     purchase = str(manifest.get("purchase") or "")
     if args.rear_id is not None:
         env["FUN_PAIR_REAR_ID"] = str(args.rear_id)
-    if args.collision:
-        env["FUN_PAIR_VEHICLE_COLLISIONS"] = "1"
-        env.update(collision_env(qa))
-    elif purchase.startswith("defense:"):
+    if args.rear_id is None and purchase.startswith("defense:"):
+        # Independent of --collision: the purchased charge must reach the native run in both modes.
         env["FUN_PAIR_REAR_ID"] = str(int(purchase.split(":", 1)[1]) - 1)
         env["FUN_PAIR_REAR_CHARGES"] = "1"
+    if args.collision:
+        env["FUN_PAIR_VEHICLE_COLLISIONS"] = "1"
+        env["FUN_PAIR_COLLISION_FIRST_TICK"] = str(pose_tick)
+        env.update(collision_env(qa))
     native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
     if native.returncode != 0:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")
