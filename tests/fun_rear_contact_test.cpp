@@ -407,6 +407,85 @@ int main() {
               "override: object_slot_available=false consumes the charge without an object");
     }
 
+    {
+        // Observed MCR-13 run mcr13-mine-m4-rear-b (model 4 owner drops a standard mine at
+        // tick 504 at (4.852646, -1.1998); scripted non-owner P1 of model 0 drives up the lane).
+        // Object pool: mine created with deployer 0, charge consumed, lifetime 0x3FFFFFFF after
+        // the creation pass. P1 positions and velocity come from fun_duel_pose/fun_duel_emp.
+        // The P1 radius and aspect are the model 0 values in MCR-13-CAR-COLLISION-RAM-BOOSTER.md.
+        OriginalVehicleParameters observed{};
+        observed.bounding_radius = 0.0452568F;
+        observed.aspect_scale = 0.5072848F;
+        const double mine_x = 4.852646354760258;
+        const double mine_y = -1.1998;
+        FunRearMineWorld world;
+        OriginalVehicleState owner = vehicle_at(mine_x, mine_y, 1.5707963267948966);
+        FunRefillState owner_eq{};
+        owner_eq.rear_remaining = 1U;
+        const auto dropped = world.deploy(owner, owner_eq, 0U, 0, true);
+        check(dropped.mine_created && owner_eq.rear_remaining == 0U && world.mines().size() == 1U &&
+                  world.mines().front().deployer == 0U && world.mines().front().lifetime == 0x40000000,
+              "observed mine drop: created by deployer 0 with lifetime 0x40000000, charge spent");
+        // The creation tick's lifetime pass gives 0x3FFFFFFF (observed at tick 504).
+        FunRearMineWorld::Update creation{};
+        std::vector<RearContactTarget> nobody{};
+        world.contact_pass(nobody, creation);
+        check(world.mines().front().lifetime == 0x3FFFFFFF,
+              "observed mine lifetime: 0x3FFFFFFF after the creation tick (observed tick 504)");
+
+        // Tick 599: P1 at y = -1.3188 is outside the disk (no damage). Tick 600: y = -1.3026 is in.
+        OriginalVehicleState p1_599 = vehicle_at(mine_x, -1.3188, 1.5707963267948966);
+        p1_599.current_health = 60;
+        p1_599.vel_y = 1.98526;
+        FunRefillState p1_599_eq{};
+        FunRearMineWorld::Update before{};
+        std::vector<RearContactTarget> at_599{target(1U, p1_599, p1_599_eq, observed)};
+        world.contact_pass(at_599, before);
+        check(before.contacts.empty() && p1_599.current_health == 60 && world.mines().size() == 1U,
+              "observed mine boundary: no contact or damage at P1 y = -1.3188 (tick 599)");
+
+        OriginalVehicleState p1_600 = vehicle_at(mine_x, -1.3026, 1.5707963267948966);
+        p1_600.current_health = 60;
+        p1_600.vel_y = 1.94497;  // pre-impact planar velocity at tick 600 (oil run, same path)
+        FunRefillState p1_600_eq{};
+        FunRearMineWorld::Update hit{};
+        std::vector<RearContactTarget> at_600{target(1U, p1_600, p1_600_eq, observed)};
+        world.contact_pass(at_600, hit);
+        check(hit.contacts.size() == 1U && hit.contacts.front().victim == 1U &&
+                  hit.contacts.front().deployer == 0U && hit.contacts.front().damage_applied,
+              "observed mine contact: P1 hit at y = -1.3026 (tick 600), attributed to deployer 0");
+        check(p1_600.current_health == 30, "observed mine damage: P1 health 60 -> 30 (mine 30)");
+        check(world.mines().empty(), "observed mine consumed on hit");
+        check(std::abs(p1_600.vel_y - 0.94497) < 1e-5,
+              "observed mine impulse: planar vy 1.94497 -> 0.94497 (unit impulse along the mine)");
+
+        // Oil (ID 1) on the same lane. Oil has no radius term (only mines 0 and 3 add 0.01), so
+        // P1 at y = -1.3026 (tick 600) is outside its disk and at y = -1.2867 (tick 601) inside.
+        // That matches the observed recovery row, which first reads 180 at tick 601.
+        FunRearMineWorld oil_world;
+        OriginalVehicleState oil_owner = vehicle_at(mine_x, mine_y, 1.5707963267948966);
+        FunRefillState oil_owner_eq{};
+        oil_owner_eq.rear_remaining = 1U;
+        (void)oil_world.deploy(oil_owner, oil_owner_eq, 0U, 1, true);
+        OriginalVehicleState oil_600 = vehicle_at(mine_x, -1.3026, 1.5707963267948966);
+        oil_600.current_health = 60;
+        FunRefillState oil_600_eq{};
+        FunRearMineWorld::Update oil_none{};
+        std::vector<RearContactTarget> oil_t600{target(1U, oil_600, oil_600_eq, observed)};
+        oil_world.contact_pass(oil_t600, oil_none);
+        check(oil_none.contacts.empty() && oil_600.recovery_timer == 0,
+              "observed oil boundary: no recovery at P1 y = -1.3026 (tick 600)");
+        OriginalVehicleState oil_601 = vehicle_at(mine_x, -1.2867, 1.5707963267948966);
+        oil_601.current_health = 60;
+        FunRefillState oil_601_eq{};
+        FunRearMineWorld::Update oil_hit{};
+        std::vector<RearContactTarget> oil_t601{target(1U, oil_601, oil_601_eq, observed)};
+        oil_world.contact_pass(oil_t601, oil_hit);
+        check(oil_hit.contacts.size() == 1U && oil_601.current_health == 60 &&
+                  oil_world.mines().size() == 1U && oil_601.recovery_timer == 180,
+              "observed oil contact: recovery 180 at P1 y = -1.2867 (tick 601), no damage, object persists");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " rear contact check(s) failed\n";
         return 1;

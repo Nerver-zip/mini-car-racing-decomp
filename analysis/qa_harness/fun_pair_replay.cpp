@@ -116,6 +116,46 @@ Pose read_pose(char** argv, int first) {
 
 } // namespace
 
+float steer_scale() {
+    static const float value = [] {
+        const char* text = std::getenv("FUN_PAIR_STEER_SCALE");
+        return text ? static_cast<float>(std::atof(text)) : 1.0F;
+    }();
+    return value;
+}
+
+// START:END:MASK[,...] inclusive spans in the shim's QA key masks (0x01 up, 0x02 down,
+// 0x04 left, 0x08 right, 0x40 front 1, 0x80 rear). Returns false on a malformed spec.
+bool apply_key_spans(const char* text, std::vector<CombatScriptInput>& script,
+                     std::uint64_t end_tick) {
+    const char* cursor = text;
+    while (*cursor) {
+        char* end = nullptr;
+        const auto start = std::strtoull(cursor, &end, 10);
+        if (end == cursor || *end != ':') return false;
+        cursor = end + 1;
+        const auto last = std::strtoull(cursor, &end, 10);
+        if (end == cursor || *end != ':') return false;
+        cursor = end + 1;
+        const auto mask = std::strtoul(cursor, &end, 0);
+        if (end == cursor) return false;
+        cursor = end;
+        for (auto t = start; t <= last && t <= end_tick; ++t) {
+            auto& input = script[t];
+            if (mask & 0x01U) input.vehicle.throttle = 1.0F;
+            if (mask & 0x02U) input.vehicle.throttle = -1.0F;
+            // FUN_PAIR_STEER_SCALE (probe only, default 1) scales the key steering magnitude.
+            if (mask & 0x04U) input.vehicle.steering = -1.0F * steer_scale();
+            if (mask & 0x08U) input.vehicle.steering = 1.0F * steer_scale();
+            if (mask & 0x40U) input.fire_held[0] = true;
+            if (mask & 0x80U) input.rear_held = true;
+        }
+        if (*cursor == ',') ++cursor;
+        else if (*cursor != '\0') return false;
+    }
+    return true;
+}
+
 int main(int argc, char** argv) {
     if (argc != 23) {
         std::cerr << "usage: fun_pair_replay DAT WORLD MODEL0 WEAPON ROUNDS X Y Z YAW FX FY "
@@ -198,28 +238,19 @@ int main(int argc, char** argv) {
     // masks (0x01 up, 0x02 down, 0x04 left, 0x08 right; the P1KEY channel). Inclusive
     // tick spans; an absent variable keeps P1 neutral (parked).
     if (const char* text = std::getenv("FUN_PAIR_P1_KEYS")) {
-        const char* cursor = text;
-        while (*cursor) {
-            char* end = nullptr;
-            const auto start = std::strtoull(cursor, &end, 10);
-            if (end == cursor || *end != ':') return 2;
-            cursor = end + 1;
-            const auto last = std::strtoull(cursor, &end, 10);
-            if (end == cursor || *end != ':') return 2;
-            cursor = end + 1;
-            const auto mask = std::strtoul(cursor, &end, 0);
-            if (end == cursor) return 2;
-            cursor = end;
-            for (auto t = start; t <= last && t <= end_tick; ++t) {
-                auto& input = p1.script[t].vehicle;
-                if (mask & 0x01U) input.throttle = 1.0F;
-                if (mask & 0x02U) input.throttle = -1.0F;
-                if (mask & 0x04U) input.steering = -1.0F;
-                if (mask & 0x08U) input.steering = 1.0F;
-            }
-            if (*cursor == ',') ++cursor;
-            else if (*cursor != '\0') return 2;
-        }
+        if (!apply_key_spans(text, p1.script, end_tick)) return 2;
+    }
+    // FUN_PAIR_P0_KEYS: the same grammar for participant 0 (throttle, steering, front 1 and
+    // rear). FUN_PAIR_REAR_ID=<id> equips the rear item with FUN_PAIR_REAR_CHARGES (default 1).
+    if (const char* text = std::getenv("FUN_PAIR_P0_KEYS")) {
+        if (!apply_key_spans(text, p0.script, end_tick)) return 2;
+    }
+    if (const char* text = std::getenv("FUN_PAIR_REAR_ID")) {
+        p0.rear_weapon_id = static_cast<std::int32_t>(std::strtol(text, nullptr, 10));
+        const char* charges = std::getenv("FUN_PAIR_REAR_CHARGES");
+        p0.equipment.rear_remaining = charges ? static_cast<std::uint32_t>(std::strtoul(charges, nullptr, 10)) : 1U;
+        p0.equipment.rear_factor = p0.equipment.rear_remaining;
+        p0.equipment.rear_multiplier = 1U;
     }
     for (auto* spec : {&p0, &p1}) {
         spec->engine_upgrade_level = levels[0];
@@ -258,6 +289,14 @@ int main(int argc, char** argv) {
     std::printf("kind,tick,id,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p\n");
     for (std::uint64_t t = 0; t <= end_tick; ++t) {
         const auto& record = scenario.step();
+        // Live rear objects (the shared pool): slot, definition (0 mine, 1 oil, 2 glue,
+        // 3 EMP mine, 4 cluster), deployer, position and lifetime after this tick.
+        for (const auto& mine : scenario.all_rear_objects()) {
+            std::printf("r,%llu,%zu,%d,%u,%.9g,%.9g,%.9g,%d\n",
+                        static_cast<unsigned long long>(record.tick), mine.slot, mine.definition,
+                        static_cast<unsigned>(mine.deployer), static_cast<double>(mine.x),
+                        static_cast<double>(mine.y), static_cast<double>(mine.z), mine.lifetime);
+        }
         for (const auto& sample : record.participants) {
             const auto& car = scenario.car(sample.id);
             const auto& remaining = car.emp.remaining;

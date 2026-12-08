@@ -888,6 +888,10 @@ static void parse_config_line(const char* key, const char* val) {
     } else if (c_streq(key, "FUN_PREPARE_REAR")) {
         g_fun_prepare_rear = parse_u32(val, 0);
         g_fun_rear_trace = g_fun_prepare_rear;
+    } else if (c_streq(key, "FUN_REAR_TRACE")) {
+        /* Trace only (MCR-13): records fun_rear_objects.bin / fun_rear_contact.bin
+         * without preparing a rear item. Requires FUN_TRACE=1. */
+        g_fun_rear_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_EXTRA")) {
         g_fun_prepare_extra = parse_u32(val, 0);
         g_fun_extra_trace = g_fun_prepare_extra;
@@ -3098,6 +3102,22 @@ static char __fastcall hook_loop_step(void* coord) {
                 WriteFile(duel_emp_file, row, sizeof(row), &written, 0);
                 WriteFile(duel_emp_file, vals, sizeof(vals), &written, 0);
             }
+            /* Oil recovery (+0x878) and the previous glue byte (+0x7a7) for each
+             * participant, so the oil timer of a non-owner is observed as well.
+             * Four u32 rows: tick, who, recovery, glue previous. Read-only. */
+            static HANDLE duel_rec_file = INVALID_HANDLE_VALUE;
+            if (duel_rec_file == INVALID_HANDLE_VALUE)
+                duel_rec_file = CreateFileA(QA_IO_DIR "\\fun_duel_recovery.bin", GENERIC_WRITE,
+                                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (duel_rec_file != INVALID_HANDLE_VALUE) {
+                for (uint32_t i = 0U; i < 2U; ++i) {
+                    const uint8_t* car = cptr + OFF_COORD_CAR0 + i * 0xbb8U;
+                    const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
+                                            rd_u32(car, 0x878U), car[0x7a7U]};
+                    DWORD written = 0;
+                    WriteFile(duel_rec_file, row, sizeof(row), &written, 0);
+                }
+            }
         }
     }
 
@@ -3231,6 +3251,20 @@ static char __fastcall hook_loop_step(void* coord) {
                 WriteFile(f, cptr + OFF_COORD_CAR0 + 0x700U, 0x410U, &written, 0);
                 CloseHandle(f);
                 upgrade_car_written = 1;
+            }
+        }
+        /* Same tick, bytes 0xb00..0xb8f: Ram-Booster (+0xb08), Active armor
+         * charge (+0xb09) and protection byte (+0xb8c), outside the car window. */
+        static int upgrade_special_written = 0;
+        if (!upgrade_special_written) {
+            HANDLE f = CreateFileA(QA_IO_DIR "\\fun_upgrade_special.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, 0);
+            if (f != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                WriteFile(f, cptr + OFF_COORD_CAR0 + 0xb00U, 0x90U, &written, 0);
+                CloseHandle(f);
+                upgrade_special_written = 1;
             }
         }
     }

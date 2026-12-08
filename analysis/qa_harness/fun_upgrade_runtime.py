@@ -58,13 +58,28 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build_clicks(model: int, motor: int, tires: int, armor: int, gap: int = 3) -> list[tuple[int, int, int]]:
+# Garage special slot (MCR-13, FRONTEND-GARAGE-ROUTES.md): the Special tab sits at
+# (572,357); list cell N (1-based) at x = 54 + 66 * (N - 1), y = 402. Cell 1 is
+# Ram-Booster, cell 2 Active armor, cell 3 Jumpjets, cell 4 Nitro. The Special slot
+# holds one item with no level bar, so an installed item reads level 1.
+GARAGE_SPECIAL_TAB = (572, 357)
+SPECIAL_NAMES = {1: "Ram-Booster", 2: "Active armor", 3: "Jumpjets", 4: "Nitro"}
+
+
+def special_cell_xy(cell: int) -> tuple[int, int]:
+    return (54 + 66 * (cell - 1), 402)
+
+
+def build_clicks(model: int, motor: int, tires: int, armor: int, gap: int = 3,
+                 special: int = 0) -> list[tuple[int, int, int]]:
     """Absolute-second click schedule. Prefix and course clicks follow route_clicks()."""
     if not 0 <= model <= 7:
         raise ValueError("model must be 0..7")
     for name, level in (("motor", motor), ("tires", tires), ("armor", armor)):
         if not 0 <= level <= MAX_LEVEL:
             raise ValueError(f"{name} level must be 0..{MAX_LEVEL}")
+    if special not in (0, *SPECIAL_NAMES):
+        raise ValueError("special must be 0 (none) or a cell 1..4")
     clicks: list[tuple[int, int, int]] = [
         (35, 320, 240), (48, 80, 154), (61, 80, 398), (66, 531, 411), (68, 444, 449),
         (72, 199, 225), (73, 555, 259), (74, 430, 212), (77, 320, 126), (78, 245, 299),
@@ -85,6 +100,11 @@ def build_clicks(model: int, motor: int, tires: int, armor: int, gap: int = 3) -
         for _ in range(count):
             clicks.append((t, x, y))
             t += gap
+    if special:
+        clicks.append((t, *GARAGE_SPECIAL_TAB))  # Special tab
+        t += gap
+        clicks.append((t, *special_cell_xy(special)))  # install the special (one purchase)
+        t += gap
     clicks.append((t, 596, 456))  # back to the championship menu
     t += 3
     clicks.append((t, 55, 440))  # course selector
@@ -113,6 +133,18 @@ def build_time_trial_clicks(model: int, gap: int = 4) -> list[tuple[int, int, in
     t += gap
     clicks.append((t, 443, 449))  # start race
     return clicks
+
+
+def decode_upgrade_special(data: bytes) -> dict:
+    """fun_upgrade_special.bin: bytes 0xb00..0xb8f of car 0 at tick 504 (research)."""
+    if len(data) != 0x90:
+        raise ValueError(f"fun_upgrade_special.bin has {len(data)} bytes, expected 144")
+    return {
+        "ram_booster_b08": data[0xb08 - 0xb00],
+        "active_armor_b09": data[0xb09 - 0xb00],
+        "protection_b8c": data[0xb8c - 0xb00],
+        "raw_b00_b8f_sha256": hashlib.sha256(data).hexdigest(),
+    }
 
 
 def decode_upgrade_car(data: bytes) -> dict:
@@ -155,6 +187,9 @@ def main() -> int:
                     help="seconds between garage purchase clicks (default 3)")
     ap.add_argument("--time-trial", action="store_true",
                     help="Time Trial route with zero levels (no garage in Time Trial)")
+    ap.add_argument("--special", type=int, default=0, choices=(0, 1, 2, 3, 4),
+                    help="install garage special cell N (1 Ram-Booster, 2 Active armor, "
+                         "3 Jumpjets, 4 Nitro); default 0 = none")
     args = ap.parse_args()
     if args.time_trial and (args.motor or args.tires or args.armor):
         raise SystemExit("--time-trial has no garage: levels must be 0/0/0")
@@ -174,7 +209,8 @@ def main() -> int:
     if args.time_trial:
         clicks = build_time_trial_clicks(args.model, max(args.gap, 4))
     else:
-        clicks = build_clicks(args.model, args.motor, args.tires, args.armor, args.gap)
+        clicks = build_clicks(args.model, args.motor, args.tires, args.armor, args.gap,
+                              args.special)
     start_sec = clicks[-1][0]
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
     env["MCR03_TIMEOUT_SECONDS"] = str(max(args.timeout, start_sec + 120))
@@ -196,7 +232,9 @@ def main() -> int:
     manifest = {
         "run": args.name,
         "requested": {"model": args.model, "motor": args.motor,
-                      "tires": args.tires, "armor": args.armor},
+                      "tires": args.tires, "armor": args.armor,
+                      "special_cell": args.special,
+                      "special": SPECIAL_NAMES.get(args.special)},
         "max_tick": args.max_tick,
         "garage_click_gap_s": args.gap,
         "clicks": clicks,
@@ -227,13 +265,18 @@ def main() -> int:
     if car.is_file():
         manifest["observed"] = decode_upgrade_car(car.read_bytes())
         manifest["upgrade_car_sha256"] = sha256(car)
+    special = qa_io / "fun_upgrade_special.bin"
+    if special.is_file():
+        manifest["observed_special"] = decode_upgrade_special(special.read_bytes())
+        manifest["upgrade_special_sha256"] = sha256(special)
     manifest["status"] = "captured" if "observed" in manifest else "no_snapshot"
     # Keep the run compact: drop frame directories and large traces not used here.
     for sub in ("frames", "frames_full"):
         shutil.rmtree(qa_io / sub, ignore_errors=True)
     (session / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: manifest.get(k) for k in
-                      ("run", "requested", "runner_exit", "hooks_verified", "status", "observed")},
+                      ("run", "requested", "runner_exit", "hooks_verified", "status", "observed",
+                       "observed_special")},
                      indent=2))
     return 0 if manifest["status"] == "captured" else 1
 

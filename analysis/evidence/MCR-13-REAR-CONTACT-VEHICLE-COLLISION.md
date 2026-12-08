@@ -214,13 +214,75 @@ Ram-Booster is not added as a bonus. The only effect on a victim comes from
 Existing owner-only tests are unchanged: `fun-mode-session` (the owner-only
 `step()` results) and `combat-scenario` (the original cases) pass without edits.
 
+## Observed non-owner contacts (purchased mine and oil, 2026-12-07)
+
+Runs `analysis/raw/qa-harness/mcr13-mine-m4-rear-b` (standard mine, `defense:1`) and
+`mcr13-oil-m4-rear-a` (oil, `defense:2`). Both use `fun_purchase_contact_run.py --model 4 --rear-trace`:
+
+- **Purchased (observed):** P0 is a model 4 car (mine, oil, glue and EMP-mine are
+  mountable on model 4; the Micro model 0 car can mount only Oil, see
+  `frontend_vehicle_tables.hpp`). The item comes from the original garage
+  (`defense:N`), with no weapon round, health or pickup written.
+- **Prepared (not natural):** P0 is placed by `FUN_PREPARE_POSE` at tick 499 at
+  `(4.852646, -1.2, 0)`, yaw pi/2, forward (0, 1). P0 presses rear with the key span
+  500-506 (mask `0x85`, which includes the input-poll tick 504) and then steers away
+  with `0x05` over 507-545. P1 is the parked model 0 car and is scripted to drive up
+  (`FUN_P1_INPUT_SCRIPT`, key `0x01` over 500-600).
+- **Observed, rear pool (`fun_rear_objects.bin`):** the charge `ammo` falls 1 to 0 at
+  tick 504. A kind-0 object is created at `(4.8526, -1.1998, 0)` with deployer 0, and its
+  lifetime reads `0x3FFFFFFF` at the creation tick. It is freed at tick 600 (consumed on the
+  hit). For oil (kind 1) the same charge use creates an object at the same point. It persists
+  for the whole 504-640 window (137 rows).
+- **Observed, P1 mine contact:** P1 is at y = -1.3188 at tick 599 (no contact, health 60)
+  and y = -1.3026 at tick 600 (health 30, source 0). P0 keeps 100 health.
+- **Observed, P1 oil contact:** recovery `+0x878` is 0 at tick 600 (y = -1.3026) and 180
+  from tick 601 (y = -1.2867). P1 health stays at 60. The oil persists.
+- **Native predicate (`original_object_contact`, P1 model 0 radius 0.0452568, aspect
+  0.5072848):** the scaled along-track offset is 0.0604 at 599 and 0.0521 at 600 for the mine
+  (radius term 0.01, reach 0.0553), so the mine contacts exactly at 600. For oil (radius term
+  0, reach 0.0453) the offsets are 0.0522 at 600 and 0.0441 at 601, so oil contacts at 601.
+  Both boundaries match the observed rows. The regression is `mcr_fun_rear_contact_tests`
+  (`observed mine boundary`, `observed oil boundary`).
+- **Observed, impulse:** P1 vy is 1.94497 at tick 600 in the oil run, where no item
+  contact occurs, and 0.94497 in the mine run. The mine impulse is therefore exactly
+  -1.0 along the mine direction (`apply_fun_impact_impulse(1.0)`), which the native mine
+  dispatch applies. The -0.040 change at 600 is common to both runs and comes from the
+  throttle span boundary (native replay below), not from either item. The vertical kick
+  (`vel_z` + 0.55) is not in any trace.
+- **Native replay (`analysis/qa_harness/fun_pair_replay.cpp`, env `FUN_PAIR_REAR_ID=0`,
+  `FUN_PAIR_P0_KEYS`, `FUN_PAIR_P1_KEYS`, `FUN_PAIR_LEVELS=0,0,0`, model 4 vs model 0,
+  P0 at the prepared pose from tick 0, `CombatScenario` with a rear mine):** the native mine
+  appears at tick 504 at `(4.85264587, -1.19979167)` with lifetime `0x3FFFFFFF`, and it is
+  freed at 600. P1 matches the original exactly from 500 to 640 when its throttle span is
+  `500:599` (|dx| 1.8e-6, |dy| 4.6e-7, |dvy| 2e-10; health 60 to 30 at 600; vy 0.94497 at 600
+  and 0.93831 at 601). With the span `500:600` the native keeps the throttle on at tick 600 and
+  leaves vy 0.0417 higher. The original's throttle therefore ends in the poll window that
+  starts at 594, so `500:600` is not the same input in the two runs. P0 agrees to tick 504 but
+  its lateral velocity under steering is about 2x the original's (max |dx| 0.094 by 640). Scaling
+  the native steering to 0.5 makes it worse. Scales 1.5 and 2 give the same error as 1, so the
+  native key steering appears to clamp at +-1. This steering difference is open and is not
+  fixed; it does not affect the P1 contact.
+- **Earlier attempts are not contact evidence.** `mcr13-mine-buy-a`, `-buy-b` and
+  `mcr13-mine-lane-a` ran P0 as the default Micro car (model 0). The static availability
+  table gives that model only Oil for defense, so a standard-mine purchase should fail and
+  no mine should exist. These runs have no rear trace, so this is inferred from the table,
+  not observed. `mcr13-mine-lane-a` also pressed rear at 500-502 only, which does not cover
+  a 6-tick poll tick (the QA harness documents that a key first acts at the next multiple
+  of 6). Its P1 damage at tick 596 (P0 60 to 52, source P1) is a car-to-car collision, not a
+  mine.
+- **Limits:** P0 is prepared, P1 is scripted, and the pass is a single lane. Glue
+  (`defense:3`), EMP-mine (`defense:4`) and cluster (`defense:5`) are not run (budget: three
+  pilots on this path, used on the mine, a repeat with the fixed poll tick, and oil). Oil recovery
+  decrement is not measured. The P1 car state at tick 599 is not captured in full, so the native
+  replay of the impulse uses the observed velocity and position only.
+
 ## Limits and open unknowns
 
-1. **Runtime:** no capture of a non-deployer rear contact, a car-to-car contact,
-   a collision damage amount or a spark. All of these are static-derived. Session 3
-   (2026-12-07) did not run these: the non-owner contact needs a second driver
-   (same blocker as the car-collision note), and the Ram-Booster flag is still
-   unreachable in the observed Fun setup.
+1. **Runtime:** non-deployer contacts are now observed for the standard mine and
+   oil on one prepared lane (section above). Glue, EMP-mine, cluster, a car-to-car
+   contact, a collision damage amount and a spark remain static-derived or
+   unobserved. The purchased Ram-Booster flag is set in a Fun race (tick 504), but
+   no run has the car-to-car pair that would read it.
 2. **Eviction:** the search order is resolved (index order; see the pool note). The
    meaning of kind 11 and its producer remain unverified, so the native refusal
    path is unreachable through the world.
@@ -233,10 +295,9 @@ Existing owner-only tests are unchanged: `fun-mode-session` (the owner-only
 5. **Definition mapping:** the original dispatches by `kind * 32` definition rows
    (`+0x00` interaction case). The native port keeps the definition-keyed
    behaviour and does not decode that data table.
-6. **Ram-Booster writer:** the writer of `+0xb08` is `FUN_004229f0` (`0x422c72`), but the garage
-   special it reads was only ever observed as -1, so Ram-Booster in a Fun race is
-   unverified (see `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). The flag is
-   caller-provided here.
+6. **Ram-Booster writer:** the purchased Ram-Booster sets `+0xb08 = 1` in a Fun race
+   (observed, see `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). The flag is still
+   caller-provided in the native car-to-car step.
 7. **Collision inputs:** the extents `+0x800..+0x80c` and mass `+0xaa8` have no
    native source. The mass name is inferred from its use in the impulse.
 8. **Spark:** `FUN_00443e10` and `FUN_00443fc0` are not represented.

@@ -719,6 +719,16 @@ Time Trial has no garage purchase, and its observed loadout is engine 2, tire 2,
 armor 0; see the MCR-13 evidence note. The 4-second click gap is the minimum used;
 a 5-second gap stalled before the race in one run.
 
+`--special N` (N = 1..4) also buys one garage special before the back click:
+the Special tab at (572,357), then list cell N at x = 54 + 66 * (N - 1), y = 402.
+Cell 1 is Ram-Booster (3300), cell 2 Active armor (4000), cell 3 Jumpjets (routed to
+the Extra slot) and cell 4 Nitro. The run writes `fun_upgrade_special.bin` (bytes
+`0xb00..0xb8f` at tick 504, from the `FUN_UPGRADE_TRACE` hook), decoded as
+`+0xb08` (Ram-Booster), `+0xb09` (Active armor) and `+0xb8c` (protection byte) in
+`manifest.json` as `observed_special`. Use `--gap 4` for a purchase. Observed:
+`mcr13-special-ram-m2-a` (cell 1, model 2) and `mcr13-special-armor-m2-a` (cell 2,
+model 2); see the MCR-13 Ram-Booster evidence.
+
 ## Wall-aware route driver for natural CTF (MCR-12)
 
 `analysis/qa_harness/fun_ctf_route_driver.py` drives a natural one-player CTF
@@ -954,7 +964,7 @@ were run on these paths):
    (`CombatScenario`/`FunFrontProjectileWorld` do not replay two cars against a
    prepared pose). That comparison is open.
 
-### Garage-purchase contact pilots (MCR-13, 2026-12-07, blocked)
+### Garage-purchase contact pilots (MCR-13, 2026-12-07; the mine path was unblocked)
 
 `analysis/qa_harness/fun_purchase_contact_run.py` is a batch driver for the
 purchased-item case. It runs the original menu route with a garage purchase
@@ -979,6 +989,12 @@ Pilots on the mine and EMP-Missile paths (3-pilot limit reached on the mine path
 
 Pilot 3 hit the three-pilot limit on the EMP-Missile path, so no further game
 pilot was run. Parts (C) for Swarmer, Disruptor and Homing were not started.
+
+Mine path, corrected (later the same day): the `mcr13-mine-buy-*` and `mcr13-mine-lane-a`
+runs also used the Micro P0, which cannot mount the standard mine, and a press span of
+500-502 that never reached a poll tick. The `mcr13-mine-m4-rear-b` and `mcr13-oil-m4-rear-a`
+runs use model 4 and a 500:506 press; they observe the non-owner contacts. See the
+"Non-owner rear-item contacts" section below.
 
 Diagnosis (observed from the `-c` captures, `analysis/raw/qa-harness/mcr13-emp-buy-c/captures/`
 and the static table in `include/mcr/app/frontend_vehicle_tables.hpp`):
@@ -1080,3 +1096,52 @@ Tools added in round 2: `fun_pair_replay.cpp` (native two-car replay, probe-only
 variables documented in its header), `fun_pair_compare.py` (runs the replay and compares the
 original `fun_duel_emp.bin`, `fun_duel_pose.bin`, `fun_proj_state.bin` and `fun_refill.bin`),
 and the `--d27-probe` option of `fun_purchase_contact_run.py`.
+
+
+## Non-owner rear-item contacts (MCR-13, 2026-12-07)
+
+`fun_purchase_contact_run.py --buy defense:N --model M --rear-trace` buys a
+defense item (N = 1 standard mine, 2 Oil, 3 Glue, 4 EMP-mine) in the original
+garage for P0. `--rear-trace` sets `FUN_TRACE=1` and the new shim key
+`FUN_REAR_TRACE=1`. That key records `fun_rear_objects.bin` (the 600-slot pool
+and the rear charge at ticks 498-640) and `fun_rear_contact.bin` without
+preparing anything. It is trace only; the pre-existing `FUN_PREPARE_REAR` both
+prepares the item and enables the trace. The run also writes
+`fun_duel_recovery.bin` (oil recovery `+0x878` and the previous glue byte for
+each participant, four u32 per tick), and its manifest carries `summary_rear`.
+
+Rules learned from these runs (apply to every key span in the duel driver):
+
+- **Input-poll alignment:** a press first acts at the next multiple of 6. A
+  span such as `500:502:0x80` never reaches a poll tick and spends no charge.
+  Use a span that contains a multiple of 6 (`500:506` covers tick 504).
+- **Defense availability:** the garage mounts a defense item only if the car model
+  allows it (`frontend_vehicle_tables.hpp`). The Micro car (model 0) can take only
+  Oil; the standard mine needs model 2-7, and model 4 takes mine, oil, glue and
+  EMP-mine.
+- **Prepared pose:** `--pose-um 4852646,-1200000,0,1570796,0,1000000 --pose-tick 499`
+  puts P0 on P1's parked lane at (4.852646, -1.2), facing +Y. This is prepared, and
+  P0 is then driven away with `0x05`. P1 is parked (model 0 at (4.852646, -2.439214))
+  and scripted with `--p1-key 500:600:0x01`.
+
+Runs (all model-4 P0, prepared pose, scripted P1, end tick 640):
+
+| Run | Item | Result |
+| --- | --- | --- |
+| `mcr13-mine-m4-rear-a` | mine, span 500:502 | no charge spent (poll tick missed); not contact evidence |
+| `mcr13-mine-m4-rear-b` | mine, span 500:506 | mine at tick 504, P1 hit at tick 600 (60 to 30, source P0), freed on hit |
+| `mcr13-oil-m4-rear-a` | oil, span 500:506 | oil at tick 504, P1 recovery 180 from tick 601, no damage, persists |
+
+Native replay of the mine run (not in ctest; `analysis/qa_harness/fun_pair_replay.cpp`,
+compile with `c++ -std=c++20 -O1 -Iinclude ...` against `build/dev`): the environment
+variables `FUN_PAIR_P0_KEYS` and `FUN_PAIR_P1_KEYS` take the shim's `START:END:MASK`
+spans for either car (0x40 front 1, 0x80 rear), `FUN_PAIR_REAR_ID` equips the rear item,
+and the output adds `r,` rows for the live rear pool. P1 agrees with the original exactly
+when its span ends at 599; a span that ends at 600 keeps one extra throttle tick. P0's
+lateral response under steering is about 2x the original's (open). The probe
+`FUN_PAIR_STEER_SCALE` (default 1) is only a diagnostic.
+
+Evidence: [MCR-13 rear contact](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md),
+section "Observed non-owner contacts". The earlier `mcr13-mine-buy-*` and
+`mcr13-mine-lane-a` runs used the model 0 P0 and are not contact evidence. Glue,
+EMP-mine and cluster were not run (pilot budget for this path).

@@ -27,7 +27,12 @@ are native-only fixtures and add no Original evidence. The drive-loop wiring
 is build-checked and code-reviewed only, because the loop needs an SDL window.
 The garage Ram-Booster is carried into vehicle state as
 `fun_ram_booster_source`; only the car-to-car routine reads it, and solo play
-never calls that routine. Garage-to-gameplay transfer for all eight models is
+never calls that routine. A purchased Ram-Booster sets the original `+0xb08` flag
+in a Fun race, and a purchased Active armor sets `+0xb09` and `+0xb8c`
+(observed 2026-12-07, `analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md`).
+A prepared-pose standard mine and oil contact on a scripted second driver were
+observed on the same date, and the native replay matches P1 exactly with the
+mine impulse (`analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`). Garage-to-gameplay transfer for all eight models is
 covered by `fun-garage-transfer`; isolation, exhaustion, refill and protection
 by `fun-session-lifecycle`.
 The per-item status for every GOAL section 18 row is in the

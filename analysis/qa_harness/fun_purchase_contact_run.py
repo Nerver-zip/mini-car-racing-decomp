@@ -62,6 +62,10 @@ EMP_ROW = struct.Struct("<14I4d")  # fun_duel_emp.bin: 14 u32 then 4 doubles per
 EMP_FIELDS = ("tick", "who", "health", "source", "a0c", "emp_mask", "emp_0", "emp_1",
               "emp_2", "emp_3", "emp_4", "emp_5", "glue", "alive")
 QA_KEY_BITS = {"up": 0x01, "front1": 0x40, "rear": 0x80}
+REAR_ROW_HEAD = struct.Struct("<4I")  # tick, rear ID (car+0x958), ammo (+0x964), latch (+0xa38)
+REAR_POOL_BYTES = 600 * 32
+REAR_CONTACT_ROW = struct.Struct("<4I")  # tick, glue current, glue previous, recovery (P0 only)
+RECOVERY_ROW = struct.Struct("<4I")  # tick, who, recovery (+0x878), glue previous (+0x7a7)
 
 
 def parse_key_span(spec: str) -> tuple[int, int, int]:
@@ -89,6 +93,66 @@ def read_emp(path: Path) -> list[dict]:
         rec.update({"vx": vals[14], "vy": vals[15], "x": vals[16], "y": vals[17]})
         rows.append(rec)
     return rows
+
+
+def summarise_rear(qa_io: Path) -> dict:
+    """Rear objects (fun_rear_objects.bin, shim FUN_REAR_TRACE), contact and recovery rows.
+
+    Lists every live object by pool slot with its kind, deployer and first/last live tick
+    and records the tick each slot is freed. Recovery rows give oil timers per participant.
+    """
+    out: dict = {}
+    objects = qa_io / "fun_rear_objects.bin"
+    row_size = REAR_ROW_HEAD.size + REAR_POOL_BYTES
+    if objects.is_file():
+        data = objects.read_bytes()
+        seen: dict[int, dict] = {}
+        ammo_rows = []
+        for off in range(0, len(data) - row_size + 1, row_size):
+            tick, rear_id, ammo, latch = REAR_ROW_HEAD.unpack_from(data, off)
+            ammo_rows.append({"tick": tick, "rear_id": rear_id, "ammo": ammo, "latch": latch})
+            pool = data[off + REAR_ROW_HEAD.size: off + row_size]
+            for slot in range(600):
+                rec = pool[slot * 32:(slot + 1) * 32]
+                lifetime = struct.unpack_from("<i", rec, 0x10)[0]
+                if lifetime < 0:
+                    if slot in seen and "freed_tick" not in seen[slot]:
+                        seen[slot]["freed_tick"] = tick
+                    continue
+                kind = struct.unpack_from("<h", rec, 0x0C)[0]
+                info = seen.setdefault(slot, {
+                    "slot": slot, "first_tick": tick, "kind": kind,
+                    "deployer": rec[0x14],
+                    "x": round(struct.unpack_from("<f", rec, 0)[0], 6),
+                    "y": round(struct.unpack_from("<f", rec, 4)[0], 6),
+                    "z": round(struct.unpack_from("<f", rec, 8)[0], 6),
+                    "lifetime_first": lifetime})
+                info["last_live_tick"] = tick
+        out["rear_objects_rows"] = len(ammo_rows)
+        out["rear_objects_first_row"] = ammo_rows[0] if ammo_rows else None
+        out["rear_objects_last_row"] = ammo_rows[-1] if ammo_rows else None
+        out["rear_objects"] = list(seen.values())[:12]
+    contact = qa_io / "fun_rear_contact.bin"
+    if contact.is_file():
+        rows = [REAR_CONTACT_ROW.unpack_from(contact.read_bytes(), i)
+                for i in range(0, contact.stat().st_size, REAR_CONTACT_ROW.size)]
+        out["p0_glue_rows"] = {"rows": len(rows),
+                               "first_glue_tick": next((r[0] for r in rows if r[1]), None),
+                               "max_recovery": max((r[3] for r in rows), default=0)}
+    recovery = qa_io / "fun_duel_recovery.bin"
+    if recovery.is_file():
+        rows = [RECOVERY_ROW.unpack_from(recovery.read_bytes(), i)
+                for i in range(0, recovery.stat().st_size, RECOVERY_ROW.size)]
+        for who in (0, 1):
+            mine = [r for r in rows if r[1] == who]
+            armed = [r for r in mine if r[2] > 0]
+            out[f"recovery_p{who}"] = {
+                "rows": len(mine),
+                "first_recovery_tick": armed[0][0] if armed else None,
+                "max_recovery": max((r[2] for r in mine), default=0),
+                "first_glue_tick": next((r[0] for r in mine if r[3]), None),
+            }
+    return out
 
 
 def summarise(qa_io: Path) -> dict:
@@ -149,6 +213,9 @@ def main() -> int:
                     help="shim FUN_CONTACT_PROBE=1: log every owner-contact predicate call "
                          "FUN_0040a680 (vehicle, result, shot prev/cur, car ellipse fields) to "
                          "fun_contact_pred.bin; read-only")
+    ap.add_argument("--rear-trace", action="store_true",
+                    help="shim FUN_TRACE=1 and FUN_REAR_TRACE=1: record the rear object pool "
+                         "(fun_rear_objects.bin) and P0 glue rows; trace only, nothing prepared")
     ap.add_argument("--iso", default="/mnt/asphalt")
     args = ap.parse_args()
 
@@ -188,6 +255,8 @@ def main() -> int:
         lines += ["FUN_D27_PROBE=1"]
     if args.contact_probe:
         lines += ["FUN_CONTACT_PROBE=1"]
+    if args.rear_trace:
+        lines += ["FUN_TRACE=1", "FUN_REAR_TRACE=1"]
     lines += [f"KEY={s}:{e}:{m:#04x}" for s, e, m in p0_spans]
     pose_values: list[int] | None = None
     if args.pose_um:
@@ -240,6 +309,7 @@ def main() -> int:
             "tick": args.pose_tick, "p0_pose_um_x_y_z_yaw_fx_fy": pose_values,
             "weapon_round": "none (the garage purchase is the only weapon source)"},
         "capture_at_seconds": args.capture_at,
+        "rear_trace": args.rear_trace,
         "d27_probe": args.d27_probe,
         "contact_probe": args.contact_probe,
         "route": [list(step) for step in route],
@@ -276,8 +346,9 @@ def main() -> int:
         manifest["hooks_verified"] = "verified QA hooks on canonical AsphaltDuell.exe" in text
         manifest["race_entered"] = "hook_init_step race entered" in text
         manifest["outputs"] = {}
-        for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_collision_calls.bin",
-                     "fun_proj_state.bin", "fun_d27_edge.bin", "fun_contact_pred.bin",
+        for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_duel_recovery.bin",
+                     "fun_collision_calls.bin", "fun_proj_state.bin", "fun_d27_edge.bin",
+                     "fun_contact_pred.bin", "fun_rear_objects.bin", "fun_rear_contact.bin",
                      "telemetry.bin"):
             path = qa_io / name
             if path.is_file():
@@ -292,6 +363,8 @@ def main() -> int:
             else:
                 manifest["status"] = "captured"
         manifest["summary"] = summarise(qa_io)
+        if args.rear_trace:
+            manifest["summary_rear"] = summarise_rear(qa_io)
         (session / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({k: manifest.get(k) for k in
                           ("run", "status", "runner_exit", "hooks_verified", "race_entered",

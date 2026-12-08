@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 car-to-car collision and Ram-Booster evidence"
-summary: "Static x86 reconstruction of the pairwise car collision FUN_0040d9b0 and its geometry helper FUN_0040d850, the damage and impulse formulas, the Ram-Booster source flag and the observed writers of its special fields. The Fun setup writer is found but its input is never observed as cell 0 or 1. Native port with deterministic tests; runtime parity for one natural two-car contact pair (two contacts, both matched; restitution corrected to 0.95 + 0.5c), Ram-Booster branch checked with a prepared flag only."
+summary: "Static x86 reconstruction of the pairwise car collision FUN_0040d9b0 and its geometry helper FUN_0040d850, the damage and impulse formulas, the Ram-Booster source flag and the observed writers of its special fields. The Fun garage writer was observed with purchased cells: Ram-Booster (cell 0) sets `+0xb08` and Active armor (cell 1) sets `+0xb09` and the protection byte `+0xb8c` (2026-12-07 purchased runs). Native port with deterministic tests; runtime parity for one natural two-car contact pair (two contacts, both matched; restitution corrected to 0.95 + 0.5c), Ram-Booster branch checked with a prepared flag only."
 category: evidence
 status: current
 tags:
@@ -355,19 +355,35 @@ The shim gives every local driver the same keyboard state. In `fun-duel-contact-
 ## Observed: Ram-Booster and Active-armor flags in original runs (tick 504)
 
 Source: the `fun_upgrade_car.bin` snapshots (`FUN_UPGRADE_TRACE`, car bytes
-`0x700..0xb0f`) of the ten original Fun runs in `analysis/raw/qa-harness/mcr13-upgrade-*`
-(models 0, 1, 2, 3, 5, 7, several motor/tire/armor levels, no special purchased)
-and the two Time Trial runs (`mcr13-upgrade-tt-m3`, `-tt-m5`).
+`0x700..0xb0f`) and, for `+0xb8c`, the `fun_upgrade_special.bin` snapshot (bytes
+`0xb00..0xb8f`, same tick, added to the shim on 2026-12-07). The runs are in
+`analysis/raw/qa-harness/`:
 
-| Setup | `+0xb08` (Ram-Booster) | `+0xb09` (Active armor) |
-| --- | --- | --- |
-| Fun, no special purchased (10 runs) | 0 | 0 |
-| Time Trial (2 runs) | 1 | 0 |
+| Run | Setup | `+0xb08` (Ram-Booster) | `+0xb09` (Active armor) | `+0xb8c` (protection byte) |
+| --- | --- | --- | --- | --- |
+| `mcr13-upgrade-*` (Fun purchased-upgrade runs) | Fun, no special purchased, models 0-7 | 0 | 0 | not captured |
+| `mcr13-upgrade-tt-m3`, `-tt-m5` | Time Trial (no garage) | 1 | 0 | not captured |
+| `mcr13-special-ram-m2-a` | Fun, model 2, garage special cell 1 (Ram-Booster, 3300), levels 0/0/0 | **1** | 0 | 0 |
+| `mcr13-special-armor-m2-a` | Fun, model 2, garage special cell 2 (Active armor, 4000), levels 0/0/0 | 0 | **1** | **1** |
 
-- **Observed:** an unpurchased Fun car does not have Ram-Booster set, so the
-  worry that a default `+0x1c = 0` row enables it on every Fun car did not occur
-  in these runs. The Time Trial value 1 matches the static unconditional store in
-  `FUN_00422290`.
-- **Still unverified:** the effect of an actually purchased Ram-Booster or
-  Active-armor special in a Fun race (no capture buys a special), so the garage
-  install writer and `fun_ram_booster_equipped`'s `level > 0` check remain open.
+- **Observed (answer to the purchased-Ram-Booster question):** a Ram-Booster bought
+  through the original garage sets `+0xb08 = 1` in a Fun race at tick 504. The
+  purchase used the Special tab (572,357) and cell (54,402), with the Fun
+  options money set to high (`fun_upgrade_runtime.py --special 1`).
+- **Observed:** Active armor sets `+0xb09 = 1` and the protection byte `+0xb8c = 1`
+  (one charge), with `+0xb08 = 0`. Cell 2 in the garage is cell index 1 in the
+  native loadout (`special.cell == 1`).
+- **Observed:** the unpurchased Fun car has both bytes 0. The worry that a default
+  row enables Ram-Booster on every Fun car did not occur.
+- **Native agreement (no code change):** `fun_ram_booster_equipped` is
+  `special.cell == 0 && level > 0`. The garage installs a special at level 1
+  (`garage_buy_item`, no level bar) and never raises it, so the `level > 0` term
+  is equivalent to "installed". `fun_front_refill_state` gives one protection
+  charge for cell 1, which matches `+0xb8c = 1`. Both are covered by
+  `fun-garage-transfer` (`tests/fun_garage_transfer_test.cpp`) and
+  `vehicle-collision` (`tests/vehicle_collision_test.cpp`).
+- **Limits:** the byte writes were observed only at tick 504 of a solo Fun race.
+  The collision effect of `+0xb08` is still unobserved: the native race loop does
+  not step car-to-car collision in solo play, and the two-driver runs use the P0
+  Ram-Booster only as a prepared flag. Jumpjets and Nitro (extra slot) were not
+  run on this path (budget); `fun_extra.bin` would show their state.
