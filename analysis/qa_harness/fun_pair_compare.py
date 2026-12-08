@@ -20,6 +20,12 @@ Usage:
   python3 -I analysis/qa_harness/fun_pair_compare.py RUN_DIR --native-bin /tmp/mcr13/fun_pair_replay \
       --model0 4 --weapon 6 --rounds 1 --model1 0 --fire-tick 504 --hold-until 506 \
       [--end-tick 900] [--dat extracted/asphalt-duell/datfile.dat] [--world 41]
+      [--p1-weapon ID:ROUNDS] [--extra ID:LEVEL]
+
+--p1-weapon makes participant 1 the shooter (FUN_PAIR_P1_WEAPON; its fire key is the 0x40 bit of
+the manifest p1_keys). The projectile trace then follows P1's front pool and is compared with the
+native P1 shots. --extra equips P0 with the garage extra (0 Jumpjets, 1 Nitro, charge = LEVEL) and
+adds the charge and boost-timer comparison from fun_extra.bin (round 16).
 """
 
 from __future__ import annotations
@@ -48,7 +54,7 @@ DBL_FIELDS = ("vx", "vy", "x", "y")
 # dz, speed, ground, weapon, layer, lifetime, hit_mask).
 P_COLS = {"health": 4, "protection": 5, "emp_mask": 6, "emp0": 7, "emp1": 8, "emp2": 9,
           "emp3": 10, "emp4": 11, "emp5": 12, "x": 13, "y": 14, "vx": 15, "vy": 16, "ammo": 17,
-          "glue": 18}
+          "glue": 18, "extra_remaining": 23, "booster_timer": 24}
 # fun_duel_special.bin (shim FUN_DUEL_SPECIAL_TRACE): 9 u32 per row and participant.
 SPECIAL_ROW = struct.Struct("<9I")
 REAR_HEAD = struct.Struct("<4I")  # fun_rear_objects.bin row head (tick, rear ID, ammo, latch)
@@ -158,13 +164,13 @@ def compare_special(path: Path, native: dict, ticks: range, who_list=(0, 1)) -> 
     return report
 
 
-def compare_shots(orig: dict, native: dict, ticks: range, tol: float) -> dict:
+def compare_shots(orig: dict, native: dict, ticks: range, tol: float, shooter: int = 0) -> dict:
     worst = 0.0
     first = None
     count_mismatch = None
     for t in ticks:
         slots = orig.get(t, {}).get("slots", [])
-        mine = sorted((k[2], v) for k, v in native.items() if k[0] == t and k[1] == 0)
+        mine = sorted((k[2], v) for k, v in native.items() if k[0] == t and k[1] == shooter)
         if len(slots) != len(mine):
             if count_mismatch is None:
                 count_mismatch = (t, len(slots), len(mine))
@@ -285,6 +291,65 @@ def precall_start(qa: Path, tick: int, who: int) -> tuple[float, float, float, f
     raise SystemExit(f"fun_collision_calls.bin has no pre-call row of P{who} at tick {tick}")
 
 
+# fun_extra.bin (shim FUN_EXTRA_TRACE): 29 u32 per tick, layout as in fun_drive_compare.py:
+# tick, +0x970 id, +0x974 raw level, +0x978 live charge, +0x874 boost timer, ...
+EXTRA_ROW = struct.Struct("<29I")
+
+
+def read_extra_charge(path: Path) -> dict[int, int]:
+    """fun_extra.bin: tick -> live charge +0x978. The shim stops this trace at tick 850 (353 rows)."""
+    data = path.read_bytes()
+    return {EXTRA_ROW.unpack_from(data, off)[0]: EXTRA_ROW.unpack_from(data, off)[3]
+            for off in range(0, len(data) - EXTRA_ROW.size + 1, EXTRA_ROW.size)}
+
+
+def read_boost_timer(path: Path) -> dict[int, int]:
+    """telemetry.bin (P0 car record, +0x874 booster_timer): tick -> timer, every simulated tick."""
+    from telemetry import filter_sim_records, load_telemetry_bin  # noqa: PLC0415
+    return {r.game_tick: r.booster_timer for r in filter_sim_records(load_telemetry_bin(path))}
+
+
+def compare_extra(charge: dict[int, int], boost: dict[int, int], native: dict, ticks: range,
+                  emp: dict) -> dict:
+    """Charge and boost timer per tick, plus the EMP-window and boost-start ticks of both sides.
+
+    The timing block is the EMP deferral check: a press latched during EMP starts the boost on the
+    first tick after the clear, so `boost_start` should follow `emp_clear` by one tick.
+    """
+    rows = {"charge": [], "booster_timer": []}
+    for t in ticks:
+        n = native.get((t, 0))
+        if n is None:
+            continue
+        if t in charge:
+            rows["charge"].append((t, float(charge[t]), n["extra_remaining"]))
+        if t in boost:
+            rows["booster_timer"].append((t, float(boost[t]), n["booster_timer"]))
+    per = {}
+    for field, vals in rows.items():
+        if not vals:
+            continue
+        worst = max(vals, key=lambda r: abs(r[1] - r[2]))
+        per[field] = {"rows": len(vals), "first_diff_tick": first_diff(vals, 0.0),
+                      "max_abs_diff": abs(worst[1] - worst[2])}
+    emp_ticks = sorted(t for (t, who), r in emp.items() if who == 0 and r["emp_mask"] != 0)
+    native_emp = sorted(t for t, n in ((t, native.get((t, 0))) for t in ticks)
+                        if n is not None and n["emp_mask"] != 0)
+    native_boost = [t for t in ticks if native.get((t, 0), {}).get("booster_timer", 0) > 0]
+    orig_boost = [t for t in ticks if boost.get(t, 0) > 0]
+
+    def window(ts: list[int]) -> dict:
+        if not ts:
+            return {"first": None, "last": None}
+        return {"first": ts[0], "last": ts[-1]}
+
+    per["timing"] = {
+        "emp_p0_original": window(emp_ticks), "emp_p0_native": window(native_emp),
+        "boost_original": window(orig_boost), "boost_native": window(native_boost),
+    }
+    return per
+
+
 def compare_ammo(refill_path: Path, native: dict, ticks: range) -> dict:
     data = refill_path.read_bytes()
     orig = {}
@@ -324,6 +389,12 @@ def main() -> int:
     ap.add_argument("--levels", default="0,0,0",
                     help="engine,tire,armor upgrade levels of both cars (default 0,0,0: the "
                          "purchase profiles have no upgrades bought)")
+    ap.add_argument("--p1-weapon", default=None,
+                    help="ID:ROUNDS front weapon of participant 1, which then shoots with its manifest "
+                         "p1_keys 0x40 span (FUN_PAIR_P1_WEAPON, MCR-13 round 16)")
+    ap.add_argument("--extra", default=None,
+                    help="ID:LEVEL garage extra of participant 0 (0 Jumpjets, 1 Nitro; FUN_PAIR_EXTRA); "
+                         "the manifest p0_keys 0x100 span presses it")
     args = ap.parse_args()
 
     qa = args.run_dir / "qa-io"
@@ -361,12 +432,16 @@ def main() -> int:
                 dbl_hex(row[5]), dbl_hex(row[6])]
 
     p1_words = start_words(1)
+    # A P1 that is scripted before the pose tick (manifest p1_leads_pose) has already moved at
+    # the overlap, so the native P1 starts at its tick-0 pose and is driven from its own spans.
+    p1_leads = any(s < pose_tick for s, _, _ in (manifest.get("p1_keys") or []))
     if args.collision:
         # The native run starts at tick 0 and enables the car-to-car step only from pose_tick,
         # so both cars must start at their pre-call poses (the pose file is post-contact at
         # pose_tick). The pre-call yaw is the exact double the car held.
         p0_start = [dbl_hex(v) for v in precall_start(qa, pose_tick, 0)]
-        p1_words = [dbl_hex(v) for v in precall_start(qa, pose_tick, 1)] + p1_words[4:]
+        if not p1_leads:
+            p1_words = [dbl_hex(v) for v in precall_start(qa, pose_tick, 1)] + p1_words[4:]
     else:
         yaw0 = str(yaw0_um) if prepared else dbl_hex(math.atan2(p0_row[6], p0_row[5]))
         p0_start = [dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), yaw0]
@@ -378,6 +453,10 @@ def main() -> int:
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     env["FUN_PAIR_LEVELS"] = args.levels
+    if args.p1_weapon is not None:
+        env["FUN_PAIR_P1_WEAPON"] = args.p1_weapon
+    if args.extra is not None:
+        env["FUN_PAIR_EXTRA"] = args.extra
     # Participants 2 and up (parked): FUN_PAIR_EXTRA_CARS entries "model,x,y,z,yaw,fx,fy".
     if args.extra_models:
         env["FUN_PAIR_EXTRA_CARS"] = ";".join(
@@ -463,10 +542,17 @@ def main() -> int:
     if special_path.is_file():
         summary["special"] = compare_special(special_path, nat_players, ticks,
                                              who_list=range(participants))
+    if args.extra is not None:
+        summary["extra"] = compare_extra(read_extra_charge(qa / "fun_extra.bin"),
+                                         read_boost_timer(qa / "telemetry.bin"), nat_players,
+                                         ticks, emp)
     proj_path = qa / "fun_proj_state.bin"
     if proj_path.is_file():
         orig_proj = parse_proj_state(proj_path.read_bytes())
-        summary["projectiles"] = compare_shots(orig_proj, nat_shots, ticks, args.tolerance)
+        # fun_proj_state follows the front pool of the shooter (P0 in the two-car runs, P1 when
+        # --p1-weapon is set; the round-15 EMP trace starts at P1's muzzle).
+        shooter = 1 if args.p1_weapon is not None else 0
+        summary["projectiles"] = compare_shots(orig_proj, nat_shots, ticks, args.tolerance, shooter)
     (args.run_dir / "pair_compare.json").write_text(json.dumps(summary, indent=2) + "\n",
                                                     encoding="utf-8")
     print(json.dumps(summary, indent=1))

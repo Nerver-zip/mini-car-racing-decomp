@@ -42,6 +42,27 @@ void test_table_covers_every_identity() {
     }
 }
 
+void test_flag_pickup_cue() {
+    // Key 421 (kind 23, FUN_0040fcd0 at 0x410083..0x4100f5): the flag collection plays the key with
+    // no position, so the record is unpositioned and the routed sound is the flag key.
+    sim::CombatCueLog log;
+    sim::emit_single_cue(&log, audio::CombatCue::flag_pickup, 500U, std::nullopt);
+    check(log.events().size() == 1U, "flag pickup emits one cue");
+    if (log.events().size() == 1U) {
+        const auto& event = log.events()[0];
+        check(event.cue == audio::CombatCue::flag_pickup && !event.has_position && event.tick == 500U,
+              "flag pickup cue is unpositioned at its tick");
+        const auto sound = sim::sound_for_cue_event(event);
+        check(sound && static_cast<std::uint16_t>(*sound) == 421U, "flag pickup routes to key 421");
+    }
+    const auto* row = audio::find_combat_cue(audio::CombatCue::flag_pickup);
+    check(row && row->sound_id == 421U && row->status == audio::CombatCueStatus::static_definition,
+          "flag pickup row is the static definition key 421");
+    const auto keys = audio::combat_playable_keys();
+    check(std::find(keys.begin(), keys.end(), std::uint16_t{421}) != keys.end(),
+          "key 421 is preloaded with the other playable combat keys");
+}
+
 void test_fixed_wiring_matches_static_evidence() {
     // Statically resolved literal keys whose call sites or initializers are in the table.
     check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_drop_mine), 408), "mine drop 408");
@@ -62,6 +83,7 @@ void test_fixed_wiring_matches_static_evidence() {
     check(same_sound(audio::wired_sound_for(audio::CombatCue::pickup_spawn), 423), "pickup spawn 423");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::ammo_pickup), 419), "ammo pickup 419");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::armor_pickup), 420), "armor pickup 420");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::flag_pickup), 421), "flag pickup 421");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::finish), 363), "finish 363");
 
     // Unresolved or runtime-only identities stay silent.
@@ -571,6 +593,7 @@ void test_sound_record_queue_semantics() {
 int main() {
     test_table_covers_every_identity();
     test_fixed_wiring_matches_static_evidence();
+    test_flag_pickup_cue();
     test_front_fire_table_policy();
     test_impact_tables_match_static_evidence();
     test_variant_index_emulation();

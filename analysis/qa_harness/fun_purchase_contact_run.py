@@ -326,8 +326,10 @@ def main() -> int:
         raise SystemExit("--p2-key needs --drivers 3")
     p0_spans = [parse_key_span(s) for s in args.p0_key]
     p1_spans = [parse_key_span(s) for s in args.p1_key]
-    if any(s[0] < 500 for s in p0_spans + p1_spans):
-        raise SystemExit("key spans start at race tick 500 or later (EMP trace starts at 480)")
+    if any(s[0] < 500 for s in p0_spans):
+        raise SystemExit("P0 key spans start at race tick 500 or later (EMP trace starts at 480)")
+    if any(s[0] < 480 for s in p1_spans):
+        raise SystemExit("P1 key spans start at race tick 480 or later (EMP trace starts at 480)")
     if max((s[1] for s in p0_spans + p1_spans), default=0) > args.end_tick:
         raise SystemExit("key spans must end at or before --end-tick")
 
@@ -376,9 +378,11 @@ def main() -> int:
         if abs(math.hypot(fx, fy) - 1.0) > 2e-6 or abs(fx - math.cos(yaw)) > 2e-6 \
                 or abs(fy - math.sin(yaw)) > 2e-6:
             raise SystemExit("pose forward vector must equal (cos yaw, sin yaw) within 2e-6")
-        starts = [s for s, _, _ in p0_spans + p1_spans]
+        # P1 may lead: its spans can start before the pose tick (a leader already moving at the
+        # overlap, MCR-13 round 16). P0 is posed at the pose tick, so its spans must follow it.
+        starts = [s for s, _, _ in p0_spans]
         if starts and args.pose_tick >= min(starts):
-            raise SystemExit("--pose-tick must precede every key span")
+            raise SystemExit("--pose-tick must precede every P0 key span")
         lines += [f"FUN_PREPARE_POSE_TICK={args.pose_tick}",
                   "FUN_PREPARE_POSE=" + ",".join(str(v) for v in pose_values)]
     if p1_spans:
@@ -465,6 +469,7 @@ def main() -> int:
         "p0_keys": [list(s) for s in p0_spans],
         "p1_mode": "scripted" if p1_spans else "parked",
         "p1_keys": [list(s) for s in p1_spans],
+        "p1_leads_pose": bool(p1_spans) and min(s for s, _, _ in p1_spans) < args.pose_tick,
         "end_tick": args.end_tick,
         "seed_profile": seed,
         "drivers": args.drivers,

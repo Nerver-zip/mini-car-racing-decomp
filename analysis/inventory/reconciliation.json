@@ -1537,7 +1537,8 @@
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
-     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+     "analysis/evidence/MCR-13-ROUND16-NATIVE.md"
     ]
    },
    {
@@ -1556,7 +1557,8 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
-     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+     "analysis/evidence/MCR-13-ROUND16-NATIVE.md"
     ]
    },
    {
@@ -1574,7 +1576,8 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
-     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+     "analysis/evidence/MCR-13-ROUND16-NATIVE.md"
     ]
    },
    {
@@ -1607,7 +1610,8 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
-     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+     "analysis/evidence/MCR-13-ROUND16-NATIVE.md"
     ]
    },
    {
@@ -3076,7 +3080,8 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
+     "analysis/evidence/MCR-13-ROUND16-NATIVE.md"
     ]
    },
    {
@@ -7940,7 +7945,7 @@
       "src/simulation/fun_flag_world.cpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`; kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`; with the latch passed to `FunRefillWorld::collect`, tested in `fun-low-health-latch`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3.",
+     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`, then enqueues key 421 unpositioned at `0x4100f5` (round 16: the native `FunFlagWorld::flag_collected_by` drives the cue, static only; `analysis/evidence/MCR-13-ROUND16-NATIVE.md` section 2); kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`; with the latch passed to `FunRefillWorld::collect`, tested in `fun-low-health-latch`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3.",
      "row_index": 224,
      "section": "Vehicle input and update (MCR-09)"
     }

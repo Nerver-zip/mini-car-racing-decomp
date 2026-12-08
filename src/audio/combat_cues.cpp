@@ -11,7 +11,7 @@ namespace {
 
 // Addresses are RVAs in the pinned AsphaltDuell.exe. "push $K" means the key K
 // is the first (last-pushed) argument of the enqueue call `0x443e10`.
-constexpr std::array<CombatCueRow, 24> kCueRows{{
+constexpr std::array<CombatCueRow, 25> kCueRows{{
     {CombatCue::front_fire, 0, CombatCueStatus::static_table_proven,
      "FUN_00411390 stack table (entry k at esp+0x34+4k), read at 0x4117a3 with index = arg5 = slot word; per-row status below."},
     {CombatCue::front_impact, 0, CombatCueStatus::static_table_proven,
@@ -58,6 +58,10 @@ constexpr std::array<CombatCueRow, 24> kCueRows{{
      "FUN_0040f060 `movl $0x1a3` (0x40f3c7); also FUN_0040c9f0 pickup branch (0x40cd4d). Logged 419 at the Ammo Up contact."},
     {CombatCue::armor_pickup, 420, CombatCueStatus::static_definition,
      "FUN_0040f060 `movl $0x1a4` (0x40f383); armor repair pickup."},
+    {CombatCue::flag_pickup, 421, CombatCueStatus::static_definition,
+     "FUN_0040f060 definition 11 (kind 23, row base 0x1e4, key at +0x18: `movl $0x1a5`, 0x40f404). The kind-23 contact "
+     "branch (0x410083..0x4100a2) consumes the flag object and stores the car index as carrier; the shared enqueue at "
+     "0x4100f5 plays the key with the sentinel coordinates 0x501502f9 (unpositioned). Round 16; no runtime sample of key 421."},
     {CombatCue::terrain_impact, 0, CombatCueStatus::static_table_proven,
      "FUN_004128f0 call 0x412960 reads manager+0x61a8+4*(7*ID+q); table rows from FUN_00410860 (0x410f1d..0x411092). Callers: ground 0x412410 (FUN_00412190), edge 0x412e35 (FUN_00412ad0), lifetime 0x4125f1 (FUN_004125c0, ID 6 only). Policy in terrain_impact_sound_for_expiry; no native emitter."},
 }};

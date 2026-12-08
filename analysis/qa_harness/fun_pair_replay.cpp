@@ -6,7 +6,8 @@
 //   participant 0: MODEL0, one front weapon WEAPON in slot 0 with ROUNDS rounds,
 //                  placed at P0_POSE at tick 0 (the original shim places it at POSE_TICK),
 //                  front key held FIRE_TICK..HOLD_UNTIL (script index = tick);
-//   participant 1: MODEL1, parked at P1_POSE with a neutral script and no equipment.
+//   participant 1: MODEL1, parked at P1_POSE with a neutral script and no equipment, unless
+//                  FUN_PAIR_P1_WEAPON (below) gives it one front weapon (MCR-13 round 16).
 // Pose values are signed micro-units or exact double bit patterns (0x...), as in
 // fun_proj_native_replay.cpp. Vehicle upgrade levels are the production defaults
 // (engine 2, tire 2, armor 0), as in production_participant.
@@ -29,6 +30,10 @@
 //       (used to probe the post-impact decay without a projectile).
 //   FUN_PAIR_PRINT_PARAMS=1   print P1's contact ellipse and start state, then the run.
 //   FUN_PAIR_P1_KEYS=START:END:MASK[,...]   script P1 with shim key masks (see main).
+//   FUN_PAIR_P1_WEAPON=ID:ROUNDS   P1 gets one front weapon in slot 0 with ROUNDS rounds, fired by
+//       the 0x40 bit of FUN_PAIR_P1_KEYS (MCR-13 round 16, the P1-shooter EMP case). The muzzle
+//       half extent is the model's +0x80c (original_model_start_half_extent of P1's model), not the
+//       P0 argument, so P1 fires from its own car extent.
 //   FUN_PAIR_VEHICLE_COLLISIONS=1 with FUN_PAIR_COLLISION_P0/P1="ext0,ext1,ext2,ext3,mass[,ram]"
 //       enables the opt-in car-to-car step; the ram field sets P0's Ram-Booster source flag.
 //   FUN_PAIR_COLLISION_FIRST_TICK=N   the car-to-car step runs for ticks >= N only (default 0).
@@ -47,9 +52,11 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -273,6 +280,19 @@ int main(int argc, char** argv) {
     if (const char* text = std::getenv("FUN_PAIR_P1_KEYS")) {
         if (!apply_key_spans(text, p1.script, end_tick)) return 2;
     }
+    // FUN_PAIR_P1_WEAPON=ID:ROUNDS: P1 front slot 0 (see the header). Rounds are the garage
+    // purchase's single round unless the caller says otherwise; the EMP case fires once.
+    if (const char* text = std::getenv("FUN_PAIR_P1_WEAPON")) {
+        int weapon_id = -1;
+        unsigned long rounds = 0;
+        if (std::sscanf(text, "%d:%lu", &weapon_id, &rounds) != 2 || weapon_id < 0 || rounds == 0) {
+            std::cerr << "FAIL: FUN_PAIR_P1_WEAPON needs ID:ROUNDS (ID >= 0, ROUNDS >= 1)\n";
+            return 1;
+        }
+        p1.front_weapon_ids = {weapon_id, -1, -1};
+        p1.equipment.front[0] = {1U, static_cast<std::uint32_t>(rounds), static_cast<std::uint32_t>(rounds)};
+        p1.muzzle_half_extent = original_model_start_half_extent(*view1);
+    }
     // FUN_PAIR_P0_KEYS: the same grammar for participant 0 (throttle, steering, front 1 and
     // rear). FUN_PAIR_REAR_ID=<id> equips the rear item with FUN_PAIR_REAR_CHARGES (default 1).
     if (const char* text = std::getenv("FUN_PAIR_P0_KEYS")) {
@@ -450,6 +470,7 @@ int main(int argc, char** argv) {
         std::printf("params1 radius=%.17g aspect=%.17g wheel=%.17g roll=%.17g pitch=%.17g yaw=%.17g z=%.17g\n",
                     static_cast<double>(params.bounding_radius), static_cast<double>(params.aspect_scale),
                     static_cast<double>(params.wheel_radius), car.roll, car.pitch, car.yaw, car.pos_z);
+        std::printf("muzzle1 bits=0x%08x\n", std::bit_cast<std::uint32_t>(p1.muzzle_half_extent));
     }
     std::printf("kind,tick,id,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p\n");
     for (std::uint64_t t = 0; t <= end_tick; ++t) {

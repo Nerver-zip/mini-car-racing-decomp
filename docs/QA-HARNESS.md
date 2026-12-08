@@ -2108,3 +2108,105 @@ committed). Post-run loads reached 8.9, so the gate was checked only before laun
   analysis/scripts/mcr-fun-frontend-smoke.py --mode all`): **33 of 33 PASS, 0 FAIL** (11 deathmatch, 11 capture, 11 keep),
   exit 0, on `build/dev/mini-car-racing` (SHA-256 `c4171359d17a9c575669e9ad2cd215a55c68deded90ff68be452bd920868a819`).
   Log: `/tmp/mcr13/r15/smoke.log` (not committed). The smoke is not a parity proof.
+
+## Separating contact, moving Jumpjets and the EMP health drops, round 16 (MCR-13, 2026-12-08)
+
+Labels: **observed** = Original trace or native comparison in a run; **static** = pinned x86 read; **inferred** = reasoned
+from observed rows. Native-only changes made in the same tree by another session are listed in
+[MCR-13-ROUND16-NATIVE.md](../analysis/evidence/MCR-13-ROUND16-NATIVE.md); they are not repeated here.
+
+### Summary
+
+- **Task 1, separating car-to-car contact (`c > 0`): observed and native-compared.** Run `mcr13-r16-sep-a`: P1 drives
+  forward from tick 480 and P0 is posed behind it at tick 499 (the round-15 rear-end geometry). The Original's collision
+  calls give `c = +1` for both victims at tick 499 (zero damage) and `c = -1` at tick 500 (P1 60 to 59). The native
+  `fun_pair_compare --collision` run matches health exactly on all 202 rows and positions and velocities within 1.5e-8.
+- **Task 2, the unexplained EMP health drops: explained, no native bug.** P0 80 to 77 at 755 (run `mcr13-r15-emp-nitro-c`)
+  is a barrier impact (self source). P0 70 to 68 and P1 100 to 97 at 1000 (run `mcr13-r15-emp-nitro-c2`) is one
+  car-to-car contact in which the boosted P0 hits the parked P1. Both are reproduced by the native replay at the same ticks.
+- **Task 3, moving Jumpjets: observed and native-compared, with a limit.** Run `mcr13-r16-jump-move-b`: Jumpjets bought,
+  throttle from 500, SPACE with throttle at 534 at about 1.19 units/s. Native matches positions, velocities, z, vz and the
+  charge over 620 ticks. The vertical term from horizontal motion is zero on this flat grid (see Limits).
+
+### Native and harness changes (round 16)
+
+- `analysis/qa_harness/fun_purchase_contact_run.py`: P1 key spans may start from tick 480 (P0 spans still start at 500 or
+  later). The `--pose-tick` precedence rule now applies to P0 spans only. The manifest records `p1_leads_pose`.
+- `analysis/qa_harness/fun_pair_compare.py` (round-16 part): with `--collision`, a P1 that is scripted before the pose tick
+  starts from its tick-0 pose. Before this change the native P1 started from its pre-call state at the pose tick, which
+  would have dropped its early drive. Runs without early P1 spans take the same path as before.
+- No shim change. The round-16 native `--p1-weapon` and `--extra` options used for the EMP case are the other session's
+  in-tree work (`fun_pair_replay.cpp`); the replay binary was rebuilt from the current source for these compares.
+
+### Pilots (round 16)
+
+Budget per path: 1 (separating contact), 0 (EMP health, no new run needed), 2 (moving Jumpjets). Every launch passed the
+1-minute load gate below 3 and the prefix profile hash `4cf7647c` check before it, and the post-run check logged
+`4cf7647c ok` (`/tmp/mcr13/pilot-gates.log`, not committed). Loads after runs reached 8 to 15 (Wine and Xvfb themselves).
+
+| Run | Route | Key facts | Native comparison |
+| --- | --- | --- | --- |
+| `mcr13-r16-sep-a` | P1 model 0, `--p1-key 480:600:0x01`; P0 model 0 posed at 499 (`-2.49`, facing +y); no garage purchase | `c = +1` both victims at 499, no damage, P0 leaves at 0.776; `c = -1` at 500, P1 60 to 59 | `fun_pair_compare --collision`, 202 rows, health exact |
+| `mcr13-r16-jump-move-a` | Jumpjets route, `KEY 500:530:0x01`, `530:536:0x101`, `536:620:0x01` | launch failed: the garage Jumpjets click (fixed time, tick 91) landed while the menu was behind the gated steps; the extra slot stayed empty | counted as a failed launch; native diverges at 534 (the native launch has no Original counterpart) |
+| `mcr13-r16-jump-move-b` | same route as `-a` | Jumpjets id 0, charge 1 to 0 at 534; speed 1.19 at 534; vz 0.88 at 534 | `fun_drive_compare --extra-id 0`, 620 ticks, charge exact |
+
+No new run for the EMP health drops: both source traces were read from the existing round-15 runs and the native replays
+were run on them.
+
+### Task 1: separating contact (observed, native-compared)
+
+- **Observed (Original, `fun_collision_calls.bin`, `fun_collision_sign.py`).** At tick 499 the pair (P1 leading, P0 stationary
+  behind, overlapping by about 0.05) gives `c = +1` for both victims. Neither car takes damage. The separating branch still
+  reflects the velocity: the stationary P0 leaves at about 0.776 toward P1. At tick 500 the same pair is approaching
+  (`c = -1`, P0 at 0.776, P1 at 0.06), and P1 takes 1 (60 to 59). Positions and the overlap clear by tick 501.
+- **Native.** `fun_pair_compare --collision` over 202 rows (ticks 499 to 700): health exact on both; P0 x exact, velocity
+  within 1e-13 (x) and 3e-18 (y); P1 y within 4.4e-9, velocity within 1.5e-8 in y. The contact at 499 is zero impulse on
+  health but not on velocity, and the replay matches it.
+- **Verdict:** verified (bounded: one separating call with planar speed about 0.8, one approach contact at 500, stationary
+  follower). The round-13 blocker "c > 0 not reached" is closed for this geometry.
+- **Not reached:** a separating contact at higher speed or with unequal masses; a live race with the pass enabled.
+
+### Task 2: the EMP-run health drops (static and observed; no native change)
+
+- **`mcr13-r15-emp-nitro-c`, P0 80 to 77 at 755.** The pose row has damage source `+0xa0c = 0` (self). P0 is alone in its
+  path, and its x changes by about -0.008 per tick from 755, at y 0.38, during the boost (702 to 870). Static reading of
+  `FUN_00409650` (`MCR-13-DAMAGE-HANDLING-EFFECTS.md`): a barrier impact with no open recent-hit window is attributed to
+  the car itself. **Inferred:** barrier. Native (`fun_pair_compare`, `FUN_PAIR_EXTRA=1:1`, no collision step): P0 health
+  identical on all 512 rows, and 77 at 755 on both sides.
+- **`mcr13-r15-emp-nitro-c2`, P0 70 to 68 and P1 100 to 97 at 1000.** There is exactly one car-to-car call in the run, at
+  1000, with `c = -1` for both victims: the boosted P0 pushes the parked P1 (P1 moves from about -2.49 to -2.79 by 1019).
+  The source fields match the collision pass: P0 `+0xa0c = 1` (the other car), P1 `+0xa0c = 0`. The earlier 70 at 527 is
+  the EMP missile from P1 (source 1). Native end to end (`--p1-weapon 6:1 --extra 1:1 --collision`, 512 rows): health exact
+  on both cars at 527 and 1000, EMP mask exact, the charge exact over 352 rows, the boost timer exact over 512 rows
+  (boost 888 to 1010 on both sides), P0 position within 6e-8 and the P1 projectile within 4.7e-9.
+- **Verdict:** both drops are explained and reproduced. No native fix was needed in this round.
+
+### Task 3: moving Jumpjets (observed, native-compared)
+
+- **Observed, `mcr13-r16-jump-move-b`.** P0 accelerates from the grid under throttle from 500. At 534 (poll tick) SPACE
+  is pressed with throttle held. The planar speed is 1.19 at 534 and 1.22 at 535, the charge goes 1 to 0 at 534, and
+  vz is 0.88 at 534, then 0.855, 0.83, 0.73 and 0.23 at 535, 536, 540 and 560. z rises to about 0.12 by 560.
+- **Native (`fun_drive_compare --extra-id 0 --levels 0,0,0`, 620 ticks).** x within 1e-11, y within 6e-12, vx within
+  1e-20, vy within 6e-11, z within 1.3e-9, vz within 1.0e-8, charge exact (1 to 0 at 534, the press tick). Health unchanged.
+- **Verdict:** verified (bounded: model 0, levels 0, flat grid, one press at speed about 1.2 units/s).
+- **Limit.** The static formula is `+0x748 = dot * sin(pitch) + 0.88` with `dot` the forward dot planar velocity. At 534 the
+  observed vz is exactly 0.88, so `dot * sin(pitch)` is zero on this grid (inferred: pitch 0 on flat ground). The moving
+  car is therefore tested for position and velocity but the horizontal contribution to vz is not isolated. A slope or a
+  banked start is needed for that.
+
+### Blockers (round 16, exact)
+
+1. **Horizontal-motion term of Jumpjets (dot * sin(pitch)) not isolated:** needs a slope or a pitched start.
+2. **Garage purchase timing under load:** the Jumpjets route has one fixed-time click (tick 91) after gated steps. A slow
+   gated step (`p0_sel_m0`, 24.6 s at load 15) moved the screen past it and the purchase was lost (`-a`). The fixed click
+   needs a reference image (`--capture-screens` calibration) to be safe.
+3. **Separating contact at higher speed:** not run; the purchase runner's key spans now allow a leader from 480 only.
+
+### Validation (round 16)
+
+- Native replays were rebuilt from the current `analysis/qa_harness/fun_pair_replay.cpp` with the same flags as the library
+  build (`c++ -I include -O2 -std=c++20`, linked against `build/dev/libmcr_vehicle_simulation.a` and `libmcr_core.a`).
+  The rebuilt binary reproduced the round-15 run-c numbers exactly.
+- `cmake --build --preset dev` and `--preset core` pass. `ctest --preset dev -E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local"`: 101 of 101 passed. `ctest --preset core` with the same exclusions: 98 of 98 passed (`msd-local-asset` disabled by design).
+- `check_docs.py` passes. `mcr_preservation_audit.py` regenerated; `--check` passes.
+- The tree also contains the other session's uncommitted source, test and documentation edits; the builds and tests above include them. Nothing is committed.

@@ -48,22 +48,27 @@ The per-row status for every GOAL section 18 row is in the
 verified. Front weapons: five bounded verified (MG, Missile, Laser, EMP-Missile, Disruptor),
 four partial, and Quantumtorpedo divergent (D-32, owner-immunity start and one-tick z on the
 bank run). Rear items are partial with non-owner contacts observed. Nitro and Jumpjets are
-bounded verified; Ram-Booster, Active armor, the upgrades, the steering input and both pickups are
-partial; direct damage is bounded verified. The matrix lists the unmet GOAL section 22 items.
+bounded verified; Ram-Booster, Active armor, the upgrades, the steering input and the three pickups
+(Ammo Up, Armor Up, and the CTF and Keep flag cue, key 421, static only) are partial; direct damage is
+bounded verified. Round 16 (native, no Wine): `fun_pair_replay` drives a P1 shooter, and the EMP-latched Nitro
+press of `mcr13-r15-emp-nitro-c2` matches the Original end to end (`analysis/evidence/MCR-13-ROUND16-NATIVE.md`). The matrix lists the unmet GOAL section 22 items.
 
 Main open items: moving targets (only Homing observed); two or more opponents (native-only);
 D-32; fire cues for Swarmer and EMP-Missile (D-25, static only); terrain impact cues need the front projectile world to report the expiry reason (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
 D1 edge-height operand (static only); a live race with the car-to-car pass; the spark and the `c > 0`
 restitution branch; reverse and brake against the original; the `+0xa14` latch presentation consumer;
 an original full-pool capture for the rear pool; raw output and tolerance comparisons for Ammo Up and
-Armor Up; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24
+Armor Up; a run that logs key 421 at a flag pickup; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24
 reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
 (`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key spans per span, not per
 tick; no current capture is affected.
 
-Verification (2026-12-08, working tree): `dev` ctest excluding the four display tests passes
-(101 tests, one asset-gated skip); `core` passes (98 tests; `msd-local-asset` disabled and
-`native-race-projection-local-capture` skipped). `check_docs.py` passes and the preservation audit
+Verification (2026-12-08, round 16, working tree): `dev` ctest excluding the four Xvfb tests
+(`native-renderer-smoke`, `native-renderer-ghosting`, `native-track-renderer-texture-smoke`,
+`mcr06-canonical-appearance-validation`) passes 105 of 105 with one asset-gated skip
+(`native-race-projection-local-capture`); `core` passes 102 of 102 (`msd-local-asset` disabled and
+`native-race-projection-local-capture` skipped). Round 16 adds `combat-emp-latched-special` and
+extends `combat-cues` and `fun-flag-world`. `check_docs.py` passes and the preservation audit
 `--check` is current. The 33-session frontend smoke matrix and any Wine session were not run. The
 `native-race-projection-local-capture` test is skipped without a local raw capture. Details:
 [MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) (section 11) and

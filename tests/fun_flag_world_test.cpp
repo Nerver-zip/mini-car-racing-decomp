@@ -114,8 +114,11 @@ int main() {
         check(!dying.car_active && keep.carrier() == 0U && keep.score(0) == 1 &&
               keep.keep_counter() == 239,
               "fatal flag contact matches original pickup and point at tick 500");
+        check(fatal_world.flag_collected_by() == std::optional<std::size_t>(0U),
+              "fatal contact still records the pickup of the dying car");
         fatal_world.update(keep, dying_vehicles);
         keep.tick();
+        check(!fatal_world.flag_collected_by(), "no pickup is recorded at the loss update");
         check(!keep.carrier() && keep.score(0) == 1 && keep.keep_counter() == 238 &&
               fatal_world.ground_flag(),
               "fatal flag contact matches original loss and retained point at tick 501");
@@ -141,6 +144,11 @@ int main() {
     world.update(capture, vehicles);
     check(capture.carrier() == 0 && !world.ground_flag() && capture.score(0) == 0,
           "contact picks up without capture score");
+    check(world.flag_collected_by() == std::optional<std::size_t>(0U),
+          "the pickup update records the collecting participant (kind 23 cue source)");
+    world.update(capture, vehicles);
+    check(!world.flag_collected_by() && capture.carrier() == 0U,
+          "a carried flag is not collected again; the record clears each update");
 
     // Replay the contact window from the natural world-41 CTF run documented
     // in MCR-12-FUN-NATURAL-PICKUP.md. These observed x86 vehicle dimensions

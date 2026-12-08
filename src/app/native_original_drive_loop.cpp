@@ -1412,6 +1412,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const auto prior_carrier = fun_session->carrier();
                     const int prior_score = fun_session->score(0);
                     options.fun_world->update(*fun_session, vehicles);
+                    if (callbacks.on_fun_combat_cues && options.fun_world->flag_collected_by()) {
+                        // FUN_0040fcd0 kind 23 (0x410083): the flag object is consumed and key 421 is
+                        // enqueued without a position (MCR-13 round 16).
+                        simulation::CombatCueLog flag_cues;
+                        simulation::emit_single_cue(&flag_cues, audio::CombatCue::flag_pickup,
+                                                    state.tick ? state.tick - 1U : 0U, std::nullopt);
+                        callbacks.on_fun_combat_cues(flag_cues.events());
+                    }
                     if (qa_fun_objective && (prior_carrier != fun_session->carrier() ||
                                               prior_score != fun_session->score(0)))
                         std::cout << "fun_qa_objective tick=" << fun_session->ticks()

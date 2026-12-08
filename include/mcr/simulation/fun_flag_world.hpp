@@ -42,6 +42,10 @@ public:
     [[nodiscard]] std::optional<FunObjectiveCandidate> ground_flag() const { return ground_flag_; }
     [[nodiscard]] bool has_capture_line() const noexcept { return capture_line_.has_value(); }
     [[nodiscard]] bool placement_failed() const noexcept { return placement_failed_; }
+    // The participant that collected the ground flag in the most recent update(), if any. The original's
+    // kind-23 contact branch (FUN_0040fcd0 at 0x410083) consumes the flag object, stores the car index as
+    // the carrier and enqueues key 421 without a position; the live loop plays that cue from this record.
+    [[nodiscard]] std::optional<std::size_t> flag_collected_by() const noexcept { return collected_by_; }
 
 private:
     struct Probes {
@@ -60,6 +64,7 @@ private:
     std::optional<std::size_t> pending_contact_;
     std::vector<Probes> probes_;
     bool update_staged_{};
+    std::optional<std::size_t> collected_by_;
     bool loss_requested_{};
     bool placement_failed_{};
 };

@@ -25,6 +25,7 @@ enum class SoundId : std::uint16_t {
     shield_block = 416,
     ammo_pickup = 419,
     armor_pickup = 420,
+    flag_pickup = 421,     // Capture or Keep flag collected: FUN_0040fcd0 kind 23 branch (0x410083..0x4100f5).
     record_celebration = 422,
     flag_capture = 422,
     pickup_spawn = 423,

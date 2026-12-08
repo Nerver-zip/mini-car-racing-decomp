@@ -158,7 +158,8 @@ immediates were not located in this pass, so they are not re-verified here.
 - Row base `0x124` contact key 418 (`0x40f1f7`) and row base `0x1e4` contact key 421
   (`0x40f404`): contact fields (`+0x18`) of definition rows written by `FUN_0040f060`, in the same
   32-byte layout as the mine, oil, glue and pickup rows (bases `0x124`, `0x1a4`, `0x1c4`, `0x1e4`).
-  Which item each row defines is not established.
+  Which item each row defines was not established in this note. Round 16 identifies row `0x1e4` as definition 11, the
+  CTF and Keep flag (kind 23), and key 421 as its contact key (`MCR-13-ROUND16-NATIVE.md` section 2).
 - Key 417 (`FUN_0040c150`, `0x40c25d`, labelled "extra" in the function map): a persistent loop
   record created through `0x443d40` with volume 0xff and flag 1. The argument pattern is the one
   verified for 380 at `0x40c16f` (coordinates `0x501502f9` twice, flag 1, rate `0x5622`, volume

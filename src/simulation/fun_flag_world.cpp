@@ -16,6 +16,7 @@ void FunFlagWorld::reset() noexcept {
     if (!shared_rng_) rng_state_ = initial_seed_;
     ground_flag_.reset();
     pending_contact_.reset();
+    collected_by_.reset();
     probes_.clear();
     update_staged_ = false;
     loss_requested_ = false;
@@ -96,6 +97,7 @@ void FunFlagWorld::stage_contact(FunModeSession& session, std::span<const FunFla
 }
 
 void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicle> vehicles) {
+    collected_by_.reset();
     if (session.finished() || session.mode() == FunMode::deathmatch) return;
     if (!update_staged_) stage_update(session, vehicles);
     update_staged_ = false;
@@ -104,6 +106,7 @@ void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicl
     if (!pending_contact_ && !session.carrier() && ground_flag_) stage_contact(session, vehicles);
     if (pending_contact_) {
         session.flag_acquired(*pending_contact_);
+        collected_by_ = pending_contact_;
         pending_contact_.reset();
     }
     const auto carrier = session.carrier();
