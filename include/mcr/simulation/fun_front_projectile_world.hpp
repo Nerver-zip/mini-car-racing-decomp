@@ -114,7 +114,7 @@ public:
                  static_cast<float>(std::sin(angle)), 0.0F}, 0.2F};
             // Cluster fragments always follow the ground; their ID 9 has no
             // weapon-table row, so the flag is supplied here instead.
-            shots_.push_back({motion, 360, 0, 0.0F, 6U, 20, true, true, 0U,
+            shots_.push_back({motion, 360, 0, slot_memory_ground_[shots_.size()], 6U, 20, true, true, 0U,
                               0.2F, 0.0F, 9, 0.0F, owner, true, false});
         }
     }
@@ -147,7 +147,7 @@ public:
                     if (shots_.size() >= 500U) break;
                     const bool follows_ground = definition->follows_ground;
                     shots_.push_back({motion, definition->lifetime,
-                                      0, static_cast<float>(car.ground_z),
+                                      0, slot_memory_ground_[shots_.size()],
                                       static_cast<std::uint8_t>(follows_ground ? 6U : 1U),
                                       definition->damage, definition->reflects_from_edges,
                                       definition->removes_after_vehicle_hit, 0U,
@@ -157,7 +157,8 @@ public:
                 }
             }
         }
-        for (auto& shot : shots_) {
+        for (std::size_t slot = 0; slot < shots_.size(); ++slot) {
+            auto& shot = shots_[slot];
             if (shot.homing) {
                 // Pinned FUN_00411b40 scans participants by ascending index,
                 // excludes the shot's owner and selects the nearest active
@@ -201,10 +202,15 @@ public:
                 shot.lifetime = -1;
                 continue;
             }
-            const auto hit = find_fun_projectile_edge_contact(course_, previous, p, shot.layer);
+            // The edge routine takes the segment from the advanced point along the
+            // stored float step and the pre-reflection direction (FUN_00412ad0).
+            const float edge_step = fun_projectile_step(shot.motion.speed);
+            const auto hit = find_fun_projectile_edge_contact(course_, previous, p,
+                shot.motion.direction, edge_step, shot.layer);
             bool reflected = false;
+            // 0x412cd2..0x412cf1: z - stored ground in double against the double 0.05.
             if (hit && ((hit->face_flags & 2U) != 0U ||
-                        p.z - shot.ground_height < 0.05)) {
+                        fun_projectile_height_gate_open(p.z, shot.ground_height))) {
                 if (shot.reflects_from_edges && hit->face_index < course_.faces().size() &&
                     hit->edge_index < 3U) {
                     const auto& face = course_.faces()[hit->face_index];
@@ -215,40 +221,30 @@ public:
                         static_cast<std::size_t>(second) < course_.vertices().size()) {
                         const auto& a = course_.vertices()[static_cast<std::size_t>(first)];
                         const auto& b = course_.vertices()[static_cast<std::size_t>(second)];
-                        const float edge_x = b.x - a.x;
-                        const float edge_y = b.y - a.y;
-                        // FUN_00412ad0 0x412cf7..0x412db7 (x87). The normal's x
-                        // component, the reflected direction and the position are
-                        // stored as float; the normal's y component, f1 and f2 are
-                        // extended-precision intermediates in the original.
-                        const long double ex = edge_x, ey = edge_y;
-                        const long double edge_length = std::sqrt(ex * ex + ey * ey);
-                        if (edge_length > 0.0L) {
-                            const float normal_x_stored = static_cast<float>(-ey / edge_length);
-                            const long double normal_x = normal_x_stored;
-                            const long double normal_y = ex / edge_length;
-                            const long double dir_x = shot.motion.direction.x;
-                            const long double dir_y = shot.motion.direction.y;
-                            const long double f1 = normal_x * dir_y - normal_y * dir_x;
-                            const long double f2 = -(normal_x * dir_x + normal_y * dir_y);
-                            const float reflected_x = static_cast<float>(f2 * normal_x - f1 * normal_y);
-                            const float reflected_y = static_cast<float>(f1 * normal_x + f2 * normal_y);
-                            // The step is the stored float speed / rate (FUN_00412ad0
-                            // 0x412aea..0x412b17). The original returns to the pre-step
-                            // XY, reflects, then advances one complete step in the
-                            // reflected direction (its final sum stays extended).
-                            const float step = static_cast<float>(
-                                static_cast<long double>(shot.motion.speed) /
-                                static_cast<long double>(fun_projectile_manager_rate));
-                            shot.motion.position.x -= step * shot.motion.direction.x;
-                            shot.motion.position.y -= step * shot.motion.direction.y;
-                            shot.motion.direction.x = reflected_x;
-                            shot.motion.direction.y = reflected_y;
+                        // 0x412ba0..0x412bb5: e is stored as float.
+                        const float edge_x = static_cast<float>(
+                            static_cast<double>(b.x) - static_cast<double>(a.x));
+                        const float edge_y = static_cast<float>(
+                            static_cast<double>(b.y) - static_cast<double>(a.y));
+                        const auto reflected_direction = fun_projectile_reflect_direction(
+                            edge_x, edge_y, shot.motion.direction);
+                        if (reflected_direction) {
+                            // The original undoes the edge step (x = float(x + P.x), with the
+                            // float segment of the pre-reflection direction), reflects, then
+                            // advances one stored step in the reflected direction.
+                            const auto segment = fun_projectile_edge_segment(edge_step,
+                                shot.motion.direction);
                             shot.motion.position.x = static_cast<float>(
-                                static_cast<long double>(step) * shot.motion.direction.x +
+                                static_cast<double>(shot.motion.position.x) + segment[0]);
+                            shot.motion.position.y = static_cast<float>(
+                                static_cast<double>(shot.motion.position.y) + segment[1]);
+                            shot.motion.direction.x = reflected_direction->x;
+                            shot.motion.direction.y = reflected_direction->y;
+                            shot.motion.position.x = static_cast<float>(
+                                static_cast<double>(edge_step) * shot.motion.direction.x +
                                 shot.motion.position.x);
                             shot.motion.position.y = static_cast<float>(
-                                static_cast<long double>(step) * shot.motion.direction.y +
+                                static_cast<double>(edge_step) * shot.motion.direction.y +
                                 shot.motion.position.y);
                             reflected = true;
                         }
@@ -261,9 +257,10 @@ public:
             }
             if (shot.lifetime >= 0 && (!hit || reflected ||
                 ((hit->face_flags & 2U) == 0U &&
-                 p.z - shot.ground_height >= 0.05))) {
+                 !fun_projectile_height_gate_open(p.z, shot.ground_height)))) {
                 const auto ground = original_projectile_ground(course_, previous, p);
                 shot.ground_height = ground.height;
+                slot_memory_ground_[slot] = ground.height;
                 if (ground.layer) shot.layer = *ground.layer;
                 if (ground.layer && shot.follows_ground) {
                     // FUN_00412190: after the face query, ground-following
@@ -343,7 +340,12 @@ public:
         // into each expired slot, then examines that slot again.
         for (std::size_t i = 0; i < shots_.size();) {
             if (shots_[i].lifetime < 0) {
-                if (i + 1U != shots_.size()) shots_[i] = shots_.back();
+                if (i + 1U != shots_.size()) {
+                    // The record moves with its stored ground (48-byte copy); the vacated
+                    // last slot keeps its bytes, which is what a later spawn there reads.
+                    slot_memory_ground_[i] = shots_.back().ground_height;
+                    shots_[i] = shots_.back();
+                }
                 shots_.pop_back();
             } else {
                 ++i;
@@ -377,6 +379,11 @@ private:
     std::array<FunWeaponTrigger, 3U> triggers_{};
     std::uint8_t car_participant_{0U};
     std::vector<Shot> shots_;
+    // Pool memory of the stored ground (record +0x314, MCR-13-PROJECTILE-SLOT-STATE.md
+    // sections 1 to 4). FUN_00411390 does not write it, so a new shot takes the value its
+    // slot held: zero for a never-used index, else the last value stored there. Spawn and
+    // reset do not clear it. Live records mirror it; a move copies the record's value.
+    std::array<float, 500U> slot_memory_ground_{};
     std::vector<Hit> hits_;
 };
 

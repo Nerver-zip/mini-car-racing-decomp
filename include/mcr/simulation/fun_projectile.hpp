@@ -3,7 +3,9 @@
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <vector>
 
@@ -20,14 +22,25 @@ struct FunProjectileMotion {
     float speed{};
 };
 
-// FUN_00411b40 0x411d9a..0x411dc2 (x87): step = speed / rate, then
-// pos += dir * step, with the step, product and sum in extended precision and
-// one rounding to float on store. `long double` is the 80-bit x87 format on
-// GCC/Clang x86 targets; where it is wider than float only in value, not in
-// format (MSVC long double == double), the rounding may differ by an ulp.
+// The original's x87 control word is 53-bit (CRT `_controlfp(_PC_53)`, set at
+// 0x4533ad; MCR-13-PROJECTILE-SLOT-STATE.md section 8.1), so every x87
+// intermediate of the projectile routines is an IEEE double. Only DWORD stores
+// round to float. The native code therefore uses `double` for intermediates and
+// `float` at the same stores; `long double` (80-bit on x86 GCC/Clang) is wider
+// than the original and is not used here.
+//
+// FUN_00412ad0 0x412aea..0x412b17: the step stored by the edge routine. The
+// advance below uses the same quotient in double without the float store.
+[[nodiscard]] inline float fun_projectile_step(float speed) noexcept {
+    return static_cast<float>(static_cast<double>(speed) /
+                              static_cast<double>(fun_projectile_manager_rate));
+}
+
+// FUN_00411b40 0x411d9a..0x411dc2 (x87): step = speed / rate in double, then
+// pos = float(step * dir + pos) with one rounding to float on store.
 inline void advance_fun_projectile(FunProjectileMotion& shot) noexcept {
-    const long double step = static_cast<long double>(shot.speed) /
-                             static_cast<long double>(fun_projectile_manager_rate);
+    const double step = static_cast<double>(shot.speed) /
+                        static_cast<double>(fun_projectile_manager_rate);
     shot.position.x = static_cast<float>(step * shot.direction.x + shot.position.x);
     shot.position.y = static_cast<float>(step * shot.direction.y + shot.position.y);
     shot.position.z = static_cast<float>(step * shot.direction.z + shot.position.z);
@@ -209,10 +222,13 @@ struct FunWeaponMuzzle {
     return r2 < radius_squared;
 }
 
-// Geometric intersection in FUN_00412ad0. The caller supplies the position
-// before and after the movement step and applies weapon-specific collision,
-// height, reflection, effect and lifetime rules separately. Face candidates
-// come from the same swept AABB and retain the grid order used by the original.
+// Geometric intersection in FUN_00412ad0 (MCR-13-PROJECTILE-SLOT-STATE.md
+// sections 8.2 and 8.5). The segment is taken from the post-advance point `current`
+// along P = -float(step * dir), where `step` is the stored float step and `dir`
+// the shot's direction at the call, as the original does; it is not the
+// difference of two rounded positions. The caller applies the weapon-specific
+// reflection, effect and lifetime rules. `previous` only selects the candidate
+// faces (the same swept AABB as the original's face query).
 struct FunProjectileEdgeContact {
     formats::AsphaltDuellCoursePoint position{};
     std::uint32_t face_index{};
@@ -221,18 +237,65 @@ struct FunProjectileEdgeContact {
     float reverse_fraction{};
 };
 
+// Float32 segment vector P = -float(step * dir) in x and y (0x412b1f..0x412b37).
+[[nodiscard]] inline std::array<float, 2U> fun_projectile_edge_segment(
+    float step, const formats::AsphaltDuellCoursePoint& direction) noexcept {
+    return {static_cast<float>(-(static_cast<double>(step) * direction.x)),
+            static_cast<float>(-(static_cast<double>(step) * direction.y))};
+}
+
+// FUN_00412ad0 0x412cd2..0x412cf1 and 0x412dc8..0x412dd2: the height gate
+// z - stored ground < 0.05 in double (both operands are float; the difference is
+// not rounded to float first).
+[[nodiscard]] inline bool fun_projectile_height_gate_open(float z, float ground) noexcept {
+    return static_cast<double>(z) - static_cast<double>(ground) < 0.05;
+}
+
+// FUN_00412ad0 0x412d19..0x412d83: reflection of `direction` about the edge with
+// vector e = (edge_x, edge_y). The normal's x component and the reflected
+// direction are stored as float; the normal's y component and f1/f2 are double.
+// Returns nullopt for a zero-length edge (the original keeps the shot as is).
+[[nodiscard]] inline std::optional<formats::AsphaltDuellCoursePoint>
+fun_projectile_reflect_direction(float edge_x, float edge_y,
+                                 const formats::AsphaltDuellCoursePoint& direction) noexcept {
+    const double ex = edge_x, ey = edge_y;
+    const double edge_length = std::sqrt(ex * ex + ey * ey);
+    if (!(edge_length > 0.0)) return std::nullopt;
+    const float normal_x_stored = static_cast<float>(-ey / edge_length);
+    const double normal_x = normal_x_stored;
+    const double normal_y = ex / edge_length;
+    const double dir_x = direction.x, dir_y = direction.y;
+    const double f1 = normal_x * dir_y - normal_y * dir_x;
+    const double f2 = -(normal_x * dir_x + normal_y * dir_y);
+    return formats::AsphaltDuellCoursePoint{
+        static_cast<float>(f2 * normal_x - f1 * normal_y),
+        static_cast<float>(f1 * normal_x + f2 * normal_y), direction.z};
+}
+
+// FUN_00412ad0 0x412de5..0x412e33: the expiry point on the edge. x is
+// cur - ((rev*step)*dir.x); y and z are cur - ((rev*dir)*step), as the original
+// multiplies them. Each is a double expression stored as float.
+[[nodiscard]] inline formats::AsphaltDuellCoursePoint fun_projectile_expiry_position(
+    const formats::AsphaltDuellCoursePoint& current, float reverse_fraction, float step,
+    const formats::AsphaltDuellCoursePoint& direction) noexcept {
+    const double rev = reverse_fraction, s = step;
+    return {static_cast<float>(static_cast<double>(current.x) - (rev * s) * direction.x),
+            static_cast<float>(static_cast<double>(current.y) - (rev * direction.y) * s),
+            static_cast<float>(static_cast<double>(current.z) - (rev * direction.z) * s)};
+}
+
 [[nodiscard]] inline std::optional<FunProjectileEdgeContact>
 find_fun_projectile_edge_contact(const CourseCollisionWorld& world,
     const formats::AsphaltDuellCoursePoint& previous,
-    const formats::AsphaltDuellCoursePoint& current, std::int8_t layer) {
+    const formats::AsphaltDuellCoursePoint& current,
+    const formats::AsphaltDuellCoursePoint& direction, float step, std::int8_t layer) {
     std::vector<std::uint32_t> candidates;
     world.collect_faces(std::min(previous.x, current.x), std::min(previous.y, current.y),
                         std::max(previous.x, current.x), std::max(previous.y, current.y),
                         candidates);
-    const float dx = previous.x - current.x, dy = previous.y - current.y;
-    const auto cross = [](float ax, float ay, float bx, float by) {
-        return ax * by - ay * bx;
-    };
+    // FUN_00412ad0 0x412b0f..0x412b37: P.x, P.y (float stores).
+    const auto segment = fun_projectile_edge_segment(step, direction);
+    const double px = segment[0], py = segment[1];
     for (const auto index : candidates) {
         if (index >= world.faces().size()) continue;
         const auto& face = world.faces()[index];
@@ -244,21 +307,52 @@ find_fun_projectile_edge_contact(const CourseCollisionWorld& world,
                 static_cast<std::size_t>(bi) >= world.vertices().size()) continue;
             const auto& a = world.vertices()[ai];
             const auto& b = world.vertices()[bi];
-            const float ex = b.x - a.x, ey = b.y - a.y;
-            const float denominator = cross(ex, ey, dx, dy);
-            if (denominator == 0.0F) continue;
-            const float rx = current.x - a.x, ry = current.y - a.y;
-            const float edge_fraction = cross(rx, ry, dx, dy) / denominator;
-            if (edge_fraction < 0.0F || edge_fraction > 1.0F) continue;
-            const float reverse_fraction = cross(rx, ry, ex, ey) / denominator;
-            if (reverse_fraction < 0.0F || reverse_fraction > 1.0F) continue;
-            return FunProjectileEdgeContact{{current.x + reverse_fraction * dx,
-                current.y + reverse_fraction * dy,
-                current.z + reverse_fraction * (previous.z - current.z)}, index,
-                static_cast<std::uint8_t>(edge), face.flags, reverse_fraction};
+            // 0x412ba0..0x412bb5: the edge vector e, stored as float.
+            const float ex = static_cast<float>(static_cast<double>(b.x) - static_cast<double>(a.x));
+            const float ey = static_cast<float>(static_cast<double>(b.y) - static_cast<double>(a.y));
+            // 0x412bb9..0x412bcb: V1 = ex*Py - ey*Px in double; skipped when zero.
+            const double denominator = static_cast<double>(ex) * py - static_cast<double>(ey) * px;
+            if (denominator == 0.0) continue;
+            // 0x412bdc..0x412be4: inv = 1 / V1, stored as float and reused.
+            const double inverse = static_cast<float>(1.0 / denominator);
+            // 0x412bea..0x412c04: t = ((cur - a) x P) * inv in double, tested in [0, 1].
+            const double rx = static_cast<double>(current.x) - static_cast<double>(a.x);
+            const double ry = static_cast<double>(current.y) - static_cast<double>(a.y);
+            const double edge_fraction = (rx * py - ry * px) * inverse;
+            if (edge_fraction < 0.0 || edge_fraction > 1.0) continue;
+            // 0x412c22..0x412c42: rev = -((a - cur) x e) * inv in double, stored as
+            // float; the lower bound is tested on the double, the upper bound on the float.
+            const double reverse_double = -(((static_cast<double>(a.x) - static_cast<double>(current.x)) *
+                                              static_cast<double>(ey) -
+                                          (static_cast<double>(a.y) - static_cast<double>(current.y)) *
+                                              static_cast<double>(ex)) * inverse);
+            const float reverse_fraction = static_cast<float>(reverse_double);
+            if (reverse_double < 0.0 || reverse_fraction > 1.0F) continue;
+            return FunProjectileEdgeContact{
+                fun_projectile_expiry_position(current, reverse_fraction, step, direction),
+                index, static_cast<std::uint8_t>(edge), face.flags, reverse_fraction};
         }
     }
     return std::nullopt;
+}
+
+// Two-position form for callers that hold only the positions. The step and unit
+// direction are recovered from previous - current, so the segment equals the
+// stepped form to float rounding (the original's segment is -float(step*dir)).
+[[nodiscard]] inline std::optional<FunProjectileEdgeContact>
+find_fun_projectile_edge_contact(const CourseCollisionWorld& world,
+    const formats::AsphaltDuellCoursePoint& previous,
+    const formats::AsphaltDuellCoursePoint& current, std::int8_t layer) {
+    // previous = current - step * dir, so dir points from previous to current.
+    const double dx = static_cast<double>(current.x) - static_cast<double>(previous.x);
+    const double dy = static_cast<double>(current.y) - static_cast<double>(previous.y);
+    const double dz = static_cast<double>(current.z) - static_cast<double>(previous.z);
+    const double length = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (length == 0.0) return std::nullopt;
+    const formats::AsphaltDuellCoursePoint direction{static_cast<float>(dx / length),
+        static_cast<float>(dy / length), static_cast<float>(dz / length)};
+    return find_fun_projectile_edge_contact(world, previous, current, direction,
+                                            static_cast<float>(length), layer);
 }
 
 } // namespace mcr::simulation

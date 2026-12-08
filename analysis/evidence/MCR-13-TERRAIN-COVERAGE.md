@@ -83,11 +83,11 @@ The face record supplies only vertex indices, neighbour words, layer (`+0x0c`) a
 (`+0x0d`). This is the same table entry that the ground routine's expiry compare uses (D2,
 [MCR-13-TERRAIN-SLOPE-MATRIX.md](MCR-13-TERRAIN-SLOPE-MATRIX.md) section 1.1). The native
 gate `p.z - shot.ground_height < 0.05` (`fun_front_projectile_world.hpp`) computes the same
-two values in a different precision (section 4, D-28). **No change to the native gate is
-needed** for the operand; the ulp-level arithmetic is recorded as a deviation, not
-corrected.
+two values in a different precision (section 4, D-28). The native gate now computes the
+subtraction in double (the x87 control word is 53-bit; resolved 2026-12-08, slot-state evidence
+section 12). The operand itself is unchanged.
 
-### 1.1 Stored ground is not initialised at spawn (divergence candidate D-27)
+### 1.1 Stored ground is not initialised at spawn (D-27, resolved 2026-12-08)
 
 `FUN_00411390` (the spawn, ret `0x1c`) writes the slot position (`+0x2f8..+0x300`,
 `0x4114dc`, `0x411528`), the direction (`+0x304..+0x30c`), the speed (`+0x310`,
@@ -97,11 +97,13 @@ corrected.
 (`0x412270`, `0x412291`, `0x4123f6`).
 
 So on the first object pass the edge gate reads a stale `+0x314`: whatever value the pool
-slot held from its previous occupant (or the manager's initial value). The native
-spawn sets `ground_height = car.ground_z` (`fun_front_projectile_world.hpp`, the
-`shots_.push_back` in `update`). The two agree on every tick after the first ground
-query. They can disagree only when the first advance crosses a boundary edge within 0.05
-of the stored ground. This is a static finding; the stale value is not observed.
+slot held from its previous occupant (or the manager's initial value). The native now seeds
+a new shot from a 500-slot memory (`slot_memory_ground_`, zero at construction) indexed by the
+slot the shot takes; the ground routine writes it and compaction copies it. Before this change
+the native used `car.ground_z`, which agrees with the Original on every tick after the first
+ground query and differs on the first pass only when the first advance crosses a boundary edge
+within 0.05 of the stored ground. The stored value is observed in the probe below; the
+consequence was not captured. Native change and evidence: slot-state evidence sections 7 and 12.
 
 Runtime probe (2026-12-07, `FUN_D27_PROBE=1`, the shim reads the slot record at the call
 site `0x4118a2`; rows in `fun_d27_edge.bin`). In `mcr13-swarmer-m4-b`, six fresh Swarmer slots
@@ -111,7 +113,11 @@ through tick 536. Every prepared run and purchase run on file has car ground `0`
 agree in every observed run. The static question is therefore not separated yet. Two
 conditions would separate them: a pose with nonzero car ground and a wall within 0.05 of
 the first advance, or a slot reused after an earlier occupant (carry-over). No native change
-was made. D-27 stays open.
+was made.
+
+Resolution (2026-12-08): the native change is verified neutral on every stored capture (slot-state
+evidence section 12.2), and the first-pass and reused-slot cases are pinned by asset-free tests.
+The captured runs still do not separate the two seeds.
 
 Round 5 (2026-12-07, `mcr13-t-w43-plasma-desc`, `--d27-probe`): the first case with nonzero
 car ground under the muzzle. The car ground is 0.75 and the Plasma (ID 2, slot 0) reads
@@ -237,8 +243,8 @@ These are **native-test** results. The Original was not run on these geometries.
 
 | ID | Where | Static reading | Native | Status |
 | --- | --- | --- | --- | --- |
-| D-27 | First object pass of a new shot, edge gate | Reads a stale `+0x314` (no write at spawn, section 1.1); probe: 0 on six fresh slots, flat ground in every run | Uses `car.ground_z` at spawn (0 in every run so far) | **Open.** Only matters when the car ground is nonzero or a slot is reused. Not separated by the runs on file. |
-| D-28 | Edge gate and finder arithmetic | Gate subtraction in extended; edge fraction `t` in extended times a float `inv`; reverse fraction stored as float; expiry position `cur - rev*step*dir` | Float subtraction and division for `edge_fraction`, `reverse_fraction`, and the hit position (`current.z + rev*(prev.z - cur.z)`) | **Open, ulp-level.** Could change which edge a vertex-exact shot selects, or the last bit of the expiry position. Not probed. |
+| D-27 | First object pass of a new shot, edge gate | Reads a stale `+0x314` (no write at spawn, section 1.1); probe: 0 on six fresh slots, flat ground in every run | Seeds from the 500-slot stored-ground memory (zero for a fresh index, else the last stored value); the ground routine writes it and compaction copies it | **Resolved** (native change, 2026-12-08). Output unchanged on all stored captures; pinned by `fun-projectile-owner`. The captures do not separate the two seeds. |
+| D-28 | Edge gate and finder arithmetic | Gate subtraction in 53-bit double (control word); edge fraction `t` in double times the float `inv`; reverse fraction stored as float; expiry position `cur - rev*step*dir` | Double intermediates with float stores at the decoded points; segment `-float(step*dir)`; expiry in the decoded product order | **Resolved** (native change, 2026-12-08). Output unchanged on all stored captures; the rounding-sensitive cases are pinned by `fun-projectile-owner`. |
 
 No other native-versus-static outcome difference was found in the matrix above. The
 earlier D1 entry (edge operand "static, not probed") is now decoded and matches. Two
@@ -280,7 +286,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Firing downward into terrain | none | uncovered | prepared shot from altitude into a slope |
 | Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2) | observed (prepared, one pose) | second approach direction |
 | Firing near the course boundary | Round 5 (`mcr13-t-w43-missile-bound`): Missile toward the south boundary, removed by the edge routine at tick 543 (y -9.3, z -0.22) on both sides; 602 ticks match (max Y 4.3e-8) | observed (prepared, round 5). The `|p| > world half extent` expiry in `FUN_00411b40` is not exercised | prepared shot that reaches the half-extent expiry |
-| Stored-ground first tick (D-27) | Round 5 (`mcr13-t-w43-plasma-desc`, `--d27-probe`): stored `+0x314 = 0` with car ground 0.75 at tick 504; no output difference | observed (stored value differs from the seed); consequence not separated | a first advance that crosses a boundary within 0.05 of the stored ground, or a reused slot |
+| Stored-ground first tick (D-27) | Round 5 (`mcr13-t-w43-plasma-desc`, `--d27-probe`): stored `+0x314 = 0` with car ground 0.75 at tick 504; no output difference | observed (stored value differs from the seed); consequence not separated by captures; native seed now from the slot memory (resolved, section 1.1) | a first advance that crosses a boundary within 0.05 of the stored ground (synthetic pin only) |
 | Plasma reflection on flat ground (wall bounce) | Round 6 (`mcr13-t-w41-plasma-bounce-a`, world 41, ground 0): five XY reflections at ticks 526, 618, 740, 849 and 959; native matches all 480 live ticks (XY within 5e-9, direction within 4e-10, z within 6e-12, immunity 480 rows) | observed (prepared, round 6); the reflection is the edge routine's `+04` row path (section 1 of this note) | none for this pose; a wall at a steeper angle or a Plasma on a slope is still open |
 
 Round 5 pilot results (prepared poses, `fun_prepared_pose_run.py`, `fun_proj_compare.py`, 602
@@ -351,9 +357,11 @@ run a multi-bounce sequence like this one.
 
 - Native-test results use fixed pose and fire direction. They test the native against the
   decoded reading, not against the Original.
-- D-27 is probed with nonzero car ground (round 5, section 1.1) but not separated: no
-  output difference, because the first advance does not cross a boundary within 0.05.
-  D-28 is not probed.
+- D-27 is probed with nonzero car ground (round 5, section 1.1) but not separated by any
+  capture: no output difference, because the first advance does not cross a boundary within
+  0.05. The native change is pinned by synthetic asset-free tests only.
+- D-28 is not probed by any capture. The native arithmetic change is pinned by asset-free tests
+  on float32 inputs found by search, and verified neutral on the stored captures.
 - Downward and upward firing, crests, lateral banks, bridges and overpasses have no runs
   (world 40 is not in the Fun track list; see the bridge row). Descending slope and near-boundary shots have
   one run each.

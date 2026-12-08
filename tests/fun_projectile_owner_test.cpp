@@ -246,6 +246,119 @@ int main() {
         }
     }
 
+    // MCR-13 D-28 (analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md sections 8.1 to 8.5): the
+    // x87 control word is 53-bit, so the edge routine and the reflection use double intermediates
+    // and float only at the decoded stores. Each input below is a float32 case where the earlier
+    // arithmetic (long double, float products, or the segment from prev - cur) stores a different
+    // value; the expected values are the double form's. Inputs found by a search of the two forms.
+    {
+        // Advance (FUN_00411b40 0x411d9a..0x411dc2): step = speed / 120 in double. The long double
+        // form stored 0x1.eb93fep-8 here.
+        FunProjectileMotion motion{{0x1.b92ep-5F, 0.0F, 0.0F}, {-0x1.636ep-1F, 0.0F, 0.0F},
+                                   0x1.0069p+3F};
+        advance_fun_projectile(motion);
+        check(motion.position.x == 0x1.eb94p-8F, "advance uses a double step and sum (D-28)");
+    }
+    {
+        // Height gate (FUN_00412ad0 0x412cd2): z - stored ground in double. The float difference
+        // rounds up to 0.05 here (0x1.00004ap-7 is the stored ground); the exact one is below it.
+        check(fun_projectile_height_gate_open(0x1.d999acp-5F, 0x1.00004ap-7F),
+              "height gate subtracts in double (D-28)");
+        // 0.1F - 0.05F is 0.05000000074 in both forms: the gate stays closed at the threshold.
+        check(!fun_projectile_height_gate_open(0.1F, 0.05F),
+              "height gate is closed at 0.05 or more (D-28)");
+    }
+    {
+        // Reflection (FUN_00412ad0 0x412d19..0x412d83): f1, f2 and the normal's y component in
+        // double, the reflected y stored as float. The long double form stored -0x1.eccd22p-27.
+        const auto reflected = fun_projectile_reflect_direction(-0x1.d7569cp-2F, -0x1.1d7182p-1F,
+            {0x1.22cdcp-3F, -0x1.79199ep-1F, 0.0F});
+        check(reflected && reflected->x == -0x1.800b4cp-1F && reflected->y == -0x1.eccd24p-27F,
+              "reflection uses double intermediates with float stores (D-28)");
+        check(!fun_projectile_reflect_direction(0.0F, 0.0F, {1.0F, 0.0F, 0.0F}).has_value(),
+              "reflection keeps the shot for a zero-length edge (D-28)");
+    }
+    {
+        // Edge contact (FUN_00412ad0 0x412b0f..0x412c42, 0x412de5..0x412e33): the segment is
+        // cur along P = -float(step * dir), with double products and the expiry point
+        // cur - (rev * step) * dir. The segment from prev - cur (float) gives rev 0x1.3e1894p-1.
+        const auto world = CourseCollisionWorld::from_triangles(
+            {{0.0F, 0.0F, 0.0F}, {0.7F, 0.7F, 0.0F}, {-1.0F, 0.2F, 0.0F}},
+            {CourseTriangleFace{{0, 1, 2}, {-1, 0, 0}, 2, 0U}}, 4.0F);
+        const mcr::formats::AsphaltDuellCoursePoint direction{-0x1.efa27ep-5F, -0x1.ff0fep-1F, 0.0F};
+        const mcr::formats::AsphaltDuellCoursePoint current{0x1.affd9p-2F, 0x1.8325c8p-2F, 0.04F};
+        const mcr::formats::AsphaltDuellCoursePoint previous{0x1.b4a5d2p-2F, 0x1.cffba4p-2F, 0.04F};
+        const auto hit = find_fun_projectile_edge_contact(world, previous, current, direction,
+                                                          0x1.33e7dcp-4F, 2);
+        check(hit && hit->face_index == 0U && hit->edge_index == 0U &&
+              hit->reverse_fraction == 0x1.3e1882p-1F &&
+              hit->position.x == 0x1.b2e24ap-2F && hit->position.y == 0x1.b2e24ap-2F,
+              "edge contact uses the stepped segment and the double expiry point (D-28)");
+    }
+
+    // MCR-13 D-27 (MCR-13-PROJECTILE-SLOT-STATE.md sections 1, 2 and 6): a new shot's first-pass
+    // edge gate reads the slot's stored ground. Spawn does not write it, so a never-used slot holds
+    // 0 and a reused slot holds the value its last occupant stored; the car's ground is not the seed.
+    // Synthetic course: a square floor at height 0.5 whose right edge (x = 10) is a boundary. The car
+    // stands on the floor with its muzzle 0.04 above it, one plasma step (0.0375) short of the edge.
+    {
+        const auto course = CourseCollisionWorld::from_triangles(
+            {{-10.0F, -10.0F, 0.5F}, {10.0F, -10.0F, 0.5F}, {10.0F, 10.0F, 0.5F}, {-10.0F, 10.0F, 0.5F}},
+            {CourseTriangleFace{{0, 2, 1}, {1, -1, -1}, 0, 0U},
+             CourseTriangleFace{{0, 3, 2}, {-1, -1, 0}, 0, 0U}});
+        constexpr float half_extent = 0.0892138705F;
+        // Plasma (ID 2) reflects from edges and fires straight from the muzzle.
+        const auto first_pass_direction_x = [&](FunFrontProjectileWorld& world, float ground_z,
+                                                 float pos_z) {
+            OriginalVehicleState car{};
+            car.car_active = true;
+            car.forward_x = 1.0;
+            car.forward_y = 0.0;
+            car.ground_z = ground_z;
+            car.pos_z = pos_z;
+            car.pos_x = 0.0;
+            const float offset_x = fun_weapon_muzzle(car, half_extent).origin.x;
+            car.pos_x = 10.0 - 0.02 - offset_x;
+            FunRefillState equipment{};
+            equipment.front[0] = {1U, 1U, 1U};
+            OriginalVehicleParameters params{};
+            world.update(car, params, half_extent, equipment, {true, false, false},
+                         {true, false, false});
+            return world.shots().size() == 1U ? world.shots()[0].motion.direction.x : 0.0F;
+        };
+        {
+            // Never-used slot 0: the seed is 0, so 0.54 - 0 >= 0.05 closes the gate and the
+            // shot is not reflected, although the car's ground is 0.5.
+            FunFrontProjectileWorld world(course);
+            world.reset({2, -1, -1});
+            check(first_pass_direction_x(world, 0.5F, 0.5F) > 0.0F,
+                  "fresh slot seeds the edge gate with 0, not the car ground (D-27)");
+        }
+        {
+            // Slot 0 reused: eight cluster fragments on the floor store 0.5 each tick, then expire
+            // (lifetime 360) and are removed. The next shot in slot 0 seeds the gate with that
+            // stored 0.5, so 0.54 - 0.5 < 0.05 opens it and the car's ground 0 is not used.
+            FunFrontProjectileWorld world(course);
+            world.reset({-1, -1, -1});
+            world.spawn_cluster({-3.0F, 0.0F, 0.54F}, 0U);
+            OriginalVehicleState parked{};
+            parked.car_active = true;
+            parked.forward_x = 1.0;
+            parked.pos_x = -8.0;
+            parked.pos_z = 0.5;
+            parked.ground_z = 0.5;
+            OriginalVehicleParameters params{};
+            FunRefillState equipment{};
+            for (int tick = 0; tick < 361; ++tick)
+                world.update(parked, params, half_extent, equipment, {false, false, false},
+                             {false, false, false});
+            check(world.shots().empty(), "cluster fragments expire after 360 ticks (D-27 setup)");
+            world.reset({2, -1, -1});
+            check(first_pass_direction_x(world, 0.0F, 0.5F) < 0.0F,
+                  "reused slot seeds the edge gate with the stored ground, not the car ground (D-27)");
+        }
+    }
+
     if (failures != 0) {
         std::cerr << failures << " projectile owner check(s) failed\n";
         return 1;

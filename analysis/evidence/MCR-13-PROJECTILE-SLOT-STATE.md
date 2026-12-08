@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 projectile slot state: stored ground (D-27) and x87 precision of the edge routine (D-28)"
-summary: "Static decode of every write to projectile record +0x314 (spawn FUN_00411390, ground routine FUN_00412190, compaction FUN_004125c0), the carry-over path through reused slots, the first-pass gate difference it causes and when it is observable, the x87 control word set at CRT start (53-bit), and the operation-by-operation precision of the edge routine FUN_00412ad0. Proposes native changes as text only; no Original run and no Native change in this note."
+summary: "Static decode of every write to projectile record +0x314 (spawn FUN_00411390, ground routine FUN_00412190, compaction FUN_004125c0), the carry-over path through reused slots, the first-pass gate difference it causes, the x87 control word set at CRT start (53-bit), and the operation-by-operation precision of the edge routine FUN_00412ad0. The native changes for D-27 and D-28 are applied (section 12): the stored-ground slot memory and 53-bit double arithmetic. Every stored prepared-pose and pair capture is unchanged. No Original run in this note."
 category: evidence
 status: current
 tags:
@@ -14,8 +14,9 @@ tags:
 
 # MCR-13: projectile slot state (D-27) and edge-routine precision (D-28)
 
-- Date: 2026-12-08. Static analysis only. No Wine, Xvfb or Original runtime was started. The
-  only captured data used are the two existing D-27 probe files, read as data.
+- Date: 2026-12-08. Static analysis (sections 1 to 10) and native changes with stored-capture
+  verification (section 12). No Wine, Xvfb or Original runtime was started. The only captured data
+  used are the stored captures under `analysis/raw/qa-harness`, read as data or replayed natively.
 - Pinned executable SHA-256:
   `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
   (`original/asphalt-duell/AsphaltDuell.exe`, verified before decoding).
@@ -86,10 +87,12 @@ After the store, the expiry test `0x4123b9..0x41240d` compares slot `z` with the
 and expires the shot when `z < stored` (impact sound `FUN_004128f0`, lifetime `-1`). The layer
 byte `+0x323` is written from the chosen face (`0x4122dc`).
 
-Consequence (static): for one containing face, the first candidate always stores, so `+0x314`
-equals that face's height every tick. The stored value differs from the native
-`shot.ground_height = ground.height` only when two or more candidate faces pass the inside
-tests (overlapping surfaces) and a later one has `h >= z`. Not exercised by any capture on file.
+Consequence (static, corrected 2026-12-08): the stored value after the routine equals the
+native `height` in every branch. A later containing face with `h >= z` leaves the earlier store
+in the Original, and the native's `height` is likewise unchanged (`if (!chosen || next < z)`). So
+the native per-call update `shot.ground_height = ground.height` reproduces the final stored value.
+The stored-ground difference is the seed at spawn and the slot memory (sections 1, 2, 6, 12), not
+the store rule. The previous text ("differs when two or more faces pass") was wrong.
 
 ## 4. Compaction `FUN_004125c0`
 
@@ -159,12 +162,14 @@ Verdict: native seeding from `car.ground_z` does not match the Original. It agre
 the car is at ground 0 (or within about 0.01 of it), or when no boundary edge is crossed on the
 first pass.
 
-## 7. Proposed native change for D-27 (text only, not applied)
+## 7. Native change for D-27 (applied; section 12)
 
-Mirror the slot memory for the stored ground, not the car:
+Mirror the slot memory for the stored ground, not the car (as applied in
+`include/mcr/simulation/fun_front_projectile_world.hpp`; section 12 records the change from the
+first version of this proposal, whose compaction copy ran before the pop):
 
 ```cpp
-// fun_front_projectile_world.hpp (proposal; not applied)
+// fun_front_projectile_world.hpp (as applied)
 std::array<float, 500> slot_memory_ground_{};   // zero at process start (assumed); never cleared
 
 // spawn in update(): seed from the slot the original would reuse
@@ -183,7 +188,7 @@ Open for this change: the zero state of the pool at race start (not decoded: the
 at `0x411374` writes the count and `0x60d8` but does not clear records), and the store rule of
 section 3 (the native still updates every tick). Both are latent for the captured runs.
 
-## 8. D-28: x87 precision of the edge routine
+## 8. D-28: x87 precision of the edge routine (applied; section 12)
 
 ### 8.1 Control word
 
@@ -216,7 +221,7 @@ compare the control word with `0x027F` and set it only when it differs.
 | reflect normal | `len = sqrt(ex^2+ey^2)` (`0x412d1d..0x412d2b`), `n.x = float(-ey/len)` (`0x412d35`), `n.y = ex/len` | double | `n.x` float |
 | reflect dir | `f1`, `f2` (`0x412d41..0x412d83`), `d' = (f2*n.x - f1*n.y, f1*n.x + f2*n.y)` | double | `float` (`0x412d73`, `0x412d83`) |
 | undo / advance | `x = float(x + Px)` (`0x412cf7..0x412d03`); after reflection `x = float(step*d'.x + x)` (`0x412d8b..0x412d9b`) | double | `float` |
-| expiry | `pos = cur - ((rev_f*step_f)*dir)` per axis (`0x412de5..0x412e33`, z uses `dir.z` at `+0x30c`) | double, product order as written | `float` |
+| expiry | x: `cur - ((rev_f*step_f)*dir.x)`; y and z: `cur - ((rev_f*dir)*step_f)` (`0x412de5..0x412e33`; z uses `dir.z` at `+0x30c`) | double, product order as the x87 code runs (corrected 2026-12-08: y and z multiply by the direction first) | `float` |
 
 Two facts for the native proposal:
 
@@ -255,7 +260,7 @@ the advance. Its header comment says double is "at least as wide as the x87 expr
 the 53-bit control word that is exact, not just "at least as wide": double reproduces the
 Original's intermediates bit for bit. The D-28 items above are not covered by D-32.
 
-### 8.5 Proposed native changes for D-28 (text only, not applied)
+### 8.5 Native changes for D-28 (applied; section 12)
 
 1. `find_fun_projectile_edge_contact`: take the nominal step vector. Pass
    `P = (-(float)(step_f * dir.x), -(float)(step_f * dir.y))` with `step_f = float(speed / 120.0)`,
@@ -263,12 +268,13 @@ Original's intermediates bit for bit. The D-28 items above are not covered by D-
 2. Use `double` for every intermediate (products, `V1`, `t`, `rev`, the gate difference and the
    reflection), with the stores exactly as listed in section 8.2 (`e`, `P`, `inv`, `rev`,
    `step`, positions and directions as `float`).
-3. Expiry: `pos.x = float(cur.x - (double(rev_f) * double(step_f)) * dir.x)`, same for y and z.
+3. Expiry (corrected 2026-12-08 from the disassembly): `pos.x = float(cur.x - (double(rev_f) * double(step_f)) * dir.x)`;
+   `pos.y = float(cur.y - (double(rev_f) * dir.y) * double(step_f))`, and `pos.z` the same with `dir.z`.
 4. Advance and reflection: `long double` to `double`. Keep the float stores at the same points.
 5. Gate: `double(p.z) - double(g) < 0.05` (the constant is already double in the native).
 
 None of these is observable in the captures on file. They are the faithful arithmetic for the
-53-bit control word.
+53-bit control word. Section 12 records the verification.
 
 ## 9. Limits
 
@@ -279,9 +285,9 @@ None of these is observable in the captures on file. They are the faithful arith
 - The stored-ground store rule (section 3) and the native's per-tick update agree on every
   captured tick (all captured ticks have `h < z`). The `h >= z` branch is decoded but not
   exercised.
-- No native test was added: the facts here are about Original memory and the Original's FPU
-  state, which a native-only test cannot observe, and the captured rows live under the ignored
-  `analysis/raw` directory.
+- Native tests (added 2026-12-08, section 12) pin the native arithmetic and the slot memory on
+  synthetic inputs. They do not show the Original's memory or FPU state; the Original-side facts
+  stay static.
 
 ## 10. Reproduction
 
@@ -302,3 +308,133 @@ python3 -I analysis/raw/qa-harness/mcr13-t-w43-plasma-desc/qa-io/fun_d27_edge.bi
 - [DEVIATIONS.md](../../docs/DEVIATIONS.md): D-27 and D-28 rows.
 - [FUNCTION_MAP.md](../../docs/FUNCTION_MAP.md): `FUN_00411390`, `FUN_004125c0`, `FUN_00412190`,
   `FUN_00412ad0` rows.
+
+## 12. Applied changes and verification (2026-12-08)
+
+Order: D-28 first, then D-27, each verified before the next. No change was reverted: both kept
+changes leave every compared capture unchanged.
+
+### 12.1 Changes
+
+| Change | Files | Decoded basis |
+| --- | --- | --- |
+| D-28: double intermediates, float stores; advance step in double; edge segment `P = -float(step*dir)` from the stored float step; expiry `cur - ...` with the decoded product order; gate `z - S < 0.05` in double; reflection with the normal's x and the reflected direction stored as float | `include/mcr/simulation/fun_projectile.hpp` (`fun_projectile_step`, `advance_fun_projectile`, `fun_projectile_edge_segment`, `fun_projectile_height_gate_open`, `fun_projectile_reflect_direction`, `fun_projectile_expiry_position`, `find_fun_projectile_edge_contact`), `include/mcr/simulation/fun_front_projectile_world.hpp` (`update`) | sections 8.1 to 8.2; disassembly of `0x412b00..0x412d9b` and `0x412de0..0x412e35` rechecked for this change |
+| D-27: stored-ground slot memory (`std::array<float, 500>`, zero at construction, not cleared by `reset`); spawn seeds the new shot from the memory at its index (fire and cluster); the ground routine's result is written at its call; a compaction move copies the moved record's stored ground into the vacated index (the last index keeps its value) | `include/mcr/simulation/fun_front_projectile_world.hpp` (`slot_memory_ground_`, `spawn_cluster`, `update`) | sections 1, 2, 4 and 6 |
+
+Correction of the note's own statements (found while applying): the expiry multiplies `rev*dir`
+before `step` for y and z (section 8.2); the stored value after the ground routine equals the
+native `height` in all branches (section 3). The earlier 'differs when two or more faces pass'
+claim was wrong.
+
+### 12.2 Verification
+
+Comparison set (the same runs before and after): `fun_proj_compare.py` over the 22 prepared-pose
+captures `mcr13-w42-*`, `mcr13-w43-*` and `mcr13-t-w41/w43-*` (the `mcr13-t-armor-missile-a` and
+`mcr13-t-mg-sustained-b` captures have no `fire_tick` and are replayed with the pair compare);
+`fun_pair_compare.py` over 19 pair captures: the 16 with a recorded pair summary and three rear-item
+captures run without one (`mcr13-mine-m4-rear-a`, `mcr13-mine-m4-rear-b`, `mcr13-oil-m4-rear-a`).
+The pair arguments come from each run's recorded `native_command`. `mcr13-ram-buy-m4-a`,
+`mcr13-ram-control-m4-a` and `mcr13-cluster-m6-frag-a` need `--collision` (car-to-car step; see
+`MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`); without it they mismatch, so the flag is passed for
+those three only. The stored pair summaries for `mcr13-disruptor-m3-a`, `mcr13-homing-m4-a` and
+`mcr13-swarmer-m4-b` were stale against the current replay, so the baseline is a fresh replay of
+the pre-change tree, not the stored files.
+
+Verification (`/tmp/mcr13w/scripts/verify.sh`, outputs in `/tmp/mcr13w/final`; the replay tools
+are rebuilt from the final `build/dev` libraries): every projectile and pair summary is identical
+to the baseline (`identical_to_base=True`, 0 mismatches), and the script reports `BAD: none`.
+Max absolute error per capture, before and after (identical, so before = after):
+
+| Set | Capture | Max error before | Max error after | Mismatch markers | Identical |
+| --- | --- | --- | --- | --- | --- |
+| projectile | `mcr13-t-w41-plasma-bounce-a` | 4.99e-09 | 4.99e-09 | None | yes |
+| projectile | `mcr13-t-w43-missile-bound` | 4.35e-08 | 4.35e-08 | None | yes |
+| projectile | `mcr13-t-w43-plasma-desc` | 6.01e-08 | 6.01e-08 | None | yes |
+| projectile | `mcr13-t-w43-quantum-bank` | 1.05e-07 | 1.05e-07 | None | yes |
+| projectile | `mcr13-w42-clustermine` | 5.00e-09 | 5.00e-09 | None | yes |
+| projectile | `mcr13-w42-disruptor` | 8.76e-08 | 8.76e-08 | None | yes |
+| projectile | `mcr13-w42-emp` | 8.95e-08 | 8.95e-08 | None | yes |
+| projectile | `mcr13-w42-homing-probe` | 7.45e-08 | 7.45e-08 | None | yes |
+| projectile | `mcr13-w42-homing-target` | 6.71e-08 | 6.71e-08 | None | yes |
+| projectile | `mcr13-w42-homing2` | 7.45e-08 | 7.45e-08 | None | yes |
+| projectile | `mcr13-w42-laser` | 8.19e-08 | 8.19e-08 | None | yes |
+| projectile | `mcr13-w42-mg` | 4.94e-08 | 4.94e-08 | None | yes |
+| projectile | `mcr13-w42-missile` | 8.95e-08 | 8.95e-08 | None | yes |
+| projectile | `mcr13-w42-plasma-face` | 4.84e-08 | 4.84e-08 | None | yes |
+| projectile | `mcr13-w42-plasma-try2` | 4.84e-08 | 4.84e-08 | None | yes |
+| projectile | `mcr13-w42-plasma` | 4.84e-08 | 4.84e-08 | None | yes |
+| projectile | `mcr13-w42-quantum-face` | 1.34e-07 | 1.34e-07 | None | yes |
+| projectile | `mcr13-w42-quantum` | 1.34e-07 | 1.34e-07 | None | yes |
+| projectile | `mcr13-w42-swarmer-face` | 4.81e-07 | 4.81e-07 | None | yes |
+| projectile | `mcr13-w42-swarmer` | 4.81e-07 | 4.81e-07 | None | yes |
+| projectile | `mcr13-w43-plasma` | 4.87e-09 | 4.87e-09 | None | yes |
+| projectile | `mcr13-w43-quantum` | 1.20e-07 | 1.20e-07 | None | yes |
+| pair | `mcr13-cluster-m6-frag-a` | 9.97e-09 | 9.97e-09 | 0 | yes |
+| pair | `mcr13-cluster-m6-frag-b` | 1.13e-08 | 1.13e-08 | 0 | yes |
+| pair | `mcr13-cluster-m6-rear-a` | 7.74e-09 | 7.74e-09 | 0 | yes |
+| pair | `mcr13-disruptor-m3-a` | 4.93e-09 | 4.93e-09 | 0 | yes |
+| pair | `mcr13-emp-m4-a` | 4.89e-09 | 4.89e-09 | 0 | yes |
+| pair | `mcr13-emp-mine-m4-rear-a` | 6.84e-09 | 6.84e-09 | 0 | yes |
+| pair | `mcr13-glue-m4-rear-b` | 1.20e-09 | 1.20e-09 | 0 | yes |
+| pair | `mcr13-homing-m4-a` | 4.69e-09 | 4.69e-09 | 0 | yes |
+| pair | `mcr13-homing-m4-mov-a` | 4.99e-09 | 4.99e-09 | 0 | yes |
+| pair | `mcr13-homing-p1mov-a` | 3.02e-08 | 3.02e-08 | 0 | yes |
+| pair | `mcr13-mine-m4-rear-a` | 1.20e-09 | 1.20e-09 | 0 | yes |
+| pair | `mcr13-mine-m4-rear-b` | 1.20e-09 | 1.20e-09 | 0 | yes |
+| pair | `mcr13-oil-m4-rear-a` | 1.20e-09 | 1.20e-09 | 0 | yes |
+| pair | `mcr13-ram-buy-m4-a` | 2.98e-08 | 2.98e-08 | 0 | yes |
+| pair | `mcr13-ram-control-m4-a` | 2.98e-08 | 2.98e-08 | 0 | yes |
+| pair | `mcr13-swarmer-m4-b` | 3.35e-07 | 3.35e-07 | 0 | yes |
+| pair | `mcr13-swarmer-m4-c` | 3.35e-07 | 3.35e-07 | 0 | yes |
+| pair | `mcr13-t-armor-missile-a` | 4.74e-09 | 4.74e-09 | 0 | yes |
+| pair | `mcr13-t-mg-sustained-b` | 4.76e-09 | 4.76e-09 | 0 | yes |
+
+Tests on the final tree: dev preset build passes; ctest `dev` runs 105 tests: 103 pass,
+`native-race-projection-local-capture` is skipped (as before), and `inventory-audit-check` fails
+only because the generated `reconciliation.json` and `coverage.json` were stale after the
+FUNCTION_MAP edit (regenerated with `mcr_preservation_audit.py`; see the final check below).
+ctest `core`: 98 tests, the same audit-check failure, `msd-local-asset` disabled by the preset
+(it runs and passes under dev), `native-race-projection-local-capture` skipped. The asset tests
+`fun-terrain-edge-local-asset`, `fun-objective-candidates-local-asset` and
+`fun-projectile-original-trace-local-asset` pass in both presets against the canonical DAT
+(`extracted/asphalt-duell/datfile.dat`, SHA-256 beginning `0ee5d9ef`).
+
+Regression pins added to `tests/fun_projectile_owner_test.cpp` (asset-free, ctest
+`fun-projectile-owner`):
+
+- D-28 advance: position `0x1.b92ep-5`, direction `-0x1.636ep-1`, speed `0x1.0069p+3`; the stored
+  double-step result is `0x1.eb94p-8` (the long double form stores `0x1.eb93fep-8`).
+- D-28 gate: z `0x1.d999acp-5`, ground `0x1.00004ap-7`: the float difference rounds to 0.05 and
+  is therefore closed in float, but the exact difference is below 0.05 and the gate is open.
+- D-28 reflection: edge `(-0x1.d7569cp-2, -0x1.1d7182p-1)`, direction `(0x1.22cdcp-3, -0x1.79199ep-1)`;
+  y stores `-0x1.eccd24p-27` (the long double form stores `-0x1.eccd22p-27`).
+- D-28 edge contact on a synthetic triangle: the stepped segment gives reverse fraction
+  `0x1.3e1882p-1` and expiry `(0x1.b2e24ap-2, 0x1.b2e24ap-2)`; the segment from `prev - cur` gives
+  `0x1.3e1894p-1`.
+- D-27 fresh slot: a plasma shot from a car with ground 0.5, one step short of a boundary: the
+  seed is 0, the gate is closed, the shot is not reflected.
+- D-27 reused slot: eight cluster fragments on a 0.5 floor store 0.5 and expire; the next shot in
+  slot 0 seeds 0.5 from that memory and is reflected, although the car's ground is 0.
+
+Each D-27 pin was checked against the old seed (`static_cast<float>(car.ground_z)` restored in a
+scratch copy): both fail. The D-28 pin values are the expected values in the test file. The old
+forms are not compiled into the test, because the helpers are new, so the D-28 pins show the
+decoded result rather than a failing old build.
+
+Two expected-value edits were made during the work, each recorded here: the two-position overload
+used `previous - current` as the direction and failed two existing tests (fixed to
+`current - previous`); and the D-27 reused-slot pin initially used a counter-clockwise floor,
+which the clockwise-only point test rejects (fixed with clockwise faces).
+
+### 12.3 Limits that remain
+
+- Expiry product order (y and z): faithful to the decode, but the rounding difference is far below
+  float resolution, so no input was found that shows it; not pinned separately.
+- Compaction copy of the stored ground: no test separates the copy from keeping the old memory
+  value at the vacated index, so this step is decoded but not pinned.
+- Pool memory at process start is assumed zero (not decoded); the native memory lives in the
+  `FunFrontProjectileWorld` object, so a new world (a new race in the native app) starts from zero,
+  whereas the original keeps the memory for the process. This is not exercised by any capture.
+- The `h >= z` store branch is decoded; the native matches it by construction, and no capture
+  exercises an overlapping face.
+- The 53-bit control word is static (`_controlfp` at `0x4533ad`); the runtime value is unverified.
