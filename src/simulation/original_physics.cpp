@@ -1356,35 +1356,32 @@ static void original_barrier_pass(
                 v_dot_n = std::clamp(v_dot_n, -1.0, 0.0);
             }
 
-            // Collision damage, FUN_00409650 0x409c21..0x409d24 (static x86;
-            // see MCR-10-RACE-LIFECYCLE.md). u = clamp(1 + fwd.n, 0, 0.5) + 0.5
-            // (x87: -d - 0.5 reversed-subtracted from 0.5 = 1 + d),
-            // raw = -u * (v.n/|v|) * |v|, s = clamp(raw / (+0xaa8 / 2) * 1.4
-            // - 0.45, 0, 1), damage = ftol(s * 10 + 0.5) via FUN_0040ef00.
-            // +0xaa8 is the divisor of `speed / +0xaa8` in FUN_00408590
-            // (0x408aa1), mapped here to nominal_speed (UNVERIFIED mapping).
+            // Collision damage, FUN_00409650 0x409c21..0x409d24 (static x86; see
+            // analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md section 3). The chain is
+            // computed with float stores (original_barrier_impact in fun_damage.hpp):
+            // strength = clamp(raw / (+0xaa8 / 2) * 1.4f - 0.45f, 0, 1) and
+            // damage = ftol(strength * 10 + 0.5). The divisor is read directly as
+            // `fld DWORD [esi+0xaa8]` at 0x409ca9. Mapping that field to
+            // params.nominal_speed is inferred from one hit (MCR-10-RACE-LIFECYCLE.md).
             if (params.nominal_speed > 0.0F) {
-                const double head_on =
-                    1.0 + (state.forward_x * nx + state.forward_y * ny);
-                const double u = std::clamp(head_on, 0.0, 0.5) + 0.5;
-                const double raw = -(u * v_dot_n) * speed;
-                const double scale = std::clamp(
-                    raw / (static_cast<double>(params.nominal_speed) * 0.5) *
-                            1.4 - 0.45, 0.0, 1.0);
+                const auto impact = original_barrier_impact(
+                    state.forward_x, state.forward_y, nx, ny, state.vel_x, state.vel_y,
+                    params.nominal_speed);
+                const float scale = impact.strength;
                 // 0x409d29..0x409da7: queue 0x170 only when the previous
                 // cooldown is nonpositive and damage strength is positive.
                 state.barrier_sound_this_tick =
-                    state.barrier_sound_cooldown <= 0 && scale > 0.0;
+                    state.barrier_sound_cooldown <= 0 && scale > 0.0F;
                 // 0x409db2..0x409dd5 sets the voice's volume byte from the
                 // strength: ftol((s * 0.9f + 0.1f) * 255.0f).
                 if (state.barrier_sound_this_tick)
                     state.barrier_sound_level = static_cast<std::uint8_t>(
-                        (static_cast<double>(static_cast<float>(scale)) *
+                        (static_cast<double>(scale) *
                              static_cast<double>(0.9F) +
                          static_cast<double>(0.1F)) * 255.0);
                 state.barrier_sound_cooldown = 20; // 120 / 6
-                self_damage(static_cast<std::int32_t>(scale * 10.0 + 0.5));
                 // FUN_00409650 passes the car's own +0xaa4 as damage source.
+                self_damage(impact.damage);
             }
 
             const double coeff = 0.99 + 0.5 * v_dot_n;
@@ -1734,9 +1731,11 @@ bool step_original_vehicle(
     if (state.contact_state != GroundContactState::airborne &&
         state.slope_magnitude != 0.0F) {
         const double az = static_cast<double>(state.slope_azimuth);
-        const double f_mag = static_cast<double>(params.gravity_scale) *
-                             static_cast<double>(params.mass_scale) *
-                             static_cast<double>(state.slope_magnitude);
+        // 0x408bbe..0x408bd0: f_mag = (gravity * mass) * slope, all DWORD operands,
+        // then `fstp DWORD [esp+0x20]`: the product is stored as float.
+        const double f_mag = static_cast<float>(static_cast<double>(params.gravity_scale) *
+                                                static_cast<double>(params.mass_scale) *
+                                                static_cast<double>(state.slope_magnitude));
         const double cos_az = std::cos(az);
         const double sin_az = std::sin(az);
         const double t1 =
@@ -1824,8 +1823,11 @@ bool step_original_vehicle(
         // 0x408f6d..0x408fc5: the sign flip only runs when the steering angle is
         // non-zero (the zero-delta path jumps to 0x40910d), so straight reverse
         // driving reports a positive +0x730 (course 23 reverse capture).
-        state.speed_negative = (std::abs(delta) > 1e-7) && horiz_speed < 0.0;
-        if (std::abs(delta) > 1e-7) {
+        // 0x408f63 / 0x408b2c: the zero test is an exact `fcomp` against 0.0 on delta
+        // (`[esp+0x18]`), not a tolerance. A tiny nonzero delta (for example during
+        // oil or recovery blending) takes the steered branch in the original.
+        state.speed_negative = (delta != 0.0) && horiz_speed < 0.0;
+        if (delta != 0.0) {
             const double radius = wheelbase / delta;
             const double d_theta = (horiz_speed * dt_scale) * kInvDiv / radius;
             const double cx = state.pos_x + radius * state.forward_y;
@@ -1856,7 +1858,8 @@ bool step_original_vehicle(
         // 0x4091f0..0x409231 refresh the pitched forward EVERY Branch B tick;
         // only the d_yaw formula (0x409159..0x409177) is gated on delta != 0.
         double d_yaw = 0.0;
-        if (std::abs(delta) > 1e-7) {
+        // 0x409148..0x40914e: exact zero test on delta (see the Branch A note).
+        if (delta != 0.0) {
             const double radius = wheelbase / delta;
             d_yaw = (state.speed * kInvDiv / radius) * kSlideYawMultiplier;
         }

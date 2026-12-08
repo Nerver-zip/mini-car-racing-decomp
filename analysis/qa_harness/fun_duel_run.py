@@ -182,7 +182,8 @@ def garage_visit(buy: str, gap: int, t: int, who: int = 0
 def plan_route(buy: str | None, gap: float,
                model: int = 0, drivers: int = 2,
                buy1: str | None = None, model1: int = 0,
-               buy2: str | None = None, model2: int = 0
+               buy2: str | None = None, model2: int = 0,
+               world: int = 41,
                ) -> list[tuple[float, int, int, str]]:
     """Menu route as (time, x, y, screen-before) for each click (MCR-13 round 11).
 
@@ -195,7 +196,9 @@ def plan_route(buy: str | None, gap: float,
     """
     if drivers not in (2, 3):
         raise ValueError("drivers must be 2 or 3")
-    if buy is None and buy1 is None and buy2 is None and drivers == 2 and model1 == 0:
+    if not 41 <= world <= 51:
+        raise ValueError("world must be 41..51 (Fun tracks)")
+    if buy is None and buy1 is None and buy2 is None and drivers == 2 and model1 == 0 and world == 41:
         return list(ROUTE_SCREENS)
     gap = int(gap)  # the runner accepts integer click times only
     if gap < 1:
@@ -240,14 +243,20 @@ def plan_route(buy: str | None, gap: float,
             champ = f"p{driver}_champ_bought"
     tail.append((t, 55, 440, champ))  # last Start -> course selector
     t += gap
-    tail.append((t, 443, 449, "course_selector"))  # start race
+    # Course selector: '>' (510,239) once per world step above 41, 2 s apart (fun_ctf_route_driver.py).
+    # Only world 41 has a gate reference for its selector screen; other worlds keep the fixed time.
+    for _ in range(world - 41):
+        tail.append((t, 510, 239, "course_selector_arrow"))
+        t += 2
+    tail.append((t, 443, 449, "course_selector" if world == 41 else "course_selector_w"))  # start race
     return head + tail
 
 
 def build_route(buy: str | None, gap: float,
                 model: int = 0, drivers: int = 2,
                 buy1: str | None = None, model1: int = 0,
-                buy2: str | None = None, model2: int = 0) -> list[tuple[float, int, int]]:
+                buy2: str | None = None, model2: int = 0,
+                world: int = 41) -> list[tuple[float, int, int]]:
     """Menu route. Without a purchase this is the MCR-13 two-driver route unchanged.
 
     With a purchase (buy = 'weapon:N', 'defense:N' or 'special:N') the Fun options money is
@@ -273,7 +282,7 @@ def build_route(buy: str | None, gap: float,
     the route is the same as before.
     """
     return [(t, x, y) for t, x, y, _ in plan_route(buy, gap, model, drivers, buy1, model1,
-                                                    buy2, model2)]
+                                                    buy2, model2, world)]
 
 
 def sha256(path: Path) -> str:

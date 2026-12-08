@@ -12,8 +12,8 @@ garage steps between the vehicle selector and the course selector:
   garage            -> back (596,456) to the championship menu
   championship menu -> course selector (55,440) -> start
 
-The run is a batch run with no driving input (no KEY spans) and stops at tick
-MAX_TICK. FUN_UPGRADE_TRACE=1 makes the shim write fun_upgrade_car.bin, the car
+The run is a batch run and stops at tick MAX_TICK. By default it has no driving
+input; `--p0-key START:END:0xMASK` (repeatable, shim KEY) scripts participant 0. FUN_UPGRADE_TRACE=1 makes the shim write fun_upgrade_car.bin, the car
 bytes 0x700..0xb0f at the coordinator's post-update tick 504: solver output, top,
 drag, roll, acceleration, divisor, health, nominal speed and armor level.
 
@@ -190,7 +190,16 @@ def main() -> int:
     ap.add_argument("--special", type=int, default=0, choices=(0, 1, 2, 3, 4),
                     help="install garage special cell N (1 Ram-Booster, 2 Active armor, "
                          "3 Jumpjets, 4 Nitro); default 0 = none")
+    ap.add_argument("--p0-key", action="append", default=[], metavar="START:END:0xMASK",
+                    help="driving input span for participant 0 in sim ticks (shim KEY; "
+                         "0x01 throttle). Default: none (batch run, no driving)")
     args = ap.parse_args()
+    for spec in args.p0_key:
+        parts = spec.split(":")
+        if len(parts) != 3 or not all(p.strip() for p in parts):
+            raise SystemExit(f"--p0-key must be START:END:0xMASK, got {spec!r}")
+        if int(parts[1], 0) > args.max_tick:
+            raise SystemExit("--p0-key END must not exceed --max-tick")
     if args.time_trial and (args.motor or args.tires or args.armor):
         raise SystemExit("--time-trial has no garage: levels must be 0/0/0")
 
@@ -200,10 +209,11 @@ def main() -> int:
     qa_io = session / "qa-io"
     qa_io.mkdir(parents=True)
     config = session / "config.txt"
+    key_lines = "".join(f"KEY={spec}\n" for spec in args.p0_key)
     config.write_text(
         "MODE=batch\nMAX_TOTAL_STEPS=8000\nEXIT_ON_DONE=1\nRENDER_STRIDE=1000000000\n"
         "CAPTURE_EVERY=0\nALLOW_FALSE_START=1\nFUN_TRACE=1\nFUN_UPGRADE_TRACE=1\n"
-        f"MAX_SIM_TICKS={args.max_tick}\n",
+        f"MAX_SIM_TICKS={args.max_tick}\n" + key_lines,
         encoding="ascii",
     )
     if args.time_trial:
@@ -236,6 +246,7 @@ def main() -> int:
                       "special_cell": args.special,
                       "special": SPECIAL_NAMES.get(args.special)},
         "max_tick": args.max_tick,
+        "p0_keys": list(args.p0_key),
         "garage_click_gap_s": args.gap,
         "clicks": clicks,
         "profile_sha_before": before_hash,

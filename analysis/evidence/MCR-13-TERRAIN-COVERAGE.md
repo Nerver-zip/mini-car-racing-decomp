@@ -493,3 +493,15 @@ build/dev/mcr_fun_terrain_edge_asset_tests extracted/asphalt-duell/datfile.dat
   MATCH, [MCR-10 time trial report](../../docs/MCR-10-TIME-TRIAL-REPORT.md)); that is a different world.
 - **Driver-2 terrain effects: none new.** The round-11 driver-2 runs are flat-ground (world 41), so they add no slope,
   wall or layer row. The driver-2 Missile and Oil runs are shot and drop observations on flat ground only.
+
+## Round 12 addendum: course-edge contact at speed and the hazard census (2026-12-08)
+
+- **Course-edge contact at speed (flat world 41, observed and native-compared).** The purchased engine run
+  `mcr13-upgrade-drive-m0-m3b` drives straight into the course edge at speed 2.36: health 60 to 52 at tick 631, 52 to 50
+  at 662. The native replay at the same engine level reproduces both steps (health exact, position within 1.6e-6). This
+  is the car-versus-course-edge row (the barrier damage), not a projectile wall row. Source: [QA-HARNESS round 12](../../docs/QA-HARNESS.md#damage-collision-and-upgrade-driving-pilots-round-12-mcr-13-2026-12-08).
+- **Hazard census (offline, no pilot).** Type-2 hazard records: world 24 (Time Trial, 8 records) and world 46 (Fun, four
+  records, first at (1.03138, -0.99992)). None on worlds 41 to 45 or 47 to 51. A type-2 run on world 46 was not made: the
+  hazard planner found no route to record 0 (best approach 0.36 units, with and without damage allowed). The terrain rows
+  "Hazard" and world-46 coverage stay open.
+- **Projectile terrain rows:** unchanged in round 12 (the round 12 runs add no projectile wall or slope case).

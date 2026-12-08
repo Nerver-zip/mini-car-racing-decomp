@@ -731,6 +731,27 @@ void test_steering_direction_forward_and_reverse_two_models() {
     }
 }
 
+void test_tiny_steer_uses_exact_zero_test() {
+    // FUN_00408590 tests delta against 0.0 exactly (0x408f63 and 0x409148, `fcomp` with
+    // 0.0 on the steering delta in [esp+0x18]), not against a tolerance. A steer of 1e-9
+    // gives a delta near 3e-10, so reverse driving takes the steered branch and reports a
+    // signed speed. Exact zero steering keeps the straight branch.
+    const auto world = make_ground_world(32.0F);
+    const auto params = OriginalVehicleParameters::from_model_index(0U);
+    auto tiny = canonical_a1_initial_state();
+    for (int i = 0; i < 60; ++i) {
+        assert(step_original_vehicle(tiny, {1.0e-9F, -1.0F, 0U}, params, world));
+    }
+    assert(tiny.signed_speed < 0.0F);
+    assert(tiny.speed_negative);
+    auto straight = canonical_a1_initial_state();
+    for (int i = 0; i < 60; ++i) {
+        assert(step_original_vehicle(straight, {0.0F, -1.0F, 0U}, params, world));
+    }
+    assert(straight.signed_speed < 0.0F);
+    assert(!straight.speed_negative);
+}
+
 void test_steer_mirror_and_drive_key_mapping() {
     // FUN_00408590 has no sign branch on the steering target or smoothed value (0x408982 and
     // 0x408999 only test for zero), and the yaw law (0x408b04..0x408b39) is linear in it. So a
@@ -1566,6 +1587,7 @@ int main() {
     test_airborne_landing_on_flat_plane();
     test_neutral_steer_yaw_snap_course4_recurrence();
     test_steering_direction_forward_and_reverse_two_models();
+    test_tiny_steer_uses_exact_zero_test();
     test_steer_mirror_and_drive_key_mapping();
     test_multilayer_and_jump_acceptance_cases();
     test_offroad_themes_and_fatal_abyss();

@@ -256,6 +256,9 @@ def main() -> int:
     ap.add_argument("--capture-screens", action="store_true",
                     help="calibration: root capture one second before each step's click "
                          "(picker-<s>s.ppm), the source of fun_gate_refs.py references")
+    ap.add_argument("--world", type=int, default=41,
+                    help="Fun track 41..51 (course selector '>' steps from 41; only 41 has "
+                         "a gate reference for the selector)")
     ap.add_argument("--end-tick", type=int, default=900)
     ap.add_argument("--timeout", type=int, default=600, help="hard runner timeout, seconds")
     ap.add_argument("--pose-um", default="", metavar="X,Y,Z,YAW,FX,FY",
@@ -293,7 +296,8 @@ def main() -> int:
                          "or none (control: no garage purchase)")
     try:
         plan = plan_route(args.buy, args.gap, args.model, drivers=args.drivers, buy1=args.buy1,
-                          model1=args.model1, buy2=args.buy2, model2=args.model2)
+                          model1=args.model1, buy2=args.buy2, model2=args.model2,
+                          world=args.world)
     except ValueError as err:
         raise SystemExit(f"route: {err}")
     route = [(t, x, y) for t, x, y, _ in plan]

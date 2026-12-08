@@ -421,3 +421,25 @@ Evidence added in round 11; status wording above is unchanged by this section.
 - **World 40 (bridge and overpass rows):** no menu route reaches it. Still open; see [MCR-13 terrain coverage, round 11](MCR-13-TERRAIN-COVERAGE.md#round-11-addendum-world-40-reachability-and-the-terrain-rows-2026-12-08).
 - **Launch reliability (tooling, not a parity row):** readiness-gated clicks reached the race in all five gated launches of
   this round (see QA-HARNESS round 11).
+
+
+## Round 12 addendum (evidence notes, 2026-12-08)
+
+- **Plasma vehicle hit (section 1, row 2):** observed once (`mcr13-plasma-veh-a`): P1 60 to 30 at tick 517 from a
+  Plasma bought by P0 (garage cell 4, runtime ID 2, Micro), P0 unhurt, native exact (health and positions on every tick,
+  projectiles within 4.8e-9, no count mismatch). The vehicle-hit lifecycle now has one bounded case; a moving target,
+  a second hit, reflection off a car and the fire and impact sounds stay open. Source: [QA-HARNESS round 12](../../docs/QA-HARNESS.md#result-a-plasma-against-a-parked-car-observed-native-compared).
+- **Car-to-car collision (section 6, vehicle collision):** one moving-target contact observed (`mcr13-moving-contact-b`,
+  head-on, both cars 60 to 53 at tick 569). Native exact with `--collision`; without the step the replay diverges at that
+  tick, so the car-to-car step is required. Still partial: one speed pair and symmetric damage; the `c > 0` branch, unequal
+  masses, the spark, and a live Fun race with the pass enabled are open.
+- **Environmental damage (section 6):** a course-edge contact at speed (flat world 41) is observed and native exact
+  (`mcr13-upgrade-drive-m0-m3b`, 60 to 52 at 631, 52 to 50 at 662). The type-2 hazard (Fun world 46, four records) has no
+  run: no route was found by the planner. Environmental damage stays partial.
+- **Self damage (section 6):** no new run.
+- **Vehicle upgrades, driving (section 4, "the actual driving physics reflects purchased upgrades"):** engine level 3 with
+  a straight throttle run of 1100 ticks is observed and native exact (position within 1.6e-6, planar velocity within
+  2.1e-6, health exact). Level 0 diverges at tick 504. Tire and armor in motion, steering, braking and handling are still
+  open. This row stays "open" for those items; the engine straight-line case is bounded and observed.
+- **Checklist (section 12):** Plasma vehicle hit is met for one bounded case; car-to-car is partial (one contact); self
+  and environmental damage stay partial; the upgrade driving item is partial (engine, straight throttle).

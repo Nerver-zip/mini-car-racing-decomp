@@ -377,6 +377,55 @@ int main(int argc, char** argv) {
               "muzzle: the first update after reset uses the car's current pitch");
     }
 
+    // Pitched muzzle direction (FUN_0040aef0 0x40b0b9..0x40b0cb and FUN_00408590
+    // 0x409404..0x40948c). The origin uses the car matrix at car+0x56c, and the
+    // direction is its first column. That matrix is built as R_yaw R_pitch(-pitch)
+    // R_roll (roll applied first, all rows zero in the translation column), so the
+    // direction is (cos p cos y, cos p sin y, sin p) for stored pitch p and does not
+    // depend on roll. dz is nonzero for a pitched car: observed in
+    // mcr13-t-w47-ramp-fire-a (pitch 0.1655 rad at the fire tick, z trace matched).
+    {
+        const double pitch = 0.17, roll = 0.31, yaw = 0.4;
+        const auto muzzle = fun_weapon_muzzle(car_at(0.0, 0.0, 0.0, yaw, std::cos(yaw), std::sin(yaw), 0.0),
+                                              muzzle_extent,
+                                              FunMuzzleOrientation{yaw, pitch, roll});
+        const double length = std::sqrt(static_cast<double>(muzzle.direction.x) * muzzle.direction.x +
+                                        static_cast<double>(muzzle.direction.y) * muzzle.direction.y +
+                                        static_cast<double>(muzzle.direction.z) * muzzle.direction.z);
+        check(std::fabs(length - 1.0) < 1.0e-6, "muzzle: direction is a unit vector when pitched");
+        check(std::fabs(muzzle.direction.x - std::cos(pitch) * std::cos(yaw)) < 1.0e-6 &&
+                  std::fabs(muzzle.direction.y - std::cos(pitch) * std::sin(yaw)) < 1.0e-6 &&
+                  std::fabs(muzzle.direction.z - std::sin(pitch)) < 1.0e-6,
+              "muzzle: pitched direction is (cos p cos y, cos p sin y, sin p)");
+        const auto rolled = fun_weapon_muzzle(car_at(0.0, 0.0, 0.0, yaw, std::cos(yaw), std::sin(yaw), 0.0),
+                                              muzzle_extent,
+                                              FunMuzzleOrientation{yaw, pitch, 0.0});
+        check(std::fabs(rolled.direction.z - muzzle.direction.z) < 1.0e-6F &&
+                  std::fabs(rolled.direction.x - muzzle.direction.x) < 1.0e-6F,
+              "muzzle: roll does not change the direction");
+        // A straight Missile shot leaves the muzzle along that direction: its z advances by
+        // step * dz per tick (the first advance after the trigger tick).
+        auto course = CourseCollisionWorld::flat_plane(40.0F);
+        FunFrontProjectileWorld world(course);
+        world.reset({3, -1, -1});
+        auto car = car_at(0.0, 0.0, 0.0, yaw, std::cos(yaw), std::sin(yaw), 0.0);
+        car.pitch = pitch;
+        car.roll = roll;
+        auto ammo = one_round();
+        world.update(car, params, muzzle_extent, ammo, {true, false, false}, {true, false, false});
+        check(world.shots().size() == 1U, "muzzle: pitched trigger spawns one missile");
+        if (world.shots().size() == 1U) {
+            const float speed = 1.0F + 10.0F / fun_projectile_manager_rate;
+            const double step = static_cast<double>(speed) / static_cast<double>(fun_projectile_manager_rate);
+            const auto& shot = world.shots()[0];
+            const float expected_z = static_cast<float>(step * shot.motion.direction.z + muzzle.origin.z);
+            check(std::fabs(shot.motion.position.z - expected_z) < 1.0e-6F,
+                  "muzzle: a pitched shot moves in z by step * dz");
+            check(std::fabs(shot.motion.direction.z) > 0.1F,
+                  "muzzle: the pitched missile keeps a nonzero dz");
+        }
+    }
+
     // Asset part: the four static-pose captures (World, weapon, car words at tick 503).
     const std::filesystem::path dat_path = argc >= 2 ? std::filesystem::path(argv[1])
                                                     : std::filesystem::path{};

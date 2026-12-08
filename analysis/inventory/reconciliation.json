@@ -896,6 +896,7 @@
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
@@ -919,6 +920,7 @@
      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md"
     ]
    },
@@ -1000,6 +1002,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
@@ -1329,6 +1332,7 @@
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
@@ -1354,7 +1358,8 @@
     "mentions": [
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
-     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md"
     ]
    },
    {
@@ -1442,6 +1447,7 @@
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md"
     ]
    },
@@ -1482,6 +1488,7 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
@@ -1575,6 +1582,7 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
@@ -1587,7 +1595,8 @@
     "gap_start": null,
     "mapping": "contained_in_recognized_function",
     "mentions": [
-     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md"
     ]
    },
    {
@@ -1707,6 +1716,7 @@
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
@@ -1731,6 +1741,7 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
@@ -2487,6 +2498,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "formats/ASPHALT-DUELL-VISIBILITY-MAP.md"
     ]
    },
@@ -2870,6 +2882,7 @@
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/QA-DIFFERENTIAL-HARNESS.md"
     ]
    },
@@ -3287,6 +3300,7 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
@@ -3311,6 +3325,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
@@ -4829,6 +4844,7 @@
      "analysis/evidence/MCR-11-2-COLLISION-SPARK.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PR-DESCRIPTION.md",
      "analysis/evidence/MCR-13-PR-EVIDENCE.md",
@@ -4995,7 +5011,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md"
     ]
    },
    {
@@ -5301,6 +5318,7 @@
      "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "formats/ASPHALT-DUELL-VISIBILITY-MAP.md"
     ]
    },

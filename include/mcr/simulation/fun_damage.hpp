@@ -39,6 +39,69 @@ inline void record_fun_damage_penalty(OriginalVehicleState& car,
     car.fun_self_damage_penalty = car.current_health < 0 && source == victim;
 }
 
+// FUN_00409650 barrier damage strength and amount (0x409c21..0x409d24). The x87
+// code keeps the operands in the 53-bit double format but stores each
+// intermediate with `fstp DWORD`: the forward components, the normal components
+// ([esp+0x14] = normal y, [esp+0x18] = normal x), the planar velocity, the
+// planar speed ([esp+0x60]), the normal speed `v.n / |v|` ([esp+0x20]), the head-on
+// term clamped to [0, 0.5] plus 0.5 and the strength ([esp+0x64]). The amount is
+// `ftol(strength * 10 + 0.5)` through FUN_0040ef00. Constants (pinned EXE):
+// 0.5, 0.0, 1.0, -1.0, 2.0, 1.4f, 0.45f, 10.0.
+struct OriginalBarrierImpact {
+    float strength{};
+    std::int32_t damage{};
+};
+
+[[nodiscard]] inline OriginalBarrierImpact original_barrier_impact(
+    double forward_x, double forward_y, double normal_x, double normal_y,
+    double vel_x, double vel_y, float nominal_speed) noexcept {
+    const float fx = static_cast<float>(forward_x);
+    const float fy = static_cast<float>(forward_y);
+    const float nx = static_cast<float>(normal_x);
+    const float ny = static_cast<float>(normal_y);
+    const float vx = static_cast<float>(vel_x);
+    const float vy = static_cast<float>(vel_y);
+
+    // Head-on term: 1 + (forward . normal), stored as float and clamped to [0, 0.5].
+    const double d = static_cast<double>(fy) * static_cast<double>(ny) +
+                     static_cast<double>(fx) * static_cast<double>(nx);
+    float head = static_cast<float>(0.5 - ((-d) - 0.5));
+    if (head < 0.0F) {
+        head = 0.0F;
+    } else if (head > 0.5F) {
+        head = 0.5F;
+    }
+    const float u = static_cast<float>(static_cast<double>(head) + 0.5);
+
+    // Planar speed and normal speed, both stored as float.
+    const float speed = static_cast<float>(std::sqrt(vel_x * vel_x + vel_y * vel_y));
+    float normal_speed_ratio = static_cast<float>(
+        (static_cast<double>(vy) * static_cast<double>(ny) +
+         static_cast<double>(vx) * static_cast<double>(nx)) /
+        static_cast<double>(speed));
+    // 0x409bf1..0x409c14: > 0 stores 0; an unordered value (NaN, speed 0) fails
+    // the `< -1` test and is stored as -1, as the x87 flags give.
+    if (normal_speed_ratio > 0.0F) {
+        normal_speed_ratio = 0.0F;
+    }
+    if (!(normal_speed_ratio >= -1.0F)) {
+        normal_speed_ratio = -1.0F;
+    }
+
+    // raw = -(u * v.n/|v|) * |v|; scale = clamp(raw / (nominal / 2) * 1.4f - 0.45f, 0, 1).
+    const double raw = -(static_cast<double>(u) * static_cast<double>(normal_speed_ratio)) *
+                       static_cast<double>(speed);
+    const double half_nominal = static_cast<double>(nominal_speed) / 2.0;
+    float strength = static_cast<float>(raw / half_nominal * static_cast<double>(1.4F) -
+                                        static_cast<double>(0.45F));
+    if (strength < 0.0F) {
+        strength = 0.0F;
+    } else if (strength > 1.0F) {
+        strength = 1.0F;
+    }
+    return {strength, static_cast<std::int32_t>(static_cast<double>(strength) * 10.0 + 0.5)};
+}
+
 // FUN_0040d1f0: the hit position is float and vehicle position/velocity are
 // doubles. The stored float displacement and norm precede the velocity update.
 inline void apply_fun_impact_impulse(

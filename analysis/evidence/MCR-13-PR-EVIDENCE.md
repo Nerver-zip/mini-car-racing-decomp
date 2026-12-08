@@ -393,3 +393,22 @@ Plasma reflection on a slope, the unarmored control for the P1 Active-armor purc
 - **Validation:** 33 of 33 frontend smoke sessions PASS on `build/dev` (SHA-256 `f52fcbe7…`); dev and core ctest pass
   (display-backed tests excluded). The smoke matrix is not a parity proof.
 - **Not run:** world 40 (no route), four local drivers in Fun, pitched or sloped shot comparisons.
+
+## Round 12 addendum (evidence for the PR, 2026-12-08)
+
+- **Runs (new, ignored raw; no commits of captures):** `mcr13-plasma-veh-a` (Path A, gated), `mcr13-moving-contact-b`
+  (Path B, gated), `mcr13-upgrade-drive-m0-m3b` (Path D, fixed time). One launch failed before a manifest
+  (`mcr13-upgrade-drive-m0-m3`, menu stall, runner timeout; its run directory was removed before the retry).
+  Pilot budget: A 1 of 3, B 1 of 3, C 0 (the type-2 hazard route was not found), D 2 of 3.
+- **Results:** Plasma hits parked P1 (60 to 30 at tick 517), native exact. Head-on moving contact: both cars 60 to 53 at
+  569, native exact with the car-to-car step (and not without it). Purchased engine level 3, 1100 ticks of throttle:
+  native exact (position within 1.6e-6); level 0 diverges from tick 504. Course-edge contacts at speed: health 60 to 52
+  at 631 and 52 to 50 at 662, native exact.
+- **Tooling:** `fun_drive_compare.py` (new), `--p0-key` for the upgrade runner, `--world` for the duel and purchase runners
+  (default 41 unchanged). No native source change.
+- **Not claimed:** a moving or second Plasma target; Plasma attribution beyond the one shot; the `c > 0` restitution and the
+  spark; a live Fun race with the car-to-car pass enabled; tire and armor driving, steering and braking; the type-2 hazard
+  on world 46 (planner: no route found); world 40.
+- **Validation:** dev ctest 100 of 100 and core ctest 97 of 97 (display-backed tests excluded); `check_docs.py` passes;
+  `mcr_preservation_audit.py --check` passes; smoke matrix 33 of 33 PASS on `build/dev` (SHA-256 `8737246b…`). Details in
+  [QA-HARNESS round 12](../../docs/QA-HARNESS.md#validation-round-12).

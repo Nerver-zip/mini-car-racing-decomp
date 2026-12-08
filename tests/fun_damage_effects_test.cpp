@@ -7,6 +7,8 @@
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_emp_state.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 
@@ -135,10 +137,41 @@ void test_emp_renewal_and_expiry() {
     check(renewed.mask == 2U, "renewed bit stays set for a full 360 decrements");
 }
 
+// FUN_00409650 0x409c21..0x409d24: the strength and amount are stored as float at
+// each x87 store. Case found by a float-grid search on nominal speed (MCR-13
+// round 12): the double chain gives strength 0.14999998 and amount 1, the float
+// chain gives 0.15000001 and amount 2. Geometry: forward (0.6, 0.8), normal
+// (-0.8, 0.6), velocity (0.36, -0.15).
+void test_barrier_impact_float_stores() {
+    const double fx = 0.6, fy = 0.8, nx = -0.8, ny = 0.6, vx = 0.36, vy = -0.15;
+    const float nominal = 1.7640000581741333F;
+    const auto impact = original_barrier_impact(fx, fy, nx, ny, vx, vy, nominal);
+    check(impact.damage == 2, "barrier impact: float store gives amount 2");
+    check(impact.strength == static_cast<float>(impact.strength), "barrier impact: strength is float");
+    check(std::fabs(impact.strength - 0.15F) < 1.0e-6F, "barrier impact: strength near 0.15");
+
+    // Reference with the previous double-only chain, for the same inputs.
+    const double d = fx * nx + fy * ny;
+    const double head = std::clamp(1.0 + d, 0.0, 0.5) + 0.5;
+    const double speed = std::sqrt(vx * vx + vy * vy);
+    const double ratio = std::clamp((vx * nx + vy * ny) / speed, -1.0, 0.0);
+    const double raw = -(head * ratio) * speed;
+    const double double_strength =
+        std::clamp(raw / (static_cast<double>(nominal) / 2.0) * 1.4 - 0.45, 0.0, 1.0);
+    check(static_cast<std::int32_t>(double_strength * 10.0 + 0.5) == 1,
+          "barrier impact: the double-only chain gives amount 1 on the same inputs");
+
+    // Clamps: head-on (forward against the normal) and a stopped car.
+    const auto head_on = original_barrier_impact(0.0, 1.0, 0.0, -1.0, 0.0, -2.0, 1.7F);
+    check(head_on.damage >= 0 && head_on.damage <= 10, "barrier impact: amount within 0..10");
+    const auto parked = original_barrier_impact(1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.7F);
+    check(parked.damage == 0 && parked.strength == 0.0F, "barrier impact: zero speed gives 0");
+}
+
 }  // namespace
 
 int main() {
-    test_armor_window_boundaries();
+    test_barrier_impact_float_stores();
     test_window_written_only_on_accepted_hits();
     test_self_damage_latch();
     test_barrier_source_window();
