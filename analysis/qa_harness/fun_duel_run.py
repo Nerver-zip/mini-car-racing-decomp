@@ -106,7 +106,10 @@ CONTACT_RADIUS = 3.0  # units; shim records pairs closer than this
 WEAPON_CELLS = {1: ("Laser", 4), 2: ("Standard machinegun", 0), 3: ("Missile", 3),
                 4: ("Plasma", 2), 5: ("Disruptor", 8), 6: ("EMP-Missile", 6),
                 7: ("Swarmer", 5), 8: ("Homing", 1), 9: ("Quantumtorpedo", 7)}
-DEFENSE_CELLS = {1: "Standard mine", 2: "Oil", 3: "Glue", 4: "EMP-Mine"}
+DEFENSE_CELLS = {1: "Standard mine", 2: "Oil", 3: "Glue", 4: "EMP-Mine", 5: "Clustermine"}
+# Garage Special tab and list cells (fun_upgrade_runtime.py): cell 1 Ram-Booster, 2 Active armor.
+SPECIAL_CELLS = {1: "Ram-Booster", 2: "Active armor", 3: "Jumpjets", 4: "Nitro"}
+GARAGE_SPECIAL_TAB = (572, 357)
 GARAGE_BACK = (596, 456)
 GARAGE_DEFENSE_TAB = (460, 358)
 MONEY_HIGH = (73, 555, 259)  # Fun options high money (as fun_upgrade_runtime.py)
@@ -147,25 +150,38 @@ def build_route(buy: str | None, gap: float,
     t += gap
     tail.append((t, 439, 432))  # P0 championship menu (Buy car after a model step)
     t += gap
-    tail.append((t, 170, 441))  # garage
-    t += gap
     kind, _, number = buy.partition(":")
-    cell = int(number)
-    if kind == "weapon":
-        if cell not in WEAPON_CELLS:
-            raise ValueError("weapon cell must be 1..9")
-        tail.append((t, *cell_xy(cell)))
-    elif kind == "defense":
-        if cell not in DEFENSE_CELLS:
-            raise ValueError("defense cell must be 1..4")
-        tail.append((t, *GARAGE_DEFENSE_TAB))
-        t += gap
-        tail.append((t, *cell_xy(cell)))
+    if buy == "none":
+        # Control: the same route and P0 model with no garage visit (no purchase).
+        pass
     else:
-        raise ValueError("buy must be weapon:N or defense:N")
-    t += gap
-    tail.append((t, *GARAGE_BACK))  # championship menu
-    t += gap
+        tail.append((t, 170, 441))  # garage
+        t += gap
+        if kind == "special":
+            # Special tab, then the list cell (one purchase; fun_upgrade_runtime.py).
+            cell = int(number)
+            if cell not in SPECIAL_CELLS:
+                raise ValueError("special cell must be 1..4")
+            tail.append((t, *GARAGE_SPECIAL_TAB))
+            t += gap
+            tail.append((t, *cell_xy(cell)))
+        else:
+            cell = int(number)
+            if kind == "weapon":
+                if cell not in WEAPON_CELLS:
+                    raise ValueError("weapon cell must be 1..9")
+                tail.append((t, *cell_xy(cell)))
+            elif kind == "defense":
+                if cell not in DEFENSE_CELLS:
+                    raise ValueError("defense cell must be 1..5")
+                tail.append((t, *GARAGE_DEFENSE_TAB))
+                t += gap
+                tail.append((t, *cell_xy(cell)))
+            else:
+                raise ValueError("buy must be weapon:N, defense:N, special:N or none")
+        t += gap
+        tail.append((t, *GARAGE_BACK))  # championship menu
+        t += gap
     tail.append((t, 55, 440))  # next -> participant 1 selector
     t += gap
     tail.append((t, 439, 432))  # participant 1 championship menu

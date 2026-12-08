@@ -897,7 +897,7 @@ for the whole run. The new runs also record `FUN_DUEL_EMP_TRACE` (both participa
 health, damage source, EMP mask and counters, glue flag, velocity; `fun_duel_emp.bin`,
 shim gated, read-only) and `FUN_PROJ_STATE` (projectile slots).
 
-Purchase option: `--buy weapon:N` (list cell 1..9) or `--buy defense:N` (1..4) buys
+Purchase option: `--buy weapon:N` (list cell 1..9), `--buy defense:N` (1..5; 5 is the cluster mine) or `--buy special:N` (1..4, Special tab) buys, or `--buy none` runs the same route with no garage purchase (control)
 for P0 through the garage after setting Fun options money high (click 555,259).
 The purchase driver `fun_purchase_contact_run.py` adds `--model N` (0..7, default 0),
 which steps P0's car first; weapon 6 needs model 4, 5 or 6. The
@@ -1101,8 +1101,8 @@ and the `--d27-probe` option of `fun_purchase_contact_run.py`.
 ## Non-owner rear-item contacts (MCR-13, 2026-12-07)
 
 `fun_purchase_contact_run.py --buy defense:N --model M --rear-trace` buys a
-defense item (N = 1 standard mine, 2 Oil, 3 Glue, 4 EMP-mine) in the original
-garage for P0. `--rear-trace` sets `FUN_TRACE=1` and the new shim key
+defense item (N = 1 standard mine, 2 Oil, 3 Glue, 4 EMP-mine, 5 Clustermine) in the
+original garage for P0. `--rear-trace` sets `FUN_TRACE=1` and the shim key
 `FUN_REAR_TRACE=1`. That key records `fun_rear_objects.bin` (the 600-slot pool
 and the rear charge at ticks 498-640) and `fun_rear_contact.bin` without
 preparing anything. It is trace only; the pre-existing `FUN_PREPARE_REAR` both
@@ -1115,33 +1115,63 @@ Rules learned from these runs (apply to every key span in the duel driver):
 - **Input-poll alignment:** a press first acts at the next multiple of 6. A
   span such as `500:502:0x80` never reaches a poll tick and spends no charge.
   Use a span that contains a multiple of 6 (`500:506` covers tick 504).
+- **Spans are half-open:** `500:600` is the same input as `500:599`. The
+  original's P1 throttle span is therefore `500:599`.
 - **Defense availability:** the garage mounts a defense item only if the car model
   allows it (`frontend_vehicle_tables.hpp`). The Micro car (model 0) can take only
-  Oil; the standard mine needs model 2-7, and model 4 takes mine, oil, glue and
-  EMP-mine.
+  Oil; the standard mine needs model 2-7, model 4 takes mine, oil, glue and
+  EMP-mine, and the cluster mine (defense:5) is bought with model 6.
 - **Prepared pose:** `--pose-um 4852646,-1200000,0,1570796,0,1000000 --pose-tick 499`
   puts P0 on P1's parked lane at (4.852646, -1.2), facing +Y. This is prepared, and
-  P0 is then driven away with `0x05`. P1 is parked (model 0 at (4.852646, -2.439214))
-  and scripted with `--p1-key 500:600:0x01`.
+  P0 is then driven away with `0x05` (`--p0-key 507:545:0x05`, after `500:506:0x85`).
+  P1 is parked (model 0 at (4.852646, -2.439214)) and scripted with `--p1-key 500:599:0x01`
+  where it is driven.
 
-Runs (all model-4 P0, prepared pose, scripted P1, end tick 640):
+Runs (prepared pose, P0 purchase as listed, end tick as listed):
 
-| Run | Item | Result |
+| Run | Purchase, P0 model | P1 | Result |
+| --- | --- | --- | --- |
+| `mcr13-mine-m4-rear-a` | mine, span 500:502 | scripted | no charge spent (poll tick missed); not contact evidence |
+| `mcr13-mine-m4-rear-b` | `defense:1`, model 4 | scripted, end 640 | mine at tick 504, P1 hit at tick 600 (60 to 30, source P0), freed on hit |
+| `mcr13-oil-m4-rear-a` | `defense:2`, model 4 | scripted, end 640 | oil at tick 504, P1 recovery 180 from tick 601, no damage, persists |
+| `mcr13-emp-mine-m4-rear-a` | `defense:4`, model 4 | scripted `500:599:0x01`, end 640 | captured: EMP object consumed at 600 on P1, P1 60 to 50 (source 0), EMP mask 8 and counter 360 from 600, P1 velocity at 601 matched by native to 1e-8 |
+| `mcr13-cluster-m6-rear-a` | `defense:5`, model 6 | parked (no keys), end 700 | captured: cluster live from 504 (lifetime 108), freed at 612 with eight front shots (fragments, deployer 0); no car hit |
+| `mcr13-glue-m4-rear-a` | `defense:3`, model 4 | scripted, end 640 | `runner_failed` after 449 s: the game stayed at the main menu under host load (up to 8.4). Not contact evidence; counted against the pilot budget |
+
+Native comparison (`analysis/qa_harness/fun_pair_replay.cpp` and
+`fun_pair_compare.py`, not in ctest except through the asset test):
+
+- `FUN_PAIR_P0_KEYS` and `FUN_PAIR_P1_KEYS` take the shim's `START:END:MASK` spans
+  for either car (0x40 front 1, 0x80 rear). `FUN_PAIR_REAR_ID` equips the rear item.
+  The output adds `r,` rows for the live rear pool, and `p` rows now carry the glue
+  flag (column 18) and the forward vector (columns 19, 20).
+- `fun_pair_compare.py --rear-id N` runs the replay for a purchased rear item and
+  compares the rear pool and the P0 keys from the manifest.
+- `fun_pair_compare.py --collision` runs `CombatScenario` with `vehicle_collisions`
+  on, for the car-to-car pair. The P0 flag comes from the original (`+0xb08`).
+  Probe-only: `FUN_PAIR_VEHICLE_COLLISIONS`, `FUN_PAIR_COLLISION_P0` and
+  `FUN_PAIR_COLLISION_P1` are opt-in and set the body extents, mass and `ram_booster`.
+- The P0 steering agreement depends on the steering anchor binding in
+  `CombatScenario`, which is described in `MCR-13-PAIR-REPLAY-STEERING.md`. Earlier
+  "P0 about 2x" readings predate that fix.
+
+Car-to-car runs (MCR-13, 2026-12-07; `fun_purchase_contact_run.py --model 4 --buy special:1`
+for the purchase and `--buy none` for the control, with `FUN_COLLISION_TRACE=1`, end tick 700):
+
+| Run | Purchase | Result |
 | --- | --- | --- |
-| `mcr13-mine-m4-rear-a` | mine, span 500:502 | no charge spent (poll tick missed); not contact evidence |
-| `mcr13-mine-m4-rear-b` | mine, span 500:506 | mine at tick 504, P1 hit at tick 600 (60 to 30, source P0), freed on hit |
-| `mcr13-oil-m4-rear-a` | oil, span 500:506 | oil at tick 504, P1 recovery 180 from tick 601, no damage, persists |
+| `mcr13-ram-buy-m4-a` | `special:1` (Ram-Booster) | P0 flag `+0xb08 = 1` at 598; P1 victim 60 to 29 (damage 31) at 598 and 29 to 21 at 654; P0 damage 1 |
+| `mcr13-ram-control-m4-a` | `none` | P1 60 to 53 (damage 7) at 598, no second contact; P0 damage 1 |
 
-Native replay of the mine run (not in ctest; `analysis/qa_harness/fun_pair_replay.cpp`,
-compile with `c++ -std=c++20 -O1 -Iinclude ...` against `build/dev`): the environment
-variables `FUN_PAIR_P0_KEYS` and `FUN_PAIR_P1_KEYS` take the shim's `START:END:MASK`
-spans for either car (0x40 front 1, 0x80 rear), `FUN_PAIR_REAR_ID` equips the rear item,
-and the output adds `r,` rows for the live rear pool. P1 agrees with the original exactly
-when its span ends at 599; a span that ends at 600 keeps one extra throttle tick. P0's
-lateral response under steering is about 2x the original's (open). The probe
-`FUN_PAIR_STEER_SCALE` (default 1) is only a diagnostic.
+Both runs place P0 at (4.852646, -3.5) facing +Y at tick 499 with P0 throttle `500:640:0x01`.
 
-Evidence: [MCR-13 rear contact](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md),
-section "Observed non-owner contacts". The earlier `mcr13-mine-buy-*` and
-`mcr13-mine-lane-a` runs used the model 0 P0 and are not contact evidence. Glue,
-EMP-mine and cluster were not run (pilot budget for this path).
+The earlier `mcr13-mine-buy-*` and `mcr13-mine-lane-a` runs used the model 0 P0 and are
+not contact evidence. Evidence: [MCR-13 rear contact](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md),
+section "Observed purchased EMP mine and cluster" and "Observed non-owner contacts";
+[MCR-13 car collision](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md), section
+"Purchased Ram-Booster car-to-car contact". Regression: `tests/fun_rear_pair_asset_test.cpp`
+(`fun-rear-pair-local-asset`, status 77 when the DAT is absent).
+
+Pilot budget (this round): rear path 3 of 3 used (`mcr13-glue-m4-rear-a` failed, glue not
+captured); Ram path 2 of 3 used. One cluster launch started at host load 4.15 (gate is below 4);
+this is a recorded process deviation.

@@ -620,10 +620,10 @@
    "verified": 7
   },
   "collision": {
-   "functions": 29,
-   "game_logic": 29,
-   "implemented": 27,
-   "verified": 22
+   "functions": 30,
+   "game_logic": 30,
+   "implemented": 28,
+   "verified": 23
   },
   "hud": {
    "functions": 35,
@@ -662,8 +662,8 @@
    "verified": 28
   },
   "physics": {
-   "functions": 34,
-   "game_logic": 34,
+   "functions": 35,
+   "game_logic": 35,
    "implemented": 34,
    "verified": 29
   },
@@ -698,10 +698,10 @@
    "verified": 0
   },
   "vehicle_data": {
-   "functions": 30,
-   "game_logic": 30,
-   "implemented": 26,
-   "verified": 23
+   "functions": 31,
+   "game_logic": 31,
+   "implemented": 27,
+   "verified": 24
   },
   "windowing": {
    "functions": 23,
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "330f381c666fcbd922dece82bda5c8fcac854a5cb4b523152034b672a0c11c3f",
+    "function_map": "89fc3f248be8a7359bfd5230803fc65764d4e4baed0573f9bef8b7639d55c461",
     "manual_review": "1e863acc3615ff75de7e973e41a745d27b60e3ea1a5b1fb09afd7ffc03d7bf20"
    },
    "inventory": {

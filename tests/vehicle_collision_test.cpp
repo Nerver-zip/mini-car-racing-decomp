@@ -224,6 +224,81 @@ void test_captured_original_contact() {
           "captured spin terms match the original yaw");
 }
 
+// Captured original car-to-car contact with a purchased Ram-Booster (MCR-13 runs
+// mcr13-ram-buy-m4-a and mcr13-ram-control-m4-a, tick 598; analysis/evidence/
+// MCR-13-CAR-COLLISION-RAM-BOOSTER.md). Participant 1 (parked Micro, car i = this) is
+// the first car; participant 0 (model 4 with Ram-Booster, +0xb08 = 1 before the call)
+// is the second. The original charges participant 1 31 (tripled impulse 3.0730 from
+// the other car's flag) and participant 0 1 (its own flag is not read by its own
+// impulse). The control, identical bodies with the flag clear, charges 7 and 1.
+void test_captured_original_ram_booster_contact() {
+    const std::array<float, 4> extents_p1{-0.04513867571949959F, 0.04537500441074371F,
+                                          -0.08921387046575546F, 0.08921387046575546F};
+    const std::array<float, 4> extents_p0{-0.05648242309689522F, 0.057664062827825546F,
+                                          -0.13624316453933716F, 0.13624316453933716F};
+    const auto run = [&](bool source_flag, std::int32_t expect_p1, std::int32_t expect_p0,
+                         const std::string& label) {
+        const auto expect = [&](bool ok, const char* what) {
+            check(ok, (label + ": " + what).c_str());
+        };
+        VehicleCollisionBody a;  // participant 1, first car
+        a.pos_x = 0x1.3691c2042fee5p+2;
+        a.pos_y = -0x1.3838263000000p+1;
+        a.pos_z = -0x1.b4e81c71c71c7p-13;
+        a.vel_x = 0x0.0p+0;
+        a.vel_y = 0x0.0p+0;
+        a.yaw = 0x1.921fb54524550p+0;
+        a.cos_yaw = -0x1.c306f72d00000p-33;
+        a.sin_yaw = 0x1.0000000000000p+0;
+        a.extents = extents_p1;
+        a.nominal_mass = 0x1.1fb61e0000000p+1F;
+        a.participant = 1;
+        a.grip = true;
+        a.geometry_dirty = true;
+
+        VehicleCollisionBody b;  // participant 0, second car (source of the flag)
+        b.pos_x = 0x1.3691cd9e5e506p+2;
+        b.pos_y = -0x1.53173196c4bb1p+1;
+        b.pos_z = -0x1.b4e81c71c71c7p-13;
+        b.vel_x = 0x1.a9da58dd2b517p-19;
+        b.vel_y = 0x1.eb2f7b6ec5421p+0;
+        b.yaw = 0x1.921fb54524550p+0;
+        b.cos_yaw = -0x1.c306f72d00000p-33;
+        b.sin_yaw = 0x1.0000000000000p+0;
+        b.extents = extents_p0;
+        b.nominal_mass = 0x1.5f37d80000000p+1F;
+        b.participant = 0;
+        b.grip = true;
+        b.geometry_dirty = true;
+        b.ram_booster = source_flag;
+
+        const auto out = resolve_vehicle_collision(a, b);
+        expect(out.contact && out.damage_count == 2U, "contact charges both cars");
+        expect(out.damage[0].victim == 0U && out.damage[0].amount == expect_p1 &&
+                  out.damage[0].cause == 0,
+              "participant 1 takes the expected damage from participant 0");
+        expect(out.damage[1].victim == 1U && out.damage[1].amount == expect_p0 &&
+                  out.damage[1].cause == 1,
+              "participant 0 takes the expected damage from participant 1");
+        if (source_flag) {
+            // Damage 31 is trunc(10 * 3.0730 + 0.5): the impulse without the -0.3 offset, x3.
+            expect(near(out.max_impulse, 3.0730, 1e-3), "tripled impulse 3.0730");
+        } else {
+            expect(near(out.max_impulse, 0.7243, 1e-3), "plain impulse 0.7243");
+        }
+        expect(near(a.vel_x, -0x1.6077990000000p-17, 1e-6) &&
+                  near(a.vel_y, 0x1.641c068000000p+0, 1e-6),
+              "participant 1 velocity matches the original");
+        expect(near(b.vel_x, 0x1.caee2f0000000p-17, 1e-6) &&
+                  near(b.vel_y, 0x1.0e26eb0000000p-1, 1e-6),
+              "participant 0 velocity matches the original");
+        expect(near(a.yaw, 0x1.921fb9b4e3afbp+0, 1e-6) && near(b.yaw, 0x1.921fb9b4e3e50p+0, 1e-6),
+              "spin yaw matches the original");
+    };
+    run(true, 31, 1, "Ram-Booster run (tick 598)");
+    run(false, 7, 1, "no-purchase control (tick 598)");
+}
+
 void test_ram_booster_source_flag() {
     // Only the source flag changes the impulse: it removes the -0.3 offset and
     // triples the clamped value. The attacker's flag affects damage it deals.
@@ -296,6 +371,7 @@ int main() {
     test_height_gate();
     test_head_on_contact();
     test_captured_original_contact();
+    test_captured_original_ram_booster_contact();
     test_ram_booster_source_flag();
     test_stationary_overlap();
     test_protection_interaction();

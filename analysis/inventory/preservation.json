@@ -10993,7 +10993,7 @@
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Every six race ticks, loops participant entries, resolves `driver_index=map[i]`, skips when `flags[driver_index] & 2` is set, and otherwise sends normalized input to `FUN_0040d2b0` for driver record `base+3000*driver_index` (`0x44806c\u20130x4480c8`).",
+   "fidelity_scope": "Every six race ticks, loops participant entries, resolves `driver_index=map[i]`, skips when `flags[driver_index] & 2` is set, and otherwise sends normalized input to `FUN_0040d2b0` for driver record `base+3000*driver_index` (`0x44806c\u20130x4480c8`). The steer byte is `q(0) - q(2)` and the throttle byte `q(1) - q(3)`, each `q` a full-scale 100 or 0 from `FUN_0042aa70` (value stored at `0x429c32`); the coordinator calls the poll only when `tick % 6 == 0` (`0x41f160..0x41f17d`). No ramp. ([MCR-13-PAIR-REPLAY-STEERING.md](../analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md))",
    "id": "fn_00447f50",
    "implementation": "not_implemented",
    "known_divergences": [],

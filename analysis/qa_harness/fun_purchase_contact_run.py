@@ -3,9 +3,11 @@
 
 Batch-mode counterpart of fun_duel_run.py for absolute-tick key scripts:
 
-  * P0 (participant 0) buys one item through the original garage (--buy weapon:N or
-    defense:N, the same menu route as fun_duel_run.py). Nothing is prepared: no pose,
-    no weapon round, no health, score or projectile field is written.
+  * P0 (participant 0) buys one item through the original garage (--buy weapon:N,
+    defense:N or special:N (Ram-Booster is special:1), the same menu route as
+    fun_duel_run.py); --buy none runs the same route with no garage visit (control).
+    Nothing is prepared: no pose, no weapon round, no health, score or projectile field
+    is written.
   * P0 keys are scripted per race tick with --p0-key START:END:0xMASK (shim KEY).
     Bits: 0x01 up, 0x40 front 1 (EMP-Missile), 0x80 rear (mine drop).
   * P1 (participant 1) is parked unless --p1-key spans are given (shim P1KEY with
@@ -42,6 +44,7 @@ from analysis.qa_harness.fun_duel_run import (  # noqa: E402
     DAT_SHA,
     DEFENSE_CELLS,
     EXE_SHA,
+    SPECIAL_CELLS,
     PROFILE,
     SEED,
     UNSET_ENV,
@@ -220,9 +223,12 @@ def main() -> int:
     args = ap.parse_args()
 
     kind, _, number = args.buy.partition(":")
-    if not ((kind == "weapon" and int(number) in WEAPON_CELLS) or
-            (kind == "defense" and int(number) in DEFENSE_CELLS)):
-        raise SystemExit("--buy must be weapon:N (1..9) or defense:N (1..4)")
+    if args.buy != "none" and not (
+            (kind == "weapon" and number.isdigit() and int(number) in WEAPON_CELLS) or
+            (kind == "defense" and number.isdigit() and int(number) in DEFENSE_CELLS) or
+            (kind == "special" and number.isdigit() and int(number) in SPECIAL_CELLS)):
+        raise SystemExit("--buy must be weapon:N (1..9), defense:N (1..5), special:N (1..4) "
+                         "or none (control: no garage purchase)")
     route = build_route(args.buy, args.gap, args.model)
     p0_spans = [parse_key_span(s) for s in args.p0_key]
     p1_spans = [parse_key_span(s) for s in args.p1_key]

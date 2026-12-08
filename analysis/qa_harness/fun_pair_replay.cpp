@@ -12,7 +12,7 @@
 // (engine 2, tire 2, armor 0), as in production_participant.
 //
 // Output (stdout, CSV). One row per participant per tick, then one row per live shot:
-//   kind=p,tick,id,active,health,protection,emp_mask,emp0..emp5,x,y,vx,vy,ammo
+//   kind=p,tick,id,active,health,protection,emp_mask,emp0..emp5,x,y,vx,vy,ammo,glue,fx,fy
 //   kind=s,tick,id,slot,x,y,z,dx,dy,dz,speed,ground,weapon,layer,lifetime,hit_mask
 // Build (dev libraries; no game assets needed to build):
 //   c++ -std=c++20 -O1 -Iinclude -o /tmp/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp
@@ -28,6 +28,8 @@
 //       (used to probe the post-impact decay without a projectile).
 //   FUN_PAIR_PRINT_PARAMS=1   print P1's contact ellipse and start state, then the run.
 //   FUN_PAIR_P1_KEYS=START:END:MASK[,...]   script P1 with shim key masks (see main).
+//   FUN_PAIR_VEHICLE_COLLISIONS=1 with FUN_PAIR_COLLISION_P0/P1="ext0,ext1,ext2,ext3,mass[,ram]"
+//       enables the opt-in car-to-car step; the ram field sets P0's Ram-Booster source flag.
 //
 // Limits: P1 is a parked participant with the same physics as the original car on a
 // neutral script; it is not a replay of the original P1 input. Prepared poses are
@@ -116,16 +118,12 @@ Pose read_pose(char** argv, int first) {
 
 } // namespace
 
-float steer_scale() {
-    static const float value = [] {
-        const char* text = std::getenv("FUN_PAIR_STEER_SCALE");
-        return text ? static_cast<float>(std::atof(text)) : 1.0F;
-    }();
-    return value;
-}
-
-// START:END:MASK[,...] inclusive spans in the shim's QA key masks (0x01 up, 0x02 down,
-// 0x04 left, 0x08 right, 0x40 front 1, 0x80 rear). Returns false on a malformed spec.
+// START:END:MASK[,...] spans in the shim's QA key masks (0x01 up, 0x02 down, 0x04 left,
+// 0x08 right, 0x40 front 1, 0x80 rear). The span is HALF-OPEN, [START, END), as in the
+// shim's lookup_batch_mask / lookup_p1_key_mask (dinput_qa_shim.c): KEY=500:506 covers
+// ticks 500..505. Steering is the full +-1 that the game's driver byte carries
+// (driver_steer_i8 = -100 / +100); the original clamps the value the same way.
+// Returns false on a malformed spec.
 bool apply_key_spans(const char* text, std::vector<CombatScriptInput>& script,
                      std::uint64_t end_tick) {
     const char* cursor = text;
@@ -140,13 +138,12 @@ bool apply_key_spans(const char* text, std::vector<CombatScriptInput>& script,
         const auto mask = std::strtoul(cursor, &end, 0);
         if (end == cursor) return false;
         cursor = end;
-        for (auto t = start; t <= last && t <= end_tick; ++t) {
+        for (auto t = start; t < last && t <= end_tick; ++t) {
             auto& input = script[t];
             if (mask & 0x01U) input.vehicle.throttle = 1.0F;
             if (mask & 0x02U) input.vehicle.throttle = -1.0F;
-            // FUN_PAIR_STEER_SCALE (probe only, default 1) scales the key steering magnitude.
-            if (mask & 0x04U) input.vehicle.steering = -1.0F * steer_scale();
-            if (mask & 0x08U) input.vehicle.steering = 1.0F * steer_scale();
+            if (mask & 0x04U) input.vehicle.steering = -1.0F;
+            if (mask & 0x08U) input.vehicle.steering = 1.0F;
             if (mask & 0x40U) input.fire_held[0] = true;
             if (mask & 0x80U) input.rear_held = true;
         }
@@ -235,8 +232,8 @@ int main(int argc, char** argv) {
     auto p1 = make_participant(1, model1, *view1, pose1);
     p1.script.assign(end_tick + 1U, CombatScriptInput{});
     // FUN_PAIR_P1_KEYS=START:END:MASK[,...] scripts participant 1 with the shim's QA key
-    // masks (0x01 up, 0x02 down, 0x04 left, 0x08 right; the P1KEY channel). Inclusive
-    // tick spans; an absent variable keeps P1 neutral (parked).
+    // masks (0x01 up, 0x02 down, 0x04 left, 0x08 right; the P1KEY channel). Half-open
+    // tick spans, as the shim reads them; an absent variable keeps P1 neutral (parked).
     if (const char* text = std::getenv("FUN_PAIR_P1_KEYS")) {
         if (!apply_key_spans(text, p1.script, end_tick)) return 2;
     }
@@ -275,6 +272,26 @@ int main(int argc, char** argv) {
         p1.initial.emp.mask = static_cast<std::uint32_t>(std::strtoul(text, nullptr, 0));
         for (auto& counter : p1.initial.emp.remaining) counter = 360;
     }
+    // Probe-only car-to-car step (CombatScenario::vehicle_collisions). FUN_PAIR_COLLISION_P0 and
+    // FUN_PAIR_COLLISION_P1 take "ext0,ext1,ext2,ext3,mass[,ram]" (the box offsets +0x800..+0x80c,
+    // the mass +0xaa8 and, for P0, the source flag +0xb08); FUN_PAIR_VEHICLE_COLLISIONS=1 enables
+    // the step. The values are the original's pre-call bytes (fun_collision_calls.bin).
+    auto parse_collision = [](const char* text, CombatParticipantSpec& spec) {
+        float v[6] = {0, 0, 0, 0, 0, 0};
+        const int n = std::sscanf(text, "%f,%f,%f,%f,%f,%f", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]);
+        if (n < 5) return false;
+        spec.collision_extents = {v[0], v[1], v[2], v[3]};
+        spec.collision_mass = v[4];
+        spec.ram_booster = n >= 6 && v[5] != 0.0F;
+        return true;
+    };
+    if (const char* text = std::getenv("FUN_PAIR_COLLISION_P0")) {
+        if (!parse_collision(text, p0)) { std::cerr << "FAIL: FUN_PAIR_COLLISION_P0\n"; return 1; }
+    }
+    if (const char* text = std::getenv("FUN_PAIR_COLLISION_P1")) {
+        if (!parse_collision(text, p1)) { std::cerr << "FAIL: FUN_PAIR_COLLISION_P1\n"; return 1; }
+    }
+    config.vehicle_collisions = std::getenv("FUN_PAIR_VEHICLE_COLLISIONS") != nullptr;
     config.participants = {p0, p1};
 
     CombatScenario scenario(world_course, config);
@@ -300,13 +317,17 @@ int main(int argc, char** argv) {
         for (const auto& sample : record.participants) {
             const auto& car = scenario.car(sample.id);
             const auto& remaining = car.emp.remaining;
-            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u\n",
+            // Last column: the glue flag (+0x7a6, car.glue_active), compared with the
+            // original's fun_duel_emp.bin glue word.
+            // Columns 19-20: the forward unit vector (+0x750/+0x758), for the heading rate.
+            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%.17g,%.17g\n",
                         static_cast<unsigned long long>(record.tick), sample.id,
                         sample.active ? 1 : 0, sample.health, sample.protection,
                         sample.emp_mask, remaining[0], remaining[1], remaining[2],
                         remaining[3], remaining[4], remaining[5],
                         sample.position[0], sample.position[1], sample.velocity[0],
-                        sample.velocity[1], scenario.equipment(sample.id).front[0].remaining);
+                        sample.velocity[1], scenario.equipment(sample.id).front[0].remaining,
+                        car.glue_active ? 1 : 0, car.forward_x, car.forward_y);
         }
         for (std::uint8_t id = 0; id < 2; ++id) {
             std::size_t slot = 0;

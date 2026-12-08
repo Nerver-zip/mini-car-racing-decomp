@@ -320,22 +320,70 @@ state established before the contact by a research-only shim switch; **inferred*
   `tests/vehicle_collision_test.cpp` (tick 468 inputs and original outputs); head-on
   expectations updated to `e = 0.45077` (velocities `(2.7600, -0.2497)` and `(7.2400, 0.2497)`).
 
+## Purchased Ram-Booster car-to-car contact (round 3, 2026-12-07)
+
+Labels: **observed** = original runtime bytes or health rows; **prepared** = pose and keys
+set by the pilot (the garage purchase is the only weapon or flag source); **inferred** = derived
+from the observed rows.
+
+- **Runs (observed).** Both use `fun_purchase_contact_run.py --model 4`, the duel fixture (two
+  drivers, P1 bindings isolated), `FUN_COLLISION_TRACE=1`, end tick 700.
+  `mcr13-ram-buy-m4-a` buys `--buy special:1` (Special tab (572,357), cell 1 (54,402), Ram-Booster).
+  `mcr13-ram-control-m4-a` runs `--buy none` (the same route with no garage visit).
+- **Prepared (both runs).** P0 is placed at `(4.852646, -3.5)` facing +Y at tick 499 (behind P1,
+  which is parked at its grid pose facing +Y), with P0 throttle `500:640:0x01`. P1 has no keys.
+- **Observed flag.** The pre-call `+0xb08` of P0 is **1** in the purchased run and 0 in the control
+  at tick 598; P1 is 0 in both. The purchase sets the flag before the race, as in the solo runs above.
+- **Observed contacts** (`collision_compare.py` on `fun_collision_calls.bin`; the routine's `this`
+  car i is P1, so P1 is victim slot 0):
+
+| Contact (tick) | Victim | Purchased | Control |
+| --- | --- | --- | --- |
+| 598 | P1 (slot 0, source P0) | 60 to 29; damage 31; impulse 3.0730 | 60 to 53; damage 7; impulse 0.7243 |
+| 598 | P0 (slot 1, source P1) | 100 to 99; damage 1 | 100 to 99; damage 1 |
+| 654 | P1 (slot 0) | 29 to 21; damage 8; impulse 0.7523 | no contact (impulse 0); stays 53 |
+| 654 | P0 (slot 1) | no damage | no damage |
+
+- **Observed, which flag is read.** The purchased run's victim P1 takes the tripled impulse, while
+  the flagged car P0 takes the same damage (1) as in the control. The routine reads the **other**
+  car's flag for each victim (`source.ram_booster` in `resolve_vehicle_collision`, static
+  `0x40e32d`). The booster owner's own impulse is not tripled; the victim's is. A second contact
+  in the purchased run (tick 654) also differs; that P1 was pushed further by the tripled impulse
+  is **inferred** from the rows, not measured separately.
+- **Native (routine, original pre-call bodies).** `analysis/qa_harness/collision_compare.py` with
+  `collision_native_replay`: damage 31/1 and 7/1 at 598, 8/0 and 0/0 at 654 match. Post-call
+  positions and yaw match exactly; velocities differ by at most 3e-8.
+- **Native (integration).** `fun_pair_compare.py --collision` runs `CombatScenario` with
+  `vehicle_collisions` on, the original's box offsets and masses, and the P0 flag from the original.
+  P1 health is 60 to 29 (598) and 29 to 21 (654) in the purchased run and 60 to 53 in the control; P0
+  is 100 to 99 in both. P0 and P1 position and velocity agree within 1e-7 on every tick 498..700.
+  This path uses the steering anchor fix described in `MCR-13-PAIR-REPLAY-STEERING.md`; the
+  trajectories agree only with that change.
+- **Regression.** `tests/vehicle_collision_test.cpp` (`test_captured_original_ram_booster_contact`,
+  asset-free, tick 598 bodies from the original) and `tests/fun_rear_pair_asset_test.cpp`
+  (`fun-rear-pair-local-asset`, the same pair through `CombatScenario`, plus the control).
+- **Native change:** none. Every observed value matched without a code change in
+  `vehicle_collision.*`; the native fix needed for these contacts is the steering anchor binding
+  in `combat_scenario.*` (another agent's change, see the steering note).
+- **Limits.** Two contacts, one pair, one speed; the spark (`FUN_00443e10`) is not compared; the
+  `c > 0` branch is not exercised. Pilot budget used on this path: two of three.
+
 ## Open unknowns
 
 1. **The Fun setup writes `+0xb08`/`+0xb09` only when row `R(i)+0x14` is 0 or 1,
-   and every writer found stores `-1` there.** The producer of a garage cell in
-   that field is not found. Whether the garage cell reaches it (or is set to 0
-   by a default in an untraced path) is open. The Ram-Booster branch and the
-   Active armor charge are unverified in the race.
+   and every writer found stores `-1` there.** The static producer of a garage cell in
+   that field is still not found. At runtime the purchased Ram-Booster does set `+0xb08 = 1`
+   (observed above), so the purchase reaches the flag; the static path is open. Active armor
+   is observed in the solo runs and its car-to-car effect is not measured.
 2. Computed-pointer and block-copy writers outside the scanned forms (rep-movs
    copy-back `0x41af84`, selector 1/5/6 copy-in `0x41af25`, rows 2 and up of the
    Fun input, and the count `[input+0]`) are not fully traced.
 3. x87 precision is approximated; results are not bit-exact.
 4. Runtime contact: **resolved for one pair and two contacts** (see the runtime
-   section). Still open: spark (the original's `FUN_00443e10`/`FUN_00443fc0` event
-   was not compared), other speeds, angles and masses, the `c > 0` branch, the
-   victim-zero spin, and whether the garage cell ever sets `+0xb08` (open item 1).
-   The Ram-Booster effect was verified only with a prepared `+0xb08` flag.
+   section), and for a purchased Ram-Booster on the same pair (round 3 section). Still open:
+   spark (the original's `FUN_00443e10`/`FUN_00443fc0` event was not compared), other speeds,
+   angles and masses, the `c > 0` branch and the victim-zero spin. The Ram-Booster effect is
+   now observed with a purchase (round 3), not only with a prepared flag.
 5. The spin changes yaw only. Whether the original updates `+0x750`/`+0x758`
    elsewhere is not checked here.
 6. A victim at zero radius from the centroid divides by zero in the spin term.

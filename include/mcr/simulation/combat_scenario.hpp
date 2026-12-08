@@ -73,6 +73,14 @@ struct CombatCollisionEllipse {
     float bounding_radius{};
     float aspect_scale{};
     float wheel_radius{};
+    // The model's contact anchors (original_model_contact_anchors), set by
+    // combat_collision_ellipse. The steering path reads the wheelbase
+    // (field_7d0 - field_7cc, FUN_00408590 0x408b39) and the wheel anchors from
+    // them. When absent (hand-built ellipses) the fixed axle-offset fallback
+    // applies. The race viewer binds the same anchors, so omitting them here
+    // (fallback wheelbase 0.4 against the model's 0.195) halved the yaw rate on
+    // steered turns.
+    std::optional<OriginalVehicleContactAnchors> contact_anchors{};
 };
 
 // Ellipse of `model` through the same routine the race viewer uses. Empty when

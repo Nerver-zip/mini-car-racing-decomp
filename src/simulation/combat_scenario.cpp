@@ -128,7 +128,9 @@ std::optional<CombatCollisionEllipse> combat_collision_ellipse(
     const formats::AsphaltDuellMeshPayloadView& model) noexcept {
     OriginalVehicleParameters params;  // only the three ellipse fields are read
     if (!apply_original_model_collision_ellipse(params, model)) return std::nullopt;
-    return CombatCollisionEllipse{params.bounding_radius, params.aspect_scale, params.wheel_radius};
+    CombatCollisionEllipse ellipse{params.bounding_radius, params.aspect_scale, params.wheel_radius};
+    ellipse.contact_anchors = original_model_contact_anchors(model);
+    return ellipse;
 }
 
 CombatParticipantSpec production_participant(std::uint8_t id, std::size_t model_index,
@@ -166,6 +168,7 @@ CombatScenario::Participant::Participant(const CombatParticipantSpec& source,
     params.bounding_radius = ellipse.bounding_radius;
     params.aspect_scale = ellipse.aspect_scale;
     params.wheel_radius = ellipse.wheel_radius;
+    params.model_contact_anchors = ellipse.contact_anchors;
     // The caller's Ram-Booster input becomes the vehicle's source flag. Only
     // collision_body() reads it; the physics steps do not.
     if (source.ram_booster) car.fun_ram_booster_source = true;

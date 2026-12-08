@@ -1,0 +1,341 @@
+// MCR-13 two-car rear-item and car-to-car regression on the canonical course (world 41).
+//
+// Observed references (ignored local captures under analysis/raw/qa-harness/, run with
+// fun_purchase_contact_run.py; see analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md
+// and MCR-13-CAR-COLLISION-RAM-BOOSTER.md). Each run buys one item in the original garage
+// for P0, places P0 at a prepared pose (exact bit patterns from fun_duel_pose.bin) and scripts
+// the keys; P1 is parked or scripted. The constants below are the observed rows, not the raw
+// captures:
+//   * mcr13-emp-mine-m4-rear-a (defense:4, Van model 4, P1 scripted up over 500..598): the
+//     EMP mine is dropped at tick 504 (rear charge 1 -> 0); P1 loses 10 health at tick 600
+//     (60 -> 50), the EMP mask is 8 (effect 3, forced steering) with counter 360 on slot 3,
+//     and P1 planar velocity is (-0.034578070748788388, 1.904180289914) at tick 601.
+//   * mcr13-cluster-m6-rear-a (defense:5, Van-class model 6, P1 parked): the cluster is live
+//     from tick 504 and expires at tick 612, when eight front shots (the fragments) appear;
+//     no car is hit.
+//   * mcr13-ram-buy-m4-a (special:1 Ram-Booster, model 4, P0 driven over 500..639 into the
+//     parked P1): P1 60 -> 29 at tick 598 (damage 31, tripled impulse) and 29 -> 21 at tick 654
+//     (damage 8); P0 100 -> 99 at tick 598 (damage 1, the booster owner's own impulse is not
+//     tripled). mcr13-ram-control-m4-a (same geometry, no purchase): P1 60 -> 53 (damage 7), no
+//     change at 654, P0 100 -> 99.
+// The native runs use CombatScenario with the same initial conditions; the Ram-Booster case
+// enables the car-to-car step with the original's box offsets, masses and source flag.
+// The canonical DAT (argv[1]) is required; the test exits with status 77 when absent.
+
+#include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_mesh_payload.hpp"
+#include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
+#include "mcr/formats/datfile_index.hpp"
+#include "mcr/simulation/combat_scenario.hpp"
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+using namespace mcr::simulation;
+
+namespace {
+
+constexpr std::uint32_t dat_size = 475009693U;
+constexpr std::size_t course_world = 41U;
+constexpr std::size_t model_van = 4U;     // Van: mounts mine, oil, glue, EMP mine, Ram-Booster
+constexpr std::size_t model_cluster = 6U; // mounts all five defense items
+constexpr std::size_t model_micro = 0U;   // P1 in every run
+constexpr std::uint64_t end_tick = 700U;
+constexpr std::int32_t rear_mine_emp = 3;   // rear IDs: 0 mine, 1 oil, 2 glue, 3 EMP mine, 4 cluster
+constexpr std::int32_t rear_cluster = 4;
+
+double from_bits(std::uint64_t bits) {
+    double value = 0.0;
+    std::memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+bool load_bytes(std::ifstream& file, std::size_t offset, std::vector<std::byte>& out) {
+    file.clear();
+    file.seekg(static_cast<std::streamoff>(offset));
+    return static_cast<bool>(file.read(reinterpret_cast<char*>(out.data()),
+                                       static_cast<std::streamsize>(out.size())));
+}
+
+// START:END:MASK spans, half-open as in the shim (dinput_qa_shim.c). Masks: 0x01 up, 0x04
+// left, 0x40 front 1, 0x80 rear.
+void apply_span(std::vector<CombatScriptInput>& script, std::uint64_t start, std::uint64_t last,
+                std::uint32_t mask) {
+    for (auto t = start; t < last && t < script.size(); ++t) {
+        auto& input = script[t];
+        if (mask & 0x01U) input.vehicle.throttle = 1.0F;
+        if (mask & 0x04U) input.vehicle.steering = -1.0F;
+        if (mask & 0x40U) input.fire_held[0] = true;
+        if (mask & 0x80U) input.rear_held = true;
+    }
+}
+
+struct Pose {
+    std::uint64_t x, y, z, fx, fy;  // exact double bit patterns
+    double yaw;
+};
+
+// Prepared pose of P0 (exact pilot values, x = 4.85..., y = -1.2 for the mine and cluster
+// runs, y = -3.5 for the Ram-Booster run) and the P1 grid pose (+Y).
+constexpr Pose p0_rear_pose{0x4013691c087442c8ULL, 0xbff3333333333333ULL, 0x0000000000000000ULL,
+                            0x3f1921f7cd9ef404ULL, 0x3feffffffd885918ULL, 1.570796};
+constexpr Pose p0_ram_pose{0x4013691c087442c8ULL, 0xc00c000000000000ULL, 0x0000000000000000ULL,
+                           0x3f1921f7cd9ef404ULL, 0x3feffffffd885918ULL, 1.570796};
+constexpr Pose p1_grid_pose{0x4013691c2042fee5ULL, 0xc003838263000000ULL, 0x0000000000000000ULL,
+                            0xbdec306f72d00000ULL, 0x3ff0000000000000ULL, 1.5707963267948966};
+
+// Car-to-car bodies of the Ram-Booster run (original pre-call bytes at tick 598).
+constexpr std::array<float, 4> p1_extents{-0.04513867571949959F, 0.04537500441074371F,
+                                          -0.08921387046575546F, 0.08921387046575546F};
+constexpr std::array<float, 4> p0_extents{-0.05648242309689522F, 0.057664062827825546F,
+                                          -0.13624316453933716F, 0.13624316453933716F};
+constexpr float p1_mass = 2.2477452754974365F;
+constexpr float p0_mass = 2.743891716003418F;
+
+struct Run {
+    std::vector<std::int32_t> p0_health, p1_health;
+    std::vector<double> p1_vx, p1_vy, p1_x, p1_y;
+    std::vector<std::uint32_t> p1_emp_mask;
+    std::vector<std::int32_t> p1_emp3;
+    std::vector<std::size_t> rear_items;
+    std::vector<std::size_t> p0_shots;
+};
+
+struct Setup {
+    std::size_t model0;
+    Pose pose0;
+    std::int32_t rear_id;  // -1: no rear item
+    std::uint32_t p0_mask_span_1_start, p0_mask_span_1_end, p0_mask_1;  // 500..506 press
+    std::uint32_t p0_mask_span_2_end;                                    // steer away
+    std::optional<std::pair<std::uint64_t, std::uint64_t>> p0_throttle;  // [start, end)
+    std::optional<std::pair<std::uint64_t, std::uint64_t>> p1_throttle;
+    bool ram_booster;
+    bool vehicle_collisions;
+};
+
+CombatParticipantSpec make_spec(std::uint8_t id, std::size_t model_index,
+                                const mcr::formats::AsphaltDuellMeshPayloadView& view,
+                                const Pose& pose) {
+    auto spec = production_participant(id, model_index, view);
+    spec.engine_upgrade_level = 0;  // purchase profiles: no upgrades bought
+    spec.tire_upgrade_level = 0;
+    spec.armor_upgrade_level = 0;
+    const auto params = OriginalVehicleParameters::from_model_index(model_index, 0, 0, 0);
+    spec.initial.max_health = params.max_health;
+    spec.initial.current_health = params.max_health;
+    spec.initial.pos_x = from_bits(pose.x);
+    spec.initial.pos_y = from_bits(pose.y);
+    spec.initial.pos_z = from_bits(pose.z);
+    spec.initial.ground_z = from_bits(pose.z);
+    spec.initial.yaw = pose.yaw;
+    spec.initial.forward_x = from_bits(pose.fx);
+    spec.initial.forward_y = from_bits(pose.fy);
+    spec.initial.car_active = true;
+    spec.script.assign(end_tick + 1U, CombatScriptInput{});
+    return spec;
+}
+
+Run run_pair(const CourseCollisionWorld& course,
+             const mcr::formats::AsphaltDuellMeshPayloadView& view_p0,
+             const mcr::formats::AsphaltDuellMeshPayloadView& view_p1, const Setup& setup) {
+    CombatParticipantSpec p0 = make_spec(0, setup.model0, view_p0, setup.pose0);
+    CombatParticipantSpec p1 = make_spec(1, model_micro, view_p1, p1_grid_pose);
+    if (setup.rear_id >= 0) {
+        p0.rear_weapon_id = setup.rear_id;
+        p0.equipment.rear_remaining = 1U;  // one charge bought in the garage
+        p0.equipment.rear_factor = 1U;
+        p0.equipment.rear_multiplier = 1U;
+    }
+    // P0 press (500..506, up+left+rear for the rear drop; poll tick 504) then steer away.
+    if (setup.rear_id >= 0) {
+        apply_span(p0.script, setup.p0_mask_span_1_start, setup.p0_mask_span_1_end, setup.p0_mask_1);
+        apply_span(p0.script, setup.p0_mask_span_1_end, setup.p0_mask_span_2_end, 0x05U);
+    }
+    if (setup.p0_throttle) {
+        apply_span(p0.script, setup.p0_throttle->first, setup.p0_throttle->second, 0x01U);
+    }
+    if (setup.p1_throttle) {
+        apply_span(p1.script, setup.p1_throttle->first, setup.p1_throttle->second, 0x01U);
+    }
+    if (setup.ram_booster) {
+        p0.ram_booster = true;
+    }
+    if (setup.vehicle_collisions) {
+        p0.collision_extents = p0_extents;
+        p0.collision_mass = p0_mass;
+        p1.collision_extents = p1_extents;
+        p1.collision_mass = p1_mass;
+    }
+    CombatScenarioConfig config;
+    config.participants = {p0, p1};
+    config.vehicle_collisions = setup.vehicle_collisions;
+    CombatScenario scenario(course, config);
+
+    Run out;
+    for (std::uint64_t t = 0; t <= end_tick; ++t) {
+        const auto& record = scenario.step();
+        out.p0_health.push_back(record.participants[0].health);
+        out.p1_health.push_back(record.participants[1].health);
+        out.p1_vx.push_back(record.participants[1].velocity[0]);
+        out.p1_vy.push_back(record.participants[1].velocity[1]);
+        out.p1_x.push_back(record.participants[1].position[0]);
+        out.p1_y.push_back(record.participants[1].position[1]);
+        out.p1_emp_mask.push_back(record.participants[1].emp_mask);
+        out.p1_emp3.push_back(scenario.car(1U).emp.remaining[3]);
+        out.rear_items.push_back(scenario.all_rear_objects().size());
+        out.p0_shots.push_back(scenario.shots(0U).size());
+    }
+    return out;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc != 2) {
+        std::cerr << "FAIL: expected canonical DAT path\n";
+        return 1;
+    }
+    const std::filesystem::path path(argv[1]);
+    std::error_code error;
+    if (!std::filesystem::exists(path, error) && !error) {
+        std::cout << "SKIP: canonical DAT is absent\n";
+        return 77;
+    }
+    if (error || std::filesystem::file_size(path, error) != dat_size || error) {
+        std::cerr << "FAIL: incorrect DAT size or unreadable path\n";
+        return 1;
+    }
+    int failures = 0;
+    const auto check = [&](bool ok, const std::string& label) {
+        if (!ok) {
+            std::cerr << "FAIL: " << label << "\n";
+            ++failures;
+        }
+    };
+
+    std::ifstream file(path, std::ios::binary);
+    std::array<std::byte, mcr::formats::datfile_index_size> raw{};
+    if (!file.read(reinterpret_cast<char*>(raw.data()), raw.size())) {
+        std::cerr << "FAIL: DAT index read\n";
+        return 1;
+    }
+    const auto parsed = mcr::formats::parse_datfile_index(raw, dat_size);
+    const auto* index = std::get_if<mcr::formats::DatfileIndex>(&parsed);
+    if (!index) {
+        std::cerr << "FAIL: DAT index parse\n";
+        return 1;
+    }
+    const auto course_extent = index->entry(course_world);
+    if (!course_extent ||
+        course_extent->length > mcr::formats::asphalt_duell_course_max_payload_size) {
+        std::cerr << "FAIL: course extent\n";
+        return 1;
+    }
+    std::vector<std::byte> course_bytes(course_extent->length);
+    check(load_bytes(file, course_extent->offset, course_bytes), "course read");
+    const auto decoded_course = mcr::formats::decode_asphalt_duell_course_payload(course_bytes);
+    const auto* course_view =
+        std::get_if<mcr::formats::AsphaltDuellCoursePayloadView>(&decoded_course);
+    if (!course_view || !course_view->has_face_grid) {
+        std::cerr << "FAIL: course decode\n";
+        return 1;
+    }
+    const auto course = CourseCollisionWorld::from_course_payload(*course_view);
+
+    const auto load_model = [&](std::size_t model_index, std::vector<std::byte>& storage)
+        -> std::optional<mcr::formats::AsphaltDuellMeshPayloadView> {
+        const auto resource = mcr::formats::asphalt_duell_vehicle_model_resource_id(model_index, 8);
+        if (!resource) return std::nullopt;
+        const auto extent = index->entry(*resource);
+        if (!extent || extent->length > mcr::formats::asphalt_duell_mesh_max_payload_size)
+            return std::nullopt;
+        storage.assign(extent->length, std::byte{});
+        if (!load_bytes(file, extent->offset, storage)) return std::nullopt;
+        const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(storage);
+        const auto* view = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&decoded);
+        if (!view) return std::nullopt;
+        return *view;
+    };
+    std::vector<std::byte> storage_van, storage_cluster, storage_micro;
+    const auto view_van = load_model(model_van, storage_van);
+    const auto view_cluster = load_model(model_cluster, storage_cluster);
+    const auto view_micro = load_model(model_micro, storage_micro);
+    if (!view_van || !view_cluster || !view_micro) {
+        std::cerr << "FAIL: vehicle model payload\n";
+        return 1;
+    }
+
+    // Case 1: EMP mine (P0 Van drops at 504, P1 scripted up over 500..598).
+    {
+        Setup setup{model_van, p0_rear_pose, rear_mine_emp, 500U, 506U, 0x85U, 545U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{500U, 599U},
+                    false, false};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[599] == 60 && r.p1_health[600] == 50, "EMP mine: P1 60 -> 50 at tick 600");
+        check(r.p1_emp_mask[599] == 0U && r.p1_emp_mask[600] == 8U,
+              "EMP mine: EMP mask 8 first set at tick 600");
+        check(r.p1_emp3[600] == 360, "EMP mine: effect counter 3 is 360 at tick 600");
+        check(r.p0_health[700] == 100, "EMP mine: P0 is not hit by its own mine");
+        check(r.rear_items[599] == 1U && r.rear_items[600] == 0U,
+              "EMP mine: the object is consumed by the tick-600 hit");
+        check(std::fabs(r.p1_vx[601] - (-0.034578070748788388)) < 1e-7,
+              "EMP mine: P1 vx at tick 601 matches the original (-0.0345781)");
+        check(std::fabs(r.p1_vy[601] - 1.904180289914) < 1e-7,
+              "EMP mine: P1 vy at tick 601 matches the original (1.9041803)");
+        check(std::fabs(r.p1_y[601] - (-1.286713)) < 1e-6,
+              "EMP mine: P1 y at tick 601 matches the original (-1.286713)");
+    }
+
+    // Case 2: cluster mine (P0 model 6 drops at 504; P1 parked): expiry at 612, eight fragments.
+    {
+        Setup setup{model_cluster, p0_rear_pose, rear_cluster, 500U, 506U, 0x85U, 545U,
+                    std::nullopt, std::nullopt, false, false};
+        const auto r = run_pair(course, *view_cluster, *view_micro, setup);
+        check(r.rear_items[504] == 1U && r.rear_items[611] == 1U && r.rear_items[612] == 0U,
+              "cluster: live from 504 and expired at tick 612 (lifetime 108)");
+        check(r.p0_shots[611] == 0U && r.p0_shots[612] == 8U,
+              "cluster: eight fragment shots appear at the expiry tick 612");
+        check(r.p1_health[700] == 60, "cluster: parked P1 is not hit by the fragments");
+        check(r.p0_health[700] == 80, "cluster: P0 (model 6) takes no self damage");
+    }
+
+    // Case 3: Ram-Booster (P0 model 4 with the source flag drives into the parked P1).
+    {
+        Setup setup{model_van, p0_ram_pose, -1, 0U, 0U, 0U, 0U,
+                    std::pair<std::uint64_t, std::uint64_t>{500U, 640U}, std::nullopt,
+                    true, true};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[597] == 60 && r.p1_health[598] == 29,
+              "Ram-Booster: P1 60 -> 29 at tick 598 (tripled impulse, damage 31)");
+        check(r.p1_health[653] == 29 && r.p1_health[654] == 21,
+              "Ram-Booster: P1 29 -> 21 at tick 654 (damage 8)");
+        check(r.p0_health[597] == 100 && r.p0_health[598] == 99 && r.p0_health[700] == 99,
+              "Ram-Booster: P0 takes its own normal damage 1 and nothing more");
+    }
+    // Control: the same geometry with no purchase (source flag clear).
+    {
+        Setup setup{model_van, p0_ram_pose, -1, 0U, 0U, 0U, 0U,
+                    std::pair<std::uint64_t, std::uint64_t>{500U, 640U}, std::nullopt,
+                    false, true};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[597] == 60 && r.p1_health[598] == 53,
+              "Ram control: P1 60 -> 53 at tick 598 (plain impulse, damage 7)");
+        check(r.p1_health[700] == 53, "Ram control: no second contact for the plain impulse");
+        check(r.p0_health[598] == 99 && r.p0_health[700] == 99,
+              "Ram control: P0 takes damage 1, the same as the purchased run");
+    }
+
+    if (failures == 0) std::cout << "PASS: fun_rear_pair_asset\n";
+    return failures == 0 ? 0 : 1;
+}

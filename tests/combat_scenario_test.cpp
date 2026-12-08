@@ -9,6 +9,7 @@
 
 #include "combat_test_model.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -97,6 +98,96 @@ std::string telemetry_text(const CombatScenario& sc) {
     std::ostringstream out;
     sc.write_telemetry_jsonl(out);
     return out.str();
+}
+
+// Original P0 trajectory (tick, x, y, planar vx, planar vy) of the captured mcr13-mine-m4-rear-b
+// run (MCR-13-PAIR-REPLAY-STEERING.md): model 4 with no upgrades, left steering latched on the
+// 6-tick polls from tick 504 (driver steer byte -100, held), throttle from 504. Observed values;
+// the test needs no game asset.
+struct OriginalSteerRow {
+    std::uint64_t tick;
+    double x;
+    double y;
+    double vx;
+    double vy;
+};
+constexpr std::array<OriginalSteerRow, 42> kOriginalSteerTrace{{
+    {504, 4.852646054972987, -1.1997916666748996, -6.002997528797134e-06, 0.024999999279280403},
+    {505, 4.852646091017461, -1.1993824800735804, -4.402205390028141e-05, 0.049102373496670744},
+    {506, 4.852645841017759, -1.1987729527431046, -0.0001367267470928388, 0.073143160901508},
+    {507, 4.85264484810002, -1.197963593855857, -0.0003063563576384083, 0.09712266306598542},
+    {508, 4.852642469904375, -1.1969549111790456, -0.0005746461542635077, 0.1210409063769418},
+    {509, 4.852637882787565, -1.1957474132951436, -0.0009628323823486452, 0.14489761441311366},
+    {510, 4.852630085986048, -1.194341612056468, -0.0014916560137922669, 0.16869218226703847},
+    {511, 4.85261790574866, -1.1927380252574538, -0.0021813650639802727, 0.19242365277785614},
+    {512, 4.8525999994516305, -1.190937179508459, -0.00305171567767899, 0.2160906946454388},
+    {513, 4.852574859706061, -1.1889396132952008, -0.004121972059637545, 0.2396915824002638},
+    {514, 4.852540818466288, -1.1867458802081463, -0.005410905059677362, 0.2632241782118174},
+    {515, 4.852496051151373, -1.1843565523263218, -0.006936789679397292, 0.2866859155170285},
+    {516, 4.852438580786858, -1.1817722237402037, -0.00871740116776271, 0.3100737844644032},
+    {517, 4.8523662821826825, -1.1789935141982917, -0.010770010709086753, 0.33338431914111627},
+    {518, 4.852276886142835, -1.176021072862469, -0.013111379066339376, 0.3566135866177749},
+    {519, 4.852167983732838, -1.1728555821566502, -0.015757750196818757, 0.3797571777545963},
+    {520, 4.852037030598784, -1.1694977616939883, -0.01872484358608031, 0.40281019979540783},
+    {521, 4.85188135134954, -1.1659483722675905, -0.022027845511643735, 0.42576727074912757},
+    {522, 4.851698144013224, -1.162208219889622, -0.025681399820566247, 0.44862251553364635},
+    {523, 4.8514844845707605, -1.1582781598639817, -0.02969959806960951, 0.4713695638810556},
+    {524, 4.851237331570695, -1.1541591008777887, -0.034095968856501895, 0.49400155001261586},
+    {525, 4.850953530832672, -1.1498520090967848, -0.03888346656806015, 0.5165111140728212},
+    {526, 4.85062982024685, -1.1453579122497053, -0.044074460221364985, 0.5388904052671938},
+    {527, 4.850262834662615, -1.1406779036876507, -0.04968072116821324, 0.5611310867834038},
+    {528, 4.849849110880383, -1.1358131464032708, -0.055713410694721986, 0.583224342426659},
+    {529, 4.849385092749257, -1.1307648769951677, -0.062183068109704205, 0.6051608848930821},
+    {530, 4.848867136362478, -1.1255344095640167, -0.0690995985502478, 0.6269309657207808},
+    {531, 4.8482915153473645, -1.1201231395269735, -0.07647225922477231, 0.6485243870633579},
+    {532, 4.847654426284365, -1.114532547333009, -0.08430964921426932, 0.6699305147095979},
+    {533, 4.846951994193482, -1.1087642020717916, -0.09261969562047223, 0.6911382931033592},
+    {534, 4.846180278143836, -1.1028197649570295, -0.10140964182988539, 0.7121362617328979},
+    {535, 4.845335276966823, -1.0967009926726263, -0.1106860377460778, 0.7329125727810594},
+    {536, 4.844412935035787, -1.0904097405737025, -0.12045472728081089, 0.7534550106574737},
+    {537, 4.843409148159314, -1.083947965723845, -0.1307208387193435, 0.7737510126230315},
+    {538, 4.8423197695496984, -1.0773177297612109, -0.14148877480673575, 0.7937876908840311},
+    {539, 4.841140615877895, -1.07052120157992, -0.15276220472350968, 0.8135518557613026},
+    {540, 4.839867473387102, -1.0635606598196488, -0.16454405524130394, 0.8330300403412109},
+    {541, 4.838496104086548, -1.0564384951487233, -0.17683650454070637, 0.8522085259409805},
+    {542, 4.837022251987866, -1.0491572123365234, -0.18964097522893006, 0.8710733689599741},
+    {543, 4.835441649403753, -1.0417194321014425, -0.20295812962120036, 0.8896104284785148},
+    {544, 4.833750023287934, -1.034127892728309, -0.21678786694566873, 0.907805394529682},
+    {545, 4.831943101591537, -1.0263854514514934, -0.2311293204799133, 0.9256438174046075},
+}};
+
+// P0 of the capture: model 4 with no upgrades. The ellipse and contact anchors are the
+// values the production routines return for that model (apply_original_model_collision_ellipse,
+// original_model_contact_anchors): wheelbase 0.19541502, which the original's yaw update implies.
+CombatParticipantSpec steer_capture_car() {
+    CombatParticipantSpec spec;
+    spec.id = 0U;
+    spec.model_index = 4U;
+    spec.engine_upgrade_level = 0;
+    spec.tire_upgrade_level = 0;
+    spec.armor_upgrade_level = 0;
+    spec.initial.max_health = 100;
+    spec.initial.current_health = 100;
+    spec.initial.fun_self_index = 0;
+    CombatCollisionEllipse ellipse{0.057073243F, 0.418907195F, 0.0211750008F, {}};
+    OriginalVehicleContactAnchors anchors{};
+    anchors.wheelbase = 0.19541502F;
+    anchors.center_offset = 0.0608544946F;
+    anchors.local_points[0] = {0.101739272F, 0.0564824231F, 0.0F};
+    anchors.local_points[1] = {0.101739272F, -0.0576640628F, 0.0F};
+    anchors.local_points[2] = {-0.0936757475F, -0.0576640628F, 0.0F};
+    anchors.local_points[3] = {-0.0936757475F, 0.0564824231F, 0.0F};
+    ellipse.contact_anchors = anchors;
+    spec.collision_ellipse = ellipse;
+    spec.initial.pos_x = 4.852646;
+    spec.initial.pos_y = -1.2;
+    spec.initial.pos_z = 0.0;
+    spec.initial.ground_z = 0.0;
+    spec.initial.yaw = 1.570796;
+    spec.initial.forward_x = 0.0;
+    spec.initial.forward_y = 1.0;
+    spec.initial.car_active = true;
+    return spec;
 }
 
 } // namespace
@@ -673,6 +764,56 @@ int main() {
               "low-health latch: set below 30 health and clear at 80");
         check(sc.car(0U).current_health == 20 && sc.car(0U).car_active,
               "low-health latch: the latch does not change health or activity");
+    }
+
+    {
+        // MCR-13 steering: the captured original P0 steers left from tick 504 (latched on
+        // the 6-tick poll, full scale). The scenario must bind the model's contact anchors:
+        // with the fallback axle span (0.4 m) instead of the model wheelbase (0.195 m) the
+        // yaw rate halves and the lateral velocity drifts about 2x from the original.
+        auto spec = steer_capture_car();
+        spec.script.assign(546U, CombatScriptInput{});
+        for (std::size_t t = 500U; t < 506U; ++t) {
+            spec.script[t].vehicle.throttle = 1.0F;
+            spec.script[t].vehicle.steering = -1.0F;
+        }
+        for (std::size_t t = 507U; t < 545U; ++t) {
+            spec.script[t].vehicle.throttle = 1.0F;
+            spec.script[t].vehicle.steering = -1.0F;
+        }
+        CombatScenarioConfig steer_cfg;
+        steer_cfg.participants = {spec};
+        const auto steer_course = ground_course(40.0F);
+        CombatScenario steer_sc(steer_course, steer_cfg);
+        double worst = 0.0;
+        std::size_t next = 0U;
+        for (std::uint64_t t = 0U; t <= 545U; ++t) {
+            steer_sc.step();
+            if (next < kOriginalSteerTrace.size() && kOriginalSteerTrace[next].tick == t) {
+                const auto& row = kOriginalSteerTrace[next++];
+                const auto& car_state = steer_sc.car(0U);
+                worst = std::max({worst, std::abs(car_state.pos_x - row.x),
+                                  std::abs(car_state.pos_y - row.y),
+                                  std::abs(car_state.vel_x - row.vx),
+                                  std::abs(car_state.vel_y - row.vy)});
+            }
+        }
+        check(next == kOriginalSteerTrace.size() && worst < 1e-6,
+              "steer capture: P0 position and planar velocity match the original, ticks 504..545");
+
+        std::array<std::byte, 64U> encoded{};
+        const auto model = combat_test::make_combat_test_model(encoded);
+        const auto production = production_participant(0U, kModel, model);
+        const auto anchors = original_model_contact_anchors(model);
+        check(production.collision_ellipse.has_value() &&
+                  production.collision_ellipse->contact_anchors.has_value() && anchors.has_value() &&
+                  production.collision_ellipse->contact_anchors->wheelbase == anchors->wheelbase,
+              "production ellipse carries the model contact anchors");
+        CombatScenarioConfig bound_cfg;
+        bound_cfg.participants = {production};
+        CombatScenario bound_sc(course, bound_cfg);
+        check(bound_sc.params(0U).model_contact_anchors.has_value(),
+              "scenario binds the contact anchors into the vehicle parameters");
     }
 
     if (failures != 0) {

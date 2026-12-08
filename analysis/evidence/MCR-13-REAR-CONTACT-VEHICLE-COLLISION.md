@@ -256,12 +256,14 @@ Runs `analysis/raw/qa-harness/mcr13-mine-m4-rear-b` (standard mine, `defense:1`)
   freed at 600. P1 matches the original exactly from 500 to 640 when its throttle span is
   `500:599` (|dx| 1.8e-6, |dy| 4.6e-7, |dvy| 2e-10; health 60 to 30 at 600; vy 0.94497 at 600
   and 0.93831 at 601). With the span `500:600` the native keeps the throttle on at tick 600 and
-  leaves vy 0.0417 higher. The original's throttle therefore ends in the poll window that
-  starts at 594, so `500:600` is not the same input in the two runs. P0 agrees to tick 504 but
-  its lateral velocity under steering is about 2x the original's (max |dx| 0.094 by 640). Scaling
-  the native steering to 0.5 makes it worse. Scales 1.5 and 2 give the same error as 1, so the
-  native key steering appears to clamp at +-1. This steering difference is open and is not
-  fixed; it does not affect the P1 contact.
+  leaves vy 0.0417 higher. The span end was read inclusively; the shim's `P1KEY` span is
+  half-open, so `500:600` is the same input as `500:599` and the earlier "poll window at 594"
+  reading was wrong. P0 agrees to tick 504 but its lateral velocity under steering was about
+  half the original's (max |dx| 0.094 by 640; the earlier "2x" direction was reversed).
+  **Resolved (MCR-13-PAIR-REPLAY-STEERING.md):** the native steering wheelbase was the 0.4 m
+  axle fallback because `CombatScenario` did not bind the model's contact anchors (model 4
+  wheelbase 0.19542 m). P0 now matches the original to 1e-9 over 500..640, and P1 is exact
+  with the purchased mine and oil in the replay.
 - **Earlier attempts are not contact evidence.** `mcr13-mine-buy-a`, `-buy-b` and
   `mcr13-mine-lane-a` ran P0 as the default Micro car (model 0). The static availability
   table gives that model only Oil for defense, so a standard-mine purchase should fail and
@@ -276,13 +278,49 @@ Runs `analysis/raw/qa-harness/mcr13-mine-m4-rear-b` (standard mine, `defense:1`)
   decrement is not measured. The P1 car state at tick 599 is not captured in full, so the native
   replay of the impulse uses the observed velocity and position only.
 
+## Observed purchased EMP mine and cluster, and the car-to-car pair (round 3, 2026-12-07)
+
+Labels: **observed** = original runtime rows; **prepared** = pose and rear charge set by the
+pilot (the garage purchase is the only weapon source, nothing else is written); **inferred**
+= from the observed rows.
+
+Pilots (`fun_purchase_contact_run.py --rear-trace`, prepared pose at tick 499 `4852646,-1200000,0,1570796,0,1000000`,
+P0 keys `500:506:0x85` and `507:545:0x05`, same as the working mine and oil runs):
+
+| Run | Purchase, P0 model | P1 | Outcome |
+| --- | --- | --- | --- |
+| `mcr13-emp-mine-m4-rear-a` | `defense:4` EMP mine, Van (4) | scripted `500:599:0x01` | Captured. Charge 1 to 0 at tick 504; EMP object at (4.85264587, -1.19979167). P1 60 to 50 at tick 600 (damage 10, source 0); the object is consumed (freed at 600). EMP mask 8 (effect 3, forced steering) from 600, counter 360 on slot 3. P1 planar velocity at 601: (-0.034578070748788388, 1.904180289914). P0 untouched (100). |
+| `mcr13-cluster-m6-rear-a` | `defense:5` cluster mine, model 6 (all five defense items mountable) | parked | Captured. Cluster live from 504 (lifetime 108) and freed at 612, when eight front shots appear (the ID-9 fragments, deployer 0). No car is hit; P1 stays at 60; P0 (model 6) stays at 80. |
+| `mcr13-glue-m4-rear-a` | `defense:3` glue, Van (4) | scripted | **Not captured.** Runner `runner_failed` after 449 s with the route complete; the game was still at the main menu in the final capture (the same stall as `mcr13-emp-buy-b`, under host load up to 8.4 from another build). Counted against the three-pilot budget. Glue is not runtime-verified. |
+
+Native comparison (`analysis/qa_harness/fun_pair_compare.py --rear-id N`, which now passes the
+P0 keys and equips the rear item; `fun_pair_replay` prints the glue flag and the forward vector):
+
+- **EMP mine:** P1 health, EMP mask, all six counters and the glue flag identical on every tick
+  498..640; P1 and P0 position and velocity within 1e-8; the rear pool (kind, deployer, position
+  and lifetime set) identical on every tick. The native P1 EMP steering uses the same effect. An earlier
+  build (before the steering fix) gave P1 about 2.9x less lateral velocity under the forced
+  steer; after the library change in `MCR-13-PAIR-REPLAY-STEERING.md` (steering wheelbase bound
+  to the model's contact anchors) the same inputs match. The attribution to that change is
+  **inferred** from the timing of the two builds.
+- **Cluster:** the rear-item set (the expiry tick 612) and the front shots (eight fragments)
+  identical on every tick through 700; position within 5e-9. P0 velocity within 1e-8.
+- No native change was needed in `fun_rear_mine_world.hpp`, `fun_rear_pool.hpp`,
+  `fun_emp_state.hpp` or `fun_front_projectile_world.hpp` for these rows.
+- Regression: `tests/fun_rear_pair_asset_test.cpp` (ctest `fun-rear-pair-local-asset`, status 77
+  when the DAT is absent) checks the EMP mine rows, the cluster expiry and eight fragments, and the
+  Ram-Booster pair below.
+
+**Not observed:** glue on P1 (the flag and the contact boundary are native-only); the cluster
+fragments hitting a car (P1 was parked two units away and no fragment reached it); fragment damage.
+
 ## Limits and open unknowns
 
-1. **Runtime:** non-deployer contacts are now observed for the standard mine and
-   oil on one prepared lane (section above). Glue, EMP-mine, cluster, a car-to-car
-   contact, a collision damage amount and a spark remain static-derived or
-   unobserved. The purchased Ram-Booster flag is set in a Fun race (tick 504), but
-   no run has the car-to-car pair that would read it.
+1. **Runtime:** non-deployer contacts are observed for the standard mine, oil, EMP mine
+   (round 3) and the cluster expiry with its eight fragments (round 3), on one prepared lane
+   (section above). Glue (its P1 flag) and a fragment hit on a car are unobserved. The
+   car-to-car pair with a purchased Ram-Booster is observed (see
+   `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). The spark is not observed.
 2. **Eviction:** the search order is resolved (index order; see the pool note). The
    meaning of kind 11 and its producer remain unverified, so the native refusal
    path is unreachable through the world.
@@ -296,8 +334,10 @@ Runs `analysis/raw/qa-harness/mcr13-mine-m4-rear-b` (standard mine, `defense:1`)
    (`+0x00` interaction case). The native port keeps the definition-keyed
    behaviour and does not decode that data table.
 6. **Ram-Booster writer:** the purchased Ram-Booster sets `+0xb08 = 1` in a Fun race
-   (observed, see `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). The flag is still
-   caller-provided in the native car-to-car step.
+   (observed, see `MCR-13-CAR-COLLISION-RAM-BOOSTER.md`), and the car-to-car step reads the
+   other car's flag as observed. The native `CombatScenario` step takes the flag from the
+   participant spec, which is set by the caller in the probe and by the garage in the race
+   (`fun_loadout`); the race loop itself does not step car-to-car collisions.
 7. **Collision inputs:** the extents `+0x800..+0x80c` and mass `+0xaa8` have no
    native source. The mass name is inferred from its use in the impulse.
 8. **Spark:** `FUN_00443e10` and `FUN_00443fc0` are not represented.

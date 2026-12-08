@@ -41,13 +41,19 @@ ROOT = HERE.parents[1]
 EMP_ROW = struct.Struct("<14I4d")
 POSE_ROW = struct.Struct("<II5diiiI")
 REFILL_ROW = struct.Struct("<15I")
-INT_FIELDS = ("health", "emp_mask", "emp0", "emp1", "emp2", "emp3", "emp4", "emp5")
+INT_FIELDS = ("health", "emp_mask", "emp0", "emp1", "emp2", "emp3", "emp4", "emp5", "glue")
 DBL_FIELDS = ("vx", "vy", "x", "y")
 # Native CSV columns for 'p' rows (kind, tick, id, active, health, protection, emp_mask,
 # emp0..emp5, x, y, vx, vy, ammo) and 's' rows (kind, tick, id, slot, x, y, z, dx, dy,
 # dz, speed, ground, weapon, layer, lifetime, hit_mask).
 P_COLS = {"health": 4, "emp_mask": 6, "emp0": 7, "emp1": 8, "emp2": 9, "emp3": 10,
-          "emp4": 11, "emp5": 12, "x": 13, "y": 14, "vx": 15, "vy": 16, "ammo": 17}
+          "emp4": 11, "emp5": 12, "x": 13, "y": 14, "vx": 15, "vy": 16, "ammo": 17,
+          "glue": 18}
+REAR_HEAD = struct.Struct("<4I")  # fun_rear_objects.bin row head (tick, rear ID, ammo, latch)
+REAR_POOL_BYTES = 600 * 32
+# Rear item kinds in the original pool and the native definition numbers (0 mine, 1 oil,
+# 2 glue, 3 EMP mine, 4 cluster). Pool kinds 9, 10 and 12 are world pickups.
+REAR_KINDS = range(5)
 S_COLS = {"x": 4, "y": 5, "z": 6, "dx": 7, "dy": 8, "dz": 9, "speed": 10, "ground": 11}
 
 
@@ -135,6 +141,90 @@ def compare_shots(orig: dict, native: dict, ticks: range, tol: float) -> dict:
             "first_count_mismatch": count_mismatch, "tolerance": tol}
 
 
+def read_native_rear(text: str) -> dict[int, list[tuple]]:
+    out: dict[int, list[tuple]] = {}
+    for line in text.splitlines():
+        f = line.split(",")
+        if f[0] == "r":
+            out.setdefault(int(f[1]), []).append(
+                (int(f[3]), int(f[4]), float(f[5]), float(f[6]), float(f[7]), int(f[8])))
+    return out
+
+
+def read_orig_rear(path: Path) -> dict[int, list[tuple]]:
+    """Live rear items per tick: (kind, deployer, x, y, z, lifetime) for kinds 0..4."""
+    data = path.read_bytes()
+    row = REAR_HEAD.size + REAR_POOL_BYTES
+    out: dict[int, list[tuple]] = {}
+    for off in range(0, len(data) - row + 1, row):
+        tick = REAR_HEAD.unpack_from(data, off)[0]
+        pool = data[off + REAR_HEAD.size: off + row]
+        items = []
+        for slot in range(600):
+            rec = pool[slot * 32:(slot + 1) * 32]
+            life = struct.unpack_from("<i", rec, 0x10)[0]
+            kind = struct.unpack_from("<h", rec, 0x0C)[0]
+            if life < 0 or kind not in REAR_KINDS:
+                continue
+            items.append((kind, rec[0x14], struct.unpack_from("<f", rec, 0)[0],
+                          struct.unpack_from("<f", rec, 4)[0],
+                          struct.unpack_from("<f", rec, 8)[0], life))
+        out[tick] = items
+    return out
+
+
+def compare_rear(orig: dict[int, list[tuple]], native: dict[int, list[tuple]],
+                 ticks: range, tol: float) -> dict:
+    """Live rear items by (kind, deployer), matched in order of position per tick."""
+    count_mismatch = None
+    worst = 0.0
+    first_pos = None
+    for t in ticks:
+        o = sorted(orig.get(t, []), key=lambda r: (r[0], r[1], r[2], r[3]))
+        n = sorted(native.get(t, []), key=lambda r: (r[0], r[1], r[2], r[3]))
+        o_key = [(r[0], r[1]) for r in o]
+        n_key = [(r[0], r[1]) for r in n]
+        if o_key != n_key:
+            if count_mismatch is None:
+                count_mismatch = {"tick": t, "original": o_key, "native": n_key}
+            continue
+        for a, b in zip(o, n):
+            for ia, ib in ((2, 2), (3, 3), (4, 4)):
+                d = abs(a[ia] - b[ib])
+                worst = max(worst, d)
+                if d > tol and first_pos is None:
+                    first_pos = (t, a[0], a[1])
+    return {"max_abs_position_diff": worst, "first_position_mismatch": first_pos,
+            "first_set_mismatch": count_mismatch, "tolerance": tol}
+
+
+COLL_ROW = 16 + 4 * 0x418  # fun_collision_calls.bin row: 16-byte header, then 4 car blocks
+COLL_BASE = 0x6F8
+
+
+def collision_env(qa: Path) -> dict[str, str]:
+    """Probe inputs of the car-to-car step, from the first original pre-call bodies.
+
+    Each block holds one car (car offset - 0x6f8). The participant id is +0xaa4 and the
+    Ram-Booster source flag +0xb08 (pre-call value of the first row). Box offsets are
+    +0x800..+0x80c, the nominal mass +0xaa8.
+    """
+    data = (qa / "fun_collision_calls.bin").read_bytes()
+    if len(data) < COLL_ROW:
+        raise SystemExit("fun_collision_calls.bin has no rows (use the collision-trace pilot)")
+    env: dict[str, str] = {}
+    for block in (data[16:16 + 0x418], data[16 + 0x418:16 + 2 * 0x418]):
+        part = struct.unpack_from("<i", block, 0xAA4 - COLL_BASE)[0]
+        ext = [struct.unpack_from("<f", block, 0x800 + 4 * k - COLL_BASE)[0] for k in range(4)]
+        mass = struct.unpack_from("<f", block, 0xAA8 - COLL_BASE)[0]
+        ram = block[0xB08 - COLL_BASE]
+        values = [repr(v) for v in ext] + [repr(mass)]
+        if part == 0:
+            values.append(str(ram))
+        env[f"FUN_PAIR_COLLISION_P{part}"] = ",".join(values)
+    return env
+
+
 def compare_ammo(refill_path: Path, native: dict, ticks: range) -> dict:
     data = refill_path.read_bytes()
     orig = {}
@@ -161,6 +251,12 @@ def main() -> int:
     ap.add_argument("--world", type=int, default=41)
     ap.add_argument("--dat", type=Path, default=ROOT / "extracted/asphalt-duell/datfile.dat")
     ap.add_argument("--tolerance", type=float, default=2e-5)
+    ap.add_argument("--rear-id", type=int, default=None,
+                    help="rear item of P0 for the native replay: 0 mine, 1 oil, 2 glue, "
+                         "3 EMP mine, 4 cluster (FUN_PAIR_REAR_ID); needs the manifest P0 keys")
+    ap.add_argument("--collision", action="store_true",
+                    help="enable the native car-to-car step (FUN_PAIR_VEHICLE_COLLISIONS) with the "
+                         "original's extents, mass and P0 Ram-Booster flag from fun_collision_calls.bin")
     ap.add_argument("--levels", default="0,0,0",
                     help="engine,tire,armor upgrade levels of both cars (default 0,0,0: the "
                          "purchase profiles have no upgrades bought)")
@@ -175,11 +271,13 @@ def main() -> int:
     pose = read_pose(qa / "fun_duel_pose.bin")
     p0_row = pose[(pose_tick, 0)]  # tick, who, x, y, z, fx, fy (float64 words), ...
     p1_row = pose[(0, 1)]
-    # The native yaw is micro-units; the P0 yaw is the prepared value, the P1 yaw is
-    # inferred from its forward vector (the pose trace records no yaw).
+    # The P0 yaw is the prepared micro-unit value the shim writes. The P1 yaw is not traced:
+    # it is atan2 of the traced forward vector, passed as an exact double. A micro-unit
+    # rounding here (up to 5e-7 rad) changes the heading that Branch A rebuilds every tick
+    # and gave a P1 vx drift of about 4e-6 at speed.
     yaw0_um = prepared["p0_pose_um_x_y_z_yaw_fx_fy"][3]
     fx1, fy1 = p1_row[5], p1_row[6]
-    yaw1_um = round(math.atan2(fy1, fx1) * 1e6)
+    yaw1 = math.atan2(fy1, fx1)
     half_bits = half_extent_bits((qa / "fun_launch_car.bin").read_bytes())
 
     def dbl_hex(v: float) -> str:
@@ -190,23 +288,43 @@ def main() -> int:
            dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), str(yaw0_um),
            dbl_hex(p0_row[5]), dbl_hex(p0_row[6]),
            str(args.model1),
-           dbl_hex(p1_row[2]), dbl_hex(p1_row[3]), dbl_hex(p1_row[4]), str(yaw1_um),
+           dbl_hex(p1_row[2]), dbl_hex(p1_row[3]), dbl_hex(p1_row[4]), dbl_hex(yaw1),
            dbl_hex(fx1), dbl_hex(fy1),
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     env["FUN_PAIR_LEVELS"] = args.levels
-    # Scripted P1 spans of the pilot (manifest p1_keys: [start, end, mask]); parked runs have none.
+    # Scripted spans of the pilot (manifest [start, end, mask], half-open like the shim's
+    # KEY / P1KEY lookup). P0 steering, throttle and rear spans are replayed. The front bit
+    # (0x40) is dropped: the front trigger is the --fire-tick window, which the replay sets
+    # per tick, and a span that started earlier would fire from its own start.
+    p0_keys = [(s, e, m & ~0x40) for s, e, m in (manifest.get("p0_keys") or []) if m & ~0x40]
+    if p0_keys:
+        env["FUN_PAIR_P0_KEYS"] = ",".join(f"{s}:{e}:{m}" for s, e, m in p0_keys)
     p1_keys = manifest.get("p1_keys") or []
     if p1_keys:
         env["FUN_PAIR_P1_KEYS"] = ",".join(f"{s}:{e}:{m}" for s, e, m in p1_keys)
+    # The rear item: --rear-id if given, else a garage defense purchase defense:N (list cell
+    # 1..5) gives one charge of definition N-1 (0 mine, 1 oil, 2 glue, 3 EMP mine, 4 cluster).
+    purchase = str(manifest.get("purchase") or "")
+    if args.rear_id is not None:
+        env["FUN_PAIR_REAR_ID"] = str(args.rear_id)
+    if args.collision:
+        env["FUN_PAIR_VEHICLE_COLLISIONS"] = "1"
+        env.update(collision_env(qa))
+    elif purchase.startswith("defense:"):
+        env["FUN_PAIR_REAR_ID"] = str(int(purchase.split(":", 1)[1]) - 1)
+        env["FUN_PAIR_REAR_CHARGES"] = "1"
     native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
     if native.returncode != 0:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")
     (args.run_dir / "native_pair_replay.csv").write_text(native.stdout, encoding="utf-8")
     nat_players, nat_shots = read_native(native.stdout)
+    nat_rear = read_native_rear(native.stdout)
 
     emp = read_emp(qa / "fun_duel_emp.bin")
-    ticks = range(args.fire_tick - 6, args.end_tick + 1)
+    # The native run starts every car at the prepared pose at tick 0 (the original places it
+    # at pose_tick), so ticks before pose_tick are not comparable.
+    ticks = range(max(pose_tick, args.fire_tick - 6), args.end_tick + 1)
     summary = {
         "run": manifest.get("run"),
         "native_command": cmd,
@@ -214,6 +332,10 @@ def main() -> int:
         "players": compare_players(emp, nat_players, ticks),
         "p0_ammo": compare_ammo(qa / "fun_refill.bin", nat_players, ticks),
     }
+    rear_path = qa / "fun_rear_objects.bin"
+    if rear_path.is_file():
+        summary["rear_items"] = compare_rear(read_orig_rear(rear_path), nat_rear, ticks,
+                                             args.tolerance)
     proj_path = qa / "fun_proj_state.bin"
     if proj_path.is_file():
         orig_proj = parse_proj_state(proj_path.read_bytes())
