@@ -14,7 +14,14 @@ the routine computes, from the PRE-call state only (native vehicle_collision.cpp
 c > 0 is the separating branch (x = 0, zero impulse, velocity still reflected). Reports, per run,
 the number of calls and victim calls with c > 0 and c < 0, and the closest c to zero.
 
-Usage: fun_collision_sign.py RUN_DIR [RUN_DIR ...]   (JSON on stdout; read-only). Only calls that changed a body count as contacts.
+Round 15: a call whose AABB stage passes (FUN_0040da0d..0x40da63, the boxes overlap) is an
+overlap call even when no body changes. The AABB is read from the after-call body (+0x830..+0x83c);
+the routine refreshes it only at call start (vehicle_collision.cpp), so it is the pre-call box.
+Overlap calls are split into changed (contacts, as before) and unchanged. c is read from the
+pre-call state for both groups, so a c > 0 overlap that leaves the bodies untouched is counted.
+
+Usage: fun_collision_sign.py RUN_DIR [RUN_DIR ...]   (JSON on stdout; read-only). Contacts are the
+calls that changed a body; `aabb_overlap_unchanged` counts the overlapping calls that did not.
 """
 
 from __future__ import annotations
@@ -39,6 +46,24 @@ def moved(before: bytes, after: bytes) -> bool:
         if before[off - BASE:off - BASE + 8] != after[off - BASE:off - BASE + 8]:
             return True
     return False
+
+
+AABB = 0x830  # float min x, max x, min y, max y (refreshed by FUN_0040d850 at call start)
+
+
+def aabb_overlap(after_i: bytes, after_j: bytes) -> bool:
+    """The AABB stage of FUN_0040d9b0 (vehicle_collision.cpp 0x40da0d..0x40da63), exits on separation."""
+    a = [struct.unpack_from("<f", after_i, AABB - BASE + 4 * k)[0] for k in range(4)]
+    b = [struct.unpack_from("<f", after_j, AABB - BASE + 4 * k)[0] for k in range(4)]
+    if a[0] > b[1]:
+        return False
+    if not a[1] >= b[0]:
+        return False
+    if a[2] > b[3]:
+        return False
+    if not a[3] >= b[2]:
+        return False
+    return True
 
 
 def victim_c(before_i: bytes, before_j: bytes) -> tuple[float, float]:
@@ -78,6 +103,9 @@ def summarise(run: Path) -> dict:
     victims = {"c_positive": 0, "c_negative": 0, "c_zero": 0}
     contacts = 0
     non_contact = 0
+    overlap_unchanged = 0
+    overlap_victims = {"c_positive": 0, "c_negative": 0, "c_zero": 0}
+    first_positive_overlap = None
     closest = None
     first_positive = None
     for r in range(rows):
@@ -89,13 +117,23 @@ def summarise(run: Path) -> dict:
         before_j = data[b + BODY:b + 2 * BODY]
         after_i = data[b + 2 * BODY:b + 3 * BODY]
         after_j = data[b + 3 * BODY:b + 4 * BODY]
-        # The routine returns at once when the boxes do not overlap (no body changes), so
-        # only calls that changed a body are contacts; c is read from those.
-        if not moved(before_i, after_i) and not moved(before_j, after_j):
+        # The routine returns at once when the boxes do not overlap (no body changes).
+        # Overlapping calls that change no body are counted separately (round 15); the
+        # contact counts below stay as they were: only calls that changed a body.
+        if not aabb_overlap(after_i, after_j):
             non_contact += 1
             continue
-        contacts += 1
         c0, c1 = victim_c(before_i, before_j)
+        if not moved(before_i, after_i) and not moved(before_j, after_j):
+            overlap_unchanged += 1
+            for k, c in enumerate((c0, c1)):
+                key = "c_positive" if c > 0 else "c_negative" if c < 0 else "c_zero"
+                overlap_victims[key] += 1
+                if c > 0 and first_positive_overlap is None:
+                    first_positive_overlap = {"tick": tick, "victim": k, "c": round(c, 6),
+                                              "pair": [index_i, index_j]}
+            continue
+        contacts += 1
         for k, c in enumerate((c0, c1)):
             if c > 0:
                 victims["c_positive"] += 1
@@ -109,6 +147,9 @@ def summarise(run: Path) -> dict:
             if closest is None or abs(c) < abs(closest["c"]):
                 closest = {"tick": tick, "victim": k, "c": round(c, 6)}
     return {"run": run.name, "calls": rows, "contact_calls": contacts, "no_contact_calls": non_contact,
+            "aabb_overlap_unchanged": overlap_unchanged,
+            "aabb_overlap_unchanged_victim_counts": overlap_victims,
+            "first_c_positive_unchanged": first_positive_overlap,
             "ticks": [min(pos_ticks), max(pos_ticks)] if rows else None,
             "victim_counts": victims, "first_c_positive": first_positive, "closest_to_zero": closest}
 

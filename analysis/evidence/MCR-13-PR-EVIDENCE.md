@@ -427,3 +427,18 @@ Plasma reflection on a slope, the unarmored control for the P1 Active-armor purc
   [QA-HARNESS round 13](../../docs/QA-HARNESS.md#hazard-two-driver-upgrade-drive-and-moving-plasma-pilots-round-13-mcr-13-2026-12-08).
 - **Open:** `c > 0`, a live Fun race with the car-to-car pass, a fast moving target, braking from a steady speed, and
   the tire and armor garage references (built, not validated by a gated run).
+
+## Round 15 addendum: specials, EMP deferral, fast Plasma and separating contact (2026-12-08)
+
+- **Native change (EMP deferral):** `FunRearActionSampler::step` takes the car's EMP state. While EMP is active the edge is
+  not consumed and the previous state is not updated, so a press latched during EMP fires at the first tick after the clear.
+  Five call sites pass the EMP state. Asset-free tests in `mcr_fun_mode_session_tests` cover the cases. Native behaviour
+  changes only for a press held or latched during EMP.
+- **Tooling:** `fun_drive_compare.py` now reads the live charge (+0x978) instead of the raw garage level (+0x974), and uses the
+  run's model; `fun_collision_sign.py` classifies overlap calls that change no body; `fun_purchase_contact_run.py` accepts the
+  0x100 extra bit on `--p0-key` (P0 only; P1 stays at 0xFF).
+- **Observed (headless, isolated Wine):** Jumpjets SPACE (model 0), Nitro SPACE (model 7), Plasma at a fast P1, a rear-end
+  contact at setup (c = 0), and the EMP-latched Nitro press (Original timing). Details, tolerances and limits are in
+  [MCR-13-PARITY-MATRIX round 15 addendum](MCR-13-PARITY-MATRIX.md) and [MCR-13-SPECIAL-ACTIVATION section 9](MCR-13-SPECIAL-ACTIVATION.md).
+- **Open:** `c > 0`, a live Fun race with the car-to-car pass, braking from a steady speed, Nitro and Jumpjets on other
+  models and levels, and the native end-to-end EMP case with a P1 shooter.

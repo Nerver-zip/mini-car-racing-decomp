@@ -1070,7 +1070,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         held = (mask & 0x400U) != 0U;
                     }
                     if (fun_session->finished()) held = false;
-                    const bool pressed = fun_extra_sampler.step(fun_session->ticks(), held);
+                    const bool pressed = fun_extra_sampler.step(fun_session->ticks(), held,
+                                                                state.emp.mask != 0U);
                     const bool jumpjet = simulation::activate_fun_jumpjet(
                         state, *fun_equipment, qa_prepared_nitro ? 1 : options.fun_extra_id, pressed);
                     const bool nitro = simulation::activate_fun_nitro(
@@ -1142,7 +1143,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         held = (mask & 0x200U) != 0U;
                     }
                     if (fun_session->finished()) held = false;
-                    const bool pressed = fun_rear_sampler.step(fun_session->ticks(), held);
+                    const bool pressed = fun_rear_sampler.step(fun_session->ticks(), held,
+                                                               state.emp.mask != 0U);
                     if (pressed && state.car_active && !fun_session->finished() &&
                         state.emp.mask == 0U && options.fun_rear_weapon_id >= 0 &&
                         fun_equipment->rear_remaining <= 0 &&

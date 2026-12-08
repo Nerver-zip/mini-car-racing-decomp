@@ -2026,3 +2026,85 @@ Gate timeouts: none in the gated launches. Calibration references: `analysis/raw
 - Build: `cmake --build --preset dev` and `--preset core` pass. The src/ and include/ tree was unchanged for more than 10
   minutes before the dev build (last edit about 36 minutes before it); it was checked again before the smoke run.
 - Smoke matrix: **33 of 33 PASS, 0 FAIL**, exit 0 (11 deathmatch, 11 capture, 11 keep) on `build/dev/mini-car-racing` (SHA-256 `bdbd7e057ee89f518750a706536af835fbe8565889c8481528f47f00bddc06bb`), run after the last build with src/ and include/ unchanged. Log: `/tmp/mcr13/r13-smoke.log` (not committed). The smoke is not a parity proof.
+
+## Specials, EMP deferral, fast Plasma and separating contact, round 15 (MCR-13, 2026-12-08)
+
+### Summary
+
+- **Jumpjets, SPACE (path A):** observed on model 0 (`mcr13-r15-jump-space-a`). Native z within 1.7e-9 and vz within
+  1.0e-8 over 700 ticks; the live charge goes 1 to 0 at 504 on both sides. Verdict: verified (bounded, stationary launch).
+- **Nitro, SPACE (path B):** observed on model 7 (`mcr13-r15-nitro-space-b`). Native positions within 2.3e-7 and velocities
+  within 2.3e-7 over 760 ticks; boost 504 to 671. Verdict: verified (bounded, model 7, levels 0).
+- **EMP-latched press (path C):** observed in the Original (`mcr13-r15-emp-nitro-c2`). P0's Nitro press, latched at 702 during
+  an EMP (527 to 887), activates at 888, the first tick after the clear. The native sampler now defers the edge the same way
+  (`FunRearActionSampler`, unit-tested). No native end-to-end replay: `fun_pair_replay` cannot drive a P1 shooter.
+- **Rear-end contact (path D):** `mcr13-r15-rearend-d1`. The only contact is the setup overlap at tick 499 (c = 0). Native
+  exact on all rows with `--collision`. **c > 0 was not reached.**
+- **Plasma at a fast P1 (path E):** `mcr13-r15-plasma-fast-e`. P1 at planar speed about 2.0 when hit at 635 (60 to 30). The
+  native hit is at the same tick. With `--collision`, positions and velocities agree within 2e-7 and the projectile within
+  4e-9 over 900 ticks.
+
+### Pilots (round 15)
+
+Budget per path: A 1 of 3, B 1 of 3, C 2 of 3, D 1 of 3, E 1 of 3. Launches that failed before Wine started (a parser
+rejection and a refused reused run directory) are not counted; the first Wine run of C is counted (its geometry did not
+produce an EMP hit). Every launch that reached Wine passed the 1-minute load gate (below 3) and the prefix profile hash
+`4cf7647c` check before it; the post-run check logged `4cf7647c ok` after each one (`/tmp/mcr13/pilot-gates.log`, not
+committed). Post-run loads reached 8.9, so the gate was checked only before launches.
+
+| Run | Route | Key facts | Native comparison |
+| --- | --- | --- | --- |
+| `mcr13-r15-jump-space-a` | Jumpjets bought (cell 3, model 0, levels 0/0/0), `KEY 500:506:0x100` | live charge 1 to 0 at 504 | `fun_drive_compare`, 700 ticks |
+| `mcr13-r15-nitro-space-b` | Nitro bought (cell 4, model 7, levels 0/0/0), `KEY 500:506:0x100` | boost 504 to 671, health 80 to 73 at 640 | `fun_drive_compare`, 760 ticks |
+| `mcr13-r15-emp-nitro-c` | first attempt: P1 weapon 6 on model 0, P0 2.4 units away facing away | no EMP reached P0; P0 80 to 77 at 755 (not investigated) | none |
+| `mcr13-r15-emp-nitro-c2` | P0 Nitro bought (model 7), P0 SPACE 700 to 1010; P1 EMP-Missile (model 4) front 1 at 504 to 510, P0 0.63 units ahead | EMP 527 to 887 on P0 (80 to 70); boost at 888 | unit tests only (no P1 shooter) |
+| `mcr13-r15-rearend-d1` | P0 at y -2.49 facing +y, P1 forward at 500 to 600 | both cars 60 to 60; one contact at 499, c = 0 | `fun_pair_compare --collision`, 504 to 700 (0.0 on all rows) |
+| `mcr13-r15-plasma-fast-e` | Plasma bought (model 0), P0 front 1 at 624 to 630; P1 forward at 500 to 700 | P1 hit at 635, speed 2.0 before | `fun_pair_compare --collision`, 900 ticks |
+
+### Native and tool changes (round 15)
+
+- **Native EMP deferral.** `FunRearActionSampler` (`include/mcr/simulation/fun_rear_mine_world.hpp`) latches the held bit on
+  the six-tick poll regardless of EMP and evaluates the edge on every body tick. While the car's EMP mask is nonzero the edge
+  and the copy to the previous state are skipped (`FUN_0040aef0` returns before both). The five call sites pass the EMP
+  state: the drive loop (extra and rear), `CombatScenario` (extra and rear) and the hosted rear deployment
+  (`fun_participant_combat.cpp`). Tests in `tests/fun_mode_session_test.cpp`: a press latched during EMP fires at the first body
+  tick after the clear; a press released before the clear does not; a press held through EMP is not a new edge; a Nitro
+  activation at that edge spends one charge.
+- **`analysis/qa_harness/fun_drive_compare.py`, charge column.** The charge was read from word 2 of `fun_extra.bin` (+0x974,
+  the raw garage level). The live charge is word 3 (+0x978). Rounds 12 to 14 never fired a special in a compared run, so the
+  error was not visible. The native model is now the run's `requested.model` (Nitro ran on model 7).
+- **`analysis/qa_harness/fun_collision_sign.py`.** A call whose AABB stage passes (`aabb_overlap`) is counted as an overlap
+  call even when no body changes. Contact counts are unchanged on the round-13 captures. The shim is unchanged.
+- **`analysis/qa_harness/fun_purchase_contact_run.py`, `--p0-key`.** The P0 parser now accepts the `0x100` extra bit (masks
+  up to `0x1FF`); the P1 parser is unchanged (`0xFF`). The shim already reads bit 8 for driver 0.
+- **`analysis/qa_harness/fun_pair_replay.cpp`:** unchanged. The special is driven as the `0x100` extra bit with
+  `FUN_EXTRA_DIK=0x39` (SPACE).
+
+### Blockers (round 15, exact)
+
+1. **`c > 0` (separating contact) not reached.** Path D's only contact is the setup overlap at tick 499 with zero relative
+   velocity. The purchase runner's key spans start at tick 500, so a leader already moving away at the overlap cannot be set up.
+   Two path-D pilots remain in budget; they were not run because the setup needs a different design, not a repeat.
+2. **Native end-to-end EMP case.** `fun_pair_replay` supports only the P0 weapon and P0 extra, so a P1-shooter EMP has no
+   native replay. The deferral is covered by unit tests on the native side.
+3. **Unexplained health changes, not investigated.** `mcr13-r15-emp-nitro-c`: P0 80 to 77 at 755. `mcr13-r15-emp-nitro-c2`:
+   P0 70 to 68 after the EMP and P1 100 to 97 at 1000.
+4. **Still open from round 13:** a live Fun race with the car-to-car pass; braking from a steady speed; Nitro and Jumpjets on
+   other models, levels, slopes, landing and horizontal air motion.
+5. **Load.** The gate was checked before each launch. Loads after runs reached about 9 when other work ran; this is not a
+   parity issue but it is not controlled either.
+
+### Validation (round 15)
+
+- Native compares rerun on `/tmp/mcr13/fun_pair_replay_r15` (built from the current dev libraries) for A, B, D and E. The
+  numbers in the summary are from that run.
+- Build: `cmake --build --preset dev` and `--preset core` pass. The src/ and include/ tree was unchanged for more than 10
+  minutes before the smoke run (checked with a marker file: zero changed files).
+- `ctest --preset dev -E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local"`: 100 of 100 passed
+  (`native-race-projection-local-capture` skipped by design). `ctest --preset core` with the same exclusions: 97 of 97
+  (`msd-local-asset` disabled, `native-race-projection-local-capture` skipped by design).
+- `check_docs.py` passes. `mcr_preservation_audit.py` regenerated; `--check` passes.
+- Smoke matrix (`env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3
+  analysis/scripts/mcr-fun-frontend-smoke.py --mode all`): **33 of 33 PASS, 0 FAIL** (11 deathmatch, 11 capture, 11 keep),
+  exit 0, on `build/dev/mini-car-racing` (SHA-256 `c4171359d17a9c575669e9ad2cd215a55c68deded90ff68be452bd920868a819`).
+  Log: `/tmp/mcr13/r15/smoke.log` (not committed). The smoke is not a parity proof.

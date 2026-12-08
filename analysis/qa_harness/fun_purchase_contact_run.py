@@ -77,7 +77,13 @@ SPECIAL_FIELDS = ("tick", "who", "health", "source", "a0c", "ram_b08", "armor_b0
 
 
 def parse_key_span(spec: str) -> tuple[int, int, int]:
-    start, end, mask = parse_p1_span(spec)  # same START:END:0xMASK grammar
+    """P0 span: START:END:0xMASK, where bit 0x100 (QA_KEY_EXTRA) is allowed for driver 0 only."""
+    parts = spec.split(":")
+    if len(parts) != 3:
+        raise ValueError(f"--p0-key must be START:END:0xMASK, got {spec!r}")
+    start, end, mask = int(parts[0]), int(parts[1]), int(parts[2], 0)
+    if not (0 <= start < end) or not (0 <= mask <= 0x1FF):
+        raise ValueError(f"invalid --p0-key span {spec!r}")
     return start, end, mask
 
 

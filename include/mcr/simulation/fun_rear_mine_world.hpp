@@ -16,19 +16,29 @@
 
 namespace mcr::simulation {
 
-// FUN_00447f50 samples buttons on the six-tick grid. FUN_0040aef0
-// detects current & ~previous and copies the current buttons on exit.
+// FUN_00447f50 latches the buttons on the six-tick grid (+0x89c, through
+// FUN_0040d2b0). FUN_0040aef0 runs on every body tick: it detects
+// latched & ~previous and copies the latched buttons to previous (+0x8a0) on
+// exit. While EMP is active (+0xa1c != 0) FUN_0040aef0 returns before both the
+// edge and the copy, so a press latched during EMP is still an edge on the first
+// body tick after EMP clears, if it is still held (MCR-13-SPECIAL-ACTIVATION.md
+// section 6.1). `emp_active` is the car's EMP mask being nonzero at the body tick.
 class FunRearActionSampler {
 public:
-    void reset() noexcept { sampled_held_ = false; }
-    [[nodiscard]] bool step(std::uint64_t tick, bool held) noexcept {
-        if (tick % 6U != 0U) return false;
-        const bool pressed = held && !sampled_held_;
-        sampled_held_ = held;
+    void reset() noexcept {
+        latched_ = false;
+        previous_ = false;
+    }
+    [[nodiscard]] bool step(std::uint64_t tick, bool held, bool emp_active = false) noexcept {
+        if (tick % 6U == 0U) latched_ = held;
+        if (emp_active) return false;
+        const bool pressed = latched_ && !previous_;
+        previous_ = latched_;
         return pressed;
     }
 private:
-    bool sampled_held_{};
+    bool latched_{};
+    bool previous_{};
 };
 
 // Shared object-pool capacity: FUN_0040f630 scans 0x258 (600) records of 0x20

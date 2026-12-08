@@ -331,7 +331,7 @@ const CombatTickRecord& CombatScenario::step() {
     for (auto& p : participants_) {
         if (p.spec.extra_id < 0) continue;
         const auto& input = input_at(p.spec.script, tick_);
-        const bool pressed = p.extra_sampler.step(tick_, input.extra_held);
+        const bool pressed = p.extra_sampler.step(tick_, input.extra_held, p.car.emp.mask != 0U);
         // Each activation checks the extra id, so only the one matching spec.extra_id acts.
         (void)activate_fun_jumpjet(p.car, p.equipment, p.spec.extra_id, pressed);
         (void)activate_fun_nitro(p.car, p.equipment, p.spec.extra_id, pressed);
@@ -345,7 +345,7 @@ const CombatTickRecord& CombatScenario::step() {
     for (auto& p : participants_) rear_targets.push_back({p.spec.id, p.car, p.params, p.equipment});
     for (auto& p : participants_) {
         const auto& input = input_at(p.spec.script, tick_);
-        const bool pressed = p.rear_sampler.step(tick_, input.rear_held);
+        const bool pressed = p.rear_sampler.step(tick_, input.rear_held, p.car.emp.mask != 0U);
         const auto deploy = rear_.deploy(p.car, p.equipment, p.spec.id, p.spec.rear_weapon_id,
                                          pressed, true);
         if (deploy.charge_consumed) {

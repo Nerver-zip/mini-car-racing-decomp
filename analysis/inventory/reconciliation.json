@@ -1005,6 +1005,7 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
@@ -1230,7 +1231,8 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md"
     ]
    },
    {
@@ -1261,7 +1263,8 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md"
     ]
    },
    {
@@ -3654,6 +3657,16 @@
     ]
    },
    {
+    "address": "0x0042a8f0",
+    "function_id": "fn_0042a8f0",
+    "function_name": "FUN_0042a8f0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md"
+    ]
+   },
+   {
     "address": "0x0042aa70",
     "function_id": "fn_0042aa70",
     "function_name": "FUN_0042aa70",
@@ -3661,7 +3674,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md"
     ]
    },
    {
@@ -3692,6 +3706,26 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FRONTEND-LOCAL-EDGES.md"
+    ]
+   },
+   {
+    "address": "0x0042b910",
+    "function_id": "fn_0042b910",
+    "function_name": "FUN_0042b910",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md"
+    ]
+   },
+   {
+    "address": "0x0042b9b0",
+    "function_id": "fn_0042b9b0",
+    "function_name": "FUN_0042b9b0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md"
     ]
    },
    {
@@ -5043,7 +5077,8 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md"
     ]
    },
    {
@@ -5597,10 +5632,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 13,
-   "one_to_one": 408,
+   "one_to_one": 411,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 426
+  "unique_addresses": 429
  },
  "evidence_only_addresses": [
   {
@@ -10931,7 +10966,8 @@
     {
      "address": "0x0042aa70",
      "evidence_codes": [
-      "R9"
+      "R9",
+      "R14"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md"
@@ -10939,7 +10975,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
-     "limitations": "Slot configuration, default key bindings and all device branches are not reconstructed.",
+     "limitations": "Keyboard branch decoded in round 14 (`analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md`): records of type 4 read `this+0x978+DIK`, and the direction records give RIGHT/UP/LEFT/DOWN (`d = 0..3`). Other device types, the rebinding path and the factory values beyond the owner's profile are not reconstructed.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Dispatches one configured control slot by device type; its keyboard path checks the DirectInput state byte.",

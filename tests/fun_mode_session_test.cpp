@@ -87,6 +87,13 @@ int main() {
         check(!activate_fun_nitro(car, ammo, 1, true) && ammo.extra_remaining == 2U,
               "nitro does not consume charges during an active boost");
         car.booster_timer = 0;
+        // FUN_0040aef0 0x40b364..0x40b3b8 (Nitro branch, extra id 1) tests no ground byte
+        // +0x7a5; only the Jumpjet branch (0x40b250) requires ground contact.
+        car.airborne_flag = 1U;
+        check(activate_fun_nitro(car, ammo, 1, true) && ammo.extra_remaining == 1U &&
+              car.booster_timer == 168, "airborne nitro activates (no ground gate)");
+        car.airborne_flag = 0U;
+        car.booster_timer = 0;
         car.emp.mask = 1U;
         check(!activate_fun_nitro(car, ammo, 1, true), "EMP suppresses nitro");
         car.emp.mask = 0U;
@@ -138,6 +145,54 @@ int main() {
         for (std::uint64_t tick = 0; tick < 12; ++tick)
             fired_between_samples |= sampler.step(tick, tick >= 1 && tick < 6);
         check(!fired_between_samples, "rear press released between polls is not sampled");
+    }
+    {
+        // MCR-13 round 15 (MCR-13-SPECIAL-ACTIVATION.md section 6.1). FUN_0040aef0 returns while
+        // EMP is active, before its edge and before the copy of the latched buttons. A press
+        // latched at the EMP polls 504, 510 and 516 (EMP ticks 500..519) is an edge on the
+        // first body tick after EMP clears (520), if still held there.
+        FunRearActionSampler sampler;
+        std::vector<std::uint64_t> fired;
+        for (std::uint64_t tick = 498; tick <= 540; ++tick) {
+            const bool emp = tick >= 500 && tick < 520;
+            const bool held = tick >= 502 && tick < 530;
+            if (sampler.step(tick, held, emp)) fired.push_back(tick);
+        }
+        check(fired == std::vector<std::uint64_t>{520}, "press latched during EMP fires once EMP clears");
+
+        FunRearActionSampler released;
+        fired.clear();
+        for (std::uint64_t tick = 498; tick <= 540; ++tick) {
+            const bool emp = tick >= 500 && tick < 520;
+            const bool held = tick >= 502 && tick < 512;
+            if (released.step(tick, held, emp)) fired.push_back(tick);
+        }
+        check(fired.empty(), "press released before EMP clears does not fire");
+
+        FunRearActionSampler before;
+        fired.clear();
+        for (std::uint64_t tick = 478; tick <= 540; ++tick) {
+            const bool emp = tick >= 500 && tick < 520;
+            const bool held = tick >= 480 && tick < 530;
+            if (before.step(tick, held, emp)) fired.push_back(tick);
+        }
+        check(fired == std::vector<std::uint64_t>{480}, "press held through EMP is not a new edge at EMP clear");
+
+        // The activation sees the same edge: one Nitro charge, at the first body tick after EMP.
+        FunRearActionSampler nitro_sampler;
+        OriginalVehicleState car{};
+        car.car_active = true;
+        FunRefillState ammo{};
+        ammo.extra_remaining = 1U;
+        std::uint64_t activated_at = 0;
+        for (std::uint64_t tick = 498; tick <= 540; ++tick) {
+            const bool emp = tick >= 500 && tick < 520;
+            car.emp.mask = emp ? 1U : 0U;
+            const bool pressed = nitro_sampler.step(tick, tick >= 502 && tick < 530, emp);
+            if (activate_fun_nitro(car, ammo, 1, pressed) && activated_at == 0) activated_at = tick;
+        }
+        check(activated_at == 520 && ammo.extra_remaining == 0U && car.booster_timer == 168,
+              "Nitro latched during EMP activates at the first body tick after EMP clears");
     }
     {
         // Original prepared rear ID-0 run 20261206T073234Z-1217302.

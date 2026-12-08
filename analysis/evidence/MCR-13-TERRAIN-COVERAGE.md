@@ -517,3 +517,12 @@ build/dev/mcr_fun_terrain_edge_asset_tests extracted/asphalt-duell/datfile.dat
   contact at tick 597 (120 to 112), with native exact health and positions over 680 ticks. The contact is inferred to be the
   course boundary from the telemetry pattern, as in round 12.
 - **Projectile terrain rows:** unchanged in round 13.
+
+## Round 15 addendum (terrain notes, 2026-12-08)
+
+- **Nitro (section 2, specials):** `mcr13-r15-nitro-space-b` runs a model-7 Nitro boost from tick 504 to 671 on course 0 of
+  the garage route (the manifest does not record a world id); health drops 80 to 73 at tick 640. The native replay matches the
+  positions within 2.3e-7 over 760 ticks. This does not cover slopes or landings.
+- **Jumpjets:** `mcr13-r15-jump-space-a` is a vertical launch from a stationary car on course 0 of the garage route (z within
+  1.7e-9 of the native replay). No slope, landing or terrain-contact case was added.
+- **Car-to-car contact at the course edge:** none in round 15.

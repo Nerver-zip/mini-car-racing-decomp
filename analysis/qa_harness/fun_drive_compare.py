@@ -11,7 +11,13 @@ Round 14: a run with a garage special cell 3 (Jumpjets) or 4 (Nitro) installs th
 (native id 0 or 1, charge 1). The P0 key spans may carry the extra bit 0x100 (shim QA_KEY_EXTRA).
 The native side then gets FUN_PAIR_EXTRA=ID:1, and the comparison adds height z, vertical speed
 vz (telemetry pos_z, vel_z; native columns 21 and 22) and the extra charge (fun_extra.bin,
-row word 2 = +0x974; native column 23).
+row word 3 = +0x978, the live charge; native column 23 = extra_remaining).
+
+Round 15: the charge column was read from word 2 (+0x974, the raw garage level, constant 1) in
+rounds 12 to 14. No round-14 run fired, so the error was not visible; word 3 is the charge the
+original spends (MCR-13-SPECIAL-ACTIVATION.md section 4.1). The row layout is the shim's
+fun_extra.bin writer: 0 tick, 1 +0x970, 2 +0x974, 3 +0x978, 4 +0x874, 5 +0x870, 6 +0x89c
+(latched mask), 7 +0x8a0 (previous), 8 +0xa1c (EMP), 9 health.
 
 Usage:
   fun_drive_compare.py RUN_DIR --native-bin BIN [--levels E,T,A] [--world 41] [--end-tick N]
@@ -51,7 +57,7 @@ EXTRA_CELL_TO_ID = {3: 0, 4: 1}  # garage special cell (Jumpjets, Nitro) -> nati
 
 
 def read_extra_charge(path: Path) -> dict[int, tuple[int, int]]:
-    """fun_extra.bin (shim FUN_EXTRA_TRACE): tick -> (extra id +0x970, extra charge +0x974)."""
+    """fun_extra.bin (shim FUN_EXTRA_TRACE): tick -> (extra id +0x970, live charge +0x978)."""
     if not path.is_file():
         return {}
     data = path.read_bytes()
@@ -59,7 +65,7 @@ def read_extra_charge(path: Path) -> dict[int, tuple[int, int]]:
     rows = {}
     for off in range(0, len(data) - size + 1, size):
         vals = struct.unpack_from("<29I", data, off)
-        rows[vals[0]] = (vals[1], vals[2])
+        rows[vals[0]] = (vals[1], vals[3])
     return rows
 
 
@@ -112,7 +118,9 @@ def main() -> int:
         env["FUN_PAIR_EXTRA"] = f"{extra_id}:1"  # garage special installs at level 1
     for name in ("DISPLAY", "WAYLAND_DISPLAY"):
         env.pop(name, None)
-    cmd = [args.native_bin, str(DAT), str(args.world), "0", "-1", "0", *pose0_args,
+    # Round 15: the native car model is the run's model (Nitro ran on model 7 in round 14).
+    model0 = int(manifest.get("requested", {}).get("model") or 0)
+    cmd = [args.native_bin, str(DAT), str(args.world), str(model0), "-1", "0", *pose0_args,
            "0", *pose1_args, str(key_start), str(key_start), str(end_tick),
            str(fbits(first.half_extent))]
     out = subprocess.run(cmd, env=env, capture_output=True, text=True, check=True).stdout

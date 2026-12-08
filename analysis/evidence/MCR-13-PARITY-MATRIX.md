@@ -133,8 +133,8 @@ Native: `include/mcr/simulation/fun_extra.hpp` (Nitro, Jumpjets),
 | --- | --- | --- | --- | --- | --- | --- |
 | Ram-Booster | Car-to-car routine `FUN_0040d9b0` reads the other car's `+0xb08` (static, confirmed at runtime); garage writer `FUN_004229f0` (test `0` sets `+0xb08 = 1`, `MCR-13-EQUIPMENT-CAPACITY.md` section 4) | Garage special copied to `fun_ram_booster_source`; the opt-in Fun drive-loop pass (`resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step read it through the other car | `combat-vehicle-collision`, `vehicle-collision` (captured tick-598 regression), `fun-rear-pair-local-asset`, `fun-garage-transfer`, `fun-vehicle-collision-pass` | direct observation (purchased two-car contact, `mcr13-ram-buy-m4-a`: P1 takes 31 at tick 598 against 7 in the control `mcr13-ram-control-m4-a`; native pair replay exact on health, positions and yaw, worst 3.0e-8 over 202 rows, both runs) | verified (bounded: one purchased two-car contact, model 4 against the control) | Default sessions never run car-to-car collision. No live race with the Fun car-to-car pass enabled has been captured. Spark (`FUN_00443fc0`) not compared. The `c > 0` restitution branch and other masses, speeds and angles are unobserved. |
 | Active armor | Damage routine `FUN_0040ef00`, protection window (15, 1000) (static + prepared); garage writer `+0xb09` (`MCR-13-EQUIPMENT-CAPACITY.md`) | Blocks one hit and spends one protection charge | `fun-damage-effects`, `fun-session-lifecycle` (protection then destruction), `combat-scenario` (protected cases), `fun-participant-combat` (hosted protected Missile and mine) | direct observation: garage purchase by participant 1 (`mcr13-p1-armor-m2-a`, model 2: flags at 480, Missile absorbed at 530, second Missile 80 to 40 at 650; native exact over 402 rows, worst 5.6e-17) + prepared P1 armor state (`mcr13-t-armor-missile-a`, native exact over 402 rows, worst 1.9e-16) | verified (bounded: Missile source only, purchased and prepared P1 armor) | Mine and collision sources against armor not observed in the Original. Natural refill unobserved. The `+0xa14` latch is wired as state; its presentation consumer (`FUN_0040b460` ring) is not modelled and has no gameplay effect. The unarmored control of the purchase route did not launch (two attempts). |
-| Nitro | `activate_fun_nitro`, `FUN_0040aef0`, `0x40b229..0x40b3b8` (static) | Action edge; acceleration and duration | `fun-mode-session`, `combat-cues` | prepared (`mcr12-nitro-prepared`, twelve XY and planar-velocity samples, per `FUN-MODE-RULE-STATIC.md`) | partial | The comparison raw (`analysis/raw/qa-harness/mcr12-nitro-prepared`) is not in this checkout, so it cannot be re-checked here. Level 1 model 0 only. Other models, levels, terrain and natural acquisition not checked. |
-| Jumpjets | `activate_fun_jumpjet` (static); purchased refill `1 -> 0 -> 1` (`FUN-MODE-RULE-STATIC.md`, purchased Jumpjet Ammo Up) | Launch and airborne; refill per extra | `fun-mode-session`, `combat-cues`, `fun-session-lifecycle` | prepared and purchased (level 1, model 0, flat ground, per `FUN-MODE-RULE-STATIC.md`) | partial | The raw runs are not in this checkout, so the comparison cannot be re-checked here. Flat ground only. Launch on slopes, landing and airborne transitions not checked. |
+| Nitro | `activate_fun_nitro`, `FUN_0040aef0`, `0x40b229..0x40b3b8` (static) | Action edge; acceleration and duration | `fun-mode-session`, `combat-cues` | direct observation (round 15, `mcr13-r15-nitro-space-b`: purchased Nitro, model 7, levels 0/0/0, SPACE 500 to 506, 760 ticks; native positions and velocities within 2.3e-7, live charge exact, boost end included) + prepared (`mcr12-nitro-prepared`, raw absent from this checkout) | verified (bounded: model 7, levels 0, one SPACE press) | Other models, upgrade levels above 0, terrain and natural acquisition not checked. The round-12 prepared raw (`analysis/raw/qa-harness/mcr12-nitro-prepared`) is still absent, so it does not count. The EMP-latched press (round 15, `mcr13-r15-emp-nitro-c2`) is observed in the Original only; the native side is unit-tested, not replayed. |
+| Jumpjets | `activate_fun_jumpjet` (static); purchased refill `1 -> 0 -> 1` (`FUN-MODE-RULE-STATIC.md`, purchased Jumpjet Ammo Up) | Launch and airborne; refill per extra | `fun-mode-session`, `combat-cues`, `fun-session-lifecycle` | direct observation (round 15, `mcr13-r15-jump-space-a`: purchased Jumpjets, model 0, levels 0/0/0, SPACE 500 to 506, 700 ticks; native z within 1.7e-9, vz within 1.0e-8, live charge 1 to 0 at 504 matches) | verified (bounded: model 0, levels 0, stationary car, one vertical launch on flat ground) | Horizontal motion while airborne, landing, slopes, other models and levels not checked. The round-10 refill raw (`1 -> 0 -> 1`) is not in this checkout. |
 
 ## 4. Vehicle upgrades (engine, tires, armor; 8 models; levels 0-5)
 
@@ -196,7 +196,7 @@ throttle `key(1) - key(3)`), key query `0x42aa70`, default bindings `0x42a000`
 | --- | --- | --- | --- |
 | Front weapons | All 9 | verified (bounded) for 8 of 9 weapons and the fragments (MG, Homing, Missile, Laser, Swarmer, EMP-Missile, Quantumtorpedo, Disruptor); partial for Plasma (no vehicle hit) | Section 1 |
 | Rear equipment | All 5 | verified (bounded) for all five, one non-owner contact each; moving targets and full-pool expiry open | Section 2 |
-| Special equipment | All 4 | verified (bounded) for Ram-Booster and Active armor; partial for Nitro and Jumpjets (raw not in checkout) | Section 3 |
+| Special equipment | All 4 | verified (bounded) for Ram-Booster, Active armor, Nitro (model 7) and Jumpjets (model 0, vertical launch) per round 15; other models, levels and terrain not checked | Section 3 |
 | Vehicle upgrades | Engine, tires, armor | verified (bounded) for the parameter values at tick 504; driving effects partial | Section 4 |
 | Vehicle models | All 8 | parameter values verified (bounded) on all 8 models at purchased levels (models 4 and 6 at 2/4/1 and 4/1/3; model 4 also in Time Trial); driving on all 8 not measured | Section 4 |
 | Upgrade levels | 0-5 | formula covers 0-5 exhaustively; runtime levels 1 through 5 in each category (parameter values at tick 504) | Section 4 |
@@ -296,7 +296,8 @@ Each item below stays open. The checklist in section 12 gives the bullet-by-bull
 **Special equipment**
 - Ram-Booster collision behavior: one purchased two-car contact matches; the opt-in Fun drive-loop pass is not captured live; the `c > 0` branch and spark are open.
 - Active armor: the block window and an absorbed Missile are observed for purchased and prepared P1 armor (round 7, round 10). Mine and collision sources against armor, natural refill and the `+0xa14` presentation consumer are open.
-- Nitro and Jumpjets: the comparison raw is not in this checkout (partial). Other models, slopes and air time are not verified.
+- Nitro and Jumpjets: verified (bounded) by round-15 pilots `mcr13-r15-nitro-space-b` (model 7) and `mcr13-r15-jump-space-a`
+  (model 0, stationary). Other models, upgrade levels, slopes, landing and horizontal air motion are not verified.
 - Interactions with damage, terrain and other equipment: partial.
 
 **Vehicle upgrades**
@@ -313,7 +314,7 @@ Each item below stays open. The checklist in section 12 gives the bullet-by-bull
 - Existing Fun Modes and Time Trial remain functional: the dev and core ctest runs pass (section 11). The frontend smoke matrix is not re-run here.
 
 **Evidence**
-- Every major weapon or item has original evidence: open for Plasma (vehicle hit), Homing (two or more opponents), Swarmer and EMP-Missile (moving), rear items on moving cars, Ram-Booster (live race), Nitro and Jumpjets (raw absent), Ammo Up (raw absent) and Armor Up.
+- Every major weapon or item has original evidence: open for Plasma (vehicle hit), Homing (two or more opponents), Swarmer and EMP-Missile (moving), rear items on moving cars, Ram-Booster (live race), Nitro and Jumpjets beyond the round-15 cases (other models and terrain), Ammo Up (raw absent) and Armor Up.
 - Each weapon has complete lifecycle coverage: not true (vehicle-hit lifecycle is not captured for Plasma; fire and impact sounds are not observed for any weapon).
 - Every material discrepancy is resolved or identified as a blocker: open items are D3 (hazard audio, no key), the `+0xa14` presentation consumer, the spark (`FUN_00443fc0`), the `c > 0` restitution branch, the theme-5 branch, the second caller's stack imbalance, the solo course-24 reverse-phase drift, and the terrain and fire audio (unobserved). D-25 (cues), D-27 (stored ground), D-28, D-29, D-32 are fixed in native; D-31 is closed.
 
@@ -355,8 +356,8 @@ verified and the bullet is not satisfied. `open` means no bounded verification e
 | **Special equipment** | | | |
 | Ram-Booster has correct original collision behavior | Section 3 | `mcr13-ram-buy-m4-a` vs control (health exact, 3.0e-8) | partial (one contact; live race with the pass open) |
 | Active armor has correct protection behavior | Section 3 | `mcr13-p1-armor-m2-a` (absorb at 530, 80 to 40 at 650, exact); `mcr13-t-armor-missile-a` | partial (Missile only; mine and collision sources open) |
-| Nitro has correct acceleration and duration | Section 3 | raw not in checkout (`mcr12-nitro-prepared`) | partial |
-| Jumpjets have correct launch and airborne behavior | Section 3 | raw not in checkout; flat ground | partial |
+| Nitro has correct acceleration and duration | Section 3 | round 15 `mcr13-r15-nitro-space-b` (model 7, positions within 2.3e-7); round-12 raw absent | verified (bounded: model 7, levels 0) |
+| Jumpjets have correct launch and airborne behavior | Section 3 | round 15 `mcr13-r15-jump-space-a` (model 0, z within 1.7e-9); stationary, flat ground | verified (bounded: vertical launch only) |
 | Their interactions with damage, terrain and other equipment match | Sections 3, 6 | Ram-Booster, armor and rear pair tests | partial |
 | **Vehicle upgrades** | | | |
 | All eight models are supported | Section 4 | `original-upgrade-formula` (golden table); twelve runs `mcr13-upgrade-*` bit-identical at tick 504 | met for parameter values; driving open |
@@ -461,3 +462,23 @@ Evidence added in round 13; status wording above is unchanged by this section.
   speed remains open.
 - **Plasma (section 1, row 2):** one more vehicle hit (P1 60 to 30 at 517, against a P1 driving from tick 500), native exact.
   The target moves 0.035 units before impact; a fast moving target remains open.
+
+## Round 15 addendum (evidence notes, 2026-12-08)
+
+- **Plasma at a fast target (section 1, row 2):** `mcr13-r15-plasma-fast-e`. P1 drives forward from tick 500 and is at planar
+  speed about 2.0 at tick 634 and 1.74 at 635, when Plasma hits it (60 to 30, the same tick in the native replay). With
+  `--collision`, the native replay is exact on health and within 2e-7 on positions and velocities over 900 ticks; the
+  projectile is within 4e-9. This closes the "fast moving target" gap for Plasma against one moving vehicle, not for other
+  weapons. Without `--collision` the replay diverges at tick 664 (the car-to-car contact).
+- **Car-to-car, separating contact (section 6):** `mcr13-r15-rearend-d1`. P1 drives forward from just ahead of a parked P0
+  (both facing +y). The only contact is the setup overlap at tick 499, resolved with zero relative velocity, so every call is
+  c = 0. The native replay (`--collision`) matches on every row (0.0). The `c > 0` branch is still not reached; the purchase
+  runner's key spans (starting at tick 500) cannot set up a leader already moving away at the moment of overlap.
+- **Specials (section 3):** Jumpjets (`mcr13-r15-jump-space-a`, model 0, stationary, SPACE 500 to 506): native z within
+  1.7e-9, vz within 1.0e-8, live charge 1 to 0 at 504. Nitro (`mcr13-r15-nitro-space-b`, model 7, levels 0, SPACE 500 to 506):
+  native positions and velocities within 2.3e-7 over 760 ticks, boost 504 to 671. Both rows move to verified (bounded).
+- **EMP-latched press (section 3, Nitro row):** `mcr13-r15-emp-nitro-c2`. P0's Nitro press, held from tick 700, was latched
+  during the EMP (527 to 887) and activated at tick 888, the first tick after the clear (Original). The native change that
+  implements this is unit-tested; no native end-to-end replay of the case exists (`fun_pair_replay` cannot drive a P1 shooter).
+- **Not reached:** `c > 0`; a live Fun race with the car-to-car pass; braking from a steady speed; Nitro and Jumpjets on other
+  models, levels and terrain; a P1-shooter EMP replayed natively.

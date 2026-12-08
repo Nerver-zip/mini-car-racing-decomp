@@ -114,7 +114,7 @@ void FunExtraFrontHost::deploy_rear(FunRearMineWorld& rear, FunRearMineWorld::Up
         if (hosted.spec.rear_weapon_id < 0) continue;
         const bool held = inputs_enabled_ && updates_ < hosted.spec.rear_script.size() &&
                           hosted.spec.rear_script[static_cast<std::size_t>(updates_)];
-        const bool pressed = hosted.rear_sampler.step(updates_, held);
+        const bool pressed = hosted.rear_sampler.step(updates_, held, hosted.car.emp.mask != 0U);
         const auto deployed = rear.deploy(hosted.car, hosted.equipment, hosted.spec.id,
                                           hosted.spec.rear_weapon_id, pressed);
         update.charge_consumed = update.charge_consumed || deployed.charge_consumed;
