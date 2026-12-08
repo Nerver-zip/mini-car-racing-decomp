@@ -151,6 +151,15 @@ enum class TerrainExpiry : std::uint8_t { ground, edge, lifetime };
 [[nodiscard]] std::uint32_t front_impact_variant_index(std::uint32_t lcg15,
                                                        std::uint32_t variant_count) noexcept;
 
+// Key 362 volume (FUN_0040c9f0 0x40cc54..0x40ccf5). While the segment index b98 is below
+// count - 1 and count > 1, the tracked sound's SetVolume byte each tick is
+// trunc(255 / float(1 + 2 * index / count)): the denominator is stored as float before the
+// divide. At index >= count - 1 the finish key 363 plays instead. Not wired: the routine
+// is the race segment test, not a Fun combat path, and its trigger is not established
+// in this checkout.
+[[nodiscard]] std::uint8_t segment_tracked_volume_byte(std::int32_t index,
+                                                       std::int32_t count) noexcept;
+
 // Resource key to play for a cue, or nullopt when the cue is not wired.
 // For front_fire and front_impact, pass the weapon id; other cues ignore it.
 // Front impacts with more than one variant (weapon 0) are not wired.

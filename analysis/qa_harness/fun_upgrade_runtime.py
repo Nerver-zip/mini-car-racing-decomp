@@ -70,9 +70,26 @@ def special_cell_xy(cell: int) -> tuple[int, int]:
     return (54 + 66 * (cell - 1), 402)
 
 
-def build_clicks(model: int, motor: int, tires: int, armor: int, gap: int = 3,
-                 special: int = 0) -> list[tuple[int, int, int]]:
-    """Absolute-second click schedule. Prefix and course clicks follow route_clicks()."""
+def garage_screen(done: dict) -> str:
+    """Screen name of a garage page by the upgrade levels bought so far (MCR-13 round 13).
+
+    The garage picture depends only on the purchased levels, so the name is the state
+    (`p0_garage_m<M>t<T>a<A>`) and one gate reference serves every route through that state.
+    The garage entry (no purchase yet) is `p0_garage_weapons`, the calibration name of the
+    same screen in fun_duel_run.plan_route.
+    """
+    if not any(done.values()):
+        return "p0_garage_weapons"
+    return f"p0_garage_m{done['motor']}t{done['tires']}a{done['armor']}"
+
+
+def build_named_clicks(model: int, motor: int, tires: int, armor: int, gap: int = 3,
+                       special: int = 0) -> list[tuple[int, int, int, str]]:
+    """Absolute-second click schedule with the screen shown before each click (MCR-13 round 13).
+
+    Timing is the fixed-time schedule of build_clicks(); the name is the readiness-gate key
+    (fun_gate_refs.py). Screens without a reference keep their fixed time.
+    """
     if not 0 <= model <= 7:
         raise ValueError("model must be 0..7")
     for name, level in (("motor", motor), ("tires", tires), ("armor", armor)):
@@ -80,37 +97,50 @@ def build_clicks(model: int, motor: int, tires: int, armor: int, gap: int = 3,
             raise ValueError(f"{name} level must be 0..{MAX_LEVEL}")
     if special not in (0, *SPECIAL_NAMES):
         raise ValueError("special must be 0 (none) or a cell 1..4")
-    clicks: list[tuple[int, int, int]] = [
-        (35, 320, 240), (48, 80, 154), (61, 80, 398), (66, 531, 411), (68, 444, 449),
-        (72, 199, 225), (73, 555, 259), (74, 430, 212), (77, 320, 126), (78, 245, 299),
-    ]
-    # (73, 555, 259) selects the Fun options' high money setting (fun_money_high in
+    # (073, 555, 259) selects the Fun options' high money setting (fun_money_high in
     # frontend-parity-versus-fun.json). Without it the garage has 200 credits and
     # the purchases fail with "Not enough money!" (observed in control run 1).
+    clicks: list[tuple[int, int, int, str]] = [
+        (35, 320, 240, "@visible"), (48, 80, 154, "main_menu"), (61, 80, 398, "mp_entry"),
+        (66, 531, 411, "split_screen"), (68, 444, 449, "split_screen_fun"),
+        (72, 199, 225, "fun_options"), (73, 555, 259, "fun_options_dm"),
+        (74, 430, 212, "fun_options_money"), (77, 320, 126, "fun_options_77"),
+        (78, 245, 299, "fun_options_78"),
+    ]
     t = 80
-    for _ in range(model):  # vehicle selector: next car
-        clicks.append((t, 528, 368))
+    for j in range(model):  # vehicle selector: next car ('>') before Buy car
+        clicks.append((t, 528, 368, f"p0_sel_m{j}"))
         t += 3
     t += 2
-    clicks.append((t, 439, 432))  # championship menu
+    clicks.append((t, 439, 432, f"p0_sel_m{model}"))  # championship menu
     t += 3
-    clicks.append((t, 170, 441))  # garage
+    clicks.append((t, 170, 441, "p0_champ"))  # garage
     t += 3
-    for count, (x, y) in ((motor, (203, 193)), (tires, (184, 106)), (armor, (330, 97))):
+    done = {"motor": 0, "tires": 0, "armor": 0}
+    for key, count, (x, y) in (("motor", motor, (203, 193)), ("tires", tires, (184, 106)),
+                               ("armor", armor, (330, 97))):
         for _ in range(count):
-            clicks.append((t, x, y))
+            clicks.append((t, x, y, garage_screen(done)))
+            done[key] += 1
             t += gap
     if special:
-        clicks.append((t, *GARAGE_SPECIAL_TAB))  # Special tab
+        clicks.append((t, *GARAGE_SPECIAL_TAB, garage_screen(done)))  # Special tab
         t += gap
-        clicks.append((t, *special_cell_xy(special)))  # install the special (one purchase)
+        clicks.append((t, *special_cell_xy(special), "garage_special_cell"))  # install
         t += gap
-    clicks.append((t, 596, 456))  # back to the championship menu
+    clicks.append((t, 596, 456, garage_screen(done)))  # back to the championship menu
     t += 3
-    clicks.append((t, 55, 440))  # course selector
+    clicks.append((t, 55, 440, "p0_champ_bought"))  # course selector
     t += 4
-    clicks.append((t, 443, 449))  # start race
+    clicks.append((t, 443, 449, "course_selector"))  # start race
     return clicks
+
+
+def build_clicks(model: int, motor: int, tires: int, armor: int, gap: int = 3,
+                 special: int = 0) -> list[tuple[int, int, int]]:
+    """Absolute-second click schedule (fixed time). Same schedule as build_named_clicks()."""
+    return [(t, x, y) for t, x, y, _ in build_named_clicks(model, motor, tires, armor, gap,
+                                                           special)]
 
 
 def build_time_trial_clicks(model: int, gap: int = 4) -> list[tuple[int, int, int]]:
@@ -193,7 +223,17 @@ def main() -> int:
     ap.add_argument("--p0-key", action="append", default=[], metavar="START:END:0xMASK",
                     help="driving input span for participant 0 in sim ticks (shim KEY; "
                          "0x01 throttle). Default: none (batch run, no driving)")
+    ap.add_argument("--gate-refs", default=None, metavar="DIR",
+                    help="readiness gate (MCR-13 round 13): click each named screen only after the "
+                         "root window matches DIR/<screen>.bin (fun_gate_refs.py); steps without a "
+                         "reference keep the fixed time. Default: fixed-time clicks")
+    ap.add_argument("--gate-timeout", type=int, default=45,
+                    help="seconds a gate waits before it clicks anyway (logged as timeout)")
+    ap.add_argument("--capture-screens", action="store_true",
+                    help="calibration: root capture one second before each named click "
+                         "(picker-<s>s.ppm), the source of fun_gate_refs.py references")
     args = ap.parse_args()
+    capture_at: list[int] = []
     for spec in args.p0_key:
         parts = spec.split(":")
         if len(parts) != 3 or not all(p.strip() for p in parts):
@@ -217,17 +257,32 @@ def main() -> int:
         encoding="ascii",
     )
     if args.time_trial:
-        clicks = build_time_trial_clicks(args.model, max(args.gap, 4))
+        if args.gate_refs or args.capture_screens:
+            raise SystemExit("--gate-refs and --capture-screens are not used with --time-trial")
+        named = [(sec, x, y, "") for sec, x, y in build_time_trial_clicks(args.model, max(args.gap, 4))]
     else:
-        clicks = build_clicks(args.model, args.motor, args.tires, args.armor, args.gap,
-                              args.special)
+        named = build_named_clicks(args.model, args.motor, args.tires, args.armor, args.gap,
+                                   args.special)
+    clicks = [(sec, x, y) for sec, x, y, _ in named]
+    screens = [name for *_, name in named]
+    if args.capture_screens:
+        for sec, _, _, name in named:
+            if name not in ("@visible", "") and sec - 1 not in capture_at:
+                capture_at.append(int(sec) - 1)
+    gate_dir = Path(args.gate_refs).resolve() if args.gate_refs else None
+    if gate_dir is not None and not gate_dir.is_dir():
+        raise SystemExit(f"--gate-refs is not a directory: {gate_dir}")
+    if args.gate_timeout < 1 or args.gate_timeout > 90:
+        raise SystemExit("--gate-timeout must be 1 through 90 seconds")
     start_sec = clicks[-1][0]
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
     env["MCR03_TIMEOUT_SECONDS"] = str(max(args.timeout, start_sec + 120))
     # The runner requires screen capture when the trailer is skipped (same as
     # mcr_qa_harness.capture_original_run); the delay lands after the start click.
     env["MCR03_CAPTURE_SCREEN"] = "1"
-    env["MCR03_CAPTURE_DELAY_SECONDS"] = str(start_sec + 8)
+    # Gated clicks can fire after their nominal time: leave room for the last one.
+    env["MCR03_CAPTURE_DELAY_SECONDS"] = str(
+        start_sec + 8 + (args.gate_timeout if gate_dir is not None else 0))
 
     backup = session / "profile-before.ini"
     before_hash = sha256(PROFILE) if PROFILE.is_file() else None
@@ -235,8 +290,23 @@ def main() -> int:
         shutil.copy2(PROFILE, backup)
     cmd = ["bash", str(RUNNER), "--skip-trailer-after", "60",
            "--qa-shim-config", str(config), "--qa-io-dir", str(qa_io)]
-    for sec, x, y in clicks:
-        cmd += ["--click-after", str(sec), str(x), str(y)]
+    gate_steps: list[dict] = []
+    for index, ((sec, x, y), name) in enumerate(zip(clicks, screens)):
+        ref = None
+        if gate_dir is not None:
+            if name == "@visible":
+                ref = "@visible"
+            elif name and (gate_dir / f"{name}.bin").is_file():
+                ref = str(gate_dir / f"{name}.bin")
+        if ref is None:
+            cmd += ["--click-after", str(sec), str(x), str(y)]
+        else:
+            cmd += ["--click-gated", str(sec), str(x), str(y), ref, str(args.gate_timeout)]
+        gate_steps.append({"index": index, "time": sec, "click": [x, y], "screen": name,
+                           "mode": "fixed" if ref is None else "gated",
+                           "reference": None if ref is None else Path(ref).name})
+    for sec in capture_at:
+        cmd += ["--capture-at", str(sec)]
     cmd.append(args.iso)
 
     manifest = {
@@ -249,6 +319,14 @@ def main() -> int:
         "p0_keys": list(args.p0_key),
         "garage_click_gap_s": args.gap,
         "clicks": clicks,
+        "screens": screens,
+        "gate": {"refs": None if gate_dir is None else str(gate_dir),
+                 "timeout": args.gate_timeout,
+                 "gated_steps": sum(1 for g in gate_steps if g["mode"] == "gated"),
+                 "fixed_steps": [g["index"] for g in gate_steps if g["mode"] == "fixed"],
+                 "steps": gate_steps},
+        "capture_screens": args.capture_screens,
+        "capture_at_seconds": capture_at,
         "profile_sha_before": before_hash,
         "shim_dll_sha256": sha256(ROOT / "analysis/raw/qa-harness/bin/dinput.dll"),
         "exe_sha256": sha256(ROOT / "original/asphalt-duell/AsphaltDuell.exe"),
@@ -263,10 +341,18 @@ def main() -> int:
         (session / "runner_stdout.log").write_text(proc.stdout, encoding="utf-8")
         (session / "runner_stderr.log").write_text(proc.stderr, encoding="utf-8")
         manifest["runner_exit"] = proc.returncode
+        for line in proc.stdout.splitlines():
+            if line.startswith("Evidence directory: "):
+                manifest["evidence_dir"] = line.split(": ", 1)[1].strip()
     finally:
         if backup.exists():
             shutil.copy2(backup, PROFILE)
             manifest["profile_restored_sha"] = sha256(PROFILE)
+        evidence = manifest.get("evidence_dir")
+        gate_log = Path(evidence) / "gate-log.txt" if evidence else None
+        if gate_log is not None and gate_log.is_file():
+            shutil.copy2(gate_log, session / "gate-log.txt")
+            manifest["gate"]["log"] = [line for line in gate_log.read_text(errors="replace").splitlines() if line]
     manifest["seconds"] = round(time.time() - started, 1)
 
     shim_log = qa_io / "shim.log"

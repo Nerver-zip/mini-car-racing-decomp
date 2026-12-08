@@ -17,6 +17,7 @@
 // bit-exact with the original.
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -73,8 +74,25 @@ struct VehicleCollisionEffect {
     std::int32_t event_id{0x170};
     float x{};
     float y{};
-    std::int32_t intensity{};  // trunc((0.9 * max_impulse + 0.1) * 255)
+    std::int32_t intensity{};  // trunc((0.9 * max_impulse + 0.1) * 255), not clamped
 };
+
+// The restitution term x of e = 0.95 + 0.5 x (FUN_0040d9b0 0x40e1e2..0x40e22f,
+// constants 0.0 at 0x45c358, -1.0 at 0x45c390). c > 0 (the victim separates from the
+// other car) gives 0; -1 <= c <= 0 gives c; c < -1 or an unordered c gives -1.
+[[nodiscard]] inline float original_restitution_term(float c) noexcept {
+    if (c > 0.0F) return 0.0F;
+    if (c < -1.0F || std::isnan(c)) return -1.0F;
+    return c;
+}
+
+// The byte FUN_00443fc0 stores as the volume of the spark record (`mov dl,[esp+0xc]`,
+// `mov [ecx+eax*8],dl` at 0x444003): only the low 8 bits of the intensity reach the
+// voice, so intensities above 255 wrap (a source-flag contact at max impulse 4.5 gives
+// 1058, byte 34).
+[[nodiscard]] inline std::uint8_t original_spark_volume_byte(std::int32_t intensity) noexcept {
+    return static_cast<std::uint8_t>(static_cast<std::uint32_t>(intensity) & 0xFFU);
+}
 
 struct VehicleCollisionResult {
     bool contact{};                  // damage stage reached

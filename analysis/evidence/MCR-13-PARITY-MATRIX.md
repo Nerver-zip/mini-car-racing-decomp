@@ -443,3 +443,21 @@ Evidence added in round 11; status wording above is unchanged by this section.
   open. This row stays "open" for those items; the engine straight-line case is bounded and observed.
 - **Checklist (section 12):** Plasma vehicle hit is met for one bounded case; car-to-car is partial (one contact); self
   and environmental damage stay partial; the upgrade driving item is partial (engine, straight throttle).
+
+## Round 13 addendum (evidence notes, 2026-12-08)
+
+Evidence added in round 13; status wording above is unchanged by this section.
+
+- **Type-2 hazard (section 6, environmental and self damage):** observed on world 46 with a prepared approach pose (pass-over
+  hit at tick 539, parked cadence at 499, 523 and 547). Each hit is 20 damage to the own participant (source 0), with a
+  24-tick cooldown; the native replay is exact for the pass-over and matches the cadence. The sound enqueue carries id -1
+  (no key) once per contact entry, not at cooldown re-hits. Source: [QA-HARNESS round 13](../../docs/QA-HARNESS.md#hazard-two-driver-upgrade-drive-and-moving-plasma-pilots-round-13-mcr-13-2026-12-08).
+- **Car-to-car collision (section 6):** two more moving-target contacts with unequal models (Micro against model 2, both
+  orders) at approach speeds, damage 5 and 3 (or 3 and 5), native exact with the car-to-car step. A parallel sideswipe made
+  no contact. The `c > 0` separating branch is still not reached, and a live Fun race with the pass is not compared.
+- **Upgrade driving (section 4, "the actual driving physics reflects purchased upgrades"):** tire level 3 with armor level
+  3 (max health 60 to 120) driving a right-steer curve and a wall contact, with a reverse span after the contact: native
+  exact over 680 ticks. Engine level 3 reproduces byte-identical under the readiness-gated route. Braking from a steady
+  speed remains open.
+- **Plasma (section 1, row 2):** one more vehicle hit (P1 60 to 30 at 517, against a P1 driving from tick 500), native exact.
+  The target moves 0.035 units before impact; a fast moving target remains open.

@@ -1892,3 +1892,138 @@ the upgrade clicks have no reference screen.
   analysis/scripts/mcr-fun-frontend-smoke.py --mode all` on `build/dev/mini-car-racing` (SHA-256
   `8737246bf59c367b4623630da254b31ddbb24352be42d8d2a40b1a58bc5f7431`): **33 of 33 PASS, 0 FAIL**, exit 0 (11 deathmatch,
   11 capture, 11 keep). Log: `/tmp/mcr13/smoke-r12.log`. The smoke is not a parity proof.
+
+## Hazard, two-driver, upgrade-drive and moving-Plasma pilots, round 13 (MCR-13, 2026-12-08)
+
+Order: (A) type-2 hazard on world 46 by a prepared pose (three pilots), (B) two-driver car contacts with unequal
+models and speeds (three pilots), (C) purchased tire and armor driving with a curve and a brake span, after a readiness
+gate on the upgrade route (three pilots), (D) Plasma against a throttling P1 (one pilot), (E) checks. One Wine session
+at a time, headless (the runner's default virtual display). Before each launch the 1-minute load was below 3 and the
+prefix profile hash `4cf7647c…` was checked; the same check was logged after each run (`/tmp/mcr13/pilot-gates.log`,
+not committed). Every run restored the prefix profile (the purchase runner's `profile_restored`; for the upgrade runs the restored hash equals the pre-run hash). The
+load gate blocked several launches and the runs waited for it in the background. One launch did not wait, see
+Blockers. Post-run load was often 4 to 13 from other builds on the same host.
+
+### Summary
+
+- **Path A, type-2 hazard (world 46): observed, native exact.** The round-12 planner blocker is bypassed by a prepared pose
+  (`FUN_PREPARE_POSE`) on the hazard footprint (1.03138, -1.29992), heading +Y, throttle from 500. A pass-over hit at
+  tick 539 takes P0 from 60 to 40, and the native replay matches health on all 202 ticks. A parked car on the footprint
+  takes three hits at 499, 523 and 547 (60, 40, 20, 0): a 24-tick cooldown and 20 damage per hit, the native cadence
+  (native hits 0, 24, 48 from its own start). The Original's sound enqueue carries id -1 (the call returned -1) once per contact
+  entry (tick 539, and tick 499 when parked), and none at the cooldown re-hits.
+- **Path B, two-driver contacts with unequal models and speeds: observed, native exact.** B1 (P1 model 2, health 80) and
+  B2 (P0 model 2, the swap) both take head-on contacts at approach planar speeds of 1.95 and 1.07 (telemetry units). Damage is
+  unequal (5 and 3), with the other driver as the damage source. Native exact with
+  `--collision` on every tick (health exact; positions within 3e-8; velocities within 6e-8). B3, a parallel sideswipe, made
+  no contact (closest approach 0.17 units). **The `c > 0` separating branch is not reached** (see Blockers).
+- **Path C, purchased tire and armor driving: observed, native exact.** The round-11 gate was extended to the upgrade
+  route: references are named by garage state (`p0_garage_m<M>t<T>a<A>`), and C1 (fixed-time, with captures) produced
+  17 references. C2 (gated, engine level 3) is byte-identical to the round-12 capture (SHA-256 `b51790d1…`) with 18 of 18
+  gates matched and no timeout. C3 (tire 3, armor 3; throttle, a right-steer curve, then a brake span): max health 120
+  (armor 3, from 60), a wall or barrier contact at 597 (120 to 112, inferred from the course-edge pattern), and the native `fun_drive_compare` replay is exact over 680
+  ticks (position 3.7e-8, velocity 7.3e-8, health exact). The brake span began after that contact, so the car reversed
+  (see Blockers): this is a reverse-after-impact case, not a braking-from-speed case.
+- **Path D, Plasma against a throttling P1: observed, native exact.** P0's Plasma (garage cell 4) hits P1 at tick 517
+  (60 to 30). P1 is driving from tick 500 and has moved 0.035 units at impact, so the target is only marginally moving.
+  Native exact over 402 ticks (positions and velocities within 2.2e-16; projectiles 4.8e-9; counts equal).
+- **Native changes: none.** No Original mismatch was found. The replay was rebuilt from the current dev libraries
+  (`/tmp/mcr13/fun_pair_replay_r13`), and every pair and drive comparison in this round was rerun on it with the same results
+  (the round-12 binary is older than the collision edits of this session).
+
+### Pilots (round 13, 10 new runs; budget per path: A 3 of 3, B 3 of 3, C 3 of 3, D 1 of 1)
+
+| Run | Path | Setup | Outcome |
+| --- | --- | --- | --- |
+| `mcr13-r13-haz46-a` | A | `fun_purchase_contact_run.py --world 46 --buy none --pose-um 1031380,-1299920,0,1570796,0,1000000 --pose-tick 499 --p0-key 500:560:0x01 --end-tick 700` (gated menus, world-41 references) | **captured**; P0 60 to 40 at 539; native exact |
+| `mcr13-r13-haz46-audio-a` | A | same, `--audio-trace` | **captured**; same health; sound request id -1 at 539 (call 0x4100f5) |
+| `mcr13-r13-haz46-parked-a` | A | `--pose-um 1031380,-999920,0,0,1000000,0 --end-tick 560 --audio-trace` (no keys) | **captured**; P0 60, 40, 20, 0 at 499, 523, 547; one sound request (499) |
+| `mcr13-r13-unequal-b` | B | `--buy none --model 0 --model1 2 --pose-um 4852646,-1000000,0,4712389,0,-1000000 --p0-key 500:640:0x01 --p1-key 500:600:0x01 --end-tick 700` | **captured**; contact at 585, P0 60 to 55, P1 80 to 77; native exact with `--collision` |
+| `mcr13-r13-swapped-b` | B | as above with `--model 2 --model1 0` | **captured**; contact at 583, P0 80 to 77, P1 60 to 55; native exact |
+| `mcr13-r13-sideswipe-b` | B | `--model1 0 --pose-um 5002700,-2900000,0,1570796,0,1000000` (P0 0.15 right, 0.46 behind), keys as above | **captured, no contact** (closest approach 0.17 at 700); native agrees (no damage) |
+| `mcr13-r13-upg-calib-m3` | C | `fun_upgrade_runtime.py --model 0 --motor 3 --max-tick 1100 --p0-key 500:1100:0x01 --capture-screens` (fixed time) | **captured**; telemetry byte-identical to `mcr13-upgrade-drive-m0-m3b`; 17 references built |
+| `mcr13-r13-upg-gated-m3` | C | same, `--gate-refs gate-refs/mcr13-r13-upg-refs-m3` (validation) | **captured**; 18 of 18 gates matched; telemetry byte-identical to the round-12 capture |
+| `mcr13-r13-tire-armor-c` | C | `--tires 3 --armor 3 --max-tick 680 --p0-key 500:540:0x01 --p0-key 540:600:0x09 --p0-key 600:640:0x02 --gate-refs …/refs-m3 --capture-screens` | **captured**; 15 gated, 6 fixed (tire and armor clicks); native exact over 680 ticks |
+| `mcr13-r13-plasma-moving-d` | D | `--buy weapon:4 --pose-um 5482646,-2439214,0,3141593,-1000000,0 --p0-key 500:506:0x40 --p1-key 500:530:0x01 --end-tick 900` (gated) | **captured**; P1 60 to 30 at 517; native exact |
+
+Gate timeouts: none in the gated launches. Calibration references: `analysis/raw/qa-harness/gate-refs/mcr13-r13-upg-refs-m3`
+(engine states, from C1) and `…/mcr13-r13-upg-refs-t3a3` (tire and armor states, from C3; built but not used by a gated run).
+
+### Path A details: why the planner was not needed
+
+- The round-12 planner route (`mcr_hazard_planner`, world 46) starts at the DAT start (-0.2785, 7.2321) and never reaches the
+  footprint (best approach 0.36). The pilot starts P0 on the footprint's approach by `FUN_PREPARE_POSE` at tick 499 (the
+  original places the car there; the grid start is not used). The approach was chosen with the native replay (no
+  Original run): a pose 1.0 unit before the footprint, heading +Y, with throttle from tick 0, passes over it and takes the hit;
+  a parked car on the footprint hits every 24 ticks.
+- The contact test is the type-2 record's point (radius 0): `original_object_contact` with radius 0 in
+  `src/simulation/original_physics.cpp` (the native code, not changed in this round). The damage path is `self_damage(20)` with
+  `hazard_cooldown = 24`. The Original damage source is 0 (the own participant, `a0c` 0xFFFFFFFF to 0), as the native does.
+- **Sound (observed request, inferred meaning).** `AUDIO_TRACE` logs one enqueue at `0x004100f5` on the contact tick. The
+  call is in the per-record loop: the sound id is read from a per-kind table (`movsx edx, word [edi+0xc]`, then `[edx+esi+0x18]`)
+  and it is -1 for kind 12, the type-2 record. So the Original asks for no key. The native has no hazard key for type 2
+  (D3), which is consistent with that. The table entry itself was not read statically.
+
+### Path B details
+
+- B1 and B2 use the round-12 head-on geometry (P0 1.44 units ahead, facing -Y; P1 from its grid cell, facing +Y). The
+  model changes the car's health, extents and mass: model 2 starts at 80 health, the Micro at 60.
+  Approach speeds: P0 -1.95 and P1 +1.07 (B1, tick 584). Both are approaching (`c < 0`) before the contact.
+- Native `--collision` requires the car-to-car step from the pose tick, as in round 12. The extents and masses come from
+  the run's own collision trace (`fun_collision_calls.bin`), so the model-specific values are the Original's.
+
+### Path C details
+
+- C2 is the validation the brief asked for: the gated route reproduces the round-12 engine-3 capture byte for byte
+  (`mcr13-upgrade-drive-m0-m3b`, telemetry SHA-256 `b51790d1…`). The gate matched all 18 screens, including the garage
+  states `p0_garage_m1t0a0`, `m2t0a0` and `m3t0a0` (the back click).
+- The gate's garage names carry only the purchased levels; the picture depends on the levels alone, so the same reference
+  serves any route through that state. Its limitation: the adjacent garage states were not measured against the threshold of 6, so a premature match is possible.
+  A premature match would change the click's timing, not its target. The gate therefore protects the menus and the garage
+  entry; it is not measured to protect each bar step.
+- C3 native comparison: `analysis/qa_harness/fun_drive_compare.py RUN --native-bin /tmp/mcr13/fun_pair_replay_r13 --levels 0,3,3
+  --end-tick 679`. The curve (right steer with throttle, 0x09) and the brake (0x02, down) are both replayed.
+
+### Native and tool changes (round 13)
+
+- No native source change (`src/`, `include/`, and the collision files are the static agent's and were not edited).
+- `analysis/qa_harness/fun_purchase_contact_run.py`: `--audio-trace` (shim `AUDIO_TRACE=1`, `qa-io/audio_events.txt` in the
+  manifest outputs).
+- `analysis/qa_harness/fun_upgrade_runtime.py`: `build_named_clicks()` gives the screen before each click with the same timing
+  as `build_clicks()` (checked equal over 432 parameter sets; `build_clicks()` is now a wrapper). New `--gate-refs DIR`,
+  `--gate-timeout` and `--capture-screens` (same protocol as the purchase runner); the manifest records `screens`, `gate`,
+  `capture_at_seconds` and `evidence_dir`. Garage pages are named `p0_garage_m<M>t<T>a<A>`.
+- `tests/test_fun_upgrade_runtime.py`: two new tests (`NamedClicksTest`): the named schedule keeps the fixed timings, and
+  the garage names follow the purchased levels. 13 of 13 pass.
+
+### Blockers (round 13, exact)
+
+1. **`c > 0` (separating contact) not reached.** B1 and B2 are approach contacts (`c < 0`). B3 never touched. The trace does
+   not give `c` directly; reaching it needs a contact that is still overlapping after it starts to separate, or an instrumented
+   replay (the collision code is the static agent's).
+2. **Live Fun race with the car-to-car pass: not compared.** The native side of every Path B run is `fun_pair_replay`
+   (`CombatScenario` with `--collision`), not the viewer's Fun drive-loop pass.
+3. **Fast moving target: not reached.** Key spans start at tick 500 and the pilot tooling does not set a car's velocity, so
+   the P1 target in Path D is nearly stationary at impact (0.035 units). The shim's pose preparation sets position only.
+4. **Braking from speed: not captured.** The brake span of C3 started after a barrier contact at 597; the car then reversed
+   under the down key (speed 0.9 rising to 1.8). The reverse-after-impact path matched natively; a clean brake from a steady
+   speed on a straight line is still open.
+5. **Gate protocol breach.** `mcr13-r13-haz46-audio-a` was launched with the 1-minute load logged at 3.01 (the gate requires
+   below 3). The gate log records it (`GATE-BREACH`). The launch did not disturb the run: its health and sound trace equal
+   the first pass-over run `mcr13-r13-haz46-a`.
+6. **Tire and armor state references are unvalidated.** `mcr13-r13-upg-refs-t3a3` was built from C3 and has no gated run.
+7. **Load.** Post-run load was often above 3 (up to 13). The gate was checked before each launch only.
+
+### Validation (round 13)
+
+- Native pair and drive compares rerun on `/tmp/mcr13/fun_pair_replay_r13` (built from the current dev libraries):
+  the table above. A3's health column differs at tick 499 only because the native applies the pose at tick 0 (its cadence,
+  0, 24 and 48, matches the Original's 499, 523 and 547 with the same 20-point steps).
+- `ctest --preset dev -E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local"`: 100 of 100 passed
+  (`native-race-projection-local-capture` skipped by design). `ctest --preset core` with the same exclusions: 97 of 97
+  (`msd-local-asset` disabled, `native-race-projection-local-capture` skipped by design).
+- `tests/test_fun_upgrade_runtime.py`: 13 of 13 pass (pytest).
+- Build: `cmake --build --preset dev` and `--preset core` pass. The src/ and include/ tree was unchanged for more than 10
+  minutes before the dev build (last edit about 36 minutes before it); it was checked again before the smoke run.
+- Smoke matrix: **33 of 33 PASS, 0 FAIL**, exit 0 (11 deathmatch, 11 capture, 11 keep) on `build/dev/mini-car-racing` (SHA-256 `bdbd7e057ee89f518750a706536af835fbe8565889c8481528f47f00bddc06bb`), run after the last build with src/ and include/ unchanged. Log: `/tmp/mcr13/r13-smoke.log` (not committed). The smoke is not a parity proof.
+

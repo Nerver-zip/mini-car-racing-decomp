@@ -305,13 +305,12 @@ VehicleCollisionResult resolve_vehicle_collision(VehicleCollisionBody& first,
         const float b_term = f32(static_cast<double>(rel_y) * vny);  // [esp+0x30]
         const float c = f32((static_cast<double>(a_term) + b_term) / speed);  // [esp+0x10]
 
-        // 0x40e1e2..0x40e22f: restitution e = 0.95 + 0.5 * x. Runtime evidence
-        // (MCR-13 original contact at tick 468, both victims, fitted e = 0.585366
-        // against 0.95 + 0.5c = 0.585366 for c = -0.729268, residual ~1e-8) shows
-        // x = c for c < 0, not the earlier two-value step. x = 0 for c > 0 is the
-        // static reading and is not exercised by any capture. NaN keeps the earlier
-        // x = -1 choice; it is unobserved.
-        const float x_term = (c > 0.0F) ? 0.0F : (std::isnan(c) ? -1.0F : c);
+        // 0x40e1e2..0x40e22f: restitution e = 0.95 + 0.5 * x, with x from
+        // original_restitution_term. Runtime evidence (MCR-13 original contact at
+        // tick 468, fitted e = 0.585366 for c = -0.729268) fixes x = c for c < 0.
+        // Round 13 decode: x = -1 also for c < -1 (fcomp with -1.0 at 0x45c390),
+        // and x = 0 for c > 0 (the victim separates; no capture exercises it).
+        const float x_term = original_restitution_term(c);
         const float e = f32(static_cast<double>(x_term) * 0.5 + kRestitutionBase);
 
         // 0x40e0c5 and 0x40e228: the victim loses grip.

@@ -1,5 +1,8 @@
 #include "mcr/simulation/combat_cues.hpp"
 
+#include "mcr/audio/original_volume.hpp"
+#include "mcr/simulation/vehicle_collision.hpp"
+
 namespace mcr::simulation {
 namespace {
 
@@ -118,6 +121,19 @@ void emit_single_cue(CombatCueLog* log, audio::CombatCue cue, std::uint64_t tick
                      std::optional<std::array<float, 2U>> position) noexcept {
     if (!log) return;
     append(log, cue, -1, tick, position.has_value(), position.value_or(std::array<float, 2U>{}));
+}
+
+void emit_collision_spark_cue(CombatCueLog* log, std::uint64_t tick,
+                              std::array<float, 2U> position, std::int32_t intensity) noexcept {
+    if (!log) return;
+    CombatCueEvent event{audio::CombatCue::collision_barrier, -1, tick, true, position};
+    event.volume = original_spark_volume_byte(intensity);
+    log->push(event);
+}
+
+std::optional<float> collision_spark_gain(const CombatCueEvent& event, unsigned master) noexcept {
+    if (event.cue != audio::CombatCue::collision_barrier || !event.volume) return std::nullopt;
+    return audio::original_race_voice_gain(*event.volume, master, event.has_position);
 }
 
 std::optional<audio::SoundId> sound_for_cue_event(const CombatCueEvent& event) noexcept {

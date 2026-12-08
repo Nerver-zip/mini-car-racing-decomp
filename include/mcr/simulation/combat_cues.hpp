@@ -35,6 +35,10 @@ struct CombatCueEvent {
     // terrain_impact events only: the expiry the sound is chosen from through
     // audio::terrain_impact_sound_for_expiry(terrain_reason, weapon_id).
     audio::TerrainExpiry terrain_reason{audio::TerrainExpiry::ground};
+    // collision_barrier spark events only (opt-in presentation data): the SetVolume byte
+    // that FUN_00443fc0 stores on the spark record. Absent for every other event; a
+    // consumer that ignores it plays the key exactly as before.
+    std::optional<std::uint8_t> volume{};
 };
 
 // Bounded, in-order event list. Overflow is counted, never silently ignored.
@@ -96,6 +100,19 @@ void emit_front_fire_cues(CombatCueLog* log, const std::array<FunRefillSlot, 3U>
 // Single-event cues (destruction, jumpjet, empty weapon). Position is optional.
 void emit_single_cue(CombatCueLog* log, audio::CombatCue cue, std::uint64_t tick,
                      std::optional<std::array<float, 2U>> position = std::nullopt) noexcept;
+
+// Car-to-car spark (FUN_0040d9b0 0x40e40f..0x40e46c): key 368 at the first car's position,
+// with the volume byte of FUN_00443fc0 taken from `intensity` (see
+// original_spark_volume_byte). Opt-in: the drive loop calls it only when a combat-cue
+// consumer is set.
+void emit_collision_spark_cue(CombatCueLog* log, std::uint64_t tick,
+                              std::array<float, 2U> position, std::int32_t intensity) noexcept;
+
+// Linear gain of a spark event for a master volume of 0..100, through the original race
+// voice model (positional voice, unattenuated: the listener is at the spark). Empty when
+// the event carries no volume byte.
+[[nodiscard]] std::optional<float> collision_spark_gain(const CombatCueEvent& event,
+                                                        unsigned master) noexcept;
 
 // Resource key for one event. Terrain impacts resolve through the expiry reason
 // (terrain_impact_sound_for_expiry); every other cue through wired_sound_for.

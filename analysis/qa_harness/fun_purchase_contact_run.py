@@ -280,6 +280,9 @@ def main() -> int:
                     help="shim FUN_DUEL_SPECIAL_TRACE=1: per-tick health, source, Active armor "
                          "(+0xb09), protection (+0xb8c) and recent-damage window "
                          "(fun_duel_special.bin); read-only")
+    ap.add_argument("--audio-trace", action="store_true",
+                    help="shim AUDIO_TRACE=1: log every race sound enqueue (tick, caller, sound id, "
+                         "result) to qa-io/audio_events.txt; read-only (MCR-13 round 13)")
     ap.add_argument("--shim", action="append", default=[], metavar="KEY=VALUE",
                     help="extra shim config line (FUN_* preparation keys, e.g. FUN_PREPARE_CAR=1, "
                          "FUN_PREPARE_ACTIVE_ARMOR=1, FUN_PREPARE_FRONT_TICK=600); appended "
@@ -350,6 +353,8 @@ def main() -> int:
         lines += ["FUN_TRACE=1", "FUN_REAR_TRACE=1"]
     if args.special_trace:
         lines += ["FUN_DUEL_SPECIAL_TRACE=1"]
+    if args.audio_trace:
+        lines += ["AUDIO_TRACE=1"]
     for extra in args.shim:
         key, sep, value = extra.partition("=")
         if not sep or not key.startswith("FUN_") or key in ("FUN_TRACE",) and value != "1":
@@ -448,6 +453,7 @@ def main() -> int:
         "d27_probe": args.d27_probe,
         "contact_probe": args.contact_probe,
         "special_trace": args.special_trace,
+        "audio_trace": args.audio_trace,
         "shim_config_extra": args.shim,
         "route": [list(step) for step in route],
         "p0_keys": [list(s) for s in p0_spans],
@@ -498,7 +504,7 @@ def main() -> int:
         for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_duel_recovery.bin",
                      "fun_collision_calls.bin", "fun_proj_state.bin", "fun_d27_edge.bin",
                      "fun_contact_pred.bin", "fun_rear_objects.bin", "fun_rear_contact.bin",
-                     "fun_duel_special.bin", "telemetry.bin"):
+                     "fun_duel_special.bin", "telemetry.bin", "audio_events.txt"):
             path = qa_io / name
             if path.is_file():
                 manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}

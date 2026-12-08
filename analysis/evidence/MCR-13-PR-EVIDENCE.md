@@ -412,3 +412,18 @@ Plasma reflection on a slope, the unarmored control for the P1 Active-armor purc
 - **Validation:** dev ctest 100 of 100 and core ctest 97 of 97 (display-backed tests excluded); `check_docs.py` passes;
   `mcr_preservation_audit.py --check` passes; smoke matrix 33 of 33 PASS on `build/dev` (SHA-256 `8737246b…`). Details in
   [QA-HARNESS round 12](../../docs/QA-HARNESS.md#validation-round-12).
+
+## Round 13 addendum: hazard, car contact, upgrade driving and moving Plasma (2026-12-08)
+
+- **Type-2 hazard (world 46):** observed with a prepared pose, three pilots (one pass-over with the audio trace, one parked
+  cadence). Health and cooldown match the native replay; the Original's hazard sound request is id -1 (no key).
+- **Car-to-car:** two unequal-model contacts (both orders) and one non-contact sideswipe. Native exact with the car-to-car
+  step. The `c > 0` branch is not reached.
+- **Upgrade driving:** the readiness gate now covers the upgrade route. The engine-3 gated re-run is byte-identical to the
+  round-12 capture (18 of 18 gates matched). Tire 3 and armor 3 driving is native exact over 680 ticks.
+- **Plasma:** a second vehicle hit (P1 driving from tick 500), native exact.
+- **Validation:** dev ctest 100 of 100 and core ctest 97 of 97 (display-backed tests excluded); `tests/test_fun_upgrade_runtime.py`
+  13 of 13; smoke matrix 33 of 33 PASS on `build/dev` (SHA-256 `bdbd7e05…06bb`). Details in
+  [QA-HARNESS round 13](../../docs/QA-HARNESS.md#hazard-two-driver-upgrade-drive-and-moving-plasma-pilots-round-13-mcr-13-2026-12-08).
+- **Open:** `c > 0`, a live Fun race with the car-to-car pass, a fast moving target, braking from a steady speed, and
+  the tire and armor garage references (built, not validated by a gated run).

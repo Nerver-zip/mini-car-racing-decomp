@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -200,6 +201,19 @@ std::uint32_t front_impact_variant_index(std::uint32_t lcg15, std::uint32_t vari
     auto s = t >> 14;
     if (s < 0) s += 1;
     return static_cast<std::uint32_t>(s);
+}
+
+std::uint8_t segment_tracked_volume_byte(std::int32_t index, std::int32_t count) noexcept {
+    // The routine's gate (cmp eax,1 at 0x40cc5d): no volume unless count > 1.
+    if (count <= 1) return 0U;
+    // 0x40cc63..0x40ccd8: 1 + 2 * index / count, with the sum stored as float (fstp DWORD).
+    const float denominator = static_cast<float>(
+        1.0 + 2.0 * static_cast<double>(index) / static_cast<double>(count));
+    if (denominator == 0.0F) return 0U;  // 0x40ccdc: the original's divide has no defined result here
+    // 0x40cce4..0x40cce8: 255 / denominator, truncated by __ftol (0x451f30).
+    const auto value = static_cast<std::int64_t>(std::trunc(255.0 / static_cast<double>(denominator)));
+    // Only the low byte reaches the voice (0x443fc0 stores dl).
+    return static_cast<std::uint8_t>(static_cast<std::uint64_t>(value) & 0xFFU);
 }
 
 std::optional<SoundId> terrain_impact_sound_for_expiry(TerrainExpiry reason,

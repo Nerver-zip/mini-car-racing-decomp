@@ -1,6 +1,7 @@
 // Deterministic checks for the MCR-13 combat cue table and event list.
 // No assets, no SDL: every input is constructed in place.
 #include "mcr/audio/combat_cues.hpp"
+#include "mcr/audio/original_volume.hpp"
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 
@@ -391,6 +392,56 @@ void test_playable_keys_and_routing_null_consumers() {
 
 } // namespace
 
+void test_collision_spark_event_and_gain() {
+    // FUN_0040d9b0 0x40e40f..0x40e46c: key 368 at the first car, FUN_00443fc0 volume byte
+    // from the intensity. The byte travels with the event and is optional for other cues.
+    sim::CombatCueLog log;
+    sim::emit_collision_spark_cue(&log, 468U, {1.5F, -2.0F}, 369);
+    check(log.events().size() == 1U, "spark emits one event");
+    const auto& spark = log.events().empty() ? sim::CombatCueEvent{} : log.events().front();
+    check(spark.cue == audio::CombatCue::collision_barrier && spark.has_position &&
+              spark.position[0] == 1.5F && spark.position[1] == -2.0F && spark.tick == 468U,
+          "spark event keeps the cue, tick and first-car position");
+    check(spark.volume.has_value() && *spark.volume == 113U,
+          "spark intensity 369 stores volume byte 113");
+    check(same_sound(sim::sound_for_cue_event(spark), 368), "spark plays key 368");
+    const auto gain = sim::collision_spark_gain(spark, 100U);
+    check(gain.has_value() &&
+              *gain == audio::original_race_voice_gain(113U, 100U, true),
+          "spark gain uses the original positional voice model with the byte");
+    const auto silent = sim::collision_spark_gain(spark, 0U);
+    check(silent.has_value() && *silent < 1e-4F, "master volume 0 silences the spark");
+
+    sim::CombatCueLog none;
+    sim::emit_collision_spark_cue(nullptr, 1U, {0.0F, 0.0F}, 10);
+    check(none.events().empty(), "a null log records nothing");
+
+    sim::CombatCueLog other;
+    sim::emit_single_cue(&other, audio::CombatCue::jumpjet, 1U, std::array<float, 2U>{0.0F, 0.0F});
+    check(!sim::collision_spark_gain(other.events().front(), 100U).has_value(),
+          "events without a volume byte have no spark gain");
+    // Routing is unchanged for consumers that ignore the byte: the same key and position.
+    std::vector<std::uint16_t> played;
+    sim::route_cue_events(log.events(), [&](audio::SoundId id, std::uint64_t, auto position) {
+        played.push_back(static_cast<std::uint16_t>(id));
+        check(position.has_value() && (*position)[0] == 1.5F, "routed spark keeps its position");
+    });
+    check(played.size() == 1U && played.front() == 368U, "routing plays key 368 once");
+}
+
+void test_segment_tracked_volume() {
+    // FUN_0040c9f0 0x40cc54..0x40ccf5 (key 362): trunc(255 / float(1 + 2 index / count)),
+    // gated on count > 1. The routine's finish key 363 covers index >= count - 1.
+    check(audio::segment_tracked_volume_byte(0, 1) == 0U, "count 1 has no tracked volume");
+    check(audio::segment_tracked_volume_byte(0, 2) == 255U, "index 0 of 2 is full volume");
+    check(audio::segment_tracked_volume_byte(1, 2) == 127U, "index 1 of 2 gives 255 / 2");
+    check(audio::segment_tracked_volume_byte(1, 3) == 153U,
+          "index 1 of 3: the float denominator 1.6666667 gives 153");
+    check(audio::segment_tracked_volume_byte(3, 4) == 102U, "index 3 of 4 gives 255 / 2.5");
+    check(audio::segment_tracked_volume_byte(-1, 2) == 0U,
+          "a zero denominator (index -1 of 2) gives no defined volume");
+}
+
 int main() {
     test_table_covers_every_identity();
     test_fixed_wiring_matches_static_evidence();
@@ -407,6 +458,8 @@ int main() {
     test_terrain_expiry_policy();
     test_terrain_routing_with_recording_sink();
     test_playable_keys_and_routing_null_consumers();
+    test_collision_spark_event_and_gain();
+    test_segment_tracked_volume();
     if (failures == 0) std::cout << "combat cue tests passed\n";
     return failures == 0 ? 0 : 1;
 }

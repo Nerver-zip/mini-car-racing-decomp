@@ -415,6 +415,111 @@ void test_loadout_ram_booster() {
     check(armor_refill.special_capacity == 1U, "Active armor still provides one charge");
 }
 
+void test_restitution_term() {
+    // Round 13 decode of 0x40e1e2..0x40e22f: 0 for c > 0, c for -1 <= c <= 0, -1 for c < -1
+    // (fcomp with -1.0 at 0x45c390) and for an unordered c.
+    check(original_restitution_term(0.5F) == 0.0F, "separating c > 0 gives x = 0");
+    check(original_restitution_term(0.0F) == 0.0F, "c = 0 gives x = 0");
+    check(original_restitution_term(-0.5F) == -0.5F, "approaching -1 <= c < 0 gives x = c");
+    check(original_restitution_term(-1.0F) == -1.0F, "c = -1 gives x = -1 (boundary)");
+    check(original_restitution_term(-1.0000002F) == -1.0F,
+          "c just below -1 (float rounding) clamps to x = -1");
+    check(original_restitution_term(std::nanf("")) == -1.0F, "unordered c gives x = -1");
+}
+
+void test_separating_contact() {
+    // c > 0: the first car moves away from the second (rel . N_v > 0). The impulse term
+    // -w c |rel| is then negative, so both victims take zero damage with or without the
+    // source flag, and no spark is raised. The velocity update has no separation test:
+    // the normal component is still reflected with e = 0.95, so the pair approaches again.
+    for (const bool flagged : {false, true}) {
+        auto a = unit_box(0.0, 0.0, -10.0, 0.0, 1);
+        auto b = unit_box(0.9, 0.05, 0.0, 0.0, 2);
+        a.ram_booster = flagged;
+        const auto out = resolve_vehicle_collision(a, b);
+        check(out.contact && out.damage_count == 2U, "separating boxes still reach the damage stage");
+        check(out.damage[0].amount == 0 && out.damage[1].amount == 0,
+              flagged ? "flagged separating contact deals zero damage"
+                      : "separating contact deals zero damage");
+        check(out.max_impulse == 0.0F && !out.effect.has_value(),
+              "no spark for a separating contact");
+        if (flagged) continue;
+
+        // Normal relative velocity about the pre-call average (-5, 0): the victim's
+        // approach c |rel| is 5 n_x for the first car and 5 n_x for the second.
+        const double nx = out.normal[0];
+        const double ny = out.normal[1];
+        const double before_a = 5.0 * nx;  // rel_a = (-5, 0), N_v_a = -n
+        const double after_a = (a.vel_x + 5.0) * (-nx) + a.vel_y * (-ny);
+        check(near(after_a, -0.95 * before_a, 1e-4),
+              "first car's normal speed is reflected with e = 0.95 (c > 0)");
+        check(after_a < 0.0, "the reflected first car moves back toward the second");
+        const double before_b = 5.0 * nx;  // rel_b = (5, 0), N_v_b = +n
+        const double after_b = (b.vel_x + 5.0) * nx + b.vel_y * ny;
+        check(near(after_b, -0.95 * before_b, 1e-4),
+              "second car's normal speed is reflected with e = 0.95 (c > 0)");
+    }
+}
+
+void test_unequal_mass() {
+    // +0xaa8 (nominal speed) is read once, from the victim (0x40e347), and divides only its
+    // own impulse: J = 1.2 * K / (M_victim / 2) - 0.3, with K fixed by the geometry. The
+    // source's mass does not enter, and the velocity update does not use the mass at all.
+    // Closing speed 1.5 makes each victim's impulse unclamped:
+    //   equal masses: first car J = 0.1504 (amount 2), second car J = 0.5986 (amount 6);
+    //   second car mass 4: J = 0.1493 (amount 1); first car mass 4: J < 0 (amount 0).
+    struct Run {
+        VehicleCollisionResult out;
+        VehicleCollisionBody a;
+        VehicleCollisionBody b;
+    };
+    auto run = [](float mass_a, float mass_b) {
+        Run r{{}, unit_box(0.0, 0.0, 1.5, 0.0, 1), unit_box(0.9, 0.05, 0.0, 0.0, 2)};
+        r.a.nominal_mass = mass_a;
+        r.b.nominal_mass = mass_b;
+        r.out = resolve_vehicle_collision(r.a, r.b);
+        return r;
+    };
+    const Run light = run(2.0F, 2.0F);
+    const Run heavy_b = run(2.0F, 4.0F);
+    const Run heavy_a = run(4.0F, 2.0F);
+
+    check(light.out.damage_count == 2U && light.out.damage[0].amount == 2 &&
+              light.out.damage[1].amount == 6,
+          "equal masses: first car takes 2 and second car takes 6");
+    // J + 0.3 = K / (M/2) for each victim, so doubling the second car's mass halves J + 0.3.
+    check(near(light.b.last_impulse + 0.3, 2.0 * (heavy_b.b.last_impulse + 0.3), 1e-5),
+          "second car's impulse follows J + 0.3 = K / (M/2) when its mass doubles");
+    check(heavy_b.out.damage[1].amount == 1,
+          "a heavier second car takes 1 instead of 6");
+    check(heavy_b.a.last_impulse == light.a.last_impulse &&
+              heavy_b.out.damage[0].amount == light.out.damage[0].amount,
+          "the second car's mass does not change the first car's impulse or damage");
+    check(heavy_a.out.damage[0].amount == 0 && heavy_a.a.last_impulse == 0.0F,
+          "a heavier first car takes no damage (its impulse is clamped at zero)");
+    check(heavy_a.out.damage[1].amount == light.out.damage[1].amount,
+          "the first car's mass does not change the second car's impulse");
+    // Velocities do not depend on the masses: the update uses e, c and the average only.
+    check(near(light.a.vel_x, heavy_b.a.vel_x, 1e-12) && near(light.a.vel_y, heavy_b.a.vel_y, 1e-12) &&
+              near(light.b.vel_x, heavy_b.b.vel_x, 1e-12) && near(light.b.vel_y, heavy_b.b.vel_y, 1e-12) &&
+              near(light.a.vel_x, heavy_a.a.vel_x, 1e-12) && near(light.b.vel_x, heavy_a.b.vel_x, 1e-12),
+          "the velocity update is independent of the nominal speed");
+}
+
+void test_spark_volume_byte() {
+    // FUN_00443fc0 stores only the low byte of the intensity as the spark's volume.
+    check(original_spark_volume_byte(369) == 113, "intensity 369 stores volume byte 113");
+    check(original_spark_volume_byte(1058) == 34, "source-flag intensity 1058 stores byte 34");
+    check(original_spark_volume_byte(255) == 255 && original_spark_volume_byte(256) == 0,
+          "bytes wrap at 256");
+    auto a = unit_box(0.0, 0.0, 10.0, 0.0, 1);
+    auto b = unit_box(0.9, 0.05, 0.0, 0.0, 2);
+    const auto out = resolve_vehicle_collision(a, b);
+    check(out.effect.has_value() && out.effect->intensity == 369 &&
+              original_spark_volume_byte(out.effect->intensity) == 113,
+          "head-on spark: intensity 369, stored volume byte 113");
+}
+
 }  // namespace
 
 int main() {
@@ -429,6 +534,10 @@ int main() {
     test_stationary_overlap();
     test_protection_interaction();
     test_loadout_ram_booster();
+    test_restitution_term();
+    test_separating_contact();
+    test_unequal_mass();
+    test_spark_volume_byte();
     if (failures != 0) {
         std::cerr << failures << " vehicle collision check(s) failed\n";
         return EXIT_FAILURE;

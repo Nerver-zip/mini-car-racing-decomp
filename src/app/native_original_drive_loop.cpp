@@ -1042,11 +1042,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const auto collisions = simulation::resolve_fun_vehicle_collisions(members, *fun_combat);
                     if (callbacks.on_fun_combat_cues && !collisions.sparks.empty()) {
                         // One collision_barrier cue per pair with a positive max impulse
-                        // (the enqueue at FUN_0040d9b0 0x40e43e, key 368).
+                        // (the enqueue at FUN_0040d9b0 0x40e43e, key 368). The intensity
+                        // travels as the SetVolume byte of FUN_00443fc0 (0x40e46c).
                         simulation::CombatCueLog spark_cues;
                         for (const auto& spark : collisions.sparks)
-                            simulation::emit_single_cue(&spark_cues, audio::CombatCue::collision_barrier,
-                                                        fun_session->ticks(), spark.position);
+                            simulation::emit_collision_spark_cue(&spark_cues, fun_session->ticks(),
+                                                                 spark.position, spark.intensity);
                         callbacks.on_fun_combat_cues(spark_cues.events());
                     }
                     if (qa_fun_telemetry)

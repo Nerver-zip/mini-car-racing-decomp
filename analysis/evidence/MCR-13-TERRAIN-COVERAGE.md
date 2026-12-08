@@ -505,3 +505,15 @@ build/dev/mcr_fun_terrain_edge_asset_tests extracted/asphalt-duell/datfile.dat
   hazard planner found no route to record 0 (best approach 0.36 units, with and without damage allowed). The terrain rows
   "Hazard" and world-46 coverage stay open.
 - **Projectile terrain rows:** unchanged in round 12 (the round 12 runs add no projectile wall or slope case).
+
+## Round 13 addendum: type-2 hazard on world 46 and a wall contact at speed (2026-12-08)
+
+- **Hazard (type 2, world 46):** the round-12 planner route is not needed. A prepared approach pose on the footprint
+  (1.03138, -1.29992), heading +Y, throttle from tick 500, gives one pass-over hit (60 to 40 at 539) and a parked cadence
+  (60, 40, 20, 0 at 499, 523, 547). The native replay is exact for the pass-over (health on every tick) and reproduces the
+  24-tick cadence. The sound enqueue for the hazard is id -1. The hazard row is now observed for world 46; the sound's audible
+  result is not observed. Source: [QA-HARNESS round 13](../../docs/QA-HARNESS.md#hazard-two-driver-upgrade-drive-and-moving-plasma-pilots-round-13-mcr-13-2026-12-08).
+- **Course edge or barrier at speed (world 41):** the tire-and-armor run (`mcr13-r13-tire-armor-c`) takes one wall or barrier
+  contact at tick 597 (120 to 112), with native exact health and positions over 680 ticks. The contact is inferred to be the
+  course boundary from the telemetry pattern, as in round 12.
+- **Projectile terrain rows:** unchanged in round 13.

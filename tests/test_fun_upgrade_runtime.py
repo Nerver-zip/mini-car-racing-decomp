@@ -16,6 +16,7 @@ from analysis.qa_harness.fun_upgrade_runtime import (  # noqa: E402
     CAR_BASE,
     CAR_LEN,
     build_clicks,
+    build_named_clicks,
     decode_upgrade_car,
 )
 
@@ -163,6 +164,25 @@ class PurchaseRouteModelTest(unittest.TestCase):
         mount = _weapon_mountability()
         mountable = [m for m in range(8) if mount[m][6] == "1"]
         self.assertEqual(mountable, [4, 5, 6])
+
+
+class NamedClicksTest(unittest.TestCase):
+    """MCR-13 round 13: the gated schedule keeps the fixed-time timings and names each screen."""
+
+    def test_named_schedule_has_the_fixed_timings(self) -> None:
+        for args in ((0, 3, 0, 0), (2, 0, 2, 5), (7, 5, 5, 5), (0, 1, 0, 3)):
+            for gap in (3, 4):
+                for special in (0, 2):
+                    named = build_named_clicks(*args, gap=gap, special=special)
+                    self.assertEqual([c[:3] for c in named],
+                                     build_clicks(*args, gap=gap, special=special))
+
+    def test_garage_screens_are_named_by_purchased_levels(self) -> None:
+        names = [c[3] for c in build_named_clicks(0, 2, 1, 0)]
+        self.assertIn("p0_garage_weapons", names)  # garage entry, no purchase yet
+        self.assertEqual(names[names.index("p0_garage_weapons") + 1], "p0_garage_m1t0a0")
+        self.assertIn("p0_garage_m2t1a0", names)  # back to the garage after all purchases
+        self.assertEqual(names[-2:], ["p0_champ_bought", "course_selector"])
 
 
 if __name__ == "__main__":
