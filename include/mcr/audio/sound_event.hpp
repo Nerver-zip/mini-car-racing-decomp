@@ -10,6 +10,8 @@ enum class SoundId : std::uint16_t {
     destruction = 364,
     jumpjet = 366,
     barrier = 368,
+    segment_tracked = 362, // FUN_0040c9f0 positional tracked record (MCR-13 round 14).
+    hazard_loop = 417,     // FUN_0040c150 persistent loop record played by FUN_0040c280.
     nitro_loop = 380,
     laser_fire = 398, // FUN_00411390 fire table entry 4 (ID-4 Laser); logged at 0x4117ab.
     mine_drop = 408,

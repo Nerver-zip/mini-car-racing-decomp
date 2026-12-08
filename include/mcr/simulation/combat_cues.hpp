@@ -118,11 +118,62 @@ void emit_collision_spark_cue(CombatCueLog* log, std::uint64_t tick,
 // (terrain_impact_sound_for_expiry); every other cue through wired_sound_for.
 [[nodiscard]] std::optional<audio::SoundId> sound_for_cue_event(const CombatCueEvent& event) noexcept;
 
+// Key 362 (FUN_0040c9f0, 0x40cc54..0x40ccfa): one positional tracked-sound record per tick
+// while the segment index is below count - 1 and count > 1 (the tracked handle is not kept
+// between ticks). `index` and `count` are the segment index and the lap count; the event
+// carries segment_tracked_volume_byte(index, count) as its volume. Emits nothing otherwise
+// (the finish key 363 is not a combat event here).
+void emit_segment_tracked_cue(CombatCueLog* log, std::uint64_t tick,
+                              std::array<float, 2U> position, std::int32_t index,
+                              std::int32_t count) noexcept;
+
 // Consumer used by the live paths: plays each event of a batch, in order, through `play`
 // with its key, tick and position (absent for position-less events). Events without a
 // wired key are skipped. The viewer passes its play_sound; tests pass a recorder.
 using CuePlayFn = std::function<void(audio::SoundId, std::uint64_t,
                                      std::optional<std::array<float, 2U>>)>;
 void route_cue_events(std::span<const CombatCueEvent> events, const CuePlayFn& play);
+
+// Same routing with the event's SetVolume byte (collision sparks and tracked segment
+// records); absent for every other event.
+using CueVolumePlayFn = std::function<void(audio::SoundId, std::uint64_t,
+                                           std::optional<std::array<float, 2U>>,
+                                           std::optional<std::uint8_t>)>;
+void route_cue_events_with_volume(std::span<const CombatCueEvent> events,
+                                  const CueVolumePlayFn& play);
+
+// Persistent hazard loop 417 (FUN_0040c280, MCR-13 round 14). The original plays the loop
+// while the car is alive and the copy of the type-2 cooldown made before this tick's
+// decrement is nonzero (`[+0x7ac]`, copied at 0x409568/0x409571). The copy for step t is
+// the cooldown left by step t-1, so the caller feeds this presenter the cooldown after each
+// step. A hit that arms 24 therefore starts the loop on the next step and stops it on the
+// step after the copy reaches zero (24 active steps). Start and stop are commands for the
+// caller's loop slot; the presenter never plays anything itself.
+class HazardLoopPresenter {
+public:
+    enum class Action : std::uint8_t { none, start, stop };
+
+    // `alive` is the car's active flag; `cooldown_after_step` is the type-2 cooldown
+    // (`+0x7a8`) left by this step.
+    Action observe(bool alive, std::int32_t cooldown_after_step) noexcept {
+        const bool active = alive && copy_ > 0;
+        copy_ = cooldown_after_step;
+        if (active == playing_) return Action::none;
+        playing_ = active;
+        return active ? Action::start : Action::stop;
+    }
+
+    [[nodiscard]] bool playing() const noexcept { return playing_; }
+
+    // Called on a race reset: the caller stops its slot and the copy starts at zero.
+    void reset() noexcept {
+        copy_ = 0;
+        playing_ = false;
+    }
+
+private:
+    std::int32_t copy_{};
+    bool playing_{};
+};
 
 } // namespace mcr::simulation

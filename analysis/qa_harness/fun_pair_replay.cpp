@@ -12,7 +12,8 @@
 // (engine 2, tire 2, armor 0), as in production_participant.
 //
 // Output (stdout, CSV). One row per participant per tick, then one row per live shot:
-//   kind=p,tick,id,active,health,protection,emp_mask,emp0..emp5,x,y,vx,vy,ammo,glue,fx,fy
+//   kind=p,tick,id,active,health,protection,emp_mask,emp0..emp5,x,y,vx,vy,ammo,glue,fx,fy,
+//        z,vz,extra_remaining,booster_timer   (columns 21-24, MCR-13 round 14)
 //   kind=s,tick,id,slot,x,y,z,dx,dy,dz,speed,ground,weapon,layer,lifetime,hit_mask
 // Build (dev libraries; no game assets needed to build):
 //   c++ -std=c++20 -O1 -Iinclude -o /tmp/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp
@@ -31,6 +32,8 @@
 //   FUN_PAIR_VEHICLE_COLLISIONS=1 with FUN_PAIR_COLLISION_P0/P1="ext0,ext1,ext2,ext3,mass[,ram]"
 //       enables the opt-in car-to-car step; the ram field sets P0's Ram-Booster source flag.
 //   FUN_PAIR_COLLISION_FIRST_TICK=N   the car-to-car step runs for ticks >= N only (default 0).
+//   FUN_PAIR_EXTRA=ID:LEVEL   participant 0 gets the garage extra slot (0 Jumpjets, 1 Nitro)
+//       with LEVEL charges; the P0 key masks 0x100 press it (MCR-13 round 14).
 //   FUN_PAIR_EXTRA_KEYS=ID=START:END:MASK[,...][;ID=...]   scripts an extra participant (ID 2 and
 //       up, FUN_PAIR_EXTRA_CARS order) with the shim's QA key masks, as FUN_PAIR_P1_KEYS does for
 //       participant 1 (MCR-13 driver-2 steering, round 10). Unset: the extra cars stay neutral.
@@ -168,6 +171,7 @@ bool apply_key_spans(const char* text, std::vector<CombatScriptInput>& script,
         if (left || right) input.vehicle.steering = (right ? 1.0F : 0.0F) - (left ? 1.0F : 0.0F);
         if (mask & 0x40U) input.fire_held[0] = true;
         if (mask & 0x80U) input.rear_held = true;
+        if (mask & 0x100U) input.extra_held = true;  // QA_KEY_EXTRA (MCR-13 round 14)
     }
     return true;
 }
@@ -273,6 +277,20 @@ int main(int argc, char** argv) {
     // rear). FUN_PAIR_REAR_ID=<id> equips the rear item with FUN_PAIR_REAR_CHARGES (default 1).
     if (const char* text = std::getenv("FUN_PAIR_P0_KEYS")) {
         if (!apply_key_spans(text, p0.script, end_tick)) return 2;
+    }
+    // FUN_PAIR_EXTRA=ID:LEVEL equips participant 0 with the garage extra slot: ID 0 Jumpjets,
+    // ID 1 Nitro, charges = LEVEL (no multiplier, fun_loadout.hpp). Driven by the 0x100 key bit.
+    if (const char* text = std::getenv("FUN_PAIR_EXTRA")) {
+        int extra_id = -1;
+        int extra_level = 0;
+        if (std::sscanf(text, "%d:%d", &extra_id, &extra_level) != 2 || (extra_id != 0 && extra_id != 1) ||
+            extra_level < 1) {
+            std::cerr << "FAIL: FUN_PAIR_EXTRA needs ID:LEVEL (0 Jumpjets, 1 Nitro; level >= 1)\n";
+            return 1;
+        }
+        p0.extra_id = extra_id;
+        p0.equipment.extra_capacity = static_cast<std::uint32_t>(extra_level);
+        p0.equipment.extra_remaining = static_cast<std::uint32_t>(extra_level);
     }
     if (const char* text = std::getenv("FUN_PAIR_REAR_ID")) {
         p0.rear_weapon_id = static_cast<std::int32_t>(std::strtol(text, nullptr, 10));
@@ -451,14 +469,18 @@ int main(int argc, char** argv) {
             // Last column: the glue flag (+0x7a6, car.glue_active), compared with the
             // original's fun_duel_emp.bin glue word.
             // Columns 19-20: the forward unit vector (+0x750/+0x758), for the heading rate.
-            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%.17g,%.17g\n",
+            // Columns 21-24 (MCR-13 round 14): height and vertical speed (+0x708, +0x748), the
+            // extra charge (remaining, garage level) and the Nitro boost timer (booster_timer).
+            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%.17g,%.17g,%.17g,%.17g,%u,%d\n",
                         static_cast<unsigned long long>(record.tick), sample.id,
                         sample.active ? 1 : 0, sample.health, sample.protection,
                         sample.emp_mask, remaining[0], remaining[1], remaining[2],
                         remaining[3], remaining[4], remaining[5],
                         sample.position[0], sample.position[1], sample.velocity[0],
                         sample.velocity[1], scenario.equipment(sample.id).front[0].remaining,
-                        car.glue_active ? 1 : 0, car.forward_x, car.forward_y);
+                        car.glue_active ? 1 : 0, car.forward_x, car.forward_y,
+                        car.pos_z, car.vel_z, scenario.equipment(sample.id).extra_remaining,
+                        car.booster_timer);
         }
         for (std::uint8_t id = 0; id < participant_count; ++id) {
             std::size_t slot = 0;

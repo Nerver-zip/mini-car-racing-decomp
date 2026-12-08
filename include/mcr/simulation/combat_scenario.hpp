@@ -63,6 +63,9 @@ struct CombatScriptInput {
     OriginalVehicleInput vehicle{};
     std::array<bool, 3U> fire_held{};
     bool rear_held{};
+    // Extra action key (Jumpjets or Nitro, the garage extra slot). Sampled like the
+    // rear key; applied only to a participant with extra_id >= 0 (MCR-13 round 14).
+    bool extra_held{};
 };
 
 // The model-derived collision ellipse of one participant, as the race viewer
@@ -108,6 +111,9 @@ struct CombatParticipantSpec {
     // rear equipment ID (-1 disables rear use). Unknown IDs are rejected.
     std::array<std::int32_t, 3U> front_weapon_ids{-1, -1, -1};
     std::int32_t rear_weapon_id{-1};
+    // Extra action: 0 Jumpjets, 1 Nitro (fun_extra.hpp); -1 disables it. The charge is
+    // equipment.extra_remaining (the garage level, no multiplier).
+    std::int32_t extra_id{-1};
     // Model half extent used for the muzzle origin. Required (> 0) when any
     // front slot is enabled; there is no fixed default.
     float muzzle_half_extent{};
@@ -326,6 +332,7 @@ private:
         FunVehicleLifecycle lifecycle;
         FunParticipantFrontCombat front;
         FunRearActionSampler rear_sampler;
+        FunRearActionSampler extra_sampler;
         std::vector<std::array<float, 3U>> pending_clusters;
         std::vector<CombatHitSample> hits_dealt;
         std::vector<CombatHitSample> hits_received;

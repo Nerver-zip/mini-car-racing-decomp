@@ -2,6 +2,7 @@
 // No assets, no SDL: every input is constructed in place.
 #include "mcr/audio/combat_cues.hpp"
 #include "mcr/audio/original_volume.hpp"
+#include "mcr/audio/sound_record_queue.hpp"
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 
@@ -67,8 +68,10 @@ void test_fixed_wiring_matches_static_evidence() {
     check(!audio::wired_sound_for(audio::CombatCue::front_impact).has_value(), "impact without a weapon id is silent");
     check(!audio::wired_sound_for(audio::CombatCue::terrain_impact, 1).has_value(),
           "terrain impact has no emitter and no wired key");
-    check(!audio::wired_sound_for(audio::CombatCue::extra_loop).has_value(), "extra loop not wired");
-    check(!audio::wired_sound_for(audio::CombatCue::segment_362).has_value(), "362 not wired");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::extra_loop), 417),
+          "hazard loop 417 is wired (played by the presenter, not by an event)");
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::segment_362), 362),
+          "tracked segment 362 is wired through its volume");
 }
 
 void test_front_fire_table_policy() {
@@ -364,8 +367,10 @@ void test_playable_keys_and_routing_null_consumers() {
         check(std::find(keys.begin(), keys.end(), key) != keys.end(), "combat key is in the playable list");
     check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(384)) == keys.end(),
           "weapon-0 impact variants are not playable (cosmetic LCG)");
-    check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(362)) == keys.end(),
-          "unresolved key 362 is not playable");
+    check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(362)) != keys.end(),
+          "tracked segment key 362 is playable");
+    check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(417)) != keys.end(),
+          "hazard loop key 417 is playable");
     std::vector<std::uint16_t> unique = keys;
     std::sort(unique.begin(), unique.end());
     check(std::adjacent_find(unique.begin(), unique.end()) == unique.end(), "playable keys are unique");
@@ -442,6 +447,127 @@ void test_segment_tracked_volume() {
           "a zero denominator (index -1 of 2) gives no defined volume");
 }
 
+
+void test_segment_tracked_emission_and_volume_routing() {
+    // FUN_0040c9f0 (key 362): one positional record per tick while index < count - 1, with
+    // the segment volume byte. The recording sink sees the id, tick, position and volume.
+    sim::CombatCueLog log;
+    sim::emit_segment_tracked_cue(&log, 10U, {2.0F, 3.0F}, 0, 3);
+    sim::emit_segment_tracked_cue(&log, 11U, {2.0F, 3.0F}, 1, 3);
+    sim::emit_segment_tracked_cue(&log, 12U, {2.0F, 3.0F}, 2, 3);  // index = count - 1: finish, not 362
+    sim::emit_segment_tracked_cue(&log, 13U, {2.0F, 3.0F}, 0, 1);  // count 1: no tracked sound
+    sim::emit_segment_tracked_cue(nullptr, 14U, {2.0F, 3.0F}, 0, 3);
+    check(log.events().size() == 2U, "tracked cue: two records for index 0 and 1 of 3, none otherwise");
+    check(log.events().size() == 2U && log.events()[0].volume == std::optional<std::uint8_t>{255U} &&
+              log.events()[1].volume == std::optional<std::uint8_t>{153U},
+          "tracked cue volumes are 255 and 153 (255 / (1 + 2/3))");
+
+    std::vector<std::tuple<std::uint16_t, std::uint64_t, bool, std::optional<std::uint8_t>>> seen;
+    sim::route_cue_events_with_volume(log.events(), [&](audio::SoundId id, std::uint64_t tick,
+                                                        std::optional<std::array<float, 2U>> position,
+                                                        std::optional<std::uint8_t> volume) {
+        seen.emplace_back(static_cast<std::uint16_t>(id), tick, position.has_value() &&
+                          (*position)[0] == 2.0F && (*position)[1] == 3.0F, volume);
+    });
+    check(seen.size() == 2U, "routing plays both tracked records");
+    check(seen.size() == 2U && std::get<0>(seen[0]) == 362U && std::get<1>(seen[0]) == 10U &&
+              std::get<2>(seen[0]) && std::get<3>(seen[0]) == std::optional<std::uint8_t>{255U},
+          "first tracked record: key 362, tick 10, position kept, volume 255");
+
+    // The volume-free routing keeps working for the same batch (keys and positions only).
+    std::size_t plain = 0U;
+    sim::route_cue_events(log.events(), [&](audio::SoundId, std::uint64_t,
+                                            std::optional<std::array<float, 2U>>) { ++plain; });
+    check(plain == 2U, "route_cue_events still plays every wired event");
+}
+
+void test_spark_volume_reaches_recording_sink() {
+    // The spark's SetVolume byte (FUN_00443fc0) reaches the sink, and the gain the viewer
+    // applies to it equals collision_spark_gain.
+    sim::CombatCueLog log;
+    sim::emit_collision_spark_cue(&log, 50U, {1.0F, 1.0F}, 369);  // stores 113
+    sim::emit_single_cue(&log, audio::CombatCue::jumpjet, 50U);     // no volume byte
+    std::vector<std::pair<std::uint16_t, std::optional<std::uint8_t>>> seen;
+    sim::route_cue_events_with_volume(log.events(), [&](audio::SoundId id, std::uint64_t,
+                                                        std::optional<std::array<float, 2U>>,
+                                                        std::optional<std::uint8_t> volume) {
+        seen.emplace_back(static_cast<std::uint16_t>(id), volume);
+    });
+    check(seen.size() == 2U, "spark and jumpjet both route");
+    check(seen.size() == 2U && seen[0].first == 368U && seen[0].second == std::optional<std::uint8_t>{113U},
+          "spark routes key 368 with volume byte 113 to the sink");
+    check(seen.size() == 2U && seen[1].first == 366U && !seen[1].second.has_value(),
+          "a cue without a volume byte delivers no volume");
+    const auto gain = sim::collision_spark_gain(log.events()[0], 100U);
+    check(gain.has_value() && *gain == audio::original_race_voice_gain(113U, 100U, true),
+          "viewer gain for the spark is the byte through the positional voice model");
+}
+
+void test_hazard_loop_presenter_window() {
+    // A type-2 hit arms the cooldown at 24 after the step (FUN_0040e550). The loop 417 plays
+    // from the step after the hit while the copied cooldown is nonzero: 24 active steps.
+    sim::HazardLoopPresenter presenter;
+    std::int32_t cooldown = 0;
+    std::size_t starts = 0U, stops = 0U, active_steps = 0U;
+    for (std::uint64_t step = 0; step < 60U; ++step) {
+        if (step == 5U) cooldown = 24;  // hit during this step (after the decrement)
+        else if (cooldown > 0) --cooldown;
+        const auto action = presenter.observe(true, cooldown);
+        if (action == sim::HazardLoopPresenter::Action::start) ++starts;
+        if (action == sim::HazardLoopPresenter::Action::stop) ++stops;
+        if (presenter.playing()) ++active_steps;
+        if (step == 5U) check(action == sim::HazardLoopPresenter::Action::none,
+                              "the hit step itself does not start the loop");
+        if (step == 6U) check(action == sim::HazardLoopPresenter::Action::start,
+                              "the loop starts on the step after the hit");
+        if (step == 30U) check(action == sim::HazardLoopPresenter::Action::stop,
+                               "the loop stops on the step after the copy clears");
+    }
+    check(starts == 1U && stops == 1U && active_steps == 24U,
+          "one start, one stop, and 24 active steps for one hit");
+
+    // A dead car stops the loop at once; a reset clears the presenter.
+    sim::HazardLoopPresenter dying;
+    (void)dying.observe(true, 24);
+    (void)dying.observe(true, 23);
+    check(dying.playing(), "loop plays while alive and the copy is nonzero");
+    check(dying.observe(false, 22) == sim::HazardLoopPresenter::Action::stop && !dying.playing(),
+          "death stops the loop on that step");
+    check(dying.observe(true, 21) == sim::HazardLoopPresenter::Action::start && dying.playing(),
+          "a car alive again with a nonzero copy (22) restarts the loop, as the gate reads it");
+    dying.reset();
+    check(!dying.playing() && dying.observe(true, 0) == sim::HazardLoopPresenter::Action::none,
+          "reset clears the copy and the playing state");
+}
+
+void test_sound_record_queue_semantics() {
+    // FUN_00443e10 / FUN_00443fc0: at most 100 live records; a full queue returns -1.
+    audio::SoundRecordQueue queue;
+    std::int32_t first = -1;
+    for (std::size_t i = 0; i < audio::SoundRecordQueue::capacity; ++i) {
+        const auto handle = queue.enqueue(1000U + i);
+        if (i == 0U) first = handle;
+        if (handle < 0) {
+            check(false, "the first 100 records are accepted");
+            break;
+        }
+    }
+    check(queue.live() == 100U && first > 0, "100 live records, handles positive");
+    check(queue.enqueue(0U) == -1 && queue.live() == 100U, "the 101st record is refused");
+
+    // Volume: the low byte of the stored value (369 stores 113; 34 stores 34).
+    check(queue.set_volume(first, 369U) && queue.volume(first) == std::optional<std::uint8_t>{113U},
+          "FUN_00443fc0 stores the low byte of 369 (113)");
+    check(!queue.set_volume(-7, 10U), "an unknown handle stores nothing");
+
+    // Release by tick: records with release tick <= 1002 leave (ticks 1000, 1001, 1002).
+    queue.release_finished(1002U);
+    check(queue.live() == 97U && !queue.volume(first).has_value(), "records due by the tick are released");
+    check(queue.enqueue(5000U) > 0 && queue.live() == 98U, "a released slot is reused");
+    queue.clear();
+    check(queue.live() == 0U && queue.enqueue(1U) > 0, "clear empties the queue");
+}
+
 int main() {
     test_table_covers_every_identity();
     test_fixed_wiring_matches_static_evidence();
@@ -460,6 +586,10 @@ int main() {
     test_playable_keys_and_routing_null_consumers();
     test_collision_spark_event_and_gain();
     test_segment_tracked_volume();
+    test_segment_tracked_emission_and_volume_routing();
+    test_spark_volume_reaches_recording_sink();
+    test_hazard_loop_presenter_window();
+    test_sound_record_queue_semantics();
     if (failures == 0) std::cout << "combat cue tests passed\n";
     return failures == 0 ? 0 : 1;
 }

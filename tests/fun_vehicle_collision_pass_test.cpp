@@ -479,6 +479,116 @@ void test_loop_order_is_deterministic_with_collisions() {
 
 } // namespace
 
+
+// One solo car has no pair: the pass writes nothing, so enabling it by default leaves a
+// single-player Fun session unchanged.
+void test_single_member_is_a_no_op() {
+    OriginalVehicleState a = car_at(0.0, 0.0, 0.0);
+    a.vel_x = 2.0;
+    const OriginalVehicleState before = a;
+    FunRefillState equipment{};
+    FunCombatAttribution combat(1U);
+    std::vector<FunCollisionMember> solo{member(0U, a, equipment)};
+    const auto report = resolve_fun_vehicle_collisions(solo, combat);
+    check(report.pairs_tested == 0U && report.contacts == 0U && report.damage.empty() &&
+              report.sparks.empty(),
+          "a solo car has no pair: no test, contact, damage or spark");
+    check(a.pos_x == before.pos_x && a.pos_y == before.pos_y && a.vel_x == before.vel_x &&
+              a.vel_y == before.vel_y && a.yaw == before.yaw &&
+              a.current_health == before.current_health && a.grip_state == before.grip_state,
+          "a solo car's state is untouched by the pass");
+}
+
+CombatParticipantSpec pair_spec(std::uint8_t id, double x, double yaw, double vx, bool ram_booster) {
+    std::array<std::byte, 64U> encoded{};
+    const auto model = combat_test::make_combat_test_model(encoded);
+    auto spec = production_participant(id, 2U, model);
+    spec.initial.pos_x = x;
+    spec.initial.pos_y = 0.0;
+    spec.initial.pos_z = 0.0;
+    spec.initial.yaw = yaw;
+    spec.initial.forward_x = std::cos(yaw);
+    spec.initial.forward_y = std::sin(yaw);
+    spec.initial.vel_x = vx;
+    spec.initial.face_id = 0;
+    spec.muzzle_half_extent = 0.09F;
+    spec.ram_booster = ram_booster;
+    spec.collision_extents = {-0.2F, 0.2F, -0.2F, 0.2F};
+    spec.collision_mass = 2.0F;
+    return spec;
+}
+
+// The pair path of CombatScenario and the pass must agree exactly on the same post-physics
+// state: damage requests in order, attribution, positions, velocities and health. The
+// Ram-Booster flag of the source car (the other car's +0xb08) must raise the victim's damage
+// through both paths.
+void test_two_participants_match_combat_scenario_pair() {
+    const auto course = ground_course(40.0F);
+    constexpr double kPiLocal = 3.14159265358979323846;
+    const double speed = 1.2;
+    std::int32_t victim_damage_plain = -1;
+    std::int32_t victim_damage_boosted = -1;
+    for (const bool boosted : {false, true}) {
+        CombatScenarioConfig base;
+        base.participants = {pair_spec(0U, 0.0, 0.0, speed, boosted),
+                             pair_spec(1U, 0.15, kPiLocal, -speed, false)};
+        base.vehicle_collisions = false;
+        CombatScenario before(course, base);
+        (void)before.step();  // post-physics state, no collision pass
+        OriginalVehicleState a = before.car(0U);
+        OriginalVehicleState b = before.car(1U);
+        FunRefillState ea = before.equipment(0U);
+        FunRefillState eb = before.equipment(1U);
+
+        const FunCollisionInputs inputs{{-0.2F, 0.2F, -0.2F, 0.2F}, 2.0F};
+        FunCombatAttribution combat(2U);
+        std::vector<FunCollisionMember> members{{0U, &a, &ea, inputs}, {1U, &b, &eb, inputs}};
+        const auto report = resolve_fun_vehicle_collisions(members, combat);
+
+        CombatScenarioConfig with = base;
+        with.vehicle_collisions = true;
+        CombatScenario after(course, with);
+        const auto& record = after.step();
+        std::vector<std::array<std::int32_t, 4U>> scenario_damage;
+        for (const auto& e : record.events) {
+            if (e.kind != CombatEventKind::vehicle_collision) continue;
+            scenario_damage.push_back({static_cast<std::int32_t>(e.participant),
+                                       static_cast<std::int32_t>(e.source.value_or(255U)),
+                                       static_cast<std::int32_t>(e.count),
+                                       static_cast<std::int32_t>(e.blocked)});
+        }
+        std::vector<std::array<std::int32_t, 4U>> pass_damage;
+        for (const auto& d : report.damage)
+            pass_damage.push_back({d.victim, d.source, d.amount, d.blocked ? 1 : 0});
+
+        check(report.contacts == 1U && !pass_damage.empty(), "the head-on pair is one contact with damage");
+        check(scenario_damage == pass_damage,
+              "the pass damage requests (victim, source, amount, blocked) equal the scenario's");
+        check(after.car(0U).pos_x == a.pos_x && after.car(0U).pos_y == a.pos_y &&
+                  after.car(0U).vel_x == a.vel_x && after.car(0U).vel_y == a.vel_y,
+              "car 0 position and velocity equal the scenario's after the pair");
+        check(after.car(1U).pos_x == b.pos_x && after.car(1U).pos_y == b.pos_y &&
+                  after.car(1U).vel_x == b.vel_x && after.car(1U).vel_y == b.vel_y,
+              "car 1 position and velocity equal the scenario's after the pair");
+        check(after.car(0U).current_health == a.current_health &&
+                  after.car(1U).current_health == b.current_health,
+              "health after the pair equals the scenario's (damage applied through the same path)");
+        bool unblocked_to_car1 = false;
+        for (const auto& d : report.damage)
+            unblocked_to_car1 = unblocked_to_car1 || (d.victim == 1U && !d.blocked);
+        check(combat.source(1U).has_value() == unblocked_to_car1 &&
+                  (!unblocked_to_car1 || *combat.source(1U) == 0U),
+              "car 1 is attributed to car 0 only for an unblocked request");
+
+        std::int32_t to_car1 = 0;
+        for (const auto& d : report.damage)
+            if (d.victim == 1U) to_car1 = d.amount;
+        (boosted ? victim_damage_boosted : victim_damage_plain) = to_car1;
+    }
+    check(victim_damage_boosted > victim_damage_plain,
+          "a Ram-Booster source raises the victim's damage in both paths");
+}
+
 int main() {
     test_inputs_are_validated();
     test_pass_matches_production_routine();
@@ -489,6 +599,8 @@ int main() {
     test_three_hosted_shooters_damage_each_other_and_owner();
     test_hosted_drive_script_moves_only_scripted_cars();
     test_loop_order_is_deterministic_with_collisions();
+    test_single_member_is_a_no_op();
+    test_two_participants_match_combat_scenario_pair();
     if (failures != 0) {
         std::cerr << failures << " fun vehicle collision pass check(s) failed\n";
         return 1;

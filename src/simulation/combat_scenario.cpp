@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "mcr/simulation/combat_cues.hpp"
+#include "mcr/simulation/fun_extra.hpp"
 
 namespace mcr::simulation {
 namespace {
@@ -163,7 +164,8 @@ CombatScenario::Participant::Participant(const CombatParticipantSpec& source,
       equipment(source.equipment),
       lifecycle(source.initial, course),
       front(course),
-      rear_sampler() {
+      rear_sampler(),
+      extra_sampler() {
     // build_participants has checked the ellipse. Replace the fallback circle
     // (0.135 radius, 1.5 stretch) with the participant's model ellipse.
     const auto& ellipse = *source.collision_ellipse;
@@ -321,6 +323,18 @@ const CombatTickRecord& CombatScenario::step() {
         for (std::size_t i = 1; i < participants_.size(); ++i) {
             for (std::size_t j = 0; j < i; ++j) resolve_vehicle_pair(i, j, record);
         }
+    }
+
+    // 2c. Extra action (Jumpjets, Nitro). The drive loop samples the extra key after the
+    //     vehicle step and the car-to-car pass (native_original_drive_loop.cpp, the
+    //     activate_fun_jumpjet / activate_fun_nitro pair), so the same order is kept here.
+    for (auto& p : participants_) {
+        if (p.spec.extra_id < 0) continue;
+        const auto& input = input_at(p.spec.script, tick_);
+        const bool pressed = p.extra_sampler.step(tick_, input.extra_held);
+        // Each activation checks the extra id, so only the one matching spec.extra_id acts.
+        (void)activate_fun_jumpjet(p.car, p.equipment, p.spec.extra_id, pressed);
+        (void)activate_fun_nitro(p.car, p.equipment, p.spec.extra_id, pressed);
     }
 
     // 3. Rear objects. Deployments first, in ascending id order (FUN_0040aef0 ->

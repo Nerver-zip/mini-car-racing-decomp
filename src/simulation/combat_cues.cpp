@@ -142,15 +142,35 @@ std::optional<audio::SoundId> sound_for_cue_event(const CombatCueEvent& event) n
     return audio::wired_sound_for(event.cue, event.weapon_id);
 }
 
-void route_cue_events(std::span<const CombatCueEvent> events, const CuePlayFn& play) {
+void emit_segment_tracked_cue(CombatCueLog* log, std::uint64_t tick,
+                              std::array<float, 2U> position, std::int32_t index,
+                              std::int32_t count) noexcept {
+    if (!log || count <= 1 || index >= count - 1) return;
+    CombatCueEvent event{audio::CombatCue::segment_362, -1, tick, true, position};
+    event.volume = audio::segment_tracked_volume_byte(index, count);
+    log->push(event);
+}
+
+void route_cue_events_with_volume(std::span<const CombatCueEvent> events,
+                                  const CueVolumePlayFn& play) {
     if (!play) return;
     for (const auto& event : events) {
         const auto id = sound_for_cue_event(event);
         if (!id) continue;
         play(*id, event.tick,
              event.has_position ? std::optional<std::array<float, 2U>>(event.position)
-                                : std::nullopt);
+                                : std::nullopt,
+             event.volume);
     }
+}
+
+void route_cue_events(std::span<const CombatCueEvent> events, const CuePlayFn& play) {
+    if (!play) return;
+    route_cue_events_with_volume(events, [&play](audio::SoundId id, std::uint64_t tick,
+                                                 std::optional<std::array<float, 2U>> position,
+                                                 std::optional<std::uint8_t>) {
+        play(id, tick, position);
+    });
 }
 
 } // namespace mcr::simulation

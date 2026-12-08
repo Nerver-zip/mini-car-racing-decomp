@@ -7,9 +7,15 @@ run's tick-0 pose of P0 (exact double bits), applies the same P0 key spans and t
 engine, tire and armor levels, and parks participant 1 far from the course. Per tick it compares
 P0 position (x, y) and planar velocity (vx, vy) of the Original telemetry against the native rows.
 
+Round 14: a run with a garage special cell 3 (Jumpjets) or 4 (Nitro) installs the extra action
+(native id 0 or 1, charge 1). The P0 key spans may carry the extra bit 0x100 (shim QA_KEY_EXTRA).
+The native side then gets FUN_PAIR_EXTRA=ID:1, and the comparison adds height z, vertical speed
+vz (telemetry pos_z, vel_z; native columns 21 and 22) and the extra charge (fun_extra.bin,
+row word 2 = +0x974; native column 23).
+
 Usage:
   fun_drive_compare.py RUN_DIR --native-bin BIN [--levels E,T,A] [--world 41] [--end-tick N]
-                       [--tolerance 2e-5]
+                       [--tolerance 2e-5] [--extra-id -1|0|1]
 
 Labels: the Original side is observed (telemetry); the native side is the replay of the
 production library. Output is JSON on stdout.
@@ -41,6 +47,22 @@ def fbits(value: float) -> int:
     return struct.unpack("<I", struct.pack("<f", float(value)))[0]
 
 
+EXTRA_CELL_TO_ID = {3: 0, 4: 1}  # garage special cell (Jumpjets, Nitro) -> native extra id
+
+
+def read_extra_charge(path: Path) -> dict[int, tuple[int, int]]:
+    """fun_extra.bin (shim FUN_EXTRA_TRACE): tick -> (extra id +0x970, extra charge +0x974)."""
+    if not path.is_file():
+        return {}
+    data = path.read_bytes()
+    size = 116  # 29 u32 per tick: tick, +0x970, +0x974, ...
+    rows = {}
+    for off in range(0, len(data) - size + 1, size):
+        vals = struct.unpack_from("<29I", data, off)
+        rows[vals[0]] = (vals[1], vals[2])
+    return rows
+
+
 def parse_p0_keys(manifest: dict) -> str:
     spans = []
     for spec in manifest.get("p0_keys", []):
@@ -57,6 +79,8 @@ def main() -> int:
     ap.add_argument("--world", type=int, default=41)
     ap.add_argument("--end-tick", type=int, default=None)
     ap.add_argument("--tolerance", type=float, default=2e-5)
+    ap.add_argument("--extra-id", type=int, default=-1, choices=(-1, 0, 1),
+                    help="native extra id (0 Jumpjets, 1 Nitro); default: from the run's special cell")
     args = ap.parse_args()
 
     run = Path(args.run_dir)
@@ -75,9 +99,17 @@ def main() -> int:
         raise SystemExit("manifest has no p0_keys: nothing to replay")
     key_start = min(int(s.split(":")[0]) for s in keys.split(","))
 
+    requested = manifest.get("requested") or {}
+    extra_id = args.extra_id
+    if extra_id < 0:
+        extra_id = EXTRA_CELL_TO_ID.get(int(requested.get("special_cell") or 0), -1)
+    charges = read_extra_charge(run / "qa-io" / "fun_extra.bin")
+
     env = dict(os.environ)
     env["FUN_PAIR_P0_KEYS"] = keys
     env["FUN_PAIR_LEVELS"] = args.levels
+    if extra_id >= 0:
+        env["FUN_PAIR_EXTRA"] = f"{extra_id}:1"  # garage special installs at level 1
     for name in ("DISPLAY", "WAYLAND_DISPLAY"):
         env.pop(name, None)
     cmd = [args.native_bin, str(DAT), str(args.world), "0", "-1", "0", *pose0_args,
@@ -85,18 +117,23 @@ def main() -> int:
            str(fbits(first.half_extent))]
     out = subprocess.run(cmd, env=env, capture_output=True, text=True, check=True).stdout
 
-    native: dict[int, tuple[float, float, float, float]] = {}
+    native: dict[int, tuple[float, float, float, float, int]] = {}
+    native_extra: dict[int, tuple[float, float, int, int]] = {}
     for line in out.splitlines():
         fields = line.split(",")
         if fields[0] == "p" and fields[2] == "0":
             native[int(fields[1])] = (float(fields[13]), float(fields[14]),
                                       float(fields[15]), float(fields[16]), int(fields[4]))
+            if len(fields) >= 25:
+                native_extra[int(fields[1])] = (float(fields[21]), float(fields[22]),
+                                                int(fields[23]), int(fields[24]))
 
-    fields = {"x": [], "y": [], "vx": [], "vy": [], "health": []}
+    fields = {"x": [], "y": [], "vx": [], "vy": [], "health": [], "z": [], "vz": []}
     first_diff: dict[str, int | None] = {k: None for k in fields}
     max_abs = {k: 0.0 for k in fields}
     compared = 0
     speed_trace = []
+    charge_diff = {"first_diff_tick": None, "original_charges": {}, "native_charges": {}}
     for tick in range(0, end_tick + 1):
         if tick not in by_tick or tick not in native:
             continue
@@ -105,6 +142,17 @@ def main() -> int:
         pairs = {"x": (rec.pos_x, nx), "y": (rec.pos_y, ny),
                  "vx": (rec.planar_vx, nvx), "vy": (rec.planar_vy, nvy),
                  "health": (float(rec.current_health), float(nhealth))}
+        if tick in native_extra:
+            nz, nvz, ncharge, _ = native_extra[tick]
+            pairs["z"] = (rec.pos_z, nz)
+            pairs["vz"] = (rec.vel_z, nvz)
+            if tick in charges:
+                oid, ocharge = charges[tick]
+                if extra_id >= 0 and tick in (500, 504, 506, 510, 520, 560, 600):
+                    charge_diff["original_charges"][tick] = [oid, ocharge]
+                    charge_diff["native_charges"][tick] = ncharge
+                if ocharge != ncharge and charge_diff["first_diff_tick"] is None:
+                    charge_diff["first_diff_tick"] = tick
         compared += 1
         for name, (orig, nat) in pairs.items():
             diff = abs(orig - nat)
@@ -119,6 +167,8 @@ def main() -> int:
     result = {
         "run": run.name,
         "levels": args.levels,
+        "extra_id": extra_id,
+        "extra_charge": charge_diff,
         "p0_keys": keys,
         "ticks_compared": compared,
         "tolerance": args.tolerance,

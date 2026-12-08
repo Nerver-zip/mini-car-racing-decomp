@@ -403,7 +403,7 @@ static char* append_i32(char* p, int32_t v) {
 typedef struct QaKeySpan {
     uint32_t start_tick;
     uint32_t end_tick; /* exclusive */
-    uint8_t  mask;
+    uint16_t mask;  /* QA_KEY_* bits; bit 8 (QA_KEY_EXTRA) is read for driver 0 only */
 } QaKeySpan;
 
 #define MAX_KEY_SPANS     4096U
@@ -480,6 +480,11 @@ static uint32_t g_fun_prepare_swarmer = 0U;
 static uint32_t g_fun_prepare_rear = 0U;
 static uint32_t g_fun_prepare_extra = 0U;
 static uint32_t g_fun_extra_trace = 0U;
+/* Extra-action key for driver 0 (KEY mask bit QA_KEY_EXTRA). Default X (0x2D). */
+#ifndef QA_KEY_EXTRA
+#define QA_KEY_EXTRA (1U << 8)
+#endif
+static uint32_t g_fun_extra_dik = 0x2DU;
 static uint32_t g_fun_rear_trace = 0U;
 static uint32_t g_fun_prepare_rear_contact = 0U;
 static uint32_t g_fun_prepare_disruptor = 0U;
@@ -798,8 +803,8 @@ static int is_countdown_frozen(const uint8_t* coord) {
     return (stage >= 0 && stage < 3) ? 1 : 0;
 }
 
-static uint8_t lookup_batch_mask(uint32_t sim_tick) {
-    uint8_t mask = 0U;
+static uint16_t lookup_batch_mask(uint32_t sim_tick) {
+    uint16_t mask = 0U;
     for (uint32_t i = 0; i < g_num_key_spans; ++i) {
         if (sim_tick >= g_key_spans[i].start_tick && sim_tick < g_key_spans[i].end_tick) {
             mask |= g_key_spans[i].mask;
@@ -828,10 +833,10 @@ static uint8_t lookup_p2_key_mask(uint32_t sim_tick) {
     return mask;
 }
 
-static uint8_t current_active_mask(void) {
+static uint16_t current_active_mask(void) {
     if (!g_in_race) return 0U;
     if (g_mode == QA_MODE_INTERACTIVE) {
-        return (uint8_t)(g_interactive_mask & 0xFFU);
+        return (uint16_t)(g_interactive_mask & 0xFFU);
     }
     return lookup_batch_mask(g_sim_ticks);
 }
@@ -967,6 +972,10 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_extra_trace = g_fun_prepare_extra;
     } else if (c_streq(key, "FUN_EXTRA_TRACE")) {
         g_fun_extra_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_EXTRA_DIK")) {
+        /* MCR-13 round 14: DIK code the QA_KEY_EXTRA bit (0x100 in KEY spans) presses for
+         * driver 0 (the Jumpjets / Nitro action). Default 0x2D (X), see the round-14 notes. */
+        g_fun_extra_dik = parse_u32(val, 0) & 0xFFU;
     } else if (c_streq(key, "FUN_DUEL_POSE_TRACE")) {
         g_fun_duel_pose_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_DUEL_EMP_TRACE")) {
@@ -1061,7 +1070,7 @@ static void parse_config_line(const char* key, const char* val) {
                     uint32_t m = parse_u32(p, &p);
                     g_key_spans[g_num_key_spans].start_tick = st;
                     g_key_spans[g_num_key_spans].end_tick = en;
-                    g_key_spans[g_num_key_spans].mask = (uint8_t)(m & 0xFFU);
+                    g_key_spans[g_num_key_spans].mask = (uint16_t)(m & 0x1FFU);
                     ++g_num_key_spans;
                 }
             }
@@ -4345,7 +4354,8 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
 
     if (is_countdown_frozen(g_race_coord)) return DI_OK;
 
-    uint8_t mask = current_active_mask();
+    uint16_t mask = current_active_mask();
+    if (mask & QA_KEY_EXTRA) keys[g_fun_extra_dik & 0xFFU] = 0x80U;
     if (mask & QA_KEY_UP)    keys[DIK_UP]    = 0x80U;
     if (mask & QA_KEY_DOWN)  keys[DIK_DOWN]  = 0x80U;
     if (mask & QA_KEY_LEFT)  keys[DIK_LEFT]  = 0x80U;

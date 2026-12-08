@@ -1094,7 +1094,8 @@
     "mentions": [
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
     ]
    },
    {
@@ -1117,7 +1118,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
     ]
    },
    {
@@ -1172,7 +1174,8 @@
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
     ]
    },
    {
@@ -1365,7 +1368,8 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
     ]
    },
    {
@@ -1429,7 +1433,8 @@
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
     ]
    },
    {
@@ -1528,6 +1533,7 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
@@ -1544,6 +1550,7 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
@@ -2858,6 +2865,7 @@
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -2949,7 +2957,18 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
+    ]
+   },
+   {
+    "address": "0x00421926",
+    "function_id": "fn_00421920",
+    "function_name": "FUN_00421920",
+    "gap_start": null,
+    "mapping": "contained_in_recognized_function",
+    "mentions": [
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
     ]
    },
    {
@@ -3028,6 +3047,7 @@
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md"
     ]
    },
@@ -3040,7 +3060,8 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
     ]
    },
    {
@@ -3051,7 +3072,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
     ]
    },
    {
@@ -4838,6 +4860,7 @@
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
     ]
    },
@@ -4863,6 +4886,7 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PR-DESCRIPTION.md",
      "analysis/evidence/MCR-13-PR-EVIDENCE.md",
@@ -5572,11 +5596,11 @@
    }
   ],
   "mapping_counts": {
-   "contained_in_recognized_function": 12,
+   "contained_in_recognized_function": 13,
    "one_to_one": 408,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 425
+  "unique_addresses": 426
  },
  "evidence_only_addresses": [
   {

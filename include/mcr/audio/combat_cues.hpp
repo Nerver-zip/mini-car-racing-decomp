@@ -30,8 +30,8 @@ enum class CombatCue : std::uint8_t {
     rear_contact_glue,  // Persistent glue contact.
     emp_loop,           // Persistent EMP loop record.
     nitro_loop,         // Persistent Nitro loop record.
-    extra_loop,         // Persistent loop record 417; role not established (unresolved).
-    segment_362,        // Key 362 in the FUN_0040c9f0 segment test; role not established (unresolved).
+    extra_loop,         // Persistent loop record 417: the type-2 hazard loop (FUN_0040c280); see HazardLoopPresenter.
+    segment_362,        // Positional tracked sound 362 of FUN_0040c9f0, volume from the segment index and count.
     finish,             // Finish sound (FUN_00421320, FUN_0040c9f0 finish branch).
     jumpjet,            // Jumpjet activation.
     empty_weapon,       // Trigger or rear press with no ammunition.
@@ -65,6 +65,9 @@ enum class CombatCueStatus : std::uint8_t {
     static_table_variant,
     // Literal table entry whose index-to-weapon mapping is inferred. Not wired.
     static_table_inferred,
+    // Positional tracked sound (key 362, FUN_0040c9f0): enqueued each tick with the
+    // SetVolume byte from segment_tracked_volume_byte. Wired through the event's volume.
+    static_tracked_volume,
     // Call site or table found but the event identity is not established.
     unresolved,
 };
@@ -99,7 +102,8 @@ struct FrontImpactRow {
            status == CombatCueStatus::static_loop_record ||
            status == CombatCueStatus::static_definition ||
            status == CombatCueStatus::static_table_observed ||
-           status == CombatCueStatus::static_table_proven;
+           status == CombatCueStatus::static_table_proven ||
+           status == CombatCueStatus::static_tracked_volume;
 }
 
 [[nodiscard]] std::span<const CombatCueRow> combat_cue_rows() noexcept;
@@ -152,11 +156,11 @@ enum class TerrainExpiry : std::uint8_t { ground, edge, lifetime };
                                                        std::uint32_t variant_count) noexcept;
 
 // Key 362 volume (FUN_0040c9f0 0x40cc54..0x40ccf5). While the segment index b98 is below
-// count - 1 and count > 1, the tracked sound's SetVolume byte each tick is
-// trunc(255 / float(1 + 2 * index / count)): the denominator is stored as float before the
-// divide. At index >= count - 1 the finish key 363 plays instead. Not wired: the routine
-// is the race segment test, not a Fun combat path, and its trigger is not established
-// in this checkout.
+// count - 1 and count > 1, the routine enqueues key 362 positionally at the car every tick,
+// and the handle's SetVolume byte is trunc(255 / float(1 + 2 * index / count)): the
+// denominator is stored as float before the divide. At index >= count - 1 the finish key 363
+// plays instead. The native trigger (laps as count, the lap index as index) is inferred; see
+// analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md.
 [[nodiscard]] std::uint8_t segment_tracked_volume_byte(std::int32_t index,
                                                        std::int32_t count) noexcept;
 

@@ -232,6 +232,9 @@ def main() -> int:
     ap.add_argument("--capture-screens", action="store_true",
                     help="calibration: root capture one second before each named click "
                          "(picker-<s>s.ppm), the source of fun_gate_refs.py references")
+    ap.add_argument("--shim", action="append", default=[], metavar="FUN_KEY=VALUE",
+                    help="extra shim config line, e.g. FUN_EXTRA_TRACE=1 (per-tick extra state, "
+                         "qa-io/fun_extra.bin) or FUN_EXTRA_DIK=0x2c (MCR-13 round 14)")
     args = ap.parse_args()
     capture_at: list[int] = []
     for spec in args.p0_key:
@@ -250,10 +253,16 @@ def main() -> int:
     qa_io.mkdir(parents=True)
     config = session / "config.txt"
     key_lines = "".join(f"KEY={spec}\n" for spec in args.p0_key)
+    shim_lines = ""
+    for extra in args.shim:
+        key, sep, value = extra.partition("=")
+        if not sep or not key.startswith("FUN_"):
+            raise SystemExit(f"--shim takes FUN_*=VALUE pairs, got {extra!r}")
+        shim_lines += f"{key}={value}\n"
     config.write_text(
         "MODE=batch\nMAX_TOTAL_STEPS=8000\nEXIT_ON_DONE=1\nRENDER_STRIDE=1000000000\n"
         "CAPTURE_EVERY=0\nALLOW_FALSE_START=1\nFUN_TRACE=1\nFUN_UPGRADE_TRACE=1\n"
-        f"MAX_SIM_TICKS={args.max_tick}\n" + key_lines,
+        f"MAX_SIM_TICKS={args.max_tick}\n" + shim_lines + key_lines,
         encoding="ascii",
     )
     if args.time_trial:
@@ -331,6 +340,7 @@ def main() -> int:
         "shim_dll_sha256": sha256(ROOT / "analysis/raw/qa-harness/bin/dinput.dll"),
         "exe_sha256": sha256(ROOT / "original/asphalt-duell/AsphaltDuell.exe"),
         "mode": "time_trial" if args.time_trial else "ctf_garage",
+        "shim_config_extra": list(args.shim),
         "status": "running",
     }
     started = time.time()
@@ -366,6 +376,10 @@ def main() -> int:
     if special.is_file():
         manifest["observed_special"] = decode_upgrade_special(special.read_bytes())
         manifest["upgrade_special_sha256"] = sha256(special)
+    extra = qa_io / "fun_extra.bin"
+    if extra.is_file():
+        manifest["fun_extra_bytes"] = extra.stat().st_size
+        manifest["fun_extra_sha256"] = sha256(extra)
     manifest["status"] = "captured" if "observed" in manifest else "no_snapshot"
     # Keep the run compact: drop frame directories and large traces not used here.
     for sub in ("frames", "frames_full"):
