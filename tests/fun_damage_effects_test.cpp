@@ -171,6 +171,7 @@ void test_barrier_impact_float_stores() {
 }  // namespace
 
 int main() {
+    test_armor_window_boundaries();
     test_barrier_impact_float_stores();
     test_window_written_only_on_accepted_hits();
     test_self_damage_latch();

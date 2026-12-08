@@ -1082,6 +1082,98 @@ int main() {
             "brake while moving: P0 (model 0) decelerates on DOWN after UP, matches ticks 520..620");
     }
 
+    {
+        // Probe pose (FUN_PAIR_POSE_AT, MCR-13 follower pilots): a parked follower is posed at tick
+        // 200 three metres behind a leader that is already driving at full throttle, with the
+        // leader's heading and velocity. The pose is applied before the update of its tick.
+        constexpr std::uint64_t kPoseTick = 200U;
+        constexpr std::uint64_t kLastTick = 260U;
+        const auto run = [&](bool pose_follower) {
+            auto leader = car(0, 0.0, 0.0, 0.0, 80);
+            leader.script = script(kLastTick + 1U);
+            drive(leader.script, 0U, kLastTick + 1U, 1.0F);
+            auto follower = car(1, -20.0, 0.0, 0.0, 80);
+            follower.script = script(kLastTick + 1U);
+            CombatScenarioConfig cfg;
+            cfg.participants = {leader, follower};
+            CombatScenario sc(course, cfg);
+            struct Result {
+                double lead_x, lead_y, lead_vx, lead_vy, heading;
+                double follow_x, follow_y, follow_speed;
+                bool always_behind;
+                double first_step_progress;
+                std::int32_t follower_health;
+                bool exact_after_pose;
+            };
+            Result out{};
+            out.always_behind = true;
+            for (std::uint64_t t = 0; t <= kLastTick; ++t) {
+                if (pose_follower && t == kPoseTick) {
+                    const double h = sc.car(0U).yaw;
+                    const double px = sc.car(0U).pos_x - 3.0 * std::cos(h);
+                    const double py = sc.car(0U).pos_y - 3.0 * std::sin(h);
+                    sc.probe_set_car_pose(1U, px, py, 0.0, h, sc.car(0U).vel_x, sc.car(0U).vel_y);
+                    const auto& f = sc.car(1U);
+                    out.exact_after_pose = f.pos_x == px && f.pos_y == py && f.pos_z == 0.0 &&
+                                           f.yaw == h && f.forward_x == std::cos(h) &&
+                                           f.forward_y == std::sin(h) && f.vel_x == sc.car(0U).vel_x &&
+                                           f.vel_y == sc.car(0U).vel_y &&
+                                           f.speed == std::sqrt(f.vel_x * f.vel_x + f.vel_y * f.vel_y);
+                    const double from_x = f.pos_x;  // copy: car() returns a live reference
+                    const double from_y = f.pos_y;
+                    sc.step();  // this update is tick kPoseTick, integrated from the posed state
+                    const auto& g = sc.car(1U);
+                    out.first_step_progress = (g.pos_x - from_x) * std::cos(h) +
+                                              (g.pos_y - from_y) * std::sin(h);
+                    continue;
+                }
+                sc.step();
+                if (t >= kPoseTick && pose_follower) {
+                    const auto& l = sc.car(0U);
+                    const auto& f = sc.car(1U);
+                    const double gap = (l.pos_x - f.pos_x) * std::cos(l.yaw) +
+                                       (l.pos_y - f.pos_y) * std::sin(l.yaw);
+                    out.always_behind = out.always_behind && gap > 0.0;
+                }
+            }
+            out.lead_x = sc.car(0U).pos_x;
+            out.lead_y = sc.car(0U).pos_y;
+            out.lead_vx = sc.car(0U).vel_x;
+            out.lead_vy = sc.car(0U).vel_y;
+            out.heading = sc.car(0U).yaw;
+            out.follow_x = sc.car(1U).pos_x;
+            out.follow_y = sc.car(1U).pos_y;
+            out.follow_speed = sc.car(1U).speed;
+            out.follower_health = sc.car(1U).current_health;
+            return out;
+        };
+        const auto posed = run(true);
+        const auto control = run(false);
+        check(posed.exact_after_pose, "pose: posed state is stored exactly (position, heading, forward, velocity, speed)");
+        check(posed.lead_x == control.lead_x && posed.lead_y == control.lead_y &&
+                  posed.lead_vx == control.lead_vx && posed.lead_vy == control.lead_vy,
+              "pose: posing the follower leaves the leader's trajectory unchanged");
+        check(control.follow_x == -20.0 && control.follow_y == 0.0 && control.follow_speed == 0.0,
+              "pose: an unposed follower stays parked");
+        check(posed.first_step_progress > 0.0,
+              "pose: the update of the posed tick moves the follower along its heading");
+        check(posed.always_behind,
+              "pose: the follower stays behind the leader for every tick after the pose");
+        check(posed.follow_speed > 0.0 && posed.follower_health == 80,
+              "pose: the posed follower keeps its velocity and takes no damage without weapons");
+
+        CombatScenarioConfig cfg;
+        cfg.participants = {car(0, 0.0, 0.0, 0.0, 80)};
+        CombatScenario single(course, cfg);
+        bool threw = false;
+        try {
+            single.probe_set_car_pose(1U, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        } catch (const std::out_of_range&) {
+            threw = true;
+        }
+        check(threw, "pose: an unknown participant id is rejected");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " combat scenario check(s) failed\n";
         return 1;

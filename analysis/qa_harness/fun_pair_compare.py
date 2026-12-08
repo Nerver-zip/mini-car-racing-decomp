@@ -128,6 +128,14 @@ def compare_players(emp: dict, native: dict, ticks: range, who_list=(0, 1)) -> d
     return report
 
 
+def require_player_rows(comparison: dict, ticks: range) -> None:
+    """Reject a comparison that did not actually compare every requested participant."""
+    missing = [name for name, fields in comparison.items() if not fields]
+    if missing:
+        raise ValueError("no overlapping Original/native player rows in comparison window "
+                         f"{ticks.start}..{ticks.stop - 1}: {', '.join(missing)}")
+
+
 def compare_special(path: Path, native: dict, ticks: range, who_list=(0, 1)) -> dict:
     """Owner-hit state: health and protection (+0xb8c) per tick and participant.
 
@@ -246,25 +254,31 @@ COLL_ROW = 16 + 4 * 0x418  # fun_collision_calls.bin row: 16-byte header, then 4
 COLL_BASE = 0x6F8
 
 
-def collision_env(qa: Path) -> dict[str, str]:
-    """Probe inputs of the car-to-car step, from the first original pre-call bodies.
+def collision_env(qa: Path, tick: int | None = None) -> dict[str, str]:
+    """Probe inputs of the car-to-car step, from original pre-call bodies at tick.
 
     Each block holds one car (car offset - 0x6f8). The participant id is +0xaa4 and the
-    Ram-Booster source flag +0xb08 (pre-call value of the first row). Box offsets are
+    Ram-Booster source flag +0xb08. Box offsets are
     +0x800..+0x80c, the nominal mass +0xaa8.
     """
     data = (qa / "fun_collision_calls.bin").read_bytes()
     if len(data) < COLL_ROW:
         raise SystemExit("fun_collision_calls.bin has no rows (use the collision-trace pilot)")
+    offset = 0
+    if tick is not None:
+        offset = next((o for o in range(0, len(data) - COLL_ROW + 1, COLL_ROW)
+                       if struct.unpack_from("<I", data, o)[0] == tick), -1)
+        if offset < 0:
+            raise SystemExit(f"fun_collision_calls.bin has no pre-call row at tick {tick}")
     env: dict[str, str] = {}
-    for block in (data[16:16 + 0x418], data[16 + 0x418:16 + 2 * 0x418]):
+    for block in (data[offset + 16:offset + 16 + 0x418],
+                  data[offset + 16 + 0x418:offset + 16 + 2 * 0x418]):
         part = struct.unpack_from("<i", block, 0xAA4 - COLL_BASE)[0]
         ext = [struct.unpack_from("<f", block, 0x800 + 4 * k - COLL_BASE)[0] for k in range(4)]
         mass = struct.unpack_from("<f", block, 0xAA8 - COLL_BASE)[0]
         ram = block[0xB08 - COLL_BASE]
         values = [repr(v) for v in ext] + [repr(mass)]
-        if part == 0:
-            values.append(str(ram))
+        values.append(str(ram))
         env[f"FUN_PAIR_COLLISION_P{part}"] = ",".join(values)
     return env
 
@@ -379,6 +393,8 @@ def main() -> int:
     ap.add_argument("--rear-id", type=int, default=None,
                     help="rear item of P0 for the native replay: 0 mine, 1 oil, 2 glue, "
                          "3 EMP mine, 4 cluster (FUN_PAIR_REAR_ID); needs the manifest P0 keys")
+    ap.add_argument("--pose-at", action="store_true",
+                    help="MCR-13 round 18: start P0 at its grid pose and pose it at the prepared tick via FUN_PAIR_POSE_AT")
     ap.add_argument("--collision", action="store_true",
                     help="enable the native car-to-car step (FUN_PAIR_VEHICLE_COLLISIONS) with the "
                          "original's extents, mass and P0 Ram-Booster flag from fun_collision_calls.bin")
@@ -445,9 +461,19 @@ def main() -> int:
     else:
         yaw0 = str(yaw0_um) if prepared else dbl_hex(math.atan2(p0_row[6], p0_row[5]))
         p0_start = [dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), yaw0]
+    p0_fx, p0_fy = dbl_hex(p0_row[5]), dbl_hex(p0_row[6])
+    if args.pose_at:
+        # MCR-13 round 18: P0 starts at its traced tick-0 (grid) pose and is posed at the prepared
+        # tick by FUN_PAIR_POSE_AT (micro-units; heading in radians), as the Original does.
+        if not prepared:
+            raise SystemExit("--pose-at needs a manifest prepared_pose")
+        grid = pose[(0, 0)]
+        p0_start = [dbl_hex(grid[2]), dbl_hex(grid[3]), dbl_hex(grid[4]),
+                    dbl_hex(math.atan2(grid[6], grid[5]))]
+        p0_fx, p0_fy = dbl_hex(grid[5]), dbl_hex(grid[6])
     cmd = [str(args.native_bin), str(args.dat), str(args.world), str(args.model0),
            str(args.weapon), str(args.rounds),
-           *p0_start, dbl_hex(p0_row[5]), dbl_hex(p0_row[6]),
+           *p0_start, p0_fx, p0_fy,
            str(args.model1),
            *p1_words[:4], p1_words[4], p1_words[5],
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
@@ -512,10 +538,13 @@ def main() -> int:
         # Independent of --collision: the purchased charge must reach the native run in both modes.
         env["FUN_PAIR_REAR_ID"] = str(int(purchase.split(":", 1)[1]) - 1)
         env["FUN_PAIR_REAR_CHARGES"] = "1"
+    if args.pose_at:
+        pu = prepared["p0_pose_um_x_y_z_yaw_fx_fy"]
+        env["FUN_PAIR_POSE_AT"] = f"{pose_tick}:0:{pu[0]},{pu[1]},{pu[2]},{pu[3]},0,0"
     if args.collision:
         env["FUN_PAIR_VEHICLE_COLLISIONS"] = "1"
         env["FUN_PAIR_COLLISION_FIRST_TICK"] = str(pose_tick)
-        env.update(collision_env(qa))
+        env.update(collision_env(qa, pose_tick))
     native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
     if native.returncode != 0:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")
@@ -527,11 +556,16 @@ def main() -> int:
     # The native run starts every car at the prepared pose at tick 0 (the original places it
     # at pose_tick), so ticks before pose_tick are not comparable.
     ticks = range(max(pose_tick, args.fire_tick - 6), args.end_tick + 1)
+    player_comparison = compare_players(emp, nat_players, ticks, who_list=range(participants))
+    try:
+        require_player_rows(player_comparison, ticks)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     summary = {
         "run": manifest.get("run"),
         "native_command": cmd,
         "native_levels": args.levels,
-        "players": compare_players(emp, nat_players, ticks, who_list=range(participants)),
+        "players": player_comparison,
         "p0_ammo": compare_ammo(qa / "fun_refill.bin", nat_players, ticks),
     }
     rear_path = qa / "fun_rear_objects.bin"

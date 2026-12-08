@@ -258,6 +258,22 @@ void CombatScenario::probe_set_front_remaining(std::uint8_t id, std::size_t slot
         throw std::out_of_range("combat scenario: front slot out of range");
     participant.equipment.front[slot].remaining = remaining;
 }
+void CombatScenario::probe_set_car_pose(std::uint8_t id, double x, double y, double z,
+                                        double heading, double vx, double vy) {
+    auto& car = at(id).car;
+    car.pos_x = x;
+    car.pos_y = y;
+    car.pos_z = z;
+    car.ground_z = z;
+    car.prev_ground_z = z;
+    car.yaw = heading;
+    car.forward_x = std::cos(heading);
+    car.forward_y = std::sin(heading);
+    car.vel_x = vx;
+    car.vel_y = vy;
+    car.vel_z = 0.0;
+    car.speed = std::sqrt(vx * vx + vy * vy);
+}
 bool CombatScenario::low_health_latched(std::uint8_t id) const { return at(id).low_health.latched(); }
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {
     return at(id).front.world().shots();

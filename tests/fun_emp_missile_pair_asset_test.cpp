@@ -20,6 +20,7 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
+#include "mcr/simulation/combat_cues.hpp"
 
 #include <array>
 #include <cmath>
@@ -191,6 +192,8 @@ int main(int argc, char** argv) {
     CombatScenarioConfig config;
     config.participants = {p0, p1};
     CombatScenario scenario(course, config);
+    CombatCueLog terrain_cues;
+    scenario.set_cue_sink(&terrain_cues);
 
     bool p1_hit_seen = false;
     std::uint64_t p1_hit_tick = 0U;
@@ -251,6 +254,20 @@ int main(int argc, char** argv) {
           "P1 vx at tick 530 matches the observed -0.355348354878");
     check(p1_vx_531 && std::fabs(*p1_vx_531 - (-0.338957334655)) < 1e-9,
           "P1 vx at tick 531 matches the observed -0.338957334655");
+
+    // The sweep's EMP terrain request after a vehicle hit (round 26); the hit cue
+    // itself is emitted separately from the damage path.
+    std::size_t emp_sweep_cues = 0U;
+    for (const auto& cue : terrain_cues.events()) {
+        if (cue.cue != mcr::audio::CombatCue::terrain_impact || cue.weapon_id != 6) continue;
+        ++emp_sweep_cues;
+        const auto key = sound_for_cue_event(cue);
+        check(cue.tick == 529U && cue.terrain_reason == mcr::audio::TerrainExpiry::lifetime &&
+                  key && static_cast<std::uint16_t>(*key) == 397U,
+              "EMP vehicle-hit sweep emits terrain key 397 on the hit tick");
+    }
+    check(emp_sweep_cues == 1U && terrain_cues.dropped() == 0U,
+          "one EMP sweep cue is emitted on vehicle-hit removal");
 
     if (failures == 0) std::cout << "PASS: fun_emp_missile_pair_asset\n";
     return failures == 0 ? 0 : 1;

@@ -44,36 +44,53 @@ original behavior is unverified. See `analysis/evidence/MCR-13-PAIR-REPLAY-STEER
 
 The per-row status for every GOAL section 18 row is in the
 [MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md). No row is fully
-verified. Front weapons: five bounded verified (MG, Missile, Laser, EMP-Missile, Disruptor),
-four partial, and Quantumtorpedo divergent (D-32, owner-immunity start and one-tick z on the
-bank run). Rear items are partial with non-owner contacts observed. Nitro and Jumpjets are
-bounded verified; Ram-Booster, Active armor, the upgrades, the steering input and the three pickups
-(Ammo Up, Armor Up, and the CTF and Keep flag cue, key 421, static only) are partial; direct damage is
-bounded verified. Round 16 (native, no Wine): `fun_pair_replay` drives a P1 shooter, and the EMP-latched Nitro
+verified. Eight front weapons are verified within the matrix's stated bounds; Plasma is
+partial. D-32 is fixed for the compared Quantumtorpedo cases. Rear items are bounded
+verified for the listed contacts, with other interactions open. Nitro, Jumpjets, Ram-Booster
+and Active armor are bounded verified; pickup coverage remains partial. See the matrix for
+the precise scopes and remaining limits. Round 16 (native, no Wine): `fun_pair_replay` drives a P1 shooter, and the EMP-latched Nitro
 press of `mcr13-r15-emp-nitro-c2` matches the Original end to end (`analysis/evidence/MCR-13-ROUND16-NATIVE.md`). The matrix lists the unmet GOAL section 22 items.
 
+Rounds 22 and 23 add prepared world-47 lateral Plasma and Quantumtorpedo trajectories.
+Quantumtorpedo reverses direction at tick 563; a round-24 original predicate trace
+confirms its returning self-contact, and the native combat scenario matches health and shot
+state within 1.2e-7; [evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-23-quantumtorpedo-on-the-lateral-bank-setup). For Plasma, round 25 also matches the original ground-impact sound request (key 397, tick and position) to the native cue; the original ground expiry at
+tick 586 and the telemetry-driven native replay match within 2.1e-7; see
+[terrain evidence](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md#round-22-lateral-plasma-capture-and-telemetry-driven-replay).
+
+Round 18 adds a native follower pose probe and re-runs stored collision comparisons; the
+vehicle-collision row is verified only for the listed two-car cases. Round 19 adds a
+prepared separating contact at speed 1.95 ([evidence](../analysis/evidence/MCR-13-ROUND19-CONTACT.md)). See
+[round 18 evidence](../analysis/evidence/MCR-13-ROUND18-NATIVE.md).
+
+Round 26 observes an EMP vehicle-impact cue followed by the weapon-6 sweep cue; the
+owner drive loop now sends them in that order for this case. Multi-projectile cue ordering
+and the live callback remain unverified.
+
 Main open items: moving targets (only Homing observed); two or more opponents (native-only);
-D-32; fire cues for Swarmer and EMP-Missile (D-25, static only); terrain impact cues need the front projectile world to report the expiry reason (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
-D1 edge-height operand (static only); a live race with the car-to-car pass (on by default in the QA fixture since round 17, not captured); the spark and the `c > 0`
-restitution branch; reverse and brake against the original; the `+0xa14` latch presentation consumer;
+broader Quantumtorpedo terrain coverage; fire cues for Swarmer and EMP-Missile (D-25, static only); broader terrain-impact sound cases and multi-shot cue ordering (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
+D1 edge-height operand (static only); a live race with the car-to-car pass (on by default in the QA fixture since round 17, not captured); the spark and broader or naturally purchased boosted `c > 0`
+restitution contacts; reverse and brake against the original; the `+0xa14` latch presentation consumer;
 an original full-pool capture for the rear pool; raw output and tolerance comparisons for Ammo Up and
 Armor Up; a run that logs key 421 at a flag pickup; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24
 reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
-(`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key spans per span, not per
-tick; no current capture is affected.
+(`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key masks per tick before
+applying opposing directions.
 
-Verification (2026-12-08, round 16, working tree): `dev` ctest excluding the four Xvfb tests
-(`native-renderer-smoke`, `native-renderer-ghosting`, `native-track-renderer-texture-smoke`,
-`mcr06-canonical-appearance-validation`) passes 105 of 105 with one asset-gated skip
-(`native-race-projection-local-capture`); `core` passes 102 of 102 (`msd-local-asset` disabled and
-`native-race-projection-local-capture` skipped). Round 16 adds `combat-emp-latched-special` and
-extends `combat-cues` and `fun-flag-world`. `check_docs.py` passes and the preservation audit
-`--check` is current. The 33-session frontend smoke matrix and any Wine session were not run. The
-`native-race-projection-local-capture` test is skipped without a local raw capture. Details:
-[MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) (section 11) and
-[MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
+Verification (2026-12-08, working tree through round 26): the full dev suite ran under
+isolated Xvfb: 111 passed, one skipped (`native-race-projection-local-capture`, fixture
+absent). The core suite had 104 passed, the same skip and the preset-disabled
+`msd-local-asset`; its newly enabled armor-boundary test was rerun after the full suite.
+The canonical asset tests that had their fixtures passed. The 33-selection Fun frontend
+smoke matrix passed under Xvfb. Python discovery passed 225 tests with three skips;
+`check_docs.py`, the preservation audit `--check` and `git diff --check` passed. A full
+dev build completed with two jobs; a subsequent full rebuild lost its process handle, and
+the changed armor test was rebuilt separately before the dev suite. Ninja repeatedly warned
+about a premature end of file while recovering its build data. These checks do not establish
+full behavioral parity. Details: [MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md)
+and [MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
 
-Next milestone: local multiplayer participants or combat fidelity, separately approved.
+Next: continue the unresolved MCR-13 combat, equipment and terrain comparisons in the matrix.
 
 ## Current implementation
 

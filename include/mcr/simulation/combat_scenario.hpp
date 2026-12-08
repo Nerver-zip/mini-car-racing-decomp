@@ -289,6 +289,13 @@ public:
     // front slot of participant `id` before the next step(), as the shim's
     // FUN_PREPARE_FRONT_TICK write does at a race tick. Not a gameplay path.
     void probe_set_front_remaining(std::uint8_t id, std::size_t slot, std::uint32_t remaining);
+    // Probe-only (MCR-13 follower pilots, FUN_PAIR_POSE_AT): sets the grounded pose and planar
+    // velocity of participant `id` before the next step(), so the update of that tick integrates
+    // from the posed state. `heading` is the yaw in radians (forward = (cos, sin), as the original
+    // stores it); z is the ground height; vel_z is zeroed. Other state (health, equipment, smoothed
+    // controls, contact flags) is left as it was. Not a gameplay path.
+    void probe_set_car_pose(std::uint8_t id, double x, double y, double z, double heading,
+                            double vx, double vy);
 
     // Opt-in sound sink (MCR-13). When set, each step appends the terrain impact events of
     // that tick's expired front shots (emit_terrain_expiry_cues) to `log`. The caller owns

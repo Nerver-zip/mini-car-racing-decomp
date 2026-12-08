@@ -1254,13 +1254,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                                          options.fun_front_weapon_ids, fun_session->ticks());
                         if (!fire_cues.events().empty())
                             callbacks.on_fun_combat_cues(fire_cues.events());
-                        // Terrain impacts of the owner's shots that left the pool this update
-                        // (ground and edge expiries, then the weapon-6 lifetime sweep).
-                        simulation::CombatCueLog terrain_cues;
-                        simulation::emit_terrain_expiry_cues(&terrain_cues, fun_front->world().expired(),
-                                                             fun_session->ticks());
-                        if (!terrain_cues.events().empty())
-                            callbacks.on_fun_combat_cues(terrain_cues.events());
                     }
                     fun_combat->observe(fun_front->world().hits());
                     if (qa_fun_telemetry && qa_participants)
@@ -1278,6 +1271,16 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                           << " blocked=" << hit.blocked << std::endl;
                     if (callbacks.on_fun_projectile_hits)
                         callbacks.on_fun_projectile_hits(fun_front->world().hits());
+                    // The original queues vehicle impacts before the later removal sweep
+                    // (FUN_004117c0: 0x4119aa, then 0x411b22). In particular, an EMP
+                    // hit plays its impact before the weapon-6 sweep's terrain sound.
+                    if (callbacks.on_fun_combat_cues) {
+                        simulation::CombatCueLog terrain_cues;
+                        simulation::emit_terrain_expiry_cues(&terrain_cues, fun_front->world().expired(),
+                                                             fun_session->ticks());
+                        if (!terrain_cues.events().empty())
+                            callbacks.on_fun_combat_cues(terrain_cues.events());
+                    }
                     fun_fire_pressed.fill(false);
                     if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_front->world().shots());
                     if (extra_front) {

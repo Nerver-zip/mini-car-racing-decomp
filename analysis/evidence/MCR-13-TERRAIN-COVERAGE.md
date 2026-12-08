@@ -526,3 +526,152 @@ build/dev/mcr_fun_terrain_edge_asset_tests extracted/asphalt-duell/datfile.dat
 - **Jumpjets:** `mcr13-r15-jump-space-a` is a vertical launch from a stationary car on course 0 of the garage route (z within
   1.7e-9 of the native replay). No slope, landing or terrain-contact case was added.
 - **Car-to-car contact at the course edge:** none in round 15.
+
+### Round 21: lateral Plasma capture attempt
+
+A repeat of the world-47 lateral Missile pose with prepared Plasma (`weapon=2`) was
+attempted as `mcr13-r21-w47-lateral-plasma-a`, with face and stored-ground probes enabled:
+
+```sh
+python3 analysis/qa_harness/fun_prepared_pose_run.py \
+  --name mcr13-r21-w47-lateral-plasma-a --world 47 --weapon 2 \
+  --pose-tick 499 --fire-tick 500 --fire-hold-until 620 --end-tick 1100 \
+  --pose-um 5000000,2200000,269231,1570796,0,1000000 \
+  --d27-probe --face-trace --iso /mnt/asphalt
+```
+
+**Not captured:** the isolation smoke passed and the shim reported verified hooks, but
+no race or prepared pose was reached. The isolated screenshot showed the course selector;
+the reason the timed route did not enter the race is unverified. The game session remained
+live past its configured 900-second bound and was terminated; the runner exited 143. Its
+cleanup removed the private QA binding and restored the prefix's built-in `dinput.dll`
+(the remaining DLL hash differs from the shim; no backup file remained). No live game or
+runner process remained. The run cannot support a terrain or Plasma parity claim. All
+artifacts remain in the ignored run directory and its linked runtime trace.
+
+As a control, the native projectile replay was rebuilt from the current source and run on a
+copy of `mcr13-t-w47-lateral-missile-a`. Its 602 compared ticks had no count, field or owner
+immunity mismatch at tolerance 2e-5 (largest absolute field difference 8.96e-8). This is a
+cached Missile comparison, not evidence for Plasma. The lateral Plasma capture remains open.
+
+### Round 22: lateral Plasma capture and telemetry-driven replay
+
+The gated two-driver route reached world 47 (`course_id = 47` in telemetry) with a
+prepared Plasma shot in `mcr13-r22-w47-plasma-a`. The shim prepared P0's pose and one
+weapon round; P1 was parked at approximately (1.764, 0.721), away from the shot path.
+The manifest records canonical executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, DAT SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`, verified hooks,
+race entry, runner exit 0 and profile restoration. The shim log confirms pose tick 499
+and weapon ID 2. The prepared shot and the second stationary participant distinguish this
+from a natural solo gameplay capture.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r22-w47-plasma-a \
+  --buy none --model 0 --world 47 --pose-um 5000000,2200000,269231,1570796,0,1000000 \
+  --pose-tick 499 --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=2 \
+  --d27-probe --end-tick 1100 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r21-projectile \
+  analysis/qa_harness/fun_proj_native_replay.cpp \
+  build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+# Copy qa-io to mcr13-r22-plasma-proj-compare and write a projectile-comparator manifest
+# with world=47, weapon_id=2, rear_mine=false, pose_tick=499, fire_tick=500,
+# fire_hold_until=620 and end_tick=1100. Keep the original run manifest unchanged.
+python3 analysis/qa_harness/fun_proj_compare.py \
+  analysis/raw/qa-harness/mcr13-r22-plasma-proj-compare --native-bin /tmp/mcr-r21-projectile
+```
+
+**Observed:** the projectile is live at ticks 504..585. At 504 its XYZ is approximately
+(5.0, 2.3259041, 0.3073362) and direction Z is 0.0196337; at 585 its Z is 0.3669737.
+The ground call at tick 586 changes lifetime to negative, with projectile Z 0.3677100 and
+stored ground increasing from 0.3624966 to 0.3715156. This is ground-routine expiry,
+not a measured wall reflection. The original ground handler is `FUN_00412190` (RVA
+`0x12190`), with the ground-expiry comparison at VA `0x412403` (see the function map).
+
+**Differential:** the replay uses the original's per-tick car telemetry for the muzzle and
+owner contact, and compares 602 ticks, with no count, field or owner-immunity mismatch at
+tolerance 2e-5. Maximum XYZ difference is 5.0e-9, stored-ground difference 2.1e-7; 82
+owner-immunity rows agree. The comparison does not validate the native car's own trajectory,
+a lateral wall bounce, another vehicle contact, or layered terrain. Raw captures and the
+adapter manifest and outputs are local, ignored artifacts.
+
+### Round 23: Quantumtorpedo on the lateral-bank setup
+
+`mcr13-r23-w47-quantum-a` repeats round 22's world-47 pose and two-driver gated route,
+with `FUN_PREPARE_POSE_WEAPON=7` instead of 2. P1 stays parked at its grid position.
+The manifest records the same pinned EXE and DAT hashes as round 22, verified hooks,
+race entry, runner exit 0 and profile restoration. Telemetry reports course ID 47 and
+the shim logs pose tick 499 and weapon ID 7. Capture is prepared, not natural gameplay.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r23-w47-quantum-a \
+  --buy none --model 0 --world 47 --pose-um 5000000,2200000,269231,1570796,0,1000000 \
+  --pose-tick 499 --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=7 \
+  --d27-probe --end-tick 1100 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --iso /mnt/asphalt
+# Copy qa-io into mcr13-r23-quantum-proj-compare and use the round-22 adapter manifest,
+# changing its run name and weapon_id to 7. The original manifest is kept unchanged.
+python3 analysis/qa_harness/fun_proj_compare.py \
+  analysis/raw/qa-harness/mcr13-r23-quantum-proj-compare --native-bin /tmp/mcr-r21-projectile
+```
+
+**Observed:** the shot is live from tick 504 through 593. Its Y direction changes from
+approximately +0.9998072 at tick 562 to -0.9998072 at tick 563; the edge call at 563
+returns with a live projectile and the reversed path. Projectile Z is approximately
+0.2853080 against stored ground 0.2553080 from ticks 540 through 593. At tick 594 the
+shot disappears and P0 health falls from 60 to -40 with source 0; neither the edge nor
+the ground call marks expiry at that tick. A returning self-hit is consistent with these
+observations, but its contact predicate was not traced in this run. The relevant original
+edge handler is `FUN_00412ad0` (RVA `0x12ad0`), called from the projectile manager
+`FUN_004117c0` (RVA `0x117c0`).
+
+**Differential:** with original per-tick car telemetry, 602 ticks match at tolerance 2e-5,
+including the direction reversal; 90 immunity rows agree. Maximum absolute XYZ error is
+8.93e-8 and stored-ground error 1.20e-7. The same-pose Plasma shot in round 22 travels
+further along +Y and expires in the ground routine at tick 586. These two prepared shots
+provide a bounded comparison, not proof of general lateral-wall or layered-terrain parity.
+The cause of the differing paths is not isolated to a single parameter, and native vehicle
+motion and health are not compared by this projectile-only replay.
+
+### Round 24: returning Quantumtorpedo contact and combat regression
+
+`mcr13-r24-w47-quantum-contact-a` repeats round 23 with `--contact-probe` and end tick
+700. Its manifest records the pinned hashes, verified hooks, race entry, runner exit 0
+and restored profile. The read-only probe wraps `FUN_0040a680` (RVA `0xa680`) at call
+site VA `0x4118f8`; it records the predicate inputs and result without changing the call.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r24-w47-quantum-contact-a --buy none --model 0 --world 47 \
+  --pose-um 5000000,2200000,269231,1570796,0,1000000 --pose-tick 499 \
+  --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=7 --contact-probe \
+  --end-tick 700 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r24-w47-quantum-contact-a --native-bin /tmp/mcr-r19-pair \
+  --model0 0 --model1 0 --weapon 7 --rounds 1 --fire-tick 504 --hold-until 619 \
+  --end-tick 700 --world 47 --pose-at
+```
+
+**Observed:** at tick 594 the predicate returns true for a car at (5.0, 2.2, 0.255308),
+the recorded position of the shooter. Its projectile segment goes from Y 2.329028 to
+2.289105. The probe's participant index is -1, a known probe limitation; the position
+identifies the car here, since the other car remains at (1.764291, 0.720574, 0). At the
+same tick P0 health changes 60 to -40 with source 0 and the projectile disappears.
+The predicate is also true on launch at tick 504, while immunity is active. This confirms
+a returning self-contact for this setup, not all possible self-damage cases.
+
+**Differential:** `CombatScenario` advances its own vehicles and projectiles (not original
+per-tick vehicle telemetry), and with the prepared tick-499 pose matches health and planar
+position/velocity on all 202 compared ticks per participant. Projectile field maximum
+absolute error is 1.20e-7 at tolerance 2e-5, with no count or field mismatch. This replay
+has no car-to-car step enabled; the two cars remain separated. The earlier round-23
+capture also matches in the same scenario over 602 rows per participant.
+
+`tests/fun_quantum_return_asset_test.cpp` embeds selected original rows and exercises the
+production `CombatScenario`: direction and Y before and after the tick-563 reflection,
+owner health before and after tick 594, self-hit attribution and shot removal. The
+`fun-quantum-return-local-asset` test passes in dev and core with the canonical DAT;
+the asset gate skips it when that DAT is missing. This is a bounded regression for one
+prepared model, pose and terrain, not evidence for broader natural gameplay.

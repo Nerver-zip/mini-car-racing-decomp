@@ -324,3 +324,88 @@ python3 -I analysis/scripts/mcr13_combat_callsites.py \
 - Keys 362, 368, 421 and the terrain keys: no Original audio record exists in the checkout. Their routing, volume, gain and
   loop policy are tested offline (`combat-audio-playback`) and on the canonical DAT (`combat-audio-local-asset`).
 - Details and the partial-row audit: `MCR-13-ROUND17-NATIVE.md`.
+
+## Round 25: observed Plasma ground-impact request
+
+Prepared two-driver capture `mcr13-r25-plasma-ground-audio-a` repeats the world-47
+lateral Plasma setup of [terrain round 22](MCR-13-TERRAIN-COVERAGE.md#round-22-lateral-plasma-capture-and-telemetry-driven-replay),
+with the race audio enqueue hook enabled. The manifest records the canonical EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`, verified hooks,
+race entry, runner exit 0 and profile restoration. Telemetry reports course 47; the shim
+logs preparation of Plasma ID 2 at tick 499. P1 is parked away from the shot.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r25-plasma-ground-audio-a --buy none --model 0 --world 47 \
+  --pose-um 5000000,2200000,269231,1570796,0,1000000 --pose-tick 499 \
+  --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=2 --audio-trace \
+  --end-tick 700 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r25-plasma-ground-audio-a --native-bin /tmp/mcr-r19-pair \
+  --model0 0 --model1 0 --weapon 2 --rounds 1 --fire-tick 504 --hold-until 619 \
+  --end-tick 700 --world 47 --pose-at
+```
+
+**Observed:** `audio_events.txt` records fire key 395 at tick 504 from VA `0x4117ab`;
+at tick 586 it records terrain key 397 from `FUN_004128f0` (RVA `0x128f0`, enqueue
+call VA `0x412960`), at float32 XY (5.0, 5.40031004). The ground hook records the
+projectile's expiry at the same tick. The enqueue returns 25; this is an observed sound
+request, not proof of audible playback or volume.
+
+**Differential:** the native combat scenario matches health for both participants over
+202 rows and projectile state within 2.1e-7. The asset-gated
+`tests/fun_quantum_return_asset_test.cpp` also runs this prepared Plasma case through
+`CombatScenario` with a cue sink: it checks one ground cue at tick 586, sound key 397,
+and XY within 2e-5 of the recorded enqueue. The test passes in dev and core with the
+canonical DAT. The comparison does not establish the exact enqueue volume, audible output,
+other weapons, terrain impact variants or live frontend integration.
+
+## Round 26: EMP vehicle-hit sweep and cue order
+
+The canonical executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. A direct
+instruction read resolves the remaining D-34 question for the ordinary hit and bounds
+paths. In `FUN_004117c0` (RVA `0x117c0`), the nonzero definition byte `+0x07` branch
+stores `-1` to the projectile countdown at VA `0x4119d2`. The sweep is called at
+`0x411b22`; `FUN_004125c0` (RVA `0x125c0`) decrements the signed word at `0x4125dd`,
+checks it is negative, and calls the terrain emitter for ID 6 at `0x4125e8..0x4125f1`.
+The same `-1` word is set by out-of-world X/Y bounds in `FUN_00411b40` (RVA `0x11b40`,
+`0x411ddd` and `0x411dfd`), then the common manager sweep runs. These are static paths;
+an out-of-world EMP sound has not been captured.
+
+`mcr13-r26-emp-hit-audio-a` uses a prepared model-0 EMP-Missile, one parked model-0
+opponent, world 41 and an audio/contact probe. The manifest records the pinned DAT hash
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`, verified hooks,
+race entry, runner exit 0 and profile restoration.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r26-emp-hit-audio-a \
+  --buy none --model 0 --world 41 --pose-um 5482646,-2439214,0,3141593,-1000000,0 \
+  --pose-tick 499 --p0-key 500:506:0x40 --shim FUN_PREPARE_POSE_WEAPON=6 \
+  --audio-trace --contact-probe --end-tick 700 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r26-emp-hit-audio-a --native-bin /tmp/mcr-r19-pair \
+  --model0 0 --model1 0 --weapon 6 --rounds 1 --fire-tick 504 --hold-until 505 \
+  --end-tick 700 --world 41 --pose-at
+```
+
+**Observed:** P1 health changes 60 to 50 and its EMP counter starts at 360 at tick 531.
+At that tick the audio trace records, in order, key 396 from the vehicle-impact call
+`0x4126d4`, then key 397 from terrain-emitter call `0x412960`. Both have float32 XY
+(4.87815475, -2.43921399). The records are enqueue requests, not audible playback.
+The native combat replay matches health and EMP mask for 202 rows per participant,
+with projectile fields within 4.8e-9. The asset-gated EMP regression now checks the
+separate sweep cue on vehicle-hit removal; it passes in dev and core on an earlier
+purchased model-4 case.
+
+**Native correction:** the owner drive loop previously delivered expiry cues before its
+projectile-hit callback, reversing these two requests. It now delivers the hit callback
+before the expiry cues, matching this single-shot ordering. Hosted participants already
+delivered their hit callbacks before expiry cues. The viewer target builds; this callback
+order has not been exercised in a display-backed race. Simultaneous hits and ground/edge
+expiries from different projectile slots may need per-slot interleaving: the native still
+batches them. Audible output, volume, bounds-path runtime sound and multi-shot ordering
+remain unverified.

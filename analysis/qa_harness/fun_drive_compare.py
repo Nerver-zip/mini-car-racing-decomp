@@ -137,7 +137,13 @@ def main() -> int:
     requested = manifest.get("requested") or {}
     extra_id = args.extra_id
     if extra_id < 0:
-        extra_id = EXTRA_CELL_TO_ID.get(int(requested.get("special_cell") or 0), -1)
+        # Round 18: purchase-runner manifests record the garage purchase as "special:N" (list cell N) and
+        # the model as p0_model; the older "requested" block is used when present.
+        cell = requested.get("special_cell")
+        purchase = str(manifest.get("purchase") or "")
+        if cell is None and purchase.startswith("special:"):
+            cell = int(purchase.split(":", 1)[1])
+        extra_id = EXTRA_CELL_TO_ID.get(int(cell or 0), -1)
     charges = read_extra_charge(run / "qa-io" / "fun_extra.bin")
 
     env = dict(os.environ)
@@ -148,7 +154,7 @@ def main() -> int:
     for name in ("DISPLAY", "WAYLAND_DISPLAY"):
         env.pop(name, None)
     # Round 15: the native car model is the run's model (Nitro ran on model 7 in round 14).
-    model0 = int(manifest.get("requested", {}).get("model") or 0)
+    model0 = int(manifest.get("requested", {}).get("model") or manifest.get("p0_model") or 0)
     cmd = [args.native_bin, str(DAT), str(args.world), str(model0), "-1", "0", *pose0_args,
            "0", *pose1_args, str(key_start), str(key_start), str(end_tick),
            str(fbits(first.half_extent))]

@@ -35,10 +35,15 @@
 //       half extent is the model's +0x80c (original_model_start_half_extent of P1's model), not the
 //       P0 argument, so P1 fires from its own car extent.
 //   FUN_PAIR_VEHICLE_COLLISIONS=1 with FUN_PAIR_COLLISION_P0/P1="ext0,ext1,ext2,ext3,mass[,ram]"
-//       enables the opt-in car-to-car step; the ram field sets P0's Ram-Booster source flag.
+//       enables the opt-in car-to-car step; the ram field sets that participant's Ram-Booster source flag.
 //   FUN_PAIR_COLLISION_FIRST_TICK=N   the car-to-car step runs for ticks >= N only (default 0).
 //   FUN_PAIR_EXTRA=ID:LEVEL   participant 0 gets the garage extra slot (0 Jumpjets, 1 Nitro)
 //       with LEVEL charges; the P0 key masks 0x100 press it (MCR-13 round 14).
+//   FUN_PAIR_POSE_AT=TICK:CAR:X,Y,Z,HEADING,VX,VY   sets participant CAR's grounded pose and planar
+//       velocity before the update of TICK (MCR-13 follower pilots: a parked car placed behind a car
+//       that is already fast). Values use the pose-word grammar (micro-units or 0x bit patterns);
+//       HEADING is the yaw in radians (forward = cos, sin). Z must be the course height at X,Y
+//       (a point off the mesh destroys the car), and the pose does not revive an inactive car.
 //   FUN_PAIR_EXTRA_KEYS=ID=START:END:MASK[,...][;ID=...]   scripts an extra participant (ID 2 and
 //       up, FUN_PAIR_EXTRA_CARS order) with the shim's QA key masks, as FUN_PAIR_P1_KEYS does for
 //       participant 1 (MCR-13 driver-2 steering, round 10). Unset: the extra cars stay neutral.
@@ -344,7 +349,7 @@ int main(int argc, char** argv) {
     }
     // Probe-only car-to-car step (CombatScenario::vehicle_collisions). FUN_PAIR_COLLISION_P0 and
     // FUN_PAIR_COLLISION_P1 take "ext0,ext1,ext2,ext3,mass[,ram]" (the box offsets +0x800..+0x80c,
-    // the mass +0xaa8 and, for P0, the source flag +0xb08); FUN_PAIR_VEHICLE_COLLISIONS=1 enables
+    // the nominal speed +0xaa8 and the source flag +0xb08); FUN_PAIR_VEHICLE_COLLISIONS=1 enables
     // the step. The values are the original's pre-call bytes (fun_collision_calls.bin).
     auto parse_collision = [](const char* text, CombatParticipantSpec& spec) {
         float v[6] = {0, 0, 0, 0, 0, 0};
@@ -463,6 +468,41 @@ int main(int argc, char** argv) {
         reload_slot = slot;
         reload_remaining = static_cast<std::uint32_t>(remaining);
     }
+    // Probe-only FUN_PAIR_POSE_AT=TICK:CAR:X,Y,Z,HEADING,VX,VY (see the header). The six values
+    // use the pose-word grammar; HEADING is the yaw, so the forward vector is (cos, sin).
+    std::uint64_t pose_tick = ~0ULL;
+    std::uint8_t pose_car = 0;
+    std::array<double, 6> pose_values{};
+    if (const char* text = std::getenv("FUN_PAIR_POSE_AT")) {
+        const std::string all(text);
+        const auto first_colon = all.find(':');
+        const auto second_colon = first_colon == std::string::npos ? std::string::npos
+                                                                   : all.find(':', first_colon + 1);
+        bool ok = second_colon != std::string::npos;
+        if (ok) {
+            pose_tick = std::strtoull(all.substr(0, first_colon).c_str(), nullptr, 10);
+            pose_car = static_cast<std::uint8_t>(
+                std::strtoul(all.substr(first_colon + 1, second_colon - first_colon - 1).c_str(), nullptr, 10));
+            std::size_t cursor = second_colon + 1;
+            for (std::size_t i = 0; ok && i < pose_values.size(); ++i) {
+                const std::size_t comma = i + 1 < pose_values.size() ? all.find(',', cursor) : all.size();
+                if (comma == std::string::npos || comma <= cursor) {
+                    ok = false;
+                    break;
+                }
+                pose_values[i] = micro(all.substr(cursor, comma - cursor).c_str());
+                cursor = comma + 1;
+            }
+        }
+        if (!ok) {
+            std::cerr << "FAIL: FUN_PAIR_POSE_AT needs TICK:CAR:X,Y,Z,HEADING,VX,VY\n";
+            return 1;
+        }
+    }
+    if (pose_tick != ~0ULL && pose_car >= participant_count) {
+        std::cerr << "FAIL: FUN_PAIR_POSE_AT names no participant " << int{pose_car} << '\n';
+        return 1;
+    }
     if (std::getenv("FUN_PAIR_PRINT_PARAMS")) {
         // Probe-only: the native P1 contact parameters and the start state.
         const auto& params = scenario.params(1U);
@@ -475,6 +515,14 @@ int main(int argc, char** argv) {
     std::printf("kind,tick,id,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p\n");
     for (std::uint64_t t = 0; t <= end_tick; ++t) {
         if (t == reload_tick) scenario.probe_set_front_remaining(0U, reload_slot, reload_remaining);
+        if (t == pose_tick) {
+            if (!scenario.car(pose_car).car_active) {
+                std::cerr << "warning: FUN_PAIR_POSE_AT car " << int{pose_car}
+                          << " is inactive (destroyed or respawning); the pose does not revive it\n";
+            }
+            scenario.probe_set_car_pose(pose_car, pose_values[0], pose_values[1], pose_values[2],
+                                        pose_values[3], pose_values[4], pose_values[5]);
+        }
         const auto& record = scenario.step();
         // Live rear objects (the shared pool): slot, definition (0 mine, 1 oil, 2 glue,
         // 3 EMP mine, 4 cluster), deployer, position and lifetime after this tick.
