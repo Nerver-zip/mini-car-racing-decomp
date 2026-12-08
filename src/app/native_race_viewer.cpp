@@ -2232,9 +2232,15 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
     // MCR-13 fire keys (379, 383, 395, 401, 405), vehicle-impact keys (381, 396, 399, 403, 406).
-    constexpr std::array<std::size_t, 34U> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U, 398U,
-                                                     379U, 383U, 395U, 401U, 405U, 381U, 396U, 399U, 403U, 406U};
-    std::array<std::optional<audio::AudioClip>, sound_ids.size()> sound_clips;
+    // The first 34 indices are fixed (the loop clips below index into them). Every other
+    // key the MCR-13 combat routing can play is appended once, so the preload follows the table.
+    std::vector<std::size_t> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U, 398U,
+                                       379U, 383U, 395U, 401U, 405U, 381U, 396U, 399U, 403U, 406U};
+    for (const auto key : audio::combat_playable_keys()) {
+        if (std::find(sound_ids.begin(), sound_ids.end(), static_cast<std::size_t>(key)) == sound_ids.end())
+            sound_ids.push_back(key);
+    }
+    std::vector<std::optional<audio::AudioClip>> sound_clips(sound_ids.size());
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
@@ -2301,14 +2307,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         }
     };
     // Cue events resolve through the MCR-13 table; unwired cues are silent.
+    // Terrain impacts resolve through their expiry reason (simulation::sound_for_cue_event).
     const auto play_cues = [&](std::span<const simulation::CombatCueEvent> events) {
-        for (const auto& event : events) {
-            const auto id = audio::wired_sound_for(event.cue, event.weapon_id);
-            if (!id) continue;
-            play_sound(*id, event.tick, std::nullopt,
-                       event.has_position ? std::optional<std::array<float, 2U>>(event.position)
-                                          : std::nullopt);
-        }
+        simulation::route_cue_events(events, [&](audio::SoundId id, std::uint64_t tick,
+                                                 std::optional<std::array<float, 2U>> source) {
+            play_sound(id, tick, std::nullopt, source);
+        });
     };
     audio::RaceAudioControls loop_controls;
     std::array<int, 4U> loop_slots{-1, -1, -1, -1}; // engine, skid, nitro, emp

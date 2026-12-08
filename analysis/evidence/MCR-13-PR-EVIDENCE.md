@@ -49,6 +49,10 @@ is written by the QA runner and is not committed.
     `tests/vehicle_collision_test.cpp`.
 - **Draft PR URL.** None. No `gh` command was run in this session, and no PR is recorded in
   the repository. Open the Draft PR with the body in section 9.
+- **Round 11 (uncommitted, 2026-12-08).** Terrain impact cues are emitted by the live drive loop and routed by the
+  viewer (`simulation::route_cue_events`); the terrain keys are preloaded. Matrix rows were re-checked against the stored
+  comparisons, and the GOAL section 22 checklist is in `MCR-13-PARITY-MATRIX.md` section 12. See
+  [MCR-13-PR-DESCRIPTION.md](MCR-13-PR-DESCRIPTION.md) for the round-11 validation.
 - **Reconstructed systems.** Front weapons 0-8 and cluster fragments; rear items 0-4; Ram-Booster
   flag and car-to-car routine; Active armor protection byte; Nitro; Jumpjets; motor, tire and
   armor arithmetic for 8 models and levels 0-5. Status per row: the parity matrix.
@@ -141,18 +145,19 @@ recorded in `docs/QA-HARNESS.md`:
 
 ## 3. Parity matrix summary (copied from `MCR-13-PARITY-MATRIX.md`, not changed here)
 
-| Area | Rows | Verified (bounded) | Partial | Inferred | Missing or divergent |
+| Area | Rows | Verified (bounded) | Partial | Divergent | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Front weapons 0-8 plus fragments (9) | 10 | 3 | 7 | 0 | 0 |
-| Rear items 0-4 | 5 | 0 | 5 | 0 | 0 |
+| Front weapons 0-8 plus fragments (9) | 10 | 9 | 1 | 0 | 0 |
+| Rear items 0-4 | 5 | 5 | 0 | 0 | 0 |
 | Specials | 4 | 2 | 2 | 0 | 0 |
-| Upgrades (3 categories, 8 models, levels 0-5) | 3 | 0 | 3 | 0 | 0 |
-| Pickups | 2 | 1 | 1 | 0 | 0 |
-| Damage paths | 6 | 1 | 4 | 0 | 1 |
+| Input (left, right, throttle, reverse and brake) | 4 | 3 | 1 | 0 | 0 |
+| Upgrades (3 categories, 8 models, levels 0-5) | 3 | 3 (parameter values at tick 504 only) | 0 | 0 | 0 |
+| Pickups | 2 | 0 | 2 | 0 | 0 |
+| Damage paths | 6 | 2 | 3 | 0 | 1 |
 
-The matrix states that no row is fully verified and that GOAL section 22 is not satisfied. The
-"verified (bounded)" rows are limited to the captured cases. This package adds the car-to-car
-extents derivation (section 1) and changes no matrix status.
+Synced to `MCR-13-PARITY-MATRIX.md` round 11 (section 13 lists the changes). The matrix states that no
+row is fully verified and that GOAL section 22 is not satisfied (its section 12 checklist gives each
+bullet's status). The "verified (bounded)" rows are limited to the captured cases.
 
 ## 4. Validation (this session)
 
@@ -297,7 +302,10 @@ Not captured in an original run (open):
   with the pass on). Spark (`FUN_00443fc0`) not compared. The earlier overlap-displacement gap (D-31, `mcr13-cluster-m6-frag-a`: original 0.015218 vs native
   0.0076 per car) was a replay start-pose error, not a native bug; it is closed (see
   `MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`, round 5).
-- Swarmer fire cue and EMP-Missile fire cue (D-25).
+- Terrain impact audio (keys 382, 397, 400 and 409 through the live loop) is not observed. The keys
+  are routed by `terrain_impact_sound_for_expiry` (round 11); no run has played them.
+- Fire keys 379 (Swarmer and EMP-Missile, static table proof), 383, 395, 401 and 405 are wired; their
+  audible playback is not observed (D-25). The earlier "fire cue missing" wording is superseded.
 
 Raw items whose comparison output or raw directory is not in this checkout (reported from notes):
 
@@ -312,6 +320,11 @@ Inconsistencies found while building this package (not edited, except where note
   values. Those rows should be regenerated.
 - `MCR-13-PARITY-MATRIX.md` section 5 (Pickups, Ammo Up) says "natural pickup in one world-41 run". The
   notes (`FUN-MODE-RULE-STATIC.md`, `HANDOFF.md`) describe prepared contacts.
+- Round 10 matrix row 7 (Quantumtorpedo) said "divergent (D-32 open)" while section 10 said D-32 was
+  resolved. The stored bank run (`mcr13-t-w43-quantum-bank`, owner immunity exact on 597 ticks) and
+  `DEVIATIONS.md` D-32 (fixed) agree with the resolved reading; round 11 sets the row to verified (bounded).
+- Round 10 matrix rows for Nitro and Jumpjets said verified (bounded) while their raw runs are not in
+  this checkout. Round 11 sets them to partial for that reason.
 - `MCR-13-PARITY-MATRIX.md` and `MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md` say the owner's extents
   and mass have no native source. Section 1 supersedes that for the owner (D-30 updated).
 - The name `mass` for `+0xaa8` is wrong (it is the nominal speed). The API name is kept.
@@ -333,7 +346,10 @@ Inconsistencies found while building this package (not edited, except where note
 2. Capture a live Fun race with `MCR_FUN_VEHICLE_COLLISIONS=1` and compare the owner's contacts with the original.
 3. Decide whether the Disruptor pass-through and the MG sustained-fire captures are in scope for this PR.
 
-## 9. Ready-to-paste PR description (Draft)
+## 9. Ready-to-paste PR description (Draft, round 10)
+
+Superseded by [MCR-13-PR-DESCRIPTION.md](MCR-13-PR-DESCRIPTION.md) (round 11), which also covers the
+terrain cue wiring and the GOAL section 22 checklist. The text below is kept for the round-10 record.
 
 Title (Conventional Commits): `feat(combat): MCR-13 combat and equipment parity evidence package`
 
@@ -363,3 +379,17 @@ Plasma reflection on a slope, the unarmored control for the P1 Active-armor purc
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
+
+## Round 11 addendum (evidence for the PR, 2026-12-08)
+
+- **New tooling:** readiness-gated clicks (`run-mcr03-wine.sh --click-gated`, `mcr03-gate-wait.py`, `fun_gate_refs.py`,
+  `fun_purchase_contact_run.py --gate-refs`). The fixed-time path is unchanged. Unit test: `tests/test_fun_upgrade_runtime.py`.
+- **Runs (new, ignored raw):** `mcr13-r11-calib-armor-a`, `mcr13-r11-gated-armor-a`, `mcr13-r11-p1-control-gated-a`,
+  `mcr13-r11-p2-missile-a`, `mcr13-r11-p2-glue-rear-b` (no drop, Micro has no Glue slot), `mcr13-r11-p2-oil-rear-c`.
+  Six pilots: 3 on the armor path, 3 on the driver-2 path, none on world 40.
+- **Results:** gated armor run equal to the round-10 capture on every tick; P1 unarmored control takes the Missile at 530
+  (native exact); driver-2 right steer, front and rear items observed (native exact on driver-2 motion; driver-2 shot and
+  rear object not modelled natively). World 40 unreachable.
+- **Validation:** 33 of 33 frontend smoke sessions PASS on `build/dev` (SHA-256 `f52fcbe7…`); dev and core ctest pass
+  (display-backed tests excluded). The smoke matrix is not a parity proof.
+- **Not run:** world 40 (no route), four local drivers in Fun, pitched or sloped shot comparisons.

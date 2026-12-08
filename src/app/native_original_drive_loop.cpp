@@ -1251,6 +1251,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                                          options.fun_front_weapon_ids, fun_session->ticks());
                         if (!fire_cues.events().empty())
                             callbacks.on_fun_combat_cues(fire_cues.events());
+                        // Terrain impacts of the owner's shots that left the pool this update
+                        // (ground and edge expiries, then the weapon-6 lifetime sweep).
+                        simulation::CombatCueLog terrain_cues;
+                        simulation::emit_terrain_expiry_cues(&terrain_cues, fun_front->world().expired(),
+                                                             fun_session->ticks());
+                        if (!terrain_cues.events().empty())
+                            callbacks.on_fun_combat_cues(terrain_cues.events());
                     }
                     fun_combat->observe(fun_front->world().hits());
                     if (qa_fun_telemetry && qa_participants)
@@ -1290,6 +1297,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             // Hosted hits credit the same attribution as the owner's shots.
                             fun_combat->observe(hosted_hits);
                             if (callbacks.on_extra_front_hits) callbacks.on_extra_front_hits(i, hosted_hits);
+                        }
+                        if (callbacks.on_fun_combat_cues) {
+                            // Terrain impacts of each hosted car's shots, in spec order (as CombatScenario).
+                            for (std::size_t i = 0; i < extra_front->size(); ++i) {
+                                simulation::CombatCueLog terrain_cues;
+                                simulation::emit_terrain_expiry_cues(&terrain_cues,
+                                                                     extra_front->front(i).world().expired(),
+                                                                     fun_session->ticks());
+                                if (!terrain_cues.events().empty())
+                                    callbacks.on_fun_combat_cues(terrain_cues.events());
+                            }
                         }
                     }
                 }

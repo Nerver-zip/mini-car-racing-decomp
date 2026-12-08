@@ -20,6 +20,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 
@@ -95,5 +96,16 @@ void emit_front_fire_cues(CombatCueLog* log, const std::array<FunRefillSlot, 3U>
 // Single-event cues (destruction, jumpjet, empty weapon). Position is optional.
 void emit_single_cue(CombatCueLog* log, audio::CombatCue cue, std::uint64_t tick,
                      std::optional<std::array<float, 2U>> position = std::nullopt) noexcept;
+
+// Resource key for one event. Terrain impacts resolve through the expiry reason
+// (terrain_impact_sound_for_expiry); every other cue through wired_sound_for.
+[[nodiscard]] std::optional<audio::SoundId> sound_for_cue_event(const CombatCueEvent& event) noexcept;
+
+// Consumer used by the live paths: plays each event of a batch, in order, through `play`
+// with its key, tick and position (absent for position-less events). Events without a
+// wired key are skipped. The viewer passes its play_sound; tests pass a recorder.
+using CuePlayFn = std::function<void(audio::SoundId, std::uint64_t,
+                                     std::optional<std::array<float, 2U>>)>;
+void route_cue_events(std::span<const CombatCueEvent> events, const CuePlayFn& play);
 
 } // namespace mcr::simulation

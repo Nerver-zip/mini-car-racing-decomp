@@ -2,11 +2,14 @@
 // No assets, no SDL: every input is constructed in place.
 #include "mcr/audio/combat_cues.hpp"
 #include "mcr/simulation/combat_cues.hpp"
+#include "mcr/simulation/fun_front_projectile_world.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <iostream>
 #include <optional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -306,6 +309,86 @@ void test_terrain_expiry_policy() {
           "no terrain row past id 9");
 }
 
+
+// Routing of the terrain expiry events through the production path the viewer uses
+// (route_cue_events with a recording consumer). Asset-free: the expiry list is built in place.
+void test_terrain_routing_with_recording_sink() {
+    using Expiry = sim::FunProjectileExpiry;
+    const std::vector<sim::FunProjectileExpiryEvent> expired{
+        {0U, 1, {1.0F, 2.0F, 0.0F}, Expiry::ground},    // homing missile on ground: 382
+        {1U, 4, {3.0F, 4.0F, 0.0F}, Expiry::edge},      // laser on an edge: 400
+        {2U, 6, {5.0F, 6.0F, 0.0F}, Expiry::other},     // EMP-missile removed by bounds: lifetime 397
+        {3U, 1, {7.0F, 8.0F, 0.0F}, Expiry::other},     // homing missile removed by bounds: silent
+        {4U, 6, {9.0F, 10.0F, 0.0F}, Expiry::ground},   // EMP-missile on ground: 397, then lifetime 397
+    };
+    sim::CombatCueLog log;
+    sim::emit_terrain_expiry_cues(&log, expired, 77U);
+
+    // Recording consumer: key, tick and position as the viewer's play_sound receives them.
+    using Play = std::tuple<std::uint16_t, std::uint64_t, std::optional<std::array<float, 2U>>>;
+    std::vector<Play> played;
+    sim::route_cue_events(log.events(), [&](audio::SoundId id, std::uint64_t tick,
+                                            std::optional<std::array<float, 2U>> position) {
+        played.emplace_back(static_cast<std::uint16_t>(id), tick, position);
+    });
+
+    const std::array<float, 2U> p1{1.0F, 2.0F}, p2{3.0F, 4.0F}, p3{5.0F, 6.0F}, p4{9.0F, 10.0F};
+    const std::vector<Play> expected{
+        {382, 77U, p1},  // ground, slot 0
+        {400, 77U, p2},  // edge, slot 1
+        {397, 77U, p4},  // ground, slot 4
+        {397, 77U, p3},  // lifetime sweep, slot 2 (removed by bounds)
+        {397, 77U, p4},  // lifetime sweep, slot 4
+    };
+    check(played.size() == expected.size(), "terrain routing plays one sound per emitted event");
+    if (played.size() == expected.size()) {
+        for (std::size_t i = 0; i < expected.size(); ++i) {
+            check(std::get<0>(played[i]) == std::get<0>(expected[i]) &&
+                      std::get<1>(played[i]) == std::get<1>(expected[i]) &&
+                      std::get<2>(played[i]) == std::get<2>(expected[i]),
+                  "terrain routing keeps key, tick and position in emission order");
+        }
+    }
+    // Every routed key must be preloaded by the viewer.
+    const auto keys = audio::combat_playable_keys();
+    for (const auto& play : played) {
+        check(std::find(keys.begin(), keys.end(), std::get<0>(play)) != keys.end(),
+              "every routed terrain key is in the playable (preload) list");
+    }
+}
+
+void test_playable_keys_and_routing_null_consumers() {
+    const auto keys = audio::combat_playable_keys();
+    for (const std::uint16_t key : {382, 397, 400, 409, 379, 383, 395, 401, 405, 381, 396, 399, 403, 406, 398, 380, 415})
+        check(std::find(keys.begin(), keys.end(), key) != keys.end(), "combat key is in the playable list");
+    check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(384)) == keys.end(),
+          "weapon-0 impact variants are not playable (cosmetic LCG)");
+    check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(362)) == keys.end(),
+          "unresolved key 362 is not playable");
+    std::vector<std::uint16_t> unique = keys;
+    std::sort(unique.begin(), unique.end());
+    check(std::adjacent_find(unique.begin(), unique.end()) == unique.end(), "playable keys are unique");
+
+    // A null CombatCueLog records nothing, and a null consumer plays nothing.
+    const std::vector<sim::FunProjectileExpiryEvent> expired{
+        {0U, 6, {0.0F, 0.0F, 0.0F}, sim::FunProjectileExpiry::other}};
+    sim::emit_terrain_expiry_cues(nullptr, expired, 1U);
+    sim::CombatCueLog log;
+    sim::emit_terrain_expiry_cues(&log, expired, 1U);
+    check(log.events().size() == 1U, "one lifetime event for a weapon-6 shot removed by bounds");
+    std::size_t calls = 0U;
+    sim::route_cue_events(log.events(), sim::CuePlayFn{});
+    sim::route_cue_events(log.events(), [&](audio::SoundId, std::uint64_t,
+                                            std::optional<std::array<float, 2U>>) { ++calls; });
+    check(calls == 1U, "the routed terrain event plays once");
+    // Non-terrain events without a wired key are skipped.
+    sim::CombatCueLog silent;
+    sim::emit_single_cue(&silent, audio::CombatCue::terrain_impact, 0U);
+    sim::route_cue_events(silent.events(), [&](audio::SoundId, std::uint64_t,
+                                               std::optional<std::array<float, 2U>>) { ++calls; });
+    check(calls == 1U, "a terrain event without a reason-specific key plays nothing");
+}
+
 } // namespace
 
 int main() {
@@ -322,6 +405,8 @@ int main() {
     test_front_fire_emission_from_ammunition_drop();
     test_single_cue_positions();
     test_terrain_expiry_policy();
+    test_terrain_routing_with_recording_sink();
+    test_playable_keys_and_routing_null_consumers();
     if (failures == 0) std::cout << "combat cue tests passed\n";
     return failures == 0 ? 0 : 1;
 }

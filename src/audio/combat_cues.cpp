@@ -1,7 +1,9 @@
 #include "mcr/audio/combat_cues.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <vector>
 
 namespace mcr::audio {
 namespace {
@@ -207,6 +209,24 @@ std::optional<SoundId> terrain_impact_sound_for_expiry(TerrainExpiry reason,
     if (!row || row->variant_count != 1U || !combat_cue_status_is_wired(row->status))
         return std::nullopt;
     return static_cast<SoundId>(row->sound_id);
+}
+
+std::vector<std::uint16_t> combat_playable_keys() {
+    std::vector<std::uint16_t> keys;
+    const auto add = [&keys](std::optional<SoundId> id) {
+        if (!id) return;
+        const auto key = static_cast<std::uint16_t>(*id);
+        if (std::find(keys.begin(), keys.end(), key) == keys.end()) keys.push_back(key);
+    };
+    for (const auto& row : combat_cue_rows()) add(wired_sound_for(row.cue));
+    for (std::int32_t id = 0; id <= 9; ++id) {
+        add(wired_sound_for(CombatCue::front_fire, id));
+        add(wired_sound_for(CombatCue::front_impact, id));
+        add(terrain_impact_sound_for_expiry(TerrainExpiry::ground, id));
+        add(terrain_impact_sound_for_expiry(TerrainExpiry::edge, id));
+        add(terrain_impact_sound_for_expiry(TerrainExpiry::lifetime, id));
+    }
+    return keys;
 }
 
 std::optional<SoundId> wired_sound_for(CombatCue cue, std::int32_t weapon_id) noexcept {

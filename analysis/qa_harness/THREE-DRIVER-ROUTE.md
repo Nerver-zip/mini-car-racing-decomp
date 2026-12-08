@@ -260,3 +260,33 @@ codes (up 0x17, left 0x24, down 0x25) and the shim's `P2KEY` (batch mode). Drive
   driver 1), and contact with another car. The native car-to-car step is off; the Original shows no health change in
   any car.
 - Full record: [QA-HARNESS round 10](../../docs/QA-HARNESS.md#driver-1-active-armor-and-driver-2-steering-pilots-round-10-mcr-13-2026-12-08).
+
+## Round 11: driver-2 right steer, front and rear items (observed, native-compared where modelled)
+
+Runs (purchase runner, `--drivers 3`, readiness-gated clicks; see [QA-HARNESS round 11](../../docs/QA-HARNESS.md#readiness-gated-launches-driver-2-and-the-world-40-probe-round-11-mcr-13-2026-12-08)):
+
+- `mcr13-r11-p2-missile-a`: driver 2 buys a Missile (`--buy2 weapon:3 --model2 0`); keys `500:510:0x09` (right steer
+  with throttle), `510:600:0x01` (throttle), `540:546:0x40` (U, front 1).
+- `mcr13-r11-p2-oil-rear-c`: driver 2 buys Oil (`--buy2 defense:2 --model2 0`); keys as above with `540:546:0x80`
+  (O, rear). `mcr13-r11-p2-glue-rear-b` tried Glue on the Micro, which has no Glue slot (the purchase did not register).
+
+Observed:
+
+- **Right steer (P2 right, key L, mask 0x08 with throttle).** Driver 2's forward x-component is 0.0024 at tick 505,
+  0.0153 at 510 and 0.0110 at 515, then straight after the release. Its x rises from 4.22265 to 4.22842 by tick 700 (P1, parked
+  at x 4.85265, is 0.63 units to the right; no contact is seen).
+- **Front item (P2 U).** One projectile appears at tick 540 at (4.225, -2.101), flying along +Y, and is gone by tick 640.
+- **Rear item (P2 O).** One rear object with deployer 2 (kind 1, inferred Oil) appears at tick 540. The P0 glue reference
+  (`mcr13-glue-m4-rear-b`) shows its drop with deployer 0 at tick 504.
+- No health change in any car; P0 and P1 stay on their grid cells in all three runs.
+
+Native (`fun_pair_compare.py … --model0 0 --weapon -1 --rounds 0 --model1 0 --extra-models 0 --fire-tick 500
+--hold-until 500 --end-tick 700 --world 41 --levels 0,0,0`, replay rebuilt from the current libraries):
+
+- Driver 2 position and planar velocity equal the Original on 207 rows (ticks 494 to 700); largest difference 2.8e-11. P0 and P1
+  health, EMP, glue, position and velocity equal on every row.
+- The only mismatch is the projectile count at tick 540 (Original 1, native 0): the replay has no driver-2 shot.
+  The rear object is not compared (the native replay has no driver-2 rear item; the Original-side trace shows the object).
+
+Not established: the front and rear effects on a target (none was in the path); four local drivers; a driver-2 shot
+against a driver (the native replay models only P0's shots, so the driver-2 shot is **not** native-compared).

@@ -481,3 +481,15 @@ build/dev/mcr_fun_terrain_edge_asset_tests extracted/asphalt-duell/datfile.dat
 - Sound keys for the same fire and impact events: [MCR-13-COMBAT-PRESENTATION.md](MCR-13-COMBAT-PRESENTATION.md)
   (resolved this pass: Swarmer and EMP-Missile fire key 379; EMP mine contact silent).
 - Slope and ramp runs: [MCR-13-TERRAIN-SLOPE-MATRIX.md](MCR-13-TERRAIN-SLOPE-MATRIX.md).
+
+## Round 11 addendum: world 40 reachability and the terrain rows (2026-12-08)
+
+- **World 40 (bridge, layer-1 faces, overpass) cannot be reached through the menus (static evidence, no pilot).**
+  The Liga A to G selector accepts resources 0 to 34 only ([MCR-07 course world](MCR-07-COURSE-WORLD.md): "accepts only
+  the 35 confirmed Liga A-G resources, 0–34"). The Fun selector lists worlds 41 to 51, clamps `<` at the first track, and
+  `Random` is `rand() % 11` over the same tracks ([FRONTEND-LOCAL-PLAYERS](FRONTEND-LOCAL-PLAYERS.md)). No harness route
+  reaches 35 to 40. The rows "Bridge", "Multiple terrain layers" and "Overpass or underpass" therefore stay open for
+  world 40. The layered-course behaviour was already observed on course 10 in Time Trial (`bridge-c10`, 6450 ticks,
+  MATCH, [MCR-10 time trial report](../../docs/MCR-10-TIME-TRIAL-REPORT.md)); that is a different world.
+- **Driver-2 terrain effects: none new.** The round-11 driver-2 runs are flat-ground (world 41), so they add no slope,
+  wall or layer row. The driver-2 Missile and Oil runs are shot and drop observations on flat ground only.

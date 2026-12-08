@@ -125,6 +125,37 @@ class PurchaseRouteModelTest(unittest.TestCase):
             self.assertEqual(times, sorted(times))
             self.assertEqual(len(set(times)), len(times))
 
+    def test_plan_route_names_each_click_and_keeps_the_clicks(self) -> None:
+        # Round 11: the readiness gate keys each click by the screen before it. The names must
+        # not change the clicks (build_route) and each name must follow the route's own order.
+        from analysis.qa_harness.fun_duel_run import ROUTE, ROUTE_SCREENS, plan_route
+
+        self.assertEqual([(t, x, y) for t, x, y, _ in ROUTE_SCREENS], ROUTE)
+        cases = [
+            dict(buy="weapon:3", gap=6, buy1="special:2", model1=2),
+            dict(buy="weapon:3", gap=6, buy1="none", model1=2),
+            dict(buy="none", gap=6, drivers=3, buy2="defense:2", model2=0),
+            dict(buy="weapon:5", gap=6, model=3, drivers=3),
+        ]
+        for kwargs in cases:
+            plan = plan_route(**kwargs)
+            self.assertEqual(build_route(**kwargs), [(t, x, y) for t, x, y, _ in plan])
+            self.assertEqual(plan[0][3], "@visible")
+            times = [t for t, *_ in plan]
+            self.assertEqual(times, sorted(times))
+        p1 = {name: t for t, _, _, name in plan_route("weapon:3", 6, buy1="special:2", model1=2)}
+        self.assertEqual(p1["p1_champ"], 124)  # garage visit of participant 1 starts here
+        self.assertEqual(p1["p1_champ_bought"], 148)  # Start after the Back click
+        self.assertIn("p1_garage_special", p1)
+        no_visit = [name for *_, name in plan_route("weapon:3", 6, buy1="none", model1=2)]
+        self.assertIn("p1_champ", no_visit)
+        self.assertNotIn("p1_garage_special", no_visit)
+        driver2 = plan_route("none", 6, drivers=3, buy2="weapon:3")
+        self.assertIn((118, 186, 402, "p2_garage_weapons"), driver2)
+        self.assertEqual(driver2[-1][3], "course_selector")
+        with self.assertRaises(ValueError):
+            plan_route("none", 6, drivers=2, buy2="weapon:3")
+
     def test_weapon_six_is_mountable_only_on_models_four_five_six(self) -> None:
         # Weapon ID 6 (EMP-Missile) is cell 6 in the Weapons tab: list position 5
         # maps to ID frontend_weapon_order[5] == 6.

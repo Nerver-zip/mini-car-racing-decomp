@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace mcr::audio {
 
@@ -136,6 +137,11 @@ enum class TerrainExpiry : std::uint8_t { ground, edge, lifetime };
 // countdown (see analysis/evidence/MCR-13-COMBAT-PRESENTATION.md).
 [[nodiscard]] std::optional<SoundId> terrain_impact_sound_for_expiry(TerrainExpiry reason,
                                                                      std::int32_t weapon_id) noexcept;
+
+// Every resource key the combat tables can play (fixed rows, wired fire rows, single-variant
+// impact and terrain rows, for the weapon ids and expiry reasons above). The native viewer
+// preloads these keys so each cue the routing can produce has its clip. Each key appears once.
+[[nodiscard]] std::vector<std::uint16_t> combat_playable_keys();
 
 // Variant index the original selects for a table row with `variant_count` entries,
 // given the 15-bit LCG output (FUN_0044fcb0). Exact emulation of the x86 multiply and

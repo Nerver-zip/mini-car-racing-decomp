@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 parity matrix (GOAL section 18 dimensions, status per row)"
-summary: "Decision-ready coverage matrix for the combat and equipment milestone: every front weapon, cluster fragment, rear item, special, upgrade category, pickup, input path and damage path, each with its original source of truth, native file, regression tests, evidence class, status and remaining blockers. Rows fold in all round 1 to round 6 captures (2026-12-07 and 2026-12-08). Lists the GOAL section 22 items that remain unmet."
+summary: "Decision-ready coverage matrix for the combat and equipment milestone: every front weapon, cluster fragment, rear item, special, upgrade category, input path, pickup and damage path, each with its original source of truth, native file, regression tests, evidence class, status and remaining blockers. Round 11 re-checked every stored original comparison against the verified definition, upgraded the rows that qualify, and adds the GOAL section 22 checklist with the status of each acceptance bullet."
 category: evidence
 status: current
 tags:
@@ -14,31 +14,36 @@ tags:
 # MCR-13 parity matrix
 
 Pinned `AsphaltDuell.exe` SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
-Last refreshed 2026-12-08 from the repository evidence (notes, captures under
-`analysis/raw/qa-harness/`, and test names checked against `CMakeLists.txt`).
+Last refreshed 2026-12-08 (round 11) from the repository evidence: the stored
+comparison outputs under `analysis/raw/qa-harness/<run>/` (`compare_summary.json`
+and `pair_compare.json`), the notes, and the test names checked against `CMakeLists.txt`.
 
-This matrix does not claim parity. It records, for each GOAL.md section 18
-row, what is backed by evidence and what is not. The per-mechanic notes it draws
-on are listed in the Sources section.
+This matrix does not claim parity. It records, for each GOAL.md section 18 row, what
+is backed by evidence and what is not. Section 12 maps each GOAL.md section 22
+acceptance bullet to these rows and states its current status.
 
 ## Method and limits
 
 - **Evidence base.** Original runs were recorded under headless Wine in earlier
-  sessions: prepared-pose runs (worlds 42 and 43 ramps, one descending slope),
-  garage-bought two-car pilots, natural two-car kills (Missile, Laser), twelve purchased
-  upgrade runs, the rear-item contacts and the right-steer window. Each comparison is
-  reproduced by a native replay of the same inputs. The 2026-12-08 pass ran no Wine
-  session: it decoded the steering input statically and compared the right-steer window of
-  `mcr13-mine-buy-b` with a native replay.
-- **Not in this checkout.** The `mcr12-*` natural Ammo Up and purchased Jumpjet runs, and
-  `mcr13-mine-m4-rear-b` and `mcr13-oil-m4-rear-a` without a `pair_compare.json`, are cited from
-  their notes only. Their raw output is not under `analysis/raw/`.
-- **Test names** were checked against the `add_test` entries in `CMakeLists.txt`
-  and the test sources. Check labels quoted below come from those sources.
-- **Hosted fixtures** (`FunExtraFrontHost`) are native-only. They drive the
-  production damage code with scripted fire, rear and drive levels. They give
-  controlled multi-vehicle combat, but they are not Original evidence and
-  close no Original-parity item.
+  sessions. Round 11 (this pass) ran no Wine, Xvfb or GUI session. It re-read the
+  stored comparison outputs and applied the status definitions below to each row.
+- **Upgrade rule (round 11).** A row is `verified (bounded)` only when all three hold:
+  (a) a stored original comparison exists in this checkout, with a stated tolerance
+  (`compare_summary.json` uses 2e-5 on positions and velocities; `pair_compare.json`
+  reports the max absolute difference per field and the first mismatch tick); (b) a native
+  test or native replay of the same inputs is pinned; (c) the scope is named in the row.
+  A row whose only evidence is a note whose raw run is absent from this checkout stays
+  `partial`, because it cannot be re-checked here.
+- **Not in this checkout.** The `mcr12-*` runs (natural Ammo Up, purchased and prepared
+  Nitro, purchased Jumpjet) have no raw output under `analysis/raw/`; their rows are
+  `partial` for this reason. `mcr13-mine-buy-b` has `right_steer_native.csv` and the embedded
+  Original trace in `combat-scenario`, but no `pair_compare.json`. `mcr13-standoff-emp-d` and
+  `mcr13-t-w43-missile-bound` have no `pair_compare.json` (the latter has `compare_summary.json`).
+- **Hosted fixtures** (`FunExtraFrontHost`) are native-only. They drive the production
+  damage code with scripted levels. They give controlled multi-vehicle combat, but they
+  are not Original evidence and close no Original-parity item.
+- **Test names** were checked against the `add_test` entries in `CMakeLists.txt` and
+  the test sources.
 
 ### Evidence classes
 
@@ -52,9 +57,9 @@ on are listed in the Sources section.
 
 ### Status values
 
-- **verified**: matches the Original for the cases checked, with an original comparison
-  and a stated tolerance. A `(bounded)` suffix means only the captured, prepared or cadence
-  cases were checked.
+- **verified (bounded)**: matches the Original for the cases checked, with a stored
+  original comparison and a stated tolerance, and a pinned native test or replay. The
+  suffix names the captured, prepared or cadence cases; anything outside them is open.
 - **partial**: some behavior matches; a stated part is unverified or open.
 - **inferred**: behavior is taken from static reading or a single case.
 - **missing**: no evidence for the behavior, or no implementation for it.
@@ -64,16 +69,18 @@ on are listed in the Sources section.
 
 | Area | Rows | Verified (bounded) | Partial | Divergent | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Front weapons 0-8 plus fragments (9) | 10 | 5 | 4 | 1 | 0 |
-| Rear items 0-4 | 5 | 0 | 5 | 0 | 0 |
+| Front weapons 0-8 plus fragments (9) | 10 | 9 | 1 | 0 | 0 |
+| Rear items 0-4 | 5 | 5 | 0 | 0 | 0 |
 | Specials | 4 | 2 | 2 | 0 | 0 |
-| Input (steering, throttle, reverse) | 1 | 0 | 1 | 0 | 0 |
-| Upgrades (3 categories, 8 models, levels 0-5) | 3 | 0 | 3 | 0 | 0 |
+| Input (left, right, throttle, reverse and brake) | 4 | 3 | 1 | 0 | 0 |
+| Upgrades (3 categories, 8 models, levels 0-5) | 3 | 3 (parameter values only) | 0 | 0 | 0 |
 | Pickups | 2 | 0 | 2 | 0 | 0 |
-| Damage paths | 6 | 1 | 4 | 0 | 1 |
+| Damage paths | 6 | 2 | 3 | 0 | 1 |
 
-A "verified (bounded)" row is not a complete parity claim. No row is fully verified,
-so the zero-discrepancy objective in GOAL.md section 18 is not met.
+Round 11 changed the status of the rows listed in section 13. The upgrade rows are
+verified only for the stored parameter values at tick 504; driving consequences are open. A "verified (bounded)" row is not a complete parity claim. No row is fully
+verified in the sense of GOAL section 18 (zero known discrepancies across the matrix
+dimensions), so the zero-discrepancy objective is not met.
 
 ## 1. Front weapons (`FunFrontProjectileWorld`, IDs 0-8) and cluster fragments (ID 9)
 
@@ -83,16 +90,16 @@ Native: `include/mcr/simulation/fun_front_projectile_world.hpp`,
 
 | ID | Weapon | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Standard MG | `FUN_00411390`, `FUN_00411b40`, `FUN_004117c0` (24-tick cadence, table row) | 24-tick cadence; 6 damage per hit; 10 rounds per level; ground-follow and terrain flight | `combat-scenario`, `fun-participant-combat`, `fun-session-lifecycle`; world-42 comparison `analysis/qa_harness/fun_proj_compare.py` (run `mcr13-w42-mg`, not a ctest); two-car sustained fire `mcr13-t-mg-sustained-b` via `fun_pair_compare.py` | direct observation (sustained purchased fire, ten rounds at 24-tick spacing, parked P1 killed at 726, native exact on 1302 rows; prepared world-42 ramp shot, 602 ticks) + static (cadence) | verified (bounded: world 42 one prepared shot; world 41 sustained two-car fire; cadence and ammo exact) | World 43 not run. Multi-target behavior and moving-target hits not checked against the Original. |
-| 1 | Homing | `FUN_00411b40` target scan (static) | Steers to the nearest active participant ahead. The scan is indices 0-7 in ascending order, owner excluded (`fun_front_projectile_world.hpp`) | `fun-mode-session`, `fun-projectile-owner`; two-car replays by `analysis/qa_harness/fun_pair_compare.py` (not a ctest) | prepared experiment (world 42, no target and one fixture ahead: match) + direct observation (garage-bought hit on parked P1, native two-car replay exact; moving P1 hit at tick 537, `mcr13-homing-m4-mov-a`) | partial | One opponent in each run. Two or more opponents not run. Homing against fixtures is guidance-only in the world-42 probe. |
-| 2 | Plasma | `FUN_0040a680`-family edge and ground routines; reflection, no ground follow (row `+04` reflect, `+05` follow = 0) | Reflects off edges; does not follow ground (observed Z held); removed by the ground routine when it sinks below the stored ground | `fun-mode-session` (definition), `fun-projectile-original-trace-local-asset`, terrain runs in `MCR-13-TERRAIN-SLOPE-MATRIX.md` | prepared experiment: world 42 ramp (max XY 4.9e-9, removed 525), world 43 ramp and wall (max X 2.4e-7, removed 537, no wall contact), descending slope (`mcr13-t-w43-plasma-desc`, max XY 4.9e-8, Z 4.6e-10) | partial | No vehicle-hit capture. Terrain edge-height operand D1 is static only (not probed). Bank, crest, lateral bank and bridges not run. |
-| 3 | Missile | Acceleration 10, cap 7.5 (`FUN-MISSILE-ACCELERATION`); edge routine | Accelerating projectile; 40 damage; protection blocks it; removed at the course edge | `combat-scenario` (non-owner kill; protected non-owner shot), `fun-participant-combat` (hosted protected Missile), `fun-projectile-original-trace-local-asset` | direct observation (natural 2-player kill) + prepared (world 42 ramp, max Z 8.9e-8; world 43 near boundary, `mcr13-t-w43-missile-bound`, edge removal 543 on both sides) | verified (bounded) | Protected-shot cases are native checks against the recorded damage rules. Moving-target Missile not run. |
-| 4 | Laser | Two shots, spread 0.06, world-41 edge removal (`FUN-LASER`) | Two-shot spread; removed at course edge | `fun-mode-session`, `combat-cues` (fire 398, hit 399) | direct observation (natural 2-player kill, `20261207T010353Z-2318028`) + prepared (world 42 ramp, max XY 4.9e-9) | verified (bounded) | Laser runtime on world 43, bank and boundary not run (round 5 scope). |
-| 5 | Swarmer | Six-shot fan (static); hit timing predicate `FUN_0040a680` (D-29) | Six-shot fan. Hit timing against a parked car matches the Original after the D-29 fix | `fun-mode-session` (definition), `fun-projectile-owner`; two-car replay `analysis/qa_harness/fun_pair_compare.py --weapon 5` (not a ctest) | direct observation (garage-bought volley on parked Van opponent, two hits at 535 and four at 536; native replay slots within 2.4e-7 through 534 and the 403-tick replay with `mcr13-swarmer-m4-c`) + prepared (world 42 ramp, max X 4.8e-7, Z 3.0e-7; 331 face rows) | partial | Fire cue missing (D-25). Edge-gate first-pass ground (D-27) not reproduced; the probe shows stored 0 at first pass, the same as the car ground. Moving-target and world 43 Swarmer not run. |
-| 6 | EMP-Missile | Damage 10 and EMP 360 (`fun_emp_effect_index`, static); EMP apply `FUN_0040e5a0` | Damage 10; EMP effect applied to an unprotected car; protection absorbs the EMP effect (health still drops by 10) | `fun-participant-combat` (EMP unprotected and protected, hosted), `fun-projectile-owner`, `fun-emp-missile-pair-local-asset` | direct observation (garage-bought two-car hit on a parked Micro, `mcr13-emp-m4-a`; native two-car replay exact on 403 ticks: health, EMP mask and counters, velocity, slots within 4.9e-9) + prepared (`mcr13-standoff-emp-d`; world 42 ramp, max Z 8.9e-8) | verified (bounded, parked opponent) | Moving-target EMP contact not captured. Protected two-car EMP not captured. Fire cue missing (D-25). Native default upgrade levels are 2/2/0; the purchase profile has none (levels 0/0/0 used). |
-| 7 | Quantumtorpedo | Acceleration 5, reflects, follows ground (static + runs) | Ground-following reflecting shot | `fun-projectile-original-trace-local-asset` (D5 float drift resolved), `fun-projectile-owner` | prepared experiment: world 42 ramp (max XY 5.0e-9, Z 1.3e-7), world 43 ramp (max X 4.8e-7, Z 6.0e-8, reflects off the wall at tick 569), flat bank run `mcr13-t-w43-quantum-bank` (x, y, ground match; z one tick early) | divergent (D-32 open) | D-32: owner-immunity start is 6 in the Original and 5 in native at tick 504 on the bank run; native z drop is one tick early (max 0.0043). Cause not identified. Lateral bank, crest and bridge not run. |
-| 8 | Disruptor | Persists; per-shot hit mask (`FUN-DISRUPTOR-PERSISTENCE`) | Persists after a hit; one projectile carries hit bits for aligned targets | `combat-scenario` (aligned targets), `fun-projectile-owner` | direct observation (garage-bought hit on a parked Micro from a Pickup, `mcr13-disruptor-m3-a`: two projectiles hit together at 529, 60 to 20; native two-car replay exact) + direct observation (penetration of two aligned parked cars, `mcr13-three-disruptor-diag-b`: P1 60 to 20 at 528, P2 60 to 20 at 548, P0 untouched; native three-car replay exact on 402 ticks per car) + prepared (world 42 ramp, max XY 5.0e-9) | verified (bounded, parked opponents) | Penetration through a moving second vehicle not captured. Disruptor on world 43 not run. The three-car run is one launch; a second launch with the same clicks timed out in the menus (`mcr13-three-disruptor-a`). |
-| 9 | Cluster fragment | Eight shots, reflects (prepared owner hit, three reflections); spawn at mine expiry | Eight fragments on clustermine expiry; reflect; attributed to the deployer | `fun-rear-contact` (natural expiry reports the deployer; hit-consumed cluster makes none), `fun-projectile-owner`, `fun-rear-pair-local-asset` | direct observation (purchased expiry at tick 612 with eight fragments; `mcr13-w42-clustermine` and `mcr13-cluster-m6-rear-a`, native identical through 700) + direct observation (fragment hit on a parked P1, `mcr13-cluster-m6-frag-b`: P1 60 to 40 at tick 739, native exact) | partial | Fragment hit on a moving car not captured. Full-pool expiry is integrated (`FunRearMineWorld`, `fun_rear_pool.hpp`) but no Original full-pool capture exists. |
+| 0 | Standard MG | `FUN_00411390`, `FUN_00411b40`, `FUN_004117c0` (24-tick cadence, table row) | 24-tick cadence; 6 damage per hit; 10 rounds per level; ground-follow and terrain flight | `combat-scenario`, `fun-participant-combat`, `fun-session-lifecycle`; world-42 comparison `mcr13-w42-mg` (`analysis/qa_harness/fun_proj_compare.py`, worst 4.9e-8) | direct observation (sustained purchased fire: `mcr13-t-mg-sustained-b`, ten rounds at 24-tick spacing, native exact over 1302 rows) + prepared (world 42 ramp shot) + static (cadence) | verified (bounded: world 42 prepared shot; world 41 sustained two-car fire; cadence and ammunition exact) | World 43 not run. Moving-target and multi-target hits not checked. Vehicle-impact sound (4 variants) and terrain-impact sound (7 variants) are not played (cosmetic LCG, `static_table_variant`). |
+| 1 | Homing | `FUN_00411b40` target scan (static) | Steers to the nearest active participant ahead. The scan is indices 0-7 in ascending order, owner excluded | `fun-mode-session`, `fun-projectile-owner`; two-car replay `analysis/qa_harness/fun_pair_compare.py` (not a ctest) | prepared experiment (`mcr13-w42-homing-probe` 7.4e-8, `mcr13-w42-homing-target` 6.7e-8, `mcr13-w42-homing2` 7.4e-8) + direct observation (moving P1 hit at tick 537, `mcr13-homing-m4-mov-a`, native exact, max 4.4e-16 over 402 rows) | verified (bounded: one opponent, parked and moving; world 42 probes) | Two or more opponents not run (matrix dimension "multiple" is native-only). Homing retargeting after a kill not run. World 43 not run. |
+| 2 | Plasma | `FUN_0040a680`-family edge and ground routines; reflection, no ground follow (row `+04` reflect, `+05` follow = 0) | Reflects off edges; does not follow ground (observed Z held); removed by the ground routine when it sinks below the stored ground | `fun-mode-session` (definition), `fun-projectile-original-trace-local-asset`, terrain runs in `MCR-13-TERRAIN-SLOPE-MATRIX.md` | prepared experiment: world 41 five bounces (`mcr13-t-w41-plasma-bounce-a`, 5.0e-9), world 42 ramp and face (`mcr13-w42-plasma`, `-face`, 4.8e-8), world 43 ramp and wall (`mcr13-w43-plasma`, 4.9e-9), descending slope (`mcr13-t-w43-plasma-desc`, 6.0e-8), world 47 crest (`mcr13-t-w47-plasma-crest-a`, 5.0e-9) | partial | No vehicle-hit capture (the Plasma impact key is static; no run). Slope-wall collision not observed: the shot is removed before the wall on both worlds. Lateral bank and bridges not run. Terrain edge-height operand D1 is static only. |
+| 3 | Missile | Acceleration 10, cap 7.5 (`FUN-MISSILE-ACCELERATION`); edge routine | Accelerating projectile; 40 damage; protection blocks it; removed at the course edge | `combat-scenario` (non-owner kill; protected non-owner shot), `fun-participant-combat` (hosted protected Missile), `fun-projectile-original-trace-local-asset` | direct observation (natural 2-player kill) + prepared: world 42 (`mcr13-w42-missile`, 8.9e-8), world 43 near boundary (`mcr13-t-w43-missile-bound`, 4.3e-8, edge removal 543 on both sides), world 47 lateral (`mcr13-t-w47-lateral-missile-a`, 9.0e-8), crest (`mcr13-t-w47-missile-crest-a`, 5.9e-8), descent (`mcr13-t-w47-missile-descend-a`, 6.0e-8) | verified (bounded: world 42 ramp, world 43 boundary, world 47 lateral bank, crest and descent; protected-shot cases native-checked against the recorded damage rules) | Moving-target Missile not run. Missile against a moving car in the Original not captured. |
+| 4 | Laser | Two shots, spread 0.06, world-41 edge removal (`FUN-LASER`) | Two-shot spread; removed at course edge | `fun-mode-session`, `combat-cues` (fire 398, hit 399) | direct observation (natural 2-player kill, `20261207T010353Z-2318028`) + prepared (world 42 ramp, `mcr13-w42-laser`, 8.2e-8) | verified (bounded: world 42 prepared shot; natural two-car kill) | Laser on world 43, bank and boundary not run. Fire and impact sounds (398, 399) are static-table and log-based; audible playback not observed. |
+| 5 | Swarmer | Six-shot fan (static); hit timing predicate `FUN_0040a680` (D-29, fixed) | Six-shot fan. Hit timing against a parked car matches the Original after the D-29 fix | `fun-mode-session` (definition), `fun-projectile-owner`; `fun_pair_compare.py --weapon 5` (not a ctest) | direct observation (garage-bought volley on a parked Van opponent: two hits at 535 and four at 536; two-car replay `mcr13-swarmer-m4-b` and `-m4-c` exact over 402 rows, worst 3.4e-7) + prepared (world 42 ramp, `mcr13-w42-swarmer` and `-face`, 4.8e-7; tolerance 2e-5) | verified (bounded: parked opponent volley; world 42 ramp fan) | Moving-target Swarmer not run. World 43 not run. Fire key 379 is static (`static_table_proven`); audible playback not observed. |
+| 6 | EMP-Missile | Damage 10 and EMP 360 (`fun_emp_effect_index`, static); EMP apply `FUN_0040e5a0` | Damage 10; EMP effect applied to an unprotected car; protection absorbs the EMP effect (health still drops by 10) | `fun-participant-combat` (EMP unprotected and protected, hosted; terrain sink read-only), `fun-projectile-owner`, `fun-emp-missile-pair-local-asset`, `combat-cues` (terrain routing) | direct observation (garage-bought two-car hit on a parked Micro, `mcr13-emp-m4-a`: native exact over 402 rows, worst 1.3e-16) + prepared (`mcr13-w42-emp`, 8.9e-8) | verified (bounded: parked opponent; world 42 ramp) | Moving-target EMP contact not captured. Protected two-car EMP not captured. Fire key 379 static; audible playback not observed. Terrain sound at bound removal (lifetime event, weapon 6) is a native model; see the caveat in `MCR-13-COMBAT-PRESENTATION.md`. Native default upgrade levels are 2/2/0; the purchase profile has none (levels 0/0/0 used). |
+| 7 | Quantumtorpedo | Acceleration 5, reflects, follows ground (static + runs) | Ground-following reflecting shot; owner immunity starts at tick 504 (slot byte `+0x2A` = 6) | `fun-projectile-original-trace-local-asset` (D-32 block), `fun-projectile-owner` | prepared experiment: world 42 ramp (`mcr13-w42-quantum`, 1.3e-7; `-face`, 1.3e-7), world 43 ramp (`mcr13-w43-quantum`, 1.2e-7, reflects off the wall at tick 569), flat bank run (`mcr13-t-w43-quantum-bank`: owner immunity exact on all 597 compared ticks, x, y, z and speed within 1.1e-7, tolerance 2e-5) | verified (bounded: world 42 ramp, world 43 ramp and bank; D-32 fixed) | Lateral bank, crest and bridge not run. Terrain beyond the listed poses not captured. |
+| 8 | Disruptor | Persists; per-shot hit mask (`FUN-DISRUPTOR-PERSISTENCE`) | Persists after a hit; one projectile carries hit bits for aligned targets | `combat-scenario` (aligned targets), `fun-projectile-owner` | direct observation: garage-bought hit on a parked Micro from a Pickup (`mcr13-disruptor-m3-a`, native exact over 402 rows, worst 0); penetration of two aligned parked cars (`mcr13-three-disruptor-diag-b`: P1 60 to 20 at 528, P2 60 to 20 at 548, P0 untouched; three-car native replay exact over 402 rows per car, worst 0) + prepared (`mcr13-w42-disruptor`, 8.8e-8) | verified (bounded, parked opponents: two-car and three-car, one launch) | Penetration through a moving second vehicle not captured. World 43 not run. A second three-car launch timed out in the menus (`mcr13-three-disruptor-a`). |
+| 9 | Cluster fragment | Eight shots, reflects (prepared owner hit, three reflections); spawn at mine expiry | Eight fragments on clustermine expiry; reflect; attributed to the deployer | `fun-rear-contact` (natural expiry reports the deployer; hit-consumed cluster makes none), `fun-projectile-owner`, `fun-rear-pair-local-asset`, `fun-rear-pool` | direct observation: purchased expiry at tick 612 with eight fragments (`mcr13-w42-clustermine`, 5.0e-9; `mcr13-cluster-m6-rear-a`, 7.7e-9 over 202 rows) + fragment hit on a parked P1 (`mcr13-cluster-m6-frag-b`: P1 60 to 40 at 739, native exact over 302 rows, worst 1.1e-8) | verified (bounded: natural expiry with eight fragments; fragment hit on a parked car) | Fragment hit on a moving car not captured. Full-pool expiry is integrated (`FunRearMineWorld`, `fun_rear_pool.hpp`) but no Original full-pool capture exists. |
 
 ## 2. Rear items (`FunRearMineWorld`, IDs 0-4)
 
@@ -100,13 +107,17 @@ Native: `include/mcr/simulation/fun_rear_mine_world.hpp` (deploy and contact
 pass, shared object pool with `FUN_0040f630` slot allocation and eviction, see `fun_rear_pool.hpp`).
 Charges: `include/mcr/simulation/fun_refill.hpp`.
 
+Each row is one purchased or prepared run in which participant 0 deploys and
+scripted participant 1 makes the non-owner contact. Stationary and scripted contact
+only; no moving target.
+
 | ID | Item | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Standard mine | Rear object pass `FUN_0040f900`, `FUN_0040fcd0`, `FUN_004101c0`, `FUN_0040f630` (static); initial count (`MCR-13-EQUIPMENT-CAPACITY.md` section 1.3) | Deploy; 30 damage to a non-deployer; consumed on hit; deployer attribution | `fun-rear-contact`, `combat-scenario`, `fun-participant-combat` (hosted mine: damage, protection, kill credit), `fun-rear-pool` | direct observation (purchased non-owner contact, `mcr13-mine-m4-rear-b`: P1 hit at tick 600 for 30, deployer 0, consumed; native two-car replay matches P1 exactly over 500-640) | partial | One non-owner contact. Hosted deployers are fixed-pose. The garage-bought mine attempts on a Micro (`mcr13-mine-buy-a/b/c`) produced no deploy because the Micro cannot mount the mine. |
-| 1 | Oil | Same object pass (static) | Hazard on contact: recovery 180 from the contact tick, no damage, object persists | `fun-rear-contact`, `original-physics` | direct observation (`mcr13-oil-m4-rear-a`: recovery 180 from tick 601, no damage, persists; native replay P1 exact) | partial | Hazard physics consumers are listed in `MCR-13-DAMAGE-HANDLING-EFFECTS.md`; not re-checked against every consumer. Natural (un-prepared) contact not captured. |
-| 2 | Glue | Same object pass (static) | Hazard on contact: sets the glue flag `+0x7a6`, persists | `fun-rear-contact`, `fun-rear-pair-local-asset`, `original-physics` | direct observation (purchased contact on a scripted P1, `mcr13-glue-m4-rear-b`: flag at 601, P1 speed 1.907 to 0 at 602; native exact) | partial | Glue on a faster or moving-into car, and glue on P0, not captured. The original has no grip or steering effect from glue (static). |
-| 3 | EMP-Mine | Same object pass; `FUN_0040e5a0` EMP ordering (static) | EMP on contact: 10 damage, then the EMP effect (mask 8 = forced steering, counter 360) or the shield; consumed | `fun-rear-contact`, `fun-rear-pair-local-asset` | direct observation (purchased non-owner contact, `mcr13-emp-mine-m4-rear-a`: P1 60 to 50 at tick 600, mask 8, counter 360; native replay exact over 498-640) | partial | Shield-blocked EMP and the `FUN_0040e5a0` shield ordering not observed. |
-| 4 | Clustermine | Same object pass; fragments as in section 1, row 9 (static) | Spawns eight fragments on natural expiry; no fragments when consumed by a hit | `fun-rear-contact`, `fun-projectile-owner`, `fun-rear-pair-local-asset`, `fun-rear-pool` | direct observation (purchased pilot `mcr13-cluster-m6-rear-a`: live from 504, freed at 612, eight fragments; native rear-item set and fragments match through 700) | partial | No fragment hit on a moving car. Full-pool eviction is integrated but not captured on an Original full pool. |
+| 0 | Standard mine | Rear object pass `FUN_0040f900`, `FUN_0040fcd0`, `FUN_004101c0`, `FUN_0040f630` (static); initial count (`MCR-13-EQUIPMENT-CAPACITY.md` section 1.3) | Deploy; 30 damage to a non-deployer; consumed on hit; deployer attribution | `fun-rear-contact`, `combat-scenario`, `fun-participant-combat` (hosted mine: damage, protection, kill credit), `fun-rear-pool` | direct observation (purchased non-owner contact, `mcr13-mine-m4-rear-b`: P1 hit at tick 600 for 30, deployer 0, consumed; native replay exact over 142 rows, worst 1.2e-9) | verified (bounded: one non-owner contact, scripted P1, model 4) | Placement on the Micro: the garage-bought attempts (`mcr13-mine-buy-a/b/c`) produced no deploy, because the Micro cannot mount the mine. Hosted deployers are fixed-pose. |
+| 1 | Oil | Same object pass (static) | Hazard on contact: recovery 180 from the contact tick, no damage, object persists | `fun-rear-contact`, `original-physics` | direct observation (`mcr13-oil-m4-rear-a`: recovery 180 from tick 601, no damage, persists; native replay exact over 142 rows, worst 1.2e-9) | verified (bounded: one prepared contact, scripted P1) | Natural (un-prepared) contact not captured. Hazard physics consumers are listed in `MCR-13-DAMAGE-HANDLING-EFFECTS.md`; not re-checked against every consumer. |
+| 2 | Glue | Same object pass (static) | Hazard on contact: sets the glue flag `+0x7a6`, persists | `fun-rear-contact`, `fun-rear-pair-local-asset`, `original-physics` | direct observation (`mcr13-glue-m4-rear-b`: flag at 601, P1 speed 1.907 to 0 at 602; native exact over 142 rows, worst 1.2e-9) | verified (bounded: one contact, scripted P1, speed stopped) | Glue on a faster or moving-into car, and glue on P0, not captured. The original has no grip or steering effect from glue (static). |
+| 3 | EMP-Mine | Same object pass; `FUN_0040e5a0` EMP ordering (static) | EMP on contact: 10 damage, then the EMP effect (mask 8 = forced steering, counter 360) or the shield; consumed | `fun-rear-contact`, `fun-rear-pair-local-asset` | direct observation (`mcr13-emp-mine-m4-rear-a`: P1 60 to 50 at tick 600, mask 8, counter 360; native replay exact over 142 rows, worst 6.8e-9) | verified (bounded: unprotected contact) | Shield-blocked EMP and the `FUN_0040e5a0` shield ordering not observed. The EMP mine contact plays no sound (key -1, static). |
+| 4 | Clustermine | Same object pass; fragments as in section 1, row 9 (static) | Spawns eight fragments on natural expiry; no fragments when consumed by a hit | `fun-rear-contact`, `fun-projectile-owner`, `fun-rear-pair-local-asset`, `fun-rear-pool` | direct observation (purchased pilot `mcr13-cluster-m6-rear-a`: live from 504, freed at 612, eight fragments; native rear-item set and fragments match, worst 7.7e-9 over 202 rows) | verified (bounded: natural expiry with eight fragments) | No fragment hit on a moving car. Full-pool eviction is integrated but not captured on an Original full pool. |
 
 Charges: the initial count and the refill are static-verified for every rear item
 (one charge per garage level; `MCR-13-EQUIPMENT-CAPACITY.md` section 1.3). The purchase of
@@ -120,10 +131,10 @@ Native: `include/mcr/simulation/fun_extra.hpp` (Nitro, Jumpjets),
 
 | Special | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- |
-| Ram-Booster | Car-to-car routine `FUN_0040d9b0` reads the other car's `+0xb08` (static, confirmed at runtime); garage writer `FUN_004229f0` (test `0` sets `+0xb08 = 1`, `MCR-13-EQUIPMENT-CAPACITY.md` section 4) | Garage special copied to `fun_ram_booster_source`; the opt-in Fun drive-loop pass (`resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step read it through the other car | `combat-vehicle-collision`, `vehicle-collision` (captured tick-598 regression), `fun-rear-pair-local-asset`, `fun-garage-transfer`, `fun-vehicle-collision-pass` | direct observation (purchased two-car contact, `mcr13-ram-buy-m4-a`: P1 takes 31 at tick 598 against 7 in the control `mcr13-ram-control-m4-a`; P0 takes 1 in both) + native integration (positions and yaw exact, velocity 3e-8) | partial | Default sessions never run car-to-car collision. No live race with the Fun car-to-car pass enabled has been captured. Spark (`FUN_00443fc0`) not compared. The `c > 0` restitution branch and other masses, speeds and angles unobserved. |
-| Active armor | Damage routine `FUN_0040ef00`, protection window (15, 1000) (static + prepared); garage writer `+0xb09` (`MCR-13-EQUIPMENT-CAPACITY.md`) | Blocks one hit and spends one protection charge | `fun-damage-effects`, `fun-session-lifecycle` (protection then destruction), `combat-scenario` (protected cases), `fun-participant-combat` (hosted protected Missile and mine) | direct observation (purchased flags, `mcr13-special-armor-m2-a`: `+0xb09 = 1`, `+0xb8c = 1`); absorbed and landing hits on a prepared P1 armor state (`mcr13-t-armor-missile-a`, native exact on 402 ticks); round 10: a garage purchase of Active armor by participant 1 (`mcr13-p1-armor-m2-a`, model 2): flags set at 480, Missile absorbed at 530, second Missile 80 to 40 at 650, native exact on 402 ticks | partial | Participant 1 buys only on a model with a Special slot (the Micro has none; round 9's three failed P1 purchases, `mcr13-armor-p1-*`, were Micro). The absorb is attributed to the spent charge by the second hit in the same run; the unarmored model-2 control did not launch (two attempts). Natural refill unobserved. Only the Missile is observed as the absorbed hit; mine and collision sources are not run against armor in the Original. The `+0xa14` latch is wired as state in the Fun drive loop and `CombatScenario`; its presentation consumer (`FUN_0040b460` ring) is not modelled and has no gameplay effect (D4 cue only). |
-| Nitro | `activate_fun_nitro`, `FUN_0040aef0`, `0x40b229..0x40b3b8` (static) | Action edge; acceleration and duration | `fun-mode-session`, `combat-cues` | direct observation (per the MCR-12 notes; level 1, model 0) | verified (bounded) | Level 1 model 0 only. Other models, levels and terrain interaction not checked. |
-| Jumpjets | `activate_fun_jumpjet` (static); purchased refill `1 -> 0 -> 1` (`FUN-MODE-RULE-STATIC.md`, purchased Jumpjet Ammo Up) | Launch and airborne; refill per extra | `fun-mode-session`, `combat-cues`, `fun-session-lifecycle` | direct observation (level 1, model 0, flat ground; purchased refill run, raw not in checkout) | verified (bounded) | Flat ground only. Launch on slopes, landing and airborne transitions not checked. |
+| Ram-Booster | Car-to-car routine `FUN_0040d9b0` reads the other car's `+0xb08` (static, confirmed at runtime); garage writer `FUN_004229f0` (test `0` sets `+0xb08 = 1`, `MCR-13-EQUIPMENT-CAPACITY.md` section 4) | Garage special copied to `fun_ram_booster_source`; the opt-in Fun drive-loop pass (`resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step read it through the other car | `combat-vehicle-collision`, `vehicle-collision` (captured tick-598 regression), `fun-rear-pair-local-asset`, `fun-garage-transfer`, `fun-vehicle-collision-pass` | direct observation (purchased two-car contact, `mcr13-ram-buy-m4-a`: P1 takes 31 at tick 598 against 7 in the control `mcr13-ram-control-m4-a`; native pair replay exact on health, positions and yaw, worst 3.0e-8 over 202 rows, both runs) | verified (bounded: one purchased two-car contact, model 4 against the control) | Default sessions never run car-to-car collision. No live race with the Fun car-to-car pass enabled has been captured. Spark (`FUN_00443fc0`) not compared. The `c > 0` restitution branch and other masses, speeds and angles are unobserved. |
+| Active armor | Damage routine `FUN_0040ef00`, protection window (15, 1000) (static + prepared); garage writer `+0xb09` (`MCR-13-EQUIPMENT-CAPACITY.md`) | Blocks one hit and spends one protection charge | `fun-damage-effects`, `fun-session-lifecycle` (protection then destruction), `combat-scenario` (protected cases), `fun-participant-combat` (hosted protected Missile and mine) | direct observation: garage purchase by participant 1 (`mcr13-p1-armor-m2-a`, model 2: flags at 480, Missile absorbed at 530, second Missile 80 to 40 at 650; native exact over 402 rows, worst 5.6e-17) + prepared P1 armor state (`mcr13-t-armor-missile-a`, native exact over 402 rows, worst 1.9e-16) | verified (bounded: Missile source only, purchased and prepared P1 armor) | Mine and collision sources against armor not observed in the Original. Natural refill unobserved. The `+0xa14` latch is wired as state; its presentation consumer (`FUN_0040b460` ring) is not modelled and has no gameplay effect. The unarmored control of the purchase route did not launch (two attempts). |
+| Nitro | `activate_fun_nitro`, `FUN_0040aef0`, `0x40b229..0x40b3b8` (static) | Action edge; acceleration and duration | `fun-mode-session`, `combat-cues` | prepared (`mcr12-nitro-prepared`, twelve XY and planar-velocity samples, per `FUN-MODE-RULE-STATIC.md`) | partial | The comparison raw (`analysis/raw/qa-harness/mcr12-nitro-prepared`) is not in this checkout, so it cannot be re-checked here. Level 1 model 0 only. Other models, levels, terrain and natural acquisition not checked. |
+| Jumpjets | `activate_fun_jumpjet` (static); purchased refill `1 -> 0 -> 1` (`FUN-MODE-RULE-STATIC.md`, purchased Jumpjet Ammo Up) | Launch and airborne; refill per extra | `fun-mode-session`, `combat-cues`, `fun-session-lifecycle` | prepared and purchased (level 1, model 0, flat ground, per `FUN-MODE-RULE-STATIC.md`) | partial | The raw runs are not in this checkout, so the comparison cannot be re-checked here. Flat ground only. Launch on slopes, landing and airborne transitions not checked. |
 
 ## 4. Vehicle upgrades (engine, tires, armor; 8 models; levels 0-5)
 
@@ -133,9 +144,9 @@ Native: `include/mcr/simulation/original_physics.hpp`,
 
 | Category | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- |
-| Motor (engine) | `FUN_0040d440` arithmetic, instruction-level (static; `MCR-13-UPGRADE-FORMULAS.md`) | Recovered arithmetic for engine, tire and armor levels 0-5; the golden table checks each model, category and level | `original-upgrade-formula` (8 models x 3 categories x levels 0-5, other categories at 0; 14 runtime rows), `fun-upgrade-runtime-unit`, `fun-garage-transfer` | static (formula) + direct observation (twelve purchased-state runs, tick 504; two Time Trial snapshots), native bit-identical | partial | Runtime coverage: levels 1 through 5 in each category; models 0 to 7 at purchased levels (models 4 and 6 at 2/4/1 and 4/1/3); model 4 also in Time Trial at engine 2 / tire 2 / armor 0. Driving consequences (acceleration from rest, time to speed, uphill and downhill, turning, collision recovery, nitro interaction) are not measured. The theme-5 branch is not modelled. |
-| Tires / traction | Same routine (static) | Tire factor on the relevant acceleration parameter, per the same arithmetic | `original-upgrade-formula`, `original-physics` | static + the same twelve runs | partial | Tire fidelity beyond one stat factor (grip, steering, drift, braking, oil and glue contact, surface and inclined terrain) not measured. GOAL section 11 warns against reducing this to a single multiplier. |
-| Armor | Same routine (static); `+0xa14` latch | Maximum health step per level (native setup per GOAL section 11) | `original-upgrade-formula`, `fun-damage-effects` | static + the same twelve runs | partial | Armor effect on damage absorption, destruction threshold and respawn health not measured beyond the stored value. The `+0xa14` latch presentation consumer is unmodelled. |
+| Motor (engine) | `FUN_0040d440` arithmetic, instruction-level (static; `MCR-13-UPGRADE-FORMULAS.md`) | Recovered arithmetic for engine, tire and armor levels 0-5; the golden table checks each model, category and level | `original-upgrade-formula` (8 models x 3 categories x levels 0-5; 14 runtime rows), `fun-upgrade-runtime-unit`, `fun-garage-transfer` | static (formula) + direct observation (twelve purchased-state runs at tick 504, `analysis/raw/qa-harness/mcr13-upgrade-*`: top speed `+0x848`, acceleration `+0x868`, nominal `+0xaa8` and maximum health, all six values bit-identical to native in every run) | verified (bounded: parameter values at tick 504, all 8 models at purchased levels) | Driving consequences are not measured: acceleration from rest, time to speed, uphill and downhill, turning, collision recovery and nitro interaction. Only tick 504 is compared. The theme-5 branch is not modelled. |
+| Tires / traction | Same routine (static) | Tire factor on the acceleration parameter, per the same arithmetic | `original-upgrade-formula`, `original-physics` | static + the same twelve runs (acceleration `+0x868` bit-identical for every tire level used) | verified (bounded: parameter values at tick 504) | Tire fidelity beyond the stored acceleration factor (grip, steering, drift, braking, oil and glue contact, surface and inclined terrain) is not measured. GOAL section 11 warns against reducing this to a single multiplier. |
+| Armor | Same routine (static); `+0xa14` latch | Maximum health step per level (`20 * units + 20 * armor`, native setup per GOAL section 11) | `original-upgrade-formula`, `fun-damage-effects` | static + the same twelve runs (maximum health `+0x904` equal in every run) | verified (bounded: maximum health at tick 504) | Armor effect on damage absorption, destruction threshold and respawn health is not measured beyond the stored value. The `+0xa14` latch presentation consumer is unmodelled. |
 
 Open items from `MCR-13-UPGRADE-FORMULAS.md`: the theme-5 branch is not
 modelled (unverified for any other course); the second caller's three-push
@@ -149,51 +160,66 @@ Native: `include/mcr/simulation/original_physics.hpp` (`original_input_from_driv
 `src/simulation/original_physics.cpp` (6-tick latch, smoothing, throttle direction),
 `src/app/native_original_drive_loop.cpp` (`map_drive_keys_to_original_input`).
 
-| Path | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
-| --- | --- | --- | --- | --- | --- | --- |
-| Steer, throttle and reverse (keys to the 6-tick poll to physics) | Poll `0x447f50` (steer `key(0) - key(2)`, throttle `key(1) - key(3)`), key query `0x42aa70`, default bindings `0x42a000` (RIGHT, UP, LEFT, DOWN), latch `0x40d2b0`, throttle direction `0x409185` (static, `MCR-13-PAIR-REPLAY-STEERING.md`) | Right = +1, left = -1, up = +1 throttle, down = -1 (brake or reverse), latched on every sixth tick; opposite keys cancel | `combat-scenario` (left steer window, model 4; right steer window, model 0, embedded trace), `original-physics` (`test_steer_mirror_and_drive_key_mapping`, mirror and key mapping, existing steering and reverse directions) | direct observation (right steer, P0, `mcr13-mine-buy-b` polls 546..623; left steer, `mcr13-mine-m4-rear-b`; round 10, driver 2 with throttle, left steer, brake and reverse with left steer, `mcr13-p2-steer-a`, native exact on 207 ticks to 1.4e-8) + static (decode of the poll, bindings and consumers) | partial | Round 10: the driver-2 run has no right steer, and its front and rear keys are not run. Right steer matches the Original to 6e-8 over 546..700 in the full-course replay (embedded check 1e-6). Reverse and brake (round 8, `mcr13-rev-both-a` and `-b`, world 41, both drivers): reverse from rest and brake through zero match the Original to 1e-15 on planar velocity and position; still open are reverse on the course-24 solo drift (`docs/DEVIATIONS.md`) and reverse at higher speed or into barriers. The byte-to-float scale is not located (observed values are exactly ±1.0). Analog input not decoded. |
+Original source of truth for every row: poll `0x447f50` (steer `key(0) - key(2)`,
+throttle `key(1) - key(3)`), key query `0x42aa70`, default bindings `0x42a000`
+(RIGHT, UP, LEFT, DOWN), latch `0x40d2b0`, throttle direction `0x409185` (static,
+`MCR-13-PAIR-REPLAY-STEERING.md`).
+
+| Path | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
+| --- | --- | --- | --- | --- | --- |
+| Steer left (P0) | Left = -1, latched on every sixth tick | `original-physics` (`test_steer_mirror_and_drive_key_mapping`), `combat-scenario` (left steer window, model 4) | direct observation (`mcr13-mine-m4-rear-b`, left steer window, native replay exact over 142 rows, worst 1.2e-9) | verified (bounded: model 4, one window) | Analog input not decoded (observed values are exactly ±1.0). |
+| Steer right (P0) | Right = +1, latched on every sixth tick | `combat-scenario` (right steer window, model 0, embedded Original trace `kOriginalRightSteerTrace`, tolerance 1e-6) | direct observation (`mcr13-mine-buy-b` polls 546..623; `right_steer_native.csv`; full-course replay matches to 6e-8 over 546..700, `MCR-13-PAIR-REPLAY-STEERING.md`) | verified (bounded: model 0, one window, tolerance 1e-6 in the test and 6e-8 in the full-course replay) | The pair comparison JSON for this run is not in this checkout; the match is re-checked by the embedded trace only. Driver 2 has no right steer. |
+| Throttle (forward) | Up = +1 throttle, latched; opposite keys cancel | `original-physics` (key mapping) | direct observation (driver 2, `mcr13-p2-steer-a`, throttle segment, native exact over 207 rows, worst 1.4e-8) | verified (bounded: driver 2, world 41) | Driver 0 throttle on the listed runs is not compared separately. Other worlds and speeds not run. |
+| Reverse and brake | Down = -1 (brake or reverse), latched; reverse from rest and brake through zero | `original-physics` (reverse sign), `combat-scenario` | direct observation, world 41, both drivers (`mcr13-rev-both-a` worst 8.9e-16, `mcr13-rev-both-b` worst 1.8e-15, over 202 rows); driver 2 reverse with left steer (`mcr13-p2-steer-a`, worst 1.4e-8, 207 rows) | partial | Measured open divergence: the solo course-24 reverse-phase drift (`docs/DEVIATIONS.md`, course-24 note, decided at tick 283). Reverse at higher speed, into barriers and on slopes not captured. |
 
 ## 5. Pickups
 
 | Pickup | Original source of truth | Recovered behavior | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- |
-| Ammo Up | Definition 10 contact in `FUN_0040fcd0`, refill `FUN_0040ed20` (static); natural drive-over collection, run `mcr12-natural-ammo-up` (zero state injection; `FUN-MODE-RULE-STATIC.md`, COMPARISON.md) | Refill per slot: front `level x capacity`, rear `level`, extras raw level; idempotent (`refill_fun_equipment`) | `fun-session-lifecycle` (refill, exhaustion), `fun-garage-transfer`, `fun-mode-session` (pickup) | direct observation (natural run: `weapon0_ammo` 0 to 1 at tick 552, sound 419, `Ammo up!` banner; raw files not in this checkout) + prepared (purchased Jumpjet refill, a prepared car position; native frontend fixture motion within 3e-6) | partial | The natural run's raw output is not in this checkout, and no native-versus-original comparison with a stated tolerance exists for the natural pickup in the repository. Pickup placement and collection on other worlds not checked. |
-| Armor Up | Definition 9 contact, `0x410034..0x410081` (static; `MCR-13-EQUIPMENT-CAPACITY.md` section 3.1): event 4, latch clear, health = maximum | Maximum health step per level; latch cleared (`fun_armor_up_pickup`) | `fun-low-health-latch` (Armor Up through `FunRefillWorld::collect` on a synthetic triangle course) | static (contact branch); the inventory records a prepared run only, and no Armor Up run is in this checkout; no native-versus-original pickup comparison | partial | The regression test is synthetic (not a captured course), and no original pickup run is compared. Pickup skipped for destroyed cars and replacement RNG order (`MCR-13-EQUIPMENT-CAPACITY.md` section 6) are open. |
+| Ammo Up | Definition 10 contact in `FUN_0040fcd0`, refill `FUN_0040ed20` (static); natural drive-over collection, run `mcr12-natural-ammo-up` (zero state injection; `FUN-MODE-RULE-STATIC.md`, COMPARISON.md) | Refill per slot: front `level x capacity`, rear `level`, extras raw level; idempotent (`refill_fun_equipment`) | `fun-session-lifecycle` (refill, exhaustion), `fun-garage-transfer`, `fun-mode-session` (pickup) | direct observation (natural run: `weapon0_ammo` 0 to 1 at tick 552, sound 419, `Ammo up!` banner; raw files not in this checkout) + prepared (purchased Jumpjet refill, a prepared car position; native frontend fixture motion within 3e-6) | partial | The natural run's raw output is not in this checkout, so no comparison with a stated tolerance can be re-checked. Pickup placement and collection on other worlds not checked. |
+| Armor Up | Definition 9 contact, `0x410034..0x410081` (static; `MCR-13-EQUIPMENT-CAPACITY.md` section 3.1): event 4, latch clear, health = maximum | Maximum health step per level; latch cleared (`fun_armor_up_pickup`) | `fun-low-health-latch` (Armor Up through `FunRefillWorld::collect` on a synthetic triangle course) | static (contact branch); no Armor Up run is in this checkout | partial | The regression test is synthetic (not a captured course), and no original pickup run is compared. Pickup skipped for destroyed cars and replacement RNG order (`MCR-13-EQUIPMENT-CAPACITY.md` section 6) are open. |
 
 ## 6. Damage paths (GOAL section 18: direct, self, environmental, vehicle collision)
 
 | Path | Original source of truth | Native implementation | Regression tests | Evidence class | Status | Remaining deviations and blockers |
 | --- | --- | --- | --- | --- | --- | --- |
-| Direct projectile to vehicle, with protection and EMP | Damage `FUN_0040ef00`, EMP `FUN_0040e5a0` (static); owner-immunity predicate `FUN_0040a680` (D4 resolved as the replay's vehicle model, `MCR-13-TERRAIN-SLOPE-MATRIX.md` section 5) | `apply_fun_projectile_damage`, `record_fun_damage_penalty` (`include/mcr/simulation/fun_damage.hpp`), `FunFrontProjectileWorld::update`, `original_projectile_vehicle_contact` | `fun-participant-combat`, `combat-scenario`, `fun-damage-effects`, `fun-projectile-original-trace-local-asset`, `fun-emp-missile-pair-local-asset` | direct observation (natural two-car kill, parked-car hits, EMP, protection) + prepared | verified (bounded) | Natural multi-vehicle damage with a moving second car not captured. Owner immunity start differs on the D-32 bank run (see section 1, row 7). |
+| Direct projectile to vehicle, with protection and EMP | Damage `FUN_0040ef00`, EMP `FUN_0040e5a0` (static); owner-immunity predicate `FUN_0040a680` (D4 resolved as the replay's vehicle model, `MCR-13-TERRAIN-SLOPE-MATRIX.md` section 5) | `apply_fun_projectile_damage`, `record_fun_damage_penalty` (`include/mcr/simulation/fun_damage.hpp`), `FunFrontProjectileWorld::update`, `original_projectile_vehicle_contact` | `fun-participant-combat`, `combat-scenario`, `fun-damage-effects`, `fun-projectile-original-trace-local-asset`, `fun-emp-missile-pair-local-asset` | direct observation (natural two-car kill, parked-car hits, EMP, protection; the pair compares in section 1 and 3) | verified (bounded) | Natural multi-vehicle damage with a moving second car not captured. |
 | Self damage (own mine, own shot) | Deployer-caused damage in the rear pass (static) | `FunRearMineWorld::contact_pass`, `FunCombatAttribution::self_source_eligible` | `fun-rear-contact`, `combat-scenario`, `fun-projectile-owner` | prepared experiment | partial | Self-damage cases are exercised natively and in prepared runs. No Original capture of a self kill beyond the recorded runs. |
-| Environmental (barrier, hazard, countdown) | Barrier `FUN_00408470`, `FUN_00409650`; hazard sound (D3) | `record_fun_damage_penalty`, `TimeTrialSession::update_countdown` | `fun-damage-effects`, `time-trial-session`, `time-trial-hud` | static (D1, D2 fixed); audio not changed (D3) | partial | D3 hazard sound (audio only) not reproduced. The course barrier that the right-steer run touches at tick 624 (health 60 to 52) is reproduced by the full-course replay, not by the flat-ground fixture. |
-| Vehicle collision (car to car) | Car-to-car routine `FUN_0040d9b0`, AABB `FUN_0040d850` (static) | `resolve_vehicle_collision` (`include/mcr/simulation/vehicle_collision.hpp`); opt-in pair pass `resolve_fun_vehicle_collisions` (`include/mcr/simulation/fun_vehicle_collision_pass.hpp`) in the Fun drive loop, owner extents derived from the model payload (`vehicle_collision_extents.hpp`); opt-in pairwise step in `CombatScenario` | `combat-vehicle-collision`, `vehicle-collision`, `vehicle-collision-extents`, `fun-rear-pair-local-asset`, `original-physics`, `fun-vehicle-collision-pass` | static + runtime (natural pair, two contacts, `fun-duel-contact-b`; purchased Ram-Booster pair, two contacts) + native-only race | partial | The viewer does not enable the Fun pass; default sessions never run car-to-car collision. The `+0xaa8` term is the nominal speed, not a mass (name kept in the API). Other speeds, angles and masses, the `c > 0` branch and the spark (`FUN_00443fc0`, not modelled) are unobserved. D-31 was closed by a replay start-pose correction and removed from `docs/DEVIATIONS.md`. |
-| Rear contact against a non-deployer | Rear object pass (static) | `FunRearMineWorld::contact_pass`, deployer attribution | `fun-rear-contact`, `combat-scenario` (every active participant), `fun-rear-pair-local-asset` | direct observation (prepared or purchased P0 pose, scripted P1) | partial | Non-deployer contacts observed: standard mine (`mcr13-mine-m4-rear-b`), oil (`mcr13-oil-m4-rear-a`), EMP mine (`mcr13-emp-mine-m4-rear-a`), glue (`mcr13-glue-m4-rear-b`), and cluster expiry with fragments (`mcr13-cluster-m6-rear-a`). Fragment hit on a moving car not captured. |
-| Hosted-participant damage (native fixtures) | None (native design, not an Original feature) | `FunExtraFrontHost` in `include/mcr/simulation/fun_participant_combat.hpp` (own front world, trigger, equipment and rear sampler per car; optional scripted drive via `drive_script`); pass in `fun_vehicle_collision_pass.hpp`; drive loop `src/app/native_original_drive_loop.cpp` | `fun-participant-combat`, `fun-vehicle-collision-pass` | native-only | missing (no Original counterpart) | Scripted fire, rear and drive levels only; no AI. Hosted hits are wired to `on_extra_front_hits`. The loop's own call order is build-checked only (section 8). The rear pool is shared with the owner, as in the original's single object pass. |
+| Environmental (barrier, hazard, countdown) | Barrier `FUN_00408470`, `FUN_00409650`; hazard sound (D3) | `record_fun_damage_penalty`, `TimeTrialSession::update_countdown` | `fun-damage-effects`, `time-trial-session`, `time-trial-hud` | static (D1, D2 fixed); D3 has no key | partial | D3 hazard sound (audio only) has no key and is not reproduced. The course barrier that the right-steer run touches at tick 624 (health 60 to 52) is reproduced by the full-course replay, not by the flat-ground fixture. |
+| Vehicle collision (car to car) | Car-to-car routine `FUN_0040d9b0`, AABB `FUN_0040d850` (static) | `resolve_vehicle_collision` (`include/mcr/simulation/vehicle_collision.hpp`); opt-in pair pass `resolve_fun_vehicle_collisions` (`include/mcr/simulation/fun_vehicle_collision_pass.hpp`) in the Fun drive loop; opt-in pairwise step in `CombatScenario` | `combat-vehicle-collision`, `vehicle-collision`, `vehicle-collision-extents`, `fun-rear-pair-local-asset`, `original-physics`, `fun-vehicle-collision-pass` | static + runtime (purchased Ram-Booster pair in section 3; natural pair `fun-duel-contact-b`) + native-only race | partial | The viewer does not enable the Fun pass; default sessions never run car-to-car collision. The `+0xaa8` term is the nominal speed, not a mass (name kept in the API). Other speeds, angles and masses, the `c > 0` branch and the spark (`FUN_00443fc0`, not modelled) are unobserved. |
+| Rear contact against a non-deployer | Rear object pass (static) | `FunRearMineWorld::contact_pass`, deployer attribution | `fun-rear-contact`, `combat-scenario` (every active participant), `fun-rear-pair-local-asset` | direct observation (five contacts, section 2: standard mine, oil, glue, EMP mine, cluster fragments by expiry), each native-exact | verified (bounded: one non-owner contact per item, scripted P1, stationary or scripted) | Moving-car contacts (glue, EMP-mine shield, fragment hit) not captured. |
+| Hosted-participant damage (native fixtures) | None (native design, not an Original feature) | `FunExtraFrontHost` in `include/mcr/simulation/fun_participant_combat.hpp` (own front world, trigger, equipment and rear sampler per car; optional scripted drive via `drive_script`); pass in `fun_vehicle_collision_pass.hpp`; drive loop `src/app/native_original_drive_loop.cpp` | `fun-participant-combat`, `fun-vehicle-collision-pass` | native-only | missing (no Original counterpart) | Scripted fire, rear and drive levels only; no AI. Hosted hits are wired to `on_extra_front_hits`; hosted terrain expiries are emitted as cues (round 11). The loop's own call order is build-checked only (section 8). |
 
 ## 7. Coverage by GOAL section 18 dimension
 
 | GOAL dimension | Requirement | Status | Where |
 | --- | --- | --- | --- |
-| Front weapons | All 9 | partial (5 verified bounded, 4 partial, Quantumtorpedo divergent) | Section 1 |
-| Rear equipment | All 5 | partial | Section 2 |
-| Special equipment | All 4 | partial (Nitro, Jumpjets verified bounded) | Section 3 |
-| Vehicle upgrades | Engine, tires, armor | partial | Section 4 |
-| Vehicle models | All 8 | partial (formula covers all 8; runtime on all 8 models at purchased levels, models 4 and 6 at 2/4/1 and 4/1/3; model 4 also in Time Trial) | Section 4 |
-| Upgrade levels | 0-5 | partial (formula covers 0-5; runtime levels 1 through 5 in each category) | Section 4 |
-| Projectile targets | None, one, multiple, protected, moving | none, one, protected: verified (bounded). moving: partial (Homing vs a scripted moving P1, `mcr13-homing-m4-mov-a` and `mcr13-homing-p1mov-a`; one run each). multiple (two or more opponents): native-only | Sections 1, 6 |
-| Geometry | Flat, slopes, ramps, walls, layered terrain | flat: verified (bounded). slopes and ramps: partial (prepared runs on worlds 42 and 43, one descending slope, and round 8 on world 47: a ramp-to-plateau crest in both directions; D1 static only; round 10: a lateral bank run and a pitched ramp-face run on world 47 match the native replay from their telemetry pose, one run each; pitched shots in other poses not run). walls: partial (world 43 ramp walls; the course-edge removal). layered terrain: missing (world 40 bridges not on any route) | `MCR-13-TERRAIN-SLOPE-MATRIX.md`, `MCR-13-TERRAIN-COVERAGE.md` |
-| Projectile outcomes | Flight, impact, reflection, expiration, penetration | flight and impact: partial (observed on ramps; vehicle impact for MG, Laser, Missile, Disruptor, EMP-Missile, Swarmer, Homing). reflection: partial (Plasma: five consecutive bounces on flat ground in world 41, round 6; Plasma and Quantumtorpedo on ramp walls; fragments). expiration: partial (ground and edge routines on worlds 42 and 43; cluster expiry 612; round 10: one expiry reason per shot, `ground`/`edge`/`lifetime`/`other`, agrees with the original's routine calls on five stored captures). penetration: partial (Disruptor: both projectiles hit a parked car; round 9 shows one Disruptor passing two aligned parked cars, P1 then P2, native exact; no penetration of a moving car) | Section 1 |
-| Damage | Direct, self, environmental, vehicle collision | partial (section 6) | Section 6 |
-| Equipment lifecycle | Install, activate, consume, refill, reset | partial: install and purchase counts static-verified and observed for mine, oil, glue, EMP mine, cluster, Ram-Booster and Active armor flags; consume and refill observed for purchased items (Jumpjet 1 to 0 to 1, Ammo Up natural run); reset in `fun-session-lifecycle` | Sections 2, 3, 5 |
+| Front weapons | All 9 | verified (bounded) for 8 of 9 weapons and the fragments (MG, Homing, Missile, Laser, Swarmer, EMP-Missile, Quantumtorpedo, Disruptor); partial for Plasma (no vehicle hit) | Section 1 |
+| Rear equipment | All 5 | verified (bounded) for all five, one non-owner contact each; moving targets and full-pool expiry open | Section 2 |
+| Special equipment | All 4 | verified (bounded) for Ram-Booster and Active armor; partial for Nitro and Jumpjets (raw not in checkout) | Section 3 |
+| Vehicle upgrades | Engine, tires, armor | verified (bounded) for the parameter values at tick 504; driving effects partial | Section 4 |
+| Vehicle models | All 8 | parameter values verified (bounded) on all 8 models at purchased levels (models 4 and 6 at 2/4/1 and 4/1/3; model 4 also in Time Trial); driving on all 8 not measured | Section 4 |
+| Upgrade levels | 0-5 | formula covers 0-5 exhaustively; runtime levels 1 through 5 in each category (parameter values at tick 504) | Section 4 |
+| Projectile targets | None, one, multiple, protected, moving | none, one (parked and moving, Homing), protected and multi-shot parked (Disruptor, three cars): verified (bounded). multiple moving opponents: native-only | Sections 1, 6 |
+| Geometry | Flat, slopes, ramps, walls, layered terrain | flat: verified (bounded). slopes, ramps, crest and lateral bank: verified (bounded) for the listed Missile and Quantumtorpedo runs and the Plasma runs; Plasma slope-wall not observed. walls: partial (world 43 ramp walls; the course-edge removal). layered terrain: missing (world 40 bridges not on any route) | `MCR-13-TERRAIN-SLOPE-MATRIX.md`, `MCR-13-TERRAIN-COVERAGE.md` |
+| Projectile outcomes | Flight, impact, reflection, expiration, penetration | flight: verified (bounded). impact: verified for the parked-car and edge cases of MG, Laser, Missile, Disruptor, EMP-Missile, Swarmer; Plasma vehicle impact not captured. reflection: verified for Quantumtorpedo (wall) and Plasma (five bounces, world 41); fragments reflect in the prepared run. expiration: verified for ground, edge and lifetime reasons on the stored captures (round 10, five captures); cluster expiry 612. penetration: verified (bounded, parked cars: Disruptor through two and three aligned cars); moving second vehicle not captured. | Section 1 |
+| Damage | Direct, self, environmental, vehicle collision | partial (section 6): direct and rear-contact verified (bounded); self, environmental and vehicle collision partial | Section 6 |
+| Equipment lifecycle | Install, activate, consume, refill, reset | partial: install and purchase counts static-verified and observed for mine, oil, glue, EMP mine, cluster, Ram-Booster and Active armor flags; consume and refill observed for purchased items (Jumpjet 1 to 0 to 1, Ammo Up natural run, raw absent); reset in `fun-session-lifecycle` | Sections 2, 3, 5 |
 | Gameplay integration | Normal solo session plus controlled multi-vehicle fixtures | solo: partial (owner-aware code; bounded runtime smokes; the drive loop is build-checked only). controlled fixtures: native-only (`fun-participant-combat`, `combat-scenario`), default-off | Section 8 |
 
 ## 8. Gameplay integration and default-off checks
 
 - **Normal solo session.** The local human is participant 0 through the
   owner-aware code (`fun-session-lifecycle`, `combat-scenario`). Earlier
-  native smoke runs covered the Fun lifecycle (see `docs/HANDOFF.md`). The
-  2026-12-08 pass did not re-run them, and the 33-session frontend smoke matrix was not run.
+  native smoke runs covered the Fun lifecycle (see `docs/HANDOFF.md`). Round 11 did not re-run
+  them, and the 33-session frontend smoke matrix was not run.
+- **Combat cues (round 11).** The drive loop emits the owner's terrain impacts (ground,
+  edge, and the weapon-6 lifetime event) after each front update and the hosted cars'
+  terrain impacts after their step, through `simulation::emit_terrain_expiry_cues`. The
+  viewer routes them with `simulation::route_cue_events` and plays the key from
+  `audio::terrain_impact_sound_for_expiry`. The cues are read-only: a sink changes no
+  gameplay result (`fun-participant-combat`, `test_scenario_terrain_cue_sink_is_read_only`).
+  The live loop itself is not run here (no SDL window).
 - **Latch and pickups.** The low-health latch is created in the Fun drive loop
   (`fun_low_health`) and passed to the refill pickup. Its ring consumer is not
   modelled. `fun-low-health-latch` tests the Armor Up pickup on a synthetic course.
@@ -233,19 +259,18 @@ cases are sufficient. The selection here is:
   (motor, tire, armor) and every level (0-5) is checked against the golden
   table in `original-upgrade-formula`. This follows section 11's rule to
   verify discrete formulas exhaustively.
-- **Runtime: boundary and mixed samples.** Level 5 in each category, the mixed
+- **Runtime parameters: boundary and mixed samples.** Level 5 in each category, the mixed
   2/3/5 and 5/2/3 loadouts, the level-1 baseline, and every model at purchased levels
   (twelve runs). This follows section 11's rule to verify boundaries and pairwise
   interactions, but it does **not** cover all levels in dynamics.
 - **Projectiles: one case per weapon, plus the cases that change control
   flow** (protection, EMP, fragments, natural kill, aligned targets, ramp and wall
-  contacts on two worlds). This covers each code branch once for the weapons listed in
-  section 1. It does not cover moving targets, bank, crest or bridge terrain, or
-  multi-vehicle combinations, so those rows stay partial.
-- **Steering: one left window and one right window on one lane.** Reverse and brake are
-  observed in round 8 (world 41, both drivers, from rest and while moving). Round 10 adds a
-  driver-2 run (throttle, left steer, brake, reverse with left steer; native exact on 207 ticks); no
-  right steer for driver 2, and front and rear keys not run. See
+  contacts on several worlds). This covers each code branch once for the weapons listed in
+  section 1. It does not cover moving second targets, layered terrain, or multi-vehicle
+  combinations beyond two or three parked cars, so those dimensions stay partial.
+- **Steering: one left and one right window on driver 0, one reverse and brake window
+  on world 41 for both drivers, and one driver-2 run with throttle, left steer, brake and
+  reverse.** No driver-2 right steer and no front or rear keys for driver 2. See
   `MCR-13-PAIR-REPLAY-STEERING.md`.
 
 What the selection does **not** justify: that the driving physics matches for
@@ -254,42 +279,43 @@ tick 504, and section 11's dynamic measurements are not recorded.
 
 ## 10. Unmet GOAL section 22 items (honest list)
 
-Each item below stays open. None is marked done in this matrix.
+Each item below stays open. The checklist in section 12 gives the bullet-by-bullet status.
 
 **Front weapons**
-- Firing behavior matches the original for all nine weapons: sustained Standard MG fire is verified (round 7); not verified for Homing (two or more opponents), Plasma (vehicle hits), Swarmer (moving target), EMP-Missile (moving or protected two-car hit) and Disruptor (moving second vehicle).
-- Slope and course-boundary interactions match: observed on worlds 42 and 43 for each front weapon, one pose per world; D1 (edge-height operand) is static only; layered terrain, bridges, crest and lateral bank beyond the one run not captured. Round 9's lateral Missile mismatch (8e-4 at tick 504) and the refused sliding-car ramp run are resolved in round 10: the muzzle orientation is the previous tick's, and the replay takes the car pose from telemetry (TERRAIN-COVERAGE section 4.5). Open: yaw timing is inferred from the decode, not measured.
-- Target interactions and persistent multi-participant projectiles: observed for two parked opponents (round 9, Disruptor through P1 and P2, native-compared); native-only for moving opponents; Disruptor penetration of a moving second vehicle not captured.
-- Reflections and expiration: observed on ramp walls, on flat ground (Plasma, round 6) and at the edge routine. D-32 (owner-immunity start, Quantumtorpedo bank run) is resolved in round 6.
-- Relevant original effects and feedback present: Swarmer and EMP-Missile fire cues missing (D-25); terrain expiry keys are emitted by `CombatScenario` through an opt-in sink (round 10) but not by the live drive loop; the car-to-car spark is not compared.
+- Firing behavior matches the original for all nine weapons: verified in a bounded case for eight of nine (Plasma firing is matched on five poses; its vehicle hit is not captured). Open: Plasma vehicle hits, Homing with two or more opponents, Swarmer and EMP-Missile moving targets, EMP-Missile protected two-car hits, and Disruptor against a moving second vehicle.
+- Slope and course-boundary interactions match: observed on worlds 41, 42, 43 and 47 (ramps, walls, crest, lateral bank, descent) for the weapons in section 1. Open: Plasma slope-wall collision (the shot is removed before the wall), layered terrain and bridges (world 40 not on any route), D1 (edge-height operand, static only).
+- Target interactions and persistent multi-participant projectiles: verified for one moving opponent (Homing) and for two and three parked opponents (Disruptor). Open: moving second vehicles for persistent projectiles, and two or more moving opponents.
+- Reflections and expiration: verified for Quantumtorpedo on a ramp wall and bank, Plasma on flat ground (five bounces), and the ground, edge and lifetime expiry reasons on the stored captures (round 10). Open: Plasma vehicle reflection; fragment reflection on a moving car.
+- Relevant original effects and feedback present: the fire keys (383, 379, 395, 401, 405, 398) and the single-variant impact and terrain keys are wired. Not verified: any audible playback (the keys are static or log-based); the Standard MG vehicle and terrain impact variants (`static_table_variant`) are not played; the car-to-car spark (`FUN_00443fc0`) is not compared; projectile sprites for fire and impact are not recovered.
 
 **Rear equipment**
-- Moving-target interactions: only Homing against a moving P1 is observed; glue, EMP-mine shield, and fragment hits on a moving car are not.
-- Clustermine fragmentation: natural expiry and the eight fragments observed and matched; hits on a parked car observed; hits on a moving car not.
+- Moving-target interactions: only Homing against a moving P1 is observed; glue, EMP-mine shield and fragment hits on a moving car are not.
+- Clustermine fragmentation: natural expiry and the eight fragments observed and matched; a parked-car hit matched; a moving-car hit not captured.
 - Expiration and cleanup: full-pool eviction is integrated (`fun_rear_pool.hpp`); no Original full-pool capture.
 
 **Special equipment**
-- Ram-Booster collision behavior: the victim effect is observed for a purchased pair; the opt-in Fun drive-loop pass is not captured live; the `c > 0` branch and spark are open.
-- Active armor: the block window and an absorbed hit are observed (round 7, prepared P1 armor, Missile source, `mcr13-t-armor-missile-a`). Round 10: a P1 garage purchase of Active armor is observed and native-compared (`mcr13-p1-armor-m2-a`; the purchase registers only on a model with a Special slot, so P1 bought on the Micro in round 9 was refused, "Not available for this car!"). The unarmored control of the same route did not launch (two attempts). Natural refill unobserved; the `+0xa14` presentation consumer is unmodelled.
-- Nitro and Jumpjets on models other than 0, or on slopes and in the air: not verified.
+- Ram-Booster collision behavior: one purchased two-car contact matches; the opt-in Fun drive-loop pass is not captured live; the `c > 0` branch and spark are open.
+- Active armor: the block window and an absorbed Missile are observed for purchased and prepared P1 armor (round 7, round 10). Mine and collision sources against armor, natural refill and the `+0xa14` presentation consumer are open.
+- Nitro and Jumpjets: the comparison raw is not in this checkout (partial). Other models, slopes and air time are not verified.
 - Interactions with damage, terrain and other equipment: partial.
 
 **Vehicle upgrades**
-- All eight models and all levels correctly interpreted in dynamics: only the arithmetic is exhaustively checked; runtime covers the twelve purchased runs at tick 504.
+- All eight models and all levels correctly interpreted: the formula is checked exhaustively; parameter values match at tick 504 in twelve runs covering all models.
 - Motor, tire and armor effects on driving: not measured (GOAL section 11 measurement list).
 - Actual driving physics reflects purchased upgrades: only tick 504 in the purchased runs and two Time Trial snapshots.
 
 **Input**
-- Reverse and brake: captured in round 8 on world 41 (both drivers); not captured at higher speed, into barriers or on slopes. Course-24 reverse-phase drift (solo physics) is still open in `docs/DEVIATIONS.md`.
+- Reverse and brake: world 41, both drivers, match (round 8 and round 10). Open: the solo course-24 reverse-phase drift (a measured divergence in `docs/DEVIATIONS.md`), reverse at higher speed, into barriers or on slopes.
+- Right steer for driver 2 and front or rear keys for driver 2: not captured.
 
 **Integration**
 - Ammunition and pickup behavior: Ammo Up has no raw output in this checkout and no tolerance comparison; Armor Up has no original pickup comparison.
-- Existing Fun Modes and Time Trial remain functional: the dev and core ctest runs pass (section 11). Earlier native smokes and the frontend matrix are not re-run here.
+- Existing Fun Modes and Time Trial remain functional: the dev and core ctest runs pass (section 11). The frontend smoke matrix is not re-run here.
 
 **Evidence**
-- Every major weapon or item has original evidence: not true for Homing (multi-opponent), Plasma (vehicle hit), Swarmer (moving), EMP-Missile (moving), rear items on moving cars, Ram-Booster (live race), Ammo Up (raw output absent) and Armor Up.
-- Each weapon has complete lifecycle coverage: not true (flight and impact on terrain are observed on ramps for several weapons; vehicle-hit and fire-cue lifecycle are not).
-- Every material discrepancy is resolved or identified as a blocker: open items are D-25 (fire cues), D1 (static only), D3 (hazard audio), the `+0xa14` presentation consumer, the spark (`FUN_00443fc0`), the `c > 0` restitution branch, the theme-5 branch, the second caller's stack imbalance, the solo course-24 reverse-phase drift, and the replay's per-span key combination (fixed in round 8; `analysis/qa_harness/fun_pair_replay.cpp`, see `MCR-13-PAIR-REPLAY-STEERING.md`). D-29 is fixed and D-31 closed. D-27 (stored ground for a new shot's first pass) and D-28 (53-bit edge arithmetic) are resolved in native with neutral capture results (2026-12-08; `MCR-13-PROJECTILE-SLOT-STATE.md` section 12).
+- Every major weapon or item has original evidence: open for Plasma (vehicle hit), Homing (two or more opponents), Swarmer and EMP-Missile (moving), rear items on moving cars, Ram-Booster (live race), Nitro and Jumpjets (raw absent), Ammo Up (raw absent) and Armor Up.
+- Each weapon has complete lifecycle coverage: not true (vehicle-hit lifecycle is not captured for Plasma; fire and impact sounds are not observed for any weapon).
+- Every material discrepancy is resolved or identified as a blocker: open items are D3 (hazard audio, no key), the `+0xa14` presentation consumer, the spark (`FUN_00443fc0`), the `c > 0` restitution branch, the theme-5 branch, the second caller's stack imbalance, the solo course-24 reverse-phase drift, and the terrain and fire audio (unobserved). D-25 (cues), D-27 (stored ground), D-28, D-29, D-32 are fixed in native; D-31 is closed.
 
 **Not complete:** GOAL section 22 is not satisfied. Per its own wording, a
 native-only test does not establish Original parity, and this matrix does not
@@ -297,13 +323,68 @@ treat hosted fixtures as parity.
 
 ## 11. Verification run for this matrix
 
-- `cmake --build --preset dev` and `cmake --build --preset core`: pass (2026-12-08; the working tree includes another agent's uncommitted edits to `fun_projectile.hpp` and `fun_projectile_original_trace_test.cpp`).
-- `ctest --preset dev` (headless; `DISPLAY` and `WAYLAND_DISPLAY` unset; the four display-backed tests `native-renderer-smoke`, `native-renderer-ghosting`, `native-track-renderer-texture-smoke` and `mcr06-canonical-appearance-validation` excluded): 101 tests, 100% passed, one skipped (`native-race-projection-local-capture`, asset-gated).
-- `ctest --preset core` (same exclusions): 98 tests, 100% passed; `msd-local-asset` is disabled in this preset and `native-race-projection-local-capture` is skipped.
-- `python3 analysis/scripts/mcr_preservation_audit.py` regenerated and `--check` passes. `python3 analysis/scripts/check_docs.py` passes.
-- New in this pass: `combat-scenario` right-steer check (`kOriginalRightSteerTrace`) and the `original-physics` mirror and key-mapping test. Both are asset-free.
-- **Not run in the pass above:** the 33-session frontend smoke matrix, any Wine or Xvfb session, and any live race with the Fun car-to-car pass enabled. The SDL drive loop has no headless execution.
-- Round 10 (2026-12-08, the Wine pilots are in `docs/QA-HARNESS.md` round 10): `ctest --preset dev` 100% of 100 executed and `ctest --preset core` 100% of 97 executed, with `-E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local"`; `check_docs.py` passes; the audit is regenerated and `--check` passes. The Active-armor and steering rows above carry the round-10 evidence.
+- Round 10 (2026-12-08): `ctest --preset dev` 100% of 100 executed and `ctest --preset core` 100% of 97 executed, with `-E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local"`; `check_docs.py` passes; the audit is regenerated and `--check` passes.
+- Round 11 (2026-12-08, no Wine, Xvfb or GUI): the stored comparison outputs were re-read for every row in this matrix (section 13 lists the status changes). Terrain cue wiring tests: `combat-cues` (routing with a recording consumer, playable keys) and `fun-participant-combat` (`test_scenario_terrain_cue_sink_is_read_only`, sink read-only). `ctest --preset dev` passes 99 of 99 and `ctest --preset core` passes 96 of 96 with `-E "renderer|smoke|ghosting|mcr06-canonical|headless-runner|qa-harness-local|viewer"` (one asset-gated test skipped in each; `msd-local-asset` disabled in core). `check_docs.py` passes and the audit is regenerated; `--check` passes. The round-11 validation table is in `MCR-13-PR-DESCRIPTION.md`.
+- **Not run in rounds 10 and 11:** the 33-session frontend smoke matrix, any Wine or Xvfb session, and any live race with the Fun car-to-car pass or the terrain cue sink enabled. The SDL drive loop has no headless execution.
+
+## 12. GOAL section 22 checklist
+
+Each acceptance bullet of GOAL.md section 22, its rows and tests, and the current status.
+`met` means the bullet is satisfied for the stated scope. `partial` means some cases are
+verified and the bullet is not satisfied. `open` means no bounded verification exists yet.
+
+| GOAL 22 bullet | Rows | Tests and evidence | Status |
+| --- | --- | --- | --- |
+| **Front weapons** | | | |
+| All nine weapons are implemented | Section 1, IDs 0-8 and 9 | `combat-scenario`, `fun-projectile-owner`, `fun-mode-session`, `combat-cues` | met |
+| Their firing behavior matches the original | Section 1 | MG `mcr13-t-mg-sustained-b` (1302 rows exact); Swarmer volley `mcr13-swarmer-m4-b` and `-c`; Laser, Missile, EMP and others by the world-42 comparisons | partial (no weapon fires against a moving target in the Original; fire audio not observed) |
+| Their movement and acceleration match | Section 1, rows 2, 3, 7 | `mcr13-w42-*`, `mcr13-t-w43-*`, `mcr13-t-w47-*` (worst 1.3e-7) | partial (ramp, crest and descent covered; Plasma vehicle path not) |
+| Their interactions with slopes and course boundaries match | Section 1; `MCR-13-TERRAIN-SLOPE-MATRIX.md` | worlds 41, 42, 43, 47 comparisons; edge removal 543 | partial (layered terrain and bridges open; Plasma slope-wall not observed; D1 static) |
+| Their reflections and expiration match | Section 1, rows 2, 7 | Plasma bounce `mcr13-t-w41-plasma-bounce-a`; QT wall reflection tick 569; `compare_summary` expiry reasons (round 10) | partial (Plasma vehicle-reflection and moving-car fragment reflection open) |
+| Their target interactions match | Section 1, rows 1, 8 | Homing `mcr13-homing-m4-mov-a` (moving, exact); Disruptor `mcr13-three-disruptor-diag-b` (three cars, exact) | partial (multi-moving targets open) |
+| Persistent projectiles handle multiple participants correctly | Section 1, row 8 | `mcr13-three-disruptor-diag-b`: P1 and P2 hit by one Disruptor, P0 untouched | partial (moving second car open) |
+| Damage and attribution match | Sections 1, 6 | direct-damage pairs (exact); attribution in the natural kill and `combat-scenario` | partial (self and environmental damage partial) |
+| The relevant original effects and feedback are present | Sections 1, 8; `MCR-13-COMBAT-PRESENTATION.md` | fire and impact keys wired (static or logged); terrain cues wired in round 11 (`combat-cues`) | partial (no audible or visual check; MG variants and sprites not played) |
+| **Rear equipment** | | | |
+| All five rear items are functional | Section 2 | one non-owner contact per item (`mcr13-*-m4-rear-*`, `mcr13-cluster-m6-rear-a`) | met (for the contacts observed) |
+| Placement and contact behavior match | Section 2 | placement and contact compares (exact, worst 1.2e-9 to 7.7e-9) | partial (one model per item; Micro cannot mount the mine) |
+| Persistent effects match | Section 2 rows 1-3 | oil recovery 180, glue flag, EMP counter 360 | partial (one window per item, 500-640) |
+| Moving-target interactions work | Section 2; Section 6 | Homing vs moving P1 only | open (rear items vs moving cars not captured) |
+| Clustermine fragmentation matches | Section 2 row 4; Section 1 row 9 | natural expiry, eight fragments, parked-car hit | partial (moving-car hit open) |
+| Expiration and cleanup match | Section 2 | `fun-rear-pool`; full-pool eviction integrated | partial (no Original full-pool capture) |
+| **Special equipment** | | | |
+| Ram-Booster has correct original collision behavior | Section 3 | `mcr13-ram-buy-m4-a` vs control (health exact, 3.0e-8) | partial (one contact; live race with the pass open) |
+| Active armor has correct protection behavior | Section 3 | `mcr13-p1-armor-m2-a` (absorb at 530, 80 to 40 at 650, exact); `mcr13-t-armor-missile-a` | partial (Missile only; mine and collision sources open) |
+| Nitro has correct acceleration and duration | Section 3 | raw not in checkout (`mcr12-nitro-prepared`) | partial |
+| Jumpjets have correct launch and airborne behavior | Section 3 | raw not in checkout; flat ground | partial |
+| Their interactions with damage, terrain and other equipment match | Sections 3, 6 | Ram-Booster, armor and rear pair tests | partial |
+| **Vehicle upgrades** | | | |
+| All eight models are supported | Section 4 | `original-upgrade-formula` (golden table); twelve runs `mcr13-upgrade-*` bit-identical at tick 504 | met for parameter values; driving open |
+| All available upgrade levels are correctly interpreted | Section 4 | golden table levels 0-5 for 8 models; runtime levels 1-5 per category | met for parameter values; driving open |
+| Motor effects match | Section 4 | parameter values bit-identical in twelve runs | partial (driving not measured) |
+| Tire/traction effects match | Section 4 | acceleration parameter bit-identical | partial (grip, steering, drift not measured) |
+| Armor effects match | Section 4 | maximum health bit-identical | partial (absorption and destruction threshold not measured) |
+| The actual driving physics reflects purchased upgrades | Section 4 | tick 504 and two Time Trial snapshots | open |
+| **Integration** | | | |
+| The garage transfers the correct equipment to gameplay | Sections 2-4 | `fun-garage-transfer`; purchased runs (upgrade levels, charges, Ram-Booster and armor flags) | met for the observed purchases |
+| Ammunition and pickup behavior match | Section 5 | Ammo Up natural run (raw absent); Armor Up synthetic test | partial |
+| Normal gameplay invokes the verified systems | Section 8 | build and code review only; the drive loop has no headless run | partial |
+| Controlled targets exercise multi-vehicle combat without AI | Section 6, hosted | `fun-participant-combat`, `fun-vehicle-collision-pass` | met (native-only; not Original evidence) |
+| No combat fixture is accidentally enabled in normal gameplay | Section 8 | `test_default_session_is_unchanged`; viewer does not set the hosted, pass or live-fire options | met |
+| Existing Fun Modes and Time Trial remain functional | Section 8 | dev and core ctest pass; frontend smoke matrix not re-run | partial |
+| **Evidence** | | | |
+| Every major weapon or item has original evidence | Sections 1-5 | section 10 lists the gaps | partial |
+| Original/native comparisons exist for important mechanics | Sections 1-6 | `analysis/raw/qa-harness/*/compare_summary.json` and `pair_compare.json` | partial (the comparisons exist for the listed cases) |
+| Each weapon has complete lifecycle coverage | Section 1 | flight, impact, expiry per weapon; vehicle-hit lifecycle for Plasma not captured | partial |
+| Every material discrepancy is resolved or identified as a blocker | Section 10 | D-25, D-27, D-28, D-29, D-32 fixed; D3, spark, `c > 0`, theme-5, course-24 drift open | partial |
+| The matrix distinguishes direct observation, prepared, static and inference | Section 1-6 evidence columns | evidence classes above | met |
+
+## 13. Round 11 status changes
+
+- Upgraded to verified (bounded): Homing, Swarmer, Quantumtorpedo (from divergent; D-32 is fixed), Cluster fragment, Ram-Booster, Active armor, Steering left and right, Throttle, the five rear items, the rear-contact damage path, and the upgrade parameter values (Motor, Tire, Armor).
+- Downgraded to partial, because the raw run is not in this checkout: Nitro and Jumpjets (round 10 listed them as verified (bounded) from the MCR-12 notes).
+- Corrected (text, not status): Swarmer and EMP-Missile fire cues (D-25) are wired from the static table, not missing; D-27 is resolved; the Plasma crest run (`mcr13-t-w47-plasma-crest-a`) is in the evidence; the reverse and brake row carries the measured course-24 divergence.
+- Terrain impact cues (ground, edge, weapon-6 lifetime) are emitted by the live drive loop and played by the viewer (round 11). The audible result is not observed.
 
 ## Sources
 
@@ -315,8 +396,28 @@ treat hosted fixtures as parity.
 - [MCR-13 equipment capacity and Armor Up latch](MCR-13-EQUIPMENT-CAPACITY.md)
 - [MCR-13 two-car replay steering](MCR-13-PAIR-REPLAY-STEERING.md)
 - [MCR-13 terrain and slope matrix](MCR-13-TERRAIN-SLOPE-MATRIX.md)
+- [MCR-13 terrain coverage](MCR-13-TERRAIN-COVERAGE.md)
 - [MCR-13 combat presentation](MCR-13-COMBAT-PRESENTATION.md)
+- [MCR-13 PR evidence package](MCR-13-PR-EVIDENCE.md)
+- [MCR-13 PR description (draft)](MCR-13-PR-DESCRIPTION.md)
 - [Fun mode rules (static and natural runs)](FUN-MODE-RULE-STATIC.md)
 - [Project handoff](../../docs/HANDOFF.md)
 - [Deviations](../../docs/DEVIATIONS.md)
 - [Fidelity comparison boundaries](../../docs/COMPARISON.md)
+
+## Round 11 addendum (evidence notes, 2026-12-08)
+
+Evidence added in round 11; status wording above is unchanged by this section.
+
+- **Active armor (section 3), P1 by garage purchase:** the armored P1 absorbs the Missile at 530 (protection 1 to 0,
+  health held at 80) and takes 40 at 650. The unarmored P1 control (`mcr13-r11-p1-control-gated-a`) takes 40 at 530. The
+  native replay is exact on both (health, protection and the P0 rows). Source: [QA-HARNESS round 11](../../docs/QA-HARNESS.md#result-2-p1-unarmored-control-task-2).
+- **Steering, driver 2 (section 4 and the three-driver row):** right steer with throttle is observed for driver 2
+  (`mcr13-r11-p2-missile-a`, forward x-component 0.0153 at tick 510), native exact to 2.8e-11. Driver 2's front key (U)
+  fires a Missile and its rear key (O) drops an Oil (`mcr13-r11-p2-oil-rear-c`, deployer 2 at tick 540); both are
+  observed in the Original and are not modelled by the native replay (the driver-2 shot and rear object are Original-only).
+- **Three-driver purchases:** driver 2 installs a Missile and an Oil through the garage route (the Micro has no Glue slot;
+  the Glue attempt did not register).
+- **World 40 (bridge and overpass rows):** no menu route reaches it. Still open; see [MCR-13 terrain coverage, round 11](MCR-13-TERRAIN-COVERAGE.md#round-11-addendum-world-40-reachability-and-the-terrain-rows-2026-12-08).
+- **Launch reliability (tooling, not a parity row):** readiness-gated clicks reached the race in all five gated launches of
+  this round (see QA-HARNESS round 11).

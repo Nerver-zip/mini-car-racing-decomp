@@ -83,8 +83,9 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
     std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
                        const simulation::OriginalVehicleState&)> on_fun_rear_mines;
-    // Front-fire and destruction cues from the Fun drive path (MCR-13). Null
-    // consumers record nothing; the drive loop only builds events when set.
+    // Front-fire, terrain-impact (ground, edge and weapon-6 lifetime expiries of the owner's
+    // shots, then of each hosted car's shots) and destruction cues from the Fun drive path
+    // (MCR-13). Null consumers record nothing; the drive loop only builds events when set.
     std::function<void(std::span<const simulation::CombatCueEvent>)> on_fun_combat_cues;
     std::function<void(const simulation::OriginalVehicleState&)> on_fun_jumpjet;
     std::function<void(const simulation::OriginalVehicleState&)> on_fun_empty_weapon;

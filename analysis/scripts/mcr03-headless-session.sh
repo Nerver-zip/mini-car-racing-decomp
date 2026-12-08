@@ -117,7 +117,16 @@ case "${1:-}" in
       input_pids+=("$!")
     fi
     click_index=0
+    gate_t0_ns=$(date +%s%N)
+    gated_entries=()
     for action in "$@"; do
+      if [[ "$action" == gated:* ]]; then
+        # Readiness-gated clicks run in one sequencer below, so a waiting gate cannot let a
+        # later click fire first.
+        gated_entries+=("${action#gated:}")
+        ((click_index += 1))
+        continue
+      fi
       if [[ "$action" == capture:* ]]; then
         capture_after="${action#capture:}"
         (
@@ -284,6 +293,23 @@ case "${1:-}" in
       fi
       ((click_index += 1))
     done
+    if (( ${#gated_entries[@]} > 0 )); then
+      (
+        for entry in "${gated_entries[@]}"; do
+          IFS=: read -r g_after g_x g_y g_ref g_timeout <<<"$entry"
+          now_ms=$(( ($(date +%s%N) - gate_t0_ns) / 1000000 ))
+          wait_ms=$(( g_after * 1000 - now_ms ))
+          if (( wait_ms > 0 )); then
+            printf -v g_sleep '%d.%03d' $(( wait_ms / 1000 )) $(( wait_ms % 1000 ))
+            sleep "$g_sleep"
+          fi
+          python3 "$(dirname "$0")/mcr03-gate-wait.py" "$g_ref" "$g_timeout" \
+            "$MCR03_RUN_DIR/gate-log.txt" "t=$g_after x=$g_x y=$g_y" || true
+          python3 "$(dirname "$0")/mcr03-x11-click.py" "$g_x" "$g_y"
+        done
+      ) >"$MCR03_RUN_DIR/gated-click-input.log" 2>&1 &
+      input_pids+=("$!")
+    fi
     trap 'kill "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true; wait "$game_pid" "$watchdog_pid" "${input_pids[@]}" 2>/dev/null || true' EXIT INT TERM
     if [[ "$capture" == 1 ]]; then
       for ((elapsed=0; elapsed<delay; elapsed++)); do

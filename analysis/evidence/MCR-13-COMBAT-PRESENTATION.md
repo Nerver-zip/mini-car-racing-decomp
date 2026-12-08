@@ -136,9 +136,10 @@ immediates were not located in this pass, so they are not re-verified here.
   is not the hazard. No hazard key is wired.
 - Terrain impact keys (manager+0x61a8 rows): the key of each single-entry row (IDs 1-9)
   is proven. The emitter `FUN_004128f0` needs an expiry reason (ground, edge or lifetime),
-  decoded in the section below. `FunFrontProjectileWorld` does not report that reason, so no
-  native consumer calls the emitter. `terrain_impact_sound_for_expiry` holds the original's
-  policy. See [MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md).
+  decoded in the section below. `FunFrontProjectileWorld` reports that reason per shot
+  (round 10), and the live drive loop calls `emit_terrain_expiry_cues` (round 11).
+  `terrain_impact_sound_for_expiry` holds the original's policy. See
+  [MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md).
 - Vehicle impact ID 0 (384-387): the variant is drawn from the cosmetic LCG
   (`0x470c4c`), whose draws are shared with other effects and not fully traced. Not
   wired.
@@ -226,8 +227,15 @@ lifetime: only ID 6, 397; ID 0 is silent because its seven variants are not repr
   the original's sweep emits for those removal paths is not decoded (open).
 - `simulation::emit_terrain_expiry_cues` turns those events into `terrain_impact` cue events with the
   reason set. `CombatScenario::set_cue_sink` (opt-in, default off) routes them to a `CombatCueLog`.
-- Not wired: the live native drive loop (`src/app/native_original_drive_loop.cpp`) does not set a cue sink, so
-  no terrain expiry cue is emitted on the live path. That file is outside this round's owned set.
+- Wired (round 11): the live native drive loop (`src/app/native_original_drive_loop.cpp`) emits the owner's
+  terrain expiry events after each front update, and the hosted cars' events after their step, through
+  `emit_terrain_expiry_cues`, when a consumer is set. The race viewer routes them with
+  `simulation::route_cue_events` (`sound_for_cue_event`: terrain events by expiry reason, other cues through
+  `wired_sound_for`) and preloads every key from `audio::combat_playable_keys()`, which includes the
+  terrain keys 382, 397 and 400 that the preload list lacked before. The emission is on by default, the
+  same as the other wired cues: the ground and edge rows are static table proofs with a call-site and
+  reason decode, and the only unproven sub-case is the weapon-6 lifetime event for a shot removed by the
+  bounds or a vehicle hit (see the caveat in D-34). No audible playback has been observed.
 - Audio policy: `terrain_impact_sound_for_expiry` is unchanged. The lifetime key is wired for weapon 6 only, and
   the native emits it for every removed weapon-6 shot (see the weapon-6 note above).
 - Evidence: `tests/fun_projectile_expiry_test.cpp` (asset-free cases and an asset-gated check against
@@ -265,6 +273,9 @@ fixed-pose shooter and target. Its drive and rear keys are not mapped.
   `fun-projectile-expiry-local-asset` (against the stored captures) pass. Dev ctest passes all 99 tests with the
   forbidden patterns excluded (`native-race-projection-local-capture` skipped); core ctest passes 96 with the same
   exclusions (`msd-local-asset` disabled in the core preset).
+- 2026-12-08 round 11 (no Wine, Xvfb or GUI): terrain cues wired through the live loop and the viewer's preload.
+  `combat-cues` checks the routing with a recording consumer (asset-free). Dev and core ctest pass 99 of 99 and
+  96 of 96 with the display-backed tests excluded (see `MCR-13-PR-DESCRIPTION.md`).
 - Not verified: audible playback of any key; the loop is not run (no SDL window), so the
   live second participant is covered only by the host tests and a clean build.
 

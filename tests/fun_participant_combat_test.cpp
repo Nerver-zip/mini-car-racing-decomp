@@ -3,6 +3,8 @@
 // run, and the extra-participant host (empty by default, hosted fire and hits).
 // No assets: the model ellipse comes from the in-memory fixture payload.
 
+#include "mcr/audio/combat_cues.hpp"
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
 #include "mcr/simulation/fun_participant_combat.hpp"
 
@@ -638,6 +640,60 @@ void test_host_matches_combat_scenario() {
           "hosted and production shooter ammunition agree (both fire from the same trigger)");
 }
 
+// The opt-in terrain cue sink of CombatScenario (MCR-13) is read-only: the same fixture with and
+// without a sink gives the same hits, ammunition and health. With a sink, the weapon-6 shot removed
+// by the course bound records a lifetime terrain event. The evidence note marks the sweep's
+// behaviour for bound removals as open, so this pins the native model only.
+void test_scenario_terrain_cue_sink_is_read_only() {
+    const auto course = ground_course(40.0F);
+    std::array<std::byte, 64U> encoded{};
+    const auto model = combat_test::make_combat_test_model(encoded);
+
+    const auto make_cfg = [&]() {
+        auto owner = production_participant(0U, 2U, model);
+        owner.initial = car_at(0.0, -30.0, 0.0);
+        owner.initial.fun_self_index = 0;
+        owner.initial.max_health = owner.initial.current_health = 80;
+        owner.muzzle_half_extent = 0.09F;
+        auto shooter = production_participant(1U, 2U, model);
+        shooter.initial = car_at(-30.0, 0.0, 0.0);
+        shooter.initial.fun_self_index = 1;
+        shooter.initial.max_health = shooter.initial.current_health = 80;
+        shooter.muzzle_half_extent = 0.09F;
+        shooter.front_weapon_ids = {6, -1, -1};
+        shooter.equipment = ammo(4U);
+        shooter.script.assign(120U, CombatScriptInput{});
+        for (std::size_t t = 0; t < 12U; ++t) shooter.script[t].fire_held[0] = true;
+        CombatScenarioConfig cfg;
+        cfg.participants = {owner, shooter};
+        return cfg;
+    };
+
+    CombatScenario without(course, make_cfg());
+    without.run_until({}, 1400U);
+
+    CombatCueLog log;
+    CombatScenario with(course, make_cfg());
+    with.set_cue_sink(&log);
+    with.run_until({}, 1400U);
+
+    check(without.equipment(1U).front[0].remaining == with.equipment(1U).front[0].remaining &&
+              without.car(0U).current_health == with.car(0U).current_health &&
+              without.hits_received(0U).size() == with.hits_received(0U).size(),
+          "terrain cue sink leaves ammunition, health and hits unchanged");
+    // The EMP-missile reaches the far bound at tick 1228 (fixture), the only removal in the run.
+    check(log.events().size() == 1U && log.dropped() == 0U,
+          "a fired weapon-6 shot that leaves the course records one terrain event");
+    if (log.events().size() == 1U) {
+        const auto& event = log.events().front();
+        check(event.cue == mcr::audio::CombatCue::terrain_impact && event.weapon_id == 6 &&
+                  event.terrain_reason == mcr::audio::TerrainExpiry::lifetime,
+              "the bound removal of weapon 6 gives the lifetime sweep event (open caveat)");
+        check(event.tick == 1228U && event.position[0] > 40.0F,
+              "the event is stamped with the removal tick and the bound position");
+    }
+}
+
 } // namespace
 
 // Live-fire hosted shooter (MCR-13 local second participant). Its levels are set per
@@ -739,6 +795,7 @@ int main() {
     test_local_shot_hits_hosted_and_credits_owner();
     test_host_matches_combat_scenario();
     test_live_fire_matches_script_and_validates();
+    test_scenario_terrain_cue_sink_is_read_only();
     if (failures != 0) {
         std::cerr << failures << " fun participant combat check(s) failed\n";
         return 1;

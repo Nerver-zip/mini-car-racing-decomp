@@ -1623,3 +1623,136 @@ Evidence: [THREE-DRIVER-ROUTE.md](../analysis/qa_harness/THREE-DRIVER-ROUTE.md#d
 - `cmake --build --preset dev` and `core` pass; `ctest --preset dev` 100% of 100 executed and `ctest --preset core` 100%
   of 97 executed, both excluding the display-backed tests; `check_docs.py` passes; `mcr_preservation_audit.py`
   regenerated, `--check` passes.
+
+## Readiness-gated launches, driver 2 and the world-40 probe, round 11 (MCR-13, 2026-12-08)
+
+Order: (1) gate tooling and calibration, (2) gated validation on the known-good armor route, (3) P1 unarmored
+control, (4) three-driver runs with driver-2 steering, a front item and a rear item, (5) world-40 reachability,
+(6) checks and the 33-session smoke matrix on the final tree. One Wine session at a time, headless. Before each
+launch the 1-minute load was below 3 (logged in `/tmp/mcr13/pilot-gates.log`, not committed) and the prefix profile
+hash `4cf7647c…` was checked before and after each run; `profile_restored` is true in every manifest below.
+
+### Summary
+
+- **Readiness gate (task 1): implemented and validated on one route.** A gated run of the known-good armor route
+  (`mcr13-r11-gated-armor-a`) reached the race; its telemetry equals the calibration run and the round-7/10 capture
+  `mcr13-p1-armor-m2-a` (1820 pose rows and 860 special rows, maximum difference 0.0; race entered at tick 0 in all three).
+- **P1 unarmored control (task 2): captured, native exact.** Without the purchased armor the Missile takes P1 from 80 to 40
+  at tick 530; the armored run absorbs the same hit (protection 1 to 0, health held at 80). The absorb is isolated.
+- **Driver 2 (task 3): right steer, front item and rear item observed, native exact for driver-2 motion.** Driver 2
+  steers right, fires a garage Missile with U, and drops a garage Oil with O. The native replay has no driver-2 shot and no
+  driver-2 rear item, so those two effects are Original-only.
+- **World 40 (task 4): not reachable through any menu; no pilot spent.** Stated below with the static evidence.
+- **Native changes: none.** No Original mismatch was found that needed a native edit. The one projectile count difference
+  (driver 2's shot) is a replay-scope limit, not a divergence.
+
+### Readiness gate (how it works)
+
+- Runner: `run-mcr03-wine.sh --click-gated SECONDS X Y REFERENCE|@visible TIMEOUT` (repeatable). The session script
+  (`mcr03-headless-session.sh`) runs all gated clicks in one sequencer, so a waiting gate cannot let a later click fire
+  first. Each gate starts at its nominal time, polls the root window (`import`) every 0.5 s, and clicks when the window
+  matches its reference. A gate that reaches its timeout clicks anyway and is logged as `timeout`.
+- Matcher (`analysis/scripts/mcr03-gate-wait.py`): 128x96 grayscale thumbnail, mean absolute difference below 6. Measured:
+  measured on the calibration references: the two championship menus (P0, P1) differ by 0.01, the two selectors by 0.18,
+  the Fun-options screen and its drive-mode variant by 0.01, and the main menu and multiplayer entry by 24.9. The intro
+  reference `@visible` waits for a drawn frame (mean luminance at least 12).
+- References (`analysis/qa_harness/fun_gate_refs.py`): a calibration run with `--capture-screens` takes a root capture one
+  second before each click. The screen before each click is named by `plan_route` (`p<d>_sel_m<j>`, `p<d>_champ`,
+  `p<d>_champ_bought`, `p<d>_garage_weapons|special|defense|bought`, `course_selector`). References are written to
+  `analysis/raw/qa-harness/gate-refs/<NAME>/` (ignored). Driver-2 screens have no reference of their own; they use the
+  driver-1 reference (same layout, the name differs). The manifest records each alias (`reference_alias`) and each fixed step.
+- Without `--gate-refs` the route is the fixed-time route, unchanged (`build_route` matches the pre-round snapshot for 13
+  configurations; unit test `PurchaseRouteModelTest.test_plan_route_names_each_click_and_keeps_the_clicks`).
+- Blind spots (measured on the calibration references, threshold 6): the P0 and P1 championship menus differ by 0.01
+  (0.07% of pixels at full resolution), the P0 and P1 selectors by 0.18, the Fun-options screen and its drive-mode variant by
+  0.01, the Fun-options screen and its money step by 0.14, the P1 garage weapons and special tabs by 0.69, and the P1
+  selector steps m0 and m1 by 0.76. All of these are far under the threshold, so the gate cannot tell them apart. A lost
+  click that leaves one of these screens in place is not caught; it falls through to the next gate, which also matches
+  (the next expected screen is distinct from the one before it only in some steps). The Fun-options radio click is not
+  visible to any gate. Gating therefore protects against the launch-timing failures seen in round 10 (late start, slow
+  menu), not against every lost click.
+
+### Pilots (round 11: six new pilots, path A 3 of 3, path B 3 of 3, task 4 none)
+
+| Run | Path | Setup | Outcome |
+| --- | --- | --- | --- |
+| `mcr13-r11-calib-armor-a` | A | armor route (`--buy weapon:3 --buy1 special:2 --model1 2`), fixed time, `--capture-screens` | **captured** (race entered). P1 protection 1 to 0 at 530; P1 80 to 40 at 650. Produced the 21 references. |
+| `mcr13-r11-gated-armor-a` | A | same route, `--gate-refs gate-refs/mcr13-r11-calib-armor-a` (task 1 validation) | **captured**; 22 of 22 gates matched (intro after 10 polls, 5.1 s; the others at the first poll; no timeout). Equal to the calibration run and to `mcr13-p1-armor-m2-a`: 1820 pose rows and 860 special rows, maximum difference 0.0. |
+| `mcr13-r11-p1-control-gated-a` | A | `--buy weapon:3 --buy1 none --model1 2`, gated (task 2) | **captured**; 17 of 18 gates at the first poll (intro 3.8 s). P1 80 to 40 at 530 with no absorb (protection 0 throughout). Native exact (below). |
+| `mcr13-r11-p2-missile-a` | B | `--buy none --drivers 3 --buy2 weapon:3 --model2 0`; P2 keys `500:510:0x09`, `510:600:0x01`, `540:546:0x40` (U); gated | **captured**; driver 2 Missile bought; native compared (below). |
+| `mcr13-r11-p2-glue-rear-b` | B | `--buy2 defense:3 --model2 0`, P2 rear `540:546:0x80` (O), `--rear-trace` | **no drop**. Glue is not mountable on the Micro (model 0 defense mask `010000000`; only Oil), so the purchase did not register. Counted as a pilot. |
+| `mcr13-r11-p2-oil-rear-c` | B | `--buy2 defense:2 --model2 0`, same keys and trace | **captured**; one rear object of deployer 2 at tick 540 (kind 1; inferred Oil, the P0 glue run's kind is 2). Native compared (below). |
+
+Gate timeouts: none in the five gated launches (the fallback path was not exercised). Fixed steps: the driver-2 defense-item
+click in the two defense runs (no `p1_garage_defense` reference).
+
+### Result 1: readiness gate on the armor route (task 1)
+
+- All five gated launches reached the race (`gated-armor-a`, `p1-control-gated-a`, `p2-missile-a`, `p2-glue-rear-b`,
+  `p2-oil-rear-c`). The fixed-time calibration run also reached it. Whether the gate removes the round-10 failures
+  under load is not measured: this round did not run the fixed-time route under the same load.
+- The intro gate waited 3.8 to 7.0 s in every launch: the first drawn frame appeared about 39 to 42 s after runner start, so the
+  nominal intro-skip click (35 s) was early in each launch. Later gates matched at their first poll, so the menus stayed in step.
+- Gated-run telemetry equals the calibration run and the round-10 capture (`mcr13-p1-armor-m2-a`) on every tick
+  (pose 1820 rows, special 860 rows, both maximum differences 0.0). The race-start identity is the telemetry tick:
+  race entry is tick 0 in all three.
+
+### Result 2: P1 unarmored control (task 2)
+
+- `mcr13-r11-p1-control-gated-a` (native: `fun_pair_compare.py --model0 0 --weapon 3 --rounds 1 --model1 2 --fire-tick 504
+  --hold-until 506 --end-tick 900 --world 41 --levels 0,0,0`, replay rebuilt from the current libraries): P0 health and
+  motion equal (402 ticks); P1 health change at 530 (80 to 40) equal; P1 protection rows equal (zero); projectile
+  maximum difference 4.9e-9.
+- Armor effect: the armored run and the control share P0's Missile, the front taps and the route, and differ only in P1's
+  purchase. The armored P1 absorbs at 530 and takes 40 at 650 instead. Round-10 blocker 2 (unarmored control missing) is closed.
+
+### Result 3: driver 2 in three-driver Fun (task 3)
+
+Driver 2 starts at (4.22265, -2.43921), heading +Y. P0 (5.48265) and P1 (4.85265) are parked in all three runs.
+
+| Tick | Original, `mcr13-r11-p2-missile-a` (driver 2 keys) | Native |
+| ---: | --- | --- |
+| 505 to 520 | right steer with throttle (`0x09` to 510, then `0x01`): forward x-component 0.0024 at 505, 0.0153 at 510, 0.0110 at 515 | equal (see below) |
+| 540 | U tap (`0x40`): one projectile at (4.225, -2.101), flying +Y; gone by tick 640 | no driver-2 shot modelled: projectile count 1 (Original) against 0 (native) at tick 540 |
+| 700 | driver 2 at (4.2284, -0.3226) (pose trace); no health change in any car | driver 2 position and velocity equal to 2.8e-11; P0 and P1 equal |
+
+- `mcr13-r11-p2-oil-rear-c` (same route, Oil, O tap `540:546:0x80`): one new object in the rear pool at tick 540 with
+  deployer 2 (kind 1); the P0 glue run (`mcr13-glue-m4-rear-b`) shows its P0 drop at tick 504 with deployer 0. Driver-2
+  motion equal to native (2.8e-11); no health change; projectile and rear comparisons equal (no projectile is in the
+  native run, so the object itself is not compared).
+- Steer pattern, driver 2 right steer: x rises from 4.22265 to 4.22842 by tick 700 and the heading returns to straight after
+  release. P1 is parked 0.63 units to the right; no car-to-car contact was seen.
+- Purchase route for driver 2: feasible. The Missile (cell 3) and Oil (defense cell 2) install on the Micro; Glue does not
+  (no Glue slot on model 0).
+
+### Result 4: world 40 (task 4): not reachable, no pilot
+
+- Time Trial and Versus use the Liga A to G resources, which the menus accept for resources 0 to 34 only
+  ([MCR-07 course world](../analysis/evidence/MCR-07-COURSE-WORLD.md): "accepts only the 35 confirmed Liga A-G resources,
+  0–34").
+- Fun uses 41 to 51 (eleven tracks). `<` on the first track is clamped, and `Random` is `rand() % 11` over the same eleven
+  tracks ([FRONTEND-LOCAL-PLAYERS](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md)).
+- No menu route in the harness reaches 35 to 40. World 40 (the only multi-layer course, four layer-1 faces) therefore stays
+  blocked for the bridge and overpass rows. The layered-course behaviour is verified on course 10 (Time Trial bridge round
+  trip, MCR-10 `bridge-c10`, 6450 of 6450 MATCH). That is a different world and does not replace world 40.
+
+### Validation (round 11)
+
+- `build_route` output unchanged for the 13 snapshot configurations; `tests/test_fun_upgrade_runtime.py` 11 of 11 pass
+  (new planner-name test included).
+- Gate matcher offline on the earlier captures (no display): `picker-97s` against the `picker-91s` reference matches
+  (0.07); `picker-79s` and `picker-127s` are rejected (23.6 and 23.6).
+- Sequencer: the five gated launches each logged their gates in increasing time order, every click after its gate. A separate
+  stub test of the sequencer was started, but its output was not kept, so it is not counted as validation.
+- `cmake --build --preset dev` and `core` pass. `ctest --preset dev` 100 of 100 executed and `ctest --preset core` 97 of 97 executed, both excluding the display-backed tests. `inventory-audit-check` failed before the regeneration (the list gained the new `MCR-13-PR-DESCRIPTION.md`, one line in `analysis/inventory/reconciliation.json`) and passes after it. `check_docs.py` passes; `mcr_preservation_audit.py` regenerated and `--check` passes.
+- Smoke matrix (task 5): `env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3
+  analysis/scripts/mcr-fun-frontend-smoke.py --mode all` on `build/dev/mini-car-racing` (SHA-256 `f52fcbe7…`):
+  **33 of 33 PASS, 0 FAIL**, exit 0 (deathmatch, capture and keep over tracks 0 to 10). Log:
+  `analysis/raw/fun-smoke-matrix/smoke-round11-tree.log` (ignored). The smoke is not a parity proof.
+
+### Open after round 11
+
+1. Gate blind spots above (look-alike screens; the Fun-options radio).
+2. Driver-2 shot and rear item are Original-only: the native replay does not model a driver-2 weapon or rear object.
+3. World 40 and its bridge and overpass rows: no menu route. A prepared run in another world would not cover world 40.
+4. Four local drivers in Fun, pitched shots, and the sloped and lateral shot comparison (round-9 blocker 3) are unchanged.

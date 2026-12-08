@@ -89,6 +89,21 @@ ROUTE = [
     (96, 55, 440),   # next -> course selector
     (102, 443, 449),  # start race
 ]
+# The same clicks as ROUTE with the screen before each click (plan_route names).
+ROUTE_SCREENS = [
+    (35, 320, 240, "@visible"),
+    (48, 82, 155, "main_menu"),
+    (61, 78, 399, "mp_entry"),
+    (66, 531, 411, "split_screen"),
+    (68, 444, 449, "split_screen_fun"),
+    (72, 319, 96, "fun_options"),
+    (76, 245, 302, "fun_options_dm"),
+    (80, 439, 432, "p0_sel_m0"),
+    (84, 55, 440, "p0_champ"),
+    (90, 439, 432, "p1_sel_m0"),
+    (96, 55, 440, "p1_champ"),
+    (102, 443, 449, "course_selector"),
+]
 # The shim presents one keyboard state to the game, so every local driver reads the
 # same arrows unless its own binding differs. Seeding Bravo (driver 1) with W/A/S/D,
 # Z (front 1) and X (rear) keeps participant 1 off the keys the shim sends. Earlier
@@ -126,45 +141,113 @@ def cell_xy(cell: int) -> tuple[int, int]:
     return (54 + 66 * (cell - 1), 402)
 
 
-def garage_visit(buy: str, gap: int, t: int) -> tuple[list[tuple[float, int, int]], int]:
+def garage_visit(buy: str, gap: int, t: int, who: int = 0
+                 ) -> tuple[list[tuple[float, int, int, str]], int]:
     """One garage visit from a championship menu: garage, purchase cell(s), back.
 
-    `t` is the time of the garage click. Returns the clicks and the time after the
-    return to the championship menu (one gap after the Back click).
+    `t` is the time of the garage click and `who` the participant (names the screens).
+    Returns the clicks as (time, x, y, screen-before) and the time after the return to
+    the championship menu (one gap after the Back click).
     """
     kind, _, number = buy.partition(":")
     if not number.isdigit():
         raise ValueError("buy must be weapon:N, defense:N, special:N or none")
     cell = int(number)
-    steps: list[tuple[float, int, int]] = [(t, 170, 441)]  # garage
+    steps: list[tuple[float, int, int, str]] = [(t, 170, 441, f"p{who}_champ")]  # garage
     t += gap
     if kind == "special":
         if cell not in SPECIAL_CELLS:
             raise ValueError("special cell must be 1..4")
-        steps.append((t, *GARAGE_SPECIAL_TAB))
+        steps.append((t, *GARAGE_SPECIAL_TAB, f"p{who}_garage_weapons"))
         t += gap
-        steps.append((t, *cell_xy(cell)))
+        steps.append((t, *cell_xy(cell), f"p{who}_garage_special"))
     elif kind == "weapon":
         if cell not in WEAPON_CELLS:
             raise ValueError("weapon cell must be 1..9")
-        steps.append((t, *cell_xy(cell)))
+        steps.append((t, *cell_xy(cell), f"p{who}_garage_weapons"))
     elif kind == "defense":
         if cell not in DEFENSE_CELLS:
             raise ValueError("defense cell must be 1..5")
-        steps.append((t, *GARAGE_DEFENSE_TAB))
+        steps.append((t, *GARAGE_DEFENSE_TAB, f"p{who}_garage_weapons"))
         t += gap
-        steps.append((t, *cell_xy(cell)))
+        steps.append((t, *cell_xy(cell), f"p{who}_garage_defense"))
     else:
         raise ValueError("buy must be weapon:N, defense:N, special:N or none")
     t += gap
-    steps.append((t, *GARAGE_BACK))  # championship menu
+    steps.append((t, *GARAGE_BACK, f"p{who}_garage_bought"))  # championship menu
     t += gap
     return steps, t
 
 
+def plan_route(buy: str | None, gap: float,
+               model: int = 0, drivers: int = 2,
+               buy1: str | None = None, model1: int = 0,
+               buy2: str | None = None, model2: int = 0
+               ) -> list[tuple[float, int, int, str]]:
+    """Menu route as (time, x, y, screen-before) for each click (MCR-13 round 11).
+
+    The screen name is the screen shown before the click: `@visible` (the intro), `main_menu`,
+    `p<d>_sel_m<j>` (driver d's vehicle selector after j '>' steps), `p<d>_champ` and
+    `p<d>_champ_bought` (championship menu before and after a garage visit), and the garage
+    screens `p<d>_garage_weapons`, `_special`, `_defense` and `_bought`. The names are the keys of
+    the readiness-gate references (fun_gate_refs.py), so the same screen has the same name in
+    every route variant. `build_route` returns the same clicks without the names.
+    """
+    if drivers not in (2, 3):
+        raise ValueError("drivers must be 2 or 3")
+    if buy is None and buy1 is None and buy2 is None and drivers == 2 and model1 == 0:
+        return list(ROUTE_SCREENS)
+    gap = int(gap)  # the runner accepts integer click times only
+    if gap < 1:
+        raise ValueError("gap must be at least 1 second")
+    if not 0 <= model <= 7:
+        raise ValueError("model must be 0..7")
+    if not 0 <= model1 <= 7:
+        raise ValueError("model1 must be 0..7")
+    if not 0 <= model2 <= 7:
+        raise ValueError("model2 must be 0..7")
+    if buy2 is not None and drivers != 3:
+        raise ValueError("buy2 needs drivers=3")
+    head = [step for step in ROUTE_SCREENS if step[0] <= 72]
+    head.append((73, *MONEY_HIGH[1:], "fun_options_dm"))
+    t = 76
+    tail: list[tuple[float, int, int, str]] = [(t, 245, 302, "fun_options_money")]  # Ok -> P0 selector
+    for j in range(model):  # P0 vehicle selector: next car ('>'), as fun_upgrade_runtime.py
+        t += 3
+        tail.append((t, 528, 368, f"p0_sel_m{j}"))
+    t += gap
+    tail.append((t, 439, 432, f"p0_sel_m{model}"))  # P0 championship menu (Buy car)
+    t += gap
+    champ = "p0_champ"
+    if buy is not None and buy != "none":
+        steps, t = garage_visit(buy, gap, t, 0)  # P0 purchase; 'none' is the control route
+        tail.extend(steps)
+        champ = "p0_champ_bought"
+    for driver in range(1, drivers):
+        tail.append((t, 55, 440, champ))  # previous Start -> participant `driver` vehicle selector
+        model_d = {1: model1, 2: model2}[driver]
+        buy_d = {1: buy1, 2: buy2}[driver]
+        for j in range(model_d):  # participant selector: next car ('>'), before Buy car
+            t += 3
+            tail.append((t, 528, 368, f"p{driver}_sel_m{j}"))
+        t += gap
+        tail.append((t, 439, 432, f"p{driver}_sel_m{model_d}"))  # championship menu (Buy car)
+        t += gap
+        champ = f"p{driver}_champ"
+        if buy_d is not None and buy_d != "none":
+            steps, t = garage_visit(buy_d, gap, t, driver)  # participant purchase
+            tail.extend(steps)
+            champ = f"p{driver}_champ_bought"
+    tail.append((t, 55, 440, champ))  # last Start -> course selector
+    t += gap
+    tail.append((t, 443, 449, "course_selector"))  # start race
+    return head + tail
+
+
 def build_route(buy: str | None, gap: float,
                 model: int = 0, drivers: int = 2,
-                buy1: str | None = None, model1: int = 0) -> list[tuple[float, int, int]]:
+                buy1: str | None = None, model1: int = 0,
+                buy2: str | None = None, model2: int = 0) -> list[tuple[float, int, int]]:
     """Menu route. Without a purchase this is the MCR-13 two-driver route unchanged.
 
     With a purchase (buy = 'weapon:N', 'defense:N' or 'special:N') the Fun options money is
@@ -180,7 +263,8 @@ def build_route(buy: str | None, gap: float,
     same clicks as P1: Start on the previous championship menu opens the next vehicle
     selector, then Buy car. Driver 2 (the third driver) is inferred from the graph and the
     four-player Versus route (THREE-DRIVER-ROUTE.md). `buy1` (same grammar) adds a garage
-    visit for participant 1 from its championship menu.
+    visit for participant 1 from its championship menu; `buy2` and `model2` do the same for
+    driver 2 (three drivers only).
 
     `model1` (0..7, default 0) steps participant 1's vehicle selector with '>' before its
     'Buy car'. The Micro (model 0) has no Special slot (FRONTEND-GARAGE-ROUTES.md, "Slots per
@@ -188,46 +272,8 @@ def build_route(buy: str | None, gap: float,
     garage then answers "Not available for this car!" and nothing is bought. With model1 = 0
     the route is the same as before.
     """
-    if drivers not in (2, 3):
-        raise ValueError("drivers must be 2 or 3")
-    if buy is None and buy1 is None and drivers == 2 and model1 == 0:
-        return list(ROUTE)
-    gap = int(gap)  # the runner accepts integer click times only
-    if gap < 1:
-        raise ValueError("gap must be at least 1 second")
-    if not 0 <= model <= 7:
-        raise ValueError("model must be 0..7")
-    if not 0 <= model1 <= 7:
-        raise ValueError("model1 must be 0..7")
-    head = [step for step in ROUTE if step[0] <= 72]
-    head.append(MONEY_HIGH)
-    t = 76
-    tail: list[tuple[float, int, int]] = [(t, 245, 302)]  # Fun options Ok -> P0 selector
-    for _ in range(model):  # P0 vehicle selector: next car ('>'), as fun_upgrade_runtime.py
-        t += 3
-        tail.append((t, 528, 368))
-    t += gap
-    tail.append((t, 439, 432))  # P0 championship menu (Buy car after a model step)
-    t += gap
-    if buy is not None and buy != "none":
-        steps, t = garage_visit(buy, gap, t)  # P0 purchase; 'none' is the control route
-        tail.extend(steps)
-    for driver in range(1, drivers):
-        tail.append((t, 55, 440))  # previous Start -> participant `driver` vehicle selector
-        if driver == 1:
-            for _ in range(model1):  # participant 1 selector: next car ('>'), before Buy car
-                t += 3
-                tail.append((t, 528, 368))
-        t += gap
-        tail.append((t, 439, 432))  # participant `driver` championship menu (Buy car)
-        t += gap
-        if driver == 1 and buy1 is not None and buy1 != "none":
-            steps, t = garage_visit(buy1, gap, t)  # participant 1 purchase
-            tail.extend(steps)
-    tail.append((t, 55, 440))  # last Start -> course selector
-    t += gap
-    tail.append((t, 443, 449))  # start race
-    return head + tail
+    return [(t, x, y) for t, x, y, _ in plan_route(buy, gap, model, drivers, buy1, model1,
+                                                    buy2, model2)]
 
 
 def sha256(path: Path) -> str:

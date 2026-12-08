@@ -120,4 +120,21 @@ void emit_single_cue(CombatCueLog* log, audio::CombatCue cue, std::uint64_t tick
     append(log, cue, -1, tick, position.has_value(), position.value_or(std::array<float, 2U>{}));
 }
 
+std::optional<audio::SoundId> sound_for_cue_event(const CombatCueEvent& event) noexcept {
+    if (event.cue == audio::CombatCue::terrain_impact)
+        return audio::terrain_impact_sound_for_expiry(event.terrain_reason, event.weapon_id);
+    return audio::wired_sound_for(event.cue, event.weapon_id);
+}
+
+void route_cue_events(std::span<const CombatCueEvent> events, const CuePlayFn& play) {
+    if (!play) return;
+    for (const auto& event : events) {
+        const auto id = sound_for_cue_event(event);
+        if (!id) continue;
+        play(*id, event.tick,
+             event.has_position ? std::optional<std::array<float, 2U>>(event.position)
+                                : std::nullopt);
+    }
+}
+
 } // namespace mcr::simulation

@@ -52,6 +52,7 @@ from analysis.qa_harness.fun_duel_run import (  # noqa: E402
     WEAPON_CELLS,
     build_route,
     load_seeded_profile,
+    plan_route,
     parse_p1_span,
     sha256,
 )
@@ -242,6 +243,19 @@ def main() -> int:
     ap.add_argument("--model1", type=int, default=0,
                     help="participant 1 car model 0..7 ('>' steps before its Buy car; a Special "
                          "purchase needs 1..7, the Micro has no Special slot)")
+    ap.add_argument("--buy2", default=None, metavar="weapon:N|defense:N|special:N",
+                    help="garage purchase for driver 2 (--drivers 3 only)")
+    ap.add_argument("--model2", type=int, default=0,
+                    help="driver 2 car model 0..7 ('>' steps before its Buy car; --drivers 3 only)")
+    ap.add_argument("--gate-refs", default=None, metavar="DIR",
+                    help="readiness gate (MCR-13 round 11): click each step only after the root "
+                         "window matches DIR/<screen>.bin (fun_gate_refs.py); steps without a "
+                         "reference keep the fixed time. Default: fixed-time clicks")
+    ap.add_argument("--gate-timeout", type=int, default=45,
+                    help="seconds a gate waits before it clicks anyway (logged as timeout)")
+    ap.add_argument("--capture-screens", action="store_true",
+                    help="calibration: root capture one second before each step's click "
+                         "(picker-<s>s.ppm), the source of fun_gate_refs.py references")
     ap.add_argument("--end-tick", type=int, default=900)
     ap.add_argument("--timeout", type=int, default=600, help="hard runner timeout, seconds")
     ap.add_argument("--pose-um", default="", metavar="X,Y,Z,YAW,FX,FY",
@@ -278,10 +292,21 @@ def main() -> int:
         raise SystemExit("--buy must be weapon:N (1..9), defense:N (1..5), special:N (1..4) "
                          "or none (control: no garage purchase)")
     try:
-        route = build_route(args.buy, args.gap, args.model, drivers=args.drivers, buy1=args.buy1,
-                            model1=args.model1)
+        plan = plan_route(args.buy, args.gap, args.model, drivers=args.drivers, buy1=args.buy1,
+                          model1=args.model1, buy2=args.buy2, model2=args.model2)
     except ValueError as err:
         raise SystemExit(f"route: {err}")
+    route = [(t, x, y) for t, x, y, _ in plan]
+    screens = [name for _, _, _, name in plan]
+    if args.capture_screens:
+        for sec, _, _, name in plan:
+            if name != "@visible" and sec - 1 not in args.capture_at:
+                args.capture_at.append(int(sec) - 1)
+    gate_dir = Path(args.gate_refs).resolve() if args.gate_refs else None
+    if gate_dir is not None and not gate_dir.is_dir():
+        raise SystemExit(f"--gate-refs is not a directory: {gate_dir}")
+    if args.gate_timeout < 1 or args.gate_timeout > 90:
+        raise SystemExit("--gate-timeout must be 1 through 90 seconds")
     seed = SEED3 if args.drivers == 3 else SEED
     p2_spans = [parse_key_span(s) for s in args.p2_key]
     if p2_spans and args.drivers != 3:
@@ -358,16 +383,52 @@ def main() -> int:
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
     env["MCR03_TIMEOUT_SECONDS"] = str(args.timeout)
     env["MCR03_CAPTURE_SCREEN"] = "1"
-    env["MCR03_CAPTURE_DELAY_SECONDS"] = str(route[-1][0] + 5)
     cmd = ["bash", str(RUNNER), "--qa-shim-config", str(config), "--qa-io-dir", str(qa_io)]
-    for sec, x, y in route:
-        cmd += ["--click-after", str(sec), str(x), str(y)]
+    gate_steps: list[dict] = []
+    for index, ((sec, x, y), name) in enumerate(zip(route, screens)):
+        ref = None
+        used = name
+        if gate_dir is not None:
+            if name == "@visible":
+                ref = "@visible"
+            else:
+                # Driver 2 screens have the layout of driver 1's (only the name differs), so
+                # they fall back to the p1_ reference when no p2_ reference exists.
+                candidates = [name] + (["p1_" + name[3:]] if name.startswith("p2_") else [])
+                for candidate in candidates:
+                    if (gate_dir / f"{candidate}.bin").is_file():
+                        ref = str(gate_dir / f"{candidate}.bin")
+                        used = candidate
+                        break
+        if ref is None:
+            cmd += ["--click-after", str(sec), str(x), str(y)]
+        else:
+            cmd += ["--click-gated", str(sec), str(x), str(y), ref, str(args.gate_timeout)]
+        gate_steps.append({"index": index, "time": sec, "click": [x, y], "screen": name,
+                           "mode": "fixed" if ref is None else "gated",
+                           "reference": None if ref is None else Path(ref).name,
+                           "reference_alias": used != name})
     for sec in args.capture_at:
         cmd += ["--capture-at", str(sec)]
     cmd.append(args.iso)
+    if gate_dir is not None:
+        # Gated clicks can fire after their nominal time: leave room for the last one.
+        capture_delay = route[-1][0] + 5 + args.gate_timeout
+    else:
+        capture_delay = route[-1][0] + 5
+    env["MCR03_CAPTURE_DELAY_SECONDS"] = str(capture_delay)
 
     manifest = {
         "run": args.name,
+        "screens": screens,
+        "gate": {"refs": None if gate_dir is None else str(gate_dir),
+                 "timeout": args.gate_timeout,
+                 "gated_steps": sum(1 for s in gate_steps if s["mode"] == "gated"),
+                 "fixed_steps": [s["index"] for s in gate_steps if s["mode"] == "fixed"],
+                 "steps": gate_steps},
+        "capture_screens": args.capture_screens,
+        "buy2": args.buy2,
+        "model2": args.model2,
         "label": ("garage purchase, scripted keys and prepared P0 pose only: no weapon round, "
                   "health, score or projectile field is prepared or injected")
                  if pose_values else
@@ -408,6 +469,9 @@ def main() -> int:
         (session / "runner_stdout.log").write_text(proc.stdout, encoding="utf-8")
         (session / "runner_stderr.log").write_text(proc.stderr, encoding="utf-8")
         manifest["runner_exit"] = proc.returncode
+        for line in proc.stdout.splitlines():
+            if line.startswith("Evidence directory: "):
+                manifest["evidence_dir"] = line.split(": ", 1)[1].strip()
     except subprocess.TimeoutExpired:
         manifest["status"] = "timeout"
     finally:
@@ -417,6 +481,11 @@ def main() -> int:
             PROFILE.unlink()
         manifest["profile_restored"] = (sha256(PROFILE) if PROFILE.is_file() else None) == before_hash
         manifest["seconds"] = round(time.time() - started, 1)
+        evidence = manifest.get("evidence_dir")
+        gate_log = Path(evidence) / "gate-log.txt" if evidence else None
+        if gate_log is not None and gate_log.is_file():
+            shutil.copy2(gate_log, session / "gate-log.txt")
+            manifest["gate"]["log"] = [line for line in gate_log.read_text(errors="replace").splitlines() if line]
         shim_log = qa_io / "shim.log"
         text = shim_log.read_text(errors="replace") if shim_log.is_file() else ""
         manifest["hooks_verified"] = "verified QA hooks on canonical AsphaltDuell.exe" in text
