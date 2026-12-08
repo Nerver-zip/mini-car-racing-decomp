@@ -67,6 +67,32 @@ void emit_projectile_hit_cues(CombatCueLog* log,
     }
 }
 
+void emit_ordered_projectile_cues(CombatCueLog* log,
+                                  std::span<const FunProjectileCueRequest> requests,
+                                  std::uint64_t tick, bool include_hits) noexcept {
+    if (!log) return;
+    for (const auto& request : requests) {
+        if (request.kind == FunProjectileCueKind::vehicle) {
+            if (!include_hits || request.blocked) continue;
+            const auto cue = request.weapon_id == 9 ? audio::CombatCue::rear_explode
+                                                     : audio::CombatCue::front_impact;
+            if (request.weapon_id >= 0 && request.weapon_id <= 9)
+                append(log, cue, request.weapon_id, tick, true, request.position);
+            continue;
+        }
+        CombatCueEvent event;
+        event.cue = audio::CombatCue::terrain_impact;
+        event.weapon_id = request.weapon_id;
+        event.tick = tick;
+        event.has_position = true;
+        event.position = request.position;
+        event.terrain_reason = request.kind == FunProjectileCueKind::ground ? audio::TerrainExpiry::ground
+            : request.kind == FunProjectileCueKind::edge ? audio::TerrainExpiry::edge
+                                                        : audio::TerrainExpiry::lifetime;
+        log->push(event);
+    }
+}
+
 void emit_terrain_expiry_cues(CombatCueLog* log,
                               std::span<const FunProjectileExpiryEvent> expired,
                               std::uint64_t tick) noexcept {

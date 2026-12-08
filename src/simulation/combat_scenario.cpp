@@ -274,9 +274,24 @@ void CombatScenario::probe_set_car_pose(std::uint8_t id, double x, double y, dou
     car.vel_z = 0.0;
     car.speed = std::sqrt(vx * vx + vy * vy);
 }
+void CombatScenario::probe_set_car_position(std::uint8_t id, double x, double y, double z) {
+    auto& car = at(id).car;
+    car.pos_x = x;
+    car.pos_y = y;
+    car.pos_z = z;
+}
+bool CombatScenario::probe_prepare_emp_sweep(std::uint8_t id) {
+    return at(id).front.world().probe_prepare_emp_sweep();
+}
+bool CombatScenario::probe_prepare_mixed_impact(std::uint8_t id) {
+    return at(id).front.world().probe_prepare_mixed_impact();
+}
 bool CombatScenario::low_health_latched(std::uint8_t id) const { return at(id).low_health.latched(); }
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {
     return at(id).front.world().shots();
+}
+std::span<const FunProjectileCueRequest> CombatScenario::projectile_cue_requests(std::uint8_t id) const {
+    return at(id).front.world().cue_requests();
 }
 std::vector<FunRearMineWorld::Mine> CombatScenario::rear_objects(std::uint8_t id) const {
     (void)at(id);
@@ -440,7 +455,7 @@ const CombatTickRecord& CombatScenario::step() {
         p.front.update_scripted(p.car, p.params, p.spec.muzzle_half_extent, p.equipment, held,
                                 targets);
         const std::size_t live_after = p.front.world().shots().size();
-        emit_terrain_expiry_cues(cue_sink_, p.front.world().expired(), tick_);
+        emit_ordered_projectile_cues(cue_sink_, p.front.world().cue_requests(), tick_, false);
 
         const auto hits = p.front.world().hits();
         combat_.observe(hits);

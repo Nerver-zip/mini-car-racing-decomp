@@ -297,6 +297,133 @@ int main(int argc, char** argv) {
         check(hit_count == 1U && victim == 1U, "vehicle hit: one hit on participant 1");
     }
 
+    // QA mixed-impact preparation: one original-constructed EMP record becomes
+    // a ground-bound Plasma and a second EMP reaches the target on the same update.
+    {
+        auto course = CourseCollisionWorld::flat_plane(40.0F);
+        FunFrontProjectileWorld world(course);
+        world.reset({6, -1, -1});
+        auto owner = car_at(5.482646, 0.0, 0.0, 3.141593, -1.0, 0.0, 0.0);
+        auto target = car_at(4.852646, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        target.current_health = 60;
+        const auto target_params = radius_params(0.05F);
+        FunRefillState target_equipment{};
+        const std::array<FunFrontProjectileWorld::Target, 1> targets{
+            {{&target, &target_params, &target_equipment, 1U}}};
+        auto ammo = one_round();
+        check(!world.probe_prepare_mixed_impact(), "mixed probe refuses an empty pool");
+        for (unsigned t = 0; t < 6U; ++t)
+            world.update(owner, params, muzzle_extent, ammo, {t == 0U, false, false},
+                         {t == 0U, false, false}, targets);
+        check(world.probe_prepare_mixed_impact(), "mixed probe prepares one live EMP");
+        check(!world.probe_prepare_mixed_impact(), "mixed probe refuses a non-single pool");
+        world.update(owner, params, muzzle_extent, ammo, {}, {}, targets);
+        const auto requests = world.cue_requests();
+        check(requests.size() == 3U, "mixed probe produces three ordered requests");
+        if (requests.size() == 3U) {
+            check(requests[0].kind == FunProjectileCueKind::ground && requests[0].weapon_id == 2 &&
+                      requests[1].kind == FunProjectileCueKind::vehicle && requests[1].weapon_id == 6 &&
+                      requests[2].kind == FunProjectileCueKind::sweep && requests[2].weapon_id == 6,
+                  "mixed probe orders ground, vehicle, then sweep");
+        }
+    }
+
+    // QA preparation for the Original simultaneous-sweep experiment: reject an
+    // empty pool, clone one constructed EMP, then observe the real compaction pass.
+    {
+        auto course = CourseCollisionWorld::flat_plane(40.0F);
+        FunFrontProjectileWorld world(course);
+        world.reset({6, -1, -1});
+        auto owner = car_at(0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        auto ammo = one_round();
+        check(!world.probe_prepare_emp_sweep(), "EMP sweep probe refuses an empty pool");
+        world.update(owner, params, muzzle_extent, ammo, {true, false, false}, {true, false, false});
+        check(world.probe_prepare_emp_sweep(), "EMP sweep probe clones a live EMP");
+        check(!world.probe_prepare_emp_sweep(), "EMP sweep probe refuses a non-single pool");
+        world.update(owner, params, muzzle_extent, ammo, {}, {});
+        const auto requests = world.cue_requests();
+        check(requests.size() == 3U && world.shots().empty(), "EMP sweep probe expires all three");
+        if (requests.size() == 3U) {
+            const std::array<float, 3U> expected{0.0F, -0.2F, 0.2F};
+            for (std::size_t i = 0; i < 3U; ++i)
+                check(requests[i].kind == FunProjectileCueKind::sweep &&
+                          std::fabs(requests[i].position[1] - expected[i]) < 1e-5F,
+                      "EMP sweep probe preserves original swap-and-recheck order");
+        }
+    }
+
+    // Three independently placed shots cross the bound on tick 4. The original
+    // swap-and-recheck sweep removes slots 0, 2, 1, distinguishable by their Y.
+    {
+        auto course = CourseCollisionWorld::flat_plane(2.0F);
+        FunFrontProjectileWorld world(course);
+        world.reset({6, 6, 6});
+        auto owner = car_at(0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        auto ammo = one_round();
+        ammo.front[1] = {1U, 1U, 1U};
+        ammo.front[2] = {1U, 1U, 1U};
+        for (std::uint64_t t = 0; t <= 4U; ++t) {
+            std::array<bool, 3U> fire{};
+            if (t < 3U) {
+                const double age = static_cast<double>(5U - t);
+                const double displacement = age / 120.0 + (10.0 / 14400.0) * age * (age + 1.0) / 2.0;
+                owner.pos_x = 2.002 - displacement - muzzle_extent;
+                owner.pos_y = 0.2 * static_cast<double>(t);
+                fire[t] = true;
+            }
+            world.update(owner, params, muzzle_extent, ammo, fire, fire);
+            if (t < 4U) check(world.expired().empty(), "EMP bound setup: no early expiry");
+            if (t == 4U) {
+                const auto requests = world.cue_requests();
+                check(requests.size() == 3U, "EMP bound sweep: three requests");
+                if (requests.size() == 3U) {
+                    const std::array<float, 3U> expected{0.0F, 0.4F, 0.2F};
+                    for (std::size_t i = 0; i < 3U; ++i) {
+                        check(requests[i].kind == FunProjectileCueKind::sweep &&
+                                  std::fabs(requests[i].position[1] - expected[i]) < 1e-5F,
+                              "EMP bound sweep: swap-and-recheck order 0, 2, 1");
+                    }
+                }
+            }
+        }
+    }
+
+    // Three simultaneous EMP impacts: all vehicle requests precede the removal
+    // sweep, even though each shot leaves the pool on that same update.
+    {
+        auto course = CourseCollisionWorld::flat_plane(40.0F);
+        FunFrontProjectileWorld world(course);
+        world.reset({6, 6, 6});
+        auto owner = car_at(0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        auto target = car_at(3.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        target.current_health = 500;
+        const auto target_params = radius_params(1.0F);
+        FunRefillState target_equipment{};
+        const std::array<FunFrontProjectileWorld::Target, 1> targets{
+            {{&target, &target_params, &target_equipment, 1U}}};
+        auto ammo = one_round();
+        ammo.front[1] = {1U, 1U, 1U};
+        ammo.front[2] = {1U, 1U, 1U};
+        bool saw_volley = false;
+        for (std::uint64_t t = 0; t <= 200U; ++t) {
+            const std::array<bool, 3U> fire{t == 0U, t == 0U, t == 0U};
+            world.update(owner, params, muzzle_extent, ammo, fire, fire, targets);
+            if (world.hits().empty()) continue;
+            const auto requests = world.cue_requests();
+            saw_volley = true;
+            check(requests.size() == 6U, "EMP volley: three impacts and three sweep requests");
+            if (requests.size() == 6U) {
+                for (std::size_t i = 0; i < 3U; ++i) {
+                    check(requests[i].kind == FunProjectileCueKind::vehicle,
+                          "EMP volley: all vehicle impacts precede sweep");
+                    check(requests[i + 3U].kind == FunProjectileCueKind::sweep,
+                          "EMP volley: sweep requests follow impacts");
+                }
+            }
+        }
+        check(saw_volley, "EMP volley: synthetic target was hit");
+    }
+
     // Terrain cue events: ground and edge in slot order, then one lifetime event for each
     // removed weapon-6 shot, whatever removed it. Silent rows stay silent in the sound lookup.
     {

@@ -409,3 +409,200 @@ order has not been exercised in a display-backed race. Simultaneous hits and gro
 expiries from different projectile slots may need per-slot interleaving: the native still
 batches them. Audible output, volume, bounds-path runtime sound and multi-shot ordering
 remain unverified.
+
+## Round 27: multi-projectile cue ordering and sweep compaction (static)
+
+The pinned executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` (rechecked with
+`sha256sum`). The original manager `FUN_004117c0` (RVA `0x117c0`) loops projectile
+slots at VA `0x4117e3..0x4119ec`. For each slot it calls the edge handler at
+`0x4118a2`, the ground handler at `0x4118c5` when still live, and the participant
+contact predicate at `0x4118f8`; an accepted vehicle-impact emitter is called at
+`0x4119aa`. These calls occur before advancing to the next slot. The original calls
+`FUN_004125c0` (RVA `0x125c0`) only after that loop, at `0x411b22`.
+
+The sweep decrements a signed 16-bit countdown at `0x4125dd`; on a negative result,
+weapon ID 6 causes a terrain-emitter call at `0x4125e8..0x4125f1`. When a removed
+slot is not the last, `0x412616..0x41262b` copies the last record into it and the
+loop rechecks the same slot (`0x412631..0x412647`). **Inferred from the instructions:**
+if original slots 0, 1 and 2 all contain expired ID-6 shots at sweep entry, their sweep
+requests occur for original records 0, 2, 1, not 0, 1, 2. This example has not been
+captured from a running Original.
+
+**Native limitation:** `FunFrontProjectileWorld` currently publishes `hits()` and
+`expired()` as separate lists; `emit_terrain_expiry_cues` iterates the latter in the
+pre-compaction slot order. The live loop sends the whole hit batch before the terrain
+batch (the round-26 single-hit fix). Therefore it cannot represent an earlier slot's
+ground request before a later slot's vehicle impact, and its weapon-6 sweep order can
+differ after simultaneous removal. Neither case has an Original runtime comparison.
+Do not infer a multi-shot match from the single EMP observation. A faithful follow-up
+needs per-slot impact sequencing and the actual swap-and-recheck sweep order, plus
+regression coverage and a controlled multi-projectile original trace.
+
+## Round 28: native ordered projectile cue stream
+
+The static ordering from round 27 is now represented by `FunFrontProjectileWorld` as a
+per-update cue request stream. Ground and edge requests are recorded per slot before that
+slot's accepted vehicle impact; weapon-6 sweep requests are appended during actual native
+swap-and-recheck removal, using the projectile that occupies each removed slot. The live
+owner and hosted paths route this stream through `emit_ordered_projectile_cues`. The viewer
+no longer separately converts projectile-hit callbacks to sounds, avoiding duplicates;
+the hit callbacks themselves remain available for non-audio consumers. Cue batches can
+hold 1,500 requests, the maximum three requests per shot for the 500-slot pool.
+
+**Native tests:** `fun-projectile-expiry` fires three differently positioned EMP shots
+across a synthetic bound on the same tick and verifies sweep order 0, 2, 1; another
+synthetic case verifies three vehicle impacts precede the three sweep requests.
+`combat-cues` checks mixed ground/vehicle/sweep ordering, blocked hits and key routing.
+These are native regressions against the static instruction interpretation, not an
+original multi-shot trace. The existing round-26 original EMP hit replay still matches
+health over 202 rows and projectile fields within 4.8e-9 (`mcr13-r28-emp-control`,
+ignored local copy). The dev viewer target builds. Audio enqueue interleaving with RNG,
+audible playback, and the multi-shot original runtime comparison remain unverified;
+the `CombatScenario` optional cue sink retains its terrain-only contract and uses the same ordered request stream.
+
+Validation of the round-28 tree: focused core cue, expiry, EMP and Quantumtorpedo asset
+tests passed; focused dev cue and expiry tests and the dev viewer build passed. A one-track
+Capture-mode frontend smoke with the Plasma fixture passed on the rebuilt executable under
+isolated Xvfb. The smoke checks input and frames, not cue order or audible playback. An
+initial smoke invocation with Deathmatch was rejected by the fixture's mode validation and
+did not launch a session. `check_docs.py`, the preservation-audit check and `git diff
+--check` passed. Ninja reported its existing recoverable premature-end-of-file warning.
+
+## Round 29: original six-projectile impact cue sequence
+
+`mcr13-r29-swarmer-audio-a` uses the isolated gated two-driver route, with a prepared
+model-0 Swarmer (ID 5), P0 at (5.482646, -2.439214), a parked model-0 P1, and the
+read-only audio and contact probes. The manifest records canonical EXE SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, DAT SHA-256
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`, verified hooks,
+race entry, runner exit 0 and profile restoration. This is prepared gameplay; no AI or
+natural purchasing is claimed.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r29-swarmer-audio-a \
+  --buy none --model 0 --world 41 --pose-um 5482646,-2439214,0,3141593,-1000000,0 \
+  --pose-tick 499 --p0-key 500:506:0x40 --shim FUN_PREPARE_POSE_WEAPON=5 \
+  --audio-trace --contact-probe --end-tick 700 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r29-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r29-swarmer-audio-a --native-bin /tmp/mcr-r29-pair \
+  --model0 0 --model1 0 --weapon 5 --rounds 1 --fire-tick 504 --hold-until 505 \
+  --end-tick 700 --world 41 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py \
+  analysis/raw/qa-harness/mcr13-r29-swarmer-audio-a --key 381 --call 0x4126d4
+```
+
+**Observed:** on tick 538 the original enqueues six key-381 impact requests from
+`FUN_00412650` (RVA `0x12650`, call VA `0x4126d4`), followed by a key-364 destruction
+request. The six impact XY positions differ, making their order observable; P1 health
+changes from 60 to -60. The earlier fire enqueue is key 379 at tick 504. These are sound
+requests, not audible-playback observations.
+
+**Differential:** the native combat replay produces six key-381 impact events at tick 538
+in the same positional order; the largest absolute XY difference is 2.38e-7 at tolerance
+2e-5. Both health values match over 202 compared rows and projectile fields match within
+2.43e-7. The comparator selects key 381 and call `0x4126d4`; it does not compare the
+subsequent destruction cue or audio volume. `fun_pair_replay` exposes optional `q` rows
+via `FUN_PAIR_PRINT_CUES`; `fun_audio_compare.py` rejects empty, reordered, non-finite or
+out-of-tolerance sequences. An asset-gated regression embeds the six original positions
+and checks their order, key, tick and resulting P1 health through `CombatScenario`.
+
+**Limits:** this directly covers six vehicle impacts in one update. It does not cover a
+mix of ground and vehicle impacts or multiple EMP sweep requests, so those orderings
+remain static-derived and native-tested only. It does not verify audible sound, volume,
+RNG interleaving, natural equipment acquisition or the viewer's playback callback.
+
+## Round 30: prepared simultaneous EMP removal sweep
+
+`mcr13-r30-emp-sweep-a` starts with the same prepared model-0 EMP shot and world-41
+pose as round 26. At tick 510 the opt-in `FUN_PREPARE_EMP_SWEEP_TICK` shim probe checks
+that exactly one ID-6 projectile is live, copies its 48-byte record into slots 1 and 2,
+shifts their Y coordinates by +0.2 and -0.2 float units, sets their copied sound handles
+to -1, sets all three countdown words to zero, and sets the manager count to three.
+The original projectile update, collision checks and `FUN_004125c0` removal handler run
+unchanged. This is a **prepared pool state**, not natural simultaneous firing. The shim
+logs its write; its built DLL SHA-256 is
+`36771b475e954449e20a506bd0e231b1adc16b2bf466498b83155eab6c5d07cf`. The manifest
+records canonical EXE and DAT hashes, verified hooks, race entry, runner exit 0 and
+restored profile.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r30-emp-sweep-a \
+  --buy none --model 0 --world 41 --pose-um 5482646,-2439214,0,3141593,-1000000,0 \
+  --pose-tick 499 --p0-key 500:506:0x40 --shim FUN_PREPARE_POSE_WEAPON=6 \
+  --shim FUN_PREPARE_EMP_SWEEP_TICK=510 --audio-trace --end-tick 600 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r30-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 FUN_PAIR_EMP_SWEEP_AT=510 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r30-emp-sweep-a --native-bin /tmp/mcr-r30-pair \
+  --model0 0 --model1 0 --weapon 6 --rounds 1 --fire-tick 504 --hold-until 505 \
+  --end-tick 600 --world 41 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py \
+  analysis/raw/qa-harness/mcr13-r30-emp-sweep-a --key 397 --call 0x412960
+```
+
+**Observed:** at tick 510 the original enqueues key 397 three times at XY approximately
+(5.31565428, -2.43921399), (5.31565428, -2.63921404), and (5.31565428, -2.23921394).
+These identify original records 0, 2, 1, confirming the swap-and-recheck order for this
+prepared case. Neither car loses health in the captured window.
+
+**Differential:** `FUN_PAIR_EMP_SWEEP_AT=510` applies equivalent QA-only native state
+preparation. All three key, tick and position records match in order within 3.5e-9
+(tolerance 2e-5). Health matches on 102 rows per participant, and the surviving projectile
+trace matches within 4.7e-9 before removal. `fun-projectile-expiry` checks probe preconditions
+and synthetic compaction, while `fun-emp-missile-pair-local-asset` embeds the three original
+cue positions and checks key, tick and order through `CombatScenario`. The pool preparation
+is explicitly opt-in and does not occur in normal gameplay. This does not establish natural
+simultaneous firing, mixed terrain/vehicle impacts, audio volume, audible playback or RNG
+interleaving.
+
+## Round 31: prepared mixed ground and vehicle impacts
+
+`mcr13-r31-mixed-impact-a` starts from one original-constructed EMP projectile. At tick
+510, the opt-in `FUN_PREPARE_MIXED_IMPACT_TICK` shim probe checks that the pool contains
+exactly one live EMP record. It copies that 48-byte record to slot 1, clears the copied
+sound handle and moves its X to 4.9. It changes slot 0's weapon byte to Plasma ID 2 and
+its Z to -0.1, then sets the active count to two. It does not replace or bypass the
+original projectile, terrain, contact, audio or removal handlers. These are **prepared
+projectile records**, not naturally constructed Plasma or a natural firing sequence.
+The shim SHA-256 is `2cd2d095e651fc456b86776147d505b22de9b3cce4cde74c451fdd2923824cfa`;
+the manifest records the canonical EXE and DAT hashes, verified hooks, race entry,
+runner exit 0 and restored profile. The shim log confirms preparation.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r31-mixed-impact-a \
+  --buy none --model 0 --world 41 --pose-um 5482646,-2439214,0,3141593,-1000000,0 \
+  --pose-tick 499 --p0-key 500:506:0x40 --shim FUN_PREPARE_POSE_WEAPON=6 \
+  --shim FUN_PREPARE_MIXED_IMPACT_TICK=510 --audio-trace --contact-probe --end-tick 600 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r31-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 FUN_PAIR_MIXED_IMPACT_AT=510 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r31-mixed-impact-a --native-bin /tmp/mcr-r31-pair \
+  --model0 0 --model1 0 --weapon 6 --rounds 1 --fire-tick 504 --hold-until 505 \
+  --end-tick 600 --world 41 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r31-mixed-impact-a \
+  --event 0x412960:397 --event 0x4126d4:396
+```
+
+**Observed:** at tick 510 the original enqueues key 397 at the Plasma ground location,
+then key 396 at the EMP vehicle impact, then key 397 at the EMP sweep location. The
+latter two share XY (4.88680553, -2.43921399); the first is at (5.31634903, -2.43921399).
+P1 health changes 60 to 50 and its EMP counter starts at 360. These are audio enqueue
+requests; no audible playback is claimed.
+
+**Differential:** the opt-in native `FUN_PAIR_MIXED_IMPACT_AT=510` prepares the equivalent
+native pool state. Its ordered cue stream matches the three keys, ticks and positions in
+sequence within 4.4e-9 (tolerance 2e-5). Health matches for 102 rows per participant;
+projectile fields before removal match within 4.7e-9. `fun_audio_compare.py` now accepts
+multiple selected call/key pairs and rejects a reordered sequence. The asset-free expiry
+test covers probe preconditions and the native ground/vehicle/sweep stream; the asset-gated
+EMP test embeds the original key and position sequence and P1 health. These are bounded
+prepared cases, not proof of all mixed impacts, natural acquisition, audible volume,
+RNG interleaving, or the live viewer's callback order.

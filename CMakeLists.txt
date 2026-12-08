@@ -1094,6 +1094,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME qa-harness-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_qa_harness.py")
+      add_test(NAME fun-audio-compare-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_audio_compare.py")
       add_test(NAME fun-upgrade-runtime-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_upgrade_runtime.py")

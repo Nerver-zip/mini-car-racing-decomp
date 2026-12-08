@@ -64,11 +64,15 @@ prepared separating contact at speed 1.95 ([evidence](../analysis/evidence/MCR-1
 [round 18 evidence](../analysis/evidence/MCR-13-ROUND18-NATIVE.md).
 
 Round 26 observes an EMP vehicle-impact cue followed by the weapon-6 sweep cue; the
-owner drive loop now sends them in that order for this case. Multi-projectile cue ordering
-and the live callback remain unverified.
+owner drive loop sends them in that order for this case. Following the round-27 static
+review, round 28 records per-slot impacts and swap-and-recheck sweep requests in native order.
+Round 29 compares six same-tick Swarmer impact requests against the Original; synthetic
+tests cover mixed impacts and simultaneous sweeps. Round 30 confirms three prepared simultaneous EMP sweep requests against the Original.
+Round 31 also matches one prepared mixed ground/vehicle cue sequence against the Original. Round 32 captures a garage-purchased standard mine with a prepared owner return: 30 self-damage and removal match the native pair replay across 142 rows; natural returns and lethal self-attribution remain open ([evidence](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md#round-32-purchased-standard-mine-prepared-owner-return)).
+Broader mixed cases and live callback verification remain open.
 
 Main open items: moving targets (only Homing observed); two or more opponents (native-only);
-broader Quantumtorpedo terrain coverage; fire cues for Swarmer and EMP-Missile (D-25, static only); broader terrain-impact sound cases and multi-shot cue ordering (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
+broader Quantumtorpedo terrain coverage; audible Swarmer fire playback (D-25; key 379 enqueue observed); broader terrain-impact sound cases and broader multi-shot cue-order comparisons (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
 D1 edge-height operand (static only); a live race with the car-to-car pass (on by default in the QA fixture since round 17, not captured); the spark and broader or naturally purchased boosted `c > 0`
 restitution contacts; reverse and brake against the original; the `+0xa14` latch presentation consumer;
 an original full-pool capture for the rear pool; raw output and tolerance comparisons for Ammo Up and
@@ -222,7 +226,7 @@ Next: continue the unresolved MCR-13 combat, equipment and terrain comparisons i
 
 - Quantumtorpedo (ID 7) has a bounded native projectile path using the captured six-second lifetime and reflection flag. A prepared stationary original launch matches native XY, direction, speed and lifetime at five samples through one observed direction change; a prepared self-hit matches health 60 to -40, source and projectile removal. Native garage purchase/fire passes with a synthetic profile. Original garage purchase, Z, edge identity, moving launches, natural/opponent impacts and presentation remain unverified. See [Quantumtorpedo evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-7-quantumtorpedo-prepared-launch-and-reflection).
 
-- Swarmer (weapon ID 5) consumes one round and emits six directionally spread, accelerating projectiles. One stationary original run prepared the slot and ammunition; all six native positions and directions match its ticks 504 and 510. A second prepared original self-hit and native fixture match the aggregate health 60 to -60, source and removal; the native garage purchase/fire smoke passes. Original garage purchase, moving launches, natural/opponent impacts and presentation remain unverified. See [Swarmer evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-5-swarmer-prepared-launch).
+- Swarmer (weapon ID 5) consumes one round and emits six directionally spread, accelerating projectiles. One stationary original run prepared the slot and ammunition; all six native positions and directions match its ticks 504 and 510. A second prepared original self-hit and native fixture match the aggregate health 60 to -60, source and removal; the native garage purchase/fire smoke passes. A garage-bought volley against a parked opponent and a prepared six-impact sound-request sequence are observed; moving launches and audible presentation remain unverified. See [Swarmer evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#id-5-swarmer-prepared-launch).
 
 - Prepared original Deathmatch destruction at countdown tick 100 increments the self-result matrix before green. The native self-result guard now permits this case; other lap-field states and natural pre-green destruction remain unverified. See [result attribution evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-results-matrix-and-self-destruction).
 

@@ -44,7 +44,9 @@ struct CombatCueEvent {
 // Bounded, in-order event list. Overflow is counted, never silently ignored.
 class CombatCueLog {
 public:
-    static constexpr std::size_t capacity = 64U;
+    // At most 500 shots can each generate terrain, vehicle and sweep requests.
+    // Keep the complete ordered batch available to the presentation consumer.
+    static constexpr std::size_t capacity = 1500U;
 
     bool push(const CombatCueEvent& event) noexcept;
     void clear() noexcept;
@@ -67,12 +69,16 @@ void emit_rear_cues(CombatCueLog* log, const FunRearMineWorld::Update& update,
 
 // Accepted hits: ID 9 (cluster fragment) is an explosion (rear_explode, key 409);
 // IDs 1..8 are front impacts (front_impact, keyed per weapon in the audio table).
-// Blocked hits are silent (the original's impact routine is reached for accepted
-// hits only). Terrain impacts are not emitted: the front world reports no
-// ground-expiry or edge-reflection events.
+// Blocked hits are silent. This helper emits only the supplied hit batch; use
+// emit_ordered_projectile_cues for interleaved projectile impacts and sweep requests.
 void emit_projectile_hit_cues(CombatCueLog* log,
                               std::span<const FunFrontProjectileWorld::Hit> hits,
                               std::uint64_t tick) noexcept;
+
+// Preserve the world's per-slot impact and swap-and-recheck sweep order.
+void emit_ordered_projectile_cues(CombatCueLog* log,
+                                  std::span<const FunProjectileCueRequest> requests,
+                                  std::uint64_t tick, bool include_hits = true) noexcept;
 
 // Armor pickups first, then ammo pickups, then placed pickups.
 void emit_refill_cues(CombatCueLog* log, std::size_t armor_collected,

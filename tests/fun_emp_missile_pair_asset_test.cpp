@@ -269,6 +269,166 @@ int main(int argc, char** argv) {
     check(emp_sweep_cues == 1U && terrain_cues.dropped() == 0U,
           "one EMP sweep cue is emitted on vehicle-hit removal");
 
+    // Round 29: one prepared model-0 Swarmer volley produces six positional
+    // impact enqueues on the same original tick, in projectile slot order.
+    {
+        auto shooter = production_participant(0, 0, *view1);
+        auto victim = production_participant(1, 0, *view1);
+        for (auto* car : {&shooter, &victim}) {
+            car->engine_upgrade_level = 0;
+            car->tire_upgrade_level = 0;
+            car->armor_upgrade_level = 0;
+            car->initial.current_health = car->initial.max_health = 60;
+            car->initial.pos_y = from_bits(0xc003838263000000ULL);
+            car->initial.yaw = from_bits(0x3ff921fb54524550ULL);
+            car->initial.forward_x = from_bits(0xbdec306f72d00000ULL);
+            car->initial.forward_y = 1.0;
+            car->initial.car_active = true;
+            car->script.assign(701U, CombatScriptInput{});
+        }
+        shooter.initial.pos_x = from_bits(0x4015ee3ae042fee5ULL);
+        victim.initial.pos_x = from_bits(0x4013691c2042fee5ULL);
+        shooter.front_weapon_ids = {5, -1, -1};
+        shooter.muzzle_half_extent = original_model_start_half_extent(*view1);
+        shooter.equipment.front[0] = {1U, 1U, 1U};
+        for (std::uint64_t t = 504; t < 506; ++t) shooter.script[t].fire_held[0] = true;
+        CombatScenarioConfig volley_config;
+        volley_config.participants = {shooter, victim};
+        CombatScenario volley(course, volley_config);
+        constexpr std::array<std::array<float, 2U>, 6U> original_xy{{
+            {4.885549068F, -2.490002394F}, {4.883931637F, -2.469784260F},
+            {4.883117676F, -2.449420214F}, {4.883117676F, -2.429007769F},
+            {4.883931637F, -2.408643723F}, {4.885549068F, -2.388425827F},
+        }};
+        for (std::uint64_t t = 0; t <= 538; ++t) {
+            if (t == 499) volley.probe_set_car_pose(0U, 5.482646, -2.439214, 0.0, 3.141593, 0.0, 0.0);
+            const auto& sample = volley.step();
+            if (t != 538) continue;
+            check(sample.participants[1].health == -60, "Swarmer volley matches original health at tick 538");
+            CombatCueLog ordered;
+            emit_ordered_projectile_cues(&ordered, volley.projectile_cue_requests(0U), t);
+            const auto events = ordered.events();
+            check(events.size() == original_xy.size(), "Swarmer emits six impact cues");
+            if (events.size() == original_xy.size()) {
+                for (std::size_t i = 0; i < events.size(); ++i) {
+                    const auto key = sound_for_cue_event(events[i]);
+                    check(key && static_cast<std::uint16_t>(*key) == 381U && events[i].tick == 538U,
+                          "Swarmer cue matches original key and tick");
+                    check(std::fabs(events[i].position[0] - original_xy[i][0]) < 2e-5F &&
+                              std::fabs(events[i].position[1] - original_xy[i][1]) < 2e-5F,
+                          "Swarmer impact positions retain original order");
+                }
+            }
+        }
+    }
+
+    // Round 30: original slot 0 EMP is cloned by the explicit QA fixture at
+    // tick 510; all three countdowns are zero. Original sweep sound positions
+    // establish the swap-and-recheck order 0, 2, 1.
+    {
+        auto shooter = production_participant(0, 0, *view1);
+        auto victim = production_participant(1, 0, *view1);
+        for (auto* car : {&shooter, &victim}) {
+            car->engine_upgrade_level = 0;
+            car->tire_upgrade_level = 0;
+            car->armor_upgrade_level = 0;
+            car->initial.current_health = car->initial.max_health = 60;
+            car->initial.pos_y = from_bits(0xc003838263000000ULL);
+            car->initial.yaw = from_bits(0x3ff921fb54524550ULL);
+            car->initial.forward_x = from_bits(0xbdec306f72d00000ULL);
+            car->initial.forward_y = 1.0;
+            car->initial.car_active = true;
+            car->script.assign(601U, CombatScriptInput{});
+        }
+        shooter.initial.pos_x = from_bits(0x4015ee3ae042fee5ULL);
+        victim.initial.pos_x = from_bits(0x4013691c2042fee5ULL);
+        shooter.front_weapon_ids = {6, -1, -1};
+        shooter.muzzle_half_extent = original_model_start_half_extent(*view1);
+        shooter.equipment.front[0] = {1U, 1U, 1U};
+        for (std::uint64_t t = 504; t < 506; ++t) shooter.script[t].fire_held[0] = true;
+        CombatScenarioConfig sweep_config;
+        sweep_config.participants = {shooter, victim};
+        CombatScenario sweep(course, sweep_config);
+        constexpr std::array<std::array<float, 2U>, 3U> original_xy{{
+            {5.315654278F, -2.439213991F}, {5.315654278F, -2.639214039F},
+            {5.315654278F, -2.239213943F},
+        }};
+        for (std::uint64_t t = 0; t <= 510; ++t) {
+            if (t == 499) sweep.probe_set_car_pose(0U, 5.482646, -2.439214, 0.0, 3.141593, 0.0, 0.0);
+            if (t == 510) check(sweep.probe_prepare_emp_sweep(0U), "EMP sweep fixture prepares one live shot");
+            sweep.step();
+            if (t != 510) continue;
+            CombatCueLog ordered;
+            emit_ordered_projectile_cues(&ordered, sweep.projectile_cue_requests(0U), t);
+            const auto events = ordered.events();
+            check(events.size() == original_xy.size(), "original EMP sweep produces three cues");
+            if (events.size() == original_xy.size()) {
+                for (std::size_t i = 0; i < events.size(); ++i) {
+                    const auto key = sound_for_cue_event(events[i]);
+                    check(key && static_cast<std::uint16_t>(*key) == 397U && events[i].tick == 510U,
+                          "EMP sweep cue key and tick match original");
+                    check(std::fabs(events[i].position[0] - original_xy[i][0]) < 2e-5F &&
+                              std::fabs(events[i].position[1] - original_xy[i][1]) < 2e-5F,
+                          "EMP sweep positions retain original compaction order");
+                }
+            }
+        }
+    }
+
+    // Round 31: a prepared Plasma ground impact and EMP vehicle hit occur on
+    // one update; the original enqueues ground, vehicle, then EMP sweep.
+    {
+        auto shooter = production_participant(0, 0, *view1);
+        auto victim = production_participant(1, 0, *view1);
+        for (auto* car : {&shooter, &victim}) {
+            car->engine_upgrade_level = 0;
+            car->tire_upgrade_level = 0;
+            car->armor_upgrade_level = 0;
+            car->initial.current_health = car->initial.max_health = 60;
+            car->initial.pos_y = from_bits(0xc003838263000000ULL);
+            car->initial.yaw = from_bits(0x3ff921fb54524550ULL);
+            car->initial.forward_x = from_bits(0xbdec306f72d00000ULL);
+            car->initial.forward_y = 1.0;
+            car->initial.car_active = true;
+            car->script.assign(601U, CombatScriptInput{});
+        }
+        shooter.initial.pos_x = from_bits(0x4015ee3ae042fee5ULL);
+        victim.initial.pos_x = from_bits(0x4013691c2042fee5ULL);
+        shooter.front_weapon_ids = {6, -1, -1};
+        shooter.muzzle_half_extent = original_model_start_half_extent(*view1);
+        shooter.equipment.front[0] = {1U, 1U, 1U};
+        for (std::uint64_t t = 504; t < 506; ++t) shooter.script[t].fire_held[0] = true;
+        CombatScenarioConfig sweep_config;
+        sweep_config.participants = {shooter, victim};
+        CombatScenario sweep(course, sweep_config);
+        constexpr std::array<std::array<float, 2U>, 3U> original_xy{{
+            {5.31634903F, -2.439213991F}, {4.88680553F, -2.439213991F},
+            {4.88680553F, -2.439213991F},
+        }};
+        for (std::uint64_t t = 0; t <= 510; ++t) {
+            if (t == 499) sweep.probe_set_car_pose(0U, 5.482646, -2.439214, 0.0, 3.141593, 0.0, 0.0);
+            if (t == 510) check(sweep.probe_prepare_mixed_impact(0U), "mixed-impact fixture prepares one live EMP shot");
+            const auto& sample = sweep.step();
+            if (t != 510) continue;
+            check(sample.participants[1].health == 50, "mixed fixture matches original EMP damage");
+            CombatCueLog ordered;
+            emit_ordered_projectile_cues(&ordered, sweep.projectile_cue_requests(0U), t);
+            const auto events = ordered.events();
+            check(events.size() == original_xy.size(), "original mixed impacts produce three cues");
+            if (events.size() == original_xy.size()) {
+                for (std::size_t i = 0; i < events.size(); ++i) {
+                    const auto key = sound_for_cue_event(events[i]);
+                    const std::array<std::uint16_t, 3U> expected_keys{397U, 396U, 397U};
+                    check(key && static_cast<std::uint16_t>(*key) == expected_keys[i] && events[i].tick == 510U,
+                          "mixed impact cue key and tick match original");
+                    check(std::fabs(events[i].position[0] - original_xy[i][0]) < 2e-5F &&
+                              std::fabs(events[i].position[1] - original_xy[i][1]) < 2e-5F,
+                          "mixed impact positions retain original order");
+                }
+            }
+        }
+    }
+
     if (failures == 0) std::cout << "PASS: fun_emp_missile_pair_asset\n";
     return failures == 0 ? 0 : 1;
 }

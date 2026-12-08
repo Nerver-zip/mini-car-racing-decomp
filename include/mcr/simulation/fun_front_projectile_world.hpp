@@ -76,6 +76,16 @@ struct FunProjectileExpiryEvent {
     FunProjectileExpiry reason{FunProjectileExpiry::other};
 };
 
+// Presentation requests in original manager order: per-slot terrain/vehicle impacts,
+// followed by weapon-6 sweep requests in swap-and-recheck order.
+enum class FunProjectileCueKind : std::uint8_t { vehicle, ground, edge, sweep };
+struct FunProjectileCueRequest {
+    FunProjectileCueKind kind{};
+    std::int32_t weapon_id{-1};
+    std::array<float, 2U> position{};
+    bool blocked{};
+};
+
 // This bounded solo world handles the local owner and explicit test targets.
 // ID 6 includes statically recovered EMP state; original impact, precision,
 // moving-target, sound and visual-effect comparisons remain open.
@@ -106,6 +116,7 @@ public:
         shots_.clear();
         hits_.clear();
         expired_.clear();
+        cue_requests_.clear();
         triggers_ = {};
         car_participant_ = owner;
         muzzle_orientation_known_ = false;
@@ -136,6 +147,45 @@ public:
         }
     }
 
+    // QA-only preparation corresponding to FUN_PREPARE_EMP_SWEEP_TICK in the shim.
+    // Clone one live EMP shot, offset clone Y by +/-0.2 and expire all three in
+    // the next update. Returns false without mutation unless the fixture applies.
+    bool probe_prepare_emp_sweep() {
+        if (shots_.size() != 1U || shots_[0].weapon_id != 6 || shots_[0].lifetime <= 0)
+            return false;
+        const Shot original = shots_[0];
+        shots_.push_back(original);
+        shots_.push_back(original);
+        shots_[1].motion.position.y += 0.2F;
+        shots_[2].motion.position.y -= 0.2F;
+        for (auto& shot : shots_) shot.lifetime = 0;
+        slot_memory_ground_[1] = original.ground_height;
+        slot_memory_ground_[2] = original.ground_height;
+        return true;
+    }
+
+    // QA-only preparation for a same-update Plasma ground impact and EMP vehicle hit.
+    // Starting record is an already constructed EMP; the original probe changes the
+    // corresponding record ID and positions before the update.
+    bool probe_prepare_mixed_impact() {
+        if (shots_.size() != 1U || shots_[0].weapon_id != 6 || shots_[0].lifetime <= 0)
+            return false;
+        const Shot original = shots_[0];
+        shots_.push_back(original);
+        shots_[0].weapon_id = 2;
+        shots_[0].motion.position.z = -0.1F;
+        shots_[0].acceleration = 0.0F;
+        shots_[0].maximum_speed = 4.5F;
+        shots_[0].damage = 30;
+        shots_[0].impact_impulse = 0.3F;
+        shots_[0].reflects_from_edges = true;
+        shots_[0].follows_ground = false;
+        shots_[0].homing = false;
+        shots_[1].motion.position.x = 4.9F;
+        slot_memory_ground_[1] = original.ground_height;
+        return true;
+    }
+
     // Muzzle orientation: the Original's muzzle reads the orientation matrix of the
     // movement step, which holds the pitch and roll of the previous tick (MCR-13-TERRAIN-
     // COVERAGE.md section 4.4). The caller steps the car before each update, so this
@@ -148,6 +198,7 @@ public:
                 std::span<const Target> extra_targets = {}) {
         hits_.clear();
         expired_.clear();
+        cue_requests_.clear();
         const FunMuzzleOrientation muzzle_orientation = muzzle_orientation_known_
             ? muzzle_orientation_
             : FunMuzzleOrientation{car.yaw, car.pitch, car.roll};
@@ -185,6 +236,7 @@ public:
             }
         }
         for (std::size_t slot = 0; slot < shots_.size(); ++slot) {
+            const std::size_t first_hit = hits_.size();
             auto& shot = shots_[slot];
             if (shot.homing) {
                 // Pinned FUN_00411b40 scans participants by ascending index,
@@ -382,11 +434,25 @@ public:
             if (cause)
                 expired_.push_back({static_cast<std::uint32_t>(slot), shot.weapon_id,
                                     shot.motion.position, *cause});
+            if (cause == FunProjectileExpiry::ground || cause == FunProjectileExpiry::edge) {
+                cue_requests_.push_back({*cause == FunProjectileExpiry::ground
+                                             ? FunProjectileCueKind::ground : FunProjectileCueKind::edge,
+                                         shot.weapon_id, {p.x, p.y}, false});
+            }
+            for (std::size_t hit_index = first_hit; hit_index < hits_.size(); ++hit_index) {
+                const auto& impact = hits_[hit_index];
+                cue_requests_.push_back({FunProjectileCueKind::vehicle, impact.weapon_id,
+                                         impact.position, impact.blocked});
+            }
         }
         // FUN_004125c0 compacts the pool by moving its last active record
         // into each expired slot, then examines that slot again.
         for (std::size_t i = 0; i < shots_.size();) {
             if (shots_[i].lifetime < 0) {
+                if (shots_[i].weapon_id == 6) {
+                    const auto& pos = shots_[i].motion.position;
+                    cue_requests_.push_back({FunProjectileCueKind::sweep, 6, {pos.x, pos.y}, false});
+                }
                 if (i + 1U != shots_.size()) {
                     // The record moves with its stored ground (48-byte copy); the vacated
                     // last slot keeps its bytes, which is what a later spawn there reads.
@@ -422,6 +488,9 @@ public:
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }
+    [[nodiscard]] std::span<const FunProjectileCueRequest> cue_requests() const noexcept {
+        return cue_requests_;
+    }
     // Shots that left the pool in the last update(), in slot order. Empty before the
     // first update and after reset(). The ground and edge expiries are the terrain
     // events of FUN_004128f0; see terrain_impact_sound_for_expiry for the sound policy.
@@ -441,6 +510,7 @@ private:
     std::array<float, 500U> slot_memory_ground_{};
     std::vector<Hit> hits_;
     std::vector<FunProjectileExpiryEvent> expired_;
+    std::vector<FunProjectileCueRequest> cue_requests_;
     FunMuzzleOrientation muzzle_orientation_{};
     bool muzzle_orientation_known_{false};
 };

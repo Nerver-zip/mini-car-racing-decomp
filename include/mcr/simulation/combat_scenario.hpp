@@ -296,9 +296,15 @@ public:
     // controls, contact flags) is left as it was. Not a gameplay path.
     void probe_set_car_pose(std::uint8_t id, double x, double y, double z, double heading,
                             double vx, double vy);
+    // QA-only: mirror a position-only shim write without resetting velocity or ground state.
+    void probe_set_car_position(std::uint8_t id, double x, double y, double z);
+
+    // QA-only: prepare the simultaneous EMP sweep fixture for one participant.
+    bool probe_prepare_emp_sweep(std::uint8_t id);
+    bool probe_prepare_mixed_impact(std::uint8_t id);
 
     // Opt-in sound sink (MCR-13). When set, each step appends the terrain impact events of
-    // that tick's expired front shots (emit_terrain_expiry_cues) to `log`. The caller owns
+    // that tick's expired front shots in projectile/sweep order to `log`. The caller owns
     // the log, clears it when it has consumed the events, and plays each event with
     // audio::terrain_impact_sound_for_expiry. A null sink (the default) records nothing.
     void set_cue_sink(CombatCueLog* log) noexcept { cue_sink_ = log; }
@@ -312,6 +318,8 @@ public:
     // or death). State only: no gameplay effect in the original.
     [[nodiscard]] bool low_health_latched(std::uint8_t id) const;
     [[nodiscard]] std::span<const FunFrontProjectileWorld::Shot> shots(std::uint8_t id) const;
+    // Per-update projectile impact and sweep requests, before sound-key routing.
+    [[nodiscard]] std::span<const FunProjectileCueRequest> projectile_cue_requests(std::uint8_t id) const;
     // Live rear objects deployed by `id` (the pool is shared by all participants).
     [[nodiscard]] std::vector<FunRearMineWorld::Mine> rear_objects(std::uint8_t id) const;
     // Every live rear object in the shared pool, any deployer.

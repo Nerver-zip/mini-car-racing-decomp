@@ -1165,6 +1165,17 @@ int main() {
         CombatScenarioConfig cfg;
         cfg.participants = {car(0, 0.0, 0.0, 0.0, 80)};
         CombatScenario single(course, cfg);
+        single.probe_set_car_pose(0U, 1.0, 2.0, 3.0, 0.7, 4.0, 5.0);
+        const auto before_position = single.car(0U);
+        single.probe_set_car_position(0U, 7.0, 8.0, 9.0);
+        const auto& after_position = single.car(0U);
+        check(after_position.pos_x == 7.0 && after_position.pos_y == 8.0 &&
+                  after_position.pos_z == 9.0 && after_position.yaw == before_position.yaw &&
+                  after_position.vel_x == before_position.vel_x && after_position.vel_y == before_position.vel_y &&
+                  after_position.vel_z == before_position.vel_z &&
+                  after_position.ground_z == before_position.ground_z &&
+                  after_position.prev_ground_z == before_position.prev_ground_z,
+              "position probe: changes only position, preserving motion and ground state");
         bool threw = false;
         try {
             single.probe_set_car_pose(1U, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);

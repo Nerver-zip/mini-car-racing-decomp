@@ -4972,18 +4972,6 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 fun_projectile_shots.clear();
                 for (const auto& shot : shots) fun_projectile_shots.push_back(shot.motion);
             };
-            original_callbacks.on_fun_projectile_hits = [&](std::span<const simulation::FunFrontProjectileWorld::Hit> hits) {
-                simulation::CombatCueLog hit_cues;
-                simulation::emit_projectile_hit_cues(&hit_cues, hits, fun_audio_tick);
-                play_cues(hit_cues.events());
-            };
-            // Hosted extra participants (never enabled by the viewer today): same hit cues.
-            original_callbacks.on_extra_front_hits = [&](std::size_t,
-                std::span<const simulation::FunFrontProjectileWorld::Hit> hits) {
-                simulation::CombatCueLog hit_cues;
-                simulation::emit_projectile_hit_cues(&hit_cues, hits, fun_audio_tick);
-                play_cues(hit_cues.events());
-            };
             original_callbacks.on_fun_combat_cues = [&](std::span<const simulation::CombatCueEvent> events) {
                 play_cues(events);
             };

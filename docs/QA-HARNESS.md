@@ -402,7 +402,7 @@ car 0.20 units from the first active object of the prepared ID at tick 525 and b
 at tick 540; the shim does not change the object, health or attribution.
 `fun_rear_contact.bin` contains four u32 values per tick: tick, glue current,
 glue previous, and the recovery counter.
-Both are explicit prepared experiments, not natural gameplay.
+Both are explicit prepared experiments, not natural gameplay. The pair replay can mirror the standard-mine owner movement with `FUN_PAIR_REAR_OWNER_RETURN=1`; it writes only the car position at ticks 525 and 540 and fails if no standard mine exists. See the round 32 rear-contact evidence for the complete comparison command.
 `FUN_PREPARE_CLUSTER_HIT=1` additionally moves the owner 0.06 units ahead of
 the first ID-9 fragment at tick 660, only if its owner immunity has expired.
 It changes no projectile fields and does not represent natural driving.
@@ -1306,6 +1306,17 @@ gated; unset keys change nothing):
   `+0xb09 = 1` and protection `+0xb8c = 1`.
 - `FUN_PREPARE_FRONT_TICK=T`, `FUN_PREPARE_FRONT_CAR=N`, `FUN_PREPARE_FRONT_ID=ID` writes one round
   of front ID into slot 1 at tick T (a second prepared round).
+- `FUN_PREPARE_EMP_SWEEP_TICK=T` (round 30, opt-in QA preparation) requires one live
+  participant-0 EMP projectile at tick T. It clones that record into two slots, offsets
+  their Y coordinates, clears cloned sound handles and sets all three countdowns to zero.
+  The game retains its original projectile and compaction handlers. The native equivalent is
+  `FUN_PAIR_EMP_SWEEP_AT=T`; `FUN_PAIR_PRINT_CUES=1` emits ordered `q` rows. See
+  [round-30 evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-30-prepared-simultaneous-emp-removal-sweep).
+- `FUN_PREPARE_MIXED_IMPACT_TICK=T` (round 31, opt-in) requires one live P0 EMP.
+  It clones the record into an EMP near P1 and changes the original to a Plasma record
+  below ground, so the original handlers process simultaneous ground and vehicle impacts.
+  `FUN_PAIR_MIXED_IMPACT_AT=T` prepares the equivalent native fixture. See
+  [round-31 evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-31-prepared-mixed-ground-and-vehicle-impacts).
 - `FUN_DUEL_SPECIAL_TRACE=1` writes `fun_duel_special.bin` (read-only; nine u32 per tick and
   participant: health, source `+0xaf4`, last source `+0xa0c`, Ram-Booster `+0xb08`, Active armor
   `+0xb09`, protection `+0xb8c`, window `+0xb0c`).

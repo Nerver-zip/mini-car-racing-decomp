@@ -28,6 +28,11 @@
 //       production_participant; the purchase profiles use 0,0,0).
 //   FUN_PAIR_P1_VEL=vx,vy, FUN_PAIR_P1_GRIP=0|1, FUN_PAIR_P1_EMP=mask   P1 start state
 //       (used to probe the post-impact decay without a projectile).
+//   FUN_PAIR_MIXED_IMPACT_AT=TICK   prepare simultaneous ground and vehicle impacts.
+//   FUN_PAIR_EMP_SWEEP_AT=TICK   clone one existing P0 EMP shot to expire three together.
+//   FUN_PAIR_REAR_OWNER_RETURN=1   mirror the shim's position-only standard-mine owner return
+//       at ticks 525 and 540; requires an existing standard mine at both ticks.
+//   FUN_PAIR_PRINT_CUES=1   emit q rows for routed projectile requests in manager order.
 //   FUN_PAIR_PRINT_PARAMS=1   print P1's contact ellipse and start state, then the run.
 //   FUN_PAIR_P1_KEYS=START:END:MASK[,...]   script P1 with shim key masks (see main).
 //   FUN_PAIR_P1_WEAPON=ID:ROUNDS   P1 gets one front weapon in slot 0 with ROUNDS rounds, fired by
@@ -57,6 +62,7 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <algorithm>
@@ -512,9 +518,22 @@ int main(int argc, char** argv) {
                     static_cast<double>(params.wheel_radius), car.roll, car.pitch, car.yaw, car.pos_z);
         std::printf("muzzle1 bits=0x%08x\n", std::bit_cast<std::uint32_t>(p1.muzzle_half_extent));
     }
+    const char* mixed_text = std::getenv("FUN_PAIR_MIXED_IMPACT_AT");
+    const auto mixed_tick = mixed_text ? std::strtoull(mixed_text, nullptr, 10) : ~0ULL;
+    const char* sweep_text = std::getenv("FUN_PAIR_EMP_SWEEP_AT");
+    const auto sweep_tick = sweep_text ? std::strtoull(sweep_text, nullptr, 10) : ~0ULL;
+    const bool rear_owner_return = std::getenv("FUN_PAIR_REAR_OWNER_RETURN") != nullptr;
     std::printf("kind,tick,id,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p\n");
     for (std::uint64_t t = 0; t <= end_tick; ++t) {
         if (t == reload_tick) scenario.probe_set_front_remaining(0U, reload_slot, reload_remaining);
+        if (t == mixed_tick && !scenario.probe_prepare_mixed_impact(0U)) {
+            std::cerr << "FAIL: FUN_PAIR_MIXED_IMPACT_AT requires one live EMP projectile\n";
+            return 1;
+        }
+        if (t == sweep_tick && !scenario.probe_prepare_emp_sweep(0U)) {
+            std::cerr << "FAIL: FUN_PAIR_EMP_SWEEP_AT requires one live EMP projectile\n";
+            return 1;
+        }
         if (t == pose_tick) {
             if (!scenario.car(pose_car).car_active) {
                 std::cerr << "warning: FUN_PAIR_POSE_AT car " << int{pose_car}
@@ -523,7 +542,33 @@ int main(int argc, char** argv) {
             scenario.probe_set_car_pose(pose_car, pose_values[0], pose_values[1], pose_values[2],
                                         pose_values[3], pose_values[4], pose_values[5]);
         }
+        if (rear_owner_return && (t == 525U || t == 540U)) {
+            const auto& mines = scenario.all_rear_objects();
+            const auto it = std::find_if(mines.begin(), mines.end(), [](const auto& mine) {
+                return mine.definition == 0;
+            });
+            if (it == mines.end()) {
+                std::cerr << "FAIL: FUN_PAIR_REAR_OWNER_RETURN requires a live standard mine\n";
+                return 1;
+            }
+            scenario.probe_set_car_position(0U, static_cast<double>(it->x) + (t == 525U ? 0.2 : 0.0),
+                                            static_cast<double>(it->y), static_cast<double>(it->z));
+        }
         const auto& record = scenario.step();
+        if (std::getenv("FUN_PAIR_PRINT_CUES")) {
+            for (std::uint8_t id = 0; id < participant_count; ++id) {
+                CombatCueLog cues;
+                emit_ordered_projectile_cues(&cues, scenario.projectile_cue_requests(id), record.tick);
+                for (const auto& cue : cues.events()) {
+                    const auto sound = sound_for_cue_event(cue);
+                    if (!sound) continue;
+                    std::printf("q,%llu,%u,%u,%.9g,%.9g\n",
+                                static_cast<unsigned long long>(record.tick), id,
+                                static_cast<unsigned>(*sound), static_cast<double>(cue.position[0]),
+                                static_cast<double>(cue.position[1]));
+                }
+            }
+        }
         // Live rear objects (the shared pool): slot, definition (0 mine, 1 oil, 2 glue,
         // 3 EMP mine, 4 cluster), deployer, position and lifetime after this tick.
         for (const auto& mine : scenario.all_rear_objects()) {

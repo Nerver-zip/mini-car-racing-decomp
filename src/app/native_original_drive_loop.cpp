@@ -1271,15 +1271,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                           << " blocked=" << hit.blocked << std::endl;
                     if (callbacks.on_fun_projectile_hits)
                         callbacks.on_fun_projectile_hits(fun_front->world().hits());
-                    // The original queues vehicle impacts before the later removal sweep
-                    // (FUN_004117c0: 0x4119aa, then 0x411b22). In particular, an EMP
-                    // hit plays its impact before the weapon-6 sweep's terrain sound.
                     if (callbacks.on_fun_combat_cues) {
-                        simulation::CombatCueLog terrain_cues;
-                        simulation::emit_terrain_expiry_cues(&terrain_cues, fun_front->world().expired(),
-                                                             fun_session->ticks());
-                        if (!terrain_cues.events().empty())
-                            callbacks.on_fun_combat_cues(terrain_cues.events());
+                        simulation::CombatCueLog projectile_cues;
+                        simulation::emit_ordered_projectile_cues(&projectile_cues,
+                            fun_front->world().cue_requests(), fun_session->ticks());
+                        if (!projectile_cues.events().empty())
+                            callbacks.on_fun_combat_cues(projectile_cues.events());
                     }
                     fun_fire_pressed.fill(false);
                     if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_front->world().shots());
@@ -1305,14 +1302,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             if (callbacks.on_extra_front_hits) callbacks.on_extra_front_hits(i, hosted_hits);
                         }
                         if (callbacks.on_fun_combat_cues) {
-                            // Terrain impacts of each hosted car's shots, in spec order (as CombatScenario).
+                            // Each hosted projectile manager preserves its own impact/sweep order.
                             for (std::size_t i = 0; i < extra_front->size(); ++i) {
-                                simulation::CombatCueLog terrain_cues;
-                                simulation::emit_terrain_expiry_cues(&terrain_cues,
-                                                                     extra_front->front(i).world().expired(),
-                                                                     fun_session->ticks());
-                                if (!terrain_cues.events().empty())
-                                    callbacks.on_fun_combat_cues(terrain_cues.events());
+                                simulation::CombatCueLog projectile_cues;
+                                simulation::emit_ordered_projectile_cues(&projectile_cues,
+                                    extra_front->front(i).world().cue_requests(), fun_session->ticks());
+                                if (!projectile_cues.events().empty())
+                                    callbacks.on_fun_combat_cues(projectile_cues.events());
                             }
                         }
                     }

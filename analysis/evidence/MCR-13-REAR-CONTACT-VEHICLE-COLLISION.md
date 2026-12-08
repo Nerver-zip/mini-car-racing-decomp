@@ -427,3 +427,29 @@ native results are from the offline replay (no Wine in this round).
 9. **Precision:** the collision keeps the x87 approximation from the earlier note.
 10. **Cluster fragment damage:** the damage of the ID 9 fragment is not in the
     weapon table. The scenario test relies only on the blocked/unblocked outcome.
+
+## Round 32: purchased standard mine, prepared owner return
+
+For the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, `FUN_0040f900` (RVA `0xf900`) dispatches rear contact and `0x40fcff..0x40fd55` calls the 30-point damage path. In isolated run `mcr13-r32-own-mine-a`, model 4 purchased defense cell 1 in the original garage and dropped it with the scripted rear key. The runner reports a successful isolation smoke, verified hooks, exit 0 and restored profile. The shim prepared the starting pose at tick 499, then wrote only the owner's XYZ to the mine position plus 0.20 X at tick 525 and to the mine position at tick 540. This is a prepared return, not a natural driving encounter.
+
+**Observed:** pool slot 25 was created at tick 504 with deployer 0 and owner-immunity byte 0. The byte was 1 at ticks 525 and 539, after separation, and the mine was inactive at tick 540. Owner health changed 100 to 70 at tick 540, and the damage-source field `+0xa0c` changed from -1 to 0. Original sound requests were key 408 at tick 504 (`0x40f8f0`) and key 409 at tick 540 (`0x40fedc`). Audio playback itself was not checked.
+
+**Native comparison:** the replay mirrors the two position-only writes using `FUN_PAIR_REAR_OWNER_RETURN=1`. In the stored `pair_compare.json`, both participants' health, XY positions and planar velocities agree exactly over 142 compared rows; rear-object sets agree and maximum position difference is `4.1e-9`, below `2e-5`. `fun-mode-session` also covers an owner return and mine removal using the earlier prepared capture; `combat-scenario` checks that the new QA position setter preserves velocity and ground state. The comparator does not compare the original `+0xa0c` field or audible sound. Lethal self-attribution, natural returns, protection and other models remain open.
+
+Reproduce with the pinned local executable and DAT; the runner uses its default isolated display and read-only `/mnt/asphalt` media:
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r32-own-mine-a \
+  --buy defense:1 --model 4 --p0-key 500:506:0x80 \
+  --pose-um 4852646,-1200000,0,1570796,0,1000000 --rear-trace \
+  --special-trace --audio-trace --shim FUN_PREPARE_REAR_CONTACT=1 --end-tick 650 --timeout 300
+cmake --build --preset core --parallel 2 --target mcr_fun_mode_session_tests
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r32-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_REAR_OWNER_RETURN=1 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r32-own-mine-a --native-bin /tmp/mcr-r32-pair \
+  --model0 4 --model1 0 --weapon 0 --rounds 0 --fire-tick 504 --hold-until 505 \
+  --end-tick 640 --rear-id 0 --pose-at
+```
+
+The raw capture is ignored local data. Its `fun_rear_objects.bin` SHA-256 is `5b70cc12c84a34d7318e194318c71b5a0f265814cd0cc708833bf30235b5bd66`, `fun_duel_special.bin` is `febdc3c6385b1838d64d963838db858607df0bda324c126be4c2edff094a0c1f`, and `pair_compare.json` is `001733451feb67a227205cd49bd2b9f11b2fe854f4f5d555c4c754920cc9c979`.

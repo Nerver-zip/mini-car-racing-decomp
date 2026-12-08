@@ -512,6 +512,10 @@ static uint32_t g_fun_duel_special_trace = 0U;
  * coordinator tick before whose original update the car is placed at the
  * FUN_PREPARE_POSE micro-unit tuple, and FUN_PREPARE_POSE_WEAPON prepares front
  * slot 1 with that ID. The original trigger and FUN_00411390 still fire it. */
+/* Research-only: clone one existing EMP record into slots 1 and 2 and set
+ * all three countdowns to zero before the configured update. */
+static uint32_t g_fun_emp_sweep_tick = 0U;
+static uint32_t g_fun_mixed_impact_tick = 0U;
 static uint32_t g_fun_pose_tick = 0U;
 static uint32_t g_fun_pose_applied = 0U;
 static uint32_t g_fun_pose_valid = 0U;
@@ -1006,6 +1010,10 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_pose_tick = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_POSE")) {
         parse_pose_list(val);
+    } else if (c_streq(key, "FUN_PREPARE_MIXED_IMPACT_TICK")) {
+        g_fun_mixed_impact_tick = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_EMP_SWEEP_TICK")) {
+        g_fun_emp_sweep_tick = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_POSE_WEAPON")) {
         g_fun_pose_weapon = parse_u32(val, 0);
     } else if (pose_car_index(key) != 0U) {
@@ -2839,6 +2847,55 @@ static char __fastcall hook_loop_step(void* coord) {
         p = append_u32(p, g_fun_pose_tick);
         *p = '\0';
         write_log_line(msg);
+    }
+
+    /* Research-only mixed-impact fixture: retain the original's EMP record in
+     * slot 1 (move it near P1), turn slot 0 into Plasma below the ground, and
+     * let the original manager process both. No collision handler is replaced. */
+    if (g_fun_mixed_impact_tick && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == g_fun_mixed_impact_tick) {
+        uint8_t* mgr = (uint8_t*)coord + 0x2dd4cU;
+        uint8_t* shot = mgr + 0x2f8U;
+        if (rd_u32(mgr, 0x60b8U) == 1U && shot[40U] == 6U &&
+            *(int16_t*)(shot + 46U) > 0) {
+            memcpy(shot + 48U, shot, 48U);
+            *(int32_t*)(shot + 48U + 36U) = -1;
+            *(float*)(shot + 48U) = 4.9f;
+            shot[40U] = 2U;
+            *(float*)(shot + 8U) = -0.1f;
+            *(uint32_t*)(mgr + 0x60b8U) = 2U;
+            write_log_line("INFO FUN_PREPARE_MIXED_IMPACT prepared Plasma ground and EMP target records");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_MIXED_IMPACT requires exactly one live EMP projectile");
+        }
+        g_fun_mixed_impact_tick = 0U;
+    }
+
+    /* Research-only simultaneous EMP sweep fixture. The game constructed slot 0;
+     * clone its 48-byte record, shift Y by +/-0.2, clear cloned sound handles,
+     * and set all three signed countdowns to zero. The original manager and
+     * swap-and-recheck removal routine run unchanged. */
+    if (g_fun_emp_sweep_tick && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == g_fun_emp_sweep_tick) {
+        uint8_t* mgr = (uint8_t*)coord + 0x2dd4cU;
+        uint8_t* shot = mgr + 0x2f8U;
+        if (rd_u32(mgr, 0x60b8U) == 1U && shot[40U] == 6U &&
+            *(int16_t*)(shot + 46U) > 0) {
+            memcpy(shot + 48U, shot, 48U);
+            memcpy(shot + 96U, shot, 48U);
+            *(float*)(shot + 48U + 4U) += 0.2f;
+            *(float*)(shot + 96U + 4U) -= 0.2f;
+            *(int32_t*)(shot + 48U + 36U) = -1;
+            *(int32_t*)(shot + 96U + 36U) = -1;
+            *(int16_t*)(shot + 46U) = 0;
+            *(int16_t*)(shot + 48U + 46U) = 0;
+            *(int16_t*)(shot + 96U + 46U) = 0;
+            *(uint32_t*)(mgr + 0x60b8U) = 3U;
+            write_log_line("INFO FUN_PREPARE_EMP_SWEEP cloned one EMP and set three countdowns to zero");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_EMP_SWEEP requires exactly one live EMP projectile");
+        }
+        g_fun_emp_sweep_tick = 0U;
     }
 
     /* MCR-13 car-1 preparation (research only, trace flag required). Out-of-range
