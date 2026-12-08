@@ -165,10 +165,76 @@ below 5e-10.
   half-open span.
 - The earlier P1 match with throttle `500:599` is the same as the half-open `500:600`.
 
+## Right steer, throttle sign and brake/reverse (2026-12-08)
+
+Static decode of the pinned executable (`objdump -d -Mintel`), extending the left-steer
+decode above:
+
+- **Poll `0x447f50`.** The steer byte `[ebx+0x10]` is `key(0) - key(2)` and the throttle byte
+  `[ebx+0x11]` is `key(1) - key(3)` (`0x447fa7..0x44800f`). `key(k)` is `0x42aa70(driver, k)`,
+  which returns the stored value `100` when action `k` is held, else `0`.
+- **Default bindings, driver 0 (`0x42a000..0x42a0a0`).** Twelve-byte entries at `0x3784 + 12k`:
+  action 0 = RIGHT (0xCD), 1 = UP (0xC8), 2 = LEFT (0xCB), 3 = DOWN (0xD0). So right steer is
+  `+1.0`, left `-1.0`, up `+1.0` throttle, and down `-1.0`. Down is the only brake or reverse
+  input; there is no separate brake key. Both keys of an axis held gives `0`.
+- **Shim and seeded profiles agree.** `dinput_qa_shim.c` maps `QA_KEY_RIGHT` (0x08), `LEFT`
+  (0x04), `UP` (0x01) and `DOWN` (0x02) to the same DIK codes. The WASD profile seeded for
+  driver 1 in `mcr13-mine-buy-b` lists actions 0..3 as D (32), W (17), A (30), S (31).
+- **Physics consumers (`0x408590`).** No sign branch on the steer target or smoothed value:
+  `0x408982` and `0x408999` test only for zero, and the yaw term is linear in `delta`. The EMP
+  controls (`0x4085d4..0x408623`) act on the smoothed values in this order: bit 1 zeroes the
+  throttle, bit 2 negates it, bit 4 negates the smoothed steer, bit 8 sets it to `-1.0`
+  (`0xbf800000`). `FunEmpState::apply_controls` performs the same four operations in the same
+  order. Throttle direction (`0x409185..0x4091b8`): `+0x7a4` becomes 0 for a positive throttle,
+  1 for a negative one, and is unchanged at zero. Branch B negates its yaw increment when the flag
+  is set, as `original_physics.cpp` does.
+
+Observed right steer, `analysis/raw/qa-harness/mcr13-mine-buy-b` (P0 Micro, model 0, no upgrades,
+grid pose at tick 0; manifest `p0_keys` `[500,540,5]`, `[540,546,129]`, `[546,700,9]`, half-open):
+
+- Left on polls 504..534. No steer key on poll 540 (telemetry `input_mask` 129, steer 0). Right
+  (`steer_target` and `steer_smoothed` = +1.0, `driver_steer_i8` = +100) on polls 546 onward.
+- Native replay on the full DAT course (`fun_pair_replay`, driven by a local script because the
+  capture has no `prepared_pose`, not committed): P1 (model 0) is exact in every window. P0
+  health and EMP fields are exact. P0 position and planar velocity: ticks 480..545 within 7.8e-10
+  (x) and 5.1e-9 (vx); ticks 546..700 within 1.2e-7 (x) and 5.6e-8 (vx); ticks 701..809 within
+  1.1e-7 (x). The error grows smoothly through the right window and has no step at the 546 poll.
+  No sign-dependent discontinuity appears; a sign error would give differences of order 0.1.
+- Embedded regression: `tests/combat_scenario_test.cpp`, `kOriginalRightSteerTrace` (ticks
+  504..623, planar position and velocity), with the model 0 fixture `micro_right_steer_capture_car`
+  on a flat course. The trace stops at tick 624: the original's P0 takes 8 health damage there
+  (60 to 52) and its velocity jumps by about 2.7. The flat fixture has no course barrier, so the
+  trace cannot cover that contact. The full-course replay does reproduce it.
+- Model 0 anchors (probe of the pinned DAT, same method as the model 4 anchors): radius
+  0.0452568382, aspect 0.50728476, wheel 0.0166375022, wheelbase 0.136427507, centre
+  0.0464384779. The model 4 probe reproduces the constants already in the test exactly.
+
+Reverse and brake: no capture in `analysis/raw/qa-harness` has a DOWN span (every manifest
+was scanned). Reverse was not compared with the original in this pass. The static reading above
+matches the port, and `original-physics` checks the reverse steering directions for two models.
+The course-24 reverse-phase drift recorded in `docs/DEVIATIONS.md` is still open.
+
+Input mapping:
+
+- `original_input_from_drive_keys` (`include/mcr/simulation/original_physics.hpp`) implements the
+  poll arithmetic. `map_drive_keys_to_original_input` in the native drive loop delegates to it
+  (the previous body was equivalent but untested). `original-physics` checks each key, the
+  opposite-key cancellation and the reverse sign.
+- **Replay tool, not changed here (owned by the QA harness).** `fun_pair_replay.cpp`
+  `apply_key_spans` writes each span's bits in turn (`if (mask & 0x04) steering = -1`,
+  `if (mask & 0x08) steering = 1`, and likewise for throttle). Where two spans overlap on one tick
+  and carry opposite directions, the later write wins, while the shim ORs the masks and the
+  original's arithmetic gives 0. No current manifest has such an overlap, so no existing compare is
+  affected. The fix is to OR the masks per tick before mapping to input.
+- Test hook: `combat-scenario` ("right steer capture") and `original-physics`
+  (`test_steer_mirror_and_drive_key_mapping`: a right run is the mirror of a left run about the start
+  x, to 1e-9 for models 0, 2 and 4).
+
 ## Unresolved
 
-1. **Right, reverse and brake steering are not replayed.** Only one left-steer window
-   (504..545) on one lane is captured. Symmetry and reverse/brake are unverified.
+1. **Reverse and brake are not replayed.** Left steer (504..545) and right steer (546..623, the
+   `mcr13-mine-buy-b` window above) are captured for P0. No capture has a DOWN span, so reverse and
+   brake against the original are unverified.
 2. **Byte-to-float scale.** The division by 100 is not located in the disassembly. The
    observed values are exactly ±1.0.
 3. **Analog input.** Not decoded; the QA path uses the keyboard only.

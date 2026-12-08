@@ -127,6 +127,53 @@ The same probe shows that the Swarmer rows (non-follower, `follows_ground` false
 routine stores `+0x314` (only for follower rows, or for every row with a ground layer) is
 unresolved for the same reason: a flat grid cannot distinguish a stored 0 from no store.
 
+### 1.2 Owner-immunity start on the first pass (D-32, resolved in round 6)
+
+Static reading (pinned executable, `objdump -d -M intel` of `0x411390..0x411700` and
+`0x4117c0..0x411a00`, `0x40a680..0x40aaf0`):
+
+- **Spawn** (`FUN_00411390`): the immunity byte at slot `+0x2a` (`+0x322` of the manager)
+  is written at `0x411641` as `rate / 20` (`imul 0x66666667`, `sar 3`; 6 at 120 Hz) when the
+  definition byte `+0x05` is set (follow rows), else 1 (`0x411656`). Matches the native
+  `follows_ground ? 6 : 1`.
+- **Object pass** (`FUN_004117c0`): the advance `FUN_00411b40` runs at `0x4117ff`, then the
+  owner loop calls the predicate `FUN_0040a680` at `0x4118f8` with (car, previous, current),
+  where *previous* is the slot position copied before the advance (`0x4117e9..0x4117fb`).
+  If the predicate is **false** and the participant is the owner with immunity above zero,
+  the byte is decremented (`0x411922..0x41192c`). If it is **true**, nothing is written.
+- **Predicate** (`FUN_0040a680`): the car position is converted to float32 before the
+  subtraction (`fstp DWORD [esp+0x28]` at `0x40a6a6` and `[esp+0x20]` at `0x40a6ba`), the
+  forward vector is float32 (`0x40a717..0x40a725`), the vertical terms use float32
+  coefficients at `car+0x798..+0x7a0` (their source is not decoded; the native keeps the
+  double up vector and rounds it to float32 at the store), and every segment intermediate is
+  stored as float32. The final
+  decision is `r2 < R*R` with `R` the float at `car+0x7e0` and `r2` the squared distance from
+  the origin to the segment, in float32. The impact-vector output does not affect the boolean.
+
+Why the start differs by pose. The muzzle origin is the spawn point. Its distance from the car
+along the forward axis is the model half extent, and the stretch `car+0x7e4` maps it to
+`half * stretch`, which equals the radius `car+0x7e0` (launch snapshot: 0.0892138705 times
+0.5072847605 = 0.0452568382). The spawn point therefore sits on the ellipse's front vertex, and
+the first pass is decided by rounding. Two float32 steps decide it:
+
+1. The origin: the Original's muzzle origin is the float32 car position plus the local offset.
+   The double-position origin differs by one ulp (2.4e-7) at the w43 pose (yaw 1.2). The
+   float form reproduces the Original's slot positions for ticks 504-511 bit for bit (both the
+   bank and the w43 pose; the advance is `speed/120` with `speed` 1.0 + 5/120 in float32).
+2. The predicate: with the float form in place the bank pose (yaw 0) starts with contact
+   (immunity 6), and the w43 pose starts without (immunity 5).
+
+Observed (`analysis/raw/qa-harness/mcr13-t-w43-quantum-bank`, `mcr13-w43-quantum`,
+`mcr13-w42-quantum`): immunity 6, 5 and 6 at tick 504. The double model gave 5 for the bank pose
+(contact false: `r2 - R^2 = +7.6e-9`). The predicate float form alone gave 6 for w43 (Original
+5), because the origin was one ulp off; the origin alone leaves the bank pose at 5. Both steps
+together reproduce all three starts and the immunity schedule on every tick of the 21 prepared
+runs with a native CSV (0 mismatches; `fun_proj_compare.py` now checks this on every run).
+
+Status: **observed** (Original runs above), **static** (decode above), **native-test**
+(`tests/fun_projectile_original_trace_test.cpp`, D-32 block). Resolved in
+`include/mcr/simulation/fun_projectile.hpp`; see section 4.1.
+
 ## 2. Native wall-hit matrix (`tests/fun_terrain_edge_asset_test.cpp`)
 
 The test loads worlds 40-43 from the canonical DAT (skips with status 77 when it is
@@ -234,6 +281,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2) | observed (prepared, one pose) | second approach direction |
 | Firing near the course boundary | Round 5 (`mcr13-t-w43-missile-bound`): Missile toward the south boundary, removed by the edge routine at tick 543 (y -9.3, z -0.22) on both sides; 602 ticks match (max Y 4.3e-8) | observed (prepared, round 5). The `|p| > world half extent` expiry in `FUN_00411b40` is not exercised | prepared shot that reaches the half-extent expiry |
 | Stored-ground first tick (D-27) | Round 5 (`mcr13-t-w43-plasma-desc`, `--d27-probe`): stored `+0x314 = 0` with car ground 0.75 at tick 504; no output difference | observed (stored value differs from the seed); consequence not separated | a first advance that crosses a boundary within 0.05 of the stored ground, or a reused slot |
+| Plasma reflection on flat ground (wall bounce) | Round 6 (`mcr13-t-w41-plasma-bounce-a`, world 41, ground 0): five XY reflections at ticks 526, 618, 740, 849 and 959; native matches all 480 live ticks (XY within 5e-9, direction within 4e-10, z within 6e-12, immunity 480 rows) | observed (prepared, round 6); the reflection is the edge routine's `+04` row path (section 1 of this note) | none for this pose; a wall at a steeper angle or a Plasma on a slope is still open |
 
 Round 5 pilot results (prepared poses, `fun_prepared_pose_run.py`, `fun_proj_compare.py`, 602
 ticks each): Plasma descending (`mcr13-t-w43-plasma-desc`) and Missile at the south boundary
@@ -241,12 +289,63 @@ ticks each): Plasma descending (`mcr13-t-w43-plasma-desc`) and Missile at the so
 matches in x, y and ground, but its z drop is one tick early in native (original z 0.04 at
 510, native 0.0357; original 0.035556 at 511). Original owner immunity is 6 at tick 504, native
 5, and both reach 0 one tick apart. Canonical w42 and w43 runs start at 6 and 5 and match.
-Cause not identified; recorded as DEVIATIONS D-32 (Open). No native change was made.
+Round 6 identified the cause and fixed the native predicate and muzzle origin (section 1.2 and
+4.1); D-32 is resolved.
 
 Answer to the GOAL section 6 Plasma-versus-Quantumtorpedo question: unchanged from
 MCR-13-TERRAIN-SLOPE-MATRIX section 4. The native test adds that Plasma reflects from the
 steep world-43 side wall at Z 0.04 (native-test; the Original shot was removed by the
 ground routine one tick earlier in the prepared run).
+
+### 4.1 Round 6: D-32 resolved (native change, no new Original run)
+
+Change: `fun_weapon_muzzle` forms the origin from the float32 car position, and
+`original_projectile_vehicle_contact` evaluates the predicate with the float32 stores of
+`FUN_0040a680` (section 1.2). No Original run was added for this step; the existing traces are
+the evidence.
+
+Results (`fun_proj_compare.py` on the 21 prepared runs with a native replay, 602 ticks each unless
+noted; the baseline is the pre-fix header):
+
+| Run | Before (z / xy / immunity) | After (z / xy / immunity) |
+| --- | --- | --- |
+| `mcr13-t-w43-quantum-bank` | z 4.3e-3 (first mismatch z tick 510) / 4.9e-8 / start 5 vs 6 | z 1.05e-7 / 4.9e-8 / 0 mismatches |
+| `mcr13-w43-quantum` | z 6.0e-8 / xy 4.8e-7 / start 5 (matched) | z 1.19e-7 / xy 5e-9 / 0 mismatches |
+| `mcr13-w43-plasma` | xy 2.4e-7 | xy 4.9e-9 |
+| other 18 prepared runs | unchanged within 5e-7 | unchanged; first mismatch none; immunity 0 mismatches |
+
+Immunity was not compared before this round, so the "unchanged" rows above had not been checked
+for it; `fun_proj_compare.py` now compares it on every tick (21 runs, 0 mismatches).
+
+Native tests: `ctest --preset dev` 100 % (105 tests, `fun-projectile-original-trace-local-asset`
+and the other fun asset tests run, not skipped); `ctest --preset core` 100 % (98 tests). The D-32
+block of `tests/fun_projectile_original_trace_test.cpp` passes with the new header and fails with
+the pre-fix header (checked by building the test against the `git show HEAD` copy).
+
+### 4.2 Round 6: Plasma wall reflection on flat ground (one Wine pilot)
+
+Pose: found by a native search over world 41 (scratch tool, not committed): a Plasma (ID 2) shot from a flat cell of
+the course, ground 0 and muzzle z 0.04 throughout, with no vehicle hit, and direction changes counted over the
+480-tick lifetime. The search pose `(-4.160752773, 5.350000381, yaw 3.316125579)` has eight
+reflections in double precision, but rounding to micro-units loses three of them. A micro-unit
+neighbourhood search (`0.5 mm` and `10 urad` steps, 343 poses) found the best representable pose,
+`(-4.158753, 5.352000, yaw 3.356126)`, with five reflections. The pilot used exactly those micro-units.
+
+Pilot: `fun_prepared_pose_run.py --world 41 --weapon 2 --name mcr13-t-w41-plasma-bounce-a
+--pose-um=-4158753,5352000,0,3356126,-977076,-212891` (pose tick 499, fire tick 500, end 1100).
+Runner exit 0, pose applied at tick 499, shim SHA-256 `2846a38a...`, profile hash `4cf7647c...`
+before and after.
+
+Original (observed, prepared): five XY direction changes, at ticks 526 (near x -5.02, y 5.14),
+618 (x -2.03, y 3.54), 740 (x -6.01, y 1.45), 849 (x -2.03, y 1.94) and 959 (x -6.10, y 2.01);
+the shot is alive for 480 rows (ticks 504 to 983), the full Plasma lifetime of 480 ticks.
+
+Native comparison (`fun_proj_compare.py`, `--native-bin` built from this tree, 602 ticks, all live
+ticks compared): first live tick 504 in both; no count or field mismatch; max abs diff x 5.0e-9,
+y 5.0e-9, z 5.9e-12, dx 3.6e-10, dy 4.1e-10, speed 0, ground 0, lifetime 0. Owner immunity: 480
+rows compared, 0 mismatches. Status: **observed** (Original reflections and positions) and
+**native-compared** on this run. The native-test matrix of section 2 checks a single turn at a wall the car faces; it does not
+run a multi-bounce sequence like this one.
 
 ## 5. Limits
 
@@ -258,8 +357,9 @@ ground routine one tick earlier in the prepared run).
 - Downward and upward firing, crests, lateral banks, bridges and overpasses have no runs
   (world 40 is outside the route_clicks set). Descending slope and near-boundary shots have
   one run each.
-- Owner-immunity start (D-32): the round-5 bank-named Quantumtorpedo run differs by one
-  tick in the z drop. The cause is unidentified (section 3 and DEVIATIONS D-32).
+- Owner-immunity start (D-32): resolved in round 6 (sections 1.2 and 4.1). The rounding decision
+  is at the muzzle's exact boundary; a pose that moves the boundary by more than one float ulp
+  would not exercise the same path.
 
 ## 6. Reproduction
 

@@ -1216,7 +1216,7 @@ native replay.
 | Run | Weapon | Pose (um, x y z yaw fx fy) | Result (602 ticks) |
 | --- | --- | --- | --- |
 | `mcr13-t-w43-plasma-desc` | 2 Plasma | -1400000, 7200000, 750000, -1570796, 0, -1000000 | match; max XY 4.9e-8, z 4.6e-10; descending ramp 0.75 to -0.28; `--d27-probe` |
-| `mcr13-t-w43-quantum-bank` | 7 Quantumtorpedo | 4800000, -3300000, 0, 0, 1000000, 0 | x, y, ground match; z one tick early in native (D-32) |
+| `mcr13-t-w43-quantum-bank` | 7 Quantumtorpedo | 4800000, -3300000, 0, 0, 1000000, 0 | match after the round-6 fix (was z one tick early in native, D-32, resolved) |
 | `mcr13-t-w43-missile-bound` | 3 Missile | 0, -9200000, -250000, -1570796, 0, -1000000 | match; edge removal at 543 on both sides |
 
 - Flag: `--d27-probe` (`fun_prepared_pose_run.py`) sets `FUN_D27_PROBE=1` in the shim config and
@@ -1232,3 +1232,39 @@ native replay.
 - Not run in round 5: world 40 bridge and overpass (outside the route_clicks set 41-51), the
   Laser pilot (w42 evidence only), crest, lateral bank, downward and upward firing. Native
   replay and compare need no Wine and were run on every captured run.
+
+## Owner-immunity start and wall-bounce pilot, round 6 (MCR-13, 2026-12-08)
+
+Native change first (no Original run): the owner-immunity start on the first pass of a shot
+(DEVIATIONS D-32) was resolved by reproducing two float32 steps of the original. The muzzle
+origin is the float32 car position plus the local offset, and the owner-contact predicate
+stores the car position, the forward vector and each segment intermediate as float32. The
+evidence and the static decode are in [MCR-13-TERRAIN-COVERAGE.md](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md)
+sections 1.2 and 4.1.
+
+`fun_proj_compare.py` now also compares the owner-immunity byte (slot `+0x2a` of the
+Original's `fun_proj_state.bin`, the native CSV `immunity` column) on every tick. Before
+this round it did not, which is why D-32 was not caught by the earlier checks. On the 21
+prepared runs with a native CSV: 0 immunity mismatches.
+
+Pilot A: a flat-ground Plasma wall bounce, world 41.
+
+| Run | Weapon | Pose (micro-units, x y z yaw fx fy) | Result (602 ticks) |
+| --- | --- | --- | --- |
+| `mcr13-t-w41-plasma-bounce-a` | 2 Plasma | -4158753, 5352000, 0, 3356126, -977076, -212891 | five XY reflections at 526, 618, 740, 849, 959 (ground 0, z 0.04); native match, max XY 5e-9; immunity 480 rows, 0 mismatches |
+
+- Pose: a native search over world 41 (scratch tool, not committed) for flat-ground Plasma
+  shots with direction changes. The best double-precision pose has eight reflections; its
+  micro-unit rounding keeps five. The pilot used the rounded pose; the comparison uses the
+  car words recorded by the Original, so the rounding does not affect the native side.
+- Gate: 1-minute load 2.42 before the start (logged), profile hash `4cf7647c...` before
+  and after (the load after the run read 3.17, which gates only the start).
+- Runner exit 0, pose applied at tick 499, shim SHA-256 `2846a38a...` (unchanged).
+
+The Active armor path (an absorbed hit) is not run. The purchase route buys for P0 only, and
+every preparation key writes car 0 (P0). `FUN_PREPARE_EXTRA` writes car 0 too
+(`analysis/qa_harness/shim/dinput_qa_shim.c` 2594..2600). A hit on an armored P0 needs a
+weapon round for P1, which the harness cannot stage, so there is no way to make the attacker
+fire. Blocker recorded for the gallery; no pilot was spent.
+
+Pilot C (sustained Standard MG): `mcr13-t-mg-sustained-a` (`fun_purchase_contact_run.py --buy weapon:2`, pose micro-units `5482646,-2439214,0,3141593,-1000000,0`, front key `500:1700:0x40`, end 1800) **failed at launch** (runner status `runner_failed`, Wine exit 1, race never entered; the shim logged only the hook install). The profile hash was clean (`4cf7647c`) before and after, and the shim config is identical to the successful purchase run `mcr13-disruptor-m3-a` apart from the window length. The DirectPlay `no service providers` lines also appear in the successful Pilot A log, so they are not the cause. The cause is not determined; no retry was run because the 1-min load was 4.9 (above the gate, from other desktop processes). Native replay was built (`/tmp`, not committed) but not compared. Machine-gun cadence, ammo decrement and P1 damage remain open.

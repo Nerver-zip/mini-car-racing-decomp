@@ -220,6 +220,18 @@ struct OriginalVehicleInput {
     std::uint32_t buttons{};
 };
 
+// Drive keys to OriginalVehicleInput, with the poll arithmetic of FUN_00447f50
+// (0x447fa7..0x44800f): steering = right - left and throttle = up - down, each key
+// contributing +-1 (the stored key value 100 is the full-scale byte). Opposite keys
+// cancel to 0. Driver 0 default bindings (0x42a000..0x42a0a0): action 0 RIGHT (0xCD),
+// action 1 UP (0xC8), action 2 LEFT (0xCB), action 3 DOWN (0xD0); DOWN is brake or reverse.
+[[nodiscard]] inline OriginalVehicleInput original_input_from_drive_keys(
+    bool left, bool right, bool up, bool down) noexcept {
+    const float steering = (right ? 1.0F : 0.0F) - (left ? 1.0F : 0.0F);
+    const float throttle = (up ? 1.0F : 0.0F) - (down ? 1.0F : 0.0F);
+    return {steering, throttle, 0U};
+}
+
 struct SkidMarkSegment {
     double x0{};
     double y0{};

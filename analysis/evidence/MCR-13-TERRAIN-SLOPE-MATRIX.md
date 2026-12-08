@@ -176,11 +176,11 @@ on the world-42 ramp and the world-43 ramp under the replay of that session (sec
 | 4 | Laser | no | no | **Match**: max XY 4.9e-9 | not run | ground routine, from 519 |
 | 8 | Disruptor | no | no | **Match**: max XY 5.0e-9 | not run | ground routine, from 540 |
 | 2 | Plasma | no (Z held) | yes | **Match**: max XY 4.9e-9; removed at 525 by the ground routine | **Match**: max XY 2.4e-7; reached x = −2.889 (0.018 short of the wall) at tick 536; removed by ground at 537; **no wall contact** | ground routine, 525 (w42) and 537 (w43) |
-| 7 | Quantumtorpedo | yes | yes | **Z mismatch at 511 (D4)**: original 0.035556, native 0.04000; XY max 3.1e-5 (D5); reflections at 559, 627, 724, 830, 856, 882, 908, 997, 1064 agree | **Z mismatch at 510 (D4)**: original 0.035694, native 0.04000; XY max 1.1e-5; reflects off the x = −2.871 wall at tick 569 (x −2.883, z 0.085) while climbing; plateau Z 0.78 | none (alive to 1100 on both) |
-| 3 | Missile | yes | no | **Z mismatch at 511 (D4)**: original 0.034444; removed at 546 by the edge routine; lifetime matches all ticks | not run | edge routine, 546 |
-| 5 | Swarmer | yes | no | **Z mismatch at 511 (D4)**: original 0.035556; XY max 4.8e-7; 337 edge calls | not run | edge routine, from 551 |
-| 6 | EMP-Missile | yes | no | **Z mismatch at 511 (D4)**: original 0.034444; removed at 546 by the edge routine | not run | edge routine, 546 |
-| 1 | Homing | yes | no | no target: **Z mismatch at 511 (D4)**, XY 4.9e-9; expiry edge 561. Fixture ahead (6.3): steering on 504–510, native direction matches to 5e-9; **Z mismatch at 511 (D4)**; expiry edge 557 | not run | edge routine, 557 (fixture) / 561 (no target) |
+| 7 | Quantumtorpedo | yes | yes | Match under the canonical replay (6.3, `mcr13-w42-quantum`): max XY 5.0e-9, Z 1.3e-7 (D4 resolved, section 5) | Match (6.3, `mcr13-w43-quantum`): max X 4.8e-7, Z 6.0e-8; reflects off the x = −2.871 wall at tick 569 | none (alive to 1100 on both) |
+| 3 | Missile | yes | no | Match under the canonical replay (6.3, `mcr13-w42-missile`): max Z 8.9e-8 | not run | edge routine (first session) |
+| 5 | Swarmer | yes | no | Match (6.3, `mcr13-w42-swarmer`): max X 4.8e-7, Z 3.0e-7; face rows match the slot index (6.4) | not run | edge routine (first session) |
+| 6 | EMP-Missile | yes | no | Match (6.3, `mcr13-w42-emp`): max Z 8.9e-8 | not run | edge routine (first session) |
+| 1 | Homing | yes | no | No target (`mcr13-w42-homing2`): match, max Z 7.4e-8. Fixture ahead (`mcr13-w42-homing-target`, 6.3): steering on 504–510 observed, match, max Z 6.7e-8 | not run | edge routine (first session) |
 | 9 | Cluster fragments | yes (Z = ground + 0.03 observed) | yes | **Match**: 8 ID-9 slots from the mine expiry at 612 (mine index 29 at (4.2, 3.0, 0.01)); max 5.0e-9 | not run | not applicable (fragments) |
 
 Answers for the GOAL.md §6 questions (Plasma and Quantumtorpedo, both geometries):

@@ -731,6 +731,50 @@ void test_steering_direction_forward_and_reverse_two_models() {
     }
 }
 
+void test_steer_mirror_and_drive_key_mapping() {
+    // FUN_00408590 has no sign branch on the steering target or smoothed value (0x408982 and
+    // 0x408999 only test for zero), and the yaw law (0x408b04..0x408b39) is linear in it. So a
+    // right run is the mirror image of a left run about the start x: x and vx negate, y and vy
+    // match, and the heading reflects to pi - yaw (start yaw pi/2 on a flat plane).
+    const auto world = make_ground_world(32.0F);
+    for (const std::size_t model_index : {0U, 2U, 4U}) {
+        const auto params = OriginalVehicleParameters::from_model_index(model_index);
+        auto left = canonical_a1_initial_state();
+        auto right = canonical_a1_initial_state();
+        const double x0 = left.pos_x;
+        for (int i = 0; i < 120; ++i) {
+            assert(step_original_vehicle(left, {-1.0F, 1.0F, 0U}, params, world));
+            assert(step_original_vehicle(right, {1.0F, 1.0F, 0U}, params, world));
+        }
+        constexpr double kMirrorTolerance = 1e-9;
+        assert(std::abs((right.pos_x - x0) + (left.pos_x - x0)) < kMirrorTolerance);
+        assert(std::abs(right.pos_y - left.pos_y) < kMirrorTolerance);
+        assert(std::abs(right.vel_x + left.vel_x) < kMirrorTolerance);
+        assert(std::abs(right.vel_y - left.vel_y) < kMirrorTolerance);
+        assert(std::abs(right.yaw + left.yaw - std::numbers::pi) < kMirrorTolerance);
+        assert(std::abs(right.visual_steer_angle + left.visual_steer_angle) < kMirrorTolerance);
+        assert(left.yaw > std::numbers::pi / 2.0 && right.yaw < std::numbers::pi / 2.0);
+    }
+
+    // Key mapping: steering = right - left, throttle = up - down (FUN_00447f50 0x447fa7..0x44800f).
+    // Opposite keys cancel; the default bindings are RIGHT, UP, LEFT, DOWN (0x42a000..0x42a0a0).
+    const auto none = original_input_from_drive_keys(false, false, false, false);
+    assert(none.steering == 0.0F && none.throttle == 0.0F);
+    const auto steer_right = original_input_from_drive_keys(false, true, false, false);
+    assert(steer_right.steering == 1.0F && steer_right.throttle == 0.0F);
+    const auto steer_left = original_input_from_drive_keys(true, false, false, false);
+    assert(steer_left.steering == -1.0F && steer_left.throttle == 0.0F);
+    const auto reverse = original_input_from_drive_keys(false, false, false, true);
+    assert(reverse.steering == 0.0F && reverse.throttle == -1.0F);
+    const auto up_right = original_input_from_drive_keys(false, true, true, false);
+    assert(up_right.steering == 1.0F && up_right.throttle == 1.0F);
+    const auto both_steer = original_input_from_drive_keys(true, true, false, false);
+    assert(both_steer.steering == 0.0F);
+    const auto both_throttle = original_input_from_drive_keys(false, false, true, true);
+    assert(both_throttle.throttle == 0.0F);
+    assert(steer_right.buttons == 0U && reverse.buttons == 0U);
+}
+
 void append_cw_quad(
     std::vector<mcr::formats::AsphaltDuellCoursePoint>& verts,
     std::vector<CourseTriangleFace>& faces,
@@ -1522,6 +1566,7 @@ int main() {
     test_airborne_landing_on_flat_plane();
     test_neutral_steer_yaw_snap_course4_recurrence();
     test_steering_direction_forward_and_reverse_two_models();
+    test_steer_mirror_and_drive_key_mapping();
     test_multilayer_and_jump_acceptance_cases();
     test_offroad_themes_and_fatal_abyss();
     test_drift_lean_and_offroad_dust();

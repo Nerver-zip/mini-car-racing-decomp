@@ -14,60 +14,61 @@ tags:
 **Current milestone: MCR-13 - combat and equipment parity (branch
 `feat/combat-equipment-parity`, not yet merged).** Solo Fun Mode runs the local
 human as participant 0 through the owner-aware code that `CombatScenario`
-uses: front shots carry the owner, rear objects are deployed by it and tested
+uses: front shots carry their owner, rear objects are deployed by it and tested
 against every active participant, and attribution records each unblocked cause.
-QA fixtures (IDs 1..7, `MCR_QA_FUN_CONTROLLED_PARTICIPANT`) remain stationary
-targets only and never shoot, deploy or steer. Hosted extra participants
+QA fixtures (IDs 1..7, `MCR_QA_FUN_CONTROLLED_PARTICIPANT`) are stationary
+targets and never shoot, deploy or steer. Hosted extra participants
 (`FunExtraFrontHost`, opt-in through `NativeOriginalDriveLoopOptions::extra_front_participants`,
-empty by default) are native-only fixtures built from explicit specs
-(`FunExtraFrontSpec`): each has its own front world, trigger, equipment and
-rear trigger, and its shots and rear objects damage the owner and the other
-cars through the production path, with kill credit, protection, EMP and a
-120-update respawn. A spec may carry a scripted drive input (`drive_script`),
-which runs the original vehicle physics; a spec without one stays fixed-pose.
-Hosted and owner deployables share one rear object pool, as in
-`CombatScenario` and the original's single object pass. The Fun drive loop
-also has an opt-in car-to-car pass (`NativeOriginalDriveLoopOptions::fun_vehicle_collisions`,
-default off, not set by the race viewer). It runs `resolve_fun_vehicle_collisions`
-over the owner, the QA fixtures and the hosted cars in the coordinator's pair
-order, applies damage through the production protection path, and turns each
-positive-impulse contact into the `collision_barrier` cue (sound key 368, the
-enqueue at `FUN_0040d9b0` `0x40e43e`, statically proven). The owner's box extents
-and mass are explicit inputs with no native source, so the pass cannot yet be
-enabled in the viewer. A purchased Ram-Booster reaches the routine through
-`fun_ram_booster_source` (`fun_apply_ram_booster`). Default sessions are
-unchanged: no hosted spec, no pass, no drive script. The pass and hosted
-sequence are pure logic (`fun-vehicle-collision-pass`); the drive loop's own
-call order is build-checked and code-reviewed only, because it needs an SDL
-window.
+empty by default) are native-only fixtures with their own front world, trigger,
+equipment and rear trigger; their shots and rear objects damage the owner and
+the other cars through the production path. A spec may carry a scripted drive
+input. Default sessions are unchanged: no hosted spec, no car-to-car pass, no drive script.
 
-The garage Ram-Booster is carried into vehicle state as `fun_ram_booster_source`.
-A purchased Ram-Booster sets the original `+0xb08` flag in a Fun race, and a
-purchased Active armor sets `+0xb09` and `+0xb8c` (observed 2026-12-07,
-`analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md`). A purchased
-Ram-Booster pair on a parked opponent matches the native routine (round 3).
-A prepared-pose standard mine and oil contact on a scripted second driver were
-observed on the same date, and the native replay matches P1 exactly with the
-mine impulse (`analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`).
-Garage-to-gameplay transfer for all eight models is covered by `fun-garage-transfer`;
-isolation, exhaustion, refill and protection by `fun-session-lifecycle`.
-The per-item status for every GOAL section 18 row is in the
-[MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md). No row is
-fully verified, and the matrix lists the unmet GOAL section 22 items. Main open
-items: terrain geometries beyond worlds 42/43 (edge-height operand D1 not
-probed); natural multi-vehicle captures for Disruptor, EMP-Missile, Swarmer and
-Homing; a live race with the car-to-car pass enabled (none captured; the owner's
-extents and mass are unrecovered); the collision spark handle and intensity
-(`FUN_00443fc0`) and the `c > 0` restitution branch; the garage special-slot
-encoding and the `0x4227fe` flag reset (capacities are static-verified);
-rear-pool eviction integration (`fun_rear_pool.hpp` recovered, not wired); the
-Armor Up pickup (no regression test); the low-health latch (D4); and upgrade
-effects on driving beyond six purchased-state runs to tick 504. The
-`native-race-projection-local-capture` test is skipped without a local raw
-capture. Verification of this state: `dev` and `core` ctest excluding the four
-display tests (see the parity matrix, section 11); the 33-session frontend smoke
-matrix was not run. Details: [MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md)
-and [Ram-Booster evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md).
+Car-to-car: the Fun drive loop has an opt-in pass (`fun_vehicle_collisions`, default off,
+not set by the race viewer). The owner's extents are derived from the model payload and
+the purchased levels (`original_vehicle_collision_inputs`, D-30); the `+0xaa8` term is the
+nominal speed, not a mass. A purchased Ram-Booster sets `+0xb08` and reaches the routine; a
+purchased pair matches the native routine (P1 takes 31 against 7 in the control). No live race
+with the pass enabled has been captured. The drive loop's own call order is build-checked
+only, because it needs an SDL window.
+
+Other observations: a purchased Active armor sets `+0xb09` and `+0xb8c`. Prepared and purchased
+mine, oil, glue, EMP-mine and cluster contacts on a non-owner match the native replays
+(`analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`). The garage Ram-Booster and
+capacities are static-verified (`analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md`).
+
+Steering (2026-12-08): the original's steer is a full-scale ±1 per key, latched on the 6-tick
+poll (`0x447f50`, bindings `0x42a000`). Right steer is now compared on a captured window
+(`mcr13-mine-buy-b`, P0 polls 546..623; the full-course replay agrees to 6e-8 over 546..700,
+and `combat-scenario` embeds the trace). Reverse and brake have no captured window; their
+original behavior is unverified. See `analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md`.
+
+The per-row status for every GOAL section 18 row is in the
+[MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md). No row is fully
+verified. Front weapons: five bounded verified (MG, Missile, Laser, EMP-Missile, Disruptor),
+four partial, and Quantumtorpedo divergent (D-32, owner-immunity start and one-tick z on the
+bank run). Rear items are partial with non-owner contacts observed. Nitro and Jumpjets are
+bounded verified; Ram-Booster, Active armor, the upgrades, the steering input and both pickups are
+partial; direct damage is bounded verified. The matrix lists the unmet GOAL section 22 items.
+
+Main open items: moving targets (only Homing observed); two or more opponents (native-only);
+D-32; fire cues for Swarmer and EMP-Missile (D-25); D-27 (first-pass ground, not reproduced); the
+D1 edge-height operand (static only); a live race with the car-to-car pass; the spark and the `c > 0`
+restitution branch; reverse and brake against the original; the `+0xa14` latch presentation consumer;
+an original full-pool capture for the rear pool; raw output and tolerance comparisons for Ammo Up and
+Armor Up; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24
+reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
+(`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key spans per span, not per
+tick; no current capture is affected.
+
+Verification (2026-12-08, working tree): `dev` ctest excluding the four display tests passes
+(101 tests, one asset-gated skip); `core` passes (98 tests; `msd-local-asset` disabled and
+`native-race-projection-local-capture` skipped). `check_docs.py` passes and the preservation audit
+`--check` is current. The 33-session frontend smoke matrix and any Wine session were not run. The
+`native-race-projection-local-capture` test is skipped without a local raw capture. Details:
+[MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) (section 11) and
+[MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
+
 Next milestone: local multiplayer participants or combat fidelity, separately approved.
 
 ## Current implementation

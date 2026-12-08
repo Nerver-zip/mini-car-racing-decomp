@@ -68,6 +68,8 @@ def parse_proj_state(data: bytes) -> dict[int, dict]:
                 "weapon_id": struct.unpack_from("<b", raw, 40)[0],
                 "layer": struct.unpack_from("<b", raw, 43)[0],
                 "lifetime": struct.unpack_from("<h", raw, 46)[0],
+                # Owner immunity byte (slot +0x2a; D-32 and FUN_004117c0 0x411901).
+                "immunity": raw[0x2A],
             })
         if tick in rows:
             raise ValueError(f"duplicate tick {tick}")
@@ -244,6 +246,7 @@ def parse_native_csv(text: str) -> dict[int, dict]:
             "dx": float(r["dx"]), "dy": float(r["dy"]), "dz": float(r["dz"]),
             "speed": float(r["speed"]), "ground": float(r["ground"]),
             "weapon_id": int(r["id"]), "layer": int(r["layer"]), "lifetime": int(r["lifetime"]),
+            "immunity": int(r["immunity"]) if r.get("immunity") else None,
         })
     return rows
 
@@ -254,6 +257,8 @@ def compare(original: dict[int, dict], native: dict[int, dict], pose_tick: int, 
     max_diff["lifetime"] = 0
     first_count_mismatch = None
     first_field_mismatch = None
+    first_immunity_mismatch = None
+    immunity_compared = 0
     compared = 0
     orig_first = min((t for t, r in original.items() if r["count"]), default=None)
     nat_first = min((t for t, r in native.items() if r["count"]), default=None)
@@ -279,7 +284,14 @@ def compare(original: dict[int, dict], native: dict[int, dict], pose_tick: int, 
             if dl and first_field_mismatch is None:
                 first_field_mismatch = {"tick": tick, "slot": i, "field": "lifetime",
                                         "original": os_["lifetime"], "native": ns["lifetime"]}
+            if ns.get("immunity") is not None:
+                immunity_compared += 1
+                if os_["immunity"] != ns["immunity"] and first_immunity_mismatch is None:
+                    first_immunity_mismatch = {"tick": tick, "slot": i,
+                                               "original": os_["immunity"], "native": ns["immunity"]}
     return {
+        "immunity_compared": immunity_compared,
+        "first_immunity_mismatch": first_immunity_mismatch,
         "ticks_compared": compared,
         "first_live_tick": {"original": orig_first, "native": nat_first},
         "first_count_mismatch": first_count_mismatch,
@@ -374,7 +386,8 @@ def main() -> int:
                                                        encoding="utf-8")
     print(json.dumps({k: summary[k] for k in ("ticks_compared", "first_live_tick",
                                                "first_count_mismatch", "first_field_mismatch",
-                                               "max_abs_diff")}, indent=1))
+                                               "max_abs_diff", "immunity_compared",
+                                               "first_immunity_mismatch")}, indent=1))
     return 0
 
 

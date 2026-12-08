@@ -164,6 +164,81 @@ int main(int argc, char** argv) {
         check(model2_contact_through_510, "model 2 ellipse holds contact through tick 510 (guard)");
     }
 
+    // DEVIATIONS D-32: owner immunity start on the first pass of a new shot. The
+    // muzzle origin sits on the owner ellipse's front vertex, so the start depends
+    // on float32 rounding of the car position (FUN_00411390 origin, FUN_0040a680
+    // stores). Quantumtorpedo, prepared runs mcr13-t-w43-quantum-bank (bank,
+    // yaw 0: Original immunity 6 at tick 504) and mcr13-w43-quantum (yaw 1.2:
+    // immunity 5). Slot 0 positions are the Original's ticks 504-511.
+    {
+        OriginalVehicleParameters params{};
+        params.bounding_radius = original_radius;
+        params.aspect_scale = original_aspect;
+        struct Pose {
+            OriginalVehicleState car;
+            std::array<std::array<float, 3U>, 8U> trace;
+            int start;  // owner immunity after tick 504 (original)
+        };
+        OriginalVehicleState bank{};
+        bank.car_active = true;
+        bank.pos_x = 4.8;
+        bank.pos_y = -3.3;
+        bank.forward_x = 1.0;
+        bank.forward_y = 0.0;
+        bank.ground_z = 0.0;
+        OriginalVehicleState w43 = bank;
+        w43.pos_x = -3.37;
+        w43.pos_y = 3.2;
+        w43.yaw = 1.1999564714802247;
+        w43.forward_x = 0.36239832441516023;
+        w43.forward_y = 0.9320233121875677;
+        const std::array<Pose, 2U> poses{{
+            {bank, {{
+                {4.89789438F, -3.29999995F, 0.0399999991F},
+                {4.90692234F, -3.29999995F, 0.0399999991F},
+                {4.91629744F, -3.29999995F, 0.0399999991F},
+                {4.92601967F, -3.29999995F, 0.0399999991F},
+                {4.93608904F, -3.29999995F, 0.0399999991F},
+                {4.94650555F, -3.29999995F, 0.0399999991F},
+                {4.95726967F, -3.29999995F, 0.0399999991F},
+                {4.96838093F, -3.29999995F, 0.0355555564F},
+            }}, 6},
+            {w43, {{
+                {-3.33452296F, 3.29123998F, 0.0399999991F},
+                {-3.33125138F, 3.29965401F, 0.0399999991F},
+                {-3.32785392F, 3.30839181F, 0.0399999991F},
+                {-3.32433057F, 3.31745315F, 0.0399999991F},
+                {-3.32068133F, 3.32683802F, 0.0399999991F},
+                {-3.31690645F, 3.33654666F, 0.0399999991F},
+                {-3.31300569F, 3.34657884F, 0.0356944427F},
+                {-3.30897903F, 3.35693455F, 0.03125F},
+            }}, 5},
+        }};
+        for (const auto& pose : poses) {
+            // FUN_004117c0: the spawn point is the muzzle origin (float), then the
+            // first object pass adds the acceleration (1.0 + 5/120) and advances.
+            const auto muzzle = fun_weapon_muzzle(pose.car, original_half_extent);
+            FunProjectileMotion motion{muzzle.origin, muzzle.direction, 1.0F};
+            motion.speed += 5.0F / fun_projectile_manager_rate;
+            advance_fun_projectile(motion);
+            const auto& first = pose.trace[0];
+            check(std::fabs(motion.position.x - first[0]) <= 1e-7F &&
+                  std::fabs(motion.position.y - first[1]) <= 1e-7F &&
+                  std::fabs(motion.position.z - first[2]) <= 1e-7F,
+                  "first-pass position (muzzle origin plus one step) matches the original, tick 504");
+            const bool first_contact = original_projectile_vehicle_contact(
+                pose.car, params, muzzle.origin, motion.position);
+            check(first_contact == (pose.start == 6),
+                  "owner predicate on the first pass matches the original immunity start (D-32)");
+            int immunity = 6 - (first_contact ? 0 : 1);
+            for (std::size_t i = 1; i < pose.trace.size() && immunity > 0; ++i) {
+                const bool contact = owner_contact(pose.car, params, pose.trace[i - 1], pose.trace[i]);
+                if (!contact) --immunity;
+            }
+            check(immunity == 0, "owner immunity reaches 0 on the original schedule (D-32)");
+        }
+    }
+
     const std::filesystem::path dat_path = argc >= 2 ? std::filesystem::path(argv[1])
                                                     : std::filesystem::path{};
     std::error_code error;

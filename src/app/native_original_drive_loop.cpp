@@ -241,13 +241,8 @@ simulation::OriginalVehicleInput map_drive_keys_to_original_input(
     bool turn_right,
     bool accelerate,
     bool brake_or_reverse) noexcept {
-    return {
-        .steering = turn_left == turn_right ? 0.0F
-                    : turn_left ? -1.0F : 1.0F,
-        .throttle = accelerate == brake_or_reverse ? 0.0F
-                    : accelerate ? 1.0F : -1.0F,
-        .buttons = 0U,
-    };
+    return simulation::original_input_from_drive_keys(
+        turn_left, turn_right, accelerate, brake_or_reverse);
 }
 
 NativeOriginalDriveLoopExit run_native_original_drive_loop(
