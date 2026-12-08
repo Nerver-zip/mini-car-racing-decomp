@@ -282,6 +282,30 @@ void test_single_cue_positions() {
     }
 }
 
+void test_terrain_expiry_policy() {
+    using Reason = audio::TerrainExpiry;
+    // Lifetime expiry emits only for weapon 6 (FUN_004125c0 `cmpb $0x6`), with row 6 = 397.
+    check(same_sound(audio::terrain_impact_sound_for_expiry(Reason::lifetime, 6), 397),
+          "EMP-missile lifetime expiry plays terrain row 6");
+    for (const std::int32_t id : {0, 1, 2, 3, 4, 5, 7, 8, 9})
+        check(!audio::terrain_impact_sound_for_expiry(Reason::lifetime, id).has_value(),
+              "lifetime expiry is silent for every weapon but 6");
+    // Ground and edge expiries play the terrain row of any single-variant weapon.
+    check(same_sound(audio::terrain_impact_sound_for_expiry(Reason::ground, 1), 382),
+          "ground expiry of the homing missile plays 382");
+    check(same_sound(audio::terrain_impact_sound_for_expiry(Reason::edge, 4), 400),
+          "edge expiry of the laser plays 400");
+    check(same_sound(audio::terrain_impact_sound_for_expiry(Reason::ground, 9), 409),
+          "ground expiry of a cluster fragment plays 409");
+    // Weapon 0 has seven terrain variants chosen by the cosmetic LCG: not wired.
+    check(!audio::terrain_impact_sound_for_expiry(Reason::ground, 0).has_value(),
+          "ground expiry of the machinegun stays silent (variants)");
+    check(!audio::terrain_impact_sound_for_expiry(Reason::edge, 0).has_value(),
+          "edge expiry of the machinegun stays silent (variants)");
+    check(!audio::terrain_impact_sound_for_expiry(Reason::ground, 10).has_value(),
+          "no terrain row past id 9");
+}
+
 } // namespace
 
 int main() {
@@ -297,6 +321,7 @@ int main() {
     test_refill_emission_order();
     test_front_fire_emission_from_ammunition_drop();
     test_single_cue_positions();
+    test_terrain_expiry_policy();
     if (failures == 0) std::cout << "combat cue tests passed\n";
     return failures == 0 ? 0 : 1;
 }

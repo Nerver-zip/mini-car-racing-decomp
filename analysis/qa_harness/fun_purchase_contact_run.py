@@ -40,6 +40,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 
+from analysis.qa_harness.fun_duel_run import SEED3  # noqa: E402
 from analysis.qa_harness.fun_duel_run import (  # noqa: E402
     DAT_SHA,
     DEFENSE_CELLS,
@@ -101,7 +102,7 @@ def read_emp(path: Path) -> list[dict]:
     return rows
 
 
-def summarise_special(qa_io: Path) -> dict:
+def summarise_special(qa_io: Path, drivers: int = 2) -> dict:
     """Owner-hit state per participant (fun_duel_special.bin, FUN_DUEL_SPECIAL_TRACE).
 
     Reports the first tick of each change in health, damage source, Active armor
@@ -113,7 +114,7 @@ def summarise_special(qa_io: Path) -> dict:
     rows = [dict(zip(SPECIAL_FIELDS, SPECIAL_ROW.unpack_from(path.read_bytes(), i)))
             for i in range(0, path.stat().st_size - SPECIAL_ROW.size + 1, SPECIAL_ROW.size)]
     out: dict = {}
-    for who in (0, 1):
+    for who in range(drivers):
         mine = [r for r in rows if r["who"] == who]
         if not mine:
             continue
@@ -128,7 +129,7 @@ def summarise_special(qa_io: Path) -> dict:
     return out
 
 
-def summarise_rear(qa_io: Path) -> dict:
+def summarise_rear(qa_io: Path, drivers: int = 2) -> dict:
     """Rear objects (fun_rear_objects.bin, shim FUN_REAR_TRACE), contact and recovery rows.
 
     Lists every live object by pool slot with its kind, deployer and first/last live tick
@@ -176,7 +177,7 @@ def summarise_rear(qa_io: Path) -> dict:
     if recovery.is_file():
         rows = [RECOVERY_ROW.unpack_from(recovery.read_bytes(), i)
                 for i in range(0, recovery.stat().st_size, RECOVERY_ROW.size)]
-        for who in (0, 1):
+        for who in range(drivers):
             mine = [r for r in rows if r[1] == who]
             armed = [r for r in mine if r[2] > 0]
             out[f"recovery_p{who}"] = {
@@ -188,11 +189,11 @@ def summarise_rear(qa_io: Path) -> dict:
     return out
 
 
-def summarise(qa_io: Path) -> dict:
+def summarise(qa_io: Path, drivers: int = 2) -> dict:
     """Observed events only: health changes, EMP flag/counters, positions at key ticks."""
     out: dict = {}
     pose = read_pose(qa_io / "fun_duel_pose.bin")
-    for who in (0, 1):
+    for who in range(drivers):
         rows = [r for r in pose if r[1] == who]
         if not rows:
             continue
@@ -208,7 +209,7 @@ def summarise(qa_io: Path) -> dict:
         }
     emp = read_emp(qa_io / "fun_duel_emp.bin")
     if emp:
-        for who in (0, 1):
+        for who in range(drivers):
             mine = [r for r in emp if r["who"] == who]
             if not mine:
                 continue
@@ -232,6 +233,12 @@ def main() -> int:
                     help="P0 car model 0..7 (weapon 6 needs 4, 5 or 6; default 0 = Micro)")
     ap.add_argument("--p0-key", action="append", default=[], metavar="START:END:0xMASK")
     ap.add_argument("--p1-key", action="append", default=[], metavar="START:END:0xMASK")
+    ap.add_argument("--p2-key", action="append", default=[], metavar="START:END:0xMASK",
+                    help="driver 2 (--drivers 3 only): shim P2KEY, batch keys I/J/K/L, U, O")
+    ap.add_argument("--drivers", type=int, choices=(2, 3), default=2,
+                    help="local drivers in the route (3 adds the inferred third-driver turn)")
+    ap.add_argument("--buy1", default=None, metavar="weapon:N|defense:N|special:N",
+                    help="garage purchase for participant 1 (after its Buy car click)")
     ap.add_argument("--end-tick", type=int, default=900)
     ap.add_argument("--timeout", type=int, default=600, help="hard runner timeout, seconds")
     ap.add_argument("--pose-um", default="", metavar="X,Y,Z,YAW,FX,FY",
@@ -267,7 +274,14 @@ def main() -> int:
             (kind == "special" and number.isdigit() and int(number) in SPECIAL_CELLS)):
         raise SystemExit("--buy must be weapon:N (1..9), defense:N (1..5), special:N (1..4) "
                          "or none (control: no garage purchase)")
-    route = build_route(args.buy, args.gap, args.model)
+    try:
+        route = build_route(args.buy, args.gap, args.model, drivers=args.drivers, buy1=args.buy1)
+    except ValueError as err:
+        raise SystemExit(f"route: {err}")
+    seed = SEED3 if args.drivers == 3 else SEED
+    p2_spans = [parse_key_span(s) for s in args.p2_key]
+    if p2_spans and args.drivers != 3:
+        raise SystemExit("--p2-key needs --drivers 3")
     p0_spans = [parse_key_span(s) for s in args.p0_key]
     p1_spans = [parse_key_span(s) for s in args.p1_key]
     if any(s[0] < 500 for s in p0_spans + p1_spans):
@@ -326,6 +340,7 @@ def main() -> int:
     if p1_spans:
         lines += ["FUN_P1_INPUT_SCRIPT=1"]
         lines += [f"P1KEY={s}:{e}:{m:#04x}" for s, e, m in p1_spans]
+    lines += [f"P2KEY={s}:{e}:{m:#04x}" for s, e, m in p2_spans]
     config = session / "config.txt"
     config.write_text("\n".join(lines) + "\n", encoding="ascii")
 
@@ -334,7 +349,7 @@ def main() -> int:
     if PROFILE.is_file():
         shutil.copy2(PROFILE, backup)
     PROFILE.parent.mkdir(parents=True, exist_ok=True)
-    PROFILE.write_bytes(load_seeded_profile())
+    PROFILE.write_bytes(load_seeded_profile(seed))
 
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
     env["MCR03_TIMEOUT_SECONDS"] = str(args.timeout)
@@ -370,7 +385,10 @@ def main() -> int:
         "p1_mode": "scripted" if p1_spans else "parked",
         "p1_keys": [list(s) for s in p1_spans],
         "end_tick": args.end_tick,
-        "seed_profile": SEED,
+        "seed_profile": seed,
+        "drivers": args.drivers,
+        "buy1": args.buy1,
+        "p2_keys": [list(s) for s in p2_spans],
         "seeded_profile_sha256": sha256(PROFILE),
         "profile_before_sha256": before_hash,
         "exe_sha256": EXE_SHA,
@@ -415,11 +433,11 @@ def main() -> int:
                 manifest["status"] = "no_race"
             else:
                 manifest["status"] = "captured"
-        manifest["summary"] = summarise(qa_io)
+        manifest["summary"] = summarise(qa_io, args.drivers)
         if args.rear_trace:
-            manifest["summary_rear"] = summarise_rear(qa_io)
+            manifest["summary_rear"] = summarise_rear(qa_io, args.drivers)
         if args.special_trace:
-            manifest["summary_special"] = summarise_special(qa_io)
+            manifest["summary_special"] = summarise_special(qa_io, args.drivers)
         (session / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({k: manifest.get(k) for k in
                           ("run", "status", "runner_exit", "hooks_verified", "race_entered",

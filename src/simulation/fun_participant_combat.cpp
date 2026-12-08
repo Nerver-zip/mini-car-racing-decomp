@@ -47,6 +47,8 @@ FunExtraFrontHost::FunExtraFrontHost(const CourseCollisionWorld& course,
             throw std::invalid_argument("extra front host: muzzle_half_extent must be set for shooters");
         if (spec.rear_weapon_id < -1 || spec.rear_weapon_id > 4)
             throw std::invalid_argument("extra front host: rear weapon id must be -1 or 0..4");
+        if (spec.live_fire && !spec.fire_script.empty())
+            throw std::invalid_argument("extra front host: a live-fire spec takes no fire script");
     }
     hosted_.reserve(specs.size());
     for (auto& spec : specs) hosted_.emplace_back(course, std::move(spec));
@@ -134,12 +136,26 @@ bool FunExtraFrontHost::queue_cluster(std::uint8_t deployer, const std::array<fl
     return false;
 }
 
+void FunExtraFrontHost::set_live_fire(std::size_t index, const std::array<bool, 3U>& held) {
+    if (index >= hosted_.size() || !hosted_[index].spec.live_fire)
+        throw std::invalid_argument("extra front host: set_live_fire needs a live-fire spec");
+    hosted_[index].live_held = held;
+}
+
+bool FunExtraFrontHost::is_live_fire(std::size_t index) const {
+    return index < hosted_.size() && hosted_[index].spec.live_fire;
+}
+
 void FunExtraFrontHost::step(std::span<const FunFrontProjectileWorld::Target> external_targets) {
     for (std::size_t i = 0; i < hosted_.size(); ++i) {
         auto& shooter = hosted_[i];
         std::array<bool, 3U> held{};
-        if (inputs_enabled_ && updates_ < shooter.spec.fire_script.size())
-            held = shooter.spec.fire_script[static_cast<std::size_t>(updates_)];
+        if (inputs_enabled_) {
+            if (shooter.spec.live_fire)
+                held = shooter.live_held;
+            else if (updates_ < shooter.spec.fire_script.size())
+                held = shooter.spec.fire_script[static_cast<std::size_t>(updates_)];
+        }
 
         std::vector<FunFrontProjectileWorld::Target> targets(external_targets.begin(),
                                                              external_targets.end());

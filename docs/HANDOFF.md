@@ -52,7 +52,7 @@ bounded verified; Ram-Booster, Active armor, the upgrades, the steering input an
 partial; direct damage is bounded verified. The matrix lists the unmet GOAL section 22 items.
 
 Main open items: moving targets (only Homing observed); two or more opponents (native-only);
-D-32; fire cues for Swarmer and EMP-Missile (D-25); D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
+D-32; fire cues for Swarmer and EMP-Missile (D-25, static only); terrain impact cues need the front projectile world to report the expiry reason (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
 D1 edge-height operand (static only); a live race with the car-to-car pass; the spark and the `c > 0`
 restitution branch; reverse and brake against the original; the `+0xa14` latch presentation consumer;
 an original full-pool capture for the rear pool; raw output and tolerance comparisons for Ammo Up and

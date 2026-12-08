@@ -122,7 +122,7 @@ def compare_players(emp: dict, native: dict, ticks: range, who_list=(0, 1)) -> d
     return report
 
 
-def compare_special(path: Path, native: dict, ticks: range) -> dict:
+def compare_special(path: Path, native: dict, ticks: range, who_list=(0, 1)) -> dict:
     """Owner-hit state: health and protection (+0xb8c) per tick and participant.
 
     Only ticks where both sides have a row are compared. `protection` is the Active armor
@@ -134,7 +134,7 @@ def compare_special(path: Path, native: dict, ticks: range) -> dict:
         v = SPECIAL_ROW.unpack_from(data, off)
         orig[(v[0], v[1])] = v
     report: dict = {}
-    for who in (0, 1):
+    for who in who_list:
         rows = {"health": [], "protection": []}
         for t in ticks:
             o, n = orig.get((t, who)), native.get((t, who))
@@ -317,6 +317,9 @@ def main() -> int:
     ap.add_argument("--collision", action="store_true",
                     help="enable the native car-to-car step (FUN_PAIR_VEHICLE_COLLISIONS) with the "
                          "original's extents, mass and P0 Ram-Booster flag from fun_collision_calls.bin")
+    ap.add_argument("--extra-models", default="",
+                    help="comma list of vehicle model indices for participants 2, 3, ... (parked, "
+                         "each at its FUN_PREPARE_POSE_CAR<N> pose); empty = two-car run")
     ap.add_argument("--levels", default="0,0,0",
                     help="engine,tire,armor upgrade levels of both cars (default 0,0,0: the "
                          "purchase profiles have no upgrades bought)")
@@ -336,30 +339,49 @@ def main() -> int:
     # rounding here (up to 5e-7 rad) changes the heading that Branch A rebuilds every tick
     # and gave a P1 vx drift of about 4e-6 at speed.
     yaw0_um = prepared["p0_pose_um_x_y_z_yaw_fx_fy"][3]
-    fx1, fy1 = p1_row[5], p1_row[6]
-    yaw1 = math.atan2(fy1, fx1)
     half_bits = half_extent_bits((qa / "fun_launch_car.bin").read_bytes())
 
     def dbl_hex(v: float) -> str:
         return "0x%016x" % struct.unpack("<Q", struct.pack("<d", v))[0]
 
-    p0_start = [dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), str(yaw0_um)]
-    p1_start = [dbl_hex(p1_row[2]), dbl_hex(p1_row[3]), dbl_hex(p1_row[4]), dbl_hex(yaw1)]
+    # Three-car and larger runs (MCR-13): a car with its own prepared pose in the shim config
+    # (FUN_PREPARE_POSE_CAR<N>, micro-units, exact on both sides) starts from that pose at
+    # tick 0. Without one, its start is the traced tick-0 pose, as P1 is in the two-car form.
+    shim_extra = dict(item.split("=", 1) for item in manifest.get("shim_config_extra") or [])
+
+    def start_words(who: int) -> list[str]:
+        """Six replay words for participant `who`: x, y, z, yaw, fx, fy."""
+        key = f"FUN_PREPARE_POSE_CAR{who}"
+        if key in shim_extra:
+            return [str(int(v)) for v in shim_extra[key].split(",")]
+        row = pose[(0, who)]
+        yaw = math.atan2(row[6], row[5])
+        return [dbl_hex(row[2]), dbl_hex(row[3]), dbl_hex(row[4]), dbl_hex(yaw),
+                dbl_hex(row[5]), dbl_hex(row[6])]
+
+    p1_words = start_words(1)
     if args.collision:
         # The native run starts at tick 0 and enables the car-to-car step only from pose_tick,
         # so both cars must start at their pre-call poses (the pose file is post-contact at
         # pose_tick). The pre-call yaw is the exact double the car held.
         p0_start = [dbl_hex(v) for v in precall_start(qa, pose_tick, 0)]
-        p1_start = [dbl_hex(v) for v in precall_start(qa, pose_tick, 1)]
+        p1_words = [dbl_hex(v) for v in precall_start(qa, pose_tick, 1)] + p1_words[4:]
+    else:
+        p0_start = [dbl_hex(p0_row[2]), dbl_hex(p0_row[3]), dbl_hex(p0_row[4]), str(yaw0_um)]
     cmd = [str(args.native_bin), str(args.dat), str(args.world), str(args.model0),
            str(args.weapon), str(args.rounds),
            *p0_start, dbl_hex(p0_row[5]), dbl_hex(p0_row[6]),
            str(args.model1),
-           *p1_start,
-           dbl_hex(fx1), dbl_hex(fy1),
+           *p1_words[:4], p1_words[4], p1_words[5],
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     env["FUN_PAIR_LEVELS"] = args.levels
+    # Participants 2 and up (parked): FUN_PAIR_EXTRA_CARS entries "model,x,y,z,yaw,fx,fy".
+    if args.extra_models:
+        env["FUN_PAIR_EXTRA_CARS"] = ";".join(
+            ",".join([str(model), *start_words(who)])
+            for who, model in enumerate(args.extra_models, start=2))
+    participants = 2 + len(args.extra_models)
     # Scripted spans of the pilot (manifest [start, end, mask], half-open like the shim's
     # KEY / P1KEY lookup). P0 steering, throttle and rear spans are replayed. The front bit
     # (0x40) is dropped: the front trigger is the --fire-tick window, which the replay sets
@@ -372,6 +394,9 @@ def main() -> int:
     extras = dict(item.split("=", 1) for item in manifest.get("shim_config_extra") or [])
     if extras.get("FUN_PREPARE_ACTIVE_ARMOR") is not None:
         env[f"FUN_PAIR_P{int(extras['FUN_PREPARE_ACTIVE_ARMOR'])}_PROTECTION"] = "1"
+    # A garage Active armor for participant 1 (--buy1 special:2) starts with the same state.
+    if str(manifest.get("buy1") or "") == "special:2":
+        env["FUN_PAIR_P1_PROTECTION"] = "1"
     if extras.get("FUN_PREPARE_FRONT_TICK"):
         if int(extras.get("FUN_PREPARE_FRONT_CAR", "0")) != 0:
             raise SystemExit("the native second-round replay supports P0 only")
@@ -418,7 +443,7 @@ def main() -> int:
         "run": manifest.get("run"),
         "native_command": cmd,
         "native_levels": args.levels,
-        "players": compare_players(emp, nat_players, ticks),
+        "players": compare_players(emp, nat_players, ticks, who_list=range(participants)),
         "p0_ammo": compare_ammo(qa / "fun_refill.bin", nat_players, ticks),
     }
     rear_path = qa / "fun_rear_objects.bin"
@@ -427,7 +452,8 @@ def main() -> int:
                                              args.tolerance)
     special_path = qa / "fun_duel_special.bin"
     if special_path.is_file():
-        summary["special"] = compare_special(special_path, nat_players, ticks)
+        summary["special"] = compare_special(special_path, nat_players, ticks,
+                                             who_list=range(participants))
     proj_path = qa / "fun_proj_state.bin"
     if proj_path.is_file():
         orig_proj = parse_proj_state(proj_path.read_bytes())

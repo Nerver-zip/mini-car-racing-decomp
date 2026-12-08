@@ -273,7 +273,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Slope crest | World 47 ramp to plateau: ramp from x 3.25 to 6.5 (z 0 to 0.5), plateau at z 0.5 beyond x 6.5, and the mirror on the -X side (round 8, section 4.3) | observed (prepared, round 8): Missile up over the crest (T1, 602 ticks native-compared), Missile down the crest and up the far side (T3); Plasma intercepted by the rising ramp before the crest (T2) | none for the ground follower; a Plasma (z-held) across the crest itself is not run (T2 was intercepted at x 3.8) |
 | Slope transition | World-42 flat-to-ramp at x 4.64 | observed (prepared) | none |
 | Ramp | Worlds 42 and 43 | observed (prepared); native-test | none |
-| Banked or tilted surface (lateral) | Survey only: tilted faces exist; no lateral bank sampled. Round-5 pilot B (`mcr13-t-w43-quantum-bank`) is named for a bank but stays on flat ground (car ground 0, shot ground 0 to -0.25), so it does not cover a lateral bank. Round 8: world 47 at x 5 has a constant height along y (the strip slopes only in X), so a shot along Y would be a lateral case, but the strip has side walls and no pilot was left | static | prepared shot along a world-47 strip at x about 5 (lateral to the slope), with the side-wall distance checked first; not run (path budget used) |
+| Banked or tilted surface (lateral) | Survey only: tilted faces exist; no lateral bank sampled. Round-5 pilot B (`mcr13-t-w43-quantum-bank`) is named for a bank but stays on flat ground (car ground 0, shot ground 0 to -0.25), so it does not cover a lateral bank. Round 8: world 47 at x 5 has a constant height along y (the strip slopes only in X), so a shot along Y would be a lateral case, but the strip has side walls and no pilot was left | prepared, round 9 (`mcr13-t-w47-lateral-missile-a`): **not matched**. Shot along +Y at x 5 on the strip. The native first mismatch is tick 504 (y 8.0e-4); the car sinks and pitches on the bank, and the native car is held static (section 4.4) | prepared lateral shot with a Plasma (not run) and a native car-motion replay (CombatScenario or per-tick car input with forward z), before any match is claimed |
 | Vertical wall (axis-aligned) | Worlds 41 and 42 walls; world-41 Laser, Missile and Plasma edge events | observed (runtime, MCR-13 edge notes); native-test (all 9 IDs) | none |
 | Oblique wall | World 41 oblique wall | native-test (all 9 IDs) | prepared Plasma and Quantumtorpedo into the oblique wall |
 | Boundary corner | 242 boundary vertices; corner finder test | native-test | prepared shot aimed into a corner |
@@ -284,7 +284,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Overpass or underpass | none | static (layer gate decode only) | prepared shot beneath and above a world-40 upper-layer face. Same world-40 blocker as the bridge row |
 | Airborne firing | Gate closed, non-follower rows cross the wall | native-test (airborne walls, 4 rows) | prepared airborne shot from the course-4 jump pose (MCR-10 airborne evidence) |
 | Firing downward into terrain | none (round 8 T3 starts on the plateau at z 0.5 and fires horizontally, which is altitude but not a downward shot) | uncovered (blocker, below) | prepared shot from altitude with a downward direction. Blocker: the prepared pose has yaw and horizontal forward only (`FUN_PREPARE_POSE` takes x, y, z, yaw, fx, fy; `dz` is 0 in every capture), so a pitched shot cannot be staged with the current shim |
-| Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2); round 8 T1 fires up the world-47 ramp from flat ground | observed (prepared, two poses) | a pitched upward shot (blocker as above) |
+| Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2); round 8 T1 fires up the world-47 ramp from flat ground. Round 9 `mcr13-t-w47-ramp-fire-a` puts the car on the ramp (z 0.255308) facing uphill: the car slides before the fire tick and `fun_proj_compare.py` refuses the run (section 4.4) | observed (prepared, two poses) on flat-start shots; a shot from a sliding car on the slope is not compared | a pitched upward shot (blocker as above); a native car-motion replay for a shot fired from a sliding car |
 | Firing near the course boundary | Round 5 (`mcr13-t-w43-missile-bound`): Missile toward the south boundary, removed by the edge routine at tick 543 (y -9.3, z -0.22) on both sides; 602 ticks match (max Y 4.3e-8) | observed (prepared, round 5). The `|p| > world half extent` expiry in `FUN_00411b40` is not exercised | prepared shot that reaches the half-extent expiry |
 | Stored-ground first tick (D-27) | Round 5 (`mcr13-t-w43-plasma-desc`, `--d27-probe`): stored `+0x314 = 0` with car ground 0.75 at tick 504; no output difference | observed (stored value differs from the seed); consequence not separated by captures; native seed now from the slot memory (resolved, section 1.1) | a first advance that crosses a boundary within 0.05 of the stored ground (synthetic pin only) |
 | Plasma reflection on flat ground (wall bounce) | Round 6 (`mcr13-t-w41-plasma-bounce-a`, world 41, ground 0): five XY reflections at ticks 526, 618, 740, 849 and 959; native matches all 480 live ticks (XY within 5e-9, direction within 4e-10, z within 6e-12, immunity 480 rows) | observed (prepared, round 6); the reflection is the edge routine's `+04` row path (section 1 of this note) | none for this pose; a wall at a steeper angle or a Plasma on a slope is still open |
@@ -376,6 +376,32 @@ Pilot budget (round 8, terrain path): 3 of 3 new pilots (T1, T2, T3). Not run: a
 row above), a pitched shot (blocked: the shim pose has no pitch), a shot fired from a sloped surface
 (T3 starts on the plateau, which is level), and the world-40 bridge and overpass (blocked as before).
 
+### 4.4 Round 9: lateral and ramp-face pilots on world 47 (not matched; one comparator refusal)
+
+Two of the three pilots of the terrain path used (`mcr13-t-w47-lateral-missile-a`,
+`mcr13-t-w47-ramp-fire-a`). Budget: 2 of 3. The shim pose writes position and horizontal forward only
+(no pitch), so no pitched shot was staged.
+
+- **Ground height.** At (5.0, 2.2) the traced ground is 0.255308 (`fun_proj_state.bin`, car `ground_z`).
+  The linear value from the round-8 description (0.5 times (5 - 3.25)/3.25 = 0.2692) is wrong here, and the
+  pose z of the lateral pilot (0.269231) was above the ground by 0.0139.
+- **Lateral Missile (`mcr13-t-w47-lateral-missile-a`).** The car sank and pitched on the bank: z 0.269023 at tick 499,
+  0.264856 at 504; planar forward (0, 1) became (-0.0, 0.999807) by 504 (forward z is not in the trace). The
+  comparator (`fun_proj_compare.py`) starts the native car from the Original's tick-503 state (the car words of
+  `original[fire - 1]`, fire tick 504) and holds it fixed. The first mismatch is tick 504, slot 0, field y: Original
+  2.297437, native 2.298242. Max abs diff over 602 ticks: x 0, y 1.0e-3, z 1.9e-3, dx 8e-12, dy 1.9e-4, speed 4.7e-9,
+  ground 6.0e-8, lifetime 0; immunity 45 rows with 0 mismatches. **Not matched.**
+- **Probe (no pilot):** `FUN_PROJ_CAR_TRACE` (opt-in in `analysis/qa_harness/fun_proj_native_replay.cpp`) sets the
+  native car's position, ground and planar forward from the trace each tick, with forward z rebuilt as ±sqrt(1 - fx^2 - fy^2)
+  and a lag of 0 or 1 tick. Every variant leaves the first mismatch at tick 504 (y 2.298242). So the car pose alone does
+  not explain the 8e-4 origin difference. Open.
+- **Ramp-face Missile (`mcr13-t-w47-ramp-fire-a`).** Car at (5.0, 2.2), z 0.255308, facing +X (uphill). The car slides
+  before the fire tick (ground 0.255308 at 499, 0.255236 at 504, 0.233438 at 600; planar velocity nonzero), so the
+  comparator refuses it with "car has planar velocity before fire; native replay assumes rest". No comparison.
+- **Consequence.** A projectile-only native replay cannot compare shots from a prepared car on a slope, because the
+  car moves within 1 to 5 ticks. The comparison needs the car's motion in the native replay (the full
+  `CombatScenario` car step, or a per-tick car input with forward z and pitch in the trace). Neither is in place.
+
 ## 5. Limits
 
 - Native-test results use fixed pose and fire direction. They test the native against the
@@ -385,7 +411,7 @@ row above), a pitched shot (blocked: the shim pose has no pitch), a shot fired f
   0.05. The native change is pinned by synthetic asset-free tests only.
 - D-28 is not probed by any capture. The native arithmetic change is pinned by asset-free tests
   on float32 inputs found by search, and verified neutral on the stored captures.
-- Downward and upward (pitched) firing, lateral banks, bridges and overpasses have no runs
+- Downward and upward (pitched) firing, lateral banks have one run, not matched (section 4.4), and bridges and overpasses have no runs
   (world 40 is not in the Fun track list; see the bridge row). Round 8 added a crest in both
   directions (world 47, section 4.3); the pitch of a shot cannot be staged with the current shim pose.
 - Owner-immunity start (D-32): resolved in round 6 (sections 1.2 and 4.1). The rounding decision

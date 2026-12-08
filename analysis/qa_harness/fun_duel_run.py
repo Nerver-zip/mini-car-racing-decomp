@@ -99,6 +99,12 @@ P1_ISOLATED_BINDINGS = [[1, 0, 0x20], [1, 1, 0x11], [1, 2, 0x1E], [1, 3, 0x1F],
 SEED = {"drivers": [["Alpha", 0], ["Bravo", 4]], "players": [0, 1, -1, -1],
         "bindings": P1_ISOLATED_BINDINGS}
 CONTACT_RADIUS = 3.0  # units; shim records pairs closer than this
+# Three-driver seed (THREE-DRIVER-ROUTE.md): Charlie is driver 2 with the I/J/K/L steering,
+# U front 1 and O rear (DIK 0x17 up, 0x24 left, 0x25 down, 0x26 right, 0x16, 0x18). Inferred:
+# the codes are free in the shim's key map, and no route rebinds keys.
+DRIVER2_BINDINGS = [[2, 0, 0x26], [2, 1, 0x17], [2, 2, 0x24], [2, 3, 0x25], [2, 4, 0x16], [2, 8, 0x18]]
+SEED3 = {"drivers": [["Alpha", 0], ["Bravo", 4], ["Charlie", 8]], "players": [0, 1, 2, -1],
+         "bindings": P1_ISOLATED_BINDINGS + DRIVER2_BINDINGS}
 
 # Garage list cells (FRONTEND-GARAGE-ROUTES.md; frontend-parity-garage.json clicks).
 # Weapons tab is the entry tab; the Defense tab is at (460,358). Cell N sits at
@@ -120,20 +126,65 @@ def cell_xy(cell: int) -> tuple[int, int]:
     return (54 + 66 * (cell - 1), 402)
 
 
-def build_route(buy: str | None, gap: float,
-                model: int = 0) -> list[tuple[float, int, int]]:
-    """Menu route. Without a purchase this is the MCR-13 route unchanged.
+def garage_visit(buy: str, gap: int, t: int) -> tuple[list[tuple[float, int, int]], int]:
+    """One garage visit from a championship menu: garage, purchase cell(s), back.
 
-    With a purchase (buy = 'weapon:N' or 'defense:N') the Fun options money is set
-    high (frontend route: the default garage has 200 credits) and P0 opens the
-    garage from its championship menu, buys the cell, returns to the championship
-    menu and continues to participant 1 as before. Times are seconds from runner start.
+    `t` is the time of the garage click. Returns the clicks and the time after the
+    return to the championship menu (one gap after the Back click).
+    """
+    kind, _, number = buy.partition(":")
+    if not number.isdigit():
+        raise ValueError("buy must be weapon:N, defense:N, special:N or none")
+    cell = int(number)
+    steps: list[tuple[float, int, int]] = [(t, 170, 441)]  # garage
+    t += gap
+    if kind == "special":
+        if cell not in SPECIAL_CELLS:
+            raise ValueError("special cell must be 1..4")
+        steps.append((t, *GARAGE_SPECIAL_TAB))
+        t += gap
+        steps.append((t, *cell_xy(cell)))
+    elif kind == "weapon":
+        if cell not in WEAPON_CELLS:
+            raise ValueError("weapon cell must be 1..9")
+        steps.append((t, *cell_xy(cell)))
+    elif kind == "defense":
+        if cell not in DEFENSE_CELLS:
+            raise ValueError("defense cell must be 1..5")
+        steps.append((t, *GARAGE_DEFENSE_TAB))
+        t += gap
+        steps.append((t, *cell_xy(cell)))
+    else:
+        raise ValueError("buy must be weapon:N, defense:N, special:N or none")
+    t += gap
+    steps.append((t, *GARAGE_BACK))  # championship menu
+    t += gap
+    return steps, t
+
+
+def build_route(buy: str | None, gap: float,
+                model: int = 0, drivers: int = 2,
+                buy1: str | None = None) -> list[tuple[float, int, int]]:
+    """Menu route. Without a purchase this is the MCR-13 two-driver route unchanged.
+
+    With a purchase (buy = 'weapon:N', 'defense:N' or 'special:N') the Fun options money is
+    set high (frontend route: the default garage has 200 credits) and P0 opens the garage
+    from its championship menu, buys the cell, returns to the championship menu and
+    continues to participant 1 as before. Times are seconds from runner start.
 
     `model` (0..7) steps P0's vehicle selector with '>' that many times before
     'Buy car'. The default Micro (model 0) cannot mount weapon 6 (EMP-Missile), so
     the EMP route needs model 4, 5 or 6 (frontend_vehicle_tables.hpp).
+
+    `drivers` (2 or 3) sets the number of local drivers. Each driver after P0 takes the
+    same clicks as P1: Start on the previous championship menu opens the next vehicle
+    selector, then Buy car. Driver 2 (the third driver) is inferred from the graph and the
+    four-player Versus route (THREE-DRIVER-ROUTE.md). `buy1` (same grammar) adds a garage
+    visit for participant 1 from its championship menu.
     """
-    if buy is None:
+    if drivers not in (2, 3):
+        raise ValueError("drivers must be 2 or 3")
+    if buy is None and buy1 is None and drivers == 2:
         return list(ROUTE)
     gap = int(gap)  # the runner accepts integer click times only
     if gap < 1:
@@ -150,43 +201,18 @@ def build_route(buy: str | None, gap: float,
     t += gap
     tail.append((t, 439, 432))  # P0 championship menu (Buy car after a model step)
     t += gap
-    kind, _, number = buy.partition(":")
-    if buy == "none":
-        # Control: the same route and P0 model with no garage visit (no purchase).
-        pass
-    else:
-        tail.append((t, 170, 441))  # garage
+    if buy is not None and buy != "none":
+        steps, t = garage_visit(buy, gap, t)  # P0 purchase; 'none' is the control route
+        tail.extend(steps)
+    for driver in range(1, drivers):
+        tail.append((t, 55, 440))  # previous Start -> participant `driver` vehicle selector
         t += gap
-        if kind == "special":
-            # Special tab, then the list cell (one purchase; fun_upgrade_runtime.py).
-            cell = int(number)
-            if cell not in SPECIAL_CELLS:
-                raise ValueError("special cell must be 1..4")
-            tail.append((t, *GARAGE_SPECIAL_TAB))
-            t += gap
-            tail.append((t, *cell_xy(cell)))
-        else:
-            cell = int(number)
-            if kind == "weapon":
-                if cell not in WEAPON_CELLS:
-                    raise ValueError("weapon cell must be 1..9")
-                tail.append((t, *cell_xy(cell)))
-            elif kind == "defense":
-                if cell not in DEFENSE_CELLS:
-                    raise ValueError("defense cell must be 1..5")
-                tail.append((t, *GARAGE_DEFENSE_TAB))
-                t += gap
-                tail.append((t, *cell_xy(cell)))
-            else:
-                raise ValueError("buy must be weapon:N, defense:N, special:N or none")
+        tail.append((t, 439, 432))  # participant `driver` championship menu (Buy car)
         t += gap
-        tail.append((t, *GARAGE_BACK))  # championship menu
-        t += gap
-    tail.append((t, 55, 440))  # next -> participant 1 selector
-    t += gap
-    tail.append((t, 439, 432))  # participant 1 championship menu
-    t += gap
-    tail.append((t, 55, 440))  # course selector
+        if driver == 1 and buy1 is not None and buy1 != "none":
+            steps, t = garage_visit(buy1, gap, t)  # participant 1 purchase
+            tail.extend(steps)
+    tail.append((t, 55, 440))  # last Start -> course selector
     t += gap
     tail.append((t, 443, 449))  # start race
     return head + tail
@@ -208,7 +234,7 @@ def parse_p1_span(spec: str) -> tuple[int, int, int]:
     return start, end, mask
 
 
-def load_seeded_profile() -> bytes:
+def load_seeded_profile(seed: dict = SEED) -> bytes:
     scripts = str(ROOT / "analysis/scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)  # the scenario module imports its sibling helpers
@@ -216,7 +242,7 @@ def load_seeded_profile() -> bytes:
         "mcr_frontend_scenario", ROOT / "analysis/scripts/mcr-frontend-scenario.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.seeded_profile(SEED)
+    return module.seeded_profile(seed)
 
 
 def latest_pose(path: Path, participant: int) -> tuple[int, float, float, int, int, int] | None:

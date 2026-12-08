@@ -47,9 +47,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <string>
 #include <optional>
 #include <stdexcept>
 #include <variant>
@@ -325,7 +327,57 @@ int main(int argc, char** argv) {
     // original +0xb8c) before the first tick, as the shim's FUN_PREPARE_ACTIVE_ARMOR does.
     if (std::getenv("FUN_PAIR_P0_PROTECTION")) p0.equipment.special_remaining = 1U;
     if (std::getenv("FUN_PAIR_P1_PROTECTION")) p1.equipment.special_remaining = 1U;
+    // FUN_PAIR_EXTRA_CARS="model,x,y,z,yaw,fx,fy[;model,...]" adds parked participants 2, 3, ...
+    // (MCR-13 three-car runs). Each is a neutral-script car at its traced prepared pose, with
+    // P0's upgrade levels, no equipment and the pose words of the two-car form.
+    std::deque<std::vector<std::byte>> extra_storage;
+    std::vector<CombatParticipantSpec> extras;
+    if (const char* text = std::getenv("FUN_PAIR_EXTRA_CARS")) {
+        const std::string all(text);
+        std::size_t begin = 0;
+        std::uint8_t next_id = 2;
+        while (begin < all.size()) {
+            std::size_t stop = all.find(';', begin);
+            if (stop == std::string::npos) stop = all.size();
+            const std::string entry = all.substr(begin, stop - begin);
+            begin = stop + 1;
+            std::vector<std::string> fields;
+            std::size_t cursor = 0;
+            while (cursor <= entry.size()) {
+                std::size_t comma = entry.find(',', cursor);
+                if (comma == std::string::npos) comma = entry.size();
+                fields.push_back(entry.substr(cursor, comma - cursor));
+                cursor = comma + 1;
+            }
+            if (fields.size() != 7) {
+                std::cerr << "FAIL: FUN_PAIR_EXTRA_CARS needs model,x,y,z,yaw,fx,fy per car\n";
+                return 1;
+            }
+            const auto model = static_cast<std::size_t>(std::strtoul(fields[0].c_str(), nullptr, 10));
+            const Pose pose{micro(fields[1].c_str()), micro(fields[2].c_str()), micro(fields[3].c_str()),
+                            micro(fields[4].c_str()), micro(fields[5].c_str()), micro(fields[6].c_str())};
+            extra_storage.emplace_back();
+            const auto view = load_model(file, *index, model, extra_storage.back());
+            if (!view) {
+                std::cerr << "FAIL: extra car model " << model << '\n';
+                return 1;
+            }
+            auto spec = make_participant(next_id, model, *view, pose);
+            ++next_id;
+            spec.engine_upgrade_level = levels[0];
+            spec.tire_upgrade_level = levels[1];
+            spec.armor_upgrade_level = levels[2];
+            const auto params = OriginalVehicleParameters::from_model_index(
+                spec.model_index, levels[0], levels[1], levels[2]);
+            spec.initial.max_health = params.max_health;
+            spec.initial.current_health = params.max_health;
+            spec.script.assign(end_tick + 1U, CombatScriptInput{});
+            extras.push_back(std::move(spec));
+        }
+    }
     config.participants = {p0, p1};
+    for (auto& spec : extras) config.participants.push_back(std::move(spec));
+    const auto participant_count = static_cast<std::uint8_t>(config.participants.size());
 
     CombatScenario scenario(world_course, config);
     // Probe-only second front round (FUN_PAIR_RELOAD=TICK:SLOT:REMAINING, P0 slot only): sets
@@ -379,7 +431,7 @@ int main(int argc, char** argv) {
                         sample.velocity[1], scenario.equipment(sample.id).front[0].remaining,
                         car.glue_active ? 1 : 0, car.forward_x, car.forward_y);
         }
-        for (std::uint8_t id = 0; id < 2; ++id) {
+        for (std::uint8_t id = 0; id < participant_count; ++id) {
             std::size_t slot = 0;
             for (const auto& shot : scenario.shots(id)) {
                 if (slot >= 8U) break;

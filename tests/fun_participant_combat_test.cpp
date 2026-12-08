@@ -640,6 +640,92 @@ void test_host_matches_combat_scenario() {
 
 } // namespace
 
+// Live-fire hosted shooter (MCR-13 local second participant). Its levels are set per
+// tick by the caller, so the same levels must give the same shots and hits as a
+// scripted spec; released levels must not fire; the spec validation must reject a
+// script mixed with live fire and live levels set on a scripted spec.
+void test_live_fire_matches_script_and_validates() {
+    const auto course = ground_course(40.0F);
+    const auto params = fixture_params();
+    auto live_local = local_car(2.0, 5.0);
+    auto live_local_eq = ammo(0U);
+    auto live_shooter = hosted_spec(1U, 0.0, 5.0, ammo(20U));
+    live_shooter.front_weapon_ids = {0, -1, -1};
+    live_shooter.live_fire = true;
+    FunExtraFrontHost live(course, {live_shooter});
+
+    auto script_local = local_car(2.0, 5.0);
+    auto script_local_eq = ammo(0U);
+    auto scripted = hosted_spec(1U, 0.0, 5.0, ammo(20U));
+    scripted.front_weapon_ids = {0, -1, -1};
+    scripted.fire_script.assign(60U, std::array<bool, 3U>{true, false, false});
+    FunExtraFrontHost script(course, {scripted});
+
+    check(live.is_live_fire(0U) && !script.is_live_fire(0U) && !live.is_live_fire(5U),
+          "live-fire flag is reported per spec index");
+    std::size_t live_hits = 0U;
+    std::size_t script_hits = 0U;
+    for (std::size_t tick = 0; tick < 120U; ++tick) {
+        const std::array<bool, 3U> held = tick < 60U ? std::array<bool, 3U>{true, false, false}
+                                                     : std::array<bool, 3U>{};
+        live.set_live_fire(0U, held);
+        std::vector<FunFrontProjectileWorld::Target> live_ext{{&live_local, &params, &live_local_eq, 0U}};
+        live.step(live_ext);
+        std::vector<FunFrontProjectileWorld::Target> script_ext{{&script_local, &params, &script_local_eq, 0U}};
+        script.step(script_ext);
+        for (const auto& hit : live.hits(0U)) live_hits += hit.victim == 0U;
+        for (const auto& hit : script.hits(0U)) script_hits += hit.victim == 0U;
+    }
+    check(live_hits >= 2U && live_hits == script_hits,
+          "live levels reproduce the scripted hits on the local car");
+    check(live_local.current_health == script_local.current_health,
+          "live levels reproduce the scripted damage");
+    check(live.front(0U).world().shots().size() == script.front(0U).world().shots().size(),
+          "live levels reproduce the scripted shot count");
+
+    // Released levels: a live shooter that never receives held levels does not fire.
+    auto idle_local = local_car(2.0, 5.0);
+    auto idle_local_eq = ammo(0U);
+    auto idle_shooter = hosted_spec(1U, 0.0, 5.0, ammo(20U));
+    idle_shooter.front_weapon_ids = {0, -1, -1};
+    idle_shooter.live_fire = true;
+    FunExtraFrontHost idle(course, {idle_shooter});
+    std::size_t idle_hits = 0U;
+    for (std::size_t tick = 0; tick < 120U; ++tick) {
+        std::vector<FunFrontProjectileWorld::Target> ext{{&idle_local, &params, &idle_local_eq, 0U}};
+        idle.step(ext);
+        for (const auto& hit : idle.hits(0U)) idle_hits += hit.victim == 0U;
+    }
+    check(idle_hits == 0U && idle.front(0U).world().shots().empty(),
+          "a live shooter with no held levels never fires");
+
+    // Inputs disabled (session finished) release live levels too.
+    idle.set_inputs_enabled(false);
+    idle.set_live_fire(0U, {true, false, false});
+    idle.step({});
+    check(idle.front(0U).world().shots().empty(), "disabled inputs release live fire");
+
+    bool threw = false;
+    try {
+        auto both = hosted_spec(2U, 0.0, 9.0, ammo(5U));
+        both.front_weapon_ids = {0, -1, -1};
+        both.live_fire = true;
+        both.fire_script.assign(1U, std::array<bool, 3U>{true, false, false});
+        FunExtraFrontHost rejected(course, {both});
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    check(threw, "a live-fire spec with a fire script is rejected");
+
+    threw = false;
+    try {
+        script.set_live_fire(0U, {true, false, false});
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    check(threw, "set_live_fire on a scripted spec is rejected");
+}
+
 int main() {
     test_trigger_edges();
     test_wrapper_matches_direct_world();
@@ -652,6 +738,7 @@ int main() {
     test_hosted_rear_mine_damages_local();
     test_local_shot_hits_hosted_and_credits_owner();
     test_host_matches_combat_scenario();
+    test_live_fire_matches_script_and_validates();
     if (failures != 0) {
         std::cerr << failures << " fun participant combat check(s) failed\n";
         return 1;

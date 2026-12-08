@@ -121,6 +121,21 @@ struct FrontImpactRow {
 [[nodiscard]] std::span<const FrontImpactRow> terrain_impact_rows() noexcept;
 [[nodiscard]] const FrontImpactRow* find_terrain_impact(std::int32_t weapon_id) noexcept;
 
+// Reason a front projectile left the ground-and-wall world, as the original's routines
+// report it. Ground: FUN_00412190 at 0x412410, after the terrain height sample. Edge:
+// FUN_00412ad0 at 0x412e35, on a non-passable edge (flag byte +0xd, bit 0x2 clear).
+// Lifetime: FUN_004125c0 at 0x4125f1, when the countdown word +0x326 goes negative.
+enum class TerrainExpiry : std::uint8_t { ground, edge, lifetime };
+
+// Terrain impact key for an expiry, or nullopt when the original plays nothing.
+// Ground and edge expiries play the terrain row of the projectile's weapon id.
+// Lifetime expiry plays it only for weapon 6 (EMP-missile); FUN_004125c0 gates the
+// call with `cmpb $0x6`. Rows with several variants (weapon 0) stay silent, as in
+// wired_sound_for. No native emitter calls this yet: FunFrontProjectileWorld does not
+// report the expiry reason (see analysis/evidence/MCR-13-COMBAT-PRESENTATION.md).
+[[nodiscard]] std::optional<SoundId> terrain_impact_sound_for_expiry(TerrainExpiry reason,
+                                                                     std::int32_t weapon_id) noexcept;
+
 // Variant index the original selects for a table row with `variant_count` entries,
 // given the 15-bit LCG output (FUN_0044fcb0). Exact emulation of the x86 multiply and
 // shift sequence. The word is zero-initialised and shared with other effects whose

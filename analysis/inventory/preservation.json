@@ -2209,16 +2209,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000128f0",
    "entry_va": "0x004128f0",
-   "evidence": [],
+   "evidence": [
+    "src/audio/combat_cues.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Terrain impact emitter for a front shot: reads the slot's weapon id and position, draws one cosmetic LCG value for the row count, and enqueues the terrain row through `0x412960`. Its three callers are the ground, edge and lifetime expiries.",
    "id": "fn_004128f0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004128f0",
    "primary_category": "game_logic"
   },
@@ -5536,16 +5538,18 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00029c10",
    "entry_va": "0x00429c10",
-   "evidence": [],
+   "evidence": [
+    "src/app/native_frontend.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Initialises the keyboard binding records of four player slots (inferred from the record layout: `{0, key, enabled}`, 12 bytes). The defaults at `0x42a000` set slot 0 only: arrow keys for the four directions, and LCtrl, LAlt, LShift, Z and X for the five action records. Slots 1-3 start unbound (key `0xfffff2fb`, flag 0).",
    "id": "fn_00429c10",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00429c10",
    "primary_category": "game_logic"
   },

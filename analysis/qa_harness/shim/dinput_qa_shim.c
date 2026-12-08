@@ -64,6 +64,12 @@ typedef char* LPSTR;
 #define DIK_D      0x20U
 #define DIK_Z      0x2CU
 #define DIK_X      0x2DU
+#define DIK_U      0x16U
+#define DIK_I      0x17U
+#define DIK_O      0x18U
+#define DIK_J      0x24U
+#define DIK_K      0x25U
+#define DIK_L      0x26U
 
 /* Canonical AsphaltDuell.exe (75df2508...) VAs verified via objdump. */
 #define VA_GLOBAL_ENGINE_PTR 0x0046F164U
@@ -428,6 +434,11 @@ static uint32_t  g_num_key_spans = 0U;
  * driver 0's arrow input is unaffected. Empty by default: driver 1 is parked. */
 static QaKeySpan g_p1_key_spans[MAX_KEY_SPANS];
 static uint32_t  g_num_p1_key_spans = 0U;
+/* Research-only scripted input for driver 2 (config key P2KEY=start:end:mask, batch
+ * mode). Driver 2 reads its seeded bindings: DIK I (up), J (left), K (down), L (right),
+ * U (front 1) and O (rear). No other driver reads these codes. Empty by default. */
+static QaKeySpan g_p2_key_spans[MAX_KEY_SPANS];
+static uint32_t  g_num_p2_key_spans = 0U;
 static uint32_t  g_capture_ticks[MAX_CAPTURE_TICKS];
 static uint32_t  g_num_capture_ticks = 0U;
 
@@ -501,6 +512,13 @@ static uint32_t g_fun_pose_applied = 0U;
 static uint32_t g_fun_pose_valid = 0U;
 static int64_t  g_fun_pose_um[6] = {0, 0, 0, 0, 0, 0};
 static uint32_t g_fun_pose_weapon = 0xFFFFFFFFU;
+/* FUN_PREPARE_POSE_CAR<N>=x,y,z,yaw,fx,fy (N = 1..7, micro-units) places participant N
+ * at FUN_PREPARE_POSE_TICK as a parked target: position and forward words only, no
+ * weapon. Each car has its own valid and applied flags. Car 0 stays on FUN_PREPARE_POSE. */
+#define FUN_POSE_CAR_MAX 8U
+static uint32_t g_fun_pose_car_valid[FUN_POSE_CAR_MAX];
+static uint32_t g_fun_pose_car_applied[FUN_POSE_CAR_MAX];
+static int64_t  g_fun_pose_car_um[FUN_POSE_CAR_MAX][6];
 /* Per-tick projectile/car state window (FUN_PROJ_STATE_TRACE=end tick). */
 static uint32_t g_fun_proj_state_end = 0U;
 static uint32_t g_fun_proj_state_from = 0U;
@@ -800,6 +818,16 @@ static uint8_t lookup_p1_key_mask(uint32_t sim_tick) {
     return mask;
 }
 
+static uint8_t lookup_p2_key_mask(uint32_t sim_tick) {
+    uint8_t mask = 0U;
+    for (uint32_t i = 0; i < g_num_p2_key_spans; ++i) {
+        if (sim_tick >= g_p2_key_spans[i].start_tick && sim_tick < g_p2_key_spans[i].end_tick) {
+            mask |= g_p2_key_spans[i].mask;
+        }
+    }
+    return mask;
+}
+
 static uint8_t current_active_mask(void) {
     if (!g_in_race) return 0U;
     if (g_mode == QA_MODE_INTERACTIVE) {
@@ -836,6 +864,31 @@ static void parse_pose_list(const char* s) {
         else break;
     }
     g_fun_pose_valid = (n == 6U && *s == '\0') ? 1U : 0U;
+}
+
+/* FUN_PREPARE_POSE_CAR<N> key: returns N for "FUN_PREPARE_POSE_CAR1".."FUN_PREPARE_POSE_CAR7",
+ * otherwise 0. */
+static uint32_t pose_car_index(const char* key) {
+    static const char prefix[] = "FUN_PREPARE_POSE_CAR";
+    uint32_t i = 0U;
+    while (prefix[i] != '\0' && key[i] == prefix[i]) ++i;
+    if (prefix[i] != '\0') return 0U;
+    if (key[i] < '1' || key[i] > '7' || key[i + 1U] != '\0') return 0U;
+    return (uint32_t)(key[i] - '0');
+}
+
+static void parse_pose_car(uint32_t car, const char* s) {
+    uint32_t n = 0U;
+    while (n < 6U && *s) {
+        int neg = 0;
+        int64_t v = 0;
+        if (*s == '-') { neg = 1; ++s; }
+        while (*s >= '0' && *s <= '9') { v = v * 10 + (int64_t)(*s - '0'); ++s; }
+        g_fun_pose_car_um[car][n++] = neg ? -v : v;
+        if (*s == ',') ++s;
+        else break;
+    }
+    g_fun_pose_car_valid[car] = (n == 6U && *s == '\0') ? 1U : 0U;
 }
 
 static void parse_homing_xy(const char* s) {
@@ -946,6 +999,8 @@ static void parse_config_line(const char* key, const char* val) {
         parse_pose_list(val);
     } else if (c_streq(key, "FUN_PREPARE_POSE_WEAPON")) {
         g_fun_pose_weapon = parse_u32(val, 0);
+    } else if (pose_car_index(key) != 0U) {
+        parse_pose_car(pose_car_index(key), val);
     } else if (c_streq(key, "FUN_PROJ_STATE_TRACE")) {
         g_fun_proj_state_end = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PROJ_STATE_FROM")) {
@@ -1025,6 +1080,23 @@ static void parse_config_line(const char* key, const char* val) {
                     g_p1_key_spans[g_num_p1_key_spans].end_tick = en;
                     g_p1_key_spans[g_num_p1_key_spans].mask = (uint8_t)(m & 0xFFU);
                     ++g_num_p1_key_spans;
+                }
+            }
+        }
+    } else if (c_streq(key, "P2KEY")) {
+        if (g_num_p2_key_spans < MAX_KEY_SPANS) {
+            const char* p = val;
+            uint32_t st = parse_u32(p, &p);
+            if (*p == ':') {
+                ++p;
+                uint32_t en = parse_u32(p, &p);
+                if (*p == ':') {
+                    ++p;
+                    uint32_t m = parse_u32(p, &p);
+                    g_p2_key_spans[g_num_p2_key_spans].start_tick = st;
+                    g_p2_key_spans[g_num_p2_key_spans].end_tick = en;
+                    g_p2_key_spans[g_num_p2_key_spans].mask = (uint8_t)(m & 0xFFU);
+                    ++g_num_p2_key_spans;
                 }
             }
         }
@@ -2609,6 +2681,26 @@ static uint8_t* prepare_car_ptr(const uint8_t* coord, uint32_t index) {
     return (uint8_t*)coord + OFF_COORD_CAR0 + (size_t)index * COLLISION_CAR_STRIDE;
 }
 
+/* Writes one car's position, yaw, forward XY and zero planar velocity from six
+ * micro-unit values (x, y, z, yaw, fx, fy), as FUN_PREPARE_POSE does. */
+static void write_pose_um(uint8_t* car, const int64_t um[6]) {
+    *(double*)(car + OFF_CAR_POS_X) = (double)um[0] / 1000000.0;
+    *(double*)(car + OFF_CAR_POS_Y) = (double)um[1] / 1000000.0;
+    *(double*)(car + OFF_CAR_POS_Z) = (double)um[2] / 1000000.0;
+    *(double*)(car + OFF_CAR_YAW)   = (double)um[3] / 1000000.0;
+    *(double*)(car + OFF_CAR_FWD_X) = (double)um[4] / 1000000.0;
+    *(double*)(car + OFF_CAR_FWD_Y) = (double)um[5] / 1000000.0;
+    *(double*)(car + OFF_CAR_FWD_Z) = 0.0;
+    *(double*)(car + OFF_CAR_PLANAR_VX) = 0.0;
+    *(double*)(car + OFF_CAR_PLANAR_VY) = 0.0;
+}
+
+/* Participant count for the per-car traces, capped at the eight-car coordinator. */
+static uint32_t trace_participants(const uint8_t* coord) {
+    uint32_t n = rd_u32(coord, OFF_COORD_PARTICIPANTS);
+    return n > 8U ? 8U : n;
+}
+
 static char __fastcall hook_loop_step(void* coord) {
     const uint8_t* cptr = (const uint8_t*)coord;
     g_race_coord = cptr;
@@ -2703,15 +2795,7 @@ static char __fastcall hook_loop_step(void* coord) {
     if (g_fun_pose_tick && g_fun_pose_valid && !g_fun_pose_applied && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == g_fun_pose_tick) {
         uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
-        *(double*)(car + OFF_CAR_POS_X) = (double)g_fun_pose_um[0] / 1000000.0;
-        *(double*)(car + OFF_CAR_POS_Y) = (double)g_fun_pose_um[1] / 1000000.0;
-        *(double*)(car + OFF_CAR_POS_Z) = (double)g_fun_pose_um[2] / 1000000.0;
-        *(double*)(car + OFF_CAR_YAW)   = (double)g_fun_pose_um[3] / 1000000.0;
-        *(double*)(car + OFF_CAR_FWD_X) = (double)g_fun_pose_um[4] / 1000000.0;
-        *(double*)(car + OFF_CAR_FWD_Y) = (double)g_fun_pose_um[5] / 1000000.0;
-        *(double*)(car + OFF_CAR_FWD_Z) = 0.0;
-        *(double*)(car + OFF_CAR_PLANAR_VX) = 0.0;
-        *(double*)(car + OFF_CAR_PLANAR_VY) = 0.0;
+        write_pose_um(car, g_fun_pose_um);
         if (g_fun_pose_weapon <= 8U) {
             *(int32_t*)(car + 0x910U) = (int32_t)g_fun_pose_weapon;
             *(int32_t*)(car + 0x91cU) = 1;
@@ -2723,6 +2807,27 @@ static char __fastcall hook_loop_step(void* coord) {
         p = append_u32(p, g_fun_pose_tick);
         p = append_str(p, " weapon=");
         p = append_u32(p, g_fun_pose_weapon);
+        *p = '\0';
+        write_log_line(msg);
+    }
+
+    /* FUN_PREPARE_POSE_CAR<N> (parked targets): the same tick as FUN_PREPARE_POSE, one
+     * flag per car, no weapon. A participant outside the race is refused, not written. */
+    for (uint32_t n = 1U; n < FUN_POSE_CAR_MAX; ++n) {
+        if (!g_fun_pose_car_valid[n] || g_fun_pose_car_applied[n] || !g_fun_pose_tick ||
+            !g_in_race || !coord || rd_u32(cptr, OFF_COORD_TICK) != g_fun_pose_tick)
+            continue;
+        g_fun_pose_car_applied[n] = 1U;
+        if (n >= rd_u32(cptr, OFF_COORD_PARTICIPANTS)) {
+            write_log_line("ERROR FUN_PREPARE_POSE_CAR participant out of range");
+            continue;
+        }
+        write_pose_um(prepare_car_ptr(coord, n), g_fun_pose_car_um[n]);
+        char msg[96];
+        char* p = append_str(msg, "INFO FUN_PREPARE_POSE_CAR applied car=");
+        p = append_u32(p, n);
+        p = append_str(p, " tick=");
+        p = append_u32(p, g_fun_pose_tick);
         *p = '\0';
         write_log_line(msg);
     }
@@ -3131,7 +3236,7 @@ static char __fastcall hook_loop_step(void* coord) {
             pose_file = CreateFileA(QA_IO_DIR "\\fun_duel_pose.bin", GENERIC_WRITE,
                                     FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
         if (pose_file != INVALID_HANDLE_VALUE) {
-            for (uint32_t i = 0U; i < 2U; ++i) {
+            for (uint32_t i = 0U; i < trace_participants(cptr); ++i) {
                 const uint8_t* car = cptr + OFF_COORD_CAR0 + i * 0xbb8U;
                 const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
                     rd_u32(car, OFF_CAR_POS_X), rd_u32(car, OFF_CAR_POS_X + 4U),
@@ -3160,7 +3265,7 @@ static char __fastcall hook_loop_step(void* coord) {
             duel_emp_file = CreateFileA(QA_IO_DIR "\\fun_duel_emp.bin", GENERIC_WRITE,
                                         FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
         if (duel_emp_file != INVALID_HANDLE_VALUE) {
-            for (uint32_t i = 0U; i < 2U; ++i) {
+            for (uint32_t i = 0U; i < trace_participants(cptr); ++i) {
                 const uint8_t* car = cptr + OFF_COORD_CAR0 + i * 0xbb8U;
                 const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
                     rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0xaf4U), rd_u32(car, 0xa0cU),
@@ -3181,7 +3286,7 @@ static char __fastcall hook_loop_step(void* coord) {
                 duel_rec_file = CreateFileA(QA_IO_DIR "\\fun_duel_recovery.bin", GENERIC_WRITE,
                                             FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
             if (duel_rec_file != INVALID_HANDLE_VALUE) {
-                for (uint32_t i = 0U; i < 2U; ++i) {
+                for (uint32_t i = 0U; i < trace_participants(cptr); ++i) {
                     const uint8_t* car = cptr + OFF_COORD_CAR0 + i * 0xbb8U;
                     const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
                                             rd_u32(car, 0x878U), car[0x7a7U]};
@@ -3204,7 +3309,7 @@ static char __fastcall hook_loop_step(void* coord) {
             duel_special_file = CreateFileA(QA_IO_DIR "\\fun_duel_special.bin", GENERIC_WRITE,
                                             FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
         if (duel_special_file != INVALID_HANDLE_VALUE) {
-            for (uint32_t i = 0U; i < 2U; ++i) {
+            for (uint32_t i = 0U; i < trace_participants(cptr); ++i) {
                 const uint8_t* car = cptr + OFF_COORD_CAR0 + i * COLLISION_CAR_STRIDE;
                 const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
                     rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0xaf4U), rd_u32(car, 0xa0cU),
@@ -4261,6 +4366,18 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
         if (p1 & QA_KEY_RIGHT) keys[DIK_D] = 0x80U;
         if (p1 & QA_KEY_FRONT1) keys[DIK_Z] = 0x80U;
         if (p1 & QA_KEY_REAR)   keys[DIK_X] = 0x80U;
+    }
+
+    /* Driver 2 scripted input (P2KEY spans, batch mode only): the seeded I/J/K/L steering,
+     * U front 1 and O rear of the three-driver route. Codes the other drivers do not read. */
+    if (g_mode == QA_MODE_BATCH) {
+        uint8_t p2 = lookup_p2_key_mask(g_sim_ticks);
+        if (p2 & QA_KEY_UP)    keys[DIK_I] = 0x80U;
+        if (p2 & QA_KEY_DOWN)  keys[DIK_K] = 0x80U;
+        if (p2 & QA_KEY_LEFT)  keys[DIK_J] = 0x80U;
+        if (p2 & QA_KEY_RIGHT) keys[DIK_L] = 0x80U;
+        if (p2 & QA_KEY_FRONT1) keys[DIK_U] = 0x80U;
+        if (p2 & QA_KEY_REAR)   keys[DIK_O] = 0x80U;
     }
     return DI_OK;
 }

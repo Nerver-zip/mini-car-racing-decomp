@@ -38,10 +38,10 @@ tags:
   20 are combat or race-event keys (countdown 360 and green 361 are race-only and
   outside the cue table), and 12 are garage/frontend keys 192-197
   (`FUN_0044aae0`, `FUN_00447390`, `FUN_0041d5f0`), outside this scope. The other 10 pass a
-  key from a table or register: `0x40b43a` (FUN_0040aef0, table 372-378), `0x40f8f0`
+  key from a table or register: `0x40b43a` (FUN_0040aef0, table 371-378), `0x40f8f0`
   (placement), `0x40fedc`, `0x40ff7f`, `0x4100f5` (FUN_0040fcd0), `0x4101ef`
   (FUN_004101c0), `0x4117ab` (fire table), `0x4126d4` and `0x412960` (impacts,
-  FUN_00412650 and FUN_004128f0), and `0x420d66` (FUN_004201b0, role not established).
+  FUN_00412650 and FUN_004128f0), and `0x420d66` (FUN_004201b0; key 422 is pushed at `0x420d26`, the flag-capture key, resolved 2026-12-08).
 - **Fire sounds are table-driven.** `FUN_00411390` writes a stack table of keys
   and reads it with `mov 0x38(%esp,%eax,4)` (`0x4117a3..0x4117ab`). The table
   base is body offset `+0x34`, so entry `W` is at `+0x34+4W`. Stores are at
@@ -128,29 +128,40 @@ immediates were not located in this pass, so they are not re-verified here.
 
 ## Unresolved keys
 
-- Hazard D3 (type-2 hazard hit sound, FUN-DAMAGE note D3): still not established.
-  `FUN_0040e550` (type-2 hazard, kind 12) calls only `FUN_0040ef00` and `FUN_00451f30`; no
-  enqueue call with a hazard key is attributed to it. The table-driven sites `0x420d66`
-  (FUN_004201b0) and `0x40b43a` (FUN_0040aef0) were not matched to it. No key is wired.
+- Hazard D3 (type-2 hazard hit sound, FUN-DAMAGE note D3): resolved as no hazard key.
+  `FUN_0040e550` pushes a 20-point damage request (`push $0x14`, `0x40e564`) with `[+0xaa4]`
+  to `FUN_0040ef00` (`0x40e566`). That routine enqueues only key 416 (`0x40ef4c`), and only when
+  the shield flag `+0xb8c` is set and the request is in 16..999; otherwise it returns with no sound.
+  `FUN_0040e550`'s other call, `FUN_00451f30`, was not decoded for sound. The table site `0x40b43a`
+  is not the hazard. No hazard key is wired.
 - Terrain impact keys (manager+0x61a8 rows): the key of each single-entry row (IDs 1-9)
-  is proven, but the emitter needs an expiry reason (ground, edge or lifetime) that
-  `FunFrontProjectileWorld` does not expose. `FUN_004125c0` (`0x4125f1`) calls the impact
-  helper for a lifetime expiry of ID 6 only. Not wired; see the blocked proposal in
-  [MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md).
+  is proven. The emitter `FUN_004128f0` needs an expiry reason (ground, edge or lifetime),
+  decoded in the section below. `FunFrontProjectileWorld` does not report that reason, so no
+  native consumer calls the emitter. `terrain_impact_sound_for_expiry` holds the original's
+  policy. See [MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md).
 - Vehicle impact ID 0 (384-387): the variant is drawn from the cosmetic LCG
   (`0x470c4c`), whose draws are shared with other effects and not fully traced. Not
   wired.
 - Fire IDs 0-3 and 5-8 (wired): the index chain is proven, but the slot writer is traced
   only from `FUN_0040cea0`'s two call sites. IDs 5 and 6 use the same chain, which is not
   separately logged. Audible playback of these keys is not checked.
-- `0x40aef0` table `372..378` (`0x40b3db..0x40b427`, read at `0x40b42f` from word
-  `+0xb58`): the index source and event are not established. Not wired.
-- `FUN_0040c9f0`: `push $0x16a` (`0x40cc9d`, key 362) and a shared call at `0x40cd58`
-  reached with key 363 (finish, `0x40cd1a`) or 419 (`0x40cd4d`). Role of 362 and of the
-  419 branch not established.
+- `0x40aef0` table (`0x40b3cb..0x40b427`, read at `0x40b42f` from the signed word `+0xb58`,
+  written at `0x407d2a`): the stores give key 371 (slot `0x54`, index -1), 372 (`0x58`, index 0),
+  373 (`0x5c`, 1), 374..378 (`0x64..0x74`, indexes 3..7). Index 2 (slot `0x60`) is written
+  only from a register at `0x40b293`, on another path, so its key is not constant here. The
+  writer's source and the triggering event are not established. Not wired.
+- `FUN_0040c9f0`: `push $0x16a` (`0x40cc9d`, key 362) is enqueued positionally at `0x40cca2`.
+  The returned handle is kept, and its volume is set each tick by `FUN_00443fc0`
+  (`0x40cce8`, `0x40ccf5`). It is a tracked sound, not a one-shot, so it is not wired. The shared
+  call at `0x40cd58` plays key 363 (finish, `0x40cd1a`) or 419 (`0x40cd4d`).
 - Row base `0x124` contact key 418 (`0x40f1f7`) and row base `0x1e4` contact key 421
-  (`0x40f404`): roles not established.
-- Key 417 (`FUN_0040c150`, `0x40c25d`, labelled "extra" in the function map): role not established.
+  (`0x40f404`): contact fields (`+0x18`) of definition rows written by `FUN_0040f060`, in the same
+  32-byte layout as the mine, oil, glue and pickup rows (bases `0x124`, `0x1a4`, `0x1c4`, `0x1e4`).
+  Which item each row defines is not established.
+- Key 417 (`FUN_0040c150`, `0x40c25d`, labelled "extra" in the function map): a persistent loop
+  record created through `0x443d40` with volume 0xff and flag 1. The argument pattern is the one
+  verified for 380 at `0x40c16f` (coordinates `0x501502f9` twice, flag 1, rate `0x5622`, volume
+  `0xff`, then the key). The state that starts it is not established.
 
 ## Cross-check with the catalog
 
@@ -187,7 +198,57 @@ raw PCM handled by `decode_original_pcm_u8`.
   (`FunParticipantFrontCombat`, `FunExtraFrontHost`) are shared with CombatScenario and
   the drive loop; they emit no cues by default.
 
+## Terrain impact expiry reasons (2026-12-08, static)
+
+The emitter `FUN_004128f0` (`0x4128f0`) takes the slot index as its argument, reads the
+weapon id at record `+0x320` and the position at `+0x2f8`/`+0x2fc`, draws one LCG value
+(count `manager[0x62c0+4*ID]`, 1 or 7) and enqueues the terrain row through `0x412960`. It has
+three callers, one per expiry reason:
+
+| Reason | Call site | Routine | Condition (decoded) | Emits |
+| --- | --- | --- | --- | --- |
+| ground | `0x412410` | `FUN_00412190`, called from `FUN_004117c0` at `0x4118c5` while the countdown `+0x326` is >= 0 | the sampled ground height `h` (`FUN_0044cf80`, stored at `+0x314`) is greater than the projectile z word (manager `+0x300+48k`; `fcomps` at `0x412403`, the x87 direction read from `test $0x41`) | terrain row, then `+0x326 = -1` |
+| edge | `0x412e35` | `FUN_00412ad0`, called from `FUN_004117c0` at `0x4118a2`, before the ground pass | reached on the edge-hit path (`0x412dbf..0x412de3`): the edge flag byte `+0xd` (bit 0x2) and the branch at `0x412cc7` select it. The full predicate is not decoded here; the reflection block subtracts the step, then emits | terrain row, then `+0x326 = -1` |
+| lifetime | `0x4125f1` | `FUN_004125c0`, called from `FUN_004117c0` at `0x411b22` once per tick | `decw +0x326` each tick. The call is made only for a negative word and weapon id 6 (`cmpb $0x6`, `0x4125e8`). The record is then removed | terrain row for ID 6 only |
+
+Native status: `terrain_impact_sound_for_expiry(reason, weapon_id)` returns the single-variant terrain
+key (ground and edge: IDs 1-9 give 382, 397, 382, 400, 382, 397, 397, 397, 409; lifetime: only ID 6,
+397; ID 0 is silent because its seven variants are not reproduced). It is tested and not yet called.
+
+Change needed in `FunFrontProjectileWorld` (not made here; that file belongs to the projectile
+work): report one event per expired shot, `{slot, weapon_id, position, reason}`, with reason ground
+(the ground step, when the test above passes), edge (the reflection block of the edge pass) or
+lifetime (the countdown turning negative). Events follow the original per-shot order: edge, then
+ground in the same iteration, and lifetime after the loop. The consumer then calls
+`terrain_impact_sound_for_expiry`. The native draws no LCG value for single-variant rows, so the shared
+cosmetic stream still differs from the original (see the impact notes above).
+
+## Key defaults and the second local participant (2026-12-08, static)
+
+`FUN_00429c10` (`0x429c10`, called from `0x4257d0`) initialises per-player key records (12 bytes:
+`{0, key, enabled}`). Four slots of four direction records (`0x3780` block) and four slots of five
+action records (`0x3690` block) start unbound (key `0xfffff2fb`, flag 0). The defaults at `0x42a000`
+write slot 0 only:
+
+- Direction records 0-3: right `0xcd`, up `0xc8`, left `0xcb`, down `0xd0` (DirectInput codes, the arrow keys).
+- Action records 0-4 (`0x3694+12k`): `0x1d` (LCtrl), `0x38` (LAlt), `0x2a` (LShift), `0x2c` (Z), `0x2d` (X).
+  The roles of the action records are not stated by the table; the native frontend assigns them
+  (`keys[6..8]` front guns, `keys[5]` rear, `keys[4]` extra), which is not verified here.
+
+So the original ships no second-player keyboard default. The live drive loop therefore takes a second
+mapping only from its caller (`NativeOriginalDriveLoopOptions::local_fire_participant`, the opt-in
+in DEVIATIONS D-33): three front fire keys for a live-fire hosted spec with the same id. The hosted car is a
+fixed-pose shooter and target. Its drive and rear keys are not mapped.
+
 ## Verification
+
+- 2026-12-08 static pass (no Wine, Xvfb or GUI): the terrain expiry sites, the hazard path, the
+  `0x40aef0` table, `0x420d66`, keys 362, 417, 418 and 421 were re-decoded from the pinned binary with
+  `objdump --start-address` (linear sweep desynchronises before `0x412190`). `combat-cues` adds the
+  expiry-policy test. `fun-participant-combat` adds the live-fire host test. Dev and core ctest
+  pass with the Wine, renderer and viewer tests excluded.
+- Not verified: audible playback of any key; the loop is not run (no SDL window), so the
+  live second participant is covered only by the host tests and a clean build.
 
 - 2026-12-07 static pass: `combat-cues` (`mcr_combat_cues_tests`) asserts nine fire rows
   (IDs 0-8, with 5 and 6 = 379) and the proven-status policy. No runtime playback of 379

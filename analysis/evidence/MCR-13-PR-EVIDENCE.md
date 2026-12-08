@@ -77,7 +77,7 @@ double fields 1e-6 for `first_diff_tick`; the global tolerance is 2e-5.
 | 2 | Quantumtorpedo traversing a slope and reflecting | `mcr13-w42-quantum`, `mcr13-w42-quantum-face`, `mcr13-w43-quantum` | `compare_summary.json` | Max error: w42 1.34e-7 (597 edge and ground calls, alive to 1100); w43 4.82e-7. w42 reflections at 559, 627, 724, 830, 856, 882, 908, 997, 1064; w43 reflects off the x = -2.871 wall at 569 while climbing. Z = ground + 0.03 on the ramp. | Yes (prepared pose, one approach direction). Other headings not run. |
 | 3 | Missile terrain following | `mcr13-w42-missile` | `compare_summary.json` | Max error 8.95e-8; 43 edge calls; edge expiry at 546; lifetime matches every tick. Z matches from tick 504 after the immunity-ordering fix (matrix section 5, D4 resolved). | Yes (prepared, world 42). World 43 not run. |
 | 4 | Homing following a moving target | `mcr13-homing-m4-mov-a` (round 4, moving P1); also `mcr13-homing-p1mov-a` (P1 driven, no hit) and `mcr13-homing-m4-a` (parked P1) | `pair_compare.json` (`fun_pair_compare.py`) | `mov-a`: rows 402, max 4.99e-9, no field above 1e-6; hit at tick 537. `p1mov-a`: no hit; P1 vx 3.995e-6 at 504 and x 4.097e-6 at 537 (residual, unexplained). `m4-a`: hit at 536 (P1 60 to 20). | **Yes, one moving-target run.** Other layouts not run. |
-| 5 | Disruptor passing through vehicles | `mcr13-disruptor-m3-a` (Pickup P0, parked Micro P1); terrain run `mcr13-w42-disruptor` (no vehicle) | `pair_compare.json`; `compare_summary.json` (w42 run) | `m3-a`: two projectiles hit P1 together at 529 (60 to 20), no change to 909; max 0.0468 at tick 498 (window artifact), all other fields within 1e-6. w42: max 8.76e-8; ground expiry 540, 541. | **One parked vehicle only.** Penetration of two or more vehicles: NOT captured. |
+| 5 | Disruptor passing through vehicles | `mcr13-disruptor-m3-a` (Pickup P0, parked Micro P1); `mcr13-three-disruptor-diag-b` (Pickup P0, parked Micro P1 and P2 on the aligned cells); terrain run `mcr13-w42-disruptor` (no vehicle) | `pair_compare.json` (both runs); `compare_summary.json` (w42 run) | `m3-a`: two projectiles hit P1 together at 529 (60 to 20), no change to 909; max 0.0468 at tick 498 (window artifact), all other fields within 1e-6. `diag-b` (round 9): P1 60 to 20 at 528, P2 60 to 20 at 548, P0 untouched; native three-car replay exact on 402 ticks per car. w42: max 8.76e-8; ground expiry 540, 541. | **Two parked vehicles (round 9, one launch).** Penetration of a moving vehicle: NOT captured. The three-driver launch reproduced in one of two tries (`mcr13-three-disruptor-a` timed out in the menus). |
 | 6 | Machinegun sustained firing | `mcr13-t-mg-sustained-b` (purchased `weapon:2`, model 0, parked P1, front hold 500:1700); the first attempt `mcr13-t-mg-sustained-a` failed at launch (Wine exit 1) and is not evidence | `pair_compare.json` (`fun_pair_compare.py`, 1302 rows, ticks 499 to 1800); prepared one-round reference `compare_summary.json` (`mcr13-w42-mg`) | Ammo 10 to 0 at 504, 528, ..., 720 (24-tick cadence, nine gaps of 24). P1 60 to 54 at 510 and -6 at each 24-tick hit to 0 at 726 (ten hits, source 0). Native: P0 and P1 health, velocity, position and ammo identical; projectile slots max 4.8e-9. The first launch failure is not explained (the retry used the same purchase and keys, with three extra screenshot captures, and captured). | Yes (purchased, sustained fire, parked P1 killed by the tenth round). |
 | 7 | Swarmer projectile spread | `mcr13-swarmer-m4-b` (original, parked P1); `mcr13-w42-swarmer`, `mcr13-w42-swarmer-face` (prepared) | `pair_compare.json` for `m4-c` (native after the D-29 fix); `compare_summary.json` for w42 | Original: two hits at 535 (60 to 20), four at 536 (20 to -60). `m4-c`: rows 403, max 0.047 at tick 498 (window artifact), no other field above 1e-6. w42: max 4.81e-7, 337 edge calls, edge expiries from 551. | Yes for hit timing on one parked target (D-29 fixed). Fire cue open (D-25). Moving target not run. |
 | 8a | Rear item: standard mine | `mcr13-mine-m4-rear-b` (prepared P0 pose, scripted P1) | Native replay (notes only; see section 6) | Contact at 600, damage 30, deployer 0, consumed. Native matches P1 exactly over 500 to 640 (matrix row 2). | Yes (prepared, non-owner contact). |
@@ -214,6 +214,30 @@ the remaining canonical-asset differential captures.
   failed only `inventory-audit-check` (stale generated data after the evidence edits); fixed by regeneration.
 - **Blockers:** pitched (downward or upward) shots cannot be staged (the prepared pose has no pitch);
   lateral banks not run (no pilot left); the world-40 bridge and overpass remain unreachable.
+
+### 4.3 Round 9 (2026-12-08): three-car Disruptor, P1 armor and lateral terrain
+
+Seven new Original launches (budget: path A 2 of 3, path B 2 of 3, path C 3 of 3; the lateral path's
+third pilot was not run). Details, gates and blockers: `docs/QA-HARNESS.md` (round 9) and
+`MCR-13-TERRAIN-COVERAGE.md` section 4.4.
+
+- **Three-driver Fun route and three-car Disruptor (observed, native-compared):** `mcr13-three-disruptor-diag-b`
+  reached the race with three local drivers. A Disruptor from P0 passes P1 (60 to 20 at 528) and then P2
+  (60 to 20 at 548); P0 untouched. The native replay (`fun_pair_replay` with `FUN_PAIR_EXTRA_CARS`, compared with
+  `fun_pair_compare.py --extra-models 0`) matches all three cars on 402 ticks each. Route and shim:
+  `analysis/qa_harness/THREE-DRIVER-ROUTE.md`. One of two launches with the same clicks timed out in the
+  menus (`mcr13-three-disruptor-a`, no race); cause not identified.
+- **P1 garage Active armor (blocker):** the route for participant 1 (`--buy1 special:2`) did not register the
+  purchase in three launches (`mcr13-armor-p1-missile-a`, `-diag-b`, `-prepared-c`): `+0xb09` stays 0 and the
+  Missile hit lands at 531. Probable cause (not verified): P1 has no funds (the seed gives credits to driver 0 only).
+- **Lateral bank and ramp (not matched):** `mcr13-t-w47-lateral-missile-a` (shot along the world-47 strip) first
+  differs from native at tick 504 (y 8.0e-4) because the car sinks and pitches on the bank and the projectile
+  replay holds the car static. `mcr13-t-w47-ramp-fire-a` is refused by the comparator (the car slides before the
+  fire tick). A projectile-only replay cannot compare these; a car-motion replay is needed.
+- **Tests and tools:** `fun_pair_replay` and `fun_pair_compare` regression on `mcr13-disruptor-m3-a` (two cars)
+  unchanged (players identical, projectile max 4.9e-9). `CombatScenario` unchanged; the portable three-car test is
+  unchanged. Dev ctest 100% of 98 executed (`native-race-projection-local-capture` skipped, the four display tests
+  excluded); core ctest 100% of 95 executed (`msd-local-asset` disabled, the same skip).
 
 ## 5. Storage
 

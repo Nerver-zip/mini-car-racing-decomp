@@ -1395,3 +1395,96 @@ Blockers recorded in [MCR-13 terrain coverage](../analysis/evidence/MCR-13-TERRA
 a pitched (downward or upward) shot cannot be staged, because the prepared pose has only yaw and
 horizontal forward (`dz` is 0 in every capture); a lateral bank was not run (no pilot left); the
 world-40 bridge and overpass remain unreachable through the Fun track list.
+
+## Three-car Disruptor and P1 armor pilots, round 9 (MCR-13, 2026-12-08)
+
+Three paths, one Wine session at a time, headless (`env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY
+-u SDL_VIDEODRIVER -u SDL_AUDIODRIVER`, the runner's Xvfb). Shim DLL SHA-256 `65957c8b…6901896`
+(the round-9 build; the earlier `f129c92c…` build is replaced). Before each start the 1-minute load was
+read below 3 and the prefix profile hash was `4cf7647c…`; each run restored the profile by hash.
+Launch exception: `mcr13-three-disruptor-diag-b` was started without a load read (the load read after the
+launch was 4.74). It captured and the profile was restored, and it is counted as a pilot. The gate line of
+the last terrain run (`mcr13-t-w47-ramp-fire-a`) read load 2.10 and profile `4cf7647c…` (03:17:08).
+
+| Run | Path | Setup | Outcome |
+| --- | --- | --- | --- |
+| `mcr13-three-disruptor-a` | B | `--buy weapon:5 --drivers 3 --model 3`, P0 front tap 500:506, prepared pose P0 `5482646,-2439214,0,3141593,-1000000,0`, `FUN_PREPARE_POSE_CAR1` `4852646,…` and `CAR2` `4222646,…` (yaw 3141593) | **no race**: runner timeout 600 s, shim log holds only the hook install |
+| `mcr13-three-disruptor-diag-b` | B | the same, with captures at 66, 74, 98, 116, 128, 136 s, `--special-trace` not set | **captured**; race entered at 181.8 s; native compare exact (below) |
+| `mcr13-armor-p1-missile-a` | C | `--buy weapon:3 --model 0 --buy1 special:2`, P0 front tap 500:506, P0 pose as above, `--special-trace` | captured; P1 `+0xb09` and `+0xb8c` stay 0; the Missile hits P1 60 to 20 at 531 (not absorbed) |
+| `mcr13-armor-p1-diag-b` | C | the same, captures at 121, 127, 133, 139 s | captured; the same (P1 armor 0, hit at 531) |
+| `mcr13-armor-p1-prepared-c` | C | `--buy none --buy1 special:2 --shim FUN_PREPARE_POSE_WEAPON=3` (P0 Missile prepared, no P0 purchase) | captured; P1 armor 0; hit at 531 |
+| `mcr13-t-w47-lateral-missile-a` | A | `fun_prepared_pose_run.py --world 47 --weapon 3`, pose `5000000,2200000,269231,1570796,0,1000000` (z set to the ramp, yaw π/2, along +Y) | captured; native compare **not matched** (below) |
+| `mcr13-t-w47-ramp-fire-a` | A | `--world 47 --weapon 3`, pose `5000000,2200000,255308,0,1000000,0` (yaw 0, uphill) | captured; `fun_proj_compare.py` **refused**: "car has planar velocity before fire; native replay assumes rest" |
+
+Pilot budget (round 9): path A 2 of 3 (the third was not run); path B 2 of 3; path C 3 of 3.
+
+### Path B: Disruptor through two aligned cars (observed, native-compared)
+
+Shim changes (round 9, [THREE-DRIVER-ROUTE.md](../analysis/qa_harness/THREE-DRIVER-ROUTE.md) sections
+"Shim changes" and "Native and tool changes"): `P2KEY`, `FUN_PREPARE_POSE_CAR1..7`, the per-car traces
+over the participant count, the N-car replay (`FUN_PAIR_EXTRA_CARS`) and the N-car compare
+(`fun_pair_compare.py --extra-models 0`).
+
+Observed in `mcr13-three-disruptor-diag-b` (shim log: `FUN_PREPARE_POSE applied tick=499`, `CAR applied car=1`,
+`car=2`): P0 (Pickup, model 3) fires the garage Disruptor at 500. P1 (prepared at 4852646) goes 60 to 20 at
+tick 528; P2 (prepared at 4222646) goes 60 to 20 at tick 548; P0 stays at 100. The shot passes P1 and
+hits P2 twenty ticks later.
+
+Native (`fun_pair_compare.py … --model0 3 --weapon 8 --rounds 1 --model1 0 --extra-models 0 --fire-tick 500
+--hold-until 506 --end-tick 900 --world 41`): health, EMP words, glue, planar velocity and position of all three
+cars equal the Original on 402 ticks each (max abs diff 0.0); the native health changes are P1 at 528 and P2 at
+548; the P0 shot slots match within 4.9e-9. No native change was needed. Regression: the two-car
+`mcr13-disruptor-m3-a` re-run through the new replay gives the same result (players identical, projectiles
+4.9e-9).
+
+Not established: the launch reproduced in one of two tries (the first try timed out in the menus; the second
+had captures, and the difference is not explained); the driver-2 key path is implemented but not exercised;
+no car-to-car effect is claimed (the parked cars never moved).
+
+### Path C: P1 garage Active armor (blocker, not reproduced)
+
+The route for participant 1 is built by `fun_duel_run.build_route(buy1=…)`: P1 Buy car (439,432), garage
+(170,441), Special tab (572,357), cell 2 (120,402), Back (596,456), then Start (55,440). The clicks are
+inferred from the P0 garage route (the same screens), and the three launches show no P1 Active armor:
+`+0xb09` stays 0 and `+0xb8c` stays 0 in all three, so the Missile hits P1 at 531 with no absorb.
+
+Probable cause (**not verified**): money. The seed writes credits only for a championship record
+(`seeded_profile`: `credits if i == 0 else 0`), and FRONTEND-LOCAL-PLAYERS notes that each player's Buy car
+opens that player's menu with that player's credits. P1 would then have no funds for the 4000 armor. The
+route has no P1 screen capture (the runner keeps only the final race frame), so the P1 garage state is not
+recorded. Next step: seed P1 credits (a `championships` entry for key 1) and capture P1's garage screens, or
+add per-click captures to the runner.
+
+### Path A: lateral bank and a shot from a slope (not matched)
+
+Geometry (round 8 survey): world 47, the raised strip along X (y 2.07 to 2.74). At x 5.0 the height falls along X
+and is constant along Y, so a shot along +Y is lateral to the slope. The Original ground at (5.0, 2.2) is
+**0.255308** (`ground_z` of the trace), not the linear value 0.2692 used for the pose.
+
+- `mcr13-t-w47-lateral-missile-a`: the car was prepared at z 0.269231 and sank and pitched on the slope:
+  z 0.269023 (tick 499) to 0.264856 (504), and planar forward changed from (0, 1) to (-0.0, 0.999807) by tick 504.
+  The projectile comparator starts the native car from the Original's tick-503 state, holds it fixed, and
+  drops the forward z (not traced). First mismatch: tick 504, slot 0, y, Original 2.297437, native 2.298242
+  (8.0e-4). Max abs diff over 602 ticks: y 1.0e-3, z 1.9e-3, dy 1.9e-4, ground 6.0e-8, speed 4.7e-9; immunity
+  45 rows, 0 mismatches. **Not matched.**
+- An opt-in probe (`FUN_PROJ_CAR_TRACE`, `FUN_PROJ_CAR_LAG`, `FUN_PROJ_FWD_Z_SIGN` in
+  `analysis/qa_harness/fun_proj_native_replay.cpp`) takes the car's per-tick pose and planar forward from the trace,
+  with forward z rebuilt from either sign and either lag. The first mismatch (tick 504, y 2.298242) did not move
+  in any variant, so the car attitude alone does not explain the 8e-4 origin difference. Open.
+- `mcr13-t-w47-ramp-fire-a`: the car at the ramp height (0.255308) still slid before the fire tick (ground 0.255308 at
+  499, 0.255236 at 504, 0.233438 at 600, planar velocity nonzero), so the comparator refuses the run. A projectile-only
+  replay cannot compare a shot from a sliding car; this needs the car's motion in the native replay (CombatScenario
+  or a per-tick car input with forward z and pitch).
+- Pitched shots: unchanged blocker. `FUN_PREPARE_POSE` writes forward z 0 and no pitch.
+- Plasma lateral: not run (the third pilot of this path was not used, because a repeat would not separate the
+  car-motion question).
+
+### Blockers (round 9, exact)
+
+1. P1 garage Active armor: not registered in three launches (`+0xb09` 0). Cause not determined; money suspected.
+2. Three-driver launch reproducibility: one of two launches with the same clicks reached the race.
+3. Sloped and lateral shots: the native projectile replay holds the car static, and prepared cars on the slope
+   sink or slide within 1 to 5 ticks. The lateral run mismatches at 8.0e-4 (tick 504, y), with the cause not
+   isolated. The ramp run is refused by the comparator.
+4. Pitched shots: the shim pose has no pitch or forward z.
+5. Driver 2 steering: `P2KEY` is implemented and not exercised.

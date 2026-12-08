@@ -147,6 +147,16 @@ struct NativeOriginalDriveLoopOptions {
     std::array<std::uint16_t, 3U> fun_front_scancodes{};
     std::uint16_t fun_rear_scancode{};
     std::uint16_t fun_extra_scancode{};
+    // Opt-in local keyboard participant (MCR-13). Names a live-fire hosted spec in
+    // extra_front_participants with the same id, and its three front fire scancodes
+    // (zero = unbound). Unset (the default) reads no second mapping and changes
+    // nothing. Requires a Fun session with equipment. The hosted car is a fixed-pose
+    // shooter and target: its drive and rear keys are not mapped.
+    struct LocalFireParticipant {
+        std::uint8_t participant_id{};
+        std::array<std::uint16_t, 3U> fire_scancodes{};
+    };
+    std::optional<LocalFireParticipant> local_fire_participant{};
     std::int32_t fun_extra_id{-1};
     std::int32_t fun_rear_weapon_id{-1};
     std::array<std::int32_t, 3U> fun_front_weapon_ids{-1, -1, -1};

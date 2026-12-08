@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 669,
+  "high": 671,
   "low": 150,
-  "medium": 540
+  "medium": 538
  },
  "functions": [
   {
@@ -2812,6 +2812,7 @@
    "subsystem_tags": [
     "collision",
     "persistence",
+    "race_lifecycle",
     "rendering"
    ],
    "unresolved_indirect_sites": 0
@@ -2884,21 +2885,24 @@
   {
    "body_size": 433,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x000128f0",
    "entry_va": "0x004128f0",
    "id": "fn_004128f0",
    "incoming_code_refs": 3,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004128f0",
    "outgoing_code_refs": 20,
    "primary_category": "game_logic",
    "qualified_name": "FUN_004128f0",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "collision",
+    "rendering"
+   ],
    "unresolved_indirect_sites": 1
   },
   {
@@ -7341,21 +7345,25 @@
   {
    "body_size": 1183,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00029c10",
    "entry_va": "0x00429c10",
    "id": "fn_00429c10",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00429c10",
    "outgoing_code_refs": 14,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00429c10",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "input",
+    "persistence",
+    "startup"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -28036,23 +28044,23 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 253,
+ "mapped_function_count": 255,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 41,
   "camera": 11,
-  "collision": 30,
+  "collision": 31,
   "hud": 35,
-  "input": 16,
+  "input": 17,
   "menus": 30,
   "networking": 9,
   "particles": 16,
-  "persistence": 43,
+  "persistence": 44,
   "physics": 35,
-  "race_lifecycle": 19,
-  "rendering": 107,
+  "race_lifecycle": 20,
+  "rendering": 108,
   "resources": 50,
-  "startup": 52,
+  "startup": 53,
   "timing": 6,
   "vehicle_data": 31,
   "windowing": 23

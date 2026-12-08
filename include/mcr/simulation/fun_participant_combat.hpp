@@ -102,6 +102,10 @@ struct FunExtraFrontSpec {
     OriginalVehicleState car{};
     FunRefillState equipment{};
     std::vector<std::array<bool, 3U>> fire_script{};
+    // Live fire (MCR-13 local second participant). When true the three front levels
+    // come from FunExtraFrontHost::set_live_fire() before each step(), and fire_script
+    // must be empty. Default false keeps the scripted path unchanged.
+    bool live_fire{};
     std::int32_t rear_weapon_id{-1};
     std::vector<bool> rear_script{};
     // Scripted drive input per update (MCR-13). Empty keeps the car fixed-pose, as
@@ -140,6 +144,11 @@ public:
     // When false, scripted fire and rear levels are read as released (the owner's
     // controls are locked after the session finishes). Shots in flight still move.
     void set_inputs_enabled(bool enabled) noexcept { inputs_enabled_ = enabled; }
+    // Front levels for the next step() of a live-fire spec (index in spec order).
+    // Throws std::invalid_argument when the index is not a live-fire spec. Released
+    // while inputs are disabled, as scripted levels are.
+    void set_live_fire(std::size_t index, const std::array<bool, 3U>& held);
+    [[nodiscard]] bool is_live_fire(std::size_t index) const;
 
     // Respawn before physics, as FunVehicleLifecycle::pre_step does for the owner.
     // A respawned participant starts with a clean attribution record. Returns the
@@ -196,6 +205,7 @@ private:
         FunParticipantFrontCombat front;
         FunRearActionSampler rear_sampler;
         std::vector<std::array<float, 3U>> pending_clusters;
+        std::array<bool, 3U> live_held{};
     };
 
     const CourseCollisionWorld& course_;

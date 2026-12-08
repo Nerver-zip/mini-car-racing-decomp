@@ -353,6 +353,27 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         throw std::invalid_argument("extra front participants require Fun equipment");
     if (fun_front && !options.extra_front_participants.empty())
         extra_front.emplace(context.collision_world, options.extra_front_participants);
+    // Opt-in local keyboard participant (MCR-13): the hosted spec with the same id must
+    // be live-fire. Nothing is read from the keyboard unless the caller sets it.
+    std::optional<std::size_t> local_fire_index;
+    if (options.local_fire_participant) {
+        if (!extra_front)
+            throw std::invalid_argument("local fire participant requires a hosted live-fire spec");
+        for (std::size_t i = 0; i < options.extra_front_participants.size(); ++i) {
+            if (options.extra_front_participants[i].id == options.local_fire_participant->participant_id)
+                local_fire_index = i;
+        }
+        if (!local_fire_index || !extra_front->is_live_fire(*local_fire_index))
+            throw std::invalid_argument("local fire participant must name a live-fire hosted spec");
+        for (const auto code : options.local_fire_participant->fire_scancodes) {
+            if (code == 0U) continue;
+            const bool taken =
+                code == options.fun_rear_scancode || code == options.fun_extra_scancode ||
+                std::find(options.fun_front_scancodes.begin(), options.fun_front_scancodes.end(), code) !=
+                    options.fun_front_scancodes.end();
+            if (taken) throw std::invalid_argument("local fire participant keys must not repeat the owner's keys");
+        }
+    }
     // QA/TEST-ONLY, NOT ORIGINAL: stationary extra participants. They are hit
     // by owner projectiles and go through the same attribution, destruction,
     // respawn, score and limit code as the owner.
@@ -369,6 +390,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     }
     std::array<bool, 3U> fun_fire_held{};
     std::array<bool, 3U> fun_fire_pressed{};
+    // Front levels of the opt-in local keyboard participant (see local_fire_index).
+    std::array<bool, 3U> local_fire_held{};
     std::optional<simulation::FunRearMineWorld> fun_rear_mines;
     if (fun_session && options.fun_equipment) fun_rear_mines.emplace();
     bool fun_rear_held = false;
@@ -548,6 +571,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         keys.fill(false);
         fun_fire_held.fill(false);
         fun_fire_pressed.fill(false);
+        local_fire_held.fill(false);
         fun_rear_held = false;
         fun_rear_sampler.reset();
         fun_extra_held = false;
@@ -658,6 +682,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 keys.fill(false);
                 fun_fire_held.fill(false);
                 fun_fire_pressed.fill(false);
+                local_fire_held.fill(false);
                 fun_rear_held = false;
                 fun_extra_held = false;
                 break;
@@ -678,6 +703,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         }
                     }
                 }
+                if (local_fire_index) {
+                    for (std::size_t i = 0; i < local_fire_held.size(); ++i) {
+                        if (options.local_fire_participant->fire_scancodes[i] != 0U &&
+                            options.local_fire_participant->fire_scancodes[i] ==
+                                static_cast<std::uint16_t>(event.key.scancode))
+                            local_fire_held[i] = true;
+                    }
+                }
                 if (event.key.key == SDLK_ESCAPE) {
                     if (!callbacks.on_pause) {
                         running = false;
@@ -688,6 +721,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             keys.fill(false);
                             fun_fire_held.fill(false);
                             fun_fire_pressed.fill(false);
+                            local_fire_held.fill(false);
                             fun_rear_held = false;
                             fun_extra_held = false;
                             applied_input = {};
@@ -751,6 +785,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (options.fun_front_scancodes[i] != 0U &&
                         options.fun_front_scancodes[i] == static_cast<std::uint16_t>(event.key.scancode))
                         fun_fire_held[i] = false;
+                }
+                if (local_fire_index) {
+                    for (std::size_t i = 0; i < local_fire_held.size(); ++i) {
+                        if (options.local_fire_participant->fire_scancodes[i] != 0U &&
+                            options.local_fire_participant->fire_scancodes[i] ==
+                                static_cast<std::uint16_t>(event.key.scancode))
+                            local_fire_held[i] = false;
+                    }
                 }
                 (void)drive_key(event.key, false);
                 break;
@@ -1239,6 +1281,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             hosted_external.insert(hosted_external.end(), fixtures.begin(), fixtures.end());
                         }
                         extra_front->set_inputs_enabled(!fun_session->finished());
+                        if (local_fire_index)
+                            extra_front->set_live_fire(*local_fire_index, local_fire_held);
                         extra_front->step(hosted_external);
                         for (std::size_t i = 0; i < extra_front->size(); ++i) {
                             const auto hosted_hits = extra_front->hits(i);

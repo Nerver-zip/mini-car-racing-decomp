@@ -30,9 +30,9 @@ constexpr std::array<CombatCueRow, 24> kCueRows{{
     {CombatCue::nitro_loop, 380, CombatCueStatus::static_loop_record,
      "FUN_0040c150 persistent loop record init `push $0x17c` (0x40c16f)."},
     {CombatCue::extra_loop, 417, CombatCueStatus::unresolved,
-     "FUN_0040c150 `push $0x1a1` (0x40c25d) labelled 'extra' in the function map; role not established."},
+     "FUN_0040c150 `push $0x1a1` (0x40c25d) calls the persistent-loop initializer 0x443d40 (volume 0xff, flag 1, rate 0x5622), the record form of 380 and 415; the activating state is not established."},
     {CombatCue::segment_362, 362, CombatCueStatus::unresolved,
-     "FUN_0040c9f0 `push $0x16a` (0x40cc9d) then call 0x40cca2; branch role not established."},
+     "FUN_0040c9f0 `push $0x16a` (0x40cc9d), enqueued positionally at 0x40cca2; the returned handle is kept and its volume is updated each tick through 0x443fc0 (0x40cce8/0x40ccf5). A tracked sound, not a one-shot; not wired."},
     {CombatCue::finish, 363, CombatCueStatus::static_call_site,
      "FUN_00421320 `push $0x16b` (0x4213b6); FUN_0040c9f0 finish branch (`push $0x16b` at 0x40cd1a)."},
     {CombatCue::jumpjet, 366, CombatCueStatus::static_call_site,
@@ -46,7 +46,7 @@ constexpr std::array<CombatCueRow, 24> kCueRows{{
     {CombatCue::collision_barrier, 368, CombatCueStatus::static_call_site,
      "FUN_00409650 `push $0x170` (0x409da7, collision spark); FUN_0040d9b0 (0x40e43e, car-to-car)."},
     {CombatCue::attack_bonus, 422, CombatCueStatus::static_call_site,
-     "FUN_0040eb50 `push $0x1a6` (0x40ebe8) for Attack Bonus; the same key is used by flag capture (FUN_004201b0 at 0x420905)."},
+     "FUN_0040eb50 `push $0x1a6` (0x40ebe8) for Attack Bonus; the same key is used by flag capture (FUN_004201b0 at 0x420905 and 0x420d66; the latter passes the 0x501502f9 coordinate constant that the loop records also use, `push` at 0x420d19..0x420d26)."},
     {CombatCue::keep_periodic, 424, CombatCueStatus::static_call_site,
      "FUN_004201b0 `push $0x1a8` (0x420973, 0x42097e) Keep periodic score sound."},
     {CombatCue::pickup_spawn, 423, CombatCueStatus::static_call_site,
@@ -56,7 +56,7 @@ constexpr std::array<CombatCueRow, 24> kCueRows{{
     {CombatCue::armor_pickup, 420, CombatCueStatus::static_definition,
      "FUN_0040f060 `movl $0x1a4` (0x40f383); armor repair pickup."},
     {CombatCue::terrain_impact, 0, CombatCueStatus::static_table_proven,
-     "FUN_004128f0 call 0x412960 reads manager+0x61a8+4*(7*ID+q); table rows from FUN_00410860 (0x410f1d..0x411092). No native emitter."},
+     "FUN_004128f0 call 0x412960 reads manager+0x61a8+4*(7*ID+q); table rows from FUN_00410860 (0x410f1d..0x411092). Callers: ground 0x412410 (FUN_00412190), edge 0x412e35 (FUN_00412ad0), lifetime 0x4125f1 (FUN_004125c0, ID 6 only). Policy in terrain_impact_sound_for_expiry; no native emitter."},
 }};
 
 // FUN_00411390 table, entry k at (esp after the four pushes) + 0x34 + 4k, with k = weapon id.
@@ -198,6 +198,15 @@ std::uint32_t front_impact_variant_index(std::uint32_t lcg15, std::uint32_t vari
     auto s = t >> 14;
     if (s < 0) s += 1;
     return static_cast<std::uint32_t>(s);
+}
+
+std::optional<SoundId> terrain_impact_sound_for_expiry(TerrainExpiry reason,
+                                                       std::int32_t weapon_id) noexcept {
+    if (reason == TerrainExpiry::lifetime && weapon_id != 6) return std::nullopt;
+    const auto* row = find_terrain_impact(weapon_id);
+    if (!row || row->variant_count != 1U || !combat_cue_status_is_wired(row->status))
+        return std::nullopt;
+    return static_cast<SoundId>(row->sound_id);
 }
 
 std::optional<SoundId> wired_sound_for(CombatCue cue, std::int32_t weapon_id) noexcept {
