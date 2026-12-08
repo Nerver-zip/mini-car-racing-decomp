@@ -247,6 +247,13 @@ CombatScenario::Participant& CombatScenario::at(std::uint8_t id) {
 const OriginalVehicleState& CombatScenario::car(std::uint8_t id) const { return at(id).car; }
 const OriginalVehicleParameters& CombatScenario::params(std::uint8_t id) const { return at(id).params; }
 const FunRefillState& CombatScenario::equipment(std::uint8_t id) const { return at(id).equipment; }
+void CombatScenario::probe_set_front_remaining(std::uint8_t id, std::size_t slot,
+                                              std::uint32_t remaining) {
+    auto& participant = at(id);
+    if (slot >= participant.equipment.front.size())
+        throw std::out_of_range("combat scenario: front slot out of range");
+    participant.equipment.front[slot].remaining = remaining;
+}
 bool CombatScenario::low_health_latched(std::uint8_t id) const { return at(id).low_health.latched(); }
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {
     return at(id).front.world().shots();

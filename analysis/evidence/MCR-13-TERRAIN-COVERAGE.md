@@ -273,7 +273,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Boundary corner | 242 boundary vertices; corner finder test | native-test | prepared shot aimed into a corner |
 | Triangle edge | Edge hits in every matrix run | observed (world 41), native-test | none |
 | Triangle vertex | Corner test (segment ends on a vertex) | native-test only | prepared shot grazing a shared vertex; compare the selected edge |
-| Bridge | Layer-1 faces (4) in world 40, boundary-edge hits | native-test (layer filter) | prepared shot across a world-40 layer-1 edge. Blocker: world 40 is outside the route_clicks set (41-51), so no pose was built |
+| Bridge | Layer-1 faces (4) in world 40, boundary-edge hits | native-test (layer filter) | prepared shot across a world-40 layer-1 edge. Blocker (round 7, observed): the Fun track list has eleven tracks, worlds 41-51 (`FRONTEND-LOCAL-PLAYERS.md`, three Fun games); `<` on the first track leaves the track unchanged, so world 40 cannot be selected through the Fun course selector and the route cannot reach it. No pose was run. |
 | Multiple terrain layers | World 40 layers 0 and 1 | native-test (layer filter) | as bridge |
 | Overpass or underpass | none | static (layer gate decode only) | prepared shot beneath and above a world-40 upper-layer face. Same world-40 blocker as the bridge row |
 | Airborne firing | Gate closed, non-follower rows cross the wall | native-test (airborne walls, 4 rows) | prepared airborne shot from the course-4 jump pose (MCR-10 airborne evidence) |
@@ -355,7 +355,7 @@ run a multi-bounce sequence like this one.
   output difference, because the first advance does not cross a boundary within 0.05.
   D-28 is not probed.
 - Downward and upward firing, crests, lateral banks, bridges and overpasses have no runs
-  (world 40 is outside the route_clicks set). Descending slope and near-boundary shots have
+  (world 40 is not in the Fun track list; see the bridge row). Descending slope and near-boundary shots have
   one run each.
 - Owner-immunity start (D-32): resolved in round 6 (sections 1.2 and 4.1). The rounding decision
   is at the muzzle's exact boundary; a pose that moves the boundary by more than one float ulp

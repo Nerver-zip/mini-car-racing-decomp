@@ -155,6 +155,35 @@ precedes it).
   damage, because `FUN_0040e550` ignores the return value of `FUN_0040ef00`
   (observed, `0x40e56b` onwards).
 
+### Runtime observation: Active armor absorbing a hit (MCR-13 round 7, 2026-12-08)
+
+Run `mcr13-t-armor-missile-a` (`fun_purchase_contact_run.py --buy weapon:3 --model 0`, standoff
+pose of `mcr13-standoff-emp-d`, shim `FUN_PREPARE_ACTIVE_ARMOR=1`, `FUN_PREPARE_FRONT_TICK=600`,
+`FUN_DUEL_SPECIAL_TRACE=1`). Classes: the Missile round is purchased (P0); the armor state of P1 is
+**prepared** at tick 499 (`+0xb09 = 1`, `+0xb8c = 1`, the purchased values of
+`mcr13-special-armor-m2-a`); P1 is parked. The second Missile round is prepared at tick 600 (P0
+ammunition 0 to 1), an initial-condition write like the other preparation keys.
+
+Observed (`fun_duel_special.bin`, `fun_duel_emp.bin`, `fun_refill.bin`):
+
+| Tick | Event | P1 health | P1 `+0xb8c` | P1 `+0xb09` | P1 `+0xa0c` | P1 `+0xb0c` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 499 | armor prepared | 60 | 0 to 1 | 0 to 1 | -1 | unchanged |
+| 504 | P0 front press; ammunition 1 to 0 | 60 | 1 | 1 | -1 | unchanged |
+| 531 | Missile 1 hits P1 and is absorbed | 60 | 1 to 0 | 1 | -1 (not written) | not written |
+| 600 | second round prepared; P0 ammunition 0 to 1 | 60 | 0 | 1 | -1 | not written |
+| 651 | Missile 2 lands | 60 to 20 (damage 40) | 0 | 1 | 0 (P0 source) | 40 |
+
+- The blocked hit writes no `+0xa0c` and no `+0xb0c`, as the rule above says. `+0xb09` is not
+  cleared by the block; only the charge `+0xb8c` is spent.
+- The accepted hit writes the source (`+0xa0c = 0`) and the 40-tick window (`+0xb0c = 40`, then
+  decremented each tick).
+- Native (`fun_pair_compare.py`, `special` block): P1 protection 1 to 0 at 531 and health 60 to
+  20 at 651, identical on 402 ticks; P0 identical; projectile slots within 4.7e-9.
+- Native model: `apply_fun_projectile_damage` spends `special_remaining` and returns before the
+  health change; the native state has no separate `+0xb09` field (it is the purchase flag and is
+  not read after the garage). `+0xb09` is therefore not compared, only the charge and health.
+
 ## EMP effect `FUN_0040e5a0` (observed)
 
 `__thiscall`, no stack arguments.

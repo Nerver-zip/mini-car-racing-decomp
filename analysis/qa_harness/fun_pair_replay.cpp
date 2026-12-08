@@ -228,8 +228,21 @@ int main(int argc, char** argv) {
     p0.muzzle_half_extent = half_extent;
     p0.equipment.front[0] = {1U, rounds, rounds};
     p0.script.assign(end_tick + 1U, CombatScriptInput{});
-    for (std::uint64_t t = fire_tick; t <= hold_until && t <= end_tick; ++t)
-        p0.script[t].fire_held[0] = true;
+    // Probe-only FUN_PAIR_FIRE_SPANS=a:b[,a:b...]: several front-hold windows (the second
+    // round of a two-press pilot). Absent, the single argv window applies as before.
+    if (const char* text = std::getenv("FUN_PAIR_FIRE_SPANS")) {
+        unsigned long long a = 0, b = 0;
+        const char* cursor = text;
+        while (std::sscanf(cursor, "%llu:%llu", &a, &b) == 2) {
+            for (std::uint64_t t = a; t <= b && t <= end_tick; ++t) p0.script[t].fire_held[0] = true;
+            const char* comma = std::strchr(cursor, ',');
+            if (!comma) break;
+            cursor = comma + 1;
+        }
+    } else {
+        for (std::uint64_t t = fire_tick; t <= hold_until && t <= end_tick; ++t)
+            p0.script[t].fire_held[0] = true;
+    }
     auto p1 = make_participant(1, model1, *view1, pose1);
     p1.script.assign(end_tick + 1U, CombatScriptInput{});
     // FUN_PAIR_P1_KEYS=START:END:MASK[,...] scripts participant 1 with the shim's QA key
@@ -295,9 +308,30 @@ int main(int argc, char** argv) {
     config.vehicle_collisions = std::getenv("FUN_PAIR_VEHICLE_COLLISIONS") != nullptr;
     if (const char* text = std::getenv("FUN_PAIR_COLLISION_FIRST_TICK"))
         config.vehicle_collision_first_tick = std::strtoull(text, nullptr, 10);
+    // Probe-only Active armor state (MCR-13 armor pilot): FUN_PAIR_P0_PROTECTION=1 and
+    // FUN_PAIR_P1_PROTECTION=1 set the protection charge (equipment special_remaining,
+    // original +0xb8c) before the first tick, as the shim's FUN_PREPARE_ACTIVE_ARMOR does.
+    if (std::getenv("FUN_PAIR_P0_PROTECTION")) p0.equipment.special_remaining = 1U;
+    if (std::getenv("FUN_PAIR_P1_PROTECTION")) p1.equipment.special_remaining = 1U;
     config.participants = {p0, p1};
 
     CombatScenario scenario(world_course, config);
+    // Probe-only second front round (FUN_PAIR_RELOAD=TICK:SLOT:REMAINING, P0 slot only): sets
+    // the slot's remaining rounds before the update of TICK, as FUN_PREPARE_FRONT_TICK does.
+    std::uint64_t reload_tick = ~0ULL;
+    std::size_t reload_slot = 0;
+    std::uint32_t reload_remaining = 0;
+    if (const char* text = std::getenv("FUN_PAIR_RELOAD")) {
+        unsigned long long t = 0;
+        unsigned long slot = 0, remaining = 0;
+        if (std::sscanf(text, "%llu:%lu:%lu", &t, &slot, &remaining) != 3) {
+            std::cerr << "FAIL: FUN_PAIR_RELOAD needs TICK:SLOT:REMAINING\n";
+            return 1;
+        }
+        reload_tick = t;
+        reload_slot = slot;
+        reload_remaining = static_cast<std::uint32_t>(remaining);
+    }
     if (std::getenv("FUN_PAIR_PRINT_PARAMS")) {
         // Probe-only: the native P1 contact parameters and the start state.
         const auto& params = scenario.params(1U);
@@ -308,6 +342,7 @@ int main(int argc, char** argv) {
     }
     std::printf("kind,tick,id,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p\n");
     for (std::uint64_t t = 0; t <= end_tick; ++t) {
+        if (t == reload_tick) scenario.probe_set_front_remaining(0U, reload_slot, reload_remaining);
         const auto& record = scenario.step();
         // Live rear objects (the shared pool): slot, definition (0 mine, 1 oil, 2 glue,
         // 3 EMP mine, 4 cluster), deployer, position and lifetime after this tick.

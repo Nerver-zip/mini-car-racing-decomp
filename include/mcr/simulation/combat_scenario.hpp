@@ -275,6 +275,11 @@ public:
     std::uint64_t run_until(const std::function<bool(const CombatScenario&)>& stop,
                             std::uint64_t max_ticks);
 
+    // Probe-only (MCR-13 armor and second-round pilots): sets the remaining rounds of one
+    // front slot of participant `id` before the next step(), as the shim's
+    // FUN_PREPARE_FRONT_TICK write does at a race tick. Not a gameplay path.
+    void probe_set_front_remaining(std::uint8_t id, std::size_t slot, std::uint32_t remaining);
+
     [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
     [[nodiscard]] std::size_t participant_count() const noexcept { return participants_.size(); }
     [[nodiscard]] const OriginalVehicleState& car(std::uint8_t id) const;

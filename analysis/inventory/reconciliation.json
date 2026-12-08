@@ -1705,6 +1705,7 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
@@ -1727,6 +1728,7 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
@@ -1771,6 +1773,7 @@
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
@@ -1784,6 +1787,7 @@
     "mentions": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
@@ -1796,6 +1800,7 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
@@ -1823,6 +1828,7 @@
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
@@ -1840,6 +1846,7 @@
      "analysis/evidence/FUN-PLASMA-EDGE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
@@ -4785,6 +4792,16 @@
     ]
    },
    {
+    "address": "0x00443f30",
+    "function_id": "fn_00443f30",
+    "function_name": "FUN_00443f30",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md"
+    ]
+   },
+   {
     "address": "0x00443fc0",
     "function_id": "fn_00443fc0",
     "function_name": "FUN_00443fc0",
@@ -5117,6 +5134,7 @@
     "mentions": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
+     "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
      "formats/ASPHALT-DUELL-COURSE-WORLD.md"
     ]
@@ -5498,10 +5516,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 12,
-   "one_to_one": 406,
+   "one_to_one": 407,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 423
+  "unique_addresses": 424
  },
  "evidence_only_addresses": [
   {
@@ -7634,7 +7652,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the theme-9 off-road `amount = 2` caller on course 27 (health trace matches 80\u219278\u219276\u219274 and later samples; `MCR-10-VOLCANIC-SURFACE.md`); one target-guided world-41 Keep route observes self source on damage, destruction and source reset on respawn, but the damage caller/amount sequence is not isolated",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Static decode complete (DH): armor window 15<d<1000, per-source callers, EMP-mine/EMP-missile damage always applied before the EMP armor check (DH). Shot-level and barrier attribution use `+0xa0c`/`+0xb0c` (40-tick window); the barrier and self-hazard latch now follow the source test (DH, D1). The countdown 1,000,000 self-damage sets the latch (DH, D2). Unmodelled: `+0xb90` (write-only), the low-health latch `+0xa14` (DH, D4), type-2 hazard sound (DH, D3).",
+     "limitations": "Static decode complete (DH): armor window 15<d<1000, per-source callers, EMP-mine/EMP-missile damage always applied before the EMP armor check (DH). Shot-level and barrier attribution use `+0xa0c`/`+0xb0c` (40-tick window); the barrier and self-hazard latch now follow the source test (DH, D1). The countdown 1,000,000 self-damage sets the latch (DH, D2). Unmodelled: `+0xb90` (write-only), the low-health latch `+0xa14` (DH, D4), type-2 hazard sound (DH, D3). Round 7 runtime: Active armor on a prepared P1 absorbs a Missile hit (a blocked hit writes no `+0xa0c`/`+0xb0c`) and the second hit lands (`mcr13-t-armor-missile-a`, native exact on 402 ticks).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp",
@@ -8025,7 +8043,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser (including natural 2P Deathmatch kill `20261207T010353Z-2318028`), ID-0 machine-gun, and ID-3 Missile (including natural 2P kill `20261206T204933Z-2050161`) plus one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 launch and one direction change have four matched world-41 samples; ID-8 stationary launch matches both slots at ticks 504\u2013510; one prepared ID-5 launch matches all six slots at ticks 504 and 510, one prepared ID-5 self-hit matches aggregate damage and projectile removal, and one prepared ID-7 launch matches five XY/direction/speed/lifetime samples through a direction change, and one prepared self-hit matches health, source and removal",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native paths support IDs 0\u20138; the owner-immunity spawn value (`rate / 20` for follow rows, else 1, see `FUN_004117c0`) matches the prepared w42/w43 Quantumtorpedo and w42 Missile runs; ID 1 has statically supported targeting and one prepared solo launch comparison; ID 6 has one original prepared self-hit: damage 10, bit 1 and a 360-to-zero-to-clear sequence match bounded native state tests; one prepared protected self-hit also shows damage 10, protection consumption and no mask; natural 2P EMP/ID-8 multi-hit and moving-target combat remain unverified. ID-3 edge-contact tick and XY match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510 plus one prepared self-impact; natural and opponent ID-8 impacts remain uncaptured. Z, selected edge, unknown row fields, other spread states, homing definitions, natural and opponent ID-5 impacts, ID-7 natural/opponent impact, Z and edge identity, other IDs and broader Plasma launch behavior remain open. Fire sound keys come from this routine's stack table (MCR-13): entry `W` is `398` for Laser (logged), `383`, `379`, `395`, `379`, `379` (IDs 5 and 6, from pre-push stores that land on entries 5 and 6; static), `401` and `405` for IDs 0-3 and 5-8 (static; the index chain through `FUN_0040cea0` is proven for IDs 0-3, 7 and 8; IDs 5 and 6 share it; wired; see [combat presentation evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md)). The spawn does not initialise the stored ground at `+0x314` (D-27 in [DEVIATIONS](DEVIATIONS.md)). The muzzle origin is the float32 car position plus the local offset, and the owner-immunity byte is `rate / 20` for follow rows (round 6, D-32; section 1.2 of [MCR-13-TERRAIN-COVERAGE](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md)). Round 2 (2026-12-07): garage-bought two-car pilots match the native two-car replay (`fun_pair_replay`, `fun_pair_compare.py`): EMP-Missile on a Van (P1 health, EMP mask and counters, velocity exact on 403 ticks; missile slots within 4.9e-9) and Disruptor on a Pickup (persisting shots, exact) and Homing on a Van against a parked car (one hit at tick 536, trajectory within 4.7e-9). A Swarmer volley on a parked car matches through tick 534 and then diverges (D-29). The first-pass stored ground is 0 in every observed run (D-27 probe). See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md), [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md), and [natural Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-id-4-laser-kill-and-respawn).",
+     "limitations": "Native paths support IDs 0\u20138; the owner-immunity spawn value (`rate / 20` for follow rows, else 1, see `FUN_004117c0`) matches the prepared w42/w43 Quantumtorpedo and w42 Missile runs; ID 1 has statically supported targeting and one prepared solo launch comparison; ID 6 has one original prepared self-hit: damage 10, bit 1 and a 360-to-zero-to-clear sequence match bounded native state tests; one prepared protected self-hit also shows damage 10, protection consumption and no mask; natural 2P EMP/ID-8 multi-hit and moving-target combat remain unverified. ID-3 edge-contact tick and XY match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510 plus one prepared self-impact; natural and opponent ID-8 impacts remain uncaptured. Z, selected edge, unknown row fields, other spread states, homing definitions, natural and opponent ID-5 impacts, ID-7 natural/opponent impact, Z and edge identity, other IDs and broader Plasma launch behavior remain open. Fire sound keys come from this routine's stack table (MCR-13): entry `W` is `398` for Laser (logged), `383`, `379`, `395`, `379`, `379` (IDs 5 and 6, from pre-push stores that land on entries 5 and 6; static), `401` and `405` for IDs 0-3 and 5-8 (static; the index chain through `FUN_0040cea0` is proven for IDs 0-3, 7 and 8; IDs 5 and 6 share it; wired; see [combat presentation evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md)). The spawn does not write the stored ground at `+0x314` and does not clear the record, so the first edge pass reads the slot's previous value (D-27 in [DEVIATIONS](DEVIATIONS.md); [slot-state evidence](../analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md) sections 1 and 2). The muzzle origin is the float32 car position plus the local offset, and the owner-immunity byte is `rate / 20` for follow rows (round 6, D-32; section 1.2 of [MCR-13-TERRAIN-COVERAGE](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md)). Round 2 (2026-12-07): garage-bought two-car pilots match the native two-car replay (`fun_pair_replay`, `fun_pair_compare.py`): EMP-Missile on a Van (P1 health, EMP mask and counters, velocity exact on 403 ticks; missile slots within 4.9e-9) and Disruptor on a Pickup (persisting shots, exact) and Homing on a Van against a parked car (one hit at tick 536, trajectory within 4.7e-9). A Swarmer volley on a parked car matches through tick 534 and then diverges (D-29). The first-pass stored ground is 0 in every observed first pass; reused-slot values are not observed (D-27 probe). See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md), [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md), and [natural Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-id-4-laser-kill-and-respawn).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
@@ -8060,7 +8078,7 @@
       "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser/machine-gun trajectories, Laser edge removal, prepared self-hit/two-participant hits and one world-41 ID-3 trajectory plus edge-handler expiry at tick 570; owner-immunity bytes and Z at tick 511 for prepared w42 Quantumtorpedo, Missile and w43 Quantumtorpedo (`tests/fun_projectile_original_trace_test.cpp`; D4 resolved). Round 5 prepared w43 runs: descending Plasma and Missile near the south boundary match over 602 ticks; w43 Quantumtorpedo over flat ground (bank pose) matches in XY and z after the round-6 owner-immunity fix (D-32, resolved; start 6 as observed)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser/machine-gun trajectories, Laser edge removal, prepared self-hit/two-participant hits and one world-41 ID-3 trajectory plus edge-handler expiry at tick 570; owner-immunity bytes and Z at tick 511 for prepared w42 Quantumtorpedo, Missile and w43 Quantumtorpedo (`tests/fun_projectile_original_trace_test.cpp`; D4 resolved). Round 5 prepared w43 runs: descending Plasma and Missile near the south boundary match over 602 ticks; w43 Quantumtorpedo over flat ground (bank pose) matches in XY and z after the round-6 owner-immunity fix (D-32, resolved; start 6 as observed). Round 7 (2026-12-08): sustained two-car Standard MG fire (`mcr13-t-mg-sustained-b`, ten rounds at 24-tick spacing, native exact on 1302 rows)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Pinned x86 confirms per-participant mask test/set and row `+0x07` removal branch; the static decode of the per-shot order is advance (`FUN_00411b40`), edge (`FUN_00412ad0`), ground (`FUN_00412190`), then the vehicle loop calling `FUN_0040a680` at `0x4118f8`, and the first new vehicle hit ends that shot's vehicle loop (D-29, observed in the Swarmer volley); native ID 8 persists after a hit and suppresses repeat damage to that participant in explicit-target tests. One original ID-8 two-shot run matches native edge-expiry ticks and XY; one prepared self-impact matches native health, source, both masks and persistence; natural vehicle impacts and ordinary multi-participant play remain uncaptured. One prepared ID-3 self-hit matches native health, source, shot removal and post-impact Y velocity in canonical-world replay; other impulse components remain unverified. One prepared ID-9 cluster fragment self-hit matches health, source, removal and XY; two fragment trajectories also match five sampled XYZ/lifetime/immunity states through tick 649. One removal also matches the original last-slot replacement; simultaneous removals, other impacts and bounce remain open. The second ID-3 run shows active count 1 through tick 569, then 0 at 570 as lifetime changes from 32701 to -1 in `FUN_00412ad0`; native matches edge tick and XY and Z through tick 569; exact contact state and face identity remain open. One original ID-2 direction change matches native samples; a follow-up hook observes it inside FUN_00412ad0, while the selected edge remains unknown. Other targeting/effects and natural opponent combat remain open. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
@@ -8162,7 +8180,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for sampled world-41 Laser ground height/layer and one ID-3 Z/immunity sequence through tick 569; the owner-immunity gate on the downward adjustment matches prepared w42 and w43 Quantumtorpedo (Z at 511 and 510); layered selection and fallback are native-tested",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The ID-3 comparison covers one flat trajectory. Other worlds, multilayer projectile transitions and airborne shots remain unverified.",
+     "limitations": "The ID-3 comparison covers one flat trajectory. Other worlds, multilayer projectile transitions and airborne shots remain unverified. The stored height is written only when no candidate is chosen yet or the height is below the slot z (fallback writes unconditionally); the native updates every tick. The two differ only with overlapping candidate faces (static, slot-state evidence section 3).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -8192,7 +8210,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one prepared cluster self-hit: count, replacement slot XY and lifetime match the original",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Simultaneous removals, effects, audio-handle cleanup and complete lifetime ordering remain unverified. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#cluster-fragment-trajectory-and-prepared-owner-impact).",
+     "limitations": "Simultaneous removals, effects, audio-handle cleanup and complete lifetime ordering remain unverified. The moved record carries its stored ground and the vacated tail keeps its bytes (static, [slot-state evidence](../analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md) section 4); the native does not model the tail bytes. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#cluster-fragment-trajectory-and-prepared-owner-impact).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp"
@@ -8257,9 +8275,9 @@
       "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for original Laser edge removal at world-41 ticks 545/547 and one ID-3 tick-570 expiry; its captured post-call XYZ is inferred to be the edge contact, and native canonical-world replay matches tick and XY; the x87 extended-precision reflection (D5) matches prepared w42 Quantumtorpedo Y at tick 699 within 5e-9",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for original Laser edge removal at world-41 ticks 545/547 and one ID-3 tick-570 expiry; its captured post-call XYZ is inferred to be the edge contact, and native canonical-world replay matches tick and XY; the x87 reflection (D5, read as 53-bit precision) matches prepared w42 Quantumtorpedo Y at tick 699 within 5e-9",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The original face/edge identity is not logged; native Z matches through the tick before impact, but exact 3D contact state remains open. A pre/post hook observes one original Plasma direction change inside this routine at tick 560; native world-41 samples match. A later trace records nine original candidate faces; native selects face 89 edge 1 among them, while original edge identity, repeated reflection and vehicle impact/damage remain open. In a prepared cluster position, three ID-9 reflections match native XYZ, directions and lifetimes at 15 sampled states through tick 719; their original edge identities remain unknown. The height-gate operand is decoded statically (slot Z against the stored ground `+0x314`, double 0.05; no face float; section 1 of [MCR-13-TERRAIN-COVERAGE](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md)); a native wall matrix over worlds 40-43 matches that reading (`fun-terrain-edge-local-asset`, native-test only). Open: D-27 (first-pass stored ground; round 5 prepared Plasma saw stored 0 with car ground 0.75 at tick 504, no output difference) and D-28 (extended-precision rounding).",
+     "limitations": "The original face/edge identity is not logged; native Z matches through the tick before impact, but exact 3D contact state remains open. A pre/post hook observes one original Plasma direction change inside this routine at tick 560; native world-41 samples match. A later trace records nine original candidate faces; native selects face 89 edge 1 among them, while original edge identity, repeated reflection and vehicle impact/damage remain open. In a prepared cluster position, three ID-9 reflections match native XYZ, directions and lifetimes at 15 sampled states through tick 719; their original edge identities remain unknown. The height-gate operand is decoded statically (slot Z against the stored ground `+0x314`, double 0.05; no face float; section 1 of [MCR-13-TERRAIN-COVERAGE](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md)); a native wall matrix over worlds 40-43 matches that reading (`fun-terrain-edge-local-asset`, native-test only). Open: D-27 (first-pass stored ground and reused slots; round 5 prepared Plasma saw stored 0 with car ground 0.75 at tick 504, no output difference; slot-state evidence sections 1 to 7) and D-28 (the x87 control word is 53-bit, so the edge arithmetic is double with float stores; slot-state evidence section 8).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp"

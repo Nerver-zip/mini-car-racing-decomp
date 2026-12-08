@@ -1261,10 +1261,94 @@ Pilot A: a flat-ground Plasma wall bounce, world 41.
   and after (the load after the run read 3.17, which gates only the start).
 - Runner exit 0, pose applied at tick 499, shim SHA-256 `2846a38a...` (unchanged).
 
-The Active armor path (an absorbed hit) is not run. The purchase route buys for P0 only, and
+The Active armor path (an absorbed hit) is not run in round 6 (round 7 runs it; see below). The purchase route buys for P0 only, and
 every preparation key writes car 0 (P0). `FUN_PREPARE_EXTRA` writes car 0 too
 (`analysis/qa_harness/shim/dinput_qa_shim.c` 2594..2600). A hit on an armored P0 needs a
 weapon round for P1, which the harness cannot stage, so there is no way to make the attacker
 fire. Blocker recorded for the gallery; no pilot was spent.
 
-Pilot C (sustained Standard MG): `mcr13-t-mg-sustained-a` (`fun_purchase_contact_run.py --buy weapon:2`, pose micro-units `5482646,-2439214,0,3141593,-1000000,0`, front key `500:1700:0x40`, end 1800) **failed at launch** (runner status `runner_failed`, Wine exit 1, race never entered; the shim logged only the hook install). The profile hash was clean (`4cf7647c`) before and after, and the shim config is identical to the successful purchase run `mcr13-disruptor-m3-a` apart from the window length. The DirectPlay `no service providers` lines also appear in the successful Pilot A log, so they are not the cause. The cause is not determined; no retry was run because the 1-min load was 4.9 (above the gate, from other desktop processes). Native replay was built (`/tmp`, not committed) but not compared. Machine-gun cadence, ammo decrement and P1 damage remain open.
+Pilot C (sustained Standard MG): `mcr13-t-mg-sustained-a` (`fun_purchase_contact_run.py --buy weapon:2`, pose micro-units `5482646,-2439214,0,3141593,-1000000,0`, front key `500:1700:0x40`, end 1800) **failed at launch** (runner status `runner_failed`, Wine exit 1, race never entered; the shim logged only the hook install). The profile hash was clean (`4cf7647c`) before and after, and the shim config is identical to the successful purchase run `mcr13-disruptor-m3-a` apart from the window length. The DirectPlay `no service providers` lines also appear in the successful Pilot A log, so they are not the cause. The cause is not determined; no retry was run because the 1-min load was 4.9 (above the gate, from other desktop processes). Native replay was built (`/tmp`, not committed) but not compared. Machine-gun cadence, ammo decrement and P1 damage remained open after round 6; round 7 resolved them (see below).
+
+## Sustained MG and Active-armor pilots, round 7 (MCR-13, 2026-12-08)
+
+Order and gates: (0) the 33-session Fun frontend smoke on the current tree, (1) the sustained
+Standard MG retry, (2) a shim change for car-1 preparation and the Active-armor pilot. One Wine
+session at a time, headless only, the 1-minute load below 3 and prefix profile hash `4cf7647c`
+checked before each start and after each restore. Each run's `manifest.json` records the shim
+SHA-256 (`f129c92c...` for the round-7 DLL; `2846a38a...` before it).
+
+**Step 0, frontend smoke (not a parity proof).** `env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode all`
+on `build/dev/mini-car-racing` (SHA-256 prefix `ee6366a7`): **33 of 33 sessions PASS, 0 FAIL, exit 0**
+(deathmatch, capture and keep modes over tracks 0 to 10). Log:
+`analysis/raw/fun-smoke-matrix/smoke-current-tree-2026-12-08.log` (ignored).
+
+**Step 1, sustained Standard MG (`mcr13-t-mg-sustained-b`).** The round-6 launch
+(`mcr13-t-mg-sustained-a`, Wine exit 1, race never entered) was retried with the same purchase and
+keys (`--buy weapon:2`, model 0, standoff pose, front hold 500:1700, end 1800) plus three
+screenshot captures for diagnosis. It captured on the first retry (runner exit 0, 211 s). The
+cause of the first failure is not determined; the Wine log and shim log of `-a` show the hooks
+installed and nothing after, and no screenshots exist for it.
+
+Observed (`fun_duel_emp.bin`, `fun_refill.bin`, `fun_proj_state.bin`): P0 ammunition 10 to 0 at
+ticks 504, 528, ..., 720 (24-tick cadence, one round per shot, 10 rounds at level 1). P1 (parked,
+Micro) loses 6 health per hit at 510, 534, ..., 726 (60 to 0; ten hits, source 0). Native
+replay (`fun_pair_compare.py --weapon 0 --rounds 10 --fire-tick 504 --hold-until 1698`, which now
+uses the span list from the manifest): P0 and P1 health, EMP words, velocity, position and ammo
+identical on 1302 rows; projectile slots within 4.8e-9. No native change was needed.
+
+**Step 2, car-1 preparation and Active armor.** Shim (`analysis/qa_harness/shim/dinput_qa_shim.c`,
+gated; unset keys change nothing):
+
+- `FUN_PREPARE_CAR=N` retargets the tick-499 pose, weapon, extra and front/rear item writes to
+  participant N (default 0). Out-of-range participants are refused with an `ERROR` line.
+- `FUN_PREPARE_ACTIVE_ARMOR=N` sets the purchased Active-armor state of participant N at tick 499:
+  `+0xb09 = 1` and protection `+0xb8c = 1`.
+- `FUN_PREPARE_FRONT_TICK=T`, `FUN_PREPARE_FRONT_CAR=N`, `FUN_PREPARE_FRONT_ID=ID` writes one round
+  of front ID into slot 1 at tick T (a second prepared round).
+- `FUN_DUEL_SPECIAL_TRACE=1` writes `fun_duel_special.bin` (read-only; nine u32 per tick and
+  participant: health, source `+0xaf4`, last source `+0xa0c`, Ram-Booster `+0xb08`, Active armor
+  `+0xb09`, protection `+0xb8c`, window `+0xb0c`).
+
+The purchase runner gained `--shim KEY=VALUE` (repeatable, FUN_* only), `--special-trace` and a
+`summary_special` manifest block. The pair replay gained `FUN_PAIR_P0_PROTECTION` and
+`FUN_PAIR_P1_PROTECTION` (probe only), `FUN_PAIR_RELOAD=TICK:SLOT:REMAINING` (probe only, through
+`CombatScenario::probe_set_front_remaining`) and `FUN_PAIR_FIRE_SPANS` (one window per press). The
+pair compare reads the shim extras from the manifest and compares health and protection with
+`fun_duel_special.bin` (`special` block).
+
+Pilot `mcr13-t-armor-missile-a`: `--buy weapon:3 --model 0`, standoff pose of `mcr13-standoff-emp-d`,
+P1 parked, `--shim FUN_PREPARE_ACTIVE_ARMOR=1`, a second Missile round prepared at tick 600 on P0,
+front presses 500:506 and 620:626, `--special-trace`, end 900. Captured (runner exit 0, 156 s).
+
+| Tick | Event (original, observed) | P1 health | P1 `+0xb8c` | P1 `+0xa0c` | P1 `+0xb0c` |
+| --- | --- | --- | --- | --- | --- |
+| 499 | armor state prepared on P1 | 60 | 1 | -1 | unchanged |
+| 531 | Missile 1 hits P1 and is absorbed | 60 | 1 to 0 | -1 (not written) | not written |
+| 651 | Missile 2 (prepared round) lands | 60 to 20 | 0 | 0 | 40 |
+
+`+0xb09` stays 1 after the block. Native replay: protection and health identical on 402 ticks; P0
+identical; projectile slots within 4.7e-9. Evidence: [MCR-13 damage handling, runtime observation](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md#runtime-observation-active-armor-absorbing-a-hit-mcr-13-round-7-2026-12-08).
+The P1 armor is a prepared state; P1 was not run through a garage purchase.
+
+Pilot budget (round 7): MG path 1 of 3 new pilots (`-b`); armor path 1 of 3 (`armor-missile-a`).
+The round-6 Pilot C (`-a`) is counted in round 6.
+
+**Step 3, Disruptor through two aligned vehicles: not run (blocker).** The shim can now place a
+prepared front item on car N, but the harness seats two drivers only: `build_route` and the seed
+profile have two participants, `FUN_PREPARE_POSE` places one car, and `fun_pair_replay` replays two
+cars. The menus of one to four local players are observed (`FRONTEND-LOCAL-PLAYERS.md`), but no
+three-driver Fun route or race is in the harness. A three-car pilot needs a three-driver route, a
+second pose key for the third car, and a three-car native replay. Not attempted in this round.
+
+**Step 4, bridge and overpass (world 40): not run (blocker, observed).** The Fun track list has
+eleven tracks, worlds 41 to 51 (`FRONTEND-LOCAL-PLAYERS.md`, three Fun games). `<` on the first
+track leaves the track unchanged, so world 40 cannot be reached through the Fun course selector.
+Adding a click does not change this, so no pilot was spent. Terrain rows are updated in
+[MCR-13 terrain coverage](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md).
+
+Note on tick counts (round 7): re-running `fun_pair_compare.py` on `mcr13-emp-m4-a` with the
+current tool reports 402 rows (ticks 499 to 900, the pose tick to the end tick), where the earlier
+notes say 403 ticks. The maxima are unchanged (vx 1.3e-16, all other fields 0 or below 1e-8), so the
+earlier figure is a counting difference from an older tick range, not a numerical change. The
+earlier "403" notes are left as written.

@@ -69,6 +69,9 @@ REAR_ROW_HEAD = struct.Struct("<4I")  # tick, rear ID (car+0x958), ammo (+0x964)
 REAR_POOL_BYTES = 600 * 32
 REAR_CONTACT_ROW = struct.Struct("<4I")  # tick, glue current, glue previous, recovery (P0 only)
 RECOVERY_ROW = struct.Struct("<4I")  # tick, who, recovery (+0x878), glue previous (+0x7a7)
+SPECIAL_ROW = struct.Struct("<9I")  # fun_duel_special.bin: tick, who, health, source, a0c, b08, b09, b8c, b0c
+SPECIAL_FIELDS = ("tick", "who", "health", "source", "a0c", "ram_b08", "armor_b09",
+                  "protection_b8c", "recent_b0c")
 
 
 def parse_key_span(spec: str) -> tuple[int, int, int]:
@@ -96,6 +99,33 @@ def read_emp(path: Path) -> list[dict]:
         rec.update({"vx": vals[14], "vy": vals[15], "x": vals[16], "y": vals[17]})
         rows.append(rec)
     return rows
+
+
+def summarise_special(qa_io: Path) -> dict:
+    """Owner-hit state per participant (fun_duel_special.bin, FUN_DUEL_SPECIAL_TRACE).
+
+    Reports the first tick of each change in health, damage source, Active armor
+    (+0xb09), protection (+0xb8c) and the recent-damage window (+0xb0c). Observed only.
+    """
+    path = qa_io / "fun_duel_special.bin"
+    if not path.is_file():
+        return {}
+    rows = [dict(zip(SPECIAL_FIELDS, SPECIAL_ROW.unpack_from(path.read_bytes(), i)))
+            for i in range(0, path.stat().st_size - SPECIAL_ROW.size + 1, SPECIAL_ROW.size)]
+    out: dict = {}
+    for who in (0, 1):
+        mine = [r for r in rows if r["who"] == who]
+        if not mine:
+            continue
+        changes = []
+        for key in ("health", "source", "a0c", "armor_b09", "protection_b8c", "recent_b0c"):
+            prev = None
+            for r in mine:
+                if prev is not None and r[key] != prev:
+                    changes.append({"tick": r["tick"], "field": key, "from": prev, "to": r[key]})
+                prev = r[key]
+        out[f"p{who}"] = {"rows": len(mine), "first": mine[0], "changes": changes[:24]}
+    return out
 
 
 def summarise_rear(qa_io: Path) -> dict:
@@ -219,6 +249,14 @@ def main() -> int:
     ap.add_argument("--rear-trace", action="store_true",
                     help="shim FUN_TRACE=1 and FUN_REAR_TRACE=1: record the rear object pool "
                          "(fun_rear_objects.bin) and P0 glue rows; trace only, nothing prepared")
+    ap.add_argument("--special-trace", action="store_true",
+                    help="shim FUN_DUEL_SPECIAL_TRACE=1: per-tick health, source, Active armor "
+                         "(+0xb09), protection (+0xb8c) and recent-damage window "
+                         "(fun_duel_special.bin); read-only")
+    ap.add_argument("--shim", action="append", default=[], metavar="KEY=VALUE",
+                    help="extra shim config line (FUN_* preparation keys, e.g. FUN_PREPARE_CAR=1, "
+                         "FUN_PREPARE_ACTIVE_ARMOR=1, FUN_PREPARE_FRONT_TICK=600); appended "
+                         "verbatim after the preset lines")
     ap.add_argument("--iso", default="/mnt/asphalt")
     args = ap.parse_args()
 
@@ -263,6 +301,13 @@ def main() -> int:
         lines += ["FUN_CONTACT_PROBE=1"]
     if args.rear_trace:
         lines += ["FUN_TRACE=1", "FUN_REAR_TRACE=1"]
+    if args.special_trace:
+        lines += ["FUN_DUEL_SPECIAL_TRACE=1"]
+    for extra in args.shim:
+        key, sep, value = extra.partition("=")
+        if not sep or not key.startswith("FUN_") or key in ("FUN_TRACE",) and value != "1":
+            raise SystemExit(f"--shim takes FUN_*=VALUE pairs, got {extra!r}")
+        lines += [f"{key}={value}"]
     lines += [f"KEY={s}:{e}:{m:#04x}" for s, e, m in p0_spans]
     pose_values: list[int] | None = None
     if args.pose_um:
@@ -318,6 +363,8 @@ def main() -> int:
         "rear_trace": args.rear_trace,
         "d27_probe": args.d27_probe,
         "contact_probe": args.contact_probe,
+        "special_trace": args.special_trace,
+        "shim_config_extra": args.shim,
         "route": [list(step) for step in route],
         "p0_keys": [list(s) for s in p0_spans],
         "p1_mode": "scripted" if p1_spans else "parked",
@@ -355,7 +402,7 @@ def main() -> int:
         for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_duel_recovery.bin",
                      "fun_collision_calls.bin", "fun_proj_state.bin", "fun_d27_edge.bin",
                      "fun_contact_pred.bin", "fun_rear_objects.bin", "fun_rear_contact.bin",
-                     "telemetry.bin"):
+                     "fun_duel_special.bin", "telemetry.bin"):
             path = qa_io / name
             if path.is_file():
                 manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}
@@ -371,6 +418,8 @@ def main() -> int:
         manifest["summary"] = summarise(qa_io)
         if args.rear_trace:
             manifest["summary_rear"] = summarise_rear(qa_io)
+        if args.special_trace:
+            manifest["summary_special"] = summarise_special(qa_io)
         (session / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({k: manifest.get(k) for k in
                           ("run", "status", "runner_exit", "hooks_verified", "race_entered",

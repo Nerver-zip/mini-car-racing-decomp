@@ -46,9 +46,11 @@ DBL_FIELDS = ("vx", "vy", "x", "y")
 # Native CSV columns for 'p' rows (kind, tick, id, active, health, protection, emp_mask,
 # emp0..emp5, x, y, vx, vy, ammo) and 's' rows (kind, tick, id, slot, x, y, z, dx, dy,
 # dz, speed, ground, weapon, layer, lifetime, hit_mask).
-P_COLS = {"health": 4, "emp_mask": 6, "emp0": 7, "emp1": 8, "emp2": 9, "emp3": 10,
-          "emp4": 11, "emp5": 12, "x": 13, "y": 14, "vx": 15, "vy": 16, "ammo": 17,
+P_COLS = {"health": 4, "protection": 5, "emp_mask": 6, "emp0": 7, "emp1": 8, "emp2": 9,
+          "emp3": 10, "emp4": 11, "emp5": 12, "x": 13, "y": 14, "vx": 15, "vy": 16, "ammo": 17,
           "glue": 18}
+# fun_duel_special.bin (shim FUN_DUEL_SPECIAL_TRACE): 9 u32 per row and participant.
+SPECIAL_ROW = struct.Struct("<9I")
 REAR_HEAD = struct.Struct("<4I")  # fun_rear_objects.bin row head (tick, rear ID, ammo, latch)
 REAR_POOL_BYTES = 600 * 32
 # Rear item kinds in the original pool and the native definition numbers (0 mine, 1 oil,
@@ -117,6 +119,42 @@ def compare_players(emp: dict, native: dict, ticks: range, who_list=(0, 1)) -> d
             per_field[field] = {"rows": len(rows), "first_diff_tick": first_diff(rows, tol),
                                 "max_abs_diff": abs(worst[1] - worst[2])}
         report[f"p{who}"] = per_field
+    return report
+
+
+def compare_special(path: Path, native: dict, ticks: range) -> dict:
+    """Owner-hit state: health and protection (+0xb8c) per tick and participant.
+
+    Only ticks where both sides have a row are compared. `protection` is the Active armor
+    charge the native CombatScenario reports (equipment special_remaining).
+    """
+    data = path.read_bytes()
+    orig: dict[tuple[int, int], tuple] = {}
+    for off in range(0, len(data) - SPECIAL_ROW.size + 1, SPECIAL_ROW.size):
+        v = SPECIAL_ROW.unpack_from(data, off)
+        orig[(v[0], v[1])] = v
+    report: dict = {}
+    for who in (0, 1):
+        rows = {"health": [], "protection": []}
+        for t in ticks:
+            o, n = orig.get((t, who)), native.get((t, who))
+            if o is None or n is None:
+                continue
+            rows["health"].append((t, float(o[2] - (1 << 32) if o[2] >= (1 << 31) else o[2]),
+                                   n["health"]))
+            rows["protection"].append((t, float(o[7]), n["protection"]))
+        per = {}
+        for field, vals in rows.items():
+            if not vals:
+                continue
+            worst = max(vals, key=lambda r: abs(r[1] - r[2]))
+            per[field] = {"rows": len(vals), "first_diff_tick": first_diff(vals, 0.0),
+                          "max_abs_diff": abs(worst[1] - worst[2])}
+            # Changes in the original, for the record (tick, from, to).
+            changes = [(vals[i][0], vals[i - 1][1], vals[i][1]) for i in range(1, len(vals))
+                       if vals[i][1] != vals[i - 1][1]]
+            per[field]["original_changes"] = changes[:8]
+        report[f"p{who}"] = per
     return report
 
 
@@ -329,6 +367,26 @@ def main() -> int:
     p0_keys = [(s, e, m & ~0x40) for s, e, m in (manifest.get("p0_keys") or []) if m & ~0x40]
     if p0_keys:
         env["FUN_PAIR_P0_KEYS"] = ",".join(f"{s}:{e}:{m}" for s, e, m in p0_keys)
+    # Prepared states from the shim extras (purchase runner --shim): Active armor on a car
+    # (FUN_PREPARE_ACTIVE_ARMOR=N) and a second front round (FUN_PREPARE_FRONT_TICK/CAR/ID).
+    extras = dict(item.split("=", 1) for item in manifest.get("shim_config_extra") or [])
+    if extras.get("FUN_PREPARE_ACTIVE_ARMOR") is not None:
+        env[f"FUN_PAIR_P{int(extras['FUN_PREPARE_ACTIVE_ARMOR'])}_PROTECTION"] = "1"
+    if extras.get("FUN_PREPARE_FRONT_TICK"):
+        if int(extras.get("FUN_PREPARE_FRONT_CAR", "0")) != 0:
+            raise SystemExit("the native second-round replay supports P0 only")
+        env["FUN_PAIR_RELOAD"] = "{}:0:{}".format(int(extras["FUN_PREPARE_FRONT_TICK"]), 1)
+    # Front holds of P0 (the 0x40 bit of each span, from the first 6-tick poll at or after its
+    # start to its end): one window per press. Passed to the replay as FUN_PAIR_FIRE_SPANS, so
+    # a two-press pilot replays both windows; a single press matches --fire-tick..--hold-until.
+    fire_spans = []
+    for s_, e_, m_ in (manifest.get("p0_keys") or []):
+        if m_ & 0x40:
+            first_poll = -(-s_ // 6) * 6
+            if first_poll <= e_:
+                fire_spans.append(f"{first_poll}:{e_}")
+    if fire_spans:
+        env["FUN_PAIR_FIRE_SPANS"] = ",".join(fire_spans)
     p1_keys = manifest.get("p1_keys") or []
     if p1_keys:
         env["FUN_PAIR_P1_KEYS"] = ",".join(f"{s}:{e}:{m}" for s, e, m in p1_keys)
@@ -367,6 +425,9 @@ def main() -> int:
     if rear_path.is_file():
         summary["rear_items"] = compare_rear(read_orig_rear(rear_path), nat_rear, ticks,
                                              args.tolerance)
+    special_path = qa / "fun_duel_special.bin"
+    if special_path.is_file():
+        summary["special"] = compare_special(special_path, nat_players, ticks)
     proj_path = qa / "fun_proj_state.bin"
     if proj_path.is_file():
         orig_proj = parse_proj_state(proj_path.read_bytes())

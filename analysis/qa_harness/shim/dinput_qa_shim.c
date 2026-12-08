@@ -475,6 +475,23 @@ static uint32_t g_fun_prepare_disruptor = 0U;
 static uint32_t g_fun_prepare_missile = 0U;
 static uint32_t g_fun_prepare_quantum = 0U;
 static uint32_t g_fun_prepare_homing = 0U;
+/* MCR-13 car selection for the tick-499 preparation keys (research only). The
+ * default 0 keeps every preparation on the P0 car. FUN_PREPARE_CAR=N retargets
+ * the pose, FUN_PREPARE_POSE_WEAPON, FUN_PREPARE_EXTRA and the front/rear item
+ * writes to participant N (N < participant count). FUN_PREPARE_ACTIVE_ARMOR=N
+ * sets Active armor on participant N at tick 499: the purchased state of cell 2
+ * (+0xb09 = 1, protection +0xb8c = 1; see mcr13-special-armor-m2-a). FUN_PREPARE_FRONT_TICK
+ * with FUN_PREPARE_FRONT_CAR and FUN_PREPARE_FRONT_ID writes one round of front
+ * ID into slot 1 at that tick (a second prepared round). All of these need
+ * FUN_TRACE=1, like the other preparation keys. */
+static uint32_t g_fun_prepare_car = 0U;
+static uint32_t g_fun_prepare_armor_car = 0xFFFFFFFFU;
+static uint32_t g_fun_prepare_front_tick = 0U;
+static uint32_t g_fun_prepare_front_car = 0U;
+static uint32_t g_fun_prepare_front_id = 0xFFFFFFFFU;
+/* FUN_DUEL_SPECIAL_TRACE=1 (read-only): one row per tick and participant with the
+ * owner-hit state the armor path reads (see the trace writer near fun_duel_emp.bin). */
+static uint32_t g_fun_duel_special_trace = 0U;
 /* MCR-13 prepared-pose hook (research only). FUN_PREPARE_POSE_TICK names the
  * coordinator tick before whose original update the car is placed at the
  * FUN_PREPARE_POSE micro-unit tuple, and FUN_PREPARE_POSE_WEAPON prepares front
@@ -901,6 +918,18 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_duel_pose_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_DUEL_EMP_TRACE")) {
         g_fun_duel_emp_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_DUEL_SPECIAL_TRACE")) {
+        g_fun_duel_special_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_CAR")) {
+        g_fun_prepare_car = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_ACTIVE_ARMOR")) {
+        g_fun_prepare_armor_car = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_FRONT_TICK")) {
+        g_fun_prepare_front_tick = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_FRONT_CAR")) {
+        g_fun_prepare_front_car = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_FRONT_ID")) {
+        g_fun_prepare_front_id = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_P1_INPUT_SCRIPT")) {
         g_fun_p1_input_script = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SWARMER")) {
@@ -2574,6 +2603,12 @@ static void __fastcall hook_input_poll(void* driver_mgr) {
     }
 }
 
+/* Participant struct for the tick-499 preparation keys (FUN_PREPARE_CAR). The
+ * car block stride is COLLISION_CAR_STRIDE (0xbb8), the same as fun_duel_emp.bin. */
+static uint8_t* prepare_car_ptr(const uint8_t* coord, uint32_t index) {
+    return (uint8_t*)coord + OFF_COORD_CAR0 + (size_t)index * COLLISION_CAR_STRIDE;
+}
+
 static char __fastcall hook_loop_step(void* coord) {
     const uint8_t* cptr = (const uint8_t*)coord;
     g_race_coord = cptr;
@@ -2584,7 +2619,7 @@ static char __fastcall hook_loop_step(void* coord) {
      * The original trigger, constructor, update and collision still run. */
     if (g_fun_prepare_rear >= 1U && g_fun_prepare_rear <= 5U &&
         g_fun_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 499U) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
         *(int32_t*)(car + 0x958U) = (int32_t)g_fun_prepare_rear - 1;
         *(int32_t*)(car + 0x964U) = 2;
         g_fun_prepare_rear = 0U;
@@ -2593,7 +2628,7 @@ static char __fastcall hook_loop_step(void* coord) {
     /* Research-only: set extra ID and charges before the original input path. */
     if (g_fun_prepare_extra >= 1U && g_fun_prepare_extra <= 2U &&
         g_fun_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 499U) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
         *(int32_t*)(car + 0x970U) = (int32_t)g_fun_prepare_extra - 1;
         *(int32_t*)(car + 0x974U) = 3;
         *(int32_t*)(car + 0x978U) = 3;
@@ -2617,7 +2652,7 @@ static char __fastcall hook_loop_step(void* coord) {
     }
     if (g_fun_prepare_swarmer && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
         *(int32_t*)(car + 0x910U) = 5;
         *(int32_t*)(car + 0x91cU) = 1;
         *(int32_t*)(car + 0x920U) = -1;
@@ -2626,7 +2661,7 @@ static char __fastcall hook_loop_step(void* coord) {
     }
     if (g_fun_prepare_missile && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
         *(int32_t*)(car + 0x910U) = 3;
         *(int32_t*)(car + 0x91cU) = 1;
         *(int32_t*)(car + 0x920U) = -1;
@@ -2635,7 +2670,7 @@ static char __fastcall hook_loop_step(void* coord) {
     }
     if (g_fun_prepare_disruptor && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
         *(int32_t*)(car + 0x910U) = 8;
         *(int32_t*)(car + 0x91cU) = 1;
         *(int32_t*)(car + 0x920U) = -1;
@@ -2644,7 +2679,7 @@ static char __fastcall hook_loop_step(void* coord) {
     }
     if (g_fun_prepare_quantum && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
         *(int32_t*)(car + 0x910U) = 7;
         *(int32_t*)(car + 0x91cU) = 1;
         *(int32_t*)(car + 0x920U) = -1;
@@ -2653,7 +2688,7 @@ static char __fastcall hook_loop_step(void* coord) {
     }
     if (g_fun_prepare_homing && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
         *(int32_t*)(car + 0x910U) = 1;
         *(int32_t*)(car + 0x91cU) = 1;
         *(int32_t*)(car + 0x920U) = -1;
@@ -2667,7 +2702,7 @@ static char __fastcall hook_loop_step(void* coord) {
      * unchanged; a scripted front-1 press fires the prepared slot. */
     if (g_fun_pose_tick && g_fun_pose_valid && !g_fun_pose_applied && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == g_fun_pose_tick) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_car);
         *(double*)(car + OFF_CAR_POS_X) = (double)g_fun_pose_um[0] / 1000000.0;
         *(double*)(car + OFF_CAR_POS_Y) = (double)g_fun_pose_um[1] / 1000000.0;
         *(double*)(car + OFF_CAR_POS_Z) = (double)g_fun_pose_um[2] / 1000000.0;
@@ -2690,6 +2725,42 @@ static char __fastcall hook_loop_step(void* coord) {
         p = append_u32(p, g_fun_pose_weapon);
         *p = '\0';
         write_log_line(msg);
+    }
+
+    /* MCR-13 car-1 preparation (research only, trace flag required). Out-of-range
+     * participants are refused with an ERROR line instead of writing another car.
+     * FUN_PREPARE_ACTIVE_ARMOR sets the purchased Active-armor state of one car at
+     * tick 499: +0xb09 = 1 (special cell 2) and the protection byte +0xb8c = 1. The
+     * front-round key writes one front round into slot 1 at FUN_PREPARE_FRONT_TICK. */
+    if (g_fun_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == 499U &&
+        (g_fun_prepare_car != 0U || g_fun_prepare_armor_car != 0xFFFFFFFFU) &&
+        g_fun_prepare_car >= rd_u32(cptr, OFF_COORD_PARTICIPANTS)) {
+        write_log_line("ERROR FUN_PREPARE_CAR participant out of range");
+    }
+    if (g_fun_prepare_armor_car != 0xFFFFFFFFU && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        if (g_fun_prepare_armor_car < rd_u32(cptr, OFF_COORD_PARTICIPANTS)) {
+            uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_armor_car);
+            car[0xb09U] = 1U;
+            car[0xb8cU] = 1U;
+            write_log_line("INFO FUN_PREPARE_ACTIVE_ARMOR set +0xb09=1 and protection +0xb8c=1 (prepared state)");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_ACTIVE_ARMOR participant out of range");
+        }
+        g_fun_prepare_armor_car = 0xFFFFFFFFU;
+    }
+    if (g_fun_prepare_front_tick != 0U && g_fun_prepare_front_id <= 8U && g_fun_trace &&
+        g_in_race && coord && rd_u32(cptr, OFF_COORD_TICK) == g_fun_prepare_front_tick) {
+        if (g_fun_prepare_front_car < rd_u32(cptr, OFF_COORD_PARTICIPANTS)) {
+            uint8_t* car = prepare_car_ptr(coord, g_fun_prepare_front_car);
+            *(int32_t*)(car + 0x910U) = (int32_t)g_fun_prepare_front_id;
+            *(int32_t*)(car + 0x91cU) = 1;
+            *(int32_t*)(car + 0x920U) = -1;
+            write_log_line("INFO FUN_PREPARE_FRONT prepared one front round in slot 1 (second round)");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_FRONT participant out of range");
+        }
+        g_fun_prepare_front_tick = 0U;
     }
 
     /* Research-only: separate and return the owner to the selected rear
@@ -3117,6 +3188,29 @@ static char __fastcall hook_loop_step(void* coord) {
                     DWORD written = 0;
                     WriteFile(duel_rec_file, row, sizeof(row), &written, 0);
                 }
+            }
+        }
+    }
+
+    /* FUN_DUEL_SPECIAL_TRACE (read-only): one row per tick and participant of the
+     * owner-hit state: tick, who, health, damage source (+0xaf4), last damage source
+     * (+0xa0c), Ram-Booster (+0xb08), Active armor (+0xb09), protection (+0xb8c) and the
+     * recent-damage window (+0xb0c). Nine u32 per row. */
+    if (g_fun_duel_special_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 480U && rd_u32(cptr, OFF_COORD_TICK) <= 4000U) {
+        static HANDLE duel_special_file = INVALID_HANDLE_VALUE;
+        if (duel_special_file == INVALID_HANDLE_VALUE)
+            duel_special_file = CreateFileA(QA_IO_DIR "\\fun_duel_special.bin", GENERIC_WRITE,
+                                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (duel_special_file != INVALID_HANDLE_VALUE) {
+            for (uint32_t i = 0U; i < 2U; ++i) {
+                const uint8_t* car = cptr + OFF_COORD_CAR0 + i * COLLISION_CAR_STRIDE;
+                const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), i,
+                    rd_u32(car, OFF_CAR_HEALTH), rd_u32(car, 0xaf4U), rd_u32(car, 0xa0cU),
+                    car[0xb08U], car[0xb09U], car[0xb8cU], rd_u32(car, 0xb0cU)};
+                DWORD written = 0;
+                WriteFile(duel_special_file, row, sizeof(row), &written, 0);
             }
         }
     }
