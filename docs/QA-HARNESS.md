@@ -2026,4 +2026,3 @@ Gate timeouts: none in the gated launches. Calibration references: `analysis/raw
 - Build: `cmake --build --preset dev` and `--preset core` pass. The src/ and include/ tree was unchanged for more than 10
   minutes before the dev build (last edit about 36 minutes before it); it was checked again before the smoke run.
 - Smoke matrix: **33 of 33 PASS, 0 FAIL**, exit 0 (11 deathmatch, 11 capture, 11 keep) on `build/dev/mini-car-racing` (SHA-256 `bdbd7e057ee89f518750a706536af835fbe8565889c8481528f47f00bddc06bb`), run after the last build with src/ and include/ unchanged. Log: `/tmp/mcr13/r13-smoke.log` (not committed). The smoke is not a parity proof.
-
