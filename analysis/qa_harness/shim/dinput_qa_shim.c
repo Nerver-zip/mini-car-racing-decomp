@@ -467,6 +467,7 @@ static uint32_t g_scene_dump = 0U;
 static uint32_t g_smoke_dump = 0U;
 /* Opt-in read-only subtype-4 projectile renderer snapshot. */
 static uint32_t g_fun_weapon_visual_trace = 0U;
+static uint32_t g_fun_weapon_visual_pixels = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
 static uint32_t g_fun_prepare_pickup = 0U;
@@ -961,6 +962,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_smoke_dump = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_TRACE")) {
         g_fun_weapon_visual_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_WEAPON_VISUAL_PIXELS")) {
+        g_fun_weapon_visual_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
         g_fun_rng_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_COSMETIC_RNG_TRACE")) {
@@ -1624,8 +1627,36 @@ static void __fastcall hook_weapon_visual(void* ctx, uint32_t unused_edx,
             ++rows;
         }
     }
+    /* Optional exact before/after viewport buffers. Dimensions and pointer are
+     * taken from the original renderer context, with strict bounds. */
+    static HANDLE pixel_file = INVALID_HANDLE_VALUE;
+    static uint32_t pixel_rows = 0U;
+    uint32_t framebuffer = 0U, pitch = 0U, height = 0U;
+    if (g_fun_weapon_visual_pixels && ctx && tick != 0xFFFFFFFFU && pixel_rows < 64U) {
+        framebuffer = rd_u32(ctx, 0xb4U);
+        pitch = rd_u32(ctx, 0x144U);
+        height = rd_u32(ctx, 0x148U);
+        if (framebuffer < 0x10000U || framebuffer >= 0x7fff0000U ||
+            pitch == 0U || pitch > 1024U || height == 0U || height > 768U) framebuffer = 0U;
+        if (framebuffer && pixel_file == INVALID_HANDLE_VALUE)
+            pixel_file = CreateFileA(QA_IO_DIR "\\fun_weapon_visual_pixels.bin", GENERIC_WRITE,
+                                     FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (framebuffer && pixel_file != INVALID_HANDLE_VALUE) {
+            const uint32_t header[4] = {tick, pitch, height, (uint32_t)flag};
+            DWORD written = 0U;
+            WriteFile(pixel_file, header, sizeof(header), &written, 0);
+            WriteFile(pixel_file, (const void*)(uintptr_t)framebuffer,
+                      pitch * height * 2U, &written, 0);
+        } else framebuffer = 0U;
+    }
     typedef void (__fastcall *weapon_visual_fn)(void*, uint32_t, void*, void*, int);
     ((weapon_visual_fn)(uintptr_t)0x00437e70U)(ctx, unused_edx, pixels, visibility, flag);
+    if (framebuffer) {
+        DWORD written = 0U;
+        WriteFile(pixel_file, (const void*)(uintptr_t)framebuffer,
+                  pitch * height * 2U, &written, 0);
+        ++pixel_rows;
+    }
 }
 
 /* At FUN_00439eb0's only FUN_0043a090 call (0x439f25), append one record per

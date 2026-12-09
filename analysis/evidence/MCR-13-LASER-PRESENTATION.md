@@ -249,3 +249,35 @@ output. They expose the native strip's missing quad geometry and provide a
 runtime target for a future port. The original transform, clipping,
 lookup-coordinate interpolation, blend and visibility remain to be recovered;
 no pixel-parity claim follows from these records alone.
+
+## Original before-and-after pixel capture and blend helper
+
+The isolated `mcr13-r87-laser-pixels` run uses the same purchased Laser and
+prepared target, with `FUN_WEAPON_VISUAL_TRACE=1` and
+`FUN_WEAPON_VISUAL_PIXELS=1`. The opt-in probe records each 640×220 RGB565
+viewport immediately before and after the original draw, in ignored
+`fun_weapon_visual_pixels.bin`. The manifest reports captured status, verified
+hooks and profile restoration. Twenty paired draw calls at ticks 504, 508,
+510, 514 and 516 changed 1,880 pixels in total (94 per call).
+
+The portable `prepare_original_weapon_visual_lookup` follows the x86 1024-byte
+table conversion and `blend_original_weapon_visual_pixel` follows the
+RGB565 inner-pixel blend. Headless unit tests cover conversion boundaries and
+transparent, opaque and mixed colors. The following local comparator tries
+all 32 captured palette entries and alpha values 1..8 against each changed
+pixel, invoking the actual C++ helper:
+
+```sh
+c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_blend_verify.cpp \
+  build/core/libmcr_vehicle_render_data.a build/core/libmcr_core.a -o /tmp/mcr-blend-verify
+/tmp/mcr-blend-verify \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual.bin \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual_pixels.bin
+```
+
+It reports `records=20 changed_pixels=1880 unexplained=0`. This is an
+existential blend check: it does not establish which table index, alpha or
+palette entry the original used for any pixel. The table index interpolation,
+quad projection, clipping and visibility still need reconstruction and direct
+pixel comparison. The helper is not yet connected to the native beam; the
+existing beam remains an explicitly inaccurate placeholder.

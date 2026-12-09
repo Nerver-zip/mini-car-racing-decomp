@@ -1168,6 +1168,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_00438020": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 decodes the inner RGB565 blend; captured pre/post Laser pixels are consistent with it. Interpolation and visibility remain unreconstructed; see MCR-13-LASER-PRESENTATION.md."
+  },
   "fn_00411e10": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned x86 identifies the source as active projectile records and routes the captured Laser through presentation subtype 4; exact rendering and other subtypes remain unverified. See MCR-13-LASER-PRESENTATION.md."

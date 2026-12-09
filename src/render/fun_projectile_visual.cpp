@@ -8,6 +8,28 @@
 
 namespace mcr::render {
 
+OriginalWeaponVisualLookup prepare_original_weapon_visual_lookup(
+    std::span<const std::uint8_t, 1024U> alpha_source,
+    std::span<const std::uint8_t, 1024U> intensity_source) noexcept {
+    OriginalWeaponVisualLookup result;
+    for (std::size_t i = 0; i < result.alpha.size(); ++i) {
+        result.alpha[i] = static_cast<std::uint8_t>(8U - (alpha_source[i] * 9U >> 8U));
+        result.intensity[i] = static_cast<std::uint8_t>(intensity_source[i] * 31U >> 8U);
+    }
+    return result;
+}
+
+std::uint16_t blend_original_weapon_visual_pixel(
+    std::uint16_t destination, std::uint8_t alpha, std::uint16_t palette_color) noexcept {
+    if (alpha == 0U) return destination;
+    if (alpha >= 8U) return palette_color;
+    const unsigned inverse = 8U - alpha;
+    const auto blend = [&](unsigned mask) {
+        return (((destination & mask) * inverse + (palette_color & mask) * alpha) >> 3U) & mask;
+    };
+    return static_cast<std::uint16_t>(blend(0xf800U) | blend(0x07e0U) | blend(0x001fU));
+}
+
 void draw_approximate_laser(std::span<std::uint16_t> pixels, std::int32_t width,
                             std::int32_t height,
                             formats::AsphaltDuellCoursePoint p,

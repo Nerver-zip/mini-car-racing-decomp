@@ -2029,6 +2029,21 @@ int main() {
     }
 
     {
+        std::array<std::uint8_t, 1024U> opacity{}, intensity{};
+        opacity[0] = 0U; opacity[1] = 255U; opacity[2] = 128U;
+        intensity[0] = 0U; intensity[1] = 255U; intensity[2] = 128U;
+        const auto converted = mcr::render::prepare_original_weapon_visual_lookup(opacity, intensity);
+        ok &= check(converted.alpha[0] == 8U && converted.alpha[1] == 0U &&
+                        converted.alpha[2] == 4U && converted.intensity[0] == 0U &&
+                        converted.intensity[1] == 30U && converted.intensity[2] == 15U,
+                    "weapon visual table conversion honors original integer rounding");
+        using mcr::render::blend_original_weapon_visual_pixel;
+        ok &= check(blend_original_weapon_visual_pixel(0x001fU, 0U, 0xf800U) == 0x001fU &&
+                        blend_original_weapon_visual_pixel(0x001fU, 8U, 0xf800U) == 0xf800U &&
+                        blend_original_weapon_visual_pixel(0x001fU, 4U, 0xf800U) == 0x780fU,
+                    "weapon visual RGB565 blend covers transparent, opaque and mixed pixels");
+    }
+    {
         std::array<float, 16U> matrix{};
         matrix[0] = matrix[5] = 256.0F;
         matrix[10] = matrix[15] = 1.0F;
