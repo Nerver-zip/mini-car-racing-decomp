@@ -388,8 +388,16 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             throw std::invalid_argument(
                 "MCR_QA_FUN_CONTROLLED_PARTICIPANT requires Fun equipment");
         }
+        double qa_distance = 2.0;
+        if (const char* text = std::getenv("MCR_QA_FUN_TARGET_DISTANCE"); text && *text) {
+            char* end = nullptr;
+            qa_distance = std::strtod(text, &end);
+            if (end == text || *end != '\0' || !std::isfinite(qa_distance) ||
+                qa_distance < 0.5 || qa_distance > 10.0)
+                throw std::invalid_argument("MCR_QA_FUN_TARGET_DISTANCE must be 0.5..10");
+        }
         qa_participants.emplace(context.collision_world, context.initial_state,
-                                context.parameters, qa_stationary_count);
+                                context.parameters, qa_stationary_count, qa_distance);
         std::cout << "fun_qa_fixture=controlled_participants count="
                   << qa_stationary_count << " original=0" << std::endl;
     }
@@ -670,6 +678,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                       << " score=" << fun_session->score(0) << std::endl;
     };
     log_fun_pose();
+    if (qa_participants && callbacks.on_fun_qa_target)
+        callbacks.on_fun_qa_target(qa_participants->car(0));
     callbacks.update_scene(state, skidmarks, smoke_pool);
     ++scene_updates;
     if (options.playback_replay) {
@@ -1518,6 +1528,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         if (scene_changed) {
             const auto& presentation_state =
                 hud_shadow_authoritative ? hud_shadow_state : state;
+            if (qa_participants && callbacks.on_fun_qa_target)
+                callbacks.on_fun_qa_target(qa_participants->car(0));
             callbacks.update_scene(presentation_state, skidmarks, smoke_pool);
             ++scene_updates;
             scene_changed = false;

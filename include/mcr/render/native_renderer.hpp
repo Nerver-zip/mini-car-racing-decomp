@@ -62,6 +62,8 @@ struct NativeRaceGhost {
     std::int32_t visibility_top{};
     std::uint16_t visibility_mask{};
     bool over_player{};
+    // QA-only controlled participant uses an opaque car; ghosts stay translucent.
+    bool opaque{};
 };
 
 struct NativeRenderProfile {

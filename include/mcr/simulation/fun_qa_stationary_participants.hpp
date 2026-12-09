@@ -11,6 +11,7 @@
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -49,18 +50,20 @@ public:
     };
 
     // Places `count` stationary targets along the owner's heading. Target i sits
-    // 2.0 + 1.5 * i metres ahead of the owner, on the owner's height and heading.
+    // first_distance + 1.5 * i metres ahead, on the owner's height and heading.
     FunQaStationaryParticipants(const CourseCollisionWorld& world,
                                 const OriginalVehicleState& owner,
                                 const OriginalVehicleParameters& params,
-                                std::size_t count)
+                                std::size_t count, double first_distance = 2.0)
         : entries_() {
         if (count > maximum_count)
             throw std::invalid_argument("stationary Fun participants exceed the participant limit");
+        if (!std::isfinite(first_distance) || first_distance < 0.5 || first_distance > 10.0)
+            throw std::invalid_argument("QA stationary participant distance must be 0.5..10");
         entries_.reserve(count);
         for (std::size_t i = 0; i < count; ++i) {
             OriginalVehicleState initial = owner;
-            const double ahead = 2.0 + 1.5 * static_cast<double>(i);
+            const double ahead = first_distance + 1.5 * static_cast<double>(i);
             initial.pos_x = owner.pos_x + owner.forward_x * ahead;
             initial.pos_y = owner.pos_y + owner.forward_y * ahead;
             initial.wheel_positions_valid = false;

@@ -133,3 +133,39 @@ original run uses these additional arguments to the purchase harness:
 The native capture used `--mode deathmatch --laser-fixture
 --controlled-participants 1 --track-count 1` and
 `MCR_QA_EVIDENCE_TICKS=520` with the frontend smoke command above.
+
+## Visible native controlled target
+
+The native controlled-target fixture can now submit its first target to the
+existing car renderer. It draws the local car's mesh and material as an opaque
+QA target; it is not a reconstruction of original multiplayer car selection,
+depth ordering, or destruction effects. The target disappears when its fixture
+state becomes inactive. The optional QA environment value
+`MCR_QA_FUN_TARGET_DISTANCE=0.9` places the target within the owner camera;
+without this setting the previous two-metre fixture distance remains unchanged.
+The original and native runs still have different layouts and preparation.
+
+The following isolated native fixture completed its two-hit, elimination,
+score and respawn checks; its tick-410 image shows both cars and the shots:
+
+```sh
+MCR_QA_FUN_TARGET_DISTANCE=0.9 MCR_QA_EVIDENCE_TICKS=400,410,415,420,480,490,495,500,505,510 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
+  --mode deathmatch --laser-fixture --controlled-participants 1 --track-count 1 \
+  --capture-output analysis/raw/qa-harness/visible-target --timeout 120
+```
+
+The target's explosion and independently selected appearance remain unimplemented;
+the native target's rendering is a fixture aid, not a visual parity claim.
+
+The original run `mcr13-r83-original-target` used the same setup as the
+preceding elimination capture, except P1 was prepared approximately 0.9 m
+ahead at `(5.482646, -1.539214, 0.04)`. Verified hooks, race entry, and profile
+restoration are recorded in the local manifest. The original P1 health trace
+shows `60 -> 20` at tick 518 and `20 -> -20` at tick 596. Frame 510 shows
+both cars and the approaching shots, and frame 600 shows the explosion and
+attacker score 1. The native fixture above shows its same-model QA target
+and approaching shots at tick 410, and target disappearance and score 1 by
+tick 500. It does not draw an explosion for the target. The runs have different
+views, target appearances, and timing; they are illustrative, not pixel-aligned
+or evidence of explosion parity.

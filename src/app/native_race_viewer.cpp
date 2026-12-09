@@ -2968,12 +2968,27 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             hud_arrow_alpha = -1;
             hud_arrow_cached_pose = {};
         };
-        // FUN_0040e6c0: the ghost is only a render item of the player's model.
+        // QA targets use the same mesh as the local car. This is a controlled
+        // fixture, not original multiplayer rendering or destruction effects.
+        std::optional<simulation::OriginalVehicleState> qa_target_view;
         const auto update_ghost_car = [&] {
             renderer.clear_race_ghost();
-            if (!ghost_track) return;
-            const auto sample = ghost_track->sample(
-                ghost_race_steps == 0U ? 0U : ghost_race_steps - 1U);
+            std::optional<simulation::GhostPose> sample;
+            const bool qa_target = qa_target_view.has_value();
+            if (qa_target && qa_target_view->car_active) {
+                const auto& car = *qa_target_view;
+                simulation::GhostPose pose{};
+                pose.position = {static_cast<float>(car.pos_x - car.forward_x * original_camera_center),
+                                 static_cast<float>(car.pos_y - car.forward_y * original_camera_center),
+                                 static_cast<float>(car.pos_z - car.forward_z * original_camera_center)};
+                pose.yaw = static_cast<float>(car.yaw - std::numbers::pi / 2.0);
+                pose.pitch = static_cast<float>(car.pitch); pose.roll = static_cast<float>(car.roll);
+                pose.steer = car.visual_steer_angle; pose.spin = car.wheel_spin;
+                pose.layer = static_cast<std::uint8_t>(car.surface_material) & 0x7fU;
+                sample = pose;
+            } else if (!qa_target && ghost_track) {
+                sample = ghost_track->sample(ghost_race_steps == 0U ? 0U : ghost_race_steps - 1U);
+            }
             if (!sample) return;
             const auto origin = render::project_original_race_camera_anchor(
                 sample->position, original_camera_matrix, course_camera_offsets(),
@@ -3019,6 +3034,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             }
             // Draw order by screen height (inferred from the shared car list).
             ghost.over_player = anchor[1] > captured_vehicle_anchor[1];
+            ghost.opaque = qa_target;
             renderer.replace_race_ghost(std::move(ghost));
         };
         const auto update_original_scene = [&] (
@@ -4978,6 +4994,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     if (collected.contacts[i].definition == 9U) fun_banners.armor_up_ticks = 180;
                     if (collected.contacts[i].definition == 10U) fun_banners.ammo_up_ticks = 180;
                 }
+            };
+            original_callbacks.on_fun_qa_target = [&](const simulation::OriginalVehicleState& target) {
+                qa_target_view = target;
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
                 fun_projectile_shots.clear();

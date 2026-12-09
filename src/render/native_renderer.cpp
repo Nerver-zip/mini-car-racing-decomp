@@ -1429,7 +1429,13 @@ struct NativeRenderer::Impl {
                             static_cast<std::size_t>(surface_width) +
                         static_cast<std::size_t>(x)];
                     const auto below = first + static_cast<std::size_t>(render_width);
-                    destination = race_rows == 2
+                    if (ghost.opaque) {
+                        const std::array<std::uint16_t, 4U> values{
+                            sample(first), sample(first + 1U),
+                            race_rows == 2 ? sample(below) : sample(first),
+                            race_rows == 2 ? sample(below + 1U) : sample(first + 1U)};
+                        destination = native_opaque_car_2x2_rgb565(values, destination);
+                    } else destination = race_rows == 2
                         ? native_ghost_2x2_rgb565(
                               {sample(first), sample(first + 1U), sample(below),
                                sample(below + 1U)},

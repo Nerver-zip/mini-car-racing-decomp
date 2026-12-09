@@ -76,6 +76,8 @@ struct NativeOriginalDriveLoopCallbacks {
                        const simulation::FunRefillWorld::Collected&,
                        std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
+    // QA-only first controlled target, for an optional native visual fixture.
+    std::function<void(const simulation::OriginalVehicleState&)> on_fun_qa_target;
     // Hits made by the shots of hosted extra participants (index into
     // options.extra_front_participants). Called after each step that produced
     // hits; never called in a default session (no hosted participants).

@@ -36,7 +36,7 @@ struct DuelOutcome {
 // Owner pose copied from the natural Laser duel regression (world 41 capture);
 // the fixture target is placed 2.0 m straight ahead of it on the flat test world.
 DuelOutcome run_duel(std::int32_t weapon_id, FunRefillSlot slot, std::size_t count,
-                     int score_limit, std::uint64_t max_ticks) {
+                     int score_limit, std::uint64_t max_ticks, double first_distance = 2.0) {
     const auto flat_world = CourseCollisionWorld::from_triangles(
         {{3.0, -4.0, 0.0}, {7.0, -4.0, 0.0}, {7.0, 0.0, 0.0}, {3.0, 0.0, 0.0}},
         {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
@@ -53,7 +53,7 @@ DuelOutcome run_duel(std::int32_t weapon_id, FunRefillSlot slot, std::size_t cou
     owner.forward_y = 0.423;
     owner.yaw = std::atan2(owner.forward_y, owner.forward_x);
 
-    FunQaStationaryParticipants fixture(flat_world, owner, params, count);
+    FunQaStationaryParticipants fixture(flat_world, owner, params, count, first_distance);
     const std::size_t participants = 1U + fixture.size();
     FunModeSession session({FunMode::deathmatch, FunLimitKind::score, score_limit, participants});
     FunCombatAttribution combat(participants);
@@ -133,6 +133,11 @@ int main() {
               laser.standings[1].participant == 1U && laser.standings[1].rank == 2U &&
               laser.standings[1].score == 0 && laser.standings[1].self_destructions == 0,
               "Laser duel: standings rank the owner first with one elimination");
+    }
+    {
+        const auto close = run_duel(4, {3U, 1U, 3U}, 1U, 1, 6000U, 0.9);
+        check(close.destroyed && close.owner_score == 1 && close.respawn_tick == close.destroyed_tick + 120U,
+              "nearby visual fixture still receives Laser hits and respawns");
     }
     {
         // Missile (ID 3): 40-damage hits. Two shots take the fixture 60 -> 20 -> -20.
