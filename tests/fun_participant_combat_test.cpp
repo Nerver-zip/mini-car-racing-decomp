@@ -729,12 +729,24 @@ void test_live_fire_matches_script_and_validates() {
           "live-fire flag is reported per spec index");
     std::size_t live_hits = 0U;
     std::size_t script_hits = 0U;
+    std::size_t live_fire_cues = 0U;
     for (std::size_t tick = 0; tick < 120U; ++tick) {
         const std::array<bool, 3U> held = tick < 60U ? std::array<bool, 3U>{true, false, false}
                                                      : std::array<bool, 3U>{};
         live.set_live_fire(0U, held);
         std::vector<FunFrontProjectileWorld::Target> live_ext{{&live_local, &params, &live_local_eq, 0U}};
+        const auto before = live.equipment(0U).front;
         live.step(live_ext);
+        CombatCueLog fire_cues;
+        emit_front_fire_cues(&fire_cues, before, live.equipment(0U).front,
+                             live.spec(0U).front_weapon_ids, tick);
+        if (tick >= 60U)
+            check(fire_cues.events().empty(), "released hosted fire emits no cue");
+        for (const auto& cue : fire_cues.events()) {
+            check(cue.cue == mcr::audio::CombatCue::front_fire && cue.weapon_id == 0,
+                  "hosted fire cue identifies the actual weapon");
+            ++live_fire_cues;
+        }
         std::vector<FunFrontProjectileWorld::Target> script_ext{{&script_local, &params, &script_local_eq, 0U}};
         script.step(script_ext);
         for (const auto& hit : live.hits(0U)) live_hits += hit.victim == 0U;
@@ -742,6 +754,9 @@ void test_live_fire_matches_script_and_validates() {
     }
     check(live_hits >= 2U && live_hits == script_hits,
           "live levels reproduce the scripted hits on the local car");
+    check(live_fire_cues > 1U && live_fire_cues ==
+              20U - live.equipment(0U).front[0].remaining,
+          "hosted fire cues follow ammunition consumption across firing and release");
     check(live_local.current_health == script_local.current_health,
           "live levels reproduce the scripted damage");
     check(live.front(0U).world().shots().size() == script.front(0U).world().shots().size(),

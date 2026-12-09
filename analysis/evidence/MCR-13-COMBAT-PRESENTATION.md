@@ -749,3 +749,14 @@ python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r
 ```
 
 Ignored trace SHA-256: `fun_cosmetic_rng_calls.bin` `515d9a3fe1327edef6f597cc5abacd4f65f985bb1772f43bf0e4cb5541253280`, `audio_events.txt` `cc7ee755dff24984c3509eb5b712474ace84580a2001fa2266f0c95e94508fb6`, `pair_compare.json` `9d5bef4952ed203c43ff98dda52e3738d123855948858d028840cfc81c39ff0d`, `audio_compare.json` `b36aa3c3156d993335cb4b0b035800643d264242d962e5701a1ddffa1011e622`. Shim SHA-256: `ed2002e1d4cd90a731ac3cb539b6743859d250aa82c0cebedb7e98cab9a89e18`.
+
+## Hosted firing cues (native integration)
+
+The controlled hosted participants now emit front-fire cues using the same
+per-slot ammunition comparison as the local participant, measured immediately
+around their projectile update. Each cue records the hosted participant ID.
+The local comparison likewise occurs before the pickup pass, so a pickup later
+in that update does not hide the preceding shot. This is a native integration
+change based on the existing fire-key table and capture evidence above; hosted
+cue ordering and audible playback have not been compared with the original.
+`fun-participant-combat` checks cue generation for held and released hosted fire.

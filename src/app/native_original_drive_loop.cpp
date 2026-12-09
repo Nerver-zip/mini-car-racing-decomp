@@ -1303,6 +1303,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         extra_front->set_inputs_enabled(!fun_session->finished());
                         if (local_fire_index)
                             extra_front->set_live_fire(*local_fire_index, local_fire_held);
+                        std::vector<std::array<simulation::FunRefillSlot, 3U>> hosted_front_before;
+                        if (callbacks.on_fun_combat_cues) {
+                            hosted_front_before.reserve(extra_front->size());
+                            for (std::size_t i = 0; i < extra_front->size(); ++i)
+                                hosted_front_before.push_back(extra_front->equipment(i).front);
+                        }
                         extra_front->step(hosted_external);
                         for (std::size_t i = 0; i < extra_front->size(); ++i) {
                             const auto hosted_hits = extra_front->hits(i);
@@ -1314,6 +1320,16 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         {
                             // Each hosted projectile manager preserves its own impact/sweep order.
                             for (std::size_t i = 0; i < extra_front->size(); ++i) {
+                                if (callbacks.on_fun_combat_cues) {
+                                    simulation::CombatCueLog fire_cues;
+                                    simulation::emit_front_fire_cues(&fire_cues, hosted_front_before[i],
+                                        extra_front->equipment(i).front,
+                                        extra_front->spec(i).front_weapon_ids, fun_session->ticks());
+                                    for (auto& cue : fire_cues.mutable_events())
+                                        cue.source_participant = extra_front->spec(i).id;
+                                    if (!fire_cues.events().empty())
+                                        callbacks.on_fun_combat_cues(fire_cues.events());
+                                }
                                 simulation::CombatCueLog projectile_cues;
                                 simulation::emit_ordered_projectile_cues(&projectile_cues,
                                     extra_front->front(i).world().cue_requests(), fun_session->ticks());
