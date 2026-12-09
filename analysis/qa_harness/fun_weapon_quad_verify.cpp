@@ -28,11 +28,15 @@ static std::vector<std::uint8_t> read(const std::string& path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 int main(int argc, char** argv) {
-    if (argc != 4 && argc != 5) { std::cerr << "usage: verifier context.bin pixels.bin canonical.exe [projectile-state.bin]\n"; return 2; }
+    if (argc < 4 || argc > 6) { std::cerr << "usage: verifier context.bin pixels.bin canonical.exe [projectile-state.bin [visibility.bin]]\n"; return 2; }
     try {
         const auto contexts = read(argv[1]); const auto pixels = read(argv[2]);
-        const auto states = argc == 5 ? read(argv[4]) : std::vector<std::uint8_t>{};
-        if (argc == 5 && (states.empty() || states.size() % 472U != 0U))
+        const auto states = argc >= 5 ? read(argv[4]) : std::vector<std::uint8_t>{};
+        const auto visibility = argc == 6 ? read(argv[5]) : std::vector<std::uint8_t>{};
+        constexpr std::size_t visibility_record_size = 32U + 0x304U + 0x1000U + 193U * 132U;
+        if (argc == 6 && visibility.size() != (contexts.size() / 0x656U) * visibility_record_size)
+            throw std::runtime_error("invalid visibility capture");
+        if (argc >= 5 && (states.empty() || states.size() % 472U != 0U))
             throw std::runtime_error("invalid projectile state capture");
         constexpr std::size_t context_size = 0x656U;
         if (contexts.size() % context_size != 0U) throw std::runtime_error("truncated input");
@@ -59,7 +63,7 @@ int main(int argc, char** argv) {
                 ++basis_coefficients;
             }
             std::array<float, 16U> composed{};
-            if (argc == 5) {
+            if (argc >= 5) {
                 std::size_t state = 0U;
                 while (state < states.size() && u32(states, state) != tick) state += 472U;
                 if (state == states.size() || u32(states, state + 8U) == 0U || u32(states, state + 8U) > 8U)
@@ -105,7 +109,7 @@ int main(int argc, char** argv) {
             std::array<mcr::render::OriginalWeaponVisualVertex, 4U> vertices{};
             std::array<std::int32_t, 12U> matrix{};
             for (std::size_t i = 0; i < matrix.size(); ++i) {
-                const auto value = argc == 5 ? composed[i] : std::bit_cast<float>(u32(contexts, base + 0x15cU + i * 4U));
+                const auto value = argc >= 5 ? composed[i] : std::bit_cast<float>(u32(contexts, base + 0x15cU + i * 4U));
                 matrix[i] = mcr::render::native_projection_coefficient_to_8_8(value);
                 if (matrix[i] != std::bit_cast<std::int32_t>(u32(contexts, base + 0x19cU + i * 4U)))
                     throw std::runtime_error("fixed-point coefficient mismatch");
@@ -124,9 +128,43 @@ int main(int argc, char** argv) {
                 vertex_mismatches += vertices[i].x_16_16 != std::bit_cast<std::int32_t>(u32(contexts, vertex + 0x0cU)) ||
                     vertices[i].y != std::bit_cast<std::int16_t>(u16(contexts, vertex + 0x18U));
             }
+            std::vector<std::uint8_t> hidden;
+            if (argc == 6) {
+                const auto vbase = records * visibility_record_size;
+                if (u32(visibility, vbase) != tick || !u32(visibility, vbase + 24U))
+                    throw std::runtime_error("visibility capture header mismatch");
+                const auto y0 = std::bit_cast<std::int32_t>(u32(contexts, base + 0xb0U));
+                const auto rows = std::bit_cast<std::int32_t>(u32(contexts, base + 0xbcU));
+                if (rows < 0 || rows > 193) throw std::runtime_error("visibility rows outside snapshot");
+                auto min_x = vertices[0].x_16_16 >> 16, max_x = min_x;
+                for (const auto& vertex : vertices) {
+                    min_x = std::min(min_x, vertex.x_16_16 >> 16);
+                    max_x = std::max(max_x, vertex.x_16_16 >> 16);
+                }
+                hidden.resize(size / 2U);
+                const auto flag_mask = (u32(visibility, vbase + 12U) & 0xffU) ? 4U : 6U;
+                for (int row = 0; row < rows; ++row) {
+                    const auto y = y0 + row;
+                    if (y < 0 || y >= static_cast<int>(height)) continue;
+                    const auto row_offset = vbase + 32U + 0x304U + 0x1000U + static_cast<std::size_t>(row) * 132U;
+                    if (u32(visibility, row_offset) != 128U) throw std::runtime_error("incomplete visibility row");
+                    for (int x = std::max(0, min_x); x < std::min<int>(pitch, max_x); ++x) {
+                        bool found = false;
+                        for (std::size_t i = 0; i < 21U; ++i) {
+                            const auto span = row_offset + 4U + i * 6U;
+                            const auto end = std::bit_cast<std::int16_t>(u16(visibility, span + 2U));
+                            if (end < x) continue;
+                            hidden[static_cast<std::size_t>(y) * pitch + x] = (u16(visibility, span + 4U) & flag_mask) != 0U;
+                            found = true;
+                            break;
+                        }
+                        if (!found) throw std::runtime_error("visibility row ends before quad");
+                    }
+                }
+            }
             std::vector<std::uint16_t> output(size / 2U);
             for (std::size_t i = 0; i < output.size(); ++i) output[i] = u16(pixels, cursor + 16U + i*2U);
-            if (!mcr::render::rasterize_original_weapon_visual_unoccluded(output, pitch, height, vertices, *lookup, palettes[bank]))
+            if (!mcr::render::rasterize_original_weapon_visual_unoccluded(output, pitch, height, vertices, *lookup, palettes[bank], hidden))
                 throw std::runtime_error("invalid raster inputs");
             std::size_t record_mismatches = 0U, extra_pixels = 0U, missing_pixels = 0U;
             for (std::size_t i = 0; i < output.size(); ++i) {

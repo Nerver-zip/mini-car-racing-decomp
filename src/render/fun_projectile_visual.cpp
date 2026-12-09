@@ -101,9 +101,12 @@ bool rasterize_original_weapon_visual_unoccluded(
     std::span<std::uint16_t> pixels, std::int32_t pitch, std::int32_t height,
     std::span<const OriginalWeaponVisualVertex, 4U> vertices,
     const OriginalWeaponVisualLookup& lookup,
-    std::span<const std::uint16_t, 32U> palette) noexcept {
+    std::span<const std::uint16_t, 32U> palette,
+    std::span<const std::uint8_t> visibility_mask) noexcept {
     if (pitch <= 0 || height <= 0 ||
         static_cast<std::uint64_t>(pitch) * static_cast<std::uint64_t>(height) > pixels.size()) return false;
+    if (!visibility_mask.empty() && visibility_mask.size() <
+        static_cast<std::uint64_t>(pitch) * static_cast<std::uint64_t>(height)) return false;
     struct Edge {
         std::int32_t y0{}, y1{};
         std::int64_t x{}, dx{}, u{}, du{}, v{}, dv{};
@@ -151,8 +154,11 @@ bool rasterize_original_weapon_visual_unoccluded(
         for (auto x = std::max<std::int64_t>(0, left); x < std::min<std::int64_t>(pitch, right); ++x) {
             const auto index = ((packed >> 2U) & 0x3fc0U) | (packed >> 24U);
             if (index >= lookup.alpha.size() || lookup.intensity[index] >= palette.size() || lookup.alpha[index] > 8U) return false;
-            auto& dst = pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(pitch) + static_cast<std::size_t>(x)];
-            dst = blend_original_weapon_visual_pixel(dst, lookup.alpha[index], palette[lookup.intensity[index]]);
+            const auto offset = static_cast<std::size_t>(y) * static_cast<std::size_t>(pitch) + static_cast<std::size_t>(x);
+            if (visibility_mask.empty() || visibility_mask[offset] == 0U) {
+                auto& dst = pixels[offset];
+                dst = blend_original_weapon_visual_pixel(dst, lookup.alpha[index], palette[lookup.intensity[index]]);
+            }
             packed += step;
         }
     }

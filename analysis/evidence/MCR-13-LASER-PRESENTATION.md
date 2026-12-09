@@ -447,3 +447,41 @@ This is consistent with original visibility suppressing pixels, but the
 captured visibility runs were not recorded and the cause is not proven.
 Screen origin and before-draw buffer are still taken from the original.
 The runner retains all game-derived traces and images under ignored paths.
+
+## Captured visibility rows for the pitched Laser
+
+The isolated `mcr13-r94-laser-visibility` run repeats the prepared pitched
+Laser encounter. Its manifest reports `captured`, verified hooks, race entry
+and profile restoration. The opt-in `FUN_WEAPON_VISUAL_VISIBILITY` probe
+records the call's row pointers and up to 128 safely read bytes per pointed
+row, with read lengths; it does not modify the draw. The original
+`FUN_00438020` checks each row's signed 16-bit inclusive span endpoint and
+code at `0x438433..0x43849d`, skipping spans whose code intersects mask 6
+(or 4 when the caller flag byte is nonzero).
+
+The captured rows contain code-4 spans over the previously extra pixels.
+The C++ comparator expands the captured rows into a viewport visibility mask,
+fails on incomplete relevant rows, and feeds it to the portable scan converter
+without changing texture-coordinate stepping. With original captured screen
+origins and prior buffers, generated palettes, the pinned local tables, and
+the reconstructed shot transform, the result is `records=11
+composed_coefficients=132 basis_coefficients=176 palette_entries=704
+coefficients=132 vertex_mismatches=0 changed_pixels=872 mismatches=0`.
+Without the mask, records 7 and 8 at tick 514 have 37 and 41 extra pixels;
+the captured code-4 spans suppress precisely those pixels. Reproduce with:
+
+```sh
+c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_quad_verify.cpp \
+  build/core/libmcr_vehicle_render_data.a build/core/libmcr_core.a -o /tmp/mcr-quad-verify
+/tmp/mcr-quad-verify \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_weapon_visual.bin \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_weapon_visual_pixels.bin \
+  original/asphalt-duell/AsphaltDuell.exe \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_proj_state.bin \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_weapon_visibility.bin
+```
+
+The mask here comes from the original capture, not the native visibility map.
+Native screen placement and visibility generation, other scenes, broader
+orientation and full in-game frame parity remain unverified; the live native
+Laser remains the approximate placeholder.

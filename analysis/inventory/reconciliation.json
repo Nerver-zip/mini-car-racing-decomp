@@ -11413,7 +11413,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for 20 captured unoccluded Laser draws using original float matrices and origins, generated RGB565 palettes and hash-pinned local lookup tables",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "All captured viewport pixels match in this bounded comparison. Transform construction, visibility, other angles and integration into the native game remain unverified; the native beam remains a placeholder. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#captured-unoccluded-quad-scan-conversion).",
+     "limitations": "The unoccluded capture matches; a second pitched capture matches all pixels when supplied original captured visibility rows. Native visibility generation, screen placement, other angles and integration into the native game remain unverified; the native beam remains a placeholder. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#captured-unoccluded-quad-scan-conversion).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/fun_projectile_visual.cpp"
@@ -11443,7 +11443,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for 372 matrix coefficients in 31 captured Laser draws across two prepared headings, including one pitched shot, using observed direction and native camera basis",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Other directions, roll, angle conversion edge cases, live integration and exact x87 behavior remain unverified. Two pitched-run draw buffers differ in 78 extra unoccluded pixels; visibility is suspected but not established. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#angle-word-transform-reconstruction).",
+     "limitations": "Other directions, roll, angle conversion edge cases, live integration and exact x87 behavior remain unverified. The pitched-run extra pixels are suppressed by original captured code-4 visibility spans; native visibility generation remains unverified. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#angle-word-transform-reconstruction).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/fun_projectile_visual.cpp"

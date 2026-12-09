@@ -51,14 +51,16 @@ struct OriginalWeaponVisualVertex {
     std::span<const std::int32_t, 12U> transform,
     std::array<std::int32_t, 2U> screen_origin) noexcept;
 
-// FUN_00438020 scan conversion for a bounded convex quad with no occlusion.
+// FUN_00438020 scan conversion for a bounded convex quad. An optional
+// viewport-sized byte mask suppresses nonzero pixels, preserving UV stepping.
 // Lookup tables, projected vertices, and RGB565 palette are caller-provided.
 // General visibility runs and original projection are not implemented here.
 [[nodiscard]] bool rasterize_original_weapon_visual_unoccluded(
     std::span<std::uint16_t> pixels, std::int32_t pitch, std::int32_t height,
     std::span<const OriginalWeaponVisualVertex, 4U> vertices,
     const OriginalWeaponVisualLookup& lookup,
-    std::span<const std::uint16_t, 32U> palette) noexcept;
+    std::span<const std::uint16_t, 32U> palette,
+    std::span<const std::uint8_t> visibility_mask = {}) noexcept;
 
 // Bounded approximation of the original Laser subtype-4 visual. Its dimensions
 // and green palette use the original initializer; projection of the quad,

@@ -212,6 +212,7 @@ __declspec(dllimport) DWORD __stdcall GetTickCount(void);
 __declspec(dllimport) void __stdcall GetSystemTimeAsFileTime(void* file_time);
 __declspec(dllimport) BOOL __stdcall MoveFileExA(LPCSTR lpExistingFileName, LPCSTR lpNewFileName, DWORD dwFlags);
 __declspec(dllimport) BOOL __stdcall ReadFile(HANDLE hFile, LPVOID lpBuffer, DWORD nNumberOfBytesToRead, DWORD* lpNumberOfBytesRead, LPVOID lpOverlapped);
+__declspec(dllimport) BOOL __stdcall ReadProcessMemory(HANDLE process, const void* address, void* buffer, DWORD size, DWORD* bytes_read);
 __declspec(dllimport) void __stdcall Sleep(DWORD dwMilliseconds);
 __declspec(dllimport) BOOL __stdcall VirtualProtect(LPVOID lpAddress, DWORD dwSize, DWORD flNewProtect, DWORD* lpflOldProtect);
 __declspec(dllimport) BOOL __stdcall WriteFile(HANDLE hFile, const void* lpBuffer, DWORD nNumberOfBytesToWrite, DWORD* lpNumberOfBytesWritten, LPVOID lpOverlapped);
@@ -468,6 +469,7 @@ static uint32_t g_smoke_dump = 0U;
 /* Opt-in read-only subtype-4 projectile renderer snapshot. */
 static uint32_t g_fun_weapon_visual_trace = 0U;
 static uint32_t g_fun_weapon_visual_pixels = 0U;
+static uint32_t g_fun_weapon_visual_visibility = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
 static uint32_t g_fun_prepare_pickup = 0U;
@@ -964,6 +966,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_weapon_visual_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_PIXELS")) {
         g_fun_weapon_visual_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_WEAPON_VISUAL_VISIBILITY")) {
+        g_fun_weapon_visual_visibility = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
         g_fun_rng_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_COSMETIC_RNG_TRACE")) {
@@ -1625,6 +1629,47 @@ static void __fastcall hook_weapon_visual(void* ctx, uint32_t unused_edx,
             WriteFile(file, header, sizeof(header), &written, 0);
             WriteFile(file, ctx, 0x646U, &written, 0);
             ++rows;
+        }
+    }
+    /* Opt-in bounded snapshots of the original call's row-pointer table and
+     * span backing storage. ReadProcessMemory avoids dereferencing invalid
+     * pointers; read failures are recorded and never change the game draw. */
+    if (g_fun_weapon_visual_visibility && ctx && tick != 0xFFFFFFFFU) {
+        static HANDLE vis_file = INVALID_HANDLE_VALUE;
+        static uint32_t vis_rows = 0U;
+        if (vis_rows < 64U) {
+            static uint8_t pointer_table[0x304U], span_buffer[0x1000U];
+            DWORD ntable = 0U, nspans = 0U, written = 0U;
+            memset(pointer_table, 0, sizeof(pointer_table));
+            memset(span_buffer, 0, sizeof(span_buffer));
+            const BOOL table_ok = ReadProcessMemory((HANDLE)(uintptr_t)-1, pixels, pointer_table, sizeof(pointer_table), &ntable);
+            const BOOL spans_ok = ReadProcessMemory((HANDLE)(uintptr_t)-1, visibility, span_buffer, sizeof(span_buffer), &nspans);
+            const uint32_t header[8] = {tick, (uint32_t)(uintptr_t)pixels,
+                (uint32_t)(uintptr_t)visibility, (uint32_t)flag, ntable, nspans,
+                (uint32_t)table_ok, (uint32_t)spans_ok};
+            if (vis_file == INVALID_HANDLE_VALUE)
+                vis_file = CreateFileA(QA_IO_DIR "\\fun_weapon_visibility.bin", GENERIC_WRITE,
+                                       FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (vis_file != INVALID_HANDLE_VALUE) {
+                WriteFile(vis_file, header, sizeof(header), &written, 0);
+                WriteFile(vis_file, pointer_table, sizeof(pointer_table), &written, 0);
+                WriteFile(vis_file, span_buffer, sizeof(span_buffer), &written, 0);
+                /* Each pointer is separately backed; capture up to 128 bytes
+                 * per row and record failed or partial safe reads. */
+                for (uint32_t row = 0; row < 0x304U / 4U; ++row) {
+                    uint8_t row_data[128U];
+                    uint32_t address = 0U;
+                    DWORD count = 0U;
+                    memset(row_data, 0, sizeof(row_data));
+                    memcpy(&address, pointer_table + row * 4U, 4U);
+                    if (table_ok && address >= 0x10000U && address < 0x7fff0000U)
+                        ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)address,
+                                          row_data, sizeof(row_data), &count);
+                    WriteFile(vis_file, &count, sizeof(count), &written, 0);
+                    WriteFile(vis_file, row_data, sizeof(row_data), &written, 0);
+                }
+                ++vis_rows;
+            }
         }
     }
     /* Optional exact before/after viewport buffers. Dimensions and pointer are

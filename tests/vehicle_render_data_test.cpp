@@ -2085,6 +2085,13 @@ int main() {
             correct &= pixels[static_cast<std::size_t>(y * 6 + x)] == expected;
         }
         ok &= check(correct, "weapon quad uses half-open scanline and edge bounds");
+        std::array<std::uint8_t, 36U> occluded{};
+        occluded[2U * 6U + 3U] = 1U;
+        pixels.fill(0U);
+        ok &= check(mcr::render::rasterize_original_weapon_visual_unoccluded(
+                        pixels, 6, 6, quad, lookup, palette, occluded) &&
+                        pixels[2U * 6U + 3U] == 0U && pixels[2U * 6U + 4U] == 0xf800U,
+                    "weapon visibility mask hides selected pixels without stopping the span");
         const auto before = pixels;
         ok &= check(!mcr::render::rasterize_original_weapon_visual_unoccluded(
                         pixels, 7, 6, quad, lookup, palette) && pixels == before,
