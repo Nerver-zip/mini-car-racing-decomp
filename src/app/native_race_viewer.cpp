@@ -2100,6 +2100,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> plasma_sprite_bank;
     std::array<std::optional<formats::Bm15SpriteBank>, 5U> rear_object_sprite_banks;
     std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::HudSprite> fun_armor_banner;
@@ -2112,6 +2113,17 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
+        // DAT 357 effect 21 is the single-frame subtype-1 Plasma sprite.
+        constexpr std::size_t plasma_bank_offset = 52048U;
+        if (fire_sprite_bank_data.size() > plasma_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(plasma_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 1U && bank->frames.size() == 1U &&
+                bank->frames[0].width == 50U && bank->frames[0].height == 33U &&
+                bank->frames[0].x_offset == -25 && bank->frames[0].y_offset == -9)
+                plasma_sprite_bank = *bank;
+        }
         // DAT 357 effect entry 111 points to this 23-frame BM15 bank.
         constexpr std::size_t flag_bank_offset = 142829U;
         if (fire_sprite_bank_data.size() > flag_bank_offset) {
@@ -4264,6 +4276,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     // native visibility remain subject to frame comparison.
                     for (const auto& rendered_shot : fun_projectile_shots) {
                         const auto& shot = rendered_shot.motion;
+                        if (rendered_shot.weapon_id == 2 && plasma_sprite_bank) {
+                            composite_bm15_sprite(*plasma_sprite_bank, 0U,
+                                shot.position.x, shot.position.y, shot.position.z);
+                            continue;
+                        }
                         const auto quad_palette = render::original_weapon_quad_palette(rendered_shot.weapon_id);
                         if (quad_palette) {
                             if (weapon_lookup) {

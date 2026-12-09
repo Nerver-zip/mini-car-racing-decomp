@@ -367,8 +367,9 @@ def main() -> int:
         lines += ["AUDIO_TRACE=1"]
     for extra in args.shim:
         key, sep, value = extra.partition("=")
-        if not sep or not key.startswith("FUN_") or key in ("FUN_TRACE",) and value != "1":
-            raise SystemExit(f"--shim takes FUN_*=VALUE pairs, got {extra!r}")
+        if (not sep or not (key.startswith("FUN_") or key == "SCENE_DUMP") or
+                key in ("FUN_TRACE", "SCENE_DUMP") and value != "1"):
+            raise SystemExit(f"--shim takes FUN_*=VALUE or SCENE_DUMP=1, got {extra!r}")
         lines += [f"{key}={value}"]
     lines += [f"KEY={s}:{e}:{m:#04x}" for s, e, m in p0_spans]
     pose_values: list[int] | None = None

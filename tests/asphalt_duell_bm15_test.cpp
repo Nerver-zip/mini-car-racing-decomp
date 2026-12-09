@@ -145,6 +145,16 @@ bool validate_real_dat(const char* path) {
           spark->frames[0].width == 12U && spark->frames[0].height == 9U &&
           spark->frames[1].x_offset == -6 && spark->frames[1].y_offset == -9;
 
+    // Effect 21 is the single-frame projectile sprite selected for Plasma.
+    constexpr std::size_t plasma_offset = 52048U;
+    if (resource.size() <= plasma_offset) return false;
+    const auto plasma_result = parse_bm15_sprite_bank(
+        std::span<const std::byte>{resource}.subspan(plasma_offset));
+    const auto* plasma = std::get_if<Bm15SpriteBank>(&plasma_result);
+    ok &= plasma && plasma->frame_count == 1U && plasma->frames.size() == 1U &&
+          plasma->frames[0].width == 50U && plasma->frames[0].height == 33U &&
+          plasma->frames[0].x_offset == -25 && plasma->frames[0].y_offset == -9;
+
     // Rear-object DAT 357 BM15 banks (FUN_0040f060: mine, oil, glue, emp, cluster).
     struct RearBankExpect {
         std::size_t offset;

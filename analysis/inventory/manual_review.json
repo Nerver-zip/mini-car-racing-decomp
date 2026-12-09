@@ -1190,7 +1190,7 @@
   },
   "fn_00411e10": {
    "binary_understanding": "analyzed",
-   "rationale": "Pinned x86 and original Laser and purchased Disruptor draws establish their subtype-4 routing and palette selectors; the Disruptor matches 16 captured draw buffers with original origins and visibility. Other subtypes and full-scene parity remain unverified. See MCR-13-LASER-PRESENTATION.md."
+   "rationale": "Pinned x86 and original Laser and purchased Disruptor draws establish their subtype-4 routing and palette selectors; the Disruptor matches 16 captured draw buffers with original origins and visibility. One purchased Plasma capture identifies subtype 1 and effect 21 frame 0. Other subtypes and full-scene parity remain unverified. See MCR-13-LASER-PRESENTATION.md."
   },
   "fn_004125c0": {
    "binary_understanding": "analyzed",

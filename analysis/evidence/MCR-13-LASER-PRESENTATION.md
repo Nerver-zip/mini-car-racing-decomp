@@ -633,3 +633,23 @@ c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_quad_verify.cpp \
 ```
 
 The native viewer now selects the same quad and palette for weapon ID 8; a headless test checks the Laser/Disruptor selection and excludes other IDs. Without the pinned lookup tables, the existing white-marker fallback remains for Disruptor. The native `--mode capture --disruptor-fixture --track-count 1` frontend smoke passed and its tick-410 frame shows two magenta streaks. That is a single-player Capture fixture with a different model, while the original is two-player Deathmatch, so the in-game images are illustrative and do not establish pixel parity. Full-scene draw order, independent visibility, other orientations and projectile subtypes remain open.
+
+## Plasma sprite presentation (round 99)
+
+The hash-pinned executable `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` selects subtype 1 for the captured Plasma (weapon ID 2). At `0x411fa3..0x41202f` the original divides the signed shot lifetime by the descriptor's positive divisor, takes the remainder modulo its frame count, selects the scene sprite by descriptor index and writes the frame byte. For Plasma the captured descriptor is sprite slot 1, subtype 1, frame count 1 and divisor 4, so every nonnegative lifetime selects frame 0.
+
+The isolated `mcr13-r99-plasma-visual-b` run purchased Plasma on model 3 in world-41 Deathmatch, fired during ticks 500–505 and recorded the unmodified race. The manifest reports `captured`, verified hooks, race entry and restored profile. At tick 510, the live projectile is ID 2 with lifetime 473; the scene lookup maps DAT 357 effect 21 to sprite slot 1, type 1. The hash-pinned DAT (`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`) has effect 21's single BM15 frame at resource-relative offset 52048, sized 50×33 with anchor (-25,-9). Most of that rectangle is transparent; the visible sprite in the original tick-510 frame is a small blue-white projectile. Reproduce the run with:
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r99-plasma-visual-b --drivers 2 --buy weapon:4 --model 3 \
+  --world 41 --p0-key 500:506:0x40 --end-tick 570 --timeout 480 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --shim SCENE_DUMP=1 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=508 \
+  --shim FUN_CAPTURE=510 --shim FUN_CAPTURE=514 --shim FUN_CAPTURE=520 \
+  --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_plasma_visual_verify.py \
+  analysis/raw/qa-harness/mcr13-r99-plasma-visual-b/qa-io
+```
+
+The verifier reports `weapon=2 lifetime=473 subtype=1 effect=21 slot=1 frame=0`. The native viewer loads this bank from local DAT 357 and composites frame 0 for Plasma, retaining the white marker fallback if it cannot load the bank. The asset-dependent BM15 test checks the bank dimensions and anchor, and the native Capture fixture passed and produced a blue-white projectile at tick 410. The original uses two-player split screen and a different vehicle and mode, so the original/native screenshots are illustrative; they do not establish pixel equality. Original sprite draw output, layer occlusion and ordering, other views, impacts and other subtype-1 weapons remain unverified. The local frame, scene dumps and assets stay ignored.
