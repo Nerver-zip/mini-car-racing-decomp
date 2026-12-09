@@ -1168,6 +1168,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_00437eb0": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and 20 captured Laser draws verify the bounded fixed-point X/Y vertex transform against 80 screen vertices. Matrix construction, depth, bounds and visibility remain open; see MCR-13-LASER-PRESENTATION.md."
+  },
   "fn_00438020": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned x86 and 20 captured unoccluded Laser draws establish bounded quad scan conversion and RGB565 blend with original projected vertices, palette and tables. Projection, visibility and native integration remain unresolved; see MCR-13-LASER-PRESENTATION.md."

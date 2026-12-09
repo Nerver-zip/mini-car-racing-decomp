@@ -1,6 +1,7 @@
 // Compare captured original subtype-4 viewport buffers against the portable
 // unoccluded quad scan converter. The canonical EXE is supplied locally.
 #include "mcr/render/fun_projectile_visual.hpp"
+#include "mcr/render/native_projection.hpp"
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -33,6 +34,7 @@ int main(int argc, char** argv) {
             std::span<const std::uint8_t, 1024U>(exe.data()+0x6404cU, 1024U),
             std::span<const std::uint8_t, 1024U>(exe.data()+0x6444cU, 1024U));
         std::size_t cursor = 0U, records = 0U, changed = 0U, mismatches = 0U;
+        std::size_t coefficients = 0U, vertex_mismatches = 0U;
         for (std::size_t off = 0U; off < contexts.size(); off += context_size) {
             if (cursor + 16U > pixels.size()) throw std::runtime_error("truncated pixel header");
             const auto tick = u32(pixels, cursor), pitch = u32(pixels, cursor+4U), height = u32(pixels, cursor+8U);
@@ -46,10 +48,26 @@ int main(int argc, char** argv) {
             std::array<std::uint16_t, 32U> palette{};
             for (std::size_t i = 0; i < palette.size(); ++i) palette[i] = u16(contexts, palette_offset + 2U*i);
             std::array<mcr::render::OriginalWeaponVisualVertex, 4U> vertices{};
+            std::array<std::int32_t, 12U> matrix{};
+            for (std::size_t i = 0; i < matrix.size(); ++i) {
+                const auto value = std::bit_cast<float>(u32(contexts, base + 0x15cU + i * 4U));
+                matrix[i] = mcr::render::native_projection_coefficient_to_8_8(value);
+                if (matrix[i] != std::bit_cast<std::int32_t>(u32(contexts, base + 0x19cU + i * 4U)))
+                    throw std::runtime_error("fixed-point coefficient mismatch");
+                ++coefficients;
+            }
+            const std::array<std::int32_t, 2U> origin{{
+                std::bit_cast<std::int32_t>(u32(contexts, base + 0x0cU)),
+                std::bit_cast<std::int32_t>(u32(contexts, base + 0x10U))}};
             for (std::size_t i = 0; i < vertices.size(); ++i) {
                 const auto vertex = base + 0x3cU + i * 0x1cU;
-                vertices[i] = {std::bit_cast<std::int32_t>(u32(contexts, vertex + 0x0cU)),
-                               std::bit_cast<std::int16_t>(u16(contexts, vertex + 0x18U))};
+                const std::array<std::int32_t, 3U> local{{
+                    std::bit_cast<std::int32_t>(u32(contexts, vertex)),
+                    std::bit_cast<std::int32_t>(u32(contexts, vertex + 4U)),
+                    std::bit_cast<std::int32_t>(u32(contexts, vertex + 8U))}};
+                vertices[i] = mcr::render::project_original_weapon_visual_vertex(local, matrix, origin);
+                vertex_mismatches += vertices[i].x_16_16 != std::bit_cast<std::int32_t>(u32(contexts, vertex + 0x0cU)) ||
+                    vertices[i].y != std::bit_cast<std::int16_t>(u16(contexts, vertex + 0x18U));
             }
             std::vector<std::uint16_t> output(size / 2U);
             for (std::size_t i = 0; i < output.size(); ++i) output[i] = u16(pixels, cursor + 16U + i*2U);
@@ -63,7 +81,9 @@ int main(int argc, char** argv) {
             ++records; cursor += 16U + 2U * size;
         }
         if (cursor != pixels.size() || records == 0U || changed == 0U) throw std::runtime_error("empty or trailing capture");
-        std::cout << "records=" << records << " changed_pixels=" << changed << " mismatches=" << mismatches << '\n';
-        return mismatches == 0U ? 0 : 1;
+        std::cout << "records=" << records << " coefficients=" << coefficients
+                  << " vertex_mismatches=" << vertex_mismatches << " changed_pixels=" << changed
+                  << " mismatches=" << mismatches << '\n';
+        return mismatches == 0U && vertex_mismatches == 0U ? 0 : 1;
     } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 2; }
 }

@@ -2,11 +2,30 @@
 #include "mcr/render/native_drive_scene.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 
 namespace mcr::render {
+
+OriginalWeaponVisualVertex project_original_weapon_visual_vertex(
+    std::array<std::int32_t, 3U> local,
+    std::span<const std::int32_t, 12U> transform,
+    std::array<std::int32_t, 2U> screen_origin) noexcept {
+    // x86 IMUL/ADD and SHL use low 32 bits; avoid signed-overflow UB.
+    const auto row = [&](std::size_t base) {
+        auto value = static_cast<std::uint32_t>(transform[base + 3U]) << 8U;
+        for (std::size_t j = 0; j < 3U; ++j)
+            value += static_cast<std::uint32_t>(transform[base + j]) *
+                     static_cast<std::uint32_t>(local[j]);
+        return value;
+    };
+    const auto x = (static_cast<std::uint32_t>(screen_origin[0]) << 16U) + row(0U);
+    const auto y = (static_cast<std::uint32_t>(screen_origin[1]) << 16U) - row(4U);
+    return {std::bit_cast<std::int32_t>(x),
+            std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(y >> 16U))};
+}
 
 OriginalWeaponVisualLookup prepare_original_weapon_visual_lookup(
     std::span<const std::uint8_t, 1024U> alpha_source,

@@ -32,6 +32,13 @@ struct OriginalWeaponVisualVertex {
     std::int16_t y{};
 };
 
+// Projects one local vertex using the original's already-composed fixed-point
+// transform and screen origin. Transform construction and visibility are separate.
+[[nodiscard]] OriginalWeaponVisualVertex project_original_weapon_visual_vertex(
+    std::array<std::int32_t, 3U> local,
+    std::span<const std::int32_t, 12U> transform,
+    std::array<std::int32_t, 2U> screen_origin) noexcept;
+
 // FUN_00438020 scan conversion for a bounded convex quad with no occlusion.
 // Lookup tables, projected vertices, and RGB565 palette are caller-provided.
 // General visibility runs and original projection are not implemented here.

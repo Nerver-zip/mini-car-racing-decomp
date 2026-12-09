@@ -301,7 +301,9 @@ The portable scan converter was given each captured draw's original projected
 vertices and palette, original before-draw viewport, and lookup table bytes
 read locally from the pinned executable at file offsets `0x6404c` and
 `0x6444c`. It reproduces the entire after-draw viewport for all 20 captured
-calls: `records=20 changed_pixels=1880 mismatches=0`. This comparison checks
+calls. The comparator now derives the projected vertices from the original
+captured floating-point matrix and screen origin: `records=20 coefficients=240
+vertex_mismatches=0 changed_pixels=1880 mismatches=0`. This comparison checks
 unchanged pixels too. The test is reproducible with the ignored r87 capture:
 
 ```sh
@@ -327,15 +329,41 @@ at context `+0x19c`; the original caller supplies the screen origin stored at
 `+0x0c` and `+0x10`. For these recorded, non-overflowing values, the resulting
 absolute screen X is `(origin_x << 16) + dot(matrix_x, vertex) +
 (matrix_x_translation << 8)`; screen Y is the corresponding origin minus the
-matrix Y result, shifted right 16. An independent check of the stored matrices,
-vertices and resulting screen coordinates reports `records=20 vertices=80
-mismatches=0`:
+matrix Y result, shifted right 16. The original `FUN_004255d0` (RVA `0x255d0`) converts each stored float to a
+fixed coefficient by truncating `(value * 256 + 0.5)` toward zero. An
+independent check of the 240 captured coefficients and 80 vertices reports
+zero mismatches:
 
 ```sh
 python3 analysis/qa_harness/fun_weapon_projection_verify.py \
   analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual.bin
 ```
 
-This checks captured intermediate values against each other. It does not show
-that the native game constructs the same matrix or screen origin, and it does
-not test overflow, clipping or visibility.
+The portable `project_original_weapon_visual_vertex` applies the x86 low-word
+integer transform and the screen origin. The C++ full-buffer comparator uses
+that function and the existing `native_projection_coefficient_to_8_8` helper,
+starting from the captured float matrix rather than the captured projected
+vertices. The C++ unit test covers screen Y inversion; the 20 actual draws
+cover the bounded matrix-to-viewport chain. This does not show that the native
+game constructs the same matrix or screen origin, and it does not test
+overflow, clipping or visibility.
+
+The producer's `0x4120ed..0x41214b` computes direction-derived angles with
+x87 `fpatan`, scales them by the pinned floats at `0x45c5e4` and `0x45c5fc`,
+and stores 16-bit angle words; `0x42440a..0x42445c` converts those words back
+to radians using the float at `0x45cfac`. The prepared horizontal shots' logged
+direction is approximately `(-4.37114e-8, 1, 0)`, which yields yaw word 16383
+under the candidate calculation. Multiplying the captured view basis by that
+candidate Z rotation is within `5.26e-6` of each float coefficient across
+all 20 captured matrices:
+
+```sh
+python3 analysis/qa_harness/fun_weapon_matrix_verify.py \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual.bin \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_proj_state.bin
+```
+
+This check requires the recorded shots to share a horizontal direction. It
+compares float values with a tolerance, not exact x87 operations or original
+angle-word instrumentation. Other directions, pitch, rotations, frame timing,
+and native camera-basis construction remain unverified.

@@ -2045,6 +2045,12 @@ int main() {
     }
     {
         using mcr::render::OriginalWeaponVisualVertex;
+        const std::array<std::int32_t, 12U> transform{{
+            65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 0, 0}};
+        const auto projected = mcr::render::project_original_weapon_visual_vertex(
+            {2, -3, 0}, transform, {20, 30});
+        ok &= check(projected.x_16_16 == 22 * 65536 && projected.y == 33,
+                    "weapon projection applies fixed-point transform and inverted screen Y");
         mcr::render::OriginalWeaponVisualLookup lookup;
         lookup.alpha.fill(8U);
         std::array<std::uint16_t, 32U> palette{};
