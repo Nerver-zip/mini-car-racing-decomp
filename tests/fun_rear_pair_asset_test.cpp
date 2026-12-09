@@ -560,6 +560,74 @@ int main(int argc, char** argv) {
               "homing: P1 vy at tick 537 matches the original");
     }
 
+    {
+        // r69: purchased Homing, one moving and one parked opponent. The
+        // projectile turns toward P1, then changes direction while P2 becomes
+        // nearer; the selected target pointer itself was not traced.
+        auto p0 = make_spec(0, model_van, *view_van, p1_grid_pose);
+        auto p1 = make_spec(1, model_micro, *view_micro, p1_grid_pose);
+        auto p2 = make_spec(2, model_micro, *view_micro, p1_grid_pose);
+        p0.initial.pos_x = from_bits(0x4015ee3ae0665008ULL);
+        p0.initial.pos_y = from_bits(0xc003e3d348000000ULL);
+        p1.initial.pos_x = 4.852646; p1.initial.pos_y = -2.25;
+        p2.initial.pos_x = 4.552646; p2.initial.pos_y = -2.64;
+        for (auto* p : {&p1, &p2}) {
+            p->initial.yaw = 1.570796;
+            p->initial.forward_x = 0.0;
+            p->initial.forward_y = 1.0;
+        }
+        p0.front_weapon_ids = {front_homing, -1, -1};
+        p0.equipment.front[0] = {1U, 1U, 1U};
+        p0.muzzle_half_extent = homing_muzzle_half_extent;
+        for (std::size_t t = 504; t <= 506; ++t) p0.script[t].fire_held[0] = true;
+        apply_span(p1.script, 500U, 560U, 0x01U);
+        CombatScenarioConfig config;
+        config.participants = {p0, p1, p2};
+        CombatScenario scenario(course, config);
+        struct Sample { std::uint64_t tick; float x, y, dy; };
+        constexpr std::array<Sample, 6U> samples{{
+            {504U, 5.337757111F, -2.439168692F, 0.005235876F},
+            {540U, 4.828006268F, -2.352153301F, 0.318835199F},
+            {544U, 4.750505924F, -2.323292255F, 0.366907090F},
+            {545U, 4.730441093F, -2.315685034F, 0.354515374F},
+            {549U, 4.646234035F, -2.287034512F, 0.302473813F},
+            {560U, 4.388484478F, -2.205240488F, 0.302473813F},
+        }};
+        std::size_t next = 0U;
+        for (std::uint64_t tick = 0; tick <= 560U; ++tick) {
+            if (tick == 499U)
+                scenario.probe_set_car_pose(0U, 5.482646, -2.439214, 0.0, 3.141593, 0.0, 0.0);
+            scenario.step();
+            if (tick != samples[next].tick) continue;
+            const auto& expected = samples[next++];
+            const auto& shots = scenario.shots(0U);
+            check(shots.size() == 1U, "three-car Homing remains live at captured sample");
+            if (shots.size() == 1U)
+                check(std::fabs(shots[0].motion.position.x - expected.x) < 2e-5F &&
+                          std::fabs(shots[0].motion.position.y - expected.y) < 2e-5F &&
+                          std::fabs(shots[0].motion.direction.y - expected.dy) < 2e-5F,
+                      "three-car Homing trajectory matches original sample");
+            check(scenario.car(1U).current_health == 60 && scenario.car(2U).current_health == 60,
+                  "three-car Homing misses both opponents in the captured window");
+        }
+        check(next == samples.size(), "all three-car Homing samples checked");
+
+        // Deliberate counterfactual: without P2, the native missile continues
+        // turning toward P1 at 545 and diverges from the captured trajectory.
+        config.participants = {p0, p1};
+        CombatScenario p1_only(course, config);
+        for (std::uint64_t tick = 0; tick <= 545U; ++tick) {
+            if (tick == 499U)
+                p1_only.probe_set_car_pose(0U, 5.482646, -2.439214, 0.0, 3.141593, 0.0, 0.0);
+            p1_only.step();
+        }
+        const auto& counterfactual = p1_only.shots(0U);
+        check(counterfactual.size() == 1U &&
+                  std::fabs(counterfactual[0].motion.direction.y - 0.379234016F) < 2e-5F &&
+                  std::fabs(counterfactual[0].motion.direction.y - 0.354515374F) > 0.02F,
+              "removing P2 changes the native turn at the original transition");
+    }
+
     if (failures == 0) std::cout << "PASS: fun_rear_pair_asset\n";
     return failures == 0 ? 0 : 1;
 }

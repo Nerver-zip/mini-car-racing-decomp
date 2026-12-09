@@ -1794,6 +1794,7 @@
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
@@ -1896,6 +1897,7 @@
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md",
      "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
@@ -8242,7 +8244,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser and machine-gun trajectories and one world-41 ID-3 speed/position sequence at ticks 504\u2013510; the x87 extended-precision advance (D5) matches prepared w42 Quantumtorpedo, Swarmer and w43 Quantumtorpedo over 602 ticks, XY within 5e-7",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native supports a statically reconstructed ID-1 steering path and matches one original no-target launch and seven original samples with one injected three-target geometry; one moving-target pursuit is observed (round 4, `mcr13-homing-m4-mov-a`: P1 driven +Y, hit at tick 537, native exact); natural multi-car pursuit and other target geometries remain unverified. Native advances straight IDs 0, 2, 3, 4, 5, 6, 7 and 8, including captured ID-3 acceleration and speed cap; ID-8's stationary launch and initial acceleration now match original samples through tick 510; its speed clamp remains native-only. ID-3 edge expiry is observed in the following `FUN_00412ad0` call; natural homing pursuit, broad bounds behavior and broader Plasma trajectories remain unverified. Four original ID-2 world-41 samples match native. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
+     "limitations": "Native supports a statically reconstructed ID-1 steering path and matches one original no-target launch and seven original samples with one injected three-target geometry; one moving-target pursuit is observed (round 4, `mcr13-homing-m4-mov-a`: P1 driven +Y, hit at tick 537, native exact); one prepared three-car pursuit with a moving and a parked opponent matches the native trajectory; a target switch is inferred but not directly traced ([evidence](../analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md)). Natural multi-car pursuit and other target geometries remain unverified. Native advances straight IDs 0, 2, 3, 4, 5, 6, 7 and 8, including captured ID-3 acceleration and speed cap; ID-8's stationary launch and initial acceleration now match original samples through tick 510; its speed clamp remains native-only. ID-3 edge expiry is observed in the following `FUN_00412ad0` call; natural homing pursuit, broad bounds behavior and broader Plasma trajectories remain unverified. Four original ID-2 world-41 samples match native. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_projectile.hpp",
