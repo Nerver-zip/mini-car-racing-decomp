@@ -98,3 +98,38 @@ original/native combat states and viewports before claiming visual parity.
 Other weapon subtypes and particle paths remain separately unresolved.
 Screenshots and original traces stay in ignored local storage; the PR embeds
 GitHub-hosted attachments.
+
+## Controlled-target elimination captures
+
+The isolated original run `analysis/raw/qa-harness/mcr13-r82-original-hit`
+used the canonical executable and DAT, purchased P0's Laser, and prepared P1 at
+`(5.482646, -0.439214, 0.04)` before firing. A shim preparation supplies the
+second Laser round. The original trace records P1 health `60 -> 20` at tick
+540 and `20 -> -20` at tick 618, both attributed to P0. The run manifest
+reports verified hooks, race entry and restored profile. Frame 620 shows
+`PTS: 1` in the attacker view and an explosion in the victim view.
+
+The native single-player controlled-target fixture places a stationary target
+two metres ahead, fires at ticks 400 and 480, and checks hit, elimination,
+score and 120-update respawn. Its tick-520 frame shows `PTS: 1`, but the target
+is outside the displayed owner view. These captures illustrate combat scoring;
+the different layouts and camera views prevent an explosion or pixel-parity
+comparison. The fixture previously opened its race menu after tick 480, before
+the second hit and respawn could complete when capture overhead was present;
+`mcr-fun-frontend-smoke.py` now waits for tick 720 before stopping this case.
+
+The original and native screenshots are attached to the PR; the original
+trace, screenshots and proprietary assets remain ignored local data. The
+original run uses these additional arguments to the purchase harness:
+
+```sh
+--p0-key 500:506:0x40 --p0-key 578:584:0x40 \
+--pose-um 5482646,-439214,40000,1570796,0,1000000 --pose-tick 499 \
+--shim FUN_PREPARE_CAR=1 --shim FUN_PREPARE_FRONT_TICK=576 \
+--shim FUN_PREPARE_FRONT_CAR=0 --shim FUN_PREPARE_FRONT_ID=4 \
+--shim FUN_CAPTURE=620 --keep-frames --end-tick 680
+```
+
+The native capture used `--mode deathmatch --laser-fixture
+--controlled-participants 1 --track-count 1` and
+`MCR_QA_EVIDENCE_TICKS=520` with the frontend smoke command above.

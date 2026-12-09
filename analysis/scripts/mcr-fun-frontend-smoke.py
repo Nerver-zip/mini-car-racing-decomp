@@ -329,7 +329,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if mine_physical:
                     smoke.send_input(smoke.KEY_HELPER, "Alt_L", "320", "240", "--hold-ms", "300", environment=env)
                 scenario.wait_race_frame(frames[1], process, timeout=timeout)
-                if (fixture_active and name == "keep") or cluster_hit_fixture or nitro_motion_fixture or jumpjet_fixture or upgraded_motion_fixture:
+                if (fixture_active and name == "keep") or cluster_hit_fixture or nitro_motion_fixture or jumpjet_fixture or upgraded_motion_fixture or controlled_participants:
                     scenario.wait_race_frame(keep_frame, process, timeout=timeout)
                 if repair_fixture or ammo_pickup_fixture or cluster_fixture:
                     scenario.wait_race_frame(repair_frame, process, timeout=timeout)
