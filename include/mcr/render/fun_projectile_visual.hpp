@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace mcr::render {
@@ -50,6 +51,13 @@ struct OriginalWeaponVisualVertex {
     std::array<std::int32_t, 3U> local,
     std::span<const std::int32_t, 12U> transform,
     std::array<std::int32_t, 2U> screen_origin) noexcept;
+
+// Bounded projectile direction and caller-provided screen placement. The
+// caller is responsible for matching original screen origin and visibility.
+[[nodiscard]] std::optional<std::array<OriginalWeaponVisualVertex, 4U>>
+prepare_original_laser_quad(formats::AsphaltDuellCoursePoint direction,
+                            std::span<const float, 16U> view_basis,
+                            std::array<std::int32_t, 2U> screen_origin) noexcept;
 
 // FUN_00438020 scan conversion for a bounded convex quad. An optional
 // viewport-sized byte mask suppresses nonzero pixels, preserving UV stepping.

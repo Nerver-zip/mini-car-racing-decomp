@@ -1,5 +1,6 @@
 #include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/native_projection.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -73,6 +74,33 @@ OriginalWeaponVisualVertex project_original_weapon_visual_vertex(
     const auto y = (static_cast<std::uint32_t>(screen_origin[1]) << 16U) - row(4U);
     return {std::bit_cast<std::int32_t>(x),
             std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(y >> 16U))};
+}
+
+std::optional<std::array<OriginalWeaponVisualVertex, 4U>>
+prepare_original_laser_quad(formats::AsphaltDuellCoursePoint direction,
+                            std::span<const float, 16U> view_basis,
+                            std::array<std::int32_t, 2U> screen_origin) noexcept {
+    const double dx = static_cast<float>(direction.x);
+    const double dy = static_cast<float>(direction.y);
+    const double dz = static_cast<float>(direction.z);
+    if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz) ||
+        (dx == 0.0 && dy == 0.0) ||
+        !std::all_of(view_basis.begin(), view_basis.end(), [](float v) { return std::isfinite(v); })) return std::nullopt;
+    constexpr float angle_scale = std::bit_cast<float>(0x4622f973U);
+    const auto yaw = static_cast<std::int32_t>(std::atan2(dy, dx) * static_cast<double>(angle_scale));
+    const auto pitch_angle = static_cast<float>(std::atan2(dz, std::hypot(dx, dy)));
+    const auto pitch = static_cast<std::int32_t>(-static_cast<double>(pitch_angle) * angle_scale);
+    const auto matrix = compose_original_weapon_visual_transform(view_basis,
+        {static_cast<std::uint16_t>(yaw), 0U, static_cast<std::uint16_t>(pitch)});
+    std::array<std::int32_t, 12U> fixed{};
+    for (std::size_t i = 0; i < fixed.size(); ++i)
+        fixed[i] = native_projection_coefficient_to_8_8(matrix[i]);
+    constexpr std::array<std::array<std::int32_t, 3U>, 4U> local{{
+        {{17, 4, 0}}, {{-17, 4, 0}}, {{-17, -4, 0}}, {{17, -4, 0}}}};
+    std::array<OriginalWeaponVisualVertex, 4U> result{};
+    for (std::size_t i = 0; i < result.size(); ++i)
+        result[i] = project_original_weapon_visual_vertex(local[i], fixed, screen_origin);
+    return result;
 }
 
 OriginalWeaponVisualLookup prepare_original_weapon_visual_lookup(

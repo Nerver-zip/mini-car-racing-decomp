@@ -807,6 +807,16 @@ bool native_sprite_pixel_visible(
     return false;
 }
 
+bool native_weapon_pixel_visible(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y, std::uint16_t mask) noexcept {
+    const auto row = static_cast<std::int64_t>(y) - top;
+    if (row < 0 || static_cast<std::uint64_t>(row) >= runs.rows.size()) return false;
+    for (const auto& run : runs.rows[static_cast<std::size_t>(row)])
+        if (x <= run.right_x) return (run.code & mask) == 0U;
+    return false;
+}
+
 bool apply_native_ground_shadow_rgb565(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     std::span<const NativeProjectedVertex> polygon,

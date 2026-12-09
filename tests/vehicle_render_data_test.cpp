@@ -1001,6 +1001,11 @@ int main() {
                 !mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 4, 5, 0x6U) &&
                 mcr::render::native_sprite_pixel_visible(sprite_rows, 5, 4, 5, 0x4U),
             "sprite pixels follow the half-open course runs and the layer mask");
+        ok &= check(mcr::render::native_weapon_pixel_visible(sprite_rows, 5, 4, 5, 0x6U) &&
+                        !mcr::render::native_weapon_pixel_visible(sprite_rows, 5, 5, 5, 0x6U) &&
+                        mcr::render::native_weapon_pixel_visible(sprite_rows, 5, 5, 5, 0x4U) &&
+                        !mcr::render::native_weapon_pixel_visible(sprite_rows, 5, 4, 6, 0x6U),
+                    "weapon visibility uses inclusive run endpoints and layer mask");
 
         mcr::render::NativeVisibilityRuns masked_rows;
         masked_rows.rows = {
@@ -2064,6 +2069,10 @@ int main() {
                         std::abs(quarter_turn[1] + 1.0F) < 1e-5F &&
                         std::abs(quarter_turn[4] - 1.0F) < 1e-5F,
                     "weapon transform respects identity and quarter-turn angle words");
+        const auto laser_quad = mcr::render::prepare_original_laser_quad({1, 0, 0}, identity, {20, 30});
+        ok &= check(laser_quad && (*laser_quad)[0].x_16_16 == 20 * 65536 + 17 * 256 &&
+                        !mcr::render::prepare_original_laser_quad({0, 0, 0}, identity, {20, 30}),
+                    "Laser quad projects local coordinates and rejects zero direction");
         const std::array<std::int32_t, 12U> transform{{
             65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 0, 0}};
         const auto projected = mcr::render::project_original_weapon_visual_vertex(

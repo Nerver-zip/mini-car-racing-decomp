@@ -185,6 +185,12 @@ struct NativeSkidWheelTrail {
     const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
     std::int32_t y, std::uint16_t mask) noexcept;
 
+// FUN_00438020 tests the first span whose right endpoint is >= X. Unlike
+// sprite blits, the selected endpoint is inclusive (0x438433..0x43849d).
+[[nodiscard]] bool native_weapon_pixel_visible(
+    const NativeVisibilityRuns& runs, std::int32_t top, std::int32_t x,
+    std::int32_t y, std::uint16_t mask) noexcept;
+
 // Mode-1 scanlines operate at twice the horizontal target resolution. The
 // original consumer includes the transformed right endpoint when selecting a run.
 [[nodiscard]] std::optional<std::uint16_t> native_visibility_mode1_code(

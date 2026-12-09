@@ -79,6 +79,9 @@ the original draw contribution.
 
 ## Native and remaining work
 
+The original placeholder described below was replaced by the native quad path
+documented in the final section; the original screenshots remain historical.
+
 The viewer now preserves the shot's weapon ID and renders ID 4 using
 `draw_approximate_laser` (`src/render/fun_projectile_visual.cpp`). It projects
 an oriented, green streak using the original initializer's local coordinate
@@ -287,6 +290,9 @@ existing beam remains an explicitly inaccurate placeholder.
 
 ## Captured unoccluded quad scan conversion
 
+The native integration status in this section is superseded by the final
+section, which records the later viewer change.
+
 For the pinned executable SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
 inspection of `FUN_00438020` (RVA `0x38020`, instructions
@@ -450,6 +456,8 @@ The runner retains all game-derived traces and images under ignored paths.
 
 ## Captured visibility rows for the pitched Laser
 
+The integration status below is superseded by the final section.
+
 The isolated `mcr13-r94-laser-visibility` run repeats the prepared pitched
 Laser encounter. Its manifest reports `captured`, verified hooks, race entry
 and profile restoration. The opt-in `FUN_WEAPON_VISUAL_VISIBILITY` probe
@@ -485,3 +493,70 @@ The mask here comes from the original capture, not the native visibility map.
 Native screen placement and visibility generation, other scenes, broader
 orientation and full in-game frame parity remain unverified; the live native
 Laser remains the approximate placeholder.
+
+## Native quad integration and course visibility comparison
+
+The world-41 original `mcr13-r94-laser-visibility` capture records camera
+offset `(6430, 2420)` at tick 514. Supplying that offset, the captured
+quad bounds, and the local world-41 visibility resource to the native course
+run builder matches original visibility decisions at all 408 tested locations
+for each of draw records 7 and 8. `FUN_00438020` selects the first run whose
+right endpoint is greater than or equal to X (`0x438433..0x438449`), while
+the existing native sprite helper uses a half-open endpoint. The new
+`native_weapon_pixel_visible` implements the weapon rule; using the sprite
+rule disagreed at 15 and 17 positions respectively. Reproduction uses the
+hash-pinned local DAT and the ignored captured files:
+
+```sh
+sha256sum extracted/asphalt-duell/datfile.dat
+python3 - <<'PYCODE'
+import struct
+p = 'analysis/raw/qa-harness/mcr13-r94-laser-visibility/'
+with open('extracted/asphalt-duell/datfile.dat', 'rb') as f:
+    f.seek(41 * 8)
+    offset, length = struct.unpack('<II', f.read(8))
+    f.seek(offset)
+    open(p + 'course41.bin', 'wb').write(f.read(length))
+PYCODE
+c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_native_visibility_verify.cpp \
+  build/core/libmcr_vehicle_render_data.a build/core/libmcr_core.a -o /tmp/mcr-native-vis
+/tmp/mcr-native-vis \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/course41.bin \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_weapon_visual.bin \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_weapon_visibility.bin 6430 2420
+```
+
+Expected DAT SHA-256 is
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`;
+the standalone verifier does not check the hash. This checks two rows of
+draw calls in one prepared encounter, not all cameras or courses.
+
+The native viewer now composes the observed angle-word transform from shot
+direction, uses the existing race world-to-screen placement, builds native
+course runs, and renders the textured RGB565 quad using hash-pinned local
+tables and generated palettes. It uses the previous approximation when the
+local executable or the quad is unavailable. Native firing smoke on world 41
+passed and produced actual tick 410 and 420 frames under ignored
+`analysis/raw/qa-harness/mcr13-r95-laser-native-built/`. Those single-player
+frames are not frame-aligned with the split-screen original and do not prove
+pixel parity. The native screen-origin conversion, visibility beyond the two
+checked draws, other orientations, clipping, draw order, and whole-frame
+combat effects require original/native comparisons.
+
+A separate bounded screen-origin check invokes the actual native
+`project_original_race_world_point` with the world-41 payload metadata,
+recorded projectile positions and recorded camera offsets. Each of the 10
+top-view draw origins in the r94 capture matches one of the two recorded shot
+positions for the same tick (`records=10 mismatches=0`). The check excludes
+record 2, which belongs to the other split-screen view and has a different
+camera, and does not establish other shots or cameras:
+
+```sh
+c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_screen_origin_verify.cpp \
+  build/core/libmcr_vehicle_render_data.a build/core/libmcr_core.a -o /tmp/mcr-origin
+/tmp/mcr-origin \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/course41.bin \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_weapon_visual.bin \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_proj_state.bin \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/telemetry.bin
+```

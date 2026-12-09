@@ -63,6 +63,7 @@ int main(int argc, char** argv) {
                 ++basis_coefficients;
             }
             std::array<float, 16U> composed{};
+            std::optional<mcr::formats::AsphaltDuellCoursePoint> shot_direction;
             if (argc >= 5) {
                 std::size_t state = 0U;
                 while (state < states.size() && u32(states, state) != tick) state += 472U;
@@ -72,6 +73,7 @@ int main(int argc, char** argv) {
                 const float dx = std::bit_cast<float>(u32(states, shot + 12U));
                 const float dy = std::bit_cast<float>(u32(states, shot + 16U));
                 const float dz = std::bit_cast<float>(u32(states, shot + 20U));
+                shot_direction = mcr::formats::AsphaltDuellCoursePoint{dx, dy, dz};
                 if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz) || (dx == 0.0F && dy == 0.0F))
                     throw std::runtime_error("comparison requires a finite nonvertical shot");
                 for (std::size_t i = 1; i < u32(states, state + 8U); ++i) {
@@ -118,6 +120,9 @@ int main(int argc, char** argv) {
             const std::array<std::int32_t, 2U> origin{{
                 std::bit_cast<std::int32_t>(u32(contexts, base + 0x0cU)),
                 std::bit_cast<std::int32_t>(u32(contexts, base + 0x10U))}};
+            const auto native_quad = shot_direction ?
+                mcr::render::prepare_original_laser_quad(*shot_direction, native_basis, origin) : std::nullopt;
+            if (shot_direction && !native_quad) throw std::runtime_error("native quad preparation failed");
             for (std::size_t i = 0; i < vertices.size(); ++i) {
                 const auto vertex = base + 0x3cU + i * 0x1cU;
                 const std::array<std::int32_t, 3U> local{{
@@ -125,6 +130,9 @@ int main(int argc, char** argv) {
                     std::bit_cast<std::int32_t>(u32(contexts, vertex + 4U)),
                     std::bit_cast<std::int32_t>(u32(contexts, vertex + 8U))}};
                 vertices[i] = mcr::render::project_original_weapon_visual_vertex(local, matrix, origin);
+                if (native_quad && ((*native_quad)[i].x_16_16 != vertices[i].x_16_16 ||
+                                    (*native_quad)[i].y != vertices[i].y))
+                    throw std::runtime_error("native quad differs from captured transform");
                 vertex_mismatches += vertices[i].x_16_16 != std::bit_cast<std::int32_t>(u32(contexts, vertex + 0x0cU)) ||
                     vertices[i].y != std::bit_cast<std::int16_t>(u16(contexts, vertex + 0x18U));
             }

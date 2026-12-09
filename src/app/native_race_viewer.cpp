@@ -2090,6 +2090,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     }
     const auto wheel_texture = load_wheel_texture(options);
     const auto smoke_noise_table = load_smoke_noise_table(options);
+    const auto weapon_lookup_result = render::load_pinned_weapon_visual_lookup(options.executable_path);
+    const auto* weapon_lookup = std::get_if<render::OriginalWeaponVisualLookup>(&weapon_lookup_result);
+    const auto weapon_palettes = render::make_original_weapon_visual_palettes_rgb565();
     const auto destruction_assets = load_destruction_assets(options);
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
@@ -4256,11 +4259,53 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             *bank, 0U, p.x, p.y,
                             p.z + (item.definition == 10U ? 0.01F : 0.0F));
                     }
-                    // The Laser is a bounded subtype-4 approximation. Other
-                    // weapon visuals remain temporary markers.
+                    // The Laser uses the recovered subtype-4 quad when local
+                    // pinned tables are available. Screen placement and
+                    // native visibility remain subject to frame comparison.
                     for (const auto& rendered_shot : fun_projectile_shots) {
                         const auto& shot = rendered_shot.motion;
                         if (rendered_shot.weapon_id == 4) {
+                            if (weapon_lookup) {
+                                const auto projected = render::project_original_race_world_point(
+                                    {shot.position.x, shot.position.y, shot.position.z},
+                                    original_camera_matrix, course_camera_offsets());
+                                if (projected) {
+                                    const std::array<std::int32_t, 2U> origin{{
+                                        (*projected)[0] - course.camera[0],
+                                        (*projected)[1] - course.camera[1]}};
+                                    const auto quad = render::prepare_original_laser_quad(
+                                        shot.direction, original_camera_matrix, origin);
+                                    if (quad) {
+                                        auto left = (*quad)[0].x_16_16 >> 16, right = left;
+                                        auto top = static_cast<int>((*quad)[0].y), bottom = top;
+                                        for (const auto& vertex : *quad) {
+                                            left = std::min(left, vertex.x_16_16 >> 16);
+                                            right = std::max(right, vertex.x_16_16 >> 16);
+                                            top = std::min(top, static_cast<int>(vertex.y));
+                                            bottom = std::max(bottom, static_cast<int>(vertex.y));
+                                        }
+                                        const int width = static_cast<int>(course.raster.width);
+                                        const int height = static_cast<int>(course.raster.height);
+                                        std::vector<std::uint8_t> hidden;
+                                        if (course.visibility && left < right && top < bottom) {
+                                            const auto built = render::build_native_visibility_runs(
+                                                course.visibility->grid(), {left, top, right + 2, bottom + 1},
+                                                course.camera[0], course.camera[1]);
+                                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) {
+                                                hidden.resize(static_cast<std::size_t>(width) * height);
+                                                const std::uint16_t mask = rendered_shot.layer == 0 ? 6U : 4U;
+                                                for (int y = std::max(0, top); y < std::min(height, bottom); ++y)
+                                                    for (int x = std::max(0, left); x < std::min(width, right + 1); ++x)
+                                                        hidden[static_cast<std::size_t>(y) * width + x] =
+                                                            !render::native_weapon_pixel_visible(*runs, top, x, y, mask);
+                                            }
+                                        }
+                                        if (render::rasterize_original_weapon_visual_unoccluded(
+                                                composited_raster_pixels, width, height, *quad,
+                                                *weapon_lookup, weapon_palettes[0], hidden)) continue;
+                                    }
+                                }
+                            }
                             render::draw_approximate_laser(
                                 composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
                                 static_cast<std::int32_t>(course.raster.height), shot.position, shot.direction,
