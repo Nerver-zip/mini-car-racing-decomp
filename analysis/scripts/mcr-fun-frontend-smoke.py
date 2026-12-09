@@ -688,7 +688,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             image.convert("RGB").save(
                                 capture_output / f"{name}-track-{track}-tick-{tick}.png",
                                 format="PNG", optimize=True)
-                        if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") or env.get("MCR_QA_FUN_LASER_OCCLUSION"):
+                        if (env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") or env.get("MCR_QA_FUN_LASER_OCCLUSION") or
+                                env.get("MCR_QA_FUN_CAPTURE_STATE")):
                             trace = directory / f"race1_{tick}.txt"
                             if not trace.is_file():
                                 raise RuntimeError(f"missing projectile trace for tick {tick}")

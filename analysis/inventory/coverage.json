@@ -68,9 +68,9 @@
    "implementation": {
     "implemented": 37,
     "not_applicable": 0,
-    "not_implemented": 368,
+    "not_implemented": 367,
     "outside_scope": 0,
-    "partial": 171,
+    "partial": 172,
     "replaced": 0
    },
    "understanding": {
@@ -219,9 +219,9 @@
    "implementation": {
     "implemented": 37,
     "not_applicable": 0,
-    "not_implemented": 413,
+    "not_implemented": 412,
     "outside_scope": 0,
-    "partial": 178,
+    "partial": 179,
     "replaced": 10
    }
   },
@@ -245,9 +245,9 @@
    "implementation": {
     "implemented": 37,
     "not_applicable": 0,
-    "not_implemented": 41,
+    "not_implemented": 40,
     "outside_scope": 0,
-    "partial": 177,
+    "partial": 178,
     "replaced": 4
    }
   },
@@ -297,9 +297,9 @@
    "implementation": {
     "implemented": 37,
     "not_applicable": 570,
-    "not_implemented": 563,
+    "not_implemented": 562,
     "outside_scope": 0,
-    "partial": 179,
+    "partial": 180,
     "replaced": 10
    },
    "primary_category": {
@@ -362,8 +362,8 @@
     }
    },
    "implemented_any": {
-    "count": 225,
-    "percent": 35.3
+    "count": 226,
+    "percent": 35.4
    },
    "investigated": {
     "count": 268,
@@ -400,8 +400,8 @@
     }
    },
    "implemented_any": {
-    "count": 208,
-    "percent": 36.1
+    "count": 209,
+    "percent": 36.3
    },
    "investigated": {
     "count": 246,
@@ -438,7 +438,7 @@
     }
    },
    "implemented_any": {
-    "count": 226,
+    "count": 227,
     "percent": 18.0
    },
    "investigated": {
@@ -476,8 +476,8 @@
     }
    },
    "implemented_any": {
-    "count": 218,
-    "percent": 84.2
+    "count": 219,
+    "percent": 84.6
    },
    "investigated": {
     "count": 259,
@@ -552,8 +552,8 @@
     }
    },
    "implemented_any": {
-    "count": 226,
-    "percent": 16.6
+    "count": 227,
+    "percent": 16.7
    },
    "investigated": {
     "count": 269,
@@ -632,8 +632,8 @@
    "verified": 26
   },
   "input": {
-   "functions": 16,
-   "game_logic": 12,
+   "functions": 15,
+   "game_logic": 11,
    "implemented": 11,
    "verified": 5
   },
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "038b7f01933e70dd803fd3855dbedaecc67449350a5b0f3cdc1b6db690a371c6",
-    "manual_review": "8857e468fd8281423acd996e50ca3ee7007a2440aec44c24523366725cea1e92"
+    "function_map": "12e41a6f63fb4d38733b9ad42023d3749e3b0296457744b9727c7c4d5d200dc6",
+    "manual_review": "5d70a28fea35aed2305870a9a684ebe76a3d7434d1acfd77cb17f52c1b28e74e"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

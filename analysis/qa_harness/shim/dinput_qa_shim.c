@@ -4643,6 +4643,38 @@ static void dump_scene_objects(const uint8_t* coord, uint32_t sim_tick) {
             CloseHandle(sf);
         }
     }
+    /* Read source XYZ for every type-1 scene record while the original
+     * pointers are valid; retain failed reads and addresses in ignored QA. */
+    {
+        char path[96];
+        char* p = append_str(path, QA_IO_DIR "\\scene_sprite_sources_");
+        p = append_u32_pad6(p, sim_tick);
+        p = append_str(p, ".bin");
+        *p = '\0';
+        HANDLE file = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                  CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        const uint32_t count = rd_u32(scene, 0xdee0U);
+        if (file != INVALID_HANDLE_VALUE) {
+            if (count <= 1000U) {
+                const uint32_t head[] = {sim_tick, count};
+                DWORD written = 0U;
+                WriteFile(file, head, sizeof(head), &written, 0);
+                for (uint32_t i = 0U; i < count; ++i) {
+                    const uint8_t* record = scene + 0x1b84U + i * 28U;
+                    const uint32_t address = rd_u32(record, 0U);
+                    uint8_t xyz[12U] = {0};
+                    DWORD received = 0U;
+                    if (address >= 0x10000U && address < 0x7fff0000U)
+                        ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)address,
+                                          xyz, sizeof(xyz), &received);
+                    WriteFile(file, record, 28U, &written, 0);
+                    WriteFile(file, &received, sizeof(received), &written, 0);
+                    WriteFile(file, xyz, sizeof(xyz), &written, 0);
+                }
+            }
+            CloseHandle(file);
+        }
+    }
     uint32_t count = rd_u32(scene, 0x1abfcU);
     if (count > 0x32U) count = 0x32U;
     uint32_t record_count = rd_u32(scene, 0xdedcU);

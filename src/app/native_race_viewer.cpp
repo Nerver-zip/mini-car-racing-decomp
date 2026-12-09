@@ -4265,9 +4265,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                         }
                     };
-                    // QA target uses the existing original fireball bank and
-                    // captured age-to-frame mapping. Its layer occlusion and
-                    // exact animation timing have not been compared yet.
+                    // FUN_004201b0 passes the destroyed car's +0xb68 render
+                    // position into the fireball effect. The stationary QA
+                    // target keeps that pose during its respawn timer. Other
+                    // participants, moving targets and visibility remain open.
                     if (qa_target_view && !qa_target_view->car_active &&
                         qa_target_view->respawn_timer > 0 && fire_sprite_bank) {
                         const auto age = 120 - qa_target_view->respawn_timer;
@@ -4275,9 +4276,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             age, fire_sprite_bank->frames.size());
                         if (frame) composite_bm15_sprite(
                             *fire_sprite_bank, *frame,
-                            static_cast<float>(qa_target_view->pos_x),
-                            static_cast<float>(qa_target_view->pos_y),
-                            static_cast<float>(qa_target_view->pos_z));
+                            static_cast<float>(qa_target_view->pos_x - qa_target_view->forward_x * original_camera_center),
+                            static_cast<float>(qa_target_view->pos_y - qa_target_view->forward_y * original_camera_center),
+                            static_cast<float>(qa_target_view->pos_z - qa_target_view->forward_z * original_camera_center));
                     }
                     for (const auto& item : fun_refill_items) {
                         const auto* bank = item.definition == 9U
@@ -5503,7 +5504,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                                std::to_string(race_tick) + ".ppm"),
                                   width, height, rgba);
                         if (std::getenv("MCR_QA_FUN_QUANTUM_OCCLUSION") != nullptr ||
-                            std::getenv("MCR_QA_FUN_LASER_OCCLUSION") != nullptr) {
+                            std::getenv("MCR_QA_FUN_LASER_OCCLUSION") != nullptr ||
+                            std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr) {
                             std::ofstream trace(directory / ("race" + std::to_string(race) + "_" +
                                                std::to_string(race_tick) + ".txt"));
                             trace << std::setprecision(17) << "tick=" << race_tick
@@ -5523,6 +5525,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 if (p) trace << " screen=" << (*p)[0] - course.camera[0]
                                              << ',' << (*p)[1] - course.camera[1];
                                 trace << '\n';
+                            }
+                            if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr && qa_target_view) {
+                                const auto& target = *qa_target_view;
+                                trace << "target=" << target.pos_x << ',' << target.pos_y << ',' << target.pos_z
+                                      << " forward=" << target.forward_x << ',' << target.forward_y
+                                      << " health=" << target.current_health << " active=" << target.car_active
+                                      << " respawn=" << target.respawn_timer << '\n';
                             }
                         }
                     };

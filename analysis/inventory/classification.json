@@ -1275,9 +1275,7 @@
    "primary_category": "game_logic",
    "qualified_name": "FUN_00407a70",
    "region": "game_code",
-   "subsystem_tags": [
-    "input"
-   ],
+   "subsystem_tags": [],
    "unresolved_indirect_sites": 0
   },
   {
@@ -28059,7 +28057,7 @@
   "camera": 11,
   "collision": 31,
   "hud": 36,
-  "input": 16,
+  "input": 15,
   "menus": 30,
   "networking": 9,
   "particles": 16,

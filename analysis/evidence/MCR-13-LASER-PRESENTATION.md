@@ -1015,3 +1015,101 @@ one observed state and does not verify equal-depth or other orientations.
 The previous unprepared Disruptor capture and 16 individual original-buffer
 comparisons remain independently documented in round 98. The new evidence
 compares actual gameplay frames and does not expand the claim to other effects.
+
+## Event-aligned Laser hit and elimination (round 113)
+
+The existing pinned original `mcr13-r83-original-target` is a purchased
+model-0 Laser in two-player world-41 Deathmatch with the second target's pose
+prepared. Its target health changes 60 → 20 at tick 518 and 20 → −20 with the
+target inactive at tick 596. A fresh native controlled-target fixture with
+`MCR_QA_FUN_TARGET_DISTANCE=0.9` observes the same health transitions at ticks
+414 and 494. The fixtures use different fire schedules, so the pairings are
+relative to each event rather than one constant tick offset. The original
+target is still settling at its first hit; the native target is stationary and
+uses the local car's mesh and material. Their target appearance and pose are
+therefore not identical.
+
+At original tick 600 and native tick 498, four updates after the respective
+eliminations, both target records have health −20 and inactive state. Their
+XYZ coordinates agree within 1e-6 world units; the cameras match after the
+120-pixel viewport offset. The original and native fireballs are nevertheless
+visibly displaced: thresholded bright-pixel bounds are `(476,17)..(529,73)`
+and `(485,13)..(538,69)` respectively. A 120×90 RGB565 region around the
+fireball differs at 4013/10800 pixels; this includes any other scene/HUD
+content in that region. The result is an observed visual discrepancy, not a
+claim about its cause or a complete comparison of animation and occlusion.
+The PR displays actual first-hit and four-tick-after-elimination frames; the
+original and native full views differ in participant appearance and HUD.
+
+Reproduce the native capture and the original-state check against the retained
+original run:
+
+```sh
+MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_FUN_TARGET_DISTANCE=0.9 \
+MCR_QA_EVIDENCE_TICKS=410,414,418,488,490,491,492,493,494,495,496,497,498,499,500,503,505 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
+  --mode deathmatch --laser-fixture --controlled-participants 1 --track-count 1 \
+  --capture-output analysis/raw/qa-harness/mcr13-r113-impact-native --timeout 180
+python3 analysis/qa_harness/fun_laser_impact_compare.py \
+  analysis/raw/qa-harness/mcr13-r83-original-target/qa-io \
+  analysis/raw/qa-harness/mcr13-r113-impact-native
+```
+
+`MCR_QA_FUN_CAPTURE_STATE` only writes diagnostic sidecars when capture is
+already requested; it does not prepare, steer or move the cars. The original
+purchase/preparation command is given in the controlled-target section above.
+The follow-up below traces the original scene-record source and documents
+the subsequent bounded native anchor correction.
+
+## Original fireball source and native target anchor (rounds 114–116)
+
+A follow-up original run with `SCENE_DUMP=1` captured type-1 source records
+at ticks 596, 600 and 605. Its shim log reports verified canonical hooks,
+race entry and a clean QA game finish. The outer wrapper was terminated
+before writing its manifest; the isolated profile and Wine input DLL were
+restored manually and their original hashes verified. Thus this trace has no
+successful wrapper manifest. The local executable/DAT hashes were checked
+against the pinned values above, the health transition and camera agree with
+the completed r83 capture, and the 80×70 fireball region at tick 600 is
+identical in RGB565 between r83 and the partial r115 capture.
+
+The original type-1 fireball source at ticks 596/600/605 is
+`(5.48264599, -1.58565247, 0)` and selects frames 0/1/2. At tick 600 its
+projected queue point is `(6750,2539)`; the target physics position is
+approximately `(5.482646, -1.539214, 0)`. The original manager entry's signed
+attachment byte is −1, so this captured effect is a stored world source.
+Static x86 explains the relationship: `0x420507..0x420525` identifies each
+car in `FUN_004201b0`, `0x42056e..0x42059d` passes that car's `+0xb68`
+render-position field into `FUN_00407850`, and `0x407909..0x407919` copies
+its three float32 coordinates to an effect entry. `FUN_00407a70` submits an
+unattached entry's position and frame at `0x407b02..0x407b10`. The car
+render-position field is constructed at `0x40bada..0x40bb17` from its pose
+and model center. These observations apply to the captured destruction path;
+other effect producers and moving target state require independent checks.
+
+The stationary native QA target now uses that render-position anchor for its
+fireball. At four updates after elimination, the original/native thresholded
+bright-pixel bounds both equal `(476,17)..(529,73)`, and the 120×90 region's
+RGB565 mismatch count falls from 4013 to 684. At nine updates, the corresponding
+bounds both equal `(475,17)..(530,74)`; the 80×70 fireball region still has
+420/5600 RGB565 mismatches. At four updates the same 80×70 region has 406/5600
+mismatches. These remaining differences include color/blending or other scene
+content; their causes are not established. Full-scene equality, moving targets,
+visibility, other models and the complete effect sequence remain open.
+
+Reproduce the native run with the round-113 command, substituting
+`analysis/raw/qa-harness/mcr13-r116-impact-native` for the capture directory.
+Then validate the event-relative comparison and optional original source trace:
+
+```sh
+python3 analysis/qa_harness/fun_laser_impact_compare.py \
+  analysis/raw/qa-harness/mcr13-r83-original-target/qa-io \
+  analysis/raw/qa-harness/mcr13-r116-impact-native \
+  --scene-source analysis/raw/qa-harness/mcr13-r115-laser-impact/qa-io/scene_sprite_sources_000600.bin
+```
+
+The original trace used the controlled-target command in the earlier section,
+with `--shim SCENE_DUMP=1` and captures at 510, 514, 518, 590, 595, 596,
+600 and 605. The opt-in shim records type-1 source XYZ with bounded safe reads;
+its files stay ignored. The original r83/native first-hit image is unchanged
+byte-for-byte by this anchor correction.

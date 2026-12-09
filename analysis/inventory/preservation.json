@@ -925,12 +925,13 @@
    "entry_rva": "0x00007a70",
    "entry_va": "0x00407a70",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "src/app/native_race_viewer.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Emits type-1 scene records from a separate input path.",
+   "fidelity_scope": "Emits type-1 scene records from the temporary effect manager; unattached effects reference their stored world positions and animation frames.",
    "id": "fn_00407a70",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00407a70",
