@@ -21,6 +21,41 @@ std::optional<std::size_t> original_quantum_sprite_frame(std::int16_t lifetime) 
     return static_cast<std::size_t>((lifetime / 6) % 6);
 }
 
+bool composite_original_weapon_sprite(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    const formats::Bm15SpriteFrame& frame, std::span<const std::uint16_t> palette,
+    std::int32_t left, std::int32_t top, std::uint8_t layer,
+    const NativeVisibilityRuns* runs) noexcept {
+    if (width <= 0 || height <= 0 || (frame.width & 1U) != 0U ||
+        static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) != pixels.size()) return false;
+    const auto size = static_cast<std::size_t>(frame.width) * frame.height;
+    if (frame.color_indices.size() < size || frame.alpha_nibbles.size() < (size + 1U) / 2U) return false;
+    const std::uint16_t mask = layer == 0xffU ? 0U : (layer == 0U ? 6U : 4U);
+    for (std::int32_t y = 0; y < frame.height; ++y) {
+        const auto py = static_cast<std::int64_t>(top) + y;
+        if (py < 0 || py >= height) continue;
+        for (std::int32_t x = 0; x < frame.width; ++x) {
+            const auto px = static_cast<std::int64_t>(left) + x;
+            if (px < 0 || px >= width) continue;
+            const auto offset = static_cast<std::size_t>(y) * frame.width + x;
+            const auto packed = std::to_integer<unsigned>(frame.alpha_nibbles[offset / 2U]);
+            const auto alpha = (offset & 1U) ? packed & 15U : packed >> 4U;
+            if (!alpha || (runs && !native_sprite_pixel_visible(*runs, top,
+                    static_cast<std::int32_t>(px), static_cast<std::int32_t>(py), mask))) continue;
+            const auto index = std::to_integer<std::size_t>(frame.color_indices[offset]);
+            if (index >= palette.size()) continue;
+            auto& dst = pixels[static_cast<std::size_t>(py) * width + static_cast<std::size_t>(px)];
+            const auto src = palette[index];
+            if (alpha >= 8U) { dst = src; continue; }
+            const auto inv = 8U - alpha;
+            dst = static_cast<std::uint16_t>(((((src >> 11U) & 31U) * alpha + ((dst >> 11U) & 31U) * inv) >> 3U) << 11U |
+                (((((src >> 5U) & 63U) * alpha + ((dst >> 5U) & 63U) * inv) >> 3U) << 5U) |
+                (((src & 31U) * alpha + (dst & 31U) * inv) >> 3U));
+        }
+    }
+    return true;
+}
+
 std::array<float, 16U> compose_original_weapon_visual_transform(
     std::span<const float, 16U> view_basis,
     std::array<std::uint16_t, 3U> angle_words) noexcept {

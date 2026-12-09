@@ -1,6 +1,8 @@
 #pragma once
 
 #include "mcr/formats/asphalt_duell_course.hpp"
+#include "mcr/formats/asphalt_duell_bm15_sprite_bank.hpp"
+#include "mcr/render/native_visibility_runs.hpp"
 
 #include <array>
 #include <cstddef>
@@ -16,6 +18,14 @@ namespace mcr::render {
 
 // Quantumtorpedo uses six sprite frames, selected from its remaining lifetime.
 [[nodiscard]] std::optional<std::size_t> original_quantum_sprite_frame(std::int16_t lifetime) noexcept;
+
+// Composite a captured type-1 weapon sprite with optional course visibility.
+// Layer 0xff bypasses the original layer mask; absent runs leave it unmasked.
+[[nodiscard]] bool composite_original_weapon_sprite(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    const formats::Bm15SpriteFrame& frame, std::span<const std::uint16_t> palette,
+    std::int32_t left, std::int32_t top, std::uint8_t layer,
+    const NativeVisibilityRuns* runs = nullptr) noexcept;
 
 // FUN_00437ae0 transforms the original's two 1024-byte effect tables once.
 // Callers supply the bytes from their local canonical data; proprietary table

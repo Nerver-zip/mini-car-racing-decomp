@@ -342,7 +342,8 @@
     "mentions": [
      "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-07-COURSE-WORLD.md"
+     "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
     ]
    },
    {
@@ -5815,7 +5816,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the destruction fireball frames 4/7/16 on the dense frames (full-frame MAE 0.737..1.040)",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "The type-1 record's world position/frame integration is simplified to frame `(age+1)/4` at the destruction position; other type-1 sprites are not drawn. 2026-11-30: the destruction sprite is masked by course visibility runs (6 ground, 4 above); starting lamps use the DAT 357 two-frame bank.",
+     "limitations": "The destruction type-1 record uses simplified position/frame integration. Plasma and Quantumtorpedo now use the native type-1 sprite compositor and visibility gate; 15 unoccluded Quantumtorpedo draw buffers match with captured original origins and backgrounds. Other type-1 sprites and full-scene ordering remain incomplete. 2026-11-30: the destruction sprite is masked by course visibility runs (6 ground, 4 above); starting lamps use the DAT 357 two-frame bank.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"

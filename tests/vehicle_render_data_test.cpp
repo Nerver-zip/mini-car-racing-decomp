@@ -2053,6 +2053,27 @@ int main() {
                         mcr::render::original_quantum_sprite_frame(684) == 0U &&
                         !mcr::render::original_quantum_sprite_frame(-1),
                     "Quantumtorpedo animation follows remaining lifetime and wraps");
+        const std::array<std::byte, 4U> colors{{std::byte{1}, std::byte{1}, std::byte{1}, std::byte{1}}};
+        const std::array<std::byte, 2U> alphas{{std::byte{0x88}, std::byte{0x48}}};
+        const mcr::formats::Bm15SpriteFrame frame{4U, 1U, 0, 0, colors, alphas};
+        const std::array<std::uint16_t, 2U> colors565{{0U, 0xf800U}};
+        mcr::render::NativeVisibilityRuns sprite_runs;
+        sprite_runs.rows = {{{0, 1, 0U}, {1, 2, 2U}, {2, 3, 4U}, {3, 4, 0U}}};
+        std::array<std::uint16_t, 4U> sprite_pixels{{0x001fU, 0x001fU, 0x001fU, 0x001fU}};
+        ok &= check(mcr::render::composite_original_weapon_sprite(
+                        sprite_pixels, 4, 1, frame, colors565, 0, 0, 0U, &sprite_runs) &&
+                        sprite_pixels == std::array<std::uint16_t, 4U>{{0xf800U, 0x001fU, 0x001fU, 0xf800U}},
+                    "ground weapon sprite obeys both visibility mask bits");
+        sprite_pixels.fill(0x001fU);
+        ok &= check(mcr::render::composite_original_weapon_sprite(
+                        sprite_pixels, 4, 1, frame, colors565, 0, 0, 1U, &sprite_runs) &&
+                        sprite_pixels == std::array<std::uint16_t, 4U>{{0xf800U, 0xf800U, 0x001fU, 0xf800U}},
+                    "raised weapon sprite ignores code 2 and hides code 4");
+        sprite_pixels.fill(0x001fU);
+        ok &= check(mcr::render::composite_original_weapon_sprite(
+                        sprite_pixels, 4, 1, frame, colors565, 0, 0, 0xffU, &sprite_runs) &&
+                        sprite_pixels == std::array<std::uint16_t, 4U>{{0xf800U, 0xf800U, 0x780fU, 0xf800U}},
+                    "unmasked weapon sprite blends and draws through visibility codes");
         const auto palettes = mcr::render::make_original_weapon_visual_palettes_rgb565();
         ok &= check(palettes[0][0] == 0xd7faU && palettes[0][25] == 0x0fe1U &&
                         palettes[0][31] == 0x0fe1U && palettes[1][0] == 0xeebfU &&

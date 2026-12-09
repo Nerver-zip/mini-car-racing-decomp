@@ -4286,19 +4286,37 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     // Laser and Disruptor use the recovered subtype-4 quad when local
                     // pinned tables are available. Screen placement and
                     // native visibility remain subject to frame comparison.
+                    const auto composite_weapon_sprite = [&](const formats::Bm15SpriteBank& bank,
+                            std::size_t frame_index, const simulation::FunFrontProjectileWorld::Shot& shot) {
+                        const auto& sprite = bank.frames[frame_index];
+                        const auto projected = render::project_original_race_world_point(
+                            {shot.motion.position.x, shot.motion.position.y, shot.motion.position.z},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!projected) return false;
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(),
+                                {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        return render::composite_original_weapon_sprite(
+                            composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                            static_cast<std::int32_t>(course.raster.height), sprite, bank.palette,
+                            left, top, static_cast<std::uint8_t>(shot.layer), cover ? &*cover : nullptr);
+                    };
                     for (const auto& rendered_shot : fun_projectile_shots) {
                         const auto& shot = rendered_shot.motion;
                         if (rendered_shot.weapon_id == 2 && plasma_sprite_bank) {
-                            composite_bm15_sprite(*plasma_sprite_bank, 0U,
-                                shot.position.x, shot.position.y, shot.position.z);
-                            continue;
+                            if (composite_weapon_sprite(*plasma_sprite_bank, 0U, rendered_shot)) continue;
                         }
                         if (rendered_shot.weapon_id == 7 && quantum_sprite_bank) {
                             const auto frame = render::original_quantum_sprite_frame(rendered_shot.lifetime);
                             if (frame) {
-                                composite_bm15_sprite(*quantum_sprite_bank, *frame,
-                                    shot.position.x, shot.position.y, shot.position.z);
-                                continue;
+                                if (composite_weapon_sprite(*quantum_sprite_bank, *frame, rendered_shot)) continue;
                             }
                         }
                         const auto quad_palette = render::original_weapon_quad_palette(rendered_shot.weapon_id);

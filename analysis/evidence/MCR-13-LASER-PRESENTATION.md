@@ -674,3 +674,34 @@ python3 analysis/qa_harness/fun_quantum_visual_verify.py \
 ```
 
 The verifier checks nine captured scene entries, including all six frame values, and fails on missing or inconsistent records. Native now loads the local effect-23 bank and chooses `(lifetime / 6) % 6` for nonnegative lifetimes; a headless test covers the observed sequence and wrap boundary and the asset-gated BM15 test checks the bank. A native Capture fixture and original Deathmatch screenshots show the projectile in-game. Their camera layouts and game states differ; frame output, occlusion, depth ordering, exact update-to-render alignment and full-scene parity remain unverified. The sprite has a white-marker fallback without the local bank. Raw captures and assets stay ignored.
+
+## Weapon sprite compositing and visibility (round 101)
+
+On canonical executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, the type-1 scene path at `0x423ef7..0x423f66` projects the selected sprite, builds course visibility runs and calls `FUN_00401120`. At `0x401123..0x40114b` the blitter chooses mask 6 for layer byte 0, mask 4 for other nonzero values, and mask 0 for byte `0xff`; `0x4011d8..0x4011ea` skips runs whose code intersects that mask. Native Plasma and Quantumtorpedo previously composited their sprites without course visibility. They now use native course runs and the original sprite span gate; headless regression covers the two masks, the bypass and alpha blending. Other sprites still use their existing compositors.
+
+The isolated `mcr13-r101-sprite-pixels` original run purchased Quantumtorpedo for model 5 and fired it on world 41 with no prepared projectile or pose. Its manifest reports `captured`, verified hooks, race entry and restored profile. An opt-in call-through probe captured the type-1 sprite object and viewport immediately before and after the unchanged original blitter. The independent native compositor, supplied the captured original background, screen position and frame plus the local canonical effect-23 bank, matches all **15** recorded draws: **17,668** changed pixels and **0** mismatching pixels. These observations do not prove course-visibility parity: the comparator intentionally supplies no visibility mask, and the captured draw cases do not distinguish it. Native course visibility and full-scene order remain separately unverified for these weapons. No proprietary inputs or raw captures are tracked.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r101-sprite-pixels --drivers 2 --buy weapon:9 --model 5 \
+  --world 41 --p0-key 500:506:0x40 --end-tick 560 --timeout 480 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --shim SCENE_DUMP=1 --shim FUN_SPRITE_PIXELS=1 --shim FUN_CAPTURE=504 \
+  --shim FUN_CAPTURE=510 --shim FUN_CAPTURE=516 --shim FUN_CAPTURE=522 \
+  --shim FUN_CAPTURE=528 --shim FUN_CAPTURE=534 --shim FUN_CAPTURE=540 \
+  --keep-frames --iso /mnt/asphalt
+python3 - <<'PYCODE'
+import struct
+from pathlib import Path
+p = Path('extracted/asphalt-duell/datfile.dat').read_bytes()
+offset, length = struct.unpack_from('<II', p, 357 * 8)
+Path('analysis/raw/qa-harness/mcr13-r101-sprite-pixels/dat357.bin').write_bytes(p[offset:offset + length])
+PYCODE
+c++ -std=c++20 -I include analysis/qa_harness/fun_sprite_pixels_verify.cpp \
+  build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-r101-sprite-verify
+/tmp/mcr-r101-sprite-verify \
+  analysis/raw/qa-harness/mcr13-r101-sprite-pixels/qa-io/fun_sprite_pixels.bin \
+  analysis/raw/qa-harness/mcr13-r101-sprite-pixels/dat357.bin
+```
+
+The DAT must have canonical SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`; the standalone comparator does not check the hash. Its original input pointer and image buffers remain local. Original occluded shots, original-versus-native sprite screen placement, layer edge cases, other display formats and effects still require targeted comparisons.
