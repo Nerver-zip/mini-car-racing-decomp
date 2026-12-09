@@ -131,6 +131,15 @@ void FunExtraFrontHost::append_rear_targets(std::vector<RearContactTarget>& out)
         out.push_back({hosted.spec.id, hosted.car, hosted.spec.params, hosted.equipment});
 }
 
+void FunExtraFrontHost::append_refill_targets(std::vector<FunRefillWorld::Target>& out) {
+    // Specifications need not be supplied in participant order.
+    for (unsigned id = 1U; id < 8U; ++id)
+        for (auto& hosted : hosted_)
+            if (hosted.spec.id == id)
+                out.push_back({hosted.spec.id, hosted.car, hosted.spec.params,
+                               hosted.equipment, &hosted.low_health});
+}
+
 bool FunExtraFrontHost::queue_cluster(std::uint8_t deployer, const std::array<float, 3U>& position) {
     for (auto& hosted : hosted_) {
         if (hosted.spec.id != deployer) continue;

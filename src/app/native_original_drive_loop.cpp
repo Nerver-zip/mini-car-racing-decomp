@@ -1390,8 +1390,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             }
                         }
                     }
-                    collected_pickups = fun_refill->collect(state, context.parameters, *fun_equipment,
-                                                            fun_low_health ? &*fun_low_health : nullptr);
+                    std::vector<simulation::FunRefillWorld::Target> refill_targets;
+                    refill_targets.push_back({kLocalParticipant, state, context.parameters, *fun_equipment,
+                                              fun_low_health ? &*fun_low_health : nullptr});
+                    if (qa_participants) qa_participants->append_refill_targets(refill_targets);
+                    if (extra_front) extra_front->append_refill_targets(refill_targets);
+                    collected_pickups = fun_refill->collect(refill_targets);
                     if (qa_repair && fun_refill->armor_collected())
                         std::cout << "fun_qa_repair after=" << state.current_health
                                   << " max=" << state.max_health << std::endl;

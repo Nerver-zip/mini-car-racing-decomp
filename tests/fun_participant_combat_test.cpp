@@ -805,6 +805,23 @@ void test_live_fire_matches_script_and_validates() {
     check(threw, "set_live_fire on a scripted spec is rejected");
 }
 
+void test_hosted_pickup_order_and_refill() {
+    const auto course = ground_course(10.0F);
+    auto first = hosted_spec(1U, 0.0, 0.0, ammo(0U));
+    auto second = hosted_spec(2U, 0.0, 0.0, ammo(0U));
+    FunExtraFrontHost host(course, {second, first});
+    FunRefillWorld world(course);
+    world.probe_set_objects({FunInitialPickup{{{0.0F, 0.0F, 0.0F}, 0U, 0}, 10U}});
+    std::vector<FunRefillWorld::Target> targets;
+    host.append_refill_targets(targets);
+    const auto result = world.collect(targets);
+    check(result.participants == std::vector<std::uint8_t>{1U},
+          "hosted pickup contention follows participant ID rather than spec order");
+    check(host.equipment(1U).front[0].remaining == 1U &&
+              host.equipment(0U).front[0].remaining == 0U,
+          "hosted pickup refills only the first collecting car");
+}
+
 int main() {
     test_trigger_edges();
     test_wrapper_matches_direct_world();
@@ -819,6 +836,7 @@ int main() {
     test_host_matches_combat_scenario();
     test_live_fire_matches_script_and_validates();
     test_scenario_terrain_cue_sink_is_read_only();
+    test_hosted_pickup_order_and_refill();
     if (failures != 0) {
         std::cerr << failures << " fun participant combat check(s) failed\n";
         return 1;

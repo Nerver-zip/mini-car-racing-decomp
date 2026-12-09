@@ -6,6 +6,7 @@
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_vehicle_collision_pass.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -106,6 +107,10 @@ public:
     void append_rear_targets(std::vector<RearContactTarget>& out) {
         for (auto& entry : entries_)
             out.push_back({entry.id, entry.car, entry.params, entry.equipment});
+    }
+    void append_refill_targets(std::vector<FunRefillWorld::Target>& out) {
+        for (auto& entry : entries_)
+            out.push_back({entry.id, entry.car, entry.params, entry.equipment, &entry.low_health});
     }
 
     // Appends one car-to-car member per fixture (ascending ids). The fixtures are

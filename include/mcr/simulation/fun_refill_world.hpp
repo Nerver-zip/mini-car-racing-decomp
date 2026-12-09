@@ -13,7 +13,7 @@
 
 namespace mcr::simulation {
 
-// Definitions 9 and 10 / interaction kinds 21 and 22, for one local vehicle.
+// Definitions 9 and 10 / interaction kinds 21 and 22.
 // The caller owns the course and RNG and decides when the session is active.
 class FunRefillWorld {
 public:
@@ -21,7 +21,15 @@ public:
         std::size_t armor{};
         std::size_t ammo{};
         std::vector<FunInitialPickup> contacts;
+        std::vector<std::uint8_t> participants;
         [[nodiscard]] std::size_t total() const noexcept { return armor + ammo; }
+    };
+    struct Target {
+        std::uint8_t participant;
+        OriginalVehicleState& car;
+        const OriginalVehicleParameters& params;
+        FunRefillState& equipment;
+        FunLowHealthLatch* latch{};
     };
     explicit FunRefillWorld(const CourseCollisionWorld& course) : course_(course) {}
 
@@ -52,33 +60,40 @@ public:
     // object is raised by 0.01 after placement; other themes remain unverified.
     // `latch` is the original +0xa14 low-health latch of this car; when given,
     // Armor Up clears it (0x41005e). The latch has no gameplay effect.
-    Collected collect(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                      FunRefillState& equipment, FunLowHealthLatch* latch = nullptr) {
+    Collected collect(std::span<Target> targets) {
         Collected collected{};
         armor_collected_ = 0;
-        for (auto it = objects_.begin(); it != objects_.end();) {
+        // FUN_0040f900 visits participants before advancing to the next car.
+        for (auto& target : targets) for (auto it = objects_.begin(); it != objects_.end();) {
             const auto& p = it->placement.position;
             const float z = p.z + (it->definition == 10U ? 0.01F : 0.0F);
-            if (original_object_contact(car, params, p.x, p.y, z, 0.05F)) {
+            if (original_object_contact(target.car, target.params, p.x, p.y, z, 0.05F)) {
                 if (it->definition == 9U) {
-                    if (latch) {
-                        fun_armor_up_pickup(car, *latch);
+                    if (target.latch) {
+                        fun_armor_up_pickup(target.car, *target.latch);
                     } else {
-                        car.current_health = car.max_health;
+                        target.car.current_health = target.car.max_health;
                     }
                     ++armor_collected_;
                     ++collected.armor;
                 } else {
-                    refill_fun_equipment(equipment);
+                    refill_fun_equipment(target.equipment);
                     ++collected.ammo;
                 }
                 collected.contacts.push_back(*it);
+                collected.participants.push_back(target.participant);
                 it = objects_.erase(it);
             } else {
                 ++it;
             }
         }
         return collected;
+    }
+
+    Collected collect(OriginalVehicleState& car, const OriginalVehicleParameters& params,
+                      FunRefillState& equipment, FunLowHealthLatch* latch = nullptr) {
+        Target target{0U, car, params, equipment, latch};
+        return collect(std::span<Target>(&target, 1U));
     }
 
     std::vector<FunRefillPlacement> replace(std::span<const formats::AsphaltDuellCoursePoint> cars,

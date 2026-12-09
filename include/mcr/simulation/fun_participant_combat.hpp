@@ -25,6 +25,7 @@
 #include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_vehicle_collision_pass.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
@@ -175,6 +176,7 @@ public:
     void deploy_rear(FunRearMineWorld& rear, FunRearMineWorld::Update& update);
     // One rear-contact target per hosted car (all cars, as the owner's pass does).
     void append_rear_targets(std::vector<RearContactTarget>& out);
+    void append_refill_targets(std::vector<FunRefillWorld::Target>& out);
 
     // Queues cluster fragments for a hosted deployer. They spawn after that
     // participant's own front update in the next step(). Returns false when the

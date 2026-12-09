@@ -4964,9 +4964,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 simulation::CombatCueLog pickup_cues;
                 simulation::emit_refill_cues(&pickup_cues, collected.contacts, spawned, fun_audio_tick);
                 play_cues(pickup_cues.events());
-                if (collected.total()) {
-                    if (collected.armor > 0U) fun_banners.armor_up_ticks = 180;
-                    if (collected.ammo > 0U) fun_banners.ammo_up_ticks = 180;
+                for (std::size_t i = 0; i < collected.contacts.size(); ++i) {
+                    if (i < collected.participants.size() && collected.participants[i] != 0U) continue;
+                    if (collected.contacts[i].definition == 9U) fun_banners.armor_up_ticks = 180;
+                    if (collected.contacts[i].definition == 10U) fun_banners.ammo_up_ticks = 180;
                 }
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {

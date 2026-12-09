@@ -396,11 +396,22 @@ The ignored `fun_refill.bin` SHA-256 is
 
 **Static observation:** on canonical executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, initial placement `FUN_00421920` (RVA `0x21920`) iterates the participant count at `0x421c90..0x421ccf`, passing each car to `FUN_0040d7c0` with radius 1.0. Replacement `FUN_00422e00` (RVA `0x22e00`) does the same at `0x422f6b..0x422fa8` with radius 0.4; `0x422faa..0x422fb0` retries if any participant was near. Neither loop filters active status, and the called predicate at `0x40d7c0..0x40d846` reads position without an active-state check. These instructions establish the participant set for the proximity checks; they are not a runtime capture of a multiplayer pickup.
 
-**Native change:** initial and replacement placement in the live Fun loop now pass positions of the owner, all QA stationary participants, and all hosted participants to the existing placers. Previously they supplied only the owner, allowing a candidate occupied by another participant and causing the RNG stream to skip a retry. The `fun-low-health-latch` regression constructs a second participant on the first candidate and verifies that replacement uses the subsequent retry sequence. Existing single-car calls remain supported. The placement arithmetic and retry boundary are not newly verified against the Original, and pickup collection by hosted participants remains unimplemented; this change does not establish multiplayer pickup parity.
+**Native change:** initial and replacement placement in the live Fun loop now pass positions of the owner, all QA stationary participants, and all hosted participants to the existing placers. Previously they supplied only the owner, allowing a candidate occupied by another participant and causing the RNG stream to skip a retry. The `fun-low-health-latch` regression constructs a second participant on the first candidate and verifies that replacement uses the subsequent retry sequence. Existing single-car calls remain supported. The placement arithmetic and retry boundary are not newly verified against the Original, and pickup collection by hosted participants was not implemented in round 71; see round 72 below.
 
 ```sh
 objdump -d -M intel --start-address=0x421c80 --stop-address=0x421cd1 original/asphalt-duell/AsphaltDuell.exe
 objdump -d -M intel --start-address=0x422f6b --stop-address=0x422fb6 original/asphalt-duell/AsphaltDuell.exe
 objdump -d -M intel --start-address=0x40d7c0 --stop-address=0x40d849 original/asphalt-duell/AsphaltDuell.exe
 ctest --preset core -R '^fun-low-health-latch$' --output-on-failure
+```
+
+## Round 72: controlled-participant pickup collection
+
+**Static observation:** `FUN_0040f900` (RVA `0xf900`) on the pinned executable loops participants at `0x40f919..0x40fa42`. For each participant it gathers eligible object records, invokes the contact predicate at `0x40f9f4`, and dispatches successful contacts at `0x40fa12`; the participant index advances at `0x40fa35`. Ammo Up and Armor Up dispatch their effect on that participant and deactivate the pickup in `FUN_0040fcd0` (RVA `0xfcd0`; `0x410003..0x410081`). This is an instruction-level observation, not an original multiplayer runtime trace.
+
+**Native implementation:** `FunRefillWorld::collect` accepts ordered participants; the live Fun loop supplies the owner, QA stationary cars and hosted cars in ascending ID order. A consumed pickup is removed before later participants are considered, updates only the collector's equipment or health and low-health latch, and records the collector for local HUD banners. Pickup sounds and replacement accounting include all contacts. Native tests cover distinct Ammo Up and Armor Up contacts, contested ownership, and hosted specifications supplied out of ID order. Object traversal within a participant remains the existing vector order, not the original bucket traversal; interactions with other world-object kinds, original multi-car timing and live presentation have not been compared.
+
+```sh
+objdump -d -M intel --start-address=0x40f900 --stop-address=0x40fa48 original/asphalt-duell/AsphaltDuell.exe
+ctest --preset core -R '^(fun-low-health-latch|fun-participant-combat)$' --output-on-failure
 ```

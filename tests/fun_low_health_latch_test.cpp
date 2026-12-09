@@ -109,7 +109,7 @@ void test_armor_up_collect_with_latch() {
     std::uint32_t rng = 7U;
     world.initialize(0U, {}, rng);
     OriginalVehicleState placer;
-    (void)world.replace(placer, FunRefillWorld::Collected{1U, 0U, {}}, rng);
+    (void)world.replace(placer, FunRefillWorld::Collected{1U, 0U, {}, {}}, rng);
     check(world.objects().size() == 1U && world.objects()[0].definition == 9U,
           "fixture: one definition-9 (Armor Up) object");
     const auto p = world.objects()[0].placement.position;
@@ -139,7 +139,7 @@ void test_armor_up_collect_with_latch() {
     FunRefillWorld plain(fx.course);
     std::uint32_t rng2 = 7U;
     plain.initialize(0U, {}, rng2);
-    (void)plain.replace(placer, FunRefillWorld::Collected{1U, 0U, {}}, rng2);
+    (void)plain.replace(placer, FunRefillWorld::Collected{1U, 0U, {}, {}}, rng2);
     const auto q = plain.objects()[0].placement.position;
     OriginalVehicleState plain_car;
     plain_car.pos_x = q.x;
@@ -170,11 +170,47 @@ void test_replacement_avoids_every_participant() {
 
     FunRefillWorld world(fx.course);
     std::uint32_t actual_rng = 7U;
-    const auto spawned = world.replace(cars, FunRefillWorld::Collected{0U, 1U, {}}, actual_rng);
+    const auto spawned = world.replace(cars, FunRefillWorld::Collected{0U, 1U, {}, {}}, actual_rng);
     check(spawned.size() == 1U && actual_rng == expected_rng &&
               spawned[0].position.x == expected->position.x &&
               spawned[0].position.y == expected->position.y,
           "replacement uses all participant positions and preserves retry RNG order");
+}
+
+void test_multiple_participants_collect() {
+    using namespace mcr::simulation;
+    ArmorFixture fx;
+    FunRefillWorld world(fx.course);
+    FunInitialPickup armor{{{1.0F, 1.0F, 0.0F}, 0U, 0}, 9U};
+    FunInitialPickup ammo{{{0.0F, 0.0F, 0.0F}, 0U, 0}, 10U};
+    world.probe_set_objects({armor, ammo});
+    OriginalVehicleState owner, second, third;
+    owner.pos_x = owner.pos_y = 0.0;
+    second.pos_x = second.pos_y = 1.0;
+    third.pos_x = third.pos_y = 1.0;
+    second.max_health = third.max_health = 60;
+    second.current_health = third.current_health = 10;
+    OriginalVehicleParameters params;
+    FunRefillState owner_equipment{}, second_equipment{}, third_equipment{};
+    owner_equipment.front[0] = {2U, 3U, 0U};
+    FunLowHealthLatch second_latch, third_latch;
+    second_latch.tick(10, true);
+    third_latch.tick(10, true);
+    std::array<FunRefillWorld::Target, 3U> targets{{
+        {0U, owner, params, owner_equipment, nullptr},
+        {1U, second, params, second_equipment, &second_latch},
+        {2U, third, params, third_equipment, &third_latch},
+    }};
+    const auto collected = world.collect(targets);
+    check(collected.ammo == 1U && collected.armor == 1U && world.objects().empty(),
+          "multiple participants consume their contacted pickups once");
+    check(collected.participants == std::vector<std::uint8_t>({0U, 1U}) &&
+              collected.contacts[0].definition == 10U && collected.contacts[1].definition == 9U,
+          "pickup contacts follow participant order even when object order differs");
+    check(owner_equipment.front[0].remaining == 6U && second.current_health == 60 &&
+              !second_latch.latched(), "each pickup updates its collecting participant");
+    check(third.current_health == 10 && third_latch.latched(),
+          "a shared pickup cannot also be consumed by a later participant");
 }
 
 } // namespace
@@ -188,6 +224,7 @@ int main() {
     test_armor_up_pickup_restores_and_clears();
     test_armor_up_collect_with_latch();
     test_replacement_avoids_every_participant();
+    test_multiple_participants_collect();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
