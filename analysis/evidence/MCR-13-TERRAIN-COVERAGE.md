@@ -861,3 +861,31 @@ Ignored trace SHA-256: `fun_proj_state.bin`
 `0c03afbed7b9a32ee23887a0f2a84a3410a850aca8240b69c7c62a88a03e01e3`;
 `compare_summary.json`
 `6879871e80f4baad188f9654679765b7ea8eddb4e648d911e4feb5a48e45abe8`.
+
+### Rounds 63–64: matched Plasma and Quantumtorpedo reflection at a banked boundary
+
+The isolated captures `mcr13-r63-w47-plasma-near-edge-a` and `mcr13-r64-w47-quantum-near-edge-a` use executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. Both use the same two-driver world-47 route, model 0, parked P1, tick-499 prepared P0 pose `(5, 3.2, 0.255308)`, yaw `1.570796`, and fire input at ticks 500–620; only the prepared weapon ID changes. Both runs verified hooks and race entry, exited 0 and restored the profile. These are prepared shots, not natural garage purchases. At tick 503 the original car has roll `-0.16775787` radians; this is a banked setup.
+
+**Observed:** Plasma is at `(4.99334097, 3.40171361, 0.29474971)` at tick 506 with Y direction +1 and stored ground `0.25418028`. At tick 507 its Y direction is -1 and Y is `3.36421371`; the `FUN_00412ad0` (RVA `0x12ad0`) call returns with the shot live. The projectile disappears at tick 510 as P0 health falls 60 to 30 with source 0. Neither the edge nor ground wrapper marks expiry that tick; the return and damage are consistent with owner contact, but the contact predicate was not instrumented here. The shot's Z at reflection is about 0.04057 above stored ground, inside the static 0.05 height gate. This contrasts with round 22's higher Plasma shot, which crosses the boundary and later expires on rising ground.
+
+Quantumtorpedo reaches the same local boundary: at tick 514 Y is `3.40379715`, Y direction +1, Z `0.28418013`, ground `0.25418013`; at tick 515 Y is `3.39129710` and Y direction -1. Its ground-following offset is about 0.03. The projectile disappears at tick 523 as P0 health falls 60 to -40 with source 0, again consistent with a return hit without an instrumented contact predicate. The reflection call leaves it live. This pair demonstrates reflection of both weapons at this prepared banked boundary, alongside round 51's ground expiry versus slope-following. The original selected edge identity and normal are not recorded, so it does not establish which edge or face flags produced the outcome or prove all slope-wall cases.
+
+**Differential:** original-telemetry-driven native projectile replay matches both captures for 302 sampled ticks with no count, field or owner-immunity mismatch at `2e-5`. Plasma maxima: XY `4.94e-9`, Z `1.23e-10`, ground `3.01e-8`. Quantumtorpedo maxima: XY `4.59e-9`, Z `3.03e-8`, ground `3.00e-8`. The `fun-projectile-original-trace-local-asset` test embeds the banked launch orientation and checks both reflection samples and native owner damage; the projectile comparison itself supplies original per-tick car telemetry and does not compare native vehicle motion or health. Layered terrain, other banks, edge identities and natural firing remain open.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r63-w47-plasma-near-edge-a \
+  --buy none --model 0 --world 47 --pose-um 5000000,3200000,255308,1570796,0,1000000 \
+  --pose-tick 499 --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=2 \
+  --d27-probe --end-tick 800 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+# Repeat with --name mcr13-r64-w47-quantum-near-edge-a and FUN_PREPARE_POSE_WEAPON=7.
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r63-projectile \
+  analysis/qa_harness/fun_proj_native_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+# For each run create a separate ignored adapter with qa-io linked to the run and
+# manifest.json containing world=47, weapon_id=2 or 7, rear_mine=false,
+# pose_tick=499, fire_tick=500, fire_hold_until=620, end_tick=800.
+python3 analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-r63-plasma-compare --native-bin /tmp/mcr-r63-projectile
+python3 analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-r64-quantum-compare --native-bin /tmp/mcr-r63-projectile
+```
+
+Ignored trace SHA-256: Plasma `fun_proj_state.bin` `ada1ab9e90b60a599f50ed32ca1ec3ec2bb0f43140d2954a39184e43f380f512`, `fun_proj_edge_calls.bin` `59d8e92f2ab489ca325297721479bffc549bdbb217ae2c02b1b72cb4ee9de3af`, `compare_summary.json` `11941de21113168cc224276ceb188db9b6163108d3ef451e8e4c36412b83e7b5`; Quantumtorpedo `fun_proj_state.bin` `e8bb6cd5e8f9733ed00577df0cccc891d7ad0350449169c21409d2adbd1b7565`, `fun_proj_edge_calls.bin` `b2789d3e2bbe4baf5e5f8bf6ba81c9d2c09e32dcb76f880de79b7284aa6ef4ce`, `compare_summary.json` `b17f6838d518d199ea87a5845cd52178aeaeb6e1babb78ac736fd96d523c8b87`.

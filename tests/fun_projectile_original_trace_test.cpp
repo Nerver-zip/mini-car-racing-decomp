@@ -484,6 +484,66 @@ int main(int argc, char** argv) {
                           projectiles.expired()[0].reason == FunProjectileExpiry::ground,
                       "crest Plasma expires on rising ground at the original tick");
         }
+
+        // r63: original model-0 Plasma fired from a prepared banked pose near
+        // the world-47 edge. It reflects before returning to the owner.
+        projectiles.reset({2, -1, -1});
+        equipment.front[0] = {1U, 1U, 1U};
+        car = car_state();
+        car.pos_x = 5.0; car.pos_y = 3.2; car.pos_z = 0.25530800223350525;
+        car.ground_z = 0.25530800223350525;
+        car.yaw = 1.5707004532007447; car.pitch = 0.000016221340047195554;
+        car.roll = -0.16775786876678467;
+        car.forward_x = 0.00009587359399243617; car.forward_y = 0.999999995272561;
+        car.forward_z = 0.00001622134004648416;
+        for (std::uint32_t tick = 0; tick <= 510U; ++tick) {
+            projectiles.update(car, *model0, original_half_extent, equipment,
+                               {tick >= 504U, false, false}, {tick == 504U, false, false});
+            if (tick == 506U || tick == 507U) {
+                check(projectiles.shots().size() == 1U, "banked Plasma alive at edge");
+                if (projectiles.shots().size() == 1U) {
+                    const auto& shot = projectiles.shots()[0];
+                    const float y = tick == 506U ? 3.401713610F : 3.364213705F;
+                    const float dy = tick == 506U ? 1.0F : -1.0F;
+                    check(std::fabs(shot.motion.position.x - 4.99334F) < 2e-5F &&
+                              std::fabs(shot.motion.position.y - y) < 2e-5F &&
+                              std::fabs(shot.motion.position.z - 0.29475F) < 2e-5F &&
+                              std::fabs(shot.motion.direction.y - dy) < 2e-5F &&
+                              std::fabs(shot.ground_height - 0.25418F) < 2e-5F,
+                          "banked Plasma edge reflection matches original samples");
+                }
+            }
+            if (tick == 510U)
+                check(projectiles.shots().empty() && car.current_health == 50,
+                      "reflected Plasma returns to its owner at original tick");
+        }
+
+        // r64 repeats the prepared pose with Quantumtorpedo: it follows the
+        // bank and reflects at the same edge before returning to its owner.
+        projectiles.reset({7, -1, -1});
+        equipment.front[0] = {1U, 1U, 1U};
+        car.current_health = 80;
+        car.vel_x = car.vel_y = 0.0;
+        for (std::uint32_t tick = 0; tick <= 523U; ++tick) {
+            projectiles.update(car, *model0, original_half_extent, equipment,
+                               {tick >= 504U, false, false}, {tick == 504U, false, false});
+            if (tick == 514U || tick == 515U) {
+                check(projectiles.shots().size() == 1U, "banked Quantumtorpedo alive at edge");
+                if (projectiles.shots().size() == 1U) {
+                    const auto& shot = projectiles.shots()[0];
+                    const float y = tick == 514U ? 3.403797150F : 3.391297102F;
+                    const float dy = tick == 514U ? 1.0F : -1.0F;
+                    check(std::fabs(shot.motion.position.y - y) < 2e-5F &&
+                              std::fabs(shot.motion.position.z - 0.28418F) < 2e-5F &&
+                              std::fabs(shot.motion.direction.y - dy) < 2e-5F &&
+                              std::fabs(shot.ground_height - 0.25418F) < 2e-5F,
+                          "banked Quantumtorpedo edge reflection matches original samples");
+                }
+            }
+            if (tick == 523U)
+                check(projectiles.shots().empty() && car.current_health == -20,
+                      "reflected Quantumtorpedo returns to its owner at original tick");
+        }
     }
 
     if (failures != 0) {
