@@ -335,6 +335,45 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Prepared airborne Plasma mcr13-r52-w41-airborne-plasma-a: changing yaw at
+    // launch, previous pitch, and an elevated crossing of the world-41 edge.
+    if (edge_course && model0) {
+        const auto world = CourseCollisionWorld::from_course_payload(*edge_course);
+        FunFrontProjectileWorld projectiles(world);
+        projectiles.reset({2, -1, -1});
+        FunRefillState equipment{};
+        equipment.front[0] = {1U, 1U, 1U};
+        auto car = car_state();
+        car.pos_x = -4.158753; car.pos_y = 5.352;
+        car.pos_z = 0.4968749998758237; car.ground_z = 0.0;
+        car.yaw = 3.3556788477372437; car.pitch = 0.019634952768683434;
+        car.forward_x = -0.9770503932623845; car.forward_y = -0.2124283626114018;
+        car.forward_z = 0.01570731625894836;
+        projectiles.update(car, *model0, original_half_extent, equipment, {}, {});
+        car.pos_z = 0.49562499982615316;
+        car.yaw = 3.355391226339478; car.pitch = 0.02356194332242012;
+        car.forward_x = -0.9770436397161693; car.forward_y = -0.21213261008675177;
+        car.forward_z = 0.019633691144629248;
+        for (std::uint32_t tick = 504U; tick <= 527U; ++tick) {
+            projectiles.update(car, *model0, original_half_extent, equipment,
+                               {true, false, false}, {tick == 504U, false, false});
+            if (tick != 504U && tick != 526U && tick != 527U) continue;
+            check(projectiles.shots().size() == 1U, "airborne Plasma remains live across the edge");
+            if (projectiles.shots().size() != 1U) continue;
+            const auto& shot = projectiles.shots()[0];
+            const float x = tick == 504U ? -4.281790733F :
+                            tick == 526U ? -5.087853432F : -5.124492645F;
+            const float y = tick == 504U ? 5.325286388F :
+                            tick == 526U ? 5.150274754F : 5.142319679F;
+            check(std::fabs(shot.motion.position.x - x) < 2e-5F &&
+                      std::fabs(shot.motion.position.y - y) < 2e-5F &&
+                      std::fabs(shot.motion.direction.x - (-0.977043629F)) < 2e-5F &&
+                      std::fabs(shot.motion.direction.y - (-0.212132648F)) < 2e-5F &&
+                      std::fabs(shot.motion.direction.z - 0.019633692F) < 2e-5F,
+                  "airborne Plasma launch and boundary crossing match original");
+        }
+    }
+
     // Prepared world-47 crest run mcr13-r45-w47-quantum-crest-a. The original
     // projectile climbs to the plateau, reflects, and descends again.
     std::vector<std::byte> crest_bytes;

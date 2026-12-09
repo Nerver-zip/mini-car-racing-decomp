@@ -189,9 +189,9 @@ public:
     // Muzzle orientation: the Original's muzzle reads the orientation matrix of the
     // movement step, which holds the pitch and roll of the previous tick (MCR-13-TERRAIN-
     // COVERAGE.md section 4.4). The caller steps the car before each update, so this
-    // world keeps the orientation it saw at the end of the previous update and uses that
-    // for trigger spawns. The first update after reset() has no earlier value and uses
-    // the car's current orientation.
+    // world keeps the pitch and roll it saw at the end of the previous update;
+    // yaw is updated before the matrix rebuild and uses the current value. The first
+    // update after reset() uses the car's current orientation for all three angles.
     void update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
                 float half_extent, FunRefillState& equipment, const std::array<bool, 3U>& held,
                 const std::array<bool, 3U>& pressed,
@@ -200,7 +200,7 @@ public:
         expired_.clear();
         cue_requests_.clear();
         const FunMuzzleOrientation muzzle_orientation = muzzle_orientation_known_
-            ? muzzle_orientation_
+            ? FunMuzzleOrientation{car.yaw, muzzle_orientation_.pitch, muzzle_orientation_.roll}
             : FunMuzzleOrientation{car.yaw, car.pitch, car.roll};
         // FUN_0040aef0 returns before producing any action while +0xa1c
         // contains an active EMP effect.

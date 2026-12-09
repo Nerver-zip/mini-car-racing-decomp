@@ -247,7 +247,7 @@ int main(int argc, char** argv) {
     // pitch and roll move the origin; the earlier fun_proj_state probe carried neither.
     // FUN_PROJ_CAR_LAG (default 0) selects the record `tick - lag` for the whole car pose. The
     // muzzle orientation is not taken from this record: FunFrontProjectileWorld keeps the
-    // orientation of the previous update, as the Original's movement step does (see
+    // pitch and roll from the previous update and current yaw, as the Original does (see
     // fun_projectile.hpp). Unset means the car stays at the pose arguments (the static replay).
     struct CarRow { double px, py, pz, yaw, ground, vx, vy, fx, fy, fz, pitch, roll; };
     std::vector<std::pair<std::uint32_t, CarRow>> car_rows;

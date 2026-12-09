@@ -282,7 +282,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Bridge | Layer-1 faces (4) in world 40, boundary-edge hits | native-test (layer filter) | prepared shot across a world-40 layer-1 edge. Blocker (round 7, observed): the Fun track list has eleven tracks, worlds 41-51 (`FRONTEND-LOCAL-PLAYERS.md`, three Fun games); `<` on the first track leaves the track unchanged, so world 40 cannot be selected through the Fun course selector and the route cannot reach it. No pose was run. |
 | Multiple terrain layers | World 40 layers 0 and 1 | native-test (layer filter) | as bridge |
 | Overpass or underpass | none | static (layer gate decode only) | prepared shot beneath and above a world-40 upper-layer face. Same world-40 blocker as the bridge row |
-| Airborne firing | Gate closed, non-follower rows cross the wall | native-test (airborne walls, 4 rows) | prepared airborne shot from the course-4 jump pose (MCR-10 airborne evidence) |
+| Airborne firing | Round 52: prepared world-41 Plasma crosses a boundary at elevated Z, native trace matches; non-follower rows were also native-tested | prepared (one Plasma shot); native-test (four rows) | Natural jumps, other weapons and geometries remain unverified |
 | Firing downward into terrain | none (round 8 T3 starts on the plateau at z 0.5 and fires horizontally, which is altitude but not a downward shot) | uncovered (blocker, below) | prepared shot from altitude with a downward direction. Blocker: the prepared pose has yaw and horizontal forward only (`FUN_PREPARE_POSE` takes x, y, z, yaw, fx, fy; `dz` is 0 in every capture), so a pitched shot cannot be staged with the current shim |
 | Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2); round 8 T1 fires up the world-47 ramp from flat ground. Round 9 `mcr13-t-w47-ramp-fire-a` puts the car on the ramp (z 0.255308) facing uphill: the car slides before the fire tick and `fun_proj_compare.py` refuses the run (section 4.4) | observed (prepared, two poses) on flat-start shots; a shot from a sliding car on the slope is not compared | a pitched upward shot (blocker as above); a native car-motion replay for a shot fired from a sliding car |
 | Firing near the course boundary | Round 5 (`mcr13-t-w43-missile-bound`): Missile toward the south boundary, removed by the edge routine at tick 543 (y -9.3, z -0.22) on both sides; 602 ticks match (max Y 4.3e-8) | observed (prepared, round 5). The `|p| > world half extent` expiry in `FUN_00411b40` is not exercised | prepared shot that reaches the half-extent expiry |
@@ -428,7 +428,7 @@ the complete per-tick source. The comparator (`analysis/qa_harness/fun_proj_comp
   orientation both of tick t (the native behaviour before this round): first mismatch at tick 504, slot 0, y
   (original 2.2974374, native 2.2972722), max abs diff y 2.6e-4, z 3.8e-4. The static pose of round 9 (pitch 0, every
   tick) gave 2.2982422 at tick 504 (8.0e-4).
-- **Native change.** `FunFrontProjectileWorld` keeps the orientation (yaw, pitch, roll) it saw at the end of the previous
+- **Native change at round 10 (yaw superseded by round 52 below).** `FunFrontProjectileWorld` kept the orientation (yaw, pitch, roll) it saw at the end of the previous
   update and builds trigger spawns from it (`fun_weapon_muzzle` with a `FunMuzzleOrientation`). The first update after
   `reset()` uses the current orientation. Every caller steps the car before the update: `CombatScenario` and the native
   drive loop both do, so the stored value is the previous tick's post-step orientation. The muzzle geometry itself is
@@ -443,8 +443,7 @@ the complete per-tick source. The comparator (`analysis/qa_harness/fun_proj_comp
   `mcr13-w43-plasma` (ground 537), `mcr13-w42-emp` (edge 546) and `mcr13-w42-disruptor` (ground 540 slot 1, 541 slot 0)
   (`tests/fun_projectile_expiry_test.cpp`, asset part).
 - **Remains open.**
-  1. Yaw timing. The stored orientation takes yaw from the previous update too, since the matrix reads yaw in the same
-     build. No capture changes yaw inside a fire window, so the yaw lag is inferred from the decode, not measured.
+  1. Yaw timing was inferred here; round 52 below observes a changing-yaw shot and corrects the model to current yaw.
   2. Contact. The owner-contact predicate reads the car's current forward vector and pitch. In the replay these are the
      Original's own telemetry values, which is why the contact matches. Whether the live native forward vector equals the
      Original's (which is built from the previous pitch) is not separated by any capture.
@@ -749,3 +748,64 @@ Ignored trace SHA-256: `fun_proj_state.bin`
 `3e87481b8a1bd39925d4e9e3cc31bca5c130caaceefab635e68d1ee0be1ad0ae`;
 `compare_summary.json`
 `04e3c2b6c512bfa9aa56b1145e2be086b7b23225aef6df4a5919602c997598b2`.
+
+### Round 52: airborne Plasma edge crossing and muzzle yaw timing
+
+The isolated `mcr13-r52-w41-airborne-plasma-a` run uses the pinned executable
+SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+At tick 499 the shim prepared model 0 at `(-4.158753, 5.352, 0.5)`, yaw
+`3.356126`, forward XY `(-0.977076, -0.212891)`, zero planar velocity, and one
+Plasma round. P1 remained parked; the original input, movement, projectile and
+edge handlers ran. This is a prepared airborne state, not a natural jump. The
+isolated runner verified hooks, entered the race, exited 0 and restored the profile.
+
+**Observed:** in the earlier ground-level `mcr13-t-w41-plasma-bounce-a` setup,
+the shot reflects at tick 526 near `(-5.05, 5.16)`. In this elevated setup,
+its direction stays approximately `(-0.977043629, -0.212132648, 0.019633692)`
+and the shot crosses that boundary: X changes from `-5.051214218` at 525 to
+`-5.087853432` at 526. The edge call at 526 sees nine candidate faces and leaves
+the shot live; its Z is `0.554302335`, stored ground before the call is 0.
+The exact accepted edge identity is not logged. This agrees with the static
+height gate in `FUN_00412ad0` (RVA `0x12ad0`, `0x412cd2..0x412cf1`); it does
+not isolate the edge intersection independently of the trace and known course
+geometry, and is not evidence for other face flags or layers.
+
+**Yaw correction:** original telemetry records yaw `3.3556788477372437` at tick
+503 and `3.355391226339478` at tick 504. The old native used tick-503 yaw,
+yielding first divergence at 504 and maximum Y error `1.20e-3`. Original x86
+writes the new yaw at `0x4090bc..0x4090c2` and reads it for the matrix rebuild
+at `0x409476..0x40948c`; `0x409459..0x409471` reads pitch before its subsequent
+update. Native now uses current yaw and previous pitch/roll for that matrix.
+With telemetry-driven car state, 302 rows match with no count or field mismatch
+at `2e-5`, all 112 immunity rows match, maximum XY error `5.01e-9` and ground
+error `2.09e-7`. The original direction and positions at ticks 504, 526 and 527
+are embedded in `fun-projectile-original-trace-local-asset`. The earlier
+world-47 lateral Missile, uphill Missile, Quantumtorpedo crest and Plasma crest
+replays each still match all 602 rows at `2e-5`. Other changing-yaw, rolling,
+and airborne configurations remain unverified.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r52-w41-airborne-plasma-a \
+  --buy none --model 0 --world 41 \
+  --pose-um=-4158753,5352000,500000,3356126,-977076,-212891 --pose-tick 499 \
+  --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=2 --d27-probe --end-tick 800 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r52-projectile \
+  analysis/qa_harness/fun_proj_native_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+mkdir -p analysis/raw/qa-harness/mcr13-r52-airborne-plasma-compare
+ln -s ../mcr13-r52-w41-airborne-plasma-a/qa-io \
+  analysis/raw/qa-harness/mcr13-r52-airborne-plasma-compare/qa-io
+cat > analysis/raw/qa-harness/mcr13-r52-airborne-plasma-compare/manifest.json <<'JSON'
+{"world":41,"weapon_id":2,"rear_mine":false,"pose_tick":499,"fire_tick":500,"fire_hold_until":620,"end_tick":800}
+JSON
+python3 analysis/qa_harness/fun_proj_compare.py \
+  analysis/raw/qa-harness/mcr13-r52-airborne-plasma-compare --native-bin /tmp/mcr-r52-projectile
+```
+
+Ignored trace SHA-256: `fun_proj_state.bin`
+`5fc4128f1d45693b03728c33b95dc5b731da8a666ac4df701b6a487419430668`;
+`fun_proj_edge_calls.bin`
+`6e12c72dfcd5a3498fe3605fb0855a7df08c7ce99f00f71b6c38fcc031af7ba6`;
+`compare_summary.json`
+`df9a2d87b96dea9277520133f6de09e020a5a5b228106718f82e6c4e31f48137`.
