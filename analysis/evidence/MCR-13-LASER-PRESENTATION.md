@@ -601,3 +601,35 @@ frame 498 visibly shows `Attack Bonus!`, score 1 and the fireball. Original
 frame 600 is also four tick labels after elimination. Their viewports, target
 appearances and frame clocks differ, so these are event-aligned visual
 observations, not pixel-aligned parity evidence.
+
+## Disruptor subtype-4 rendering (round 98)
+
+The pinned executable SHA-256 is `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. In the existing tick-510 manager snapshot, the 20-byte presentation descriptor at `manager + 0x230 + 8 * 20` has resource `0xffff`, subtype 4 and selector byte 1 at descriptor `+0x10`; the Laser's corresponding selector is 0. The type-4 producer copies that byte at `0x41214f..0x412155` to the scene record, and the renderer selects the palette from it. This identifies a candidate shared path; it does not alone prove a visible original shot.
+
+An isolated `mcr13-r98-disruptor-visual` run bought the Disruptor for model 3 in world-41 two-player Deathmatch and fired on ticks 500–505. Its manifest reports `captured`, verified hooks, race entry and restored profile. The read-only original draw probe captured 16 calls at ticks 504, 508, 510 and 514, all with palette selector 1. The screenshot at tick 510 shows two magenta streaks. Captures retain the real original rasterizer and use no prepared position or projectile. Reproduce with:
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r98-disruptor-visual --drivers 2 --buy weapon:5 --model 3 \
+  --world 41 --p0-key 500:506:0x40 --end-tick 570 --timeout 480 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --shim FUN_WEAPON_VISUAL_TRACE=1 --shim FUN_WEAPON_VISUAL_PIXELS=1 \
+  --shim FUN_WEAPON_VISUAL_VISIBILITY=1 --shim FUN_CAPTURE=504 \
+  --shim FUN_CAPTURE=508 --shim FUN_CAPTURE=510 --shim FUN_CAPTURE=514 \
+  --keep-frames --iso /mnt/asphalt
+```
+
+Using original captured origins, prior buffers and visibility rows, the portable quad comparison reports `records=16 composed_coefficients=192 basis_coefficients=256 palette_entries=1024 coefficients=192 vertex_mismatches=0 changed_pixels=1504 mismatches=0`. The recorded projectile directions and native camera basis build the transform, and both generated palette banks match the captured contexts. This is a draw-level comparison, not a full-frame or independently reconstructed visibility comparison:
+
+```sh
+c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_quad_verify.cpp \
+  build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-r98-quad-verify
+/tmp/mcr-r98-quad-verify \
+  analysis/raw/qa-harness/mcr13-r98-disruptor-visual/qa-io/fun_weapon_visual.bin \
+  analysis/raw/qa-harness/mcr13-r98-disruptor-visual/qa-io/fun_weapon_visual_pixels.bin \
+  original/asphalt-duell/AsphaltDuell.exe \
+  analysis/raw/qa-harness/mcr13-r98-disruptor-visual/qa-io/fun_proj_state.bin \
+  analysis/raw/qa-harness/mcr13-r98-disruptor-visual/qa-io/fun_weapon_visibility.bin
+```
+
+The native viewer now selects the same quad and palette for weapon ID 8; a headless test checks the Laser/Disruptor selection and excludes other IDs. Without the pinned lookup tables, the existing white-marker fallback remains for Disruptor. The native `--mode capture --disruptor-fixture --track-count 1` frontend smoke passed and its tick-410 frame shows two magenta streaks. That is a single-player Capture fixture with a different model, while the original is two-player Deathmatch, so the in-game images are illustrative and do not establish pixel parity. Full-scene draw order, independent visibility, other orientations and projectile subtypes remain open.

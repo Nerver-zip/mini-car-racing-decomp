@@ -1190,7 +1190,7 @@
   },
   "fn_00411e10": {
    "binary_understanding": "analyzed",
-   "rationale": "Pinned x86 identifies the source as active projectile records and routes the captured Laser through presentation subtype 4; exact rendering and other subtypes remain unverified. See MCR-13-LASER-PRESENTATION.md."
+   "rationale": "Pinned x86 and original Laser and purchased Disruptor draws establish their subtype-4 routing and palette selectors; the Disruptor matches 16 captured draw buffers with original origins and visibility. Other subtypes and full-scene parity remain unverified. See MCR-13-LASER-PRESENTATION.md."
   },
   "fn_004125c0": {
    "binary_understanding": "analyzed",

@@ -2041,6 +2041,11 @@ int main() {
 
     {
         std::array<std::uint8_t, 1024U> opacity{}, intensity{};
+        ok &= check(mcr::render::original_weapon_quad_palette(4) == 0U &&
+                        mcr::render::original_weapon_quad_palette(8) == 1U &&
+                        !mcr::render::original_weapon_quad_palette(0) &&
+                        !mcr::render::original_weapon_quad_palette(9),
+                    "Laser and Disruptor select their original quad palette banks");
         const auto palettes = mcr::render::make_original_weapon_visual_palettes_rgb565();
         ok &= check(palettes[0][0] == 0xd7faU && palettes[0][25] == 0x0fe1U &&
                         palettes[0][31] == 0x0fe1U && palettes[1][0] == 0xeebfU &&

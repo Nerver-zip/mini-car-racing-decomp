@@ -10,6 +10,12 @@
 
 namespace mcr::render {
 
+std::optional<std::size_t> original_weapon_quad_palette(int weapon_id) noexcept {
+    if (weapon_id == 4) return 0U;
+    if (weapon_id == 8) return 1U;
+    return std::nullopt;
+}
+
 std::array<float, 16U> compose_original_weapon_visual_transform(
     std::span<const float, 16U> view_basis,
     std::array<std::uint16_t, 3U> angle_words) noexcept {

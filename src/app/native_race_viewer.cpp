@@ -4259,12 +4259,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             *bank, 0U, p.x, p.y,
                             p.z + (item.definition == 10U ? 0.01F : 0.0F));
                     }
-                    // The Laser uses the recovered subtype-4 quad when local
+                    // Laser and Disruptor use the recovered subtype-4 quad when local
                     // pinned tables are available. Screen placement and
                     // native visibility remain subject to frame comparison.
                     for (const auto& rendered_shot : fun_projectile_shots) {
                         const auto& shot = rendered_shot.motion;
-                        if (rendered_shot.weapon_id == 4) {
+                        const auto quad_palette = render::original_weapon_quad_palette(rendered_shot.weapon_id);
+                        if (quad_palette) {
                             if (weapon_lookup) {
                                 const auto projected = render::project_original_race_world_point(
                                     {shot.position.x, shot.position.y, shot.position.z},
@@ -4302,15 +4303,17 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                         }
                                         if (render::rasterize_original_weapon_visual_unoccluded(
                                                 composited_raster_pixels, width, height, *quad,
-                                                *weapon_lookup, weapon_palettes[0], hidden)) continue;
+                                                *weapon_lookup, weapon_palettes[*quad_palette], hidden)) continue;
                                     }
                                 }
                             }
-                            render::draw_approximate_laser(
-                                composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
-                                static_cast<std::int32_t>(course.raster.height), shot.position, shot.direction,
-                                original_camera_matrix, course_camera_offsets(), course.camera);
-                            continue;
+                            if (rendered_shot.weapon_id == 4) {
+                                render::draw_approximate_laser(
+                                    composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                                    static_cast<std::int32_t>(course.raster.height), shot.position, shot.direction,
+                                    original_camera_matrix, course_camera_offsets(), course.camera);
+                                continue;
+                            }
                         }
                         const auto projected = render::project_original_race_world_point(
                             {shot.position.x, shot.position.y, shot.position.z},
