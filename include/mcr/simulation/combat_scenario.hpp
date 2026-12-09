@@ -301,6 +301,8 @@ public:
     // QA-only: prepare the simultaneous EMP sweep fixture for one participant.
     bool probe_prepare_emp_sweep(std::uint8_t id);
     bool probe_prepare_mixed_impact(std::uint8_t id);
+    bool probe_set_missile_position(std::uint8_t id, float x, float y, float z);
+    void probe_set_protection(std::uint8_t id, std::uint8_t remaining);
 
     // Opt-in sound sink (MCR-13). When set, each step appends the terrain impact events of
     // that tick's expired front shots in projectile/sweep order to `log`. The caller owns

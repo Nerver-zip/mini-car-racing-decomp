@@ -460,9 +460,28 @@ The raw capture is ignored local data. Its `fun_rear_objects.bin` SHA-256 is `5b
 
 **Static observation:** the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` calls `FUN_004117c0` at `0x4204e1` and then `FUN_0040f900` at `0x4204ec` in `FUN_004201b0` (RVA `0x201b0`). Rear-object creation precedes both at `0x42046e`. Cluster expiry creates fragments from the object pass through `FUN_004101c0`, so those fragments enter after that tick's projectile update. These are instruction-level observations; the specific simultaneous protection scenario below is not captured on the original.
 
-**Native change:** the live Fun loop and `CombatScenario` now deploy rear objects first, update projectiles, then process rear contacts and expiry. Fragments spawn immediately after the object pass, ready for the next projectile update; the viewer receives the post-spawn shot set. A synthetic `combat-scenario` test arranges a protected victim to receive a Missile and mine contact on the same tick: the Missile consumes protection, then the mine removes 30 health. Existing captured rear-contact, cluster-expiry and projectile comparisons pass. Pickup, flag and rear objects still use separate collections and their mutual ordering remains open. Original simultaneous contact, multi-shooter ordering and live-window behavior have not been compared.
+**Native change:** the live Fun loop and `CombatScenario` now deploy rear objects first, update projectiles, then process rear contacts and expiry. Fragments spawn immediately after the object pass, ready for the next projectile update; the viewer receives the post-spawn shot set. A synthetic `combat-scenario` test arranges a protected victim to receive a Missile and mine contact on the same tick: the Missile consumes protection, then the mine removes 30 health. Existing captured rear-contact, cluster-expiry and projectile comparisons pass. Pickup, flag and rear objects still use separate collections and their mutual ordering remains open. Original simultaneous contact was later captured in round 76 below; multi-shooter ordering and live-window behavior have not been compared.
 
 ```sh
 objdump -d -M intel --start-address=0x4204c9 --stop-address=0x4204f1 original/asphalt-duell/AsphaltDuell.exe
 ctest --preset core -R '^(combat-scenario|fun-rear-pair-local-asset|fun-participant-combat|fun-emp-missile-pair-local-asset)$' --output-on-failure
 ```
+
+## Round 76: prepared simultaneous Missile and mine impact
+
+**Observed:** the isolated `mcr13-r76-projectile-mine-a` run used the pinned executable and DAT on world 41. P0 bought a standard mine, dropped it and fired a prepared Missile at tick 504. The shim moved P0 away at tick 510; at tick 520 it placed P1 and its prepared protection at the live mine and moved the existing Missile XYZ into the contact path. These are prepared states and projectile coordinates, not a natural encounter. The original then reported P1 health 60 to 30 and protection 1 to 0 at tick 520. The dispatch hook recorded the standard mine hitting P1 at the same tick, and the audio trace recorded shield key 416 followed by mine explosion key 409. The original coordinator's call order in round 75 identifies the projectile pass as preceding the object pass. Hooks and race entry were verified, the runner exited 0 and its profile was restored.
+
+**Native comparison:** `fun-rear-pair-local-asset` reproduces the preparation and compares the observed impact: the Missile is blocked, protection is consumed, the mine is removed, P1 health falls to 30 and P0 remains at 100. The two native cue streams contain keys 416 and 409 at tick 520; their relative ordering follows the updated native pass order, but the test does not compare audible output or a merged event log. This is a single prepared configuration, not a full trajectory or natural multi-weapon comparison.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r76-projectile-mine-a \
+  --drivers 2 --buy defense:1 --model 4 --world 41 \
+  --pose-um 4852646,-1200000,0,1570796,0,1000000 --p0-key 500:506:0xc0 \
+  --rear-trace --special-trace --audio-trace --shim FUN_PREPARE_MISSILE=1 \
+  --shim FUN_PREPARE_PROJECTILE_MINE=1 --shim FUN_REAR_ORDER_TRACE=1 --end-tick 620 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 480 --iso /mnt/asphalt
+ctest --preset core -R '^fun-rear-pair-local-asset$' --output-on-failure
+```
+
+Ignored SHA-256: special trace `7ff619bb08775dc8ba262a816d9f2885d8255b45623808dd2390c5986418eea3`; object dispatch `96796887227857454eb0412ed0c122ca3f04e9a133ab6de427ccbc2254582401`; projectile trace `7c150077ddd20f6d2f20a3f5a7278a93b4835a118817532c591020fa551e7eb7`; audio requests `0cc0ada3d7f734d79d82847b1b319880c1fd5fd9733f90b9123a9488c537cb88`.

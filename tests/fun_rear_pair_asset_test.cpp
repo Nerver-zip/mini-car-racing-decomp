@@ -530,6 +530,70 @@ int main(int argc, char** argv) {
               "machine-gun impact variants include captured low-health RNG draws");
     }
 
+    {
+        // mcr13-r76-projectile-mine-a: purchased mine and prepared Missile,
+        // P1 protection, position and Missile XYZ at the same mine at 520.
+        auto p0 = make_spec(0, model_van, *view_van, p1_grid_pose);
+        auto p1 = make_spec(1, model_micro, *view_micro, p1_grid_pose);
+        p0.initial.pos_x = from_bits(0x4015ee3ae0665008ULL);
+        p0.initial.pos_y = from_bits(0xc003e3d348000000ULL);
+        p0.front_weapon_ids = {3, -1, -1};
+        p0.equipment.front[0] = {1U, 1U, 1U};
+        p0.muzzle_half_extent = homing_muzzle_half_extent;
+        p0.rear_weapon_id = 0;
+        p0.equipment.rear_remaining = 1U;
+        for (std::size_t t = 500; t < 506; ++t) {
+            p0.script[t].fire_held[0] = true;
+            p0.script[t].rear_held = true;
+        }
+        CombatScenarioConfig config;
+        config.participants = {p0, p1};
+        CombatScenario scenario(course, config);
+        CombatCueLog cue_log;
+        CombatCueLog projectile_log;
+        std::uint32_t cosmetic_rng = 0xd2f65b55U;
+        scenario.set_cue_sink(&cue_log);
+        scenario.set_cosmetic_trace(&cosmetic_rng, &projectile_log);
+        for (std::uint64_t tick = 0; tick <= 520U; ++tick) {
+            if (tick == 499U)
+                scenario.probe_set_car_pose(0U, 4.852646, -1.2, 0.0, 1.570796, 0.0, 0.0);
+            if (tick == 510U) {
+                const auto& car = scenario.car(0U);
+                scenario.probe_set_car_position(0U, car.pos_x + 0.6, car.pos_y, car.pos_z);
+            }
+            if (tick == 520U) {
+                const auto& mines = scenario.all_rear_objects();
+                check(mines.size() == 1U, "mixed impact: original-style purchased mine remains live");
+                if (mines.size() == 1U) {
+                    const auto mine = mines.front();
+                    scenario.probe_set_car_position(1U, mine.x, mine.y, mine.z);
+                    scenario.probe_set_protection(1U, 1U);
+                    check(scenario.probe_set_missile_position(0U, mine.x - 0.03F,
+                                                             mine.y - 0.06F, mine.z + 0.04F),
+                          "mixed impact: prepared original-style Missile exists");
+                }
+            }
+            scenario.step();
+        }
+        check(scenario.car(0U).current_health == 100 && scenario.car(1U).current_health == 30 &&
+                  scenario.equipment(1U).special_remaining == 0U && scenario.all_rear_objects().empty(),
+              "mixed impact: original P1 protection and 60-to-30 mine damage match");
+        check(scenario.hits_received(1U).size() == 1U && scenario.hits_received(1U)[0].blocked,
+              "mixed impact: P1 protection blocks the Missile before mine contact");
+        std::vector<unsigned> rear_keys;
+        for (const auto& cue : cue_log.events()) {
+            const auto sound = sound_for_cue_event(cue);
+            if (cue.tick == 520U && sound) rear_keys.push_back(static_cast<unsigned>(*sound));
+        }
+        std::vector<unsigned> projectile_keys;
+        for (const auto& cue : projectile_log.events()) {
+            const auto sound = sound_for_cue_event(cue);
+            if (cue.tick == 520U && sound) projectile_keys.push_back(static_cast<unsigned>(*sound));
+        }
+        check(projectile_keys == std::vector<unsigned>{416U} && rear_keys == std::vector<unsigned>{409U},
+              "mixed impact: projectile shield and mine cues match original at tick 520");
+    }
+
     // Purchased Missile and scripted moving P1: mcr13-r46-moving-missile-a.
     {
         Setup setup{model_van, p0_moving_missile_pose, -1, 0U, 0U, 0U, 0U, std::nullopt,

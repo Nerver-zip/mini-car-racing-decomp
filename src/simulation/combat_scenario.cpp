@@ -273,18 +273,26 @@ void CombatScenario::probe_set_car_pose(std::uint8_t id, double x, double y, dou
     car.vel_y = vy;
     car.vel_z = 0.0;
     car.speed = std::sqrt(vx * vx + vy * vy);
+    car.wheel_positions_valid = false;
 }
 void CombatScenario::probe_set_car_position(std::uint8_t id, double x, double y, double z) {
     auto& car = at(id).car;
     car.pos_x = x;
     car.pos_y = y;
     car.pos_z = z;
+    car.wheel_positions_valid = false;
 }
 bool CombatScenario::probe_prepare_emp_sweep(std::uint8_t id) {
     return at(id).front.world().probe_prepare_emp_sweep();
 }
 bool CombatScenario::probe_prepare_mixed_impact(std::uint8_t id) {
     return at(id).front.world().probe_prepare_mixed_impact();
+}
+bool CombatScenario::probe_set_missile_position(std::uint8_t id, float x, float y, float z) {
+    return at(id).front.world().probe_set_missile_position(x, y, z);
+}
+void CombatScenario::probe_set_protection(std::uint8_t id, std::uint8_t remaining) {
+    at(id).equipment.special_remaining = remaining;
 }
 bool CombatScenario::low_health_latched(std::uint8_t id) const { return at(id).low_health.latched(); }
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {

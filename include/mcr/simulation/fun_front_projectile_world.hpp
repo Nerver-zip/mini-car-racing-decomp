@@ -186,6 +186,14 @@ public:
         return true;
     }
 
+    // QA-only: relocate an existing Missile as in FUN_PREPARE_PROJECTILE_MINE.
+    bool probe_set_missile_position(float x, float y, float z) {
+        if (shots_.size() != 1U || shots_[0].weapon_id != 3 || shots_[0].lifetime <= 0)
+            return false;
+        shots_[0].motion.position = {x, y, z};
+        return true;
+    }
+
     // Muzzle orientation: the Original's muzzle reads the orientation matrix of the
     // movement step, which holds the pitch and roll of the previous tick (MCR-13-TERRAIN-
     // COVERAGE.md section 4.4). The caller steps the car before each update, so this

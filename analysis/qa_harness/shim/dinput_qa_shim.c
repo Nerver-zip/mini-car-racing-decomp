@@ -492,6 +492,7 @@ static uint32_t g_fun_extra_dik = 0x2DU;
 static uint32_t g_fun_rear_trace = 0U;
 static uint32_t g_fun_rear_trace_end = 640U;
 static uint32_t g_fun_prepare_rear_contact = 0U;
+static uint32_t g_fun_prepare_projectile_mine = 0U;
 static uint32_t g_fun_prepare_disruptor = 0U;
 static uint32_t g_fun_prepare_missile = 0U;
 static uint32_t g_fun_prepare_quantum = 0U;
@@ -982,6 +983,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_cluster_edge_trace = g_fun_prepare_cluster_edge;
     } else if (c_streq(key, "FUN_PREPARE_REAR_CONTACT")) {
         g_fun_prepare_rear_contact = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_PROJECTILE_MINE")) {
+        g_fun_prepare_projectile_mine = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REAR")) {
         g_fun_prepare_rear = parse_u32(val, 0);
         g_fun_rear_trace = g_fun_prepare_rear;
@@ -3157,6 +3160,47 @@ static char __fastcall hook_loop_step(void* coord) {
             write_log_line("ERROR FUN_PREPARE_FRONT participant out of range");
         }
         g_fun_prepare_front_tick = 0U;
+    }
+
+    /* Prepared same-tick projectile and non-owner mine contact. P0 buys and
+     * deploys the mine and fires a prepared missile; at tick 520 only P1's
+     * pose/protection and the existing projectile XYZ are prepared. Move P0
+     * away first so the vehicle collision pass does not disturb the setup. */
+    if (g_fun_prepare_projectile_mine && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 510U) {
+        uint8_t* owner = prepare_car_ptr(coord, 0U);
+        *(double*)(owner + OFF_CAR_POS_X) += 0.6;
+        write_log_line("INFO FUN_PREPARE_PROJECTILE_MINE moved P0 away at tick 510");
+    }
+    if (g_fun_prepare_projectile_mine && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 520U) {
+        uint8_t* manager = (uint8_t*)coord + 0x3b70cU;
+        uint8_t* projectile_manager = (uint8_t*)coord + 0x2dd4cU;
+        uint8_t* mine = 0;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            uint8_t* obj = manager + 0x348U + i * 32U;
+            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == 0) {
+                mine = obj;
+                break;
+            }
+        }
+        if (mine && rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U &&
+            rd_u32(projectile_manager, 0x60b8U) >= 1U) {
+            uint8_t* target = prepare_car_ptr(coord, 1U);
+            uint8_t* shot = projectile_manager + 0x2f8U;
+            *(double*)(target + OFF_CAR_POS_X) = (double)rd_f32(mine, 0U);
+            *(double*)(target + OFF_CAR_POS_Y) = (double)rd_f32(mine, 4U);
+            *(double*)(target + OFF_CAR_POS_Z) = (double)rd_f32(mine, 8U);
+            target[0xb09U] = 1U;
+            target[0xb8cU] = 1U;
+            *(float*)(shot + 0U) = rd_f32(mine, 0U) - 0.03f;
+            *(float*)(shot + 4U) = rd_f32(mine, 4U) - 0.06f;
+            *(float*)(shot + 8U) = rd_f32(mine, 8U) + 0.04f;
+            write_log_line("INFO FUN_PREPARE_PROJECTILE_MINE prepared P1 protection, pose and missile XYZ at mine");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_PROJECTILE_MINE needs a mine, missile and P1");
+        }
+        g_fun_prepare_projectile_mine = 0U;
     }
 
     /* Research-only: separate and return the owner to the selected rear
