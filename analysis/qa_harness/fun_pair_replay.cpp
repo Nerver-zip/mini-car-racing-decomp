@@ -32,6 +32,7 @@
 //   FUN_PAIR_EMP_SWEEP_AT=TICK   clone one existing P0 EMP shot to expire three together.
 //   FUN_PAIR_REAR_OWNER_RETURN=1   mirror the shim's position-only standard-mine owner return
 //       at ticks 525 and 540; requires an existing standard mine at both ticks.
+//   FUN_PAIR_REAR_ORDER_SHIFT=1   move P0 X by 0.02 at tick 511, as in the rear-window probe.
 //   FUN_PAIR_PRINT_CUES=1   emit q rows for routed projectile requests in manager order.
 //   FUN_PAIR_PRINT_PARAMS=1   print P1's contact ellipse and start state, then the run.
 //   FUN_PAIR_P1_KEYS=START:END:MASK[,...]   script P1 with shim key masks (see main).
@@ -530,6 +531,7 @@ int main(int argc, char** argv) {
     const char* sweep_text = std::getenv("FUN_PAIR_EMP_SWEEP_AT");
     const auto sweep_tick = sweep_text ? std::strtoull(sweep_text, nullptr, 10) : ~0ULL;
     const bool rear_owner_return = std::getenv("FUN_PAIR_REAR_OWNER_RETURN") != nullptr;
+    const bool rear_order_shift = std::getenv("FUN_PAIR_REAR_ORDER_SHIFT") != nullptr;
     std::printf("kind,tick,id,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p\n");
     for (std::uint64_t t = 0; t <= end_tick; ++t) {
         if (t == reload_tick) scenario.probe_set_front_remaining(0U, reload_slot, reload_remaining);
@@ -548,6 +550,10 @@ int main(int argc, char** argv) {
             }
             scenario.probe_set_car_pose(pose_car, pose_values[0], pose_values[1], pose_values[2],
                                         pose_values[3], pose_values[4], pose_values[5]);
+        }
+        if (rear_order_shift && t == 511U) {
+            const auto& car = scenario.car(0U);
+            scenario.probe_set_car_position(0U, car.pos_x + 0.02, car.pos_y, car.pos_z);
         }
         if (rear_owner_return && (t == 525U || t == 540U)) {
             const auto& mines = scenario.all_rear_objects();

@@ -1145,6 +1145,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             (fun_session->ticks() == 425U ? 0.2 : 0.0);
                         state.pos_y = mine.y;
                         state.pos_z = mine.z;
+                        state.wheel_positions_valid = false;
                     }
                     bool held = fun_rear_held;
                     if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {

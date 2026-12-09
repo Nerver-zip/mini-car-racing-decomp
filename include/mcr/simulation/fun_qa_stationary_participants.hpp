@@ -62,6 +62,7 @@ public:
             const double ahead = 2.0 + 1.5 * static_cast<double>(i);
             initial.pos_x = owner.pos_x + owner.forward_x * ahead;
             initial.pos_y = owner.pos_y + owner.forward_y * ahead;
+            initial.wheel_positions_valid = false;
             initial.vel_x = initial.vel_y = initial.vel_z = 0.0;
             initial.speed = initial.speed_2d = initial.signed_speed = 0.0;
             initial.current_health = initial.max_health;
@@ -139,6 +140,7 @@ public:
             if (!was_active && entry.car.car_active) {
                 combat.clear(entry.id);
                 entry.low_health.clear();
+                entry.car.wheel_positions_valid = false;
                 ++respawned;
             }
         }

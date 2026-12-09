@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from analysis.qa_harness.fun_rear_order_trace import decode_meta, decode_rows
+from analysis.qa_harness.fun_rear_order_trace import decode_bounds, decode_meta, decode_rows
 
 
 class RearOrderTraceTest(unittest.TestCase):
@@ -19,6 +19,14 @@ class RearOrderTraceTest(unittest.TestCase):
                          {'bucket_half_extent': 10, 'broadphase_expansion': 0.125})
         with self.assertRaises(ValueError):
             decode_meta(b'')
+
+    def test_bounds_rows_and_truncation(self):
+        data = struct.pack('<2I6f', 525, 0, 0.125, 2.0, 0.25, 2.5, 15.0, 0.125)
+        row = decode_bounds(data)[0]
+        self.assertEqual((row['tick'], row['participant'], row['min_x'], row['max_x']),
+                         (525, 0, 0.125, 0.25))
+        with self.assertRaises(ValueError):
+            decode_bounds(data[:-1])
 
 
 if __name__ == '__main__':

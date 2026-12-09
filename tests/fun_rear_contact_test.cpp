@@ -88,7 +88,7 @@ int main() {
         world.contact_pass(only_owner, first);
         check(first.owner_contacts == 0U && owner.current_health == 80 && world.mines().size() == 1U,
               "deployer: in contact at placement is not hit (latch unset)");
-        owner.pos_x = 5.0;
+        owner.pos_x = 0.2;  // separated, while the mine remains in the bucket window
         FunRearMineWorld::Update away{};
         world.contact_pass(only_owner, away);
         owner.pos_x = 0.0;
@@ -121,7 +121,7 @@ int main() {
         check(second.oil_contact_positions.empty() && second.other_contacts == 1U &&
                   victim.recovery_timer == 180,
               "oil: repeated contact in the same window adds no new position");
-        owner.pos_x = 5.0;
+        owner.pos_x = 0.2;  // separated, while the oil remains in the bucket window
         FunRearMineWorld::Update away{};
         world.contact_pass(targets, away);
         owner.pos_x = 0.0;
@@ -546,6 +546,43 @@ int main() {
                       hit.contacts[1].object_slot == second && owner.current_health == 0,
                   "prepared original owner return: contact slots and health match");
         }
+    }
+    {
+        // r58 original bounds: the +0.20 owner move excludes bucket 31,
+        // leaving the older mine unarmed while the newer bucket-32 mine arms.
+        FunRearMineWorld world(15.0F);
+        auto owner = vehicle_at(-0.01, 2.4);
+        owner.current_health = 60;
+        FunRefillState eq{}; eq.rear_remaining = 2U;
+        OriginalVehicleParameters observed = params;
+        observed.bounding_radius = 0.0452568382F;
+        observed.aspect_scale = 0.50728476F;
+        (void)world.deploy(owner, eq, 0U, 0, true);
+        owner.pos_x = 0.01;
+        (void)world.deploy(owner, eq, 0U, 0, true);
+        owner.pos_x = 0.19;
+        owner.wheel_positions_valid = true;
+        owner.wheel_positions = {{{0.14149269461631775, 2.3682374954223633, 0.0},
+                                  {0.14149269461631775, 2.4315972328186035, 0.0},
+                                  {0.23699195683002472, 2.4315972328186035, 0.0},
+                                  {0.23699195683002472, 2.3682374954223633, 0.0}}};
+        auto t = target(0U, owner, eq, observed);
+        FunRearMineWorld::Update away{};
+        world.contact_pass(std::span<RearContactTarget>(&t, 1U), away);
+        check(world.mines().size() == 2U && !world.mines()[0].owner_separated &&
+                  world.mines()[1].owner_separated,
+              "original bucket window arms only the newer mine during separation");
+        owner.pos_x = -0.01;
+        owner.wheel_positions = {{{-0.058507293462753296, 2.3682374954223633, 0.0},
+                                  {-0.058507293462753296, 2.4315972328186035, 0.0},
+                                  {0.03699196130037308, 2.4315972328186035, 0.0},
+                                  {0.03699196130037308, 2.3682374954223633, 0.0}}};
+        FunRearMineWorld::Update hit{};
+        world.contact_pass(std::span<RearContactTarget>(&t, 1U), hit);
+        check(hit.contacts.size() == 1U && hit.contacts[0].object_slot == 1U &&
+                  owner.current_health == 30 && world.mines().size() == 1U &&
+                  world.mines()[0].slot == 0U && !world.mines()[0].owner_separated,
+              "original owner return dispatches only the newer mine");
     }
     {
         // The lifetime walk uses the same buckets and chain order, which also

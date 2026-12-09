@@ -1970,6 +1970,7 @@ bool step_original_vehicle(
     // FUN_0040b460 emits from them after contact without recomputing.
     state.prev_wheel_positions = state.wheel_positions;
     update_wheel_positions(state, params);
+    state.wheel_positions_valid = true;
 
     std::vector<std::uint32_t> ground_candidates;
     if (!world.empty_geometry()) {

@@ -546,6 +546,7 @@ static uint32_t g_fun_d27_rows = 0U;
 /* Read-only ordered dispatch trace for the rear-object manager. */
 static uint32_t g_fun_rear_order_trace = 0U;
 static uint32_t g_fun_rear_order_rows = 0U;
+static uint32_t g_fun_rear_bounds_rows = 0U;
 /* Prepared two-object probe: shift P0 X by 0.02 before the second placement. */
 static uint32_t g_fun_rear_order_shift = 0U;
 static uint32_t g_fun_rear_order_near_separate = 0U;
@@ -2100,6 +2101,37 @@ static uint8_t __fastcall hook_fun_contact_pred(void* car, uint32_t unused,
 }
 
 typedef void (__thiscall *fn_rear_dispatch_t)(void*, void*, uint32_t);
+typedef void (__thiscall *fn_rear_bounds_t)(void*, void*);
+
+/* Capture FUN_004083f0's original four-anchor bounds at the rear pass. */
+static void __fastcall hook_rear_bounds(void* car, uint32_t unused, void* bounds) {
+    (void)unused;
+    ((fn_rear_bounds_t)(uintptr_t)0x004083F0U)(car, bounds);
+    if (g_fun_rear_order_trace && g_fun_trace && g_race_coord && bounds &&
+        g_fun_rear_bounds_rows < 4000U) {
+        const uint8_t* coord = g_race_coord;
+        const uint8_t* cars = coord + OFF_COORD_CAR0;
+        const uint8_t* vehicle = (const uint8_t*)car;
+        const uint8_t* box = (const uint8_t*)bounds;
+        const uint8_t* manager = coord + 0x3b70cU;
+        if (vehicle >= cars && vehicle < cars + 8U * COLLISION_CAR_STRIDE &&
+            ((size_t)(vehicle - cars) % COLLISION_CAR_STRIDE) == 0U) {
+            const uint32_t row[8] = {rd_u32(coord, OFF_COORD_TICK),
+                (uint32_t)((vehicle - cars) / COLLISION_CAR_STRIDE),
+                rd_u32(box, 0U), rd_u32(box, 4U), rd_u32(box, 8U), rd_u32(box, 12U),
+                rd_u32(manager, 0x57b8U), rd_u32(manager, 0x57bcU)};
+            static HANDLE file = INVALID_HANDLE_VALUE;
+            if (file == INVALID_HANDLE_VALUE)
+                file = CreateFileA(QA_IO_DIR "\\fun_rear_bounds.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (file != INVALID_HANDLE_VALUE) {
+                DWORD written = 0;
+                WriteFile(file, row, sizeof(row), &written, 0);
+                ++g_fun_rear_bounds_rows;
+            }
+        }
+    }
+}
 
 /* Read-only wrapper at FUN_0040f900's dispatch call; the original dispatcher
  * always runs with the same arguments, in its original order. */
@@ -2146,6 +2178,7 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "rear_bounds", 0x0040F92CU, 0x004083F0U, (void*)hook_rear_bounds },
     { "rear_dispatch", 0x0040FA12U, 0x0040FCD0U, (void*)hook_rear_dispatch },
     { "cosmetic_low_health", 0x0040B770U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "cosmetic_vehicle_impact", 0x00412691U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
@@ -2243,6 +2276,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 1: fail-closed verification of every 5-byte call rel32 signature. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
@@ -2285,6 +2319,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 2: atomic per-site rel32 redirect. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;

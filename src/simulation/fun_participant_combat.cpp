@@ -22,6 +22,8 @@ FunExtraFrontHost::Hosted::Hosted(const CourseCollisionWorld& course, FunExtraFr
       equipment(spec.equipment),
       lifecycle(spec.car, course),
       front(course) {
+    // A hosted specification may have been copied from a car at another pose.
+    car.wheel_positions_valid = false;
     front.reset(spec.front_weapon_ids, spec.id);
 }
 
@@ -68,6 +70,7 @@ std::size_t FunExtraFrontHost::pre_step(FunCombatAttribution& combat) {
         if (!was_active && hosted.car.car_active) {
             combat.clear(hosted.spec.id);
             hosted.low_health.clear();
+            hosted.car.wheel_positions_valid = false;
             ++respawned;
         }
     }

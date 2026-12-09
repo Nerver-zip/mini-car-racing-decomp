@@ -492,6 +492,8 @@ struct OriginalVehicleState {
     double recovery_alpha{};
     std::array<std::array<double, 3U>, 4U> wheel_positions{};
     std::array<std::array<double, 3U>, 4U> prev_wheel_positions{};
+    // True once the physics step has published the original contact anchors.
+    bool wheel_positions_valid{};
 
     // Telemetry / diagnostics
     bool barrier_collided_this_tick{};

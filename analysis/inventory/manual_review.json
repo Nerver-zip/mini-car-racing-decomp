@@ -1049,7 +1049,7 @@
   },
   "fn_0040f900": {
    "fidelity": "verified_bounded",
-   "scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared Keep contact; two prepared rear-mine dispatch orders. The native bucket window has a known owner-latch divergence.",
+   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; other models and boundary conditions remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
@@ -1222,7 +1222,7 @@
   },
   "fn_0040f900": {
    "binary_understanding": "analyzed",
-   "rationale": "Active world-object/vehicle iteration and contact dispatch documented in natural CTF and prepared owner returns. Prepared same- and adjacent-bucket traces verify ordering; the native bucket-window latch divergence remains."
+   "rationale": "Active world-object/vehicle iteration and contact dispatch documented in natural CTF and prepared owner returns. Same- and adjacent-bucket traces verify ordering; the prepared candidate-window latch replay matches."
   },
   "fn_0040fcd0": {
    "binary_understanding": "analyzed",
@@ -1310,12 +1310,6 @@
   }
  },
  "known_divergences": {
-  "fn_0040f900": {
-   "items": [
-    "D-26: original bucket-window filtering can leave an owner-separation latch unset where the native all-object pass arms it (prepared run mcr13-r55-rear-bucket-order-a)."
-   ],
-   "fidelity": "known_divergence"
-  },
   "fn_0040e6c0": {
    "items": [
     "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."

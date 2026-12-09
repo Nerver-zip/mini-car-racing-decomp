@@ -243,7 +243,7 @@ Pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f2518
 
 **Observed, same bucket:** `mcr13-r54-rear-order-a` places slots 25 and 26 at identical coordinates, separates the owner at tick 525, and returns it at tick 540. Both dispatch at 540, slot **26 then 25**; health drops 60 to 0. **Observed, adjacent buckets:** `mcr13-r57-rear-bucket-order-a` prepares P0 at X -0.01 and shifts X by +0.02 at tick 511 before the second drop; after a +0.14 separation at 525 and return to the first mine at 540, the original dispatches slot **25 at -0.01 then 26 at +0.01**, despite their creation order. Both separation latches are set at 525, both mines are consumed at 540, and health falls 60 to 0. The instrumented manager records K = 15 and broadphase expansion `0.14000000059604645`; the first and second X values therefore fall in buckets 31 and 32. The paired regression `fun-rear-contact` reproduces these two original orders using native slots 0/1 and the same prepared positions and health; it also checks simultaneous cluster expiry ordering against the static lifetime walk. These are bounded ordering comparisons, not complete gameplay replays.
 
-**Known divergence:** in `mcr13-r55-rear-bucket-order-a`, the same adjacent mines use a +0.20 owner separation at 525. Slot 25's latch remains 0 through tick 540 while slot 26's latch becomes 1; only slot 26 dispatches at 540. The original gathers only the bucket window derived from the transformed wheel anchors (`FUN_004083f0`, RVA `0x83f0`); the latch difference is consistent with slot 25 being outside that window, but the candidate list and anchor bounds were not captured. The native still tests every object and would arm both. Its new sort reproduces bucket/chain ordering for the objects it tests, but does **not** reproduce that window or the fuse-path exception (section 8). Fixture positions outside the world are clamped in native sorting; original out-of-range insertion is unverified.
+**Previously observed divergence (fixed for the captured case in section 11):** in `mcr13-r55-rear-bucket-order-a`, the same adjacent mines use a +0.20 owner separation at 525. Slot 25's latch remains 0 through tick 540 while slot 26's latch becomes 1; only slot 26 dispatches at 540. The original gathers only the bucket window derived from the transformed wheel anchors (`FUN_004083f0`, RVA `0x83f0`); the latch difference is consistent with slot 25 being outside that window, but the candidate list and anchor bounds were not captured. The earlier native all-object pass armed both. Section 11 adds the candidate window and compares this case; the fuse-path exception remains open (section 8). Fixture positions outside the world are clamped in native sorting; original out-of-range insertion is unverified.
 
 Reproduction (the second run adds the indicated flags; use distinct names):
 
@@ -263,3 +263,32 @@ python3 analysis/qa_harness/fun_rear_order_trace.py analysis/raw/qa-harness/mcr1
 Ignored trace SHA-256: r54 `fun_rear_dispatch.bin` `63b99c4f59f38c2df27e54774e514a26be2eed9d93a1a010d739dffefcd7b932`; r55 `fun_rear_objects.bin` `5f57705ea591adc8b3fd6807f50f8288c6f52340bad89db6328907fc6d4d8df6`; r57 `fun_rear_dispatch.bin` `f5a3b10b770c0c237ad236d2527ed6a185258798d4c5b5058d7c89cd3887d0bb`, `fun_rear_order_meta.bin` `2eb78ad210cf8ac8324d3d9829ebed43f27651a4da6483093929acd20e13fec5`.
 
 Validation note: the isolated 33-selection frontend smoke passed, and the single-track `--mode capture --track-count 1 --mine-fixture` passed. An additional `--mode deathmatch --track-count 3 --mine-fixture` run passed worlds 41 and 42 but failed world 43: the car was inactive by tick 480 and the scripted tick-440 mine contact was not logged. The reason for that inactive transition is unverified. That extra fixture is not evidence for world-43 rear contact or for a regression caused by this change.
+
+## 11. Rear candidate window and owner latch (round 58)
+
+The isolated `mcr13-r58-rear-bounds-a` capture repeats the prepared r55 two-mine setup using the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. The optional fail-closed `FUN_REAR_ORDER_TRACE` wrapper now also records the result of the original `FUN_004083f0` (RVA `0x83f0`) at call site `0x40f92c`; it calls the original first and changes no game state. Hooks and race entry were verified, the runner exited 0, and the profile was restored. The owner pose, two charges, +0.02 X shift and +0.20 separation/return were prepared; this is not natural gameplay.
+
+**Observed:** manager half-extent is 15 and maximum expansion is `0.14000000059604645`. At ticks 525–539 P0's original anchor X bounds are `[0.1414926946, 0.2369919568]`. `FUN_0040f900` (`0x40f931..0x40f984`) converts those expanded bounds to bucket window `[32, 32]`, excluding slot 25 at X -0.01 (bucket 31) and including slot 26 at X +0.01 (bucket 32). On return at 540, bounds `[-0.0585072935, 0.0369919613]` give window `[31, 32]`; only slot 26 dispatches because slot 25's separation latch remains zero. P0 health falls 60 to 30. This directly confirms the window explanation inferred in section 10 for this prepared case.
+
+**Native change:** the rear pass now uses the latest published four wheel-anchor positions, the original 0.14f expansion and the course half-extent to restrict candidate buckets before contact and latch updates. The physics step marks its wheel anchors valid; explicitly repositioned QA participants without published anchors use reconstructed model anchors, or the existing approximate wheel fallback if model data is absent. That fallback and original out-of-world insertion remain unverified. The QA-only owner teleport invalidates stale anchors so they are reconstructed at the prepared pose.
+
+**Differential:** `fun_pair_compare.py` drives both cars through the original setup, including two rear charges, the tick-511 X shift and the 525/540 owner moves. It matches health and rear-object sets on all 102 recorded ticks per participant; P0 XY differs by at most `2.41e-12`, planar velocity by `2.12e-11`, and rear positions by `4.64e-9` at tolerance `2e-5`. The `fun-rear-contact` regression embeds the captured 525 and 540 bounds, verifies that only slot 1 is armed during separation, and checks the single hit and 60-to-30 health on return. Existing r54/r57 order regressions remain. A re-run of the earlier purchased model-4 owner-return capture `mcr13-r32-own-mine-a` also matches health and XY over 142 rows per participant and rear-object positions within `4.03e-9`. This resolves the recorded r55 latch mismatch; natural traffic, other model/upgrade configurations, boundary arithmetic and the no-model anchor fallback remain open.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r58-rear-bounds-a \
+  --buy none --model 0 --world 41 --pose-um=-10000,2400000,0,0,1000000,0 --pose-tick 499 \
+  --p0-key 500:506:0x80 --p0-key 512:518:0x80 --rear-trace \
+  --shim FUN_PREPARE_REAR=1 --shim FUN_PREPARE_REAR_CONTACT=1 \
+  --shim FUN_REAR_ORDER_TRACE=1 --shim FUN_REAR_ORDER_SHIFT=1 --end-tick 600 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_rear_order_trace.py analysis/raw/qa-harness/mcr13-r58-rear-bounds-a/qa-io
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r58-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_REAR_CHARGES=2 FUN_PAIR_REAR_OWNER_RETURN=1 FUN_PAIR_REAR_ORDER_SHIFT=1 \
+  python3 analysis/qa_harness/fun_pair_compare.py analysis/raw/qa-harness/mcr13-r58-rear-bounds-a \
+  --native-bin /tmp/mcr-r58-pair --model0 0 --model1 0 --weapon -1 --rounds 0 \
+  --rear-id 0 --fire-tick 504 --hold-until 518 --end-tick 600 --pose-at
+```
+
+Ignored trace SHA-256: `fun_rear_bounds.bin` `bde285192d19567166a2a6d47511d0eb6fb188e76da0dbba664f4822f67305bc`; `fun_rear_dispatch.bin` `a99f774228873f5aeaa4e9b7da595f0e0f24e89611e201eb9e4dc77b7f1d2921`; `pair_compare.json` `a9bf41460627da65ccedba1f39b6d8f5174a47d0c118c6d8754cf0197a823791`. Shim SHA-256 `f5aa06d2d0a1011d12bc77a942eb72cfe4bdbc7c7f7d552f6fe4515701d5e329`.

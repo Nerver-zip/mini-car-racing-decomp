@@ -77,8 +77,9 @@ struct RearContactTarget {
 //
 // Slot allocation and full-pool eviction follow FUN_0040f630 through
 // FunRearObjectPool (index-order scans; bucket lists are membership only, so
-// bucket order cannot change the chosen slot). Not modelled: the object-bucket
-// broadphase window (the native pass tests all objects and all targets), the
+// bucket order cannot change the chosen slot). The candidate window uses the
+// transformed wheel-anchor bounds and the original maximum object radius.
+// Not modelled: the
 // definition table at +0x1cc, and complete sound/spark ordering.
 class FunRearMineWorld {
 public:
@@ -202,8 +203,11 @@ public:
         std::array<bool, kFunRearPoolCapacity> removed{};
         for (auto& target : targets) {
             const auto recovery_before = target.car.recovery_timer;
+            const auto window = candidate_window(target.car, target.params);
             for (Mine* mine : ordered) {
                 if (removed[mine->slot]) continue;
+                const int bucket = bucket_index(mine->x);
+                if (bucket < window[0] || bucket > window[1]) continue;
                 const bool self = mine->deployer == target.participant;
                 const bool contact = original_object_contact(
                     target.car, target.params, mine->x, mine->y, mine->z, contact_radius(mine->definition));
@@ -242,11 +246,53 @@ public:
     }
 
 private:
+    [[nodiscard]] std::array<int, 2U> candidate_window(
+        const OriginalVehicleState& car, const OriginalVehicleParameters& params) const noexcept {
+        if (!(world_half_extent_ > 0.0F) || !std::isfinite(world_half_extent_)) return {0, 63};
+        auto anchors = car.wheel_positions;
+        if (!car.wheel_positions_valid) {
+            if (params.model_contact_anchors) {
+                anchors = transform_original_vehicle_contact_anchors(car, *params.model_contact_anchors);
+            } else {
+                // Synthetic test participants without model data use the same
+                // fallback anchor construction as the vehicle physics step.
+                const double track = static_cast<double>(params.bounding_radius) * 0.65;
+                const double c = std::cos(car.yaw), s = std::sin(car.yaw);
+                const std::array<std::array<double, 2U>, 4U> local{{
+                    {params.rear_axle_offset, track}, {params.rear_axle_offset, -track},
+                    {params.front_axle_offset, track}, {params.front_axle_offset, -track}}};
+                for (std::size_t i = 0; i < anchors.size(); ++i)
+                    anchors[i][0] = car.pos_x + local[i][0] * c - local[i][1] * s;
+            }
+        }
+        float min_x = static_cast<float>(anchors[0][0]);
+        float max_x = min_x;
+        for (const auto& anchor : anchors) {
+            const float x = static_cast<float>(anchor[0]);
+            if (!std::isfinite(x)) return {0, 63};
+            min_x = std::min(min_x, x);
+            max_x = std::max(max_x, x);
+        }
+        // FUN_0040f060 initializes +0x57bc to the maximum definition radius,
+        // 0.14f in the pinned build (observed in the rear-order traces).
+        constexpr float expansion = 0.14F;
+        const auto scaled_index = [this](float x, double offset) {
+            const double scaled = (static_cast<double>(x) + world_half_extent_ + offset) *
+                                  64.0 / (2.0 * world_half_extent_);
+            if (scaled <= -1.0) return -1;
+            if (scaled >= 64.0) return 64;
+            return static_cast<int>(scaled);  // x87 helper truncates toward zero
+        };
+        const int first = std::max(0, scaled_index(min_x, -static_cast<double>(expansion)));
+        const int last = std::min(63, scaled_index(max_x, static_cast<double>(expansion)));
+        return {first, last};
+    }
+
     [[nodiscard]] int bucket_index(float x) const noexcept {
         // Original FUN_0040f630: truncation toward zero after x87 arithmetic.
         // Out-of-range native fixture positions are clamped; original insertion
         // outside the world is not verified.
-        if (!(world_half_extent_ > 0.0F) || !std::isfinite(x)) return 0;
+        if (!(world_half_extent_ > 0.0F) || !std::isfinite(world_half_extent_) || !std::isfinite(x)) return 0;
         const double scaled = (static_cast<double>(x) + world_half_extent_) * 64.0 /
                               (2.0 * world_half_extent_);
         if (scaled <= 0.0) return 0;
