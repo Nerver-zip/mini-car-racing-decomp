@@ -394,3 +394,24 @@ ctest --preset dev -R '^(fun-rear-contact|combat-cues)$' --output-on-failure
 ```
 
 Ignored SHA-256: both RNG call traces `e306bfd3f23ea1853b204322f49838a72c232535d6b034cf0f5434888b60db20`; oil object trace `c590155205332e9a3a12ba2b5e78fbac952045cdf7b86d3ffc4814746e0b2b11`; glue object trace `4b727fcb954cbef6a6fdf8f494efa53bb2ca8dd663fdd7f699b7702e89d5c008`; shim `4a41995288f9295c928a374ac54e24e855a9e5bbbd245e33de757cac2359107b`.
+
+## 16. Mixed Armor Up and mine ordering divergence (round 77)
+
+**Observed:** isolated `mcr13-r77-armor-mine-order-a` used the pinned executable and DAT on world 41. P0 bought and deployed a standard mine at tick 504. The shim moved P0 away at 510, set P1 health to 20 at 519, then used the original `FUN_0040f630` allocator (RVA `0xf630`) to create an Armor Up at the mine and prepared P1's position there at 520. The allocator links the new pickup into the original bucket; neither object dispatch nor damage was replaced. At tick 520 the call-through trace records slot 26, definition 9, victim 1, then slot 25, definition 0, victim 1, both at `(4.8526458740234375, -1.2000000476837158, 0)`. The original requests Armor Up key 420, mine explosion key 409, then replacement key 423. P1 health is 20 at 519 and 30 at 520; P0 stays at 100. Hooks and race entry were verified, the runner exited 0 and its profile was restored. This is a prepared contact and original-allocated pickup, not natural traffic or a natural pickup creation sequence.
+
+**Known native divergence:** the live native loop executes the rear-object pass before `FunRefillWorld::collect`, independently of object bucket order. The separate native diagnostic below constructs a synthetic flat-course same-position equivalent, starting P1 at health 20/60: the mine first reduces it to -10 and Armor Up then restores it to 60. It reports `after_mine=-10 contacts=1 after_armor=60 pickups=1`, while the original prepared case dispatches repair then mine and ends at 30. This diagnostic exercises the existing two production passes but is not a full replay of the original car state. The correct general fix requires a shared object contact order across pickups, rear objects and flags, including cross-kind insertion chronology and pool lifetime; simply moving one entire pass ahead of another would produce the wrong answer for other bucket arrangements. The mismatch remains open.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r77-armor-mine-order-a \
+  --drivers 2 --buy defense:1 --model 4 --world 41 \
+  --pose-um 4852646,-1200000,0,1570796,0,1000000 --p0-key 500:506:0x80 \
+  --rear-trace --special-trace --audio-trace --shim FUN_PREPARE_ARMOR_MINE=1 \
+  --shim FUN_REAR_ORDER_TRACE=1 --end-tick 620 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 480 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r77-native \
+  analysis/qa_harness/fun_mixed_object_probe.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+/tmp/mcr-r77-native
+```
+
+Ignored SHA-256: dispatch trace `880f875eb9042bbfe1303767d0c37add9636c67e75dd7bfbcdbc84ef024c6809`; participant trace `8aea59455d26fa9e29c361a85aed231b177b76eafa52968851606e0edf2ccdc2`; audio requests `c4b0f7475fc7a148d97e4ebbc23b50293cbfcb05d1ab3058acc5de78b6fac32f`.

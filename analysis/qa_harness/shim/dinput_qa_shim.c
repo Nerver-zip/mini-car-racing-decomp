@@ -493,6 +493,7 @@ static uint32_t g_fun_rear_trace = 0U;
 static uint32_t g_fun_rear_trace_end = 640U;
 static uint32_t g_fun_prepare_rear_contact = 0U;
 static uint32_t g_fun_prepare_projectile_mine = 0U;
+static uint32_t g_fun_prepare_armor_mine = 0U;
 static uint32_t g_fun_prepare_disruptor = 0U;
 static uint32_t g_fun_prepare_missile = 0U;
 static uint32_t g_fun_prepare_quantum = 0U;
@@ -985,6 +986,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_rear_contact = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PROJECTILE_MINE")) {
         g_fun_prepare_projectile_mine = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_ARMOR_MINE")) {
+        g_fun_prepare_armor_mine = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REAR")) {
         g_fun_prepare_rear = parse_u32(val, 0);
         g_fun_rear_trace = g_fun_prepare_rear;
@@ -3160,6 +3163,48 @@ static char __fastcall hook_loop_step(void* coord) {
             write_log_line("ERROR FUN_PREPARE_FRONT participant out of range");
         }
         g_fun_prepare_front_tick = 0U;
+    }
+
+    /* Prepare a same-bucket Armor Up and purchased mine for P1. The original
+     * allocator creates and links the new pickup; the original object pass
+     * remains responsible for both contacts. */
+    if (g_fun_prepare_armor_mine && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 510U) {
+        uint8_t* owner = prepare_car_ptr(coord, 0U);
+        *(double*)(owner + OFF_CAR_POS_X) += 0.6;
+        write_log_line("INFO FUN_PREPARE_ARMOR_MINE moved P0 away at tick 510");
+    }
+    if (g_fun_prepare_armor_mine && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 519U && rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U) {
+        *(int32_t*)(prepare_car_ptr(coord, 1U) + OFF_CAR_HEALTH) = 20;
+        write_log_line("INFO FUN_PREPARE_ARMOR_MINE set P1 health=20 at tick 519");
+    }
+    if (g_fun_prepare_armor_mine && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 520U) {
+        uint8_t* manager = (uint8_t*)coord + 0x3b70cU;
+        uint8_t* mine = 0;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            uint8_t* obj = manager + 0x348U + i * 32U;
+            if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == 0) {
+                mine = obj;
+                break;
+            }
+        }
+        if (mine && rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U) {
+            float position[3] = {rd_f32(mine, 0U), rd_f32(mine, 4U), rd_f32(mine, 8U)};
+            uint8_t* target = prepare_car_ptr(coord, 1U);
+            const fn_rear_allocate_t alloc = (fn_rear_allocate_t)(uintptr_t)0x0040F630U;
+            *(double*)(target + OFF_CAR_POS_X) = position[0];
+            *(double*)(target + OFF_CAR_POS_Y) = position[1];
+            *(double*)(target + OFF_CAR_POS_Z) = position[2];
+            if (alloc(manager, position, 9, 0, -1, 0))
+                write_log_line("INFO FUN_PREPARE_ARMOR_MINE allocated repair at mine and positioned P1");
+            else
+                write_log_line("ERROR FUN_PREPARE_ARMOR_MINE repair allocation failed");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_ARMOR_MINE needs a mine and P1");
+        }
+        g_fun_prepare_armor_mine = 0U;
     }
 
     /* Prepared same-tick projectile and non-owner mine contact. P0 buys and

@@ -1049,7 +1049,7 @@
   },
   "fn_0040f900": {
    "fidelity": "verified_bounded",
-   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; other models and boundary conditions remain unverified.",
+   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine contact diverges because native object kinds use separate passes (D-36, round 77). Other models and boundary conditions remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
