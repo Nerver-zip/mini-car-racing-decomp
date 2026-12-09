@@ -292,3 +292,29 @@ FUN_PAIR_REAR_CHARGES=2 FUN_PAIR_REAR_OWNER_RETURN=1 FUN_PAIR_REAR_ORDER_SHIFT=1
 ```
 
 Ignored trace SHA-256: `fun_rear_bounds.bin` `bde285192d19567166a2a6d47511d0eb6fb188e76da0dbba664f4822f67305bc`; `fun_rear_dispatch.bin` `a99f774228873f5aeaa4e9b7da595f0e0f24e89611e201eb9e4dc77b7f1d2921`; `pair_compare.json` `a9bf41460627da65ccedba1f39b6d8f5174a47d0c118c6d8754cf0197a823791`. Shim SHA-256 `f5aa06d2d0a1011d12bc77a942eb72cfe4bdbc7c7f7d552f6fe4515701d5e329`.
+
+## 12. Model-dependent rear candidate window (round 62)
+
+The isolated `mcr13-r62-rear-model4-a` capture repeats round 58's prepared two-mine pose, charges, 0.02 X shift and owner separation/return with purchased model 4 for P0 and model 0 for parked P1. The canonical executable and DAT hashes are those in section 11. The runner exited 0, verified the hooks and race entry, and restored the profile. This is prepared state, not natural traffic.
+
+**Observed:** model 4's wider original anchor X bounds at tick 525 are `[0.1244269758, 0.2612174749]`; the same 0.14f expansion and half-extent 15 include buckets 31 and 32. Unlike the model-0 capture, both mines become eligible on separation. On return at tick 540, the original dispatches slots 25 then 26 and P0 health falls from 100 to 40. The original return bounds are `[-0.0755730197, 0.0612174943]`. These are bounds reported by `FUN_004083f0` at `0x40f92c`, not inferred vehicle dimensions.
+
+**Comparison:** the native pair replay agrees on both participants' health and rear-object sets for all 102 recorded ticks per participant; P0 X differs by at most `8.43e-13`, X velocity by `7.52e-12`, and rear-object positions by `4.64e-9` (comparison tolerance `2e-5`). `fun-rear-contact` embeds the measured bounds and checks that both latches arm and the two contacts occur in bucket order. This comparison covers only these poses, models and unupgraded configuration; other models, upgrades, boundaries, natural movement and the no-model anchor fallback remain unverified.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r62-rear-model4-a \
+  --buy none --model 4 --world 41 --pose-um=-10000,2400000,0,0,1000000,0 --pose-tick 499 \
+  --p0-key 500:506:0x80 --p0-key 512:518:0x80 --rear-trace \
+  --shim FUN_PREPARE_REAR=1 --shim FUN_PREPARE_REAR_CONTACT=1 \
+  --shim FUN_REAR_ORDER_TRACE=1 --shim FUN_REAR_ORDER_SHIFT=1 --end-tick 600 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_rear_order_trace.py analysis/raw/qa-harness/mcr13-r62-rear-model4-a/qa-io
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r62-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_REAR_CHARGES=2 FUN_PAIR_REAR_OWNER_RETURN=1 FUN_PAIR_REAR_ORDER_SHIFT=1 \
+  python3 analysis/qa_harness/fun_pair_compare.py analysis/raw/qa-harness/mcr13-r62-rear-model4-a \
+  --native-bin /tmp/mcr-r62-pair --model0 4 --model1 0 --weapon -1 --rounds 0 \
+  --rear-id 0 --fire-tick 504 --hold-until 518 --end-tick 600 --pose-at
+```
+
+Ignored trace SHA-256: `fun_rear_bounds.bin` `c89488ff351beb6f857ba8181937a44c1fff2fe1fdbb43df769845eeb1b50dc2`; `fun_rear_dispatch.bin` `f5a3b10b770c0c237ad236d2527ed6a185258798d4c5b5058d7c89cd3887d0bb`; `pair_compare.json` `0f0e70595e957efa3b98e9d0832b5c99374e610f4e228fc9a94debccbd252b40`.

@@ -585,6 +585,40 @@ int main() {
               "original owner return dispatches only the newer mine");
     }
     {
+        // r62: model 4's wider original anchors include both buckets at the
+        // same prepared positions where r58's model 0 excludes bucket 31.
+        FunRearMineWorld world(15.0F);
+        auto owner = vehicle_at(-0.01, 2.4);
+        owner.current_health = 100;
+        FunRefillState eq{}; eq.rear_remaining = 2U;
+        (void)world.deploy(owner, eq, 0U, 0, true);
+        owner.pos_x = 0.01;
+        (void)world.deploy(owner, eq, 0U, 0, true);
+        owner.pos_x = 0.19;
+        owner.wheel_positions_valid = true;
+        owner.wheel_positions = {{{0.12442697584629059, 2.359635353088379, 0.0},
+                                  {0.12442697584629059, 2.439537763595581, 0.0},
+                                  {0.26121747493743896, 2.439537763595581, 0.0},
+                                  {0.26121747493743896, 2.359635353088379, 0.0}}};
+        auto t = target(0U, owner, eq, params);
+        FunRearMineWorld::Update away{};
+        world.contact_pass(std::span<RearContactTarget>(&t, 1U), away);
+        check(world.mines().size() == 2U && world.mines()[0].owner_separated &&
+                  world.mines()[1].owner_separated,
+              "model 4 original bucket window arms both mines during separation");
+        owner.pos_x = -0.01;
+        owner.wheel_positions = {{{-0.07557301968336105, 2.359635353088379, 0.0},
+                                  {-0.07557301968336105, 2.439537763595581, 0.0},
+                                  {0.06121749430894852, 2.439537763595581, 0.0},
+                                  {0.06121749430894852, 2.359635353088379, 0.0}}};
+        FunRearMineWorld::Update hit{};
+        world.contact_pass(std::span<RearContactTarget>(&t, 1U), hit);
+        check(hit.contacts.size() == 2U && hit.contacts[0].object_slot == 0U &&
+                  hit.contacts[1].object_slot == 1U && owner.current_health == 40 &&
+                  world.mines().empty(),
+              "model 4 original owner return dispatches both mines in bucket order");
+    }
+    {
         // The lifetime walk uses the same buckets and chain order, which also
         // controls the ordering of simultaneous cluster-fragment spawns.
         FunRearMineWorld world(15.0F);
