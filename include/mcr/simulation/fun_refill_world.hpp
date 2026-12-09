@@ -32,13 +32,15 @@ public:
         FunRefillState& equipment;
         FunLowHealthLatch* latch{};
     };
-    explicit FunRefillWorld(const CourseCollisionWorld& course) : course_(course) {}
+    explicit FunRefillWorld(const CourseCollisionWorld& course, FunObjectClock* clock = nullptr)
+        : course_(course), clock_(clock ? clock : &local_clock_) {}
 
     void reset() { objects_.clear(); armor_collected_ = 0U; }
 
     // QA replay only: restore captured pickup positions without invoking the RNG placer.
     void probe_set_objects(std::vector<FunInitialPickup> objects) {
         objects_ = std::move(objects);
+        for (auto& object : objects_) object.creation_order = clock_->issue();
         armor_collected_ = 0U;
     }
 
@@ -47,14 +49,42 @@ public:
         objects_.clear();
         if (count > 600U) count = 600U;
         for (std::size_t i = 0; i < count; ++i) {
-            if (auto item = place_fun_refill(course_, cars, rng)) objects_.push_back({*item, 10U});
+            if (auto item = place_fun_refill(course_, cars, rng))
+                objects_.push_back({*item, 10U, clock_->issue()});
         }
     }
 
     void initialize_original(std::span<const formats::AsphaltDuellCoursePoint> cars,
                              std::uint32_t& rng, bool keep_flag) {
         objects_ = initial_fun_pickups(course_, cars, rng, keep_flag);
+        for (auto& object : objects_) object.creation_order = clock_->issue();
         armor_collected_ = 0U;
+    }
+
+    // Contact primitive for a shared rear/pickup pass. The caller owns the
+    // consumed bitmap and supplies candidates in bucket and creation order.
+    void begin_contacts() noexcept { armor_collected_ = 0U; }
+    bool collect_item(std::size_t index, Target& target, Collected& collected) {
+        const auto& item = objects_.at(index);
+        const auto& p = item.placement.position;
+        const float z = p.z + (item.definition == 10U ? 0.01F : 0.0F);
+        if (!original_object_contact(target.car, target.params, p.x, p.y, z, 0.05F)) return false;
+        if (item.definition == 9U) {
+            if (target.latch) fun_armor_up_pickup(target.car, *target.latch);
+            else target.car.current_health = target.car.max_health;
+            ++armor_collected_;
+            ++collected.armor;
+        } else {
+            refill_fun_equipment(target.equipment);
+            ++collected.ammo;
+        }
+        collected.contacts.push_back(item);
+        collected.participants.push_back(target.participant);
+        return true;
+    }
+    void remove_collected(const std::vector<bool>& consumed) {
+        std::size_t index = 0U;
+        std::erase_if(objects_, [&](const FunInitialPickup&) { return consumed[index++]; });
     }
 
     // Both pickups use contact radius 0.05. The recorded world-41 ammo
@@ -81,30 +111,12 @@ public:
             for (const auto index : ordered) {
                 if (consumed[index]) continue;
                 const auto& item = objects_[index];
-                const auto& p = item.placement.position;
-                const int bucket = fun_object_bucket_index(p.x, half_extent);
+                const int bucket = fun_object_bucket_index(item.placement.position.x, half_extent);
                 if (bucket < window[0] || bucket > window[1]) continue;
-                const float z = p.z + (item.definition == 10U ? 0.01F : 0.0F);
-                if (!original_object_contact(target.car, target.params, p.x, p.y, z, 0.05F)) continue;
-                if (item.definition == 9U) {
-                    if (target.latch) {
-                        fun_armor_up_pickup(target.car, *target.latch);
-                    } else {
-                        target.car.current_health = target.car.max_health;
-                    }
-                    ++armor_collected_;
-                    ++collected.armor;
-                } else {
-                    refill_fun_equipment(target.equipment);
-                    ++collected.ammo;
-                }
-                collected.contacts.push_back(item);
-                collected.participants.push_back(target.participant);
-                consumed[index] = true;
+                consumed[index] = collect_item(index, target, collected);
             }
         }
-        std::size_t index = 0U;
-        std::erase_if(objects_, [&](const FunInitialPickup&) { return consumed[index++]; });
+        remove_collected(consumed);
         return collected;
     }
 
@@ -122,7 +134,7 @@ public:
               std::pair{std::uint8_t{10}, collected.ammo}}) {
             for (std::size_t i = 0; i < count; ++i) {
                 if (auto item = place_fun_refill(course_, cars, rng)) {
-                    objects_.push_back({*item, definition});
+                    objects_.push_back({*item, definition, clock_->issue()});
                     spawned.push_back(*item);
                 }
             }
@@ -150,6 +162,8 @@ public:
 
 private:
     const CourseCollisionWorld& course_;
+    FunObjectClock local_clock_{};
+    FunObjectClock* clock_;
     std::vector<FunInitialPickup> objects_;
     std::size_t armor_collected_{};
 };

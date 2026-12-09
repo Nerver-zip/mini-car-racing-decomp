@@ -4,6 +4,7 @@
 
 #include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
 
 #include <cstdio>
 
@@ -236,6 +237,58 @@ void test_pickup_bucket_order() {
               "pickup dispatch walks lower bucket first and newest first within a bucket");
 }
 
+void test_mixed_pickup_mine_order() {
+    using namespace mcr::simulation;
+    ArmorFixture fx;
+    const auto run = [&](bool pickup_is_newer) {
+        FunObjectClock clock;
+        FunRearMineWorld rear(fx.course.world_half_extent(), nullptr, &clock);
+        FunRefillWorld pickups(fx.course, &clock);
+        OriginalVehicleState owner{}, victim{};
+        owner.car_active = victim.car_active = true;
+        victim.current_health = 20;
+        victim.max_health = 60;
+        OriginalVehicleParameters params{};
+        FunRefillState owner_gear{}, victim_gear{};
+        owner_gear.rear_remaining = 1U;
+        const auto add_pickup = [&] {
+            pickups.probe_set_objects({{{{0.0F, 0.0F, 0.0F}, 0U, 0}, 9U}});
+        };
+        if (!pickup_is_newer) add_pickup();
+        auto update = rear.deploy(owner, owner_gear, 0U, 0, true);
+        if (pickup_is_newer) add_pickup();
+        RearContactTarget target{1U, victim, params, victim_gear};
+        FunRefillWorld::Collected collected;
+        rear.contact_pass(std::span<RearContactTarget>(&target, 1U), update, &pickups, &collected);
+        check(update.contacts.size() == 1U && collected.armor == 1U,
+              "mixed object pass consumes the mine and pickup once");
+        return victim.current_health;
+    };
+    check(run(true) == 30, "newer armor pickup resolves before the mine, matching round 77");
+    check(run(false) == 60, "newer mine resolves before the older armor pickup");
+
+    // An older pickup in the lower bucket still precedes a newer mine in
+    // the higher bucket; bucket precedence overrides creation chronology.
+    FunObjectClock clock;
+    FunRearMineWorld rear(fx.course.world_half_extent(), nullptr, &clock);
+    FunRefillWorld pickups(fx.course, &clock);
+    pickups.probe_set_objects({{{{-0.01F, 0.0F, 0.0F}, 0U, 0}, 9U}});
+    OriginalVehicleState owner{}, victim{};
+    owner.car_active = victim.car_active = true;
+    owner.pos_x = 0.01;
+    victim.current_health = 20;
+    victim.max_health = 60;
+    OriginalVehicleParameters params{};
+    FunRefillState owner_gear{}, victim_gear{};
+    owner_gear.rear_remaining = 1U;
+    auto update = rear.deploy(owner, owner_gear, 0U, 0, true);
+    RearContactTarget target{1U, victim, params, victim_gear};
+    FunRefillWorld::Collected collected;
+    rear.contact_pass(std::span<RearContactTarget>(&target, 1U), update, &pickups, &collected);
+    check(victim.current_health == 30 && collected.armor == 1U && update.contacts.size() == 1U,
+          "lower pickup bucket precedes the newer mine in the adjacent bucket");
+}
+
 } // namespace
 
 int main() {
@@ -249,6 +302,7 @@ int main() {
     test_replacement_avoids_every_participant();
     test_multiple_participants_collect();
     test_pickup_bucket_order();
+    test_mixed_pickup_mine_order();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

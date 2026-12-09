@@ -1849,7 +1849,7 @@
     "src/simulation/fun_flag_world.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine contact diverges because native object kinds use separate passes (D-36, round 77). Other models and boundary conditions remain unverified.",
+   "fidelity_scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass; flag ordering, shared capacity and cue order remain open (D-36, rounds 77\u201378). Other models and boundary conditions remain unverified.",
    "id": "fn_0040f900",
    "implementation": "partial",
    "known_divergences": [],

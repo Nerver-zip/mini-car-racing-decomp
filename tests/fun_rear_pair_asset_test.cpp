@@ -531,6 +531,36 @@ int main(int argc, char** argv) {
     }
 
     {
+        // mcr13-r77-armor-mine-order-a: the original allocated repair after
+        // the purchased mine in the same bucket, then prepared P1 at both.
+        FunObjectClock clock;
+        FunRearMineWorld rear(course.world_half_extent(), nullptr, &clock);
+        FunRefillWorld pickups(course, &clock);
+        auto p0 = make_spec(0, model_van, *view_van, p1_grid_pose);
+        auto p1 = make_spec(1, model_micro, *view_micro, p1_grid_pose);
+        CombatScenarioConfig config;
+        config.participants = {p0, p1};
+        CombatScenario fixture(course, config);
+        auto owner = fixture.car(0U);
+        auto victim = fixture.car(1U);
+        owner.pos_x = victim.pos_x = 4.8526458740234375;
+        owner.pos_y = victim.pos_y = -1.2000000476837158;
+        owner.pos_z = victim.pos_z = 0.0;
+        owner.wheel_positions_valid = victim.wheel_positions_valid = false;
+        victim.current_health = 20;
+        victim.max_health = 60;
+        FunRefillState owner_gear{}, victim_gear{};
+        owner_gear.rear_remaining = 1U;
+        auto rear_update = rear.deploy(owner, owner_gear, 0U, 0, true);
+        pickups.probe_set_objects({{{{4.8526458740234375F, -1.2000000476837158F, 0.0F}, 0U, 0}, 9U}});
+        RearContactTarget target{1U, victim, fixture.params(1U), victim_gear};
+        FunRefillWorld::Collected collected;
+        rear.contact_pass(std::span<RearContactTarget>(&target, 1U), rear_update, &pickups, &collected);
+        check(victim.current_health == 30 && collected.armor == 1U &&
+                  rear_update.contacts.size() == 1U && pickups.objects().empty() && rear.mines().empty(),
+              "mixed armor and mine: original round-77 health and consumption match");
+    }
+    {
         // mcr13-r76-projectile-mine-a: purchased mine and prepared Missile,
         // P1 protection, position and Missile XYZ at the same mine at 520.
         auto p0 = make_spec(0, model_van, *view_van, p1_grid_pose);

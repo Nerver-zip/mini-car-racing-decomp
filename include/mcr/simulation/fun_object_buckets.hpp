@@ -6,8 +6,16 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 
 namespace mcr::simulation {
+
+// Shared creation chronology for the native object collections. This models
+// bucket-head insertion order, not the original pool's allocation slots.
+struct FunObjectClock {
+    std::uint64_t next{};
+    [[nodiscard]] std::uint64_t issue() noexcept { return next++; }
+};
 
 // FUN_0040f630 inserts at the head of this spatial bucket. Native fixtures
 // outside the world are clamped; original out-of-range insertion is unverified.

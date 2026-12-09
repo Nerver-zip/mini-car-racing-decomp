@@ -106,7 +106,7 @@ public:
     // for the same shared object pass the local owner uses. Fixtures never deploy.
     void append_rear_targets(std::vector<RearContactTarget>& out) {
         for (auto& entry : entries_)
-            out.push_back({entry.id, entry.car, entry.params, entry.equipment});
+            out.push_back({entry.id, entry.car, entry.params, entry.equipment, &entry.low_health});
     }
     void append_refill_targets(std::vector<FunRefillWorld::Target>& out) {
         for (auto& entry : entries_)

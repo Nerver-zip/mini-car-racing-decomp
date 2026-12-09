@@ -127,8 +127,10 @@ void FunExtraFrontHost::deploy_rear(FunRearMineWorld& rear, FunRearMineWorld::Up
 }
 
 void FunExtraFrontHost::append_rear_targets(std::vector<RearContactTarget>& out) {
-    for (auto& hosted : hosted_)
-        out.push_back({hosted.spec.id, hosted.car, hosted.spec.params, hosted.equipment});
+    for (unsigned id = 1U; id < 8U; ++id)
+        for (auto& hosted : hosted_)
+            if (hosted.spec.id == id)
+                out.push_back({hosted.spec.id, hosted.car, hosted.spec.params, hosted.equipment, &hosted.low_health});
 }
 
 void FunExtraFrontHost::append_refill_targets(std::vector<FunRefillWorld::Target>& out) {

@@ -14,6 +14,7 @@ namespace mcr::simulation {
 struct FunInitialPickup {
     FunRefillPlacement placement;
     std::uint8_t definition{}; // 9 = repair, 10 = ammunition
+    std::uint64_t creation_order{};
 };
 
 // FUN_00421920 creates definition 9 before 10 in Deathmatch/CTF; Keep
@@ -47,7 +48,7 @@ struct FunInitialPickup {
                     occupied |= near(candidate->position, prior);
                 }
                 if (!occupied) {
-                    result.push_back({*candidate, definition});
+                    result.push_back({*candidate, definition, 0U});
                     placed = true;
                     break;
                 }

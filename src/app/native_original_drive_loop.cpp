@@ -318,6 +318,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     if (fun_session) fun_lifecycle.emplace(context.initial_state, context.collision_world);
     std::optional<simulation::FunCombatAttribution> fun_combat;
     if (fun_session) fun_combat.emplace(fun_config.participants);
+    simulation::FunObjectClock fun_object_clock;
     std::optional<simulation::FunRefillWorld> fun_refill;
     std::optional<simulation::FunRefillState> fun_equipment;
     // Original +0xa14 low-health latch of the local car. State only: the
@@ -398,7 +399,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::array<bool, 3U> local_fire_held{};
     std::optional<simulation::FunRearMineWorld> fun_rear_mines;
     if (fun_session && options.fun_equipment)
-        fun_rear_mines.emplace(context.collision_world.world_half_extent(), &cosmetic_rng.state());
+        fun_rear_mines.emplace(context.collision_world.world_half_extent(), &cosmetic_rng.state(), &fun_object_clock);
     bool fun_rear_held = false;
     simulation::FunRearActionSampler fun_rear_sampler;
     bool fun_extra_held = false;
@@ -446,7 +447,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, {}, {});
     };
     if (fun_session && options.fun_equipment) {
-        fun_refill.emplace(context.collision_world);
+        fun_refill.emplace(context.collision_world, &fun_object_clock);
         fun_low_health.emplace();
         reset_fun_refill();
     }
@@ -1317,14 +1318,51 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         }
                     }
                 }
+                simulation::FunRefillWorld::Collected collected_pickups{};
+                const bool qa_repair = std::getenv("MCR_QA_FUN_REPAIR_FIXTURE") &&
+                        fun_session->ticks() == 499U;
+                const bool qa_ammo = std::getenv("MCR_QA_FUN_AMMO_PICKUP_FIXTURE") &&
+                        fun_session->ticks() == 499U;
+                const bool qa_extra_ammo = std::getenv("MCR_QA_FUN_EXTRA_AMMO_PICKUP_FIXTURE") &&
+                        fun_session->ticks() == 650U;
+                if (fun_refill && fun_equipment) {
+                    if (qa_repair || qa_ammo || qa_extra_ammo) {
+                        const auto& objects = fun_refill->objects();
+                        const auto item = std::find_if(objects.begin(), objects.end(),
+                            [qa_repair](const auto& obj) { return obj.definition == (qa_repair ? 9U : 10U); });
+                        if (item != objects.end()) {
+                            const auto& p = item->placement.position;
+                            state.pos_x = p.x; state.pos_y = p.y; state.pos_z = p.z;
+                            state.wheel_positions_valid = false;
+                            if (qa_repair) {
+                                state.current_health = 20;
+                                std::cout << "fun_qa_repair_prepared before=20" << std::endl;
+                            } else if (qa_extra_ammo) {
+                                std::cout << "fun_qa_extra_ammo_contact before="
+                                          << fun_equipment->extra_remaining << " capacity="
+                                          << fun_equipment->extra_capacity << std::endl;
+                            } else {
+                                // Keep the purchased loadout and the ammo
+                                // produced by firing intact. The smoke fixture
+                                // prepares contact only; it must prove that
+                                // Ammo Up replenishes a real consumed round.
+                                const auto& slot = fun_equipment->front[0];
+                                std::cout << "fun_qa_ammo_contact before="
+                                          << slot.remaining << " capacity="
+                                          << slot.factor * slot.multiplier << std::endl;
+                            }
+                        }
+                    }
+                }
                 // The original projectile manager runs before the object contact and expiry pass.
                 if (fun_rear_mines && fun_equipment) {
                     std::vector<simulation::RearContactTarget> rear_targets;
                     rear_targets.push_back({kLocalParticipant, state, context.parameters,
-                                            *fun_equipment});
+                                            *fun_equipment, fun_low_health ? &*fun_low_health : nullptr});
                     if (qa_participants) qa_participants->append_rear_targets(rear_targets);
                     if (extra_front) extra_front->append_rear_targets(rear_targets);
-                    fun_rear_mines->contact_pass(rear_targets, rear_update);
+                    fun_rear_mines->contact_pass(rear_targets, rear_update, fun_refill ? &*fun_refill : nullptr,
+                                                 fun_refill ? &collected_pickups : nullptr);
                     // Attribution: every unblocked rear cause, victim and deployer
                     // (the local owner in the solo case, as before).
                     for (const auto& contact : rear_update.contacts) {
@@ -1354,47 +1392,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 if (fun_front && callbacks.on_fun_projectiles)
                     callbacks.on_fun_projectiles(fun_front->world().shots());
-                simulation::FunRefillWorld::Collected collected_pickups{};
                 if (fun_refill && fun_equipment) {
-                    const bool qa_repair = std::getenv("MCR_QA_FUN_REPAIR_FIXTURE") &&
-                        fun_session->ticks() == 499U;
-                    const bool qa_ammo = std::getenv("MCR_QA_FUN_AMMO_PICKUP_FIXTURE") &&
-                        fun_session->ticks() == 499U;
-                    const bool qa_extra_ammo = std::getenv("MCR_QA_FUN_EXTRA_AMMO_PICKUP_FIXTURE") &&
-                        fun_session->ticks() == 650U;
-                    if (qa_repair || qa_ammo || qa_extra_ammo) {
-                        const auto& objects = fun_refill->objects();
-                        const auto item = std::find_if(objects.begin(), objects.end(),
-                            [qa_repair](const auto& obj) { return obj.definition == (qa_repair ? 9U : 10U); });
-                        if (item != objects.end()) {
-                            const auto& p = item->placement.position;
-                            state.pos_x = p.x; state.pos_y = p.y; state.pos_z = p.z;
-                            state.wheel_positions_valid = false;
-                            if (qa_repair) {
-                                state.current_health = 20;
-                                std::cout << "fun_qa_repair_prepared before=20" << std::endl;
-                            } else if (qa_extra_ammo) {
-                                std::cout << "fun_qa_extra_ammo_contact before="
-                                          << fun_equipment->extra_remaining << " capacity="
-                                          << fun_equipment->extra_capacity << std::endl;
-                            } else {
-                                // Keep the purchased loadout and the ammo
-                                // produced by firing intact. The smoke fixture
-                                // prepares contact only; it must prove that
-                                // Ammo Up replenishes a real consumed round.
-                                const auto& slot = fun_equipment->front[0];
-                                std::cout << "fun_qa_ammo_contact before="
-                                          << slot.remaining << " capacity="
-                                          << slot.factor * slot.multiplier << std::endl;
-                            }
-                        }
-                    }
-                    std::vector<simulation::FunRefillWorld::Target> refill_targets;
-                    refill_targets.push_back({kLocalParticipant, state, context.parameters, *fun_equipment,
-                                              fun_low_health ? &*fun_low_health : nullptr});
-                    if (qa_participants) qa_participants->append_refill_targets(refill_targets);
-                    if (extra_front) extra_front->append_refill_targets(refill_targets);
-                    collected_pickups = fun_refill->collect(refill_targets);
                     if (qa_repair && fun_refill->armor_collected())
                         std::cout << "fun_qa_repair after=" << state.current_health
                                   << " max=" << state.max_health << std::endl;

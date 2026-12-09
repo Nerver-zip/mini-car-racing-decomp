@@ -5,6 +5,7 @@
 #include "mcr/simulation/fun_rear_pool.hpp"
 #include "mcr/simulation/fun_object_buckets.hpp"
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -64,6 +65,7 @@ struct RearContactTarget {
     OriginalVehicleState& car;
     const OriginalVehicleParameters& params;
     FunRefillState& equipment;
+    FunLowHealthLatch* latch{};
 };
 
 // Bounded standard-mine/oil/glue/EMP/cluster placement and contact path from
@@ -92,8 +94,10 @@ struct RearContactTarget {
 class FunRearMineWorld {
 public:
     explicit FunRearMineWorld(float world_half_extent = 10.0F,
-                              std::uint32_t* cosmetic_rng = nullptr) noexcept
-        : world_half_extent_(world_half_extent), cosmetic_rng_(cosmetic_rng) {}
+                              std::uint32_t* cosmetic_rng = nullptr,
+                              FunObjectClock* clock = nullptr) noexcept
+        : world_half_extent_(world_half_extent), cosmetic_rng_(cosmetic_rng),
+          clock_(clock ? clock : &local_clock_) {}
     void set_cosmetic_rng(std::uint32_t* rng) noexcept { cosmetic_rng_ = rng; }
     struct Mine {
         float x{};
@@ -106,6 +110,7 @@ public:
         std::uint8_t deployer{};
         // Pool slot (record index 0..599) of this object.
         std::size_t slot{};
+        std::uint64_t creation_order{};
         // FUN_0040f900 +0x17/+0x18: animation is per object, not race time.
         std::uint8_t animation_frame{};
         std::uint8_t animation_countdown{8U};
@@ -197,6 +202,7 @@ public:
                     mine.animation_frame = fun_rear_random_frame(next_fun_cosmetic_random(rng));
                 }
                 mine.slot = allocation->slot;
+                mine.creation_order = clock_->issue();
                 mines_.push_back(mine);
                 result.mine_created = true;
             }
@@ -207,7 +213,9 @@ public:
     // Object pass (FUN_0040f900) followed by the lifetime pass. `targets` are
     // processed in the given order; the drive loop passes ascending participant
     // ids. Objects consumed for one target are not tested for later targets.
-    void contact_pass(std::span<RearContactTarget> targets, Update& result) {
+    void contact_pass(std::span<RearContactTarget> targets, Update& result,
+                      FunRefillWorld* pickups = nullptr,
+                      FunRefillWorld::Collected* collected = nullptr) {
         // FUN_0040f900 walks buckets in ascending order, then each bucket's
         // head-linked records newest first. The vector retains creation order;
         // reverse it before a stable bucket sort to reconstruct those chains.
@@ -218,13 +226,39 @@ public:
             return fun_object_bucket_index(a->x, world_half_extent_) < fun_object_bucket_index(b->x, world_half_extent_);
         });
         std::array<bool, kFunRearPoolCapacity> removed{};
+        struct Entry { int bucket; std::uint64_t order; Mine* mine; std::size_t pickup; };
+        std::vector<Entry> combined;
+        combined.reserve(ordered.size() + (pickups ? pickups->objects().size() : 0U));
+        for (auto* mine : ordered)
+            combined.push_back({fun_object_bucket_index(mine->x, world_half_extent_),
+                                mine->creation_order, mine, 0U});
+        if (pickups && collected) {
+            pickups->begin_contacts();
+            for (std::size_t i = 0; i < pickups->objects().size(); ++i) {
+                const auto& item = pickups->objects()[i];
+                combined.push_back({fun_object_bucket_index(item.placement.position.x, world_half_extent_),
+                                    item.creation_order, nullptr, i});
+            }
+        }
+        std::stable_sort(combined.begin(), combined.end(), [](const Entry& a, const Entry& b) {
+            return a.bucket != b.bucket ? a.bucket < b.bucket : a.order > b.order;
+        });
+        std::vector<bool> pickup_consumed(pickups && collected ? pickups->objects().size() : 0U, false);
         for (auto& target : targets) {
             const auto recovery_before = target.car.recovery_timer;
             const auto window = fun_object_candidate_window(target.car, target.params, world_half_extent_);
-            for (Mine* mine : ordered) {
+            for (const auto& entry : combined) {
+                if (entry.bucket < window[0] || entry.bucket > window[1]) continue;
+                if (!entry.mine) {
+                    if (!pickup_consumed[entry.pickup]) {
+                        FunRefillWorld::Target pickup_target{target.participant, target.car, target.params,
+                                                            target.equipment, target.latch};
+                        pickup_consumed[entry.pickup] = pickups->collect_item(entry.pickup, pickup_target, *collected);
+                    }
+                    continue;
+                }
+                Mine* mine = entry.mine;
                 if (removed[mine->slot]) continue;
-                const int bucket = fun_object_bucket_index(mine->x, world_half_extent_);
-                if (bucket < window[0] || bucket > window[1]) continue;
                 const bool self = mine->deployer == target.participant;
                 const bool contact = original_object_contact(
                     target.car, target.params, mine->x, mine->y, mine->z, contact_radius(mine->definition));
@@ -233,6 +267,7 @@ public:
                 if (dispatch(*mine, target, recovery_before, result)) removed[mine->slot] = true;
             }
         }
+        if (pickups && collected) pickups->remove_collected(pickup_consumed);
         for (Mine* mine : ordered) {
             if (removed[mine->slot]) continue;
             --mine->lifetime;
@@ -362,6 +397,8 @@ private:
     float world_half_extent_;
     std::uint32_t* cosmetic_rng_{};
     std::uint32_t local_cosmetic_rng_{};
+    FunObjectClock local_clock_{};
+    FunObjectClock* clock_;
 };
 
 } // namespace mcr::simulation
