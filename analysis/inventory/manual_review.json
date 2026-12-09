@@ -1168,6 +1168,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_00411e10": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 identifies the source as active projectile records and routes the captured Laser through presentation subtype 4; exact rendering and other subtypes remain unverified. See MCR-13-LASER-PRESENTATION.md."
+  },
   "fn_004125c0": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned x86 shows decrement, last-record replacement and recheck; one prepared cluster impact confirms the resulting slot and lifetime."

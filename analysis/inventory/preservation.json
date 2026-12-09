@@ -2132,7 +2132,7 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Routes records from a manager input into scene arrays according to subtype values 0, 1, 3, and 4.",
+   "fidelity_scope": "Routes active projectile records into scene arrays according to weapon presentation subtype values 0, 1, 3, and 4.",
    "id": "fn_00411e10",
    "implementation": "not_implemented",
    "known_divergences": [],

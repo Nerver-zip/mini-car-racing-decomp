@@ -2790,7 +2790,7 @@
    "qualified_name": "FUN_00411e10",
    "region": "game_code",
    "subsystem_tags": [
-    "input"
+    "rendering"
    ],
    "unresolved_indirect_sites": 1
   },
@@ -28053,14 +28053,14 @@
   "camera": 11,
   "collision": 31,
   "hud": 35,
-  "input": 17,
+  "input": 16,
   "menus": 30,
   "networking": 9,
   "particles": 16,
   "persistence": 44,
   "physics": 35,
   "race_lifecycle": 20,
-  "rendering": 110,
+  "rendering": 111,
   "resources": 50,
   "startup": 53,
   "timing": 6,

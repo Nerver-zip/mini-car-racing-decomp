@@ -577,10 +577,10 @@
   "duplicate_addresses": 7,
   "evidence_note_mapping": {
    "contained_in_recognized_function": 13,
-   "one_to_one": 411,
+   "one_to_one": 415,
    "outside_recognized_functions": 5
   },
-  "evidence_note_unique_addresses": 429,
+  "evidence_note_unique_addresses": 433,
   "evidence_only_addresses": 6,
   "function_map_rows": 239,
   "function_map_unique_addresses": 259,
@@ -632,8 +632,8 @@
    "verified": 25
   },
   "input": {
-   "functions": 17,
-   "game_logic": 13,
+   "functions": 16,
+   "game_logic": 12,
    "implemented": 11,
    "verified": 5
   },
@@ -674,8 +674,8 @@
    "verified": 16
   },
   "rendering": {
-   "functions": 110,
-   "game_logic": 96,
+   "functions": 111,
+   "game_logic": 97,
    "implemented": 98,
    "verified": 66
   },
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "6f567dbccd7188efc613aa5916d56d891c98e07d317330b885991bb7fffb95e4",
-    "manual_review": "5b0e0c460490bdeb441181bc6b578fe7b6e4919f37b6a97c86d0931c37392e49"
+    "function_map": "9a0e74e818bde805a52c16fb1df0719787f759c06a22a67ce8e6ea78fec2f8b3",
+    "manual_review": "bec1c76274d3cb125da803d85664b34dbb3c82551287d8df7d5cd0eda01eb3c9"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",
