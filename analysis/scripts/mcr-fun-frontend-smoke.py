@@ -141,6 +141,13 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 "MCR_QA_RACE_CAPTURE_DIR": str(directory),
                 "MCR_QA_RACE_CAPTURE_TICKS": ("1:380,1:480,1:540,1:720" if repair_fixture or ammo_pickup_fixture or cluster_fixture
                                                else "1:380,1:480,1:720")})
+    # Optional visual evidence frames from the same isolated race, in addition
+    # to the fixed smoke checkpoints. The temporary directory is still private.
+    evidence_ticks = [int(t) for t in env.get("MCR_QA_EVIDENCE_TICKS", "").split(",") if t]
+    if any(t < 0 or t > 10000 for t in evidence_ticks):
+        raise ValueError("MCR_QA_EVIDENCE_TICKS must be comma-separated ticks in 0..10000")
+    if evidence_ticks:
+        env["MCR_QA_RACE_CAPTURE_TICKS"] += "".join(f",1:{t}" for t in evidence_ticks)
     if laser_physical or mine_physical:
         env["MCR_QA_INPUT_PACED"] = "1"
         env["MCR_QA_WEAPON_PHYSICAL"] = "1"
@@ -658,6 +665,14 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         image.convert("RGB").save(
                             capture_output / f"{name}-track-{track}.png",
                             format="PNG", optimize=True)
+                    for tick in evidence_ticks:
+                        evidence_frame = directory / f"race1_{tick}.ppm"
+                        if not evidence_frame.is_file():
+                            raise RuntimeError(f"missing requested evidence frame {tick}")
+                        with Image.open(evidence_frame) as image:
+                            image.convert("RGB").save(
+                                capture_output / f"{name}-track-{track}-tick-{tick}.png",
+                                format="PNG", optimize=True)
                 checkpoint("click", "race_results", x=319, y=261)
                 result_output = process_log.read_text(errors="replace")
                 results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", result_output)

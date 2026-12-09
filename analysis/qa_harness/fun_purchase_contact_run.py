@@ -272,6 +272,8 @@ def main() -> int:
     ap.add_argument("--pose-tick", type=int, default=499, help="race tick of the pose preparation")
     ap.add_argument("--capture-at", type=int, action="append", default=[], metavar="SECONDS",
                     help="runner root-window screenshot at this second (menu diagnosis)")
+    ap.add_argument("--keep-frames", action="store_true",
+                    help="retain requested race frames in the ignored run directory")
     ap.add_argument("--d27-probe", action="store_true",
                     help="shim FUN_D27_PROBE=1: log the stored ground (+0x314) of each projectile "
                          "slot at the edge gate (fun_d27_edge.bin); read-only")
@@ -519,8 +521,9 @@ def main() -> int:
             path = qa_io / name
             if path.is_file():
                 manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}
-        for sub in ("frames", "frames_full"):
-            shutil.rmtree(qa_io / sub, ignore_errors=True)
+        if not args.keep_frames:
+            for sub in ("frames", "frames_full"):
+                shutil.rmtree(qa_io / sub, ignore_errors=True)
         if manifest["status"] == "running":
             if manifest.get("runner_exit") != 0:
                 manifest["status"] = "runner_failed"

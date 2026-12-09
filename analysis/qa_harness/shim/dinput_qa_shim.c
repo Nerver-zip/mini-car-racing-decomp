@@ -1106,7 +1106,7 @@ static void parse_config_line(const char* key, const char* val) {
         g_audio_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FRONTEND_AUDIO_TRACE")) {
         g_frontend_audio_trace = parse_u32(val, 0);
-    } else if (c_streq(key, "CAPTURE")) {
+    } else if (c_streq(key, "CAPTURE") || c_streq(key, "FUN_CAPTURE")) {
         if (g_num_capture_ticks < MAX_CAPTURE_TICKS) {
             g_capture_ticks[g_num_capture_ticks++] = parse_u32(val, 0);
         }
