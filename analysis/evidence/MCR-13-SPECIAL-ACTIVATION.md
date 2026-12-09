@@ -252,3 +252,186 @@ Blockers from round 15:
    on the native side.
 3. **Nitro and Jumpjets outside the observed cases.** Models other than 0 (Jumpjets) and 7 (Nitro), upgrade levels above 0,
    slopes, landing and horizontal Jumpjet motion remain unverified.
+
+## Round 33: purchased Jumpjets, complete stationary flat-ground arc
+
+The existing original capture `mcr13-r15-jump-space-a` contains the entire
+stationary model-0 Jumpjets arc, even though the later matrix described descent
+and landing as unobserved. The pinned executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+At `0x40b229..0x40b250` the action path calls `FUN_0040d190` (RVA `0xd190`)
+with `0.88f`; the ground state is car byte `+0x7a5`. This is a purchased
+item, a scripted SPACE press and a stationary flat-ground case, not a moving or
+slope landing.
+
+**Observed:** the charge drops 1 to 0 at tick 504. Height peaks at tick 539;
+vertical velocity is negative at tick 540. The contact byte changes from
+on-ground (2) to airborne (0) at tick 505; landing (1) at 574, airborne at 575,
+landing at 595, airborne at 596, landing at 601, and on-ground at 602.
+
+**Native comparison:** a regenerated replay compares 700 telemetry rows: health,
+planar position and velocity are exact; maximum absolute differences are
+`1.74e-9` for Z and `1.04e-8` for vertical velocity. All 202 available original
+contact bytes (ticks 498–699) agree, including each transition above; charge
+matches for the sampled trace. The asset-gated `fun-emp-missile-pair-local-asset`
+regression embeds ten original Z, vertical-velocity and contact samples, plus
+charge consumption. It does not need the ignored raw capture. The source
+telemetry SHA-256 is `71b61def984665745a4e596db67dd11227df571f032c7f3b7b674d5a4e5383b5`;
+`fun_extra.bin` is `5543e92d0bad59eb75830fbd357e9011c459007e64f17d85ce347aa30118a671`;
+the regenerated `drive_compare_round33.json` is
+`5c4468d9b0276916d549c1fc5c07287967e40ac5b98849c4a35ad6c57a4983c7`.
+The raw files and report remain ignored local data.
+
+```sh
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r33-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+python3 analysis/qa_harness/fun_drive_compare.py \
+  analysis/raw/qa-harness/mcr13-r15-jump-space-a --native-bin /tmp/mcr-r33-pair \
+  --levels 0,0,0 --world 41 --extra-id 0 --end-tick 700
+ctest --preset core --output-on-failure -R '^fun-emp-missile-pair-local-asset$'
+```
+
+The existing moving flat-ground capture `mcr13-r16-jump-move-b` also reaches
+its first landing: contact changes 2 to 0 at tick 535, to 1 at 604 and back to
+0 at 605. All 122 captured contact states match; Z differs by at most `1.3e-9`
+and vertical speed by `1.04e-8` over 620 telemetry rows. The capture ends
+before the moving car settles. Reproduce with the same command above, replacing
+the run directory with `mcr13-r16-jump-move-b` and `--end-tick 620`.
+
+The rest of the moving landing, sloped landings, other models and levels, and
+original presentation remain open. Earlier launch comparisons are described above.
+
+## Round 34: purchased Jumpjets, moving flat-ground landing
+
+A fresh isolated Original run, `mcr13-r34-moving-jump-a`, extends the prior
+moving launch until after landing. Model 0 bought Jumpjets and accelerated on
+world 41; the scripted action was held at ticks 530–535 while throttle remained
+held from 500–679. The first action poll was tick 534. The pinned executable
+hash and `FUN_0040d190` evidence are as in round 33. The isolated runner
+reported capture and verified hooks, exited 0, and restored the original
+profile hash `4cf7647cbc820d0e0c9301e03ab2d4a4dffdc6d3a80745c02a2d981f31294c01`.
+
+**Observed:** the `+0x7a5` contact transitions were 2 at tick 498, 0 at 535,
+1 at 604, 0 at 605, 1 at 625, 0 at 626, 1 at 631, and 2 at 632. The extra
+charge went from 1 to 0 at activation. **Native replay:** all 302 contact rows
+agree and no contact row is missing. Across 800 telemetry rows, maximum XY
+position difference is `6.79e-8`, planar-velocity difference `4.48e-8`, Z
+`1.74e-9`, vertical velocity `1.04e-8`, and health is exact. This is one
+model, level, input and flat-ground route; it does not establish sloped landing,
+other models or every speed. The asset-gated regression embeds seven Original
+position, vertical-motion and contact samples from this run.
+
+```sh
+python3 analysis/qa_harness/fun_upgrade_runtime.py --name mcr13-r34-moving-jump-a \
+  --model 0 --motor 0 --tires 0 --armor 0 --special 3 --max-tick 800 \
+  --p0-key 500:530:0x01 --p0-key 530:536:0x101 --p0-key 536:680:0x01 \
+  --shim FUN_EXTRA_TRACE=1 --shim FUN_EXTRA_DIK=0x39 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r13-upg-refs-m3 \
+  --iso /mnt/asphalt --timeout 300
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r33-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+python3 analysis/qa_harness/fun_drive_compare.py \
+  analysis/raw/qa-harness/mcr13-r34-moving-jump-a --native-bin /tmp/mcr-r33-pair \
+  --levels 0,0,0 --world 41 --extra-id 0 --end-tick 800
+```
+
+The ignored raw `telemetry.bin` SHA-256 is
+`82fee1eeb0df5d4ba2997bd3405cdc4ec0206fb9bccba5918d7d9497c372db38`;
+`fun_extra.bin` is `e2b532fdf96f777a7b6afd7f5b37245eed2660c1b912ae2ce6634eb727d8e43e`;
+`drive_compare.json` is `5a0cb7b148442ac45b56b86f97108c9119876e4f80ae55a705c1965d576ba74e`.
+
+## Round 35: purchased Jumpjets, uphill landing and plateau
+
+The pinned executable `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+uses the action path and `FUN_0040d190` (RVA `0xd190`) described above. A fresh
+isolated original run `mcr13-r35-slope-jump-a` bought Jumpjets on model 0 and
+placed the owner at the foot of the world-47 ramp at tick 499; the parked second
+participant was also placed away from the route. Throttle was held from 500 to
+999 and SPACE from 798 to 803. The runner reported verified hooks, race entry,
+exit 0 and profile restoration. Pose preparation and scripted driving are
+explicit test controls, not natural race evidence.
+
+**Observed:** the launch poll at tick 798 had pitch 0.1655 radians. The
+contact byte `+0x7a5` became airborne at 799; it reported landing at 870,
+airborne 871, landing 889, airborne 890, landing 893 and grounded 894. Further
+surface transitions occurred at 948–956; the vehicle reached plateau height
+0.5 and zero vertical velocity by tick 960. The longer trace is enabled by
+`FUN_EXTRA_TRACE_END=1100`; this shim option changes recording only.
+
+**Native comparison:** all 552 available contact states (ticks 499–1050) and
+health match, without missing native contact rows. Across the same 552
+telemetry ticks, maximum absolute differences are `1.50e-8` in X, `1.01e-7`
+in planar velocity, `8.95e-8` in Z, and `2.91e-8` in vertical velocity.
+Charge matches. The asset-gated `fun-quantum-return-local-asset` test embeds ten
+original X, Z, vertical-velocity and contact samples. This is one prepared
+uphill approach, model and configuration; downhill launches, other slopes,
+speeds, models and levels remain unverified.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r35-slope-jump-a \
+  --buy special:3 --model 0 --world 47 --pose-um 0,2400000,0,0,1000000,0 --pose-tick 499 \
+  --p0-key 500:798:0x01 --p0-key 798:804:0x101 --p0-key 804:1000:0x01 \
+  --shim FUN_PREPARE_POSE_CAR1=-7000000,2400000,500000,0,1000000,0 \
+  --shim FUN_EXTRA_TRACE=1 --shim FUN_EXTRA_TRACE_END=1100 --shim FUN_EXTRA_DIK=0x39 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --end-tick 1050 --timeout 360 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r33-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+python3 analysis/qa_harness/fun_drive_compare.py \
+  analysis/raw/qa-harness/mcr13-r35-slope-jump-a --native-bin /tmp/mcr-r33-pair \
+  --levels 0,0,0 --world 47 --extra-id 0 --end-tick 1050
+```
+
+The ignored `telemetry.bin` SHA-256 is
+`5ed2c5e1ac78908a18df3208a0ebcc5b9a857ec1c75c72ebb5d94dae2cbcfd97`;
+`fun_extra.bin` is `17464b72784e43a5eb76102ff9cdff0442a6ac872c391bb7803cfbccabaab654`;
+`drive_compare.json` is `a94a8f0c247e6d7924954b2451212972e1fb966ccc22913b8b16db64018fe517`.
+
+## Round 36: purchased Jumpjets on a downhill ramp
+
+The pinned executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The action path at `0x40b229..0x40b250` calls `FUN_0040d190` (RVA `0xd190`)
+with `0.88f`. In isolated Original run `mcr13-r36-downhill-jump-a`, model 0
+purchased Jumpjets and was placed on the world-47 plateau facing downhill at
+race tick 499. A second participant was prepared away from the route. Throttle
+was held ticks 500–849 and SPACE ticks 620–625. The runner reported verified
+hooks, race entry, exit 0 and profile restoration. Placement and driving are
+controlled, not a natural race capture.
+
+**Observed:** the action poll at tick 624 had pitch `-0.1655073464`, speed
+about `2.024`, and vertical velocity `0.5511361659`. The signed slope term
+computed from observed forward velocity and pitch is `-0.3288638252`; observed
+velocity minus `0.88` differs by `8.97e-9`. Contact byte `+0x7a5` becomes
+airborne at tick 625, then records landing/airborne at 692/693 and 712/713,
+landing at 716 and on-ground at 717 while the car continues downhill.
+
+**Native comparison:** all 402 recorded contact states from ticks 499–900,
+health and charge match, with no missing native contact state. Across those
+telemetry rows, maximum absolute differences are `8.27e-8` in X, `2.48e-7`
+in planar velocity, `8.20e-8` in Z, and `3.36e-8` in vertical velocity. The
+asset-gated `fun-quantum-return-local-asset` regression embeds eight original
+motion and contact samples. This checks one downhill slope, model, speed and
+level; other configurations and surface geometry remain open.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r36-downhill-jump-a \
+  --buy special:3 --model 0 --world 47 --pose-um 7000000,2400000,500000,3141593,-1000000,0 \
+  --pose-tick 499 --p0-key 500:620:0x01 --p0-key 620:626:0x101 --p0-key 626:850:0x01 \
+  --shim FUN_PREPARE_POSE_CAR1=-7000000,2400000,500000,0,1000000,0 \
+  --shim FUN_EXTRA_TRACE=1 --shim FUN_EXTRA_TRACE_END=950 --shim FUN_EXTRA_DIK=0x39 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --end-tick 900 --timeout 360 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r33-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+python3 analysis/qa_harness/fun_drive_compare.py \
+  analysis/raw/qa-harness/mcr13-r36-downhill-jump-a --native-bin /tmp/mcr-r33-pair \
+  --levels 0,0,0 --world 47 --extra-id 0 --end-tick 900
+```
+
+The ignored `telemetry.bin` SHA-256 is
+`e124aca085972eda2d813276b19878507562d7d3aa0791f001b3ea0661bf4b21`;
+`fun_extra.bin` is `e8d27f68f02ed6a834e3b8d211472f7074e973c1b4b9ba31f7e6444603a4d6a2`;
+`drive_compare.json` is `c14d7d8c4cd05fa11776e3a7aa0bc6115ae9b4bbd71d884f320005fb5d17186d`.

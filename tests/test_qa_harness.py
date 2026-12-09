@@ -10,6 +10,7 @@ import struct
 import sys
 import tempfile
 import os
+import types
 import unittest
 import unittest.mock
 
@@ -181,6 +182,55 @@ def make_synthetic_dat_bytes() -> bytes:
 
 
 class QaHarnessTest(unittest.TestCase):
+    def test_drive_compare_rejects_missing_and_nonfinite_native_rows(self):
+        from analysis.qa_harness import fun_drive_compare as drive
+
+        record = types.SimpleNamespace(game_tick=0, pos_x=0.0, pos_y=0.0, pos_z=0.0,
+                                       yaw=0.0, fwd_x=1.0, fwd_y=0.0, half_extent=0.1,
+                                       planar_vx=0.0, planar_vy=0.0, vel_z=0.0,
+                                       current_health=60)
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            (root / "manifest.json").write_text('{"p0_keys": ["0:1:0x01"]}')
+            argv = ["fun_drive_compare.py", str(root), "--native-bin", "dummy"]
+            with unittest.mock.patch.object(sys, "argv", argv), \
+                 unittest.mock.patch.object(drive, "load_telemetry_bin", return_value=[]), \
+                 unittest.mock.patch.object(drive, "filter_sim_records", return_value=[record]), \
+                 unittest.mock.patch.object(drive.subprocess, "run") as run:
+                run.return_value = types.SimpleNamespace(stdout="")
+                with self.assertRaisesRegex(ValueError, "missing participant 0"):
+                    drive.main()
+                row = ["0"] * 26
+                row[0], row[2], row[4], row[13] = "p", "0", "60", "nan"
+                run.return_value = types.SimpleNamespace(stdout=",".join(row))
+                with self.assertRaisesRegex(ValueError, "non-finite x"):
+                    drive.main()
+                (root / "qa-io").mkdir()
+                original = [0] * 29
+                original[28] = 2
+                (root / "qa-io" / "fun_extra.bin").write_bytes(struct.pack("<29I", *original))
+                row[13] = "0"
+                run.return_value = types.SimpleNamespace(stdout=",".join(row[:25]))
+                with self.assertRaisesRegex(ValueError, "missing contact state"):
+                    drive.main()
+
+    def test_extra_trace_reads_ground_contact_words(self):
+        from analysis.qa_harness.fun_drive_compare import read_ground_contact
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "fun_extra.bin"
+            self.assertEqual(read_ground_contact(path), {})
+            rows = []
+            for tick, contact in ((498, 2), (505, 0), (574, 1)):
+                row = [0] * 29
+                row[0], row[28] = tick, contact
+                rows.append(struct.pack("<29I", *row))
+            path.write_bytes(b"".join(rows))
+            self.assertEqual(read_ground_contact(path), {498: 2, 505: 0, 574: 1})
+            path.write_bytes(b"".join(rows) + b"\x00")
+            with self.assertRaises(struct.error):
+                read_ground_contact(path)
+
     def test_telemetry_struct_256_bytes_and_signed_roundtrip(self):
         self.assertEqual(RECORD_STRUCT.size, RECORD_SIZE)
         r_frozen = make_sample_record(

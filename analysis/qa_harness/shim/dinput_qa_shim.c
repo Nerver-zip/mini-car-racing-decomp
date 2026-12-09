@@ -472,6 +472,8 @@ static uint32_t g_fun_prepare_pickup_tick = 500U;
 static uint32_t g_fun_prepare_pickup_approach = 0U;
 static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
+static uint32_t g_fun_prepare_armor_low_health = 0U;
+static uint32_t g_fun_armor_pickup_trace = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_cluster_hit = 0U;
 static uint32_t g_fun_prepare_cluster_edge = 0U;
@@ -480,12 +482,14 @@ static uint32_t g_fun_prepare_swarmer = 0U;
 static uint32_t g_fun_prepare_rear = 0U;
 static uint32_t g_fun_prepare_extra = 0U;
 static uint32_t g_fun_extra_trace = 0U;
+static uint32_t g_fun_extra_trace_end = 850U;
 /* Extra-action key for driver 0 (KEY mask bit QA_KEY_EXTRA). Default X (0x2D). */
 #ifndef QA_KEY_EXTRA
 #define QA_KEY_EXTRA (1U << 8)
 #endif
 static uint32_t g_fun_extra_dik = 0x2DU;
 static uint32_t g_fun_rear_trace = 0U;
+static uint32_t g_fun_rear_trace_end = 640U;
 static uint32_t g_fun_prepare_rear_contact = 0U;
 static uint32_t g_fun_prepare_disruptor = 0U;
 static uint32_t g_fun_prepare_missile = 0U;
@@ -971,11 +975,17 @@ static void parse_config_line(const char* key, const char* val) {
         /* Trace only (MCR-13): records fun_rear_objects.bin / fun_rear_contact.bin
          * without preparing a rear item. Requires FUN_TRACE=1. */
         g_fun_rear_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_REAR_TRACE_END")) {
+        const uint32_t end = parse_u32(val, 0);
+        g_fun_rear_trace_end = end <= 2000U ? end : 2000U;
     } else if (c_streq(key, "FUN_PREPARE_EXTRA")) {
         g_fun_prepare_extra = parse_u32(val, 0);
         g_fun_extra_trace = g_fun_prepare_extra;
     } else if (c_streq(key, "FUN_EXTRA_TRACE")) {
         g_fun_extra_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_EXTRA_TRACE_END")) {
+        const uint32_t end = parse_u32(val, 0);
+        g_fun_extra_trace_end = end <= 10000U ? end : 10000U;
     } else if (c_streq(key, "FUN_EXTRA_DIK")) {
         /* MCR-13 round 14: DIK code the QA_KEY_EXTRA bit (0x100 in KEY spans) presses for
          * driver 0 (the Jumpjets / Nitro action). Default 0x2D (X), see the round-14 notes. */
@@ -1042,6 +1052,10 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_homing_target_probe = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REFILL")) {
         g_fun_prepare_refill = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_ARMOR_LOW_HEALTH")) {
+        g_fun_prepare_armor_low_health = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_ARMOR_PICKUP_TRACE")) {
+        g_fun_armor_pickup_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PICKUP")) {
         g_fun_prepare_pickup = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PICKUP_TICK")) {
@@ -3093,6 +3107,14 @@ static char __fastcall hook_loop_step(void* coord) {
         g_fun_prepare_cluster_hit = 0U;
     }
 
+    /* Research-only low-health preparation before a later Armor Up contact. */
+    if (g_fun_prepare_armor_low_health && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 490U) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+        *(int32_t*)(car + OFF_CAR_HEALTH) = 20;
+        g_fun_prepare_armor_low_health = 0U;
+        write_log_line("INFO FUN_PREPARE_ARMOR_LOW_HEALTH prepared health=20 at tick 490");
+    }
     /* Synthetic slot values expose a refill without inventing a purchase. */
     if (g_fun_prepare_refill == 2U && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
@@ -3460,7 +3482,7 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Bounded raw action/boost state for prepared extra-equipment research. */
     if (g_fun_extra_trace && g_fun_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= 850U) {
+        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= g_fun_extra_trace_end) {
         static HANDLE f = INVALID_HANDLE_VALUE;
         if (f == INVALID_HANDLE_VALUE)
             f = CreateFileA(QA_IO_DIR "\\fun_extra.bin", GENERIC_WRITE,
@@ -3630,7 +3652,7 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Prepared rear-fire research: full object pool and rear count per update. */
     if (g_fun_rear_trace && g_fun_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= 640U) {
+        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= g_fun_rear_trace_end) {
         static HANDLE rear_file = INVALID_HANDLE_VALUE;
         if (rear_file == INVALID_HANDLE_VALUE)
             rear_file = CreateFileA(QA_IO_DIR "\\fun_rear_objects.bin", GENERIC_WRITE,
@@ -3658,6 +3680,21 @@ static char __fastcall hook_loop_step(void* coord) {
         }
     }
 
+    /* Read-only bounded post-update Armor Up health and low-health latch trace. */
+    if (g_fun_armor_pickup_trace && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 480U && rd_u32(cptr, OFF_COORD_TICK) <= 520U) {
+        static HANDLE f = INVALID_HANDLE_VALUE;
+        if (f == INVALID_HANDLE_VALUE)
+            f = CreateFileA(QA_IO_DIR "\\fun_armor_pickup.bin", GENERIC_WRITE,
+                            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (f != INVALID_HANDLE_VALUE) {
+            const uint8_t* car = cptr + OFF_COORD_CAR0;
+            const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK), rd_u32(car, 0x904U),
+                                    rd_u32(car, OFF_CAR_HEALTH), car[0xa14U]};
+            DWORD written = 0;
+            WriteFile(f, row, sizeof(row), &written, 0);
+        }
+    }
     /* Raw active-object pool snapshot, once at race entry. */
     if (g_fun_trace && g_in_race && coord) {
         static int object_pool_written = 0;

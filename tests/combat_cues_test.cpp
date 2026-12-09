@@ -186,7 +186,7 @@ void test_null_consumer_records_nothing() {
     update.impact_positions.push_back({1.0F, 2.0F});
     sim::emit_rear_cues(nullptr, update, 0, {0.0F, 0.0F}, 7U);
     sim::emit_single_cue(nullptr, audio::CombatCue::destruction, 7U);
-    sim::emit_refill_cues(nullptr, 1U, 2U, {}, 7U);
+    sim::emit_refill_cues(nullptr, {}, {}, 7U);
     sim::emit_front_fire_cues(nullptr, {}, {}, {4, -1, -1}, 7U);
     sim::emit_projectile_hit_cues(nullptr, {}, 7U);
     check(true, "null consumer returns without a log");
@@ -261,15 +261,25 @@ void test_projectile_hit_emission() {
 
 void test_refill_emission_order() {
     sim::CombatCueLog log;
+    const std::vector<sim::FunInitialPickup> collected{
+        {{{1.0F, 2.0F, 0.0F}, 0U, 0}, 10U},
+        {{{-1.3699736595F, -1.5205434561F, 0.0F}, 0U, 0}, 9U},
+        {{{3.0F, 4.0F, 0.0F}, 0U, 0}, 10U},
+    };
     const std::vector<sim::FunRefillPlacement> spawned{sim::FunRefillPlacement{
         {11.0, 12.0, 0.0}, 0U, 0}};
-    sim::emit_refill_cues(&log, 1U, 3U, spawned, 5U);
+    sim::emit_refill_cues(&log, collected, spawned, 5U);
     const auto events = log.events();
-    check(events.size() == 4U, "refill emits armor, two ammo, then spawn");
+    check(events.size() == 4U, "refill emits three collected pickups, then spawn");
     if (events.size() == 4U) {
-        check(events[0].cue == audio::CombatCue::armor_pickup, "armor first");
-        check(events[1].cue == audio::CombatCue::ammo_pickup && events[2].cue == audio::CombatCue::ammo_pickup,
-              "ammo after armor");
+        check(events[0].cue == audio::CombatCue::ammo_pickup &&
+                  events[1].cue == audio::CombatCue::armor_pickup &&
+                  events[2].cue == audio::CombatCue::ammo_pickup,
+              "refill preserves collection order across pickup kinds");
+        check(events[1].has_position && events[1].position[0] == collected[1].placement.position.x &&
+                  events[1].position[1] == collected[1].placement.position.y &&
+                  same_sound(audio::wired_sound_for(events[1].cue, events[1].weapon_id), 420),
+              "armor cue retains the captured original pickup coordinates and key");
         check(events[3].cue == audio::CombatCue::pickup_spawn && events[3].has_position &&
                   events[3].position[0] == 11.0F && events[3].position[1] == 12.0F,
               "placed pickup keeps its position");

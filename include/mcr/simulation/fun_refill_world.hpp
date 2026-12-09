@@ -20,11 +20,18 @@ public:
     struct Collected {
         std::size_t armor{};
         std::size_t ammo{};
+        std::vector<FunInitialPickup> contacts;
         [[nodiscard]] std::size_t total() const noexcept { return armor + ammo; }
     };
     explicit FunRefillWorld(const CourseCollisionWorld& course) : course_(course) {}
 
     void reset() { objects_.clear(); armor_collected_ = 0U; }
+
+    // QA replay only: restore captured pickup positions without invoking the RNG placer.
+    void probe_set_objects(std::vector<FunInitialPickup> objects) {
+        objects_ = std::move(objects);
+        armor_collected_ = 0U;
+    }
 
     void initialize(std::size_t count, std::span<const formats::AsphaltDuellCoursePoint> cars,
                     std::uint32_t& rng) {
@@ -65,6 +72,7 @@ public:
                     refill_fun_equipment(equipment);
                     ++collected.ammo;
                 }
+                collected.contacts.push_back(*it);
                 it = objects_.erase(it);
             } else {
                 ++it;
@@ -73,7 +81,7 @@ public:
         return collected;
     }
 
-    std::vector<FunRefillPlacement> replace(const OriginalVehicleState& car, Collected collected,
+    std::vector<FunRefillPlacement> replace(const OriginalVehicleState& car, const Collected& collected,
                                              std::uint32_t& rng) {
         std::vector<FunRefillPlacement> spawned;
         const formats::AsphaltDuellCoursePoint position{

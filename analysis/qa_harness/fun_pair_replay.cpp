@@ -14,7 +14,7 @@
 //
 // Output (stdout, CSV). One row per participant per tick, then one row per live shot:
 //   kind=p,tick,id,active,health,protection,emp_mask,emp0..emp5,x,y,vx,vy,ammo,glue,fx,fy,
-//        z,vz,extra_remaining,booster_timer   (columns 21-24, MCR-13 round 14)
+//        z,vz,extra_remaining,booster_timer,contact_state
 //   kind=s,tick,id,slot,x,y,z,dx,dy,dz,speed,ground,weapon,layer,lifetime,hit_mask
 // Build (dev libraries; no game assets needed to build):
 //   c++ -std=c++20 -O1 -Iinclude -o /tmp/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp
@@ -580,12 +580,13 @@ int main(int argc, char** argv) {
         for (const auto& sample : record.participants) {
             const auto& car = scenario.car(sample.id);
             const auto& remaining = car.emp.remaining;
-            // Last column: the glue flag (+0x7a6, car.glue_active), compared with the
+            // Column 18: the glue flag (+0x7a6, car.glue_active), compared with the
             // original's fun_duel_emp.bin glue word.
             // Columns 19-20: the forward unit vector (+0x750/+0x758), for the heading rate.
             // Columns 21-24 (MCR-13 round 14): height and vertical speed (+0x708, +0x748), the
             // extra charge (remaining, garage level) and the Nitro boost timer (booster_timer).
-            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%.17g,%.17g,%.17g,%.17g,%u,%d\n",
+            // Column 25: the post-update ground-contact byte (+0x7a5).
+            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%u\n",
                         static_cast<unsigned long long>(record.tick), sample.id,
                         sample.active ? 1 : 0, sample.health, sample.protection,
                         sample.emp_mask, remaining[0], remaining[1], remaining[2],
@@ -594,7 +595,7 @@ int main(int argc, char** argv) {
                         sample.velocity[1], scenario.equipment(sample.id).front[0].remaining,
                         car.glue_active ? 1 : 0, car.forward_x, car.forward_y,
                         car.pos_z, car.vel_z, scenario.equipment(sample.id).extra_remaining,
-                        car.booster_timer);
+                        car.booster_timer, static_cast<unsigned>(car.contact_state));
         }
         for (std::uint8_t id = 0; id < participant_count; ++id) {
             std::size_t slot = 0;

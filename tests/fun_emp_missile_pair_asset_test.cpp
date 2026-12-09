@@ -21,6 +21,7 @@
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
 #include "mcr/simulation/combat_cues.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
 
 #include <array>
 #include <cmath>
@@ -429,6 +430,162 @@ int main(int argc, char** argv) {
         }
     }
 
+    {
+        // Purchased Jumpjets, mcr13-r15-jump-space-a: sampled original vertical
+        // arc and +0x7a5 contact byte, including three landing/bounce transitions.
+        struct JumpSample { std::uint64_t tick; double z; double vz; GroundContactState contact; };
+        constexpr std::array<JumpSample, 10> samples{{
+            {504, 0.0, 0.8799999952316284, GroundContactState::on_ground},
+            {520, 0.08899999823835165, 0.479999979337057, GroundContactState::airborne},
+            {540, 0.12524999305605897, -0.02000004053115805, GroundContactState::airborne},
+            {560, 0.07816665122906381, -0.5200000603993731, GroundContactState::airborne},
+            {574, 0.0, 0.2711500335454952, GroundContactState::landing},
+            {575, 0.0020512502712673707, 0.24615003255208448, GroundContactState::airborne},
+            {595, 0.0, 0.07911658203607777, GroundContactState::landing},
+            {596, 0.00045097150868889183, 0.05411658104266702, GroundContactState::airborne},
+            {601, 0.0, 0.02209200187539701, GroundContactState::landing},
+            {602, 0.0, 0.0, GroundContactState::on_ground},
+        }};
+        auto jumper = production_participant(0, 0, *view1);
+        jumper.engine_upgrade_level = jumper.tire_upgrade_level = jumper.armor_upgrade_level = 0;
+        jumper.initial.pos_x = 5.482646469201176;
+        jumper.initial.pos_y = -2.4392135366797447;
+        jumper.initial.yaw = 1.570796327;
+        jumper.initial.forward_x = -2.0510342851735343e-10;
+        jumper.initial.forward_y = 1.0;
+        jumper.extra_id = 0;
+        jumper.equipment.extra_remaining = 1U;
+        jumper.script.resize(621U);
+        for (std::size_t t = 500; t < 506; ++t) jumper.script[t].extra_held = true;
+        CombatScenarioConfig jump_config;
+        jump_config.participants = {jumper};
+        CombatScenario jump(course, jump_config);
+        std::size_t next = 0;
+        for (std::uint64_t t = 0; t <= 620; ++t) {
+            jump.step();
+            if (next == samples.size() || t != samples[next].tick) continue;
+            const auto& car = jump.car(0U);
+            check(std::abs(car.pos_z - samples[next].z) < 2e-7 &&
+                      std::abs(car.vel_z - samples[next].vz) < 2e-7 &&
+                      car.contact_state == samples[next].contact,
+                  "purchased Jumpjets match original vertical arc and contact at tick " + std::to_string(t));
+            ++next;
+        }
+        check(next == samples.size() && jump.equipment(0U).extra_remaining == 0U,
+              "purchased Jumpjets consume their charge and reach every landing sample");
+
+        // A second purchased run continues throttle through the full moving
+        // landing. Values are from mcr13-r34-moving-jump-a, not the native replay.
+        struct MovingJumpSample { std::uint64_t tick; double y; double z; double vz; GroundContactState contact; };
+        constexpr std::array<MovingJumpSample, 7> moving_samples{{
+            {534, -2.2752641862706926, 0.0, 0.8799999952316284, GroundContactState::on_ground},
+            {604, -1.603087890201603, 0.0, 0.2711500335454952, GroundContactState::landing},
+            {605, -1.5940511062236415, 0.0020512502712673707, 0.24615003255208448, GroundContactState::airborne},
+            {625, -1.4155394345438215, 0.0, 0.07911658203607777, GroundContactState::landing},
+            {626, -1.406771416293474, 0.00045097150868889183, 0.05411658104266702, GroundContactState::airborne},
+            {631, -1.3630764661069985, 0.0, 0.02209200187539701, GroundContactState::landing},
+            {632, -1.3544141927869884, 0.0, 0.0, GroundContactState::on_ground},
+        }};
+        jumper.script.assign(681U, CombatScriptInput{});
+        for (std::size_t t = 500; t < 680; ++t) jumper.script[t].vehicle.throttle = 1.0F;
+        for (std::size_t t = 530; t < 536; ++t) jumper.script[t].extra_held = true;
+        jump_config.participants = {jumper};
+        CombatScenario moving(course, jump_config);
+        next = 0;
+        for (std::uint64_t t = 0; t <= 680; ++t) {
+            moving.step();
+            if (next == moving_samples.size() || t != moving_samples[next].tick) continue;
+            const auto& car = moving.car(0U);
+            check(std::abs(car.pos_y - moving_samples[next].y) < 2e-7 &&
+                      std::abs(car.pos_z - moving_samples[next].z) < 2e-7 &&
+                      std::abs(car.vel_z - moving_samples[next].vz) < 2e-7 &&
+                      car.contact_state == moving_samples[next].contact,
+                  "moving Jumpjets match original contact at tick " + std::to_string(t));
+            ++next;
+        }
+        check(next == moving_samples.size() && moving.equipment(0U).extra_remaining == 0U,
+              "moving Jumpjets consume the charge and reach final landing");
+    }
+    {
+        // mcr13-r37-armor-pickup-a: prepared low health and original object
+        // coordinates, then original contact at tick 500. Replacement is separate.
+        constexpr float pickup_x = -1.3699736595153809F;
+        constexpr float pickup_y = -1.5205434560775757F;
+        auto pilot = production_participant(0, 0, *view1);
+        pilot.engine_upgrade_level = pilot.tire_upgrade_level = pilot.armor_upgrade_level = 0;
+        CombatScenarioConfig repair_config;
+        repair_config.participants = {pilot};
+        CombatScenario repair_car(course, repair_config);
+        auto car = repair_car.car(0U);
+        car.pos_x = -1.3722845737303315;
+        car.pos_y = -1.5019881551287062;
+        car.pos_z = 0.0;
+        car.yaw = 1.570796327;
+        car.forward_x = -2.0510342851735343e-10;
+        car.forward_y = 1.0;
+        car.current_health = 20;
+        car.max_health = 60;
+        FunLowHealthLatch latch;
+        latch.tick(20, true);
+        FunRefillState gear{};
+        FunRefillWorld pickups(course);
+        pickups.probe_set_objects({{{{pickup_x, pickup_y, 0.0F}, 0U, 0}, 9U}});
+        const auto collected = pickups.collect(car, repair_car.params(0U), gear, &latch);
+        check(collected.armor == 1U && collected.ammo == 0U && pickups.objects().empty(),
+              "original armor pickup is consumed by native contact");
+        check(car.current_health == 60 && !latch.latched(),
+              "original armor pickup restores health and clears the latch");
+        CombatCueLog cue;
+        emit_refill_cues(&cue, collected.contacts, {}, 500U);
+        check(cue.events().size() == 1U && cue.events()[0].has_position &&
+                  cue.events()[0].position[0] == pickup_x && cue.events()[0].position[1] == pickup_y &&
+                  sound_for_cue_event(cue.events()[0]) &&
+                  static_cast<unsigned>(*sound_for_cue_event(cue.events()[0])) == 420U,
+              "armor pickup emits captured original positional key 420");
+    }
+    {
+        // mcr13-r38-ammo-pickup-a: purchased Laser fires at tick 504, then the
+        // original car is prepared onto a definition-10 pickup at tick 650.
+        constexpr float pickup_x = 4.855694770812988F;
+        constexpr float pickup_y = -6.929471492767334F;
+        auto pilot = production_participant(0, 0, *view1);
+        pilot.engine_upgrade_level = pilot.tire_upgrade_level = pilot.armor_upgrade_level = 0;
+        pilot.initial.pos_x = 5.482646469201176;
+        pilot.initial.pos_y = -2.4392135366797447;
+        pilot.initial.yaw = 1.570796327;
+        pilot.initial.forward_x = -2.0510342851735343e-10;
+        pilot.initial.forward_y = 1.0;
+        pilot.front_weapon_ids = {4, -1, -1};
+        pilot.muzzle_half_extent = original_model_start_half_extent(*view1);
+        pilot.equipment.front[0] = {1U, 1U, 1U};
+        pilot.script.resize(650U);
+        for (std::size_t t = 500; t < 506; ++t) pilot.script[t].fire_held[0] = true;
+        CombatScenarioConfig ammo_config;
+        ammo_config.participants = {pilot};
+        CombatScenario ammo_car(course, ammo_config);
+        for (std::uint64_t t = 0; t <= 649; ++t) ammo_car.step();
+        auto gear = ammo_car.equipment(0U);
+        check(gear.front[0].remaining == 0U,
+              "purchased Laser round was consumed before captured Ammo Up contact");
+        auto car = ammo_car.car(0U);
+        car.pos_x = 4.855694770812988;
+        car.pos_y = -6.929471492767334;
+        car.pos_z = 0.009791666434870826;
+        FunRefillWorld pickups(course);
+        // Native placement stores the ground Z; definition 10 adds 0.01 at contact.
+        pickups.probe_set_objects({{{{pickup_x, pickup_y, 0.0F}, 0U, 0}, 10U}});
+        const auto collected = pickups.collect(car, ammo_car.params(0U), gear);
+        check(collected.ammo == 1U && collected.armor == 0U && pickups.objects().empty() &&
+                  gear.front[0].remaining == 1U,
+              "captured Ammo Up contact consumes object and refills the fired Laser round");
+        CombatCueLog cue;
+        emit_refill_cues(&cue, collected.contacts, {}, 650U);
+        check(cue.events().size() == 1U && cue.events()[0].has_position &&
+                  cue.events()[0].position[0] == pickup_x && cue.events()[0].position[1] == pickup_y &&
+                  sound_for_cue_event(cue.events()[0]) &&
+                  static_cast<unsigned>(*sound_for_cue_event(cue.events()[0])) == 419U,
+              "Ammo Up emits captured original positional key 419");
+    }
     if (failures == 0) std::cout << "PASS: fun_emp_missile_pair_asset\n";
     return failures == 0 ? 0 : 1;
 }

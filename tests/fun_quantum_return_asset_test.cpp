@@ -189,6 +189,87 @@ int main(int argc, char** argv) {
     }
     check(ground_events == 1U && cues.dropped() == 0U,
           "exactly one Plasma terrain cue was emitted");
+    {
+        // Purchased Jumpjets on the world-47 ramp: original mcr13-r35-slope-jump-a.
+        struct Sample { std::uint64_t tick; double x; double z; double vz; GroundContactState contact; };
+        constexpr std::array<Sample, 10> samples{{
+            {798, 4.415474987208236, 0.15631894767284393, 1.1912497580051422, GroundContactState::on_ground},
+            {850, 5.164127824870856, 0.38544383140073885, -0.10875029365221654, GroundContactState::airborne},
+            {870, 5.4232340222853495, 0.3269824683666229, 0.4822859037287049, GroundContactState::landing},
+            {871, 5.434894805299131, 0.3307931842227504, 0.4572859027352941, GroundContactState::airborne},
+            {889, 5.640797220794438, 0.3638266921043396, 0.2776940897026114, GroundContactState::landing},
+            {893, 5.6842923676620805, 0.3711925745010376, 0.22044787295634183, GroundContactState::landing},
+            {894, 5.695301087153899, 0.37305688858032227, 0.20917684425416366, GroundContactState::on_ground},
+            {949, 6.478297247897434, 0.4956033229827881, 0.11785988631865228, GroundContactState::landing},
+            {955, 6.567240863504085, 0.49933090806007385, 0.045185376027959905, GroundContactState::landing},
+            {960, 6.636749570905553, 0.5, 0.0, GroundContactState::on_ground},
+        }};
+        auto jumper = production_participant(0, 0, *view0);
+        jumper.engine_upgrade_level = jumper.tire_upgrade_level = jumper.armor_upgrade_level = 0;
+        jumper.initial.pos_x = 0.0;
+        jumper.initial.pos_y = 2.4;
+        jumper.initial.yaw = 0.0;
+        jumper.initial.forward_x = 1.0;
+        jumper.initial.forward_y = 0.0;
+        jumper.extra_id = 0;
+        jumper.equipment.extra_remaining = 1U;
+        jumper.script.resize(1001U);
+        for (std::size_t t = 500; t < 1000; ++t) jumper.script[t].vehicle.throttle = 1.0F;
+        for (std::size_t t = 798; t < 804; ++t) jumper.script[t].extra_held = true;
+        CombatScenarioConfig jump_config;
+        jump_config.participants = {jumper};
+        CombatScenario jump(course, jump_config);
+        std::size_t next = 0;
+        for (std::uint64_t t = 0; t <= 1000; ++t) {
+            jump.step();
+            if (next == samples.size() || t != samples[next].tick) continue;
+            const auto& car = jump.car(0U);
+            check(std::abs(car.pos_x - samples[next].x) < 2e-6 &&
+                      std::abs(car.pos_z - samples[next].z) < 2e-6 &&
+                      std::abs(car.vel_z - samples[next].vz) < 2e-6 &&
+                      car.contact_state == samples[next].contact,
+                  "ramp Jumpjets match original landing at tick " + std::to_string(t));
+            ++next;
+        }
+        check(next == samples.size() && jump.equipment(0U).extra_remaining == 0U,
+              "ramp Jumpjets spend the charge and reach all landing samples");
+
+        // Purchased downhill run, mcr13-r36-downhill-jump-a, starts on the plateau.
+        constexpr std::array<Sample, 8> downhill{{
+            {624, 5.506049225848842, 0.34100717306137085, 0.5511361658573151, GroundContactState::on_ground},
+            {625, 5.48918787002857, 0.3453916411019034, 0.5261361648639044, GroundContactState::airborne},
+            {670, 4.792686096147625, 0.3270676943576998, -0.5988638798395793, GroundContactState::airborne},
+            {692, 4.489332205646379, 0.1688266396522522, -0.014636345859095286, GroundContactState::landing},
+            {693, 4.475428470375203, 0.16849633676181464, -0.039636346852506034, GroundContactState::airborne},
+            {712, 4.218386566452513, 0.12294215708971024, -0.21862546207870376, GroundContactState::landing},
+            {716, 4.165511621492799, 0.11398779600858688, -0.281441390355849, GroundContactState::landing},
+            {717, 4.152445940382975, 0.11177510023117065, -0.29207201339054123, GroundContactState::on_ground},
+        }};
+        jumper.initial.pos_x = 7.0;
+        jumper.initial.pos_z = 0.5;
+        jumper.initial.ground_z = 0.5;
+        jumper.initial.yaw = 3.141593;
+        jumper.initial.forward_x = -1.0;
+        jumper.script.assign(901U, CombatScriptInput{});
+        for (std::size_t t = 500; t < 850; ++t) jumper.script[t].vehicle.throttle = 1.0F;
+        for (std::size_t t = 620; t < 626; ++t) jumper.script[t].extra_held = true;
+        jump_config.participants = {jumper};
+        CombatScenario descent(course, jump_config);
+        next = 0;
+        for (std::uint64_t t = 0; t <= 900; ++t) {
+            descent.step();
+            if (next == downhill.size() || t != downhill[next].tick) continue;
+            const auto& car = descent.car(0U);
+            check(std::abs(car.pos_x - downhill[next].x) < 2e-6 &&
+                      std::abs(car.pos_z - downhill[next].z) < 2e-6 &&
+                      std::abs(car.vel_z - downhill[next].vz) < 2e-6 &&
+                      car.contact_state == downhill[next].contact,
+                  "downhill Jumpjets match original landing at tick " + std::to_string(t));
+            ++next;
+        }
+        check(next == downhill.size() && descent.equipment(0U).extra_remaining == 0U,
+              "downhill Jumpjets spend the charge and reach all landing samples");
+    }
     if (failures == 0) std::cout << "PASS: fun_quantum_return_asset\n";
     return failures == 0 ? 0 : 1;
 }

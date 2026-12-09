@@ -74,6 +74,14 @@ def read_extra_charge(path: Path) -> dict[int, tuple[int, int]]:
     return rows
 
 
+def read_ground_contact(path: Path) -> dict[int, int]:
+    """Post-update original ground-contact byte (+0x7a5) by tick."""
+    if not path.is_file():
+        return {}
+    data = path.read_bytes()
+    return {row[0]: row[28] for row in struct.iter_unpack("<29I", data)}
+
+
 def parse_p0_keys(manifest: dict) -> str:
     spans = []
     for spec in manifest.get("p0_keys", []):
@@ -145,6 +153,7 @@ def main() -> int:
             cell = int(purchase.split(":", 1)[1])
         extra_id = EXTRA_CELL_TO_ID.get(int(cell or 0), -1)
     charges = read_extra_charge(run / "qa-io" / "fun_extra.bin")
+    ground_contact = read_ground_contact(run / "qa-io" / "fun_extra.bin")
 
     env = dict(os.environ)
     env["FUN_PAIR_P0_KEYS"] = keys
@@ -162,6 +171,7 @@ def main() -> int:
 
     native: dict[int, tuple[float, float, float, float, int]] = {}
     native_extra: dict[int, tuple[float, float, int, int]] = {}
+    native_contact: dict[int, int] = {}
     for line in out.splitlines():
         fields = line.split(",")
         if fields[0] == "p" and fields[2] == "0":
@@ -170,6 +180,8 @@ def main() -> int:
             if len(fields) >= 25:
                 native_extra[int(fields[1])] = (float(fields[21]), float(fields[22]),
                                                 int(fields[23]), int(fields[24]))
+            if len(fields) >= 26:
+                native_contact[int(fields[1])] = int(fields[25])
 
     fields = {"x": [], "y": [], "vx": [], "vy": [], "health": [], "z": [], "vz": []}
     first_diff: dict[str, int | None] = {k: None for k in fields}
@@ -177,10 +189,27 @@ def main() -> int:
     compared = 0
     speed_trace = []
     charge_diff = {"first_diff_tick": None, "original_charges": {}, "native_charges": {}}
+    contact_diff = {"rows": 0, "first_diff_tick": None, "original_changes": [], "native_changes": [],
+                    "missing_native_ticks": []}
+    previous_contact = None
     for tick in range(pose_tick, end_tick + 1):
-        if tick not in by_tick or tick not in native:
+        if tick not in by_tick:
             continue
+        if tick not in native:
+            raise ValueError(f"native replay missing participant 0 at original tick {tick}")
         rec = by_tick[tick]
+        if tick in ground_contact and tick not in native_contact:
+            raise ValueError(f"native replay missing contact state at original tick {tick}")
+        if tick in ground_contact and tick in native_contact:
+            original_contact, replay_contact = ground_contact[tick], native_contact[tick]
+            contact_diff["rows"] += 1
+            if original_contact != replay_contact and contact_diff["first_diff_tick"] is None:
+                contact_diff["first_diff_tick"] = tick
+            if previous_contact is None or original_contact != previous_contact[0]:
+                contact_diff["original_changes"].append([tick, original_contact])
+            if previous_contact is None or replay_contact != previous_contact[1]:
+                contact_diff["native_changes"].append([tick, replay_contact])
+            previous_contact = (original_contact, replay_contact)
         nx, ny, nvx, nvy, nhealth = native[tick]
         pairs = {"x": (rec.pos_x, nx), "y": (rec.pos_y, ny),
                  "vx": (rec.planar_vx, nvx), "vy": (rec.planar_vy, nvy),
@@ -198,6 +227,8 @@ def main() -> int:
                     charge_diff["first_diff_tick"] = tick
         compared += 1
         for name, (orig, nat) in pairs.items():
+            if not math.isfinite(orig) or not math.isfinite(nat):
+                raise ValueError(f"non-finite {name} at tick {tick}")
             diff = abs(orig - nat)
             max_abs[name] = max(max_abs[name], diff)
             if diff > args.tolerance and first_diff[name] is None:
@@ -207,6 +238,8 @@ def main() -> int:
                                 "original_speed": round((rec.planar_vx ** 2 + rec.planar_vy ** 2) ** 0.5, 6),
                                 "native_speed": round((nvx ** 2 + nvy ** 2) ** 0.5, 6),
                                 "original_xy": [round(rec.pos_x, 6), round(rec.pos_y, 6)]})
+    if compared == 0:
+        raise ValueError("no original/native telemetry rows overlap")
     # Jumpjets launch term (static +0x748 = dot(forward, planar velocity) * sin(pitch) + 0.88, FUN_0040d190):
     # the tick where the live charge is spent, from the Original telemetry (observed pitch and velocity).
     jump_term = None
@@ -233,6 +266,7 @@ def main() -> int:
         "levels": args.levels,
         "extra_id": extra_id,
         "extra_charge": charge_diff,
+        "ground_contact": contact_diff,
         "jump_term": jump_term,
         "pose_tick": pose_tick,
         "p0_keys": keys,

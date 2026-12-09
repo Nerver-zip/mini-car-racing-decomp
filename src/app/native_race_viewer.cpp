@@ -4946,7 +4946,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             original_callbacks.on_fun_refill = [&](const simulation::FunRefillWorld& world,
                                                    const simulation::FunRefillState& equipment,
-                                                   std::size_t collected,
+                                                   const simulation::FunRefillWorld::Collected& collected,
                                                    std::span<const simulation::FunRefillPlacement> spawned) {
                 fun_refill_items = world.objects();
                 for (std::size_t i = 0; i < fun_hud_ammo.size(); ++i)
@@ -4959,13 +4959,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 }
                 if (fun_banners.armor_up_ticks > 0) --fun_banners.armor_up_ticks;
                 if (fun_banners.ammo_up_ticks > 0) --fun_banners.ammo_up_ticks;
-                const auto armor = collected ? world.armor_collected() : std::size_t{0};
                 simulation::CombatCueLog pickup_cues;
-                simulation::emit_refill_cues(&pickup_cues, armor, collected, spawned, fun_audio_tick);
+                simulation::emit_refill_cues(&pickup_cues, collected.contacts, spawned, fun_audio_tick);
                 play_cues(pickup_cues.events());
-                if (collected) {
-                    if (armor > 0U) fun_banners.armor_up_ticks = 180;
-                    if (collected > armor) fun_banners.ammo_up_ticks = 180;
+                if (collected.total()) {
+                    if (collected.armor > 0U) fun_banners.armor_up_ticks = 180;
+                    if (collected.ammo > 0U) fun_banners.ammo_up_ticks = 180;
                 }
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {

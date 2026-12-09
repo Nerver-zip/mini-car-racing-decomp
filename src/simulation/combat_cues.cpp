@@ -117,14 +117,15 @@ void emit_terrain_expiry_cues(CombatCueLog* log,
         if (shot.weapon_id == 6) terrain(shot, audio::TerrainExpiry::lifetime);
 }
 
-void emit_refill_cues(CombatCueLog* log, std::size_t armor_collected,
-                      std::size_t collected_total, std::span<const FunRefillPlacement> spawned,
+void emit_refill_cues(CombatCueLog* log, std::span<const FunInitialPickup> collected,
+                      std::span<const FunRefillPlacement> spawned,
                       std::uint64_t tick) noexcept {
     if (!log) return;
-    for (std::size_t i = 0; i < armor_collected; ++i)
-        append(log, audio::CombatCue::armor_pickup, -1, tick, false, {});
-    for (std::size_t i = armor_collected; i < collected_total; ++i)
-        append(log, audio::CombatCue::ammo_pickup, -1, tick, false, {});
+    for (const auto& pickup : collected) {
+        const auto cue = pickup.definition == 9U ? audio::CombatCue::armor_pickup
+                                                 : audio::CombatCue::ammo_pickup;
+        append(log, cue, -1, tick, true, {pickup.placement.position.x, pickup.placement.position.y});
+    }
     for (const auto& pickup : spawned)
         append(log, audio::CombatCue::pickup_spawn, -1, tick, true,
                {static_cast<float>(pickup.position.x), static_cast<float>(pickup.position.y)});

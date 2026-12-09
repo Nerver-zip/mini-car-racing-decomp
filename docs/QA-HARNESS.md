@@ -397,7 +397,9 @@ rear-weapon action; these masks belong to different input formats.
 tick 499; actual trigger and object creation remain original. It records
 `fun_rear_objects.bin` at ticks 498–640: each 19,216-byte little-endian row
 has four u32 values (tick, rear ID, ammunition, latch), followed by the full
-600-entry, 32-byte object pool. `FUN_PREPARE_REAR_CONTACT=1` also moves the
+600-entry, 32-byte object pool. `FUN_REAR_TRACE_END` optionally changes the
+inclusive end tick (default 640, maximum 2000), without changing game state.
+`FUN_PREPARE_REAR_CONTACT=1` also moves the
 car 0.20 units from the first active object of the prepared ID at tick 525 and back to it
 at tick 540; the shim does not change the object, health or attribution.
 `fun_rear_contact.bin` contains four u32 values per tick: tick, glue current,
@@ -419,6 +421,8 @@ velocity Z and pitch) and the ground-contact byte as a word. Input and physics r
 this prepared loadout does not validate a garage purchase.
 `FUN_EXTRA_TRACE=1` enables the same trace without preparing or changing the
 loadout; use it to observe items purchased through the original garage.
+The optional `FUN_EXTRA_TRACE_END` sets the final inclusive trace tick (default
+850, capped at 10000); it does not change the game's state.
 
 `FUN_PREPARE_MISSILE=1` prepares front slot 1 with ID 3, one round and
 interval -1 before tick 499; the original executes the scripted fire.
@@ -668,6 +672,12 @@ intervening draws rather than a complete global RNG trace.
 sets the car health to 20 immediately before the original update. It is a
 damage- and position-prepared repair experiment; it does not establish a
 naturally driven pickup. `fun_state.bin` records post-update health.
+`FUN_PREPARE_ARMOR_LOW_HEALTH=1` separately sets health to 20 at tick 490 so
+the original low-health latch can update before a later prepared contact.
+`FUN_ARMOR_PICKUP_TRACE=1` records four post-update u32 words at ticks 480–520:
+tick, maximum health, current health and the `+0xa14` latch byte. The trace is
+read-only; the health preparation and any refill preparation are explicit
+state injections.
 
 Native `--mode capture --repair-fixture --track-count 1` prepares health 20
 and contact with a definition-9 object, then checks that health reaches the

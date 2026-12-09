@@ -109,8 +109,8 @@ terrain key (manager+0x61a8 rows, not emitted by the native front world).
 | Glue (definition 2) | 412 (`0x40f12c`) | 413 (`mov %ebp`, `0x40f137`) | static, logged; wired |
 | EMP mine (row 3, inferred row) | 408 (`%esi` = 0x198 from `0x40f073`, unchanged at `0x40f16c`) | **-1** (`%ecx` = 0xffffffff from `0x40f082`, unchanged at `0x40f173`); `FUN_00443e10` returns at `cmp $-1` (`0x443e15`), so silent | placement static and wired (`rear_drop_mine`); contact silent in the original and native (`fun_rear_mine_world.hpp` case 3 pushes no impact position). The EMP loop 415 is wired (see below) |
 | Cluster mine (row 4, inferred row) | 408 (`%esi`, `0x40f1ac`) | 409 (`0x40f1b3`) | placement and contact static; wired via `rear_drop_mine` and `rear_explode` |
-| Ammo Up | 419 contact (row base `0x1c4`, `0x40f3c7`) | 419 logged (`0x4100f5`, tick 188) | wired (`ammo_pickup`) |
-| Armor Up / Repair | 420 contact (row base `0x1a4`, `0x40f383`) | 420 (repair pickup per [FUN-MODE-RULE-STATIC.md](FUN-MODE-RULE-STATIC.md)) | wired (`armor_pickup`) |
+| Ammo Up | 419 contact (row base `0x1c4`, `0x40f3c7`) | 419 with object XY in prepared `mcr13-r38-ammo-pickup-a` | wired (`ammo_pickup`), positional cue checked; playback unverified |
+| Armor Up / Repair | 420 contact (row base `0x1a4`, `0x40f383`) | 420 with object XY in prepared `mcr13-r37-armor-pickup-a` | wired (`armor_pickup`), positional cue fixed; playback unverified |
 | Nitro | loop 380 (`FUN_0040c150`, `0x40c16f`) | logged 380 | wired (existing loop) |
 | EMP | loop 415 (`FUN_0040c150`, `0x40c223`) | logged 415 | wired (existing loop) |
 | Jumpjet | 366 (`FUN_0040aef0`, `0x40b2d0`) | logged 366 | wired (existing) |

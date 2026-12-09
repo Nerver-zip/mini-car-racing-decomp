@@ -15,8 +15,8 @@ tags:
 Source: static disassembly (`objdump -d -M intel`, no symbols) of the pinned
 `original/asphalt-duell/AsphaltDuell.exe`, SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` (verified
-before reading). Addresses are VAs in the PE image. No Wine, Xvfb or original
-runtime capture was used.
+before reading). Addresses are VAs in the PE image. The initial static analysis
+used no Wine or original runtime capture; round 37 below adds a prepared capture.
 
 REA was attempted first and could not analyse the binary. The Ghidra provider
 failed its Java probe (`Could not determine current working directory`), Hopper
@@ -299,3 +299,95 @@ purchase would settle the default.
    all boundaries come from linear objdump listing.
 9. Mine and rear deployment counts (decrement of `rear_remaining` on deploy)
    are not traced in this note.
+
+## Round 37: prepared Armor Up, latch and positional cue
+
+The pinned executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+In `FUN_0040fcd0` (RVA `0xfcd0`), instructions `0x41005e..0x41006e`
+clear car byte `+0xa14` and copy maximum health `+0x904` to current health
+`+0x908`. At `0x4100dc..0x4100f5`, the non-flag contact path pushes the
+object's float Y and X before calling the sound enqueue routine.
+
+Isolated Original run `mcr13-r37-armor-pickup-a` used model 0 on world 41.
+The QA shim prepared health 20 at tick 490 and moved the car onto the first
+live definition-9 object at tick 500; it did not write the latch or execute the
+pickup handler. The read-only four-word trace reports `(max, health, latch)`
+`(60, 60, 0)` at 489, `(60, 20, 1)` at 490–499, and `(60, 60, 0)` at 500.
+Object slot 0 moved from `(-1.3699736595, -1.5205434561, 0)` at tick 499
+to a replacement at `(3.5248730183, -5.4650344849, 0)` at 500. The enqueue
+log records key 420 at the collected object's XY and key 423 at the replacement
+XY, both at tick 500. The runner reports verified hooks, race entry, exit 0,
+and restored profile. This is a damage- and position-prepared contact, not a
+natural traversal.
+
+The native `FunRefillWorld` now retains each collected object's identity and
+position for the live cue callback. Previously native emitted repair and ammo
+pickup cues without a position; the observed repair request is positional.
+The asset-gated `fun-emp-missile-pair-local-asset` test restores the captured
+object into a QA fixture, uses the original tick-500 car position and model
+collision parameters, and checks contact, consumption, health 20 to 60,
+latch clearing and positional key 420. It does not reproduce the original's
+replacement placement or prove audible mixing. Mixed simultaneous collection
+and replacement ordering remain unverified. The Ammo Up position follows the
+same static dispatch; a new original ammo contact has not yet been captured.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r37-armor-pickup-a \
+  --buy none --model 0 --world 41 --rear-trace --special-trace --audio-trace \
+  --shim FUN_PREPARE_ARMOR_LOW_HEALTH=1 --shim FUN_PREPARE_REFILL=4 \
+  --shim FUN_ARMOR_PICKUP_TRACE=1 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --end-tick 620 --timeout 360 --iso /mnt/asphalt
+ctest --preset core --output-on-failure -R '^(combat-cues|fun-low-health-latch|fun-emp-missile-pair-local-asset)$'
+```
+
+The ignored `fun_armor_pickup.bin` SHA-256 is
+`156f820d0524b2626853398425d22e5556fab48c3e62fd7e3598e8bbb9298964`;
+`fun_rear_objects.bin` is `3c9f01ee1e2e6c2844e64f40b026f64eedf9268af46a706c80d3b680beff5389`;
+`audio_events.txt` is `9f895c01594d404f8d1278df9d0a72ac61c6ae542f6a05f436b02e85313aaa29`.
+
+## Round 38: purchased Laser and prepared Ammo Up contact
+
+On the pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+`FUN_0040fcd0` (RVA `0xfcd0`) dispatches definition 10 at `0x410003` to
+`FUN_0040ed20` (RVA `0xed20`), which stores the front slot factor multiplied
+by its capacity at `0x40ed41..0x40ed5a`. The shared non-flag sound call at
+`0x4100dc..0x4100f5` passes the object's XY.
+
+Isolated run `mcr13-r38-ammo-pickup-a` bought a level-one Laser for model 0
+on world 41 and fired the purchased round with the original input path. At
+post-update tick 504 the slot changed from factor/capacity/remaining `1/1/1`
+to `1/1/0`. At tick 650 the QA shim moved only the car XYZ onto the first
+live definition-10 object; the original contact changed the slot to `1/1/1`.
+Slot 11's object moved from `(4.8556947708, -6.9294714928, 0.01)` at tick
+649 to replacement `(-3.2938578129, 4.2582178116, 0.01)` at 650. The audio
+trace logs Laser fire key 398 at 504, Ammo Up key 419 at the collected XY at
+650 and spawn key 423 at the replacement XY at 650. The runner reported race
+entry, verified hooks, exit 0 and profile restoration. The pickup contact is
+position-prepared; it is not a natural drive-over.
+
+The asset-gated `fun-emp-missile-pair-local-asset` test fires a level-one Laser
+through `CombatScenario`, then prepares a `FunRefillWorld` fixture from the
+captured pickup and original post-update car position. Native collection
+consumes the item, restores the fired round and emits key 419 at the captured
+XY. The test compares those sampled effects, not the original motion into the
+pickup, simultaneous equipment refills or the replacement location. Audible
+mixing is not compared. The old natural Ammo Up raw capture remains absent.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r38-ammo-pickup-a \
+  --buy weapon:1 --model 0 --world 41 --p0-key 500:506:0x40 --rear-trace --audio-trace \
+  --shim FUN_REAR_TRACE_END=700 --shim FUN_PREPARE_REFILL=3 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --end-tick 720 --timeout 360 --iso /mnt/asphalt
+ctest --preset core --output-on-failure -R '^fun-emp-missile-pair-local-asset$'
+```
+
+The ignored `fun_refill.bin` SHA-256 is
+`45028092634d251f2128d7182fa8ae6c9e433d2fe5cea5dd0ef6410b07c7aa2a`;
+`fun_rear_objects.bin` is `52e7bae6ef6035c669773483380bdce5ebad7ca07551632bd553324a47cc70c2`;
+`audio_events.txt` is `436482a72e6af54da15b44a939cec281e206af382cf42ae91665573fa3b30d92`.

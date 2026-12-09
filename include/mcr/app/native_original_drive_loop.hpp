@@ -73,7 +73,8 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(simulation::FunScoreEvent, std::uint64_t)> on_fun_score_event;
     std::function<void(const simulation::FunFlagWorld&)> on_fun_world;
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
-                       std::size_t, std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
+                       const simulation::FunRefillWorld::Collected&,
+                       std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
     // Hits made by the shots of hosted extra participants (index into
     // options.extra_front_participants). Called after each step that produced

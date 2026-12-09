@@ -13,6 +13,7 @@
 
 #include "mcr/audio/combat_cues.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_initial_pickups.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_refill_placement.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
@@ -80,9 +81,8 @@ void emit_ordered_projectile_cues(CombatCueLog* log,
                                   std::span<const FunProjectileCueRequest> requests,
                                   std::uint64_t tick, bool include_hits = true) noexcept;
 
-// Armor pickups first, then ammo pickups, then placed pickups.
-void emit_refill_cues(CombatCueLog* log, std::size_t armor_collected,
-                      std::size_t collected_total,
+// Collected pickup positions in collection order, followed by placed pickups.
+void emit_refill_cues(CombatCueLog* log, std::span<const FunInitialPickup> collected,
                       std::span<const FunRefillPlacement> spawned,
                       std::uint64_t tick) noexcept;
 

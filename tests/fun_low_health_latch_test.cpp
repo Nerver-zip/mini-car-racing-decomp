@@ -91,7 +91,7 @@ void test_armor_up_collect_with_latch() {
     std::uint32_t rng = 7U;
     world.initialize(0U, {}, rng);
     OriginalVehicleState placer;
-    (void)world.replace(placer, FunRefillWorld::Collected{1U, 0U}, rng);
+    (void)world.replace(placer, FunRefillWorld::Collected{1U, 0U, {}}, rng);
     check(world.objects().size() == 1U && world.objects()[0].definition == 9U,
           "fixture: one definition-9 (Armor Up) object");
     const auto p = world.objects()[0].placement.position;
@@ -110,6 +110,10 @@ void test_armor_up_collect_with_latch() {
     const auto collected = world.collect(car, params, equipment, &latch);
     check(collected.armor == 1U && collected.ammo == 0U && world.objects().empty(),
           "collect takes the Armor Up object on contact");
+    check(collected.contacts.size() == 1U && collected.contacts[0].definition == 9U &&
+              collected.contacts[0].placement.position.x == p.x &&
+              collected.contacts[0].placement.position.y == p.y,
+          "collect retains the actual armor pickup position for its cue");
     check(car.current_health == car.max_health, "collect with latch restores health to the maximum");
     check(!latch.latched(), "collect with latch clears the low-health latch");
 
@@ -117,7 +121,7 @@ void test_armor_up_collect_with_latch() {
     FunRefillWorld plain(fx.course);
     std::uint32_t rng2 = 7U;
     plain.initialize(0U, {}, rng2);
-    (void)plain.replace(placer, FunRefillWorld::Collected{1U, 0U}, rng2);
+    (void)plain.replace(placer, FunRefillWorld::Collected{1U, 0U, {}}, rng2);
     const auto q = plain.objects()[0].placement.position;
     OriginalVehicleState plain_car;
     plain_car.pos_x = q.x;
