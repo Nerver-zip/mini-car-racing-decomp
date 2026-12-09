@@ -1168,6 +1168,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_00438760": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and 31 original Laser draws across two prepared headings establish bounded angle-word composition and matching coefficients, including a pitched shot; other orientations and live integration remain unverified. See MCR-13-LASER-PRESENTATION.md."
+  },
   "fn_00437ae0": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned x86 and 20 captured Laser contexts verify both RGB565 palette ramps; lookup conversion and use are bounded by matching draw buffers. Other formats, setup and native integration remain open; see MCR-13-LASER-PRESENTATION.md."

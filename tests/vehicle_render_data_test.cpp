@@ -2056,6 +2056,14 @@ int main() {
     }
     {
         using mcr::render::OriginalWeaponVisualVertex;
+        const std::array<float, 16U> identity{{1, 0, 0, 0, 0, 1, 0, 0,
+                                               0, 0, 1, 0, 0, 0, 0, 1}};
+        const auto no_rotation = mcr::render::compose_original_weapon_visual_transform(identity, {0, 0, 0});
+        const auto quarter_turn = mcr::render::compose_original_weapon_visual_transform(identity, {16384, 0, 0});
+        ok &= check(no_rotation == identity && std::abs(quarter_turn[0]) < 1e-5F &&
+                        std::abs(quarter_turn[1] + 1.0F) < 1e-5F &&
+                        std::abs(quarter_turn[4] - 1.0F) < 1e-5F,
+                    "weapon transform respects identity and quarter-turn angle words");
         const std::array<std::int32_t, 12U> transform{{
             65536, 0, 0, 0, 0, 65536, 0, 0, 0, 0, 0, 0}};
         const auto projected = mcr::render::project_original_weapon_visual_vertex(

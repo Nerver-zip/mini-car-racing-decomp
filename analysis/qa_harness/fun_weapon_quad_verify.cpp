@@ -6,6 +6,7 @@
 #include "mcr/render/pinned_wheel_texture.hpp"
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -27,9 +28,12 @@ static std::vector<std::uint8_t> read(const std::string& path) {
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
 }
 int main(int argc, char** argv) {
-    if (argc != 4) { std::cerr << "usage: verifier context.bin pixels.bin canonical.exe\n"; return 2; }
+    if (argc != 4 && argc != 5) { std::cerr << "usage: verifier context.bin pixels.bin canonical.exe [projectile-state.bin]\n"; return 2; }
     try {
         const auto contexts = read(argv[1]); const auto pixels = read(argv[2]);
+        const auto states = argc == 5 ? read(argv[4]) : std::vector<std::uint8_t>{};
+        if (argc == 5 && (states.empty() || states.size() % 472U != 0U))
+            throw std::runtime_error("invalid projectile state capture");
         constexpr std::size_t context_size = 0x656U;
         if (contexts.size() % context_size != 0U) throw std::runtime_error("truncated input");
         const auto loaded = mcr::render::load_pinned_weapon_visual_lookup(argv[3]);
@@ -40,6 +44,7 @@ int main(int argc, char** argv) {
         const auto palettes = mcr::render::make_original_weapon_visual_palettes_rgb565();
         const auto native_basis = mcr::render::original_race_camera_matrix();
         std::size_t basis_coefficients = 0U;
+        std::size_t composed_coefficients = 0U;
         for (std::size_t off = 0U; off < contexts.size(); off += context_size) {
             if (cursor + 16U > pixels.size()) throw std::runtime_error("truncated pixel header");
             const auto tick = u32(pixels, cursor), pitch = u32(pixels, cursor+4U), height = u32(pixels, cursor+8U);
@@ -52,6 +57,39 @@ int main(int argc, char** argv) {
                 if (std::bit_cast<std::uint32_t>(native_basis[i]) != u32(contexts, base + 0xc4U + i * 4U))
                     throw std::runtime_error("native camera basis differs from captured weapon basis");
                 ++basis_coefficients;
+            }
+            std::array<float, 16U> composed{};
+            if (argc == 5) {
+                std::size_t state = 0U;
+                while (state < states.size() && u32(states, state) != tick) state += 472U;
+                if (state == states.size() || u32(states, state + 8U) == 0U || u32(states, state + 8U) > 8U)
+                    throw std::runtime_error("matching projectile state missing");
+                const auto shot = state + 88U;
+                const float dx = std::bit_cast<float>(u32(states, shot + 12U));
+                const float dy = std::bit_cast<float>(u32(states, shot + 16U));
+                const float dz = std::bit_cast<float>(u32(states, shot + 20U));
+                if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz) || (dx == 0.0F && dy == 0.0F))
+                    throw std::runtime_error("comparison requires a finite nonvertical shot");
+                for (std::size_t i = 1; i < u32(states, state + 8U); ++i) {
+                    const auto next = shot + i * 48U;
+                    if (u32(states, next + 12U) != u32(states, shot + 12U) ||
+                        u32(states, next + 16U) != u32(states, shot + 16U) ||
+                        u32(states, next + 20U) != u32(states, shot + 20U))
+                        throw std::runtime_error("projectile directions differ");
+                }
+                const auto yaw = static_cast<std::int32_t>(std::atan2(static_cast<double>(dy),
+                    static_cast<double>(dx)) * static_cast<double>(std::bit_cast<float>(0x4622f973U)));
+                const auto pitch_angle = static_cast<float>(std::atan2(static_cast<double>(dz),
+                    std::hypot(static_cast<double>(dx), static_cast<double>(dy))));
+                const auto pitch = static_cast<std::int32_t>(static_cast<double>(pitch_angle) *
+                    static_cast<double>(std::bit_cast<float>(0xc622f973U)));
+                composed = mcr::render::compose_original_weapon_visual_transform(native_basis,
+                    {static_cast<std::uint16_t>(yaw), 0U, static_cast<std::uint16_t>(pitch)});
+                for (std::size_t i = 0; i < 12U; ++i) {
+                    if (std::bit_cast<std::uint32_t>(composed[i]) != u32(contexts, base + 0x15cU + i * 4U))
+                        throw std::runtime_error("composed weapon matrix mismatch");
+                    ++composed_coefficients;
+                }
             }
             for (std::size_t bank = 0; bank < palettes.size(); ++bank) {
                 const auto palette_offset = base + 0x35eU + bank * 64U;
@@ -67,7 +105,7 @@ int main(int argc, char** argv) {
             std::array<mcr::render::OriginalWeaponVisualVertex, 4U> vertices{};
             std::array<std::int32_t, 12U> matrix{};
             for (std::size_t i = 0; i < matrix.size(); ++i) {
-                const auto value = std::bit_cast<float>(u32(contexts, base + 0x15cU + i * 4U));
+                const auto value = argc == 5 ? composed[i] : std::bit_cast<float>(u32(contexts, base + 0x15cU + i * 4U));
                 matrix[i] = mcr::render::native_projection_coefficient_to_8_8(value);
                 if (matrix[i] != std::bit_cast<std::int32_t>(u32(contexts, base + 0x19cU + i * 4U)))
                     throw std::runtime_error("fixed-point coefficient mismatch");
@@ -90,15 +128,23 @@ int main(int argc, char** argv) {
             for (std::size_t i = 0; i < output.size(); ++i) output[i] = u16(pixels, cursor + 16U + i*2U);
             if (!mcr::render::rasterize_original_weapon_visual_unoccluded(output, pitch, height, vertices, *lookup, palettes[bank]))
                 throw std::runtime_error("invalid raster inputs");
+            std::size_t record_mismatches = 0U, extra_pixels = 0U, missing_pixels = 0U;
             for (std::size_t i = 0; i < output.size(); ++i) {
                 const auto before = u16(pixels, cursor + 16U + i*2U);
                 const auto after = u16(pixels, cursor + 16U + size + i*2U);
-                changed += before != after; mismatches += output[i] != after;
+                changed += before != after; record_mismatches += output[i] != after;
+                extra_pixels += output[i] != after && before == after;
+                missing_pixels += output[i] != after && before == output[i];
             }
+            mismatches += record_mismatches;
+            if (record_mismatches) std::cerr << "tick=" << tick << " record=" << records
+                                             << " mismatches=" << record_mismatches
+                                             << " extra=" << extra_pixels << " missing=" << missing_pixels << '\n';
             ++records; cursor += 16U + 2U * size;
         }
         if (cursor != pixels.size() || records == 0U || changed == 0U) throw std::runtime_error("empty or trailing capture");
-        std::cout << "records=" << records << " basis_coefficients=" << basis_coefficients
+        std::cout << "records=" << records << " composed_coefficients=" << composed_coefficients
+                  << " basis_coefficients=" << basis_coefficients
                   << " palette_entries=" << palette_entries << " coefficients=" << coefficients
                   << " vertex_mismatches=" << vertex_mismatches << " changed_pixels=" << changed
                   << " mismatches=" << mismatches << '\n';

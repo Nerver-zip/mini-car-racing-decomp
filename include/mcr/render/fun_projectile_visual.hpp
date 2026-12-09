@@ -37,6 +37,13 @@ struct OriginalWeaponVisualVertex {
     std::int16_t y{};
 };
 
+// Compose the subtype-4 angle words with an already-prepared view basis.
+// Ordering and float stores follow FUN_00438760; input words use the original
+// unsigned 16-bit angle domain. Direction-to-angle conversion is separate.
+[[nodiscard]] std::array<float, 16U> compose_original_weapon_visual_transform(
+    std::span<const float, 16U> view_basis,
+    std::array<std::uint16_t, 3U> angle_words) noexcept;
+
 // Projects one local vertex using the original's already-composed fixed-point
 // transform and screen origin. Transform construction and visibility are separate.
 [[nodiscard]] OriginalWeaponVisualVertex project_original_weapon_visual_vertex(

@@ -398,3 +398,52 @@ for each of the 20 draws: 320 coefficients, zero mismatches. This validates the
 native basis for this captured configuration; the comparator still uses the
 captured composed shot matrix and screen origin, and it does not establish
 other camera configurations or complete transform construction.
+
+## Angle-word transform reconstruction
+
+The original `FUN_00438760` (RVA `0x38760`, `0x438760..0x4387bc`)
+initializes a matrix, applies axis 1, 0, then 2 rotations through
+`FUN_004252c0`, composes the captured view basis using `FUN_00425560`,
+and converts the first three rows with `FUN_004255d0`. The caller converts
+unsigned 16-bit scene angle words to float radians using the pinned binary
+constant `0x38c90fda`. Intermediate rotation and matrix outputs are stored as
+float32. `compose_original_weapon_visual_transform` implements that sequence;
+its general pitch and roll behavior remains unverified dynamically.
+
+For the existing horizontal Laser capture, the comparator can start from
+the recorded projectile direction and `original_race_camera_matrix` rather
+than the original composed matrix. The bounded direction conversion in the
+comparator is used only when all observed shots share the same finite,
+nonvertical direction. All 240 composed coefficients and all resulting
+vertices and viewport pixels match the original 20 draws. Example:
+
+```sh
+/tmp/mcr-quad-verify \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual.bin \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual_pixels.bin \
+  original/asphalt-duell/AsphaltDuell.exe \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_proj_state.bin
+```
+
+This result still uses the original captured screen origin and prior buffer;
+it does not establish arbitrary directions, pitch, camera states, occlusion, live
+integration or full native frame parity. The isolated r91 attempt to sample a
+second heading prepared participant 1 rather than the firing participant 0,
+so its shot direction repeats the first capture and it is not counted as
+independent heading coverage.
+
+The corrected isolated `mcr13-r92-laser-heading-zero` run prepares the firing
+car at a zero heading and buys the Laser. Its manifest records `captured`,
+verified hooks, race entry and profile restoration. At tick 504 its first
+shot direction is approximately `(0.99980724, 0, 0.01963369)`, distinct from
+the first capture and with nonzero pitch. The original producer stores the
+float32 `atan2(dz, hypot(dx,dy))` before multiplying by its negative angle
+scale; the comparator now applies this path. For all 11 draw calls, the
+reconstructed composed matrices (132 coefficients) and vertices match exactly.
+Nine calls match every output pixel, while tick 514 records 7 and 8 have 37
+and 41 extra native pixels respectively: all 78 were unchanged by the original
+draw. The local C++ comparator intentionally exits nonzero on this mismatch.
+This is consistent with original visibility suppressing pixels, but the
+captured visibility runs were not recorded and the cause is not proven.
+Screen origin and before-draw buffer are still taken from the original.
+The runner retains all game-derived traces and images under ignored paths.

@@ -8507,16 +8507,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00038760",
    "entry_va": "0x00438760",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "src/render/fun_projectile_visual.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Builds subtype-4 angle-word rotation, composes it with the view basis, and prepares the fixed-point matrix.",
    "id": "fn_00438760",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00438760",
    "primary_category": "game_logic"
   },

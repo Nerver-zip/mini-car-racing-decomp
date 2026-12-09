@@ -9,6 +9,37 @@
 
 namespace mcr::render {
 
+std::array<float, 16U> compose_original_weapon_visual_transform(
+    std::span<const float, 16U> view_basis,
+    std::array<std::uint16_t, 3U> angle_words) noexcept {
+    constexpr float radians_per_word = std::bit_cast<float>(0x38c90fdaU);
+    std::array<float, 16U> rotation{};
+    rotation[0] = rotation[5] = rotation[10] = rotation[15] = 1.0F;
+    const auto rotate = [&](std::size_t first, std::size_t second, std::uint16_t word, bool reverse) {
+        const float angle = static_cast<float>(static_cast<double>(word) * radians_per_word);
+        const double c = std::cos(static_cast<double>(angle));
+        const double s = std::sin(static_cast<double>(angle)) * (reverse ? -1.0 : 1.0);
+        for (std::size_t col = 0; col < 4U; ++col) {
+            const double a = rotation[first * 4U + col], b = rotation[second * 4U + col];
+            rotation[first * 4U + col] = static_cast<float>(c * a - s * b);
+            rotation[second * 4U + col] = static_cast<float>(s * a + c * b);
+        }
+    };
+    rotate(0U, 2U, angle_words[2], true); // axis 1
+    rotate(1U, 2U, angle_words[1], false); // axis 0
+    rotate(0U, 1U, angle_words[0], false); // axis 2
+    std::array<float, 16U> result{};
+    for (std::size_t row = 0; row < 4U; ++row) {
+        for (std::size_t col = 0; col < 4U; ++col) {
+            double value = static_cast<double>(view_basis[row * 4U]) * rotation[col];
+            for (std::size_t k = 1; k < 4U; ++k)
+                value += static_cast<double>(view_basis[row * 4U + k]) * rotation[k * 4U + col];
+            result[row * 4U + col] = static_cast<float>(value);
+        }
+    }
+    return result;
+}
+
 std::array<std::array<std::uint16_t, 32U>, 2U>
 make_original_weapon_visual_palettes_rgb565() noexcept {
     constexpr std::array<std::uint32_t, 2U> targets{{0x00ff00U, 0xa000ffU}};
