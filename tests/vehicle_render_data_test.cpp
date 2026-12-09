@@ -2046,6 +2046,13 @@ int main() {
                         !mcr::render::original_weapon_quad_palette(0) &&
                         !mcr::render::original_weapon_quad_palette(9),
                     "Laser and Disruptor select their original quad palette banks");
+        ok &= check(mcr::render::original_quantum_sprite_frame(719) == 5U &&
+                        mcr::render::original_quantum_sprite_frame(713) == 4U &&
+                        mcr::render::original_quantum_sprite_frame(689) == 0U &&
+                        mcr::render::original_quantum_sprite_frame(683) == 5U &&
+                        mcr::render::original_quantum_sprite_frame(684) == 0U &&
+                        !mcr::render::original_quantum_sprite_frame(-1),
+                    "Quantumtorpedo animation follows remaining lifetime and wraps");
         const auto palettes = mcr::render::make_original_weapon_visual_palettes_rgb565();
         ok &= check(palettes[0][0] == 0xd7faU && palettes[0][25] == 0x0fe1U &&
                         palettes[0][31] == 0x0fe1U && palettes[1][0] == 0xeebfU &&

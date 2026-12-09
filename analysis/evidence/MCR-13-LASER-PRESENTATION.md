@@ -653,3 +653,24 @@ python3 analysis/qa_harness/fun_plasma_visual_verify.py \
 ```
 
 The verifier reports `weapon=2 lifetime=473 subtype=1 effect=21 slot=1 frame=0`. The native viewer loads this bank from local DAT 357 and composites frame 0 for Plasma, retaining the white marker fallback if it cannot load the bank. The asset-dependent BM15 test checks the bank dimensions and anchor, and the native Capture fixture passed and produced a blue-white projectile at tick 410. The original uses two-player split screen and a different vehicle and mode, so the original/native screenshots are illustrative; they do not establish pixel equality. Original sprite draw output, layer occlusion and ordering, other views, impacts and other subtype-1 weapons remain unverified. The local frame, scene dumps and assets stay ignored.
+
+## Quantumtorpedo sprite animation (round 100)
+
+On canonical `AsphaltDuell.exe` SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, the subtype-1 producer at `0x411fa3..0x41202f` divides the signed projectile lifetime by the descriptor divisor, divides that quotient by the frame count and writes the remainder into the type-1 scene record's frame byte. In the captured weapon-7 descriptor, sprite slot is 3, subtype 1, frame count 6 and divisor 6.
+
+The isolated original run `mcr13-r100-quantum-visual` purchased Quantumtorpedo for model 5, fired during ticks 500–505 on world 41, and used no projectile or position preparation. The manifest reports captured status, verified hooks, race entry and profile restoration. A read-only scene dump records the scene's 28-byte type-1 entries and the projectile manager, allowing position pointers to associate a scene entry with a shot. Captures at ticks 504, 510, 516, 522, 528, 534 and 540 contain lifetimes 719, 713, 707, 701, 695, 689 and 683 and observed frame bytes 5, 4, 3, 2, 1, 0 and 5. The scene lookup maps DAT 357 effect 23 to sprite slot 3, type 1. The local canonical DAT SHA-256 is `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`; its effect-23 BM15 bank begins at resource-relative offset 55695 and has six frames, the first 44×44 at (-22,-22). Reproduce with:
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r100-quantum-visual --drivers 2 --buy weapon:9 --model 5 \
+  --world 41 --p0-key 500:506:0x40 --end-tick 580 --timeout 480 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --shim SCENE_DUMP=1 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=510 \
+  --shim FUN_CAPTURE=516 --shim FUN_CAPTURE=522 --shim FUN_CAPTURE=528 \
+  --shim FUN_CAPTURE=534 --shim FUN_CAPTURE=540 --shim FUN_CAPTURE=546 \
+  --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_quantum_visual_verify.py \
+  analysis/raw/qa-harness/mcr13-r100-quantum-visual/qa-io
+```
+
+The verifier checks nine captured scene entries, including all six frame values, and fails on missing or inconsistent records. Native now loads the local effect-23 bank and chooses `(lifetime / 6) % 6` for nonnegative lifetimes; a headless test covers the observed sequence and wrap boundary and the asset-gated BM15 test checks the bank. A native Capture fixture and original Deathmatch screenshots show the projectile in-game. Their camera layouts and game states differ; frame output, occlusion, depth ordering, exact update-to-render alignment and full-scene parity remain unverified. The sprite has a white-marker fallback without the local bank. Raw captures and assets stay ignored.

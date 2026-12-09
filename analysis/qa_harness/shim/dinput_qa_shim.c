@@ -4482,6 +4482,29 @@ static void dump_hud_object(const uint8_t* coord, uint32_t sim_tick) {
  * scene_atlas_<tick>.bin into the ignored qa-io directory. */
 static void dump_scene_objects(const uint8_t* coord, uint32_t sim_tick) {
     const uint8_t* scene = coord + 0x843cU;
+    /* Bounded type-1 scene records and projectile manager. The record's
+     * position pointer permits identifying projectile-owned sprite entries. */
+    {
+        char spath[96];
+        char* sp = append_str(spath, QA_IO_DIR "\\scene_sprites_");
+        sp = append_u32_pad6(sp, sim_tick);
+        sp = append_str(sp, ".bin");
+        *sp = '\0';
+        HANDLE sf = CreateFileA(spath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (sf != INVALID_HANDLE_VALUE) {
+            const uint32_t count = rd_u32(scene, 0xdee0U);
+            if (count <= 1000U) {
+                const uint32_t head[] = {sim_tick, count,
+                    (uint32_t)(uintptr_t)(coord + 0x2dd4cU + 0x2f8U)};
+                DWORD written = 0;
+                WriteFile(sf, head, sizeof(head), &written, 0);
+                WriteFile(sf, scene + 0x1b84U, count * 28U, &written, 0);
+                WriteFile(sf, coord + 0x2dd4cU, 0x60bcU, &written, 0);
+            }
+            CloseHandle(sf);
+        }
+    }
     uint32_t count = rd_u32(scene, 0x1abfcU);
     if (count > 0x32U) count = 0x32U;
     uint32_t record_count = rd_u32(scene, 0xdedcU);

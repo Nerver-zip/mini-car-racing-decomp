@@ -154,6 +154,14 @@ bool validate_real_dat(const char* path) {
     ok &= plasma && plasma->frame_count == 1U && plasma->frames.size() == 1U &&
           plasma->frames[0].width == 50U && plasma->frames[0].height == 33U &&
           plasma->frames[0].x_offset == -25 && plasma->frames[0].y_offset == -9;
+    constexpr std::size_t quantum_offset = 55695U;
+    if (resource.size() <= quantum_offset) return false;
+    const auto quantum_result = parse_bm15_sprite_bank(
+        std::span<const std::byte>{resource}.subspan(quantum_offset));
+    const auto* quantum = std::get_if<Bm15SpriteBank>(&quantum_result);
+    ok &= quantum && quantum->frame_count == 6U && quantum->frames.size() == 6U &&
+          quantum->frames[0].width == 44U && quantum->frames[0].height == 44U &&
+          quantum->frames[0].x_offset == -22 && quantum->frames[0].y_offset == -22;
 
     // Rear-object DAT 357 BM15 banks (FUN_0040f060: mine, oil, glue, emp, cluster).
     struct RearBankExpect {

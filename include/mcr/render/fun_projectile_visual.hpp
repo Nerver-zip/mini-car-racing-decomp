@@ -14,6 +14,9 @@ namespace mcr::render {
 // through the subtype-4 renderer with palette banks 0 and 1, respectively.
 [[nodiscard]] std::optional<std::size_t> original_weapon_quad_palette(int weapon_id) noexcept;
 
+// Quantumtorpedo uses six sprite frames, selected from its remaining lifetime.
+[[nodiscard]] std::optional<std::size_t> original_quantum_sprite_frame(std::int16_t lifetime) noexcept;
+
 // FUN_00437ae0 transforms the original's two 1024-byte effect tables once.
 // Callers supply the bytes from their local canonical data; proprietary table
 // contents are not bundled. See MCR-13-LASER-PRESENTATION.md.

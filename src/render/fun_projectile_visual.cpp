@@ -16,6 +16,11 @@ std::optional<std::size_t> original_weapon_quad_palette(int weapon_id) noexcept 
     return std::nullopt;
 }
 
+std::optional<std::size_t> original_quantum_sprite_frame(std::int16_t lifetime) noexcept {
+    if (lifetime < 0) return std::nullopt;
+    return static_cast<std::size_t>((lifetime / 6) % 6);
+}
+
 std::array<float, 16U> compose_original_weapon_visual_transform(
     std::span<const float, 16U> view_basis,
     std::array<std::uint16_t, 3U> angle_words) noexcept {

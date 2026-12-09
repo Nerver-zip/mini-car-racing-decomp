@@ -2101,6 +2101,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
     std::optional<formats::Bm15SpriteBank> plasma_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> quantum_sprite_bank;
     std::array<std::optional<formats::Bm15SpriteBank>, 5U> rear_object_sprite_banks;
     std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::HudSprite> fun_armor_banner;
@@ -2123,6 +2124,17 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 bank->frames[0].width == 50U && bank->frames[0].height == 33U &&
                 bank->frames[0].x_offset == -25 && bank->frames[0].y_offset == -9)
                 plasma_sprite_bank = *bank;
+        }
+        // DAT 357 effect 23 is the six-frame Quantumtorpedo sprite.
+        constexpr std::size_t quantum_bank_offset = 55695U;
+        if (fire_sprite_bank_data.size() > quantum_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(quantum_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 6U && bank->frames.size() == 6U &&
+                bank->frames[0].width == 44U && bank->frames[0].height == 44U &&
+                bank->frames[0].x_offset == -22 && bank->frames[0].y_offset == -22)
+                quantum_sprite_bank = *bank;
         }
         // DAT 357 effect entry 111 points to this 23-frame BM15 bank.
         constexpr std::size_t flag_bank_offset = 142829U;
@@ -4280,6 +4292,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             composite_bm15_sprite(*plasma_sprite_bank, 0U,
                                 shot.position.x, shot.position.y, shot.position.z);
                             continue;
+                        }
+                        if (rendered_shot.weapon_id == 7 && quantum_sprite_bank) {
+                            const auto frame = render::original_quantum_sprite_frame(rendered_shot.lifetime);
+                            if (frame) {
+                                composite_bm15_sprite(*quantum_sprite_bank, *frame,
+                                    shot.position.x, shot.position.y, shot.position.z);
+                                continue;
+                            }
                         }
                         const auto quad_palette = render::original_weapon_quad_palette(rendered_shot.weapon_id);
                         if (quad_palette) {
