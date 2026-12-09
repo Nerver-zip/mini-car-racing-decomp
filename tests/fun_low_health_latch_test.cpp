@@ -152,6 +152,31 @@ void test_armor_up_collect_with_latch() {
     check(plain_car.current_health == 80, "collect without a latch still restores health");
 }
 
+void test_replacement_avoids_every_participant() {
+    using mcr::formats::AsphaltDuellCoursePoint;
+    using mcr::simulation::FunRefillWorld;
+    ArmorFixture fx;
+    std::uint32_t candidate_rng = 7U;
+    const auto first = mcr::simulation::place_fun_refill(fx.course, {}, candidate_rng);
+    check(first.has_value(), "fixture: first pickup candidate exists");
+    if (!first) return;
+
+    const std::array<AsphaltDuellCoursePoint, 2U> cars{{{100.0F, 100.0F, 0.0F}, first->position}};
+    std::uint32_t expected_rng = 7U;
+    const auto expected = mcr::simulation::place_fun_refill(fx.course, cars, expected_rng);
+    check(expected.has_value() && expected_rng != candidate_rng,
+          "a second participant on the first candidate causes a retry");
+    if (!expected) return;
+
+    FunRefillWorld world(fx.course);
+    std::uint32_t actual_rng = 7U;
+    const auto spawned = world.replace(cars, FunRefillWorld::Collected{0U, 1U, {}}, actual_rng);
+    check(spawned.size() == 1U && actual_rng == expected_rng &&
+              spawned[0].position.x == expected->position.x &&
+              spawned[0].position.y == expected->position.y,
+          "replacement uses all participant positions and preserves retry RNG order");
+}
+
 } // namespace
 
 int main() {
@@ -162,6 +187,7 @@ int main() {
     test_respawn_clear();
     test_armor_up_pickup_restores_and_clears();
     test_armor_up_collect_with_latch();
+    test_replacement_avoids_every_participant();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

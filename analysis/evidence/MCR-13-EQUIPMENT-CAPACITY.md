@@ -391,3 +391,16 @@ The ignored `fun_refill.bin` SHA-256 is
 `45028092634d251f2128d7182fa8ae6c9e433d2fe5cea5dd0ef6410b07c7aa2a`;
 `fun_rear_objects.bin` is `52e7bae6ef6035c669773483380bdce5ebad7ca07551632bd553324a47cc70c2`;
 `audio_events.txt` is `436482a72e6af54da15b44a939cec281e206af382cf42ae91665573fa3b30d92`.
+
+## Round 71: participant-aware pickup placement
+
+**Static observation:** on canonical executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, initial placement `FUN_00421920` (RVA `0x21920`) iterates the participant count at `0x421c90..0x421ccf`, passing each car to `FUN_0040d7c0` with radius 1.0. Replacement `FUN_00422e00` (RVA `0x22e00`) does the same at `0x422f6b..0x422fa8` with radius 0.4; `0x422faa..0x422fb0` retries if any participant was near. Neither loop filters active status, and the called predicate at `0x40d7c0..0x40d846` reads position without an active-state check. These instructions establish the participant set for the proximity checks; they are not a runtime capture of a multiplayer pickup.
+
+**Native change:** initial and replacement placement in the live Fun loop now pass positions of the owner, all QA stationary participants, and all hosted participants to the existing placers. Previously they supplied only the owner, allowing a candidate occupied by another participant and causing the RNG stream to skip a retry. The `fun-low-health-latch` regression constructs a second participant on the first candidate and verifies that replacement uses the subsequent retry sequence. Existing single-car calls remain supported. The placement arithmetic and retry boundary are not newly verified against the Original, and pickup collection by hosted participants remains unimplemented; this change does not establish multiplayer pickup parity.
+
+```sh
+objdump -d -M intel --start-address=0x421c80 --stop-address=0x421cd1 original/asphalt-duell/AsphaltDuell.exe
+objdump -d -M intel --start-address=0x422f6b --stop-address=0x422fb6 original/asphalt-duell/AsphaltDuell.exe
+objdump -d -M intel --start-address=0x40d7c0 --stop-address=0x40d849 original/asphalt-duell/AsphaltDuell.exe
+ctest --preset core -R '^fun-low-health-latch$' --output-on-failure
+```

@@ -406,6 +406,21 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     // QA-only counterpart of the prepared original Nitro loadout: the first
     // car normally cannot mount Nitro, but is needed for a like-for-like trace.
     const bool qa_prepared_nitro = fun_session && std::getenv("MCR_QA_FUN_NITRO_PREPARED");
+    // FUN_00422e00 checks the placement against every participant, including
+    // inactive ones; keep the same participant set for initial and later items.
+    const auto refill_car_positions = [&] {
+        std::vector<formats::AsphaltDuellCoursePoint> positions;
+        const auto add = [&](const simulation::OriginalVehicleState& car) {
+            positions.push_back({static_cast<float>(car.pos_x), static_cast<float>(car.pos_y),
+                                 static_cast<float>(car.pos_z)});
+        };
+        add(state);
+        if (qa_participants)
+            for (std::size_t i = 0; i < qa_participants->size(); ++i) add(qa_participants->car(i));
+        if (extra_front)
+            for (std::size_t i = 0; i < extra_front->size(); ++i) add(extra_front->car(i));
+        return positions;
+    };
     const auto reset_fun_refill = [&] {
         if (!fun_refill || !options.fun_equipment) return;
         // No reseed here: per-race setup and in-race restarts continue the
@@ -425,12 +440,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                       << " protection=" << static_cast<unsigned>(fun_equipment->special_remaining)
                       << " extra=" << fun_equipment->extra_remaining
                       << std::endl;
-        const auto& car = context.initial_state;
-        const formats::AsphaltDuellCoursePoint pos{static_cast<float>(car.pos_x),
-            static_cast<float>(car.pos_y), static_cast<float>(car.pos_z)};
-        fun_refill->initialize_original(
-            std::span<const formats::AsphaltDuellCoursePoint>(&pos, 1U), fun_rng.state(),
-            options.fun_session->mode == simulation::FunMode::keep_flag);
+        const auto positions = refill_car_positions();
+        fun_refill->initialize_original(positions, fun_rng.state(),
+                                        options.fun_session->mode == simulation::FunMode::keep_flag);
         if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, {}, {});
     };
     if (fun_session && options.fun_equipment) {
@@ -1434,7 +1446,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 if (extra_front) extra_front->post_step(*fun_session, *fun_combat, &cosmetic_rng.state());
                 if (fun_refill && fun_equipment) {
-                    const auto spawned_pickups = fun_refill->replace(state, collected_pickups, fun_rng.state());
+                    const auto positions = refill_car_positions();
+                    const auto spawned_pickups = fun_refill->replace(positions, collected_pickups, fun_rng.state());
                     if (callbacks.on_fun_refill)
                         callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected_pickups,
                                                 spawned_pickups);
