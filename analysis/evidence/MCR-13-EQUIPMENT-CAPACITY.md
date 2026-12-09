@@ -415,3 +415,20 @@ ctest --preset core -R '^fun-low-health-latch$' --output-on-failure
 objdump -d -M intel --start-address=0x40f900 --stop-address=0x40fa48 original/asphalt-duell/AsphaltDuell.exe
 ctest --preset core -R '^(fun-low-health-latch|fun-participant-combat)$' --output-on-failure
 ```
+
+## Round 73: prepared second-participant Armor Up contact
+
+**Observed:** isolated run `mcr13-r73-p1-armor-pickup-a` used the pinned executable and DAT on world 41 with two model-0 participants. The QA shim set participant 1's health to 20 at tick 490 and moved it onto the first active definition-9 object at tick 500, also writing health 20 immediately before that contact. The entry snapshot records that object at `(-2.783459186553955, 1.3376572132110596, 0)`. The post-update participant trace records P1 health 20 through tick 499 and 60 at tick 500; P0 stays at 60. Hooks were verified, the race was entered, the runner exited 0 and the profile was restored. This prepared contact does not demonstrate natural collection, contention, the original latch state, sounds, replacement placement, or complete gameplay equivalence.
+
+**Native comparison:** the canonical-asset `fun-emp-missile-pair-local-asset` regression supplies the captured object and car positions to the ordered two-participant collection path; it records P1 as collector, restores P1 to 60, leaves P0 at 60, and removes the pickup. The native low-health latch also clears, but the original latch was not sampled here.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r73-p1-armor-pickup-a \
+  --drivers 2 --buy none --model 0 --world 41 --shim FUN_PREPARE_REFILL=4 \
+  --shim FUN_PREPARE_REFILL_CAR=1 --end-tick 620 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 480 --iso /mnt/asphalt
+ctest --preset core -R '^fun-emp-missile-pair-local-asset$' --output-on-failure
+```
+
+Ignored SHA-256: participant state `ef6393ed2a57dd822528e6837b07d62cd83d7b51b706ecfa1026640511f00071`; race-entry object pool `3885fae0380090c035244daddde086193e144718eb1f885a45b2a905382e7b6a`; participant poses `dd638d7190f3123a41cfed3fc1ab0260b7a0dcba6e133a03b6a93ab9d5bcb30f`.

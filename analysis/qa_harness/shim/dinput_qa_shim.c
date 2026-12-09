@@ -472,6 +472,7 @@ static uint32_t g_fun_prepare_pickup_tick = 500U;
 static uint32_t g_fun_prepare_pickup_approach = 0U;
 static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
+static uint32_t g_fun_prepare_refill_car = 0U;
 static uint32_t g_fun_prepare_armor_low_health = 0U;
 static uint32_t g_fun_armor_pickup_trace = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
@@ -1073,6 +1074,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_homing_target_probe = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_REFILL")) {
         g_fun_prepare_refill = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_REFILL_CAR")) {
+        g_fun_prepare_refill_car = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_ARMOR_LOW_HEALTH")) {
         g_fun_prepare_armor_low_health = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_ARMOR_PICKUP_TRACE")) {
@@ -3324,24 +3327,44 @@ static char __fastcall hook_loop_step(void* coord) {
         g_fun_prepare_armor_low_health = 0U;
         write_log_line("INFO FUN_PREPARE_ARMOR_LOW_HEALTH prepared health=20 at tick 490");
     }
+    /* A selected participant's low health is visible before a prepared repair. */
+    if (g_fun_prepare_refill == 4U && g_fun_prepare_refill_car != 0U && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 490U &&
+        g_fun_prepare_refill_car < rd_u32(cptr, OFF_COORD_PARTICIPANTS)) {
+        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0 +
+            (size_t)g_fun_prepare_refill_car * COLLISION_CAR_STRIDE;
+        *(int32_t*)(car + OFF_CAR_HEALTH) = 20;
+        write_log_line("INFO FUN_PREPARE_REFILL selected participant health=20 at tick 490");
+    }
     /* Synthetic slot values expose a refill without inventing a purchase. */
     if (g_fun_prepare_refill == 2U && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
-        uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
-        *(uint32_t*)(car + 0x914U) = 3U;
-        *(uint32_t*)(car + 0x918U) = 4U;
-        *(uint32_t*)(car + 0x91cU) = 0U;
-        write_log_line("INFO FUN_PREPARE_REFILL synthetic slot capacity 3*4, count 0");
+        if (g_fun_prepare_refill_car >= rd_u32(cptr, OFF_COORD_PARTICIPANTS)) {
+            write_log_line("ERROR FUN_PREPARE_REFILL_CAR participant out of range");
+            g_fun_prepare_refill = 0U;
+        } else {
+            uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0 +
+                (size_t)g_fun_prepare_refill_car * COLLISION_CAR_STRIDE;
+            *(uint32_t*)(car + 0x914U) = 3U;
+            *(uint32_t*)(car + 0x918U) = 4U;
+            *(uint32_t*)(car + 0x91cU) = 0U;
+            write_log_line("INFO FUN_PREPARE_REFILL synthetic slot capacity 3*4, count 0");
+        }
     }
     /* Research-only: place car at a live definition-10 object. */
     if (g_fun_prepare_refill && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) >= (g_fun_prepare_refill == 3U ? 650U : 500U)) {
         uint8_t* manager = (uint8_t*)coord + 0x3b70cU;
-        for (uint32_t i = 0; i < 600U; ++i) {
+        if (g_fun_prepare_refill_car >= rd_u32(cptr, OFF_COORD_PARTICIPANTS)) {
+            write_log_line("ERROR FUN_PREPARE_REFILL_CAR participant out of range");
+            g_fun_prepare_refill = 0U;
+        }
+        for (uint32_t i = 0; g_fun_prepare_refill && i < 600U; ++i) {
             const uint8_t* obj = manager + 0x348U + i * 0x20U;
             const int16_t wanted = g_fun_prepare_refill == 4U ? 9 : 10;
             if (rd_i32(obj, 0x10U) >= 0 && *(const int16_t*)(obj + 0x0cU) == wanted) {
-                uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
+                uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0 +
+                    (size_t)g_fun_prepare_refill_car * COLLISION_CAR_STRIDE;
                 if (g_fun_prepare_refill == 4U)
                     *(int32_t*)(car + OFF_CAR_HEALTH) = 20;
                 *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(obj, 0U);

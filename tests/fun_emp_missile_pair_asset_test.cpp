@@ -546,6 +546,38 @@ int main(int argc, char** argv) {
               "armor pickup emits captured original positional key 420");
     }
     {
+        // mcr13-r73-p1-armor-pickup-a: P1 is prepared at the recorded
+        // definition-9 object after its health is set to 20 at tick 490.
+        auto pilot = production_participant(0, 0, *view1);
+        pilot.engine_upgrade_level = pilot.tire_upgrade_level = pilot.armor_upgrade_level = 0;
+        CombatScenarioConfig config;
+        config.participants = {pilot};
+        CombatScenario fixture(course, config);
+        auto owner = fixture.car(0U);
+        owner.pos_x = 5.482646469201176;
+        owner.pos_y = -2.4392135366797447;
+        owner.current_health = owner.max_health = 60;
+        auto target = owner;
+        target.pos_x = -2.783459186553955;
+        target.pos_y = 1.3376572132110596;
+        target.current_health = 20;
+        FunLowHealthLatch target_latch;
+        target_latch.tick(20, true);
+        FunRefillState owner_gear{}, target_gear{};
+        FunRefillWorld pickups(course);
+        pickups.probe_set_objects({{{{-2.783459186553955F, 1.3376572132110596F, 0.0F}, 0U, 0}, 9U}});
+        std::array<FunRefillWorld::Target, 2U> targets{{
+            {0U, owner, fixture.params(0U), owner_gear, nullptr},
+            {1U, target, fixture.params(0U), target_gear, &target_latch},
+        }};
+        const auto collected = pickups.collect(targets);
+        check(collected.participants == std::vector<std::uint8_t>{1U} &&
+                  collected.armor == 1U && pickups.objects().empty(),
+              "original prepared P1 armor pickup is consumed by participant 1");
+        check(owner.current_health == 60 && target.current_health == 60 && !target_latch.latched(),
+              "original prepared P1 armor pickup restores P1 and leaves P0 unchanged");
+    }
+    {
         // mcr13-r38-ammo-pickup-a: purchased Laser fires at tick 504, then the
         // original car is prepared onto a definition-10 pickup at tick 650.
         constexpr float pickup_x = 4.855694770812988F;
