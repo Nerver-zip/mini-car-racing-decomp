@@ -721,18 +721,20 @@
   },
   "fn_00412190": {
    "fidelity": "verified_bounded",
-   "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified.",
+   "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent match native sampled state; other geometries remain open.",
    "evidence": [
-    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
    ]
   },
   "fn_00412ad0": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser edge removal is observed at world-41 ticks 545/547. In a second ID-3 run, a post-call hook observes slot 0 signed lifetime change from 32701 to -1 inside this routine at tick 570 while manager active count falls to zero, and records post-call XYZ (5.482646465, -0.225300953, 0.0299999993). Pinned x86 rewinds projectile XYZ to the segment-edge intersection before FUN_004128f0; native canonical-world replay matches tick and XY but returns Z 0.04. The exact original face/edge is not logged. An original ID-2 direction change matches native samples, consistent with the captured row and static reflection path; a follow-up pre/post hook observes the change inside FUN_00412ad0. A second trace captures nine candidate face records, including native face 89 edge 1; the selected original edge was not traced. A prepared ID-9 cluster placement captures three reflections; native world-41 replay matches 15 sampled positions, directions and lifetimes through tick 719, without original edge identity.",
+   "scope": "Original Laser edge removal is observed at world-41 ticks 545/547. In a second ID-3 run, a post-call hook observes slot 0 signed lifetime change from 32701 to -1 inside this routine at tick 570 while manager active count falls to zero, and records post-call XYZ (5.482646465, -0.225300953, 0.0299999993). Pinned x86 rewinds projectile XYZ to the segment-edge intersection before FUN_004128f0; native canonical-world replay matches tick and XY but returns Z 0.04. The exact original face/edge is not logged. An original ID-2 direction change matches native samples, consistent with the captured row and static reflection path; a follow-up pre/post hook observes the change inside FUN_00412ad0. A second trace captures nine candidate face records, including native face 89 edge 1; the selected original edge was not traced. A prepared ID-9 cluster placement captures three reflections; native world-41 replay matches 15 sampled positions, directions and lifetimes through tick 719, without original edge identity. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent match native sampled state; other geometries remain open.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
    ]
   },
   "fn_0040c280": {
@@ -763,9 +765,10 @@
   },
   "fn_0040b460": {
    "fidelity": "runtime_observational",
-   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent.",
+   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence, while rendering and other RNG callers remain open.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
    ]
   },
   "fn_0040d2b0": {
@@ -1146,6 +1149,20 @@
    "scope": "One purchased EMP missile against purchased P1 Active Armor and one purchased EMP mine against prepared protection deal 10 damage, consume protection, and leave the EMP mask clear; the native comparisons match those sampled states. Other effects and configurations remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+   ]
+  },
+  "fn_00412650": {
+   "fidelity": "verified_bounded",
+   "scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. Other RNG consumers, unseeded gameplay and impact effects remain incomplete.",
+   "evidence": [
+    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
+   ]
+  },
+  "fn_004128f0": {
+   "fidelity": "verified_bounded",
+   "scope": "One prepared machine-gun edge expiry matches original key, tick and position with the captured RNG state; bounded single-key terrain requests also match. Other terrain variants, unseeded gameplay and complete shared RNG interleaving remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
    ]
   }
  },

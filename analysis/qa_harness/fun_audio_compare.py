@@ -91,6 +91,7 @@ def main() -> int:
     parser.add_argument("--event", action="append", default=[], metavar="CALL:KEY",
                         help="select a call and key; repeat to compare interleaved keys")
     parser.add_argument("--participant", type=int, default=0)
+    parser.add_argument("--through-tick", type=int, help="compare selected events through this tick, inclusive")
     parser.add_argument("--tolerance", type=float, default=2e-5)
     args = parser.parse_args()
     original_text = (args.run / "qa-io/audio_events.txt").read_text()
@@ -114,6 +115,12 @@ def main() -> int:
         native = native_events(native_text, args.key, args.participant)
         compare_fn = compare
         description = {"key": args.key, "call": hex(args.call)}
+    if args.through_tick is not None:
+        if args.through_tick < 0:
+            parser.error("--through-tick must be nonnegative")
+        original = [event for event in original if event[0] <= args.through_tick]
+        native = [event for event in native if event[0] <= args.through_tick]
+        description["through_tick"] = args.through_tick
     try:
         report = compare_fn(original, native, args.tolerance)
     except ValueError as exc:

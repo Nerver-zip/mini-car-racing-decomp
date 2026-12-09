@@ -58,10 +58,10 @@
    "fidelity": {
     "known_divergence": 3,
     "not_applicable": 0,
-    "not_compared": 433,
+    "not_compared": 432,
     "runtime_observational": 14,
     "strong_equivalence": 0,
-    "verified_bounded": 119,
+    "verified_bounded": 120,
     "verified_indirect": 7
    },
    "functions": 576,
@@ -210,10 +210,10 @@
    "fidelity": {
     "known_divergence": 3,
     "not_applicable": 0,
-    "not_compared": 492,
+    "not_compared": 491,
     "runtime_observational": 14,
     "strong_equivalence": 0,
-    "verified_bounded": 122,
+    "verified_bounded": 123,
     "verified_indirect": 7
    },
    "implementation": {
@@ -236,10 +236,10 @@
    "fidelity": {
     "known_divergence": 3,
     "not_applicable": 0,
-    "not_compared": 110,
+    "not_compared": 109,
     "runtime_observational": 14,
     "strong_equivalence": 0,
-    "verified_bounded": 122,
+    "verified_bounded": 123,
     "verified_indirect": 6
    },
    "implementation": {
@@ -288,10 +288,10 @@
    "fidelity": {
     "known_divergence": 3,
     "not_applicable": 570,
-    "not_compared": 642,
+    "not_compared": 641,
     "runtime_observational": 14,
     "strong_equivalence": 0,
-    "verified_bounded": 123,
+    "verified_bounded": 124,
     "verified_indirect": 7
    },
    "implementation": {
@@ -341,8 +341,8 @@
    "denominator": 638,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 136,
-     "percent": 21.3
+     "count": 137,
+     "percent": 21.5
     },
     "indirect_only": {
      "count": 7,
@@ -357,8 +357,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 143,
-     "percent": 22.4
+     "count": 144,
+     "percent": 22.6
     }
    },
    "implemented_any": {
@@ -370,17 +370,17 @@
     "percent": 41.4
    },
    "verified_any": {
-    "count": 143,
+    "count": 144,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 22.4
+    "percent": 22.6
    }
   },
   "game_logic_functions": {
    "denominator": 576,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 133,
-     "percent": 23.1
+     "count": 134,
+     "percent": 23.3
     },
     "indirect_only": {
      "count": 7,
@@ -395,8 +395,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 140,
-     "percent": 24.3
+     "count": 141,
+     "percent": 24.5
     }
    },
    "implemented_any": {
@@ -408,17 +408,17 @@
     "percent": 42.0
    },
    "verified_any": {
-    "count": 140,
+    "count": 141,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 24.3
+    "percent": 24.5
    }
   },
   "internal_functions": {
    "denominator": 1259,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 137,
-     "percent": 10.9
+     "count": 138,
+     "percent": 11.0
     },
     "indirect_only": {
      "count": 7,
@@ -433,8 +433,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 144,
-     "percent": 11.4
+     "count": 145,
+     "percent": 11.5
     }
    },
    "implemented_any": {
@@ -446,17 +446,17 @@
     "percent": 21.0
    },
    "verified_any": {
-    "count": 144,
+    "count": 145,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 11.4
+    "percent": 11.5
    }
   },
   "mapped_functions": {
    "denominator": 255,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 136,
-     "percent": 53.3
+     "count": 137,
+     "percent": 53.7
     },
     "indirect_only": {
      "count": 6,
@@ -471,8 +471,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 142,
-     "percent": 55.7
+     "count": 143,
+     "percent": 56.1
     }
    },
    "implemented_any": {
@@ -484,9 +484,9 @@
     "percent": 100.0
    },
    "verified_any": {
-    "count": 142,
+    "count": 143,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 55.7
+    "percent": 56.1
    }
   },
   "race_path_functions": {
@@ -531,8 +531,8 @@
    "denominator": 1359,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 137,
-     "percent": 10.1
+     "count": 138,
+     "percent": 10.2
     },
     "indirect_only": {
      "count": 7,
@@ -547,8 +547,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 144,
-     "percent": 10.6
+     "count": 145,
+     "percent": 10.7
     }
    },
    "implemented_any": {
@@ -560,9 +560,9 @@
     "percent": 19.5
    },
    "verified_any": {
-    "count": 144,
+    "count": 145,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 10.6
+    "percent": 10.7
    }
   }
  },
@@ -588,7 +588,7 @@
   "mentioned_only_addresses": 30,
   "merged_addresses": 0,
   "missing_addresses": 0,
-  "multi_function_native_paths": 46,
+  "multi_function_native_paths": 45,
   "native_implementation_paths": 106,
   "resolved_status_conflicts": 4,
   "unrecognized_addresses": 4,
@@ -623,7 +623,7 @@
    "functions": 31,
    "game_logic": 31,
    "implemented": 29,
-   "verified": 23
+   "verified": 24
   },
   "hud": {
    "functions": 35,
@@ -674,10 +674,10 @@
    "verified": 16
   },
   "rendering": {
-   "functions": 108,
-   "game_logic": 94,
-   "implemented": 96,
-   "verified": 63
+   "functions": 109,
+   "game_logic": 95,
+   "implemented": 97,
+   "verified": 65
   },
   "resources": {
    "functions": 50,
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "39a1ee20e6fcde2fe382fd35e0bd9a70ec8584eb92d66cf0579a93b5587b32ec",
-    "manual_review": "ff72ce8011dcc4de3ad109f6c8eab8a1b6d2c15e2bbf86a8f43ce060c9e51487"
+    "function_map": "449eb406721de4103652414ae14781457540ececfcb39a6d3f54f228c22679d1",
+    "manual_review": "77075b90e13ef554f2a0fcc6528ed5837a908f26c3bf063317080b18a9022ef7"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

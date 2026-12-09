@@ -460,6 +460,11 @@ int main(int argc, char** argv) {
     CombatScenario scenario(world_course, config);
     CombatCueLog world_cues;
     if (std::getenv("FUN_PAIR_PRINT_WORLD_CUES")) scenario.set_cue_sink(&world_cues);
+    std::optional<std::uint32_t> projectile_rng;
+    CombatCueLog projectile_sounds;
+    if (const char* seed = std::getenv("FUN_PAIR_PROJECTILE_RNG"))
+        projectile_rng = static_cast<std::uint32_t>(std::strtoul(seed, nullptr, 0));
+    if (projectile_rng) scenario.set_cosmetic_trace(&*projectile_rng, &projectile_sounds);
     // Probe-only second front round (FUN_PAIR_RELOAD=TICK:SLOT:REMAINING, P0 slot only): sets
     // the slot's remaining rounds before the update of TICK, as FUN_PREPARE_FRONT_TICK does.
     std::uint64_t reload_tick = ~0ULL;
@@ -557,6 +562,7 @@ int main(int argc, char** argv) {
                                             static_cast<double>(it->y), static_cast<double>(it->z));
         }
         world_cues.clear();
+        projectile_sounds.clear();
         const auto& record = scenario.step();
         if (std::getenv("FUN_PAIR_PRINT_WORLD_CUES")) {
             for (const auto& cue : world_cues.events()) {
@@ -569,6 +575,17 @@ int main(int argc, char** argv) {
             }
         }
         if (std::getenv("FUN_PAIR_PRINT_CUES")) {
+            if (projectile_rng) {
+                for (const auto& cue : projectile_sounds.events()) {
+                    const auto sound = sound_for_cue_event(cue);
+                    if (!sound) continue;
+                    std::printf("q,%llu,%u,%u,%.9g,%.9g\n",
+                                static_cast<unsigned long long>(record.tick),
+                                static_cast<unsigned>(cue.source_participant), static_cast<unsigned>(*sound),
+                                static_cast<double>(cue.position[0]),
+                                static_cast<double>(cue.position[1]));
+                }
+            } else {
             for (std::uint8_t id = 0; id < participant_count; ++id) {
                 CombatCueLog cues;
                 emit_ordered_projectile_cues(&cues, scenario.projectile_cue_requests(id), record.tick);
@@ -580,6 +597,7 @@ int main(int argc, char** argv) {
                                 static_cast<unsigned>(*sound), static_cast<double>(cue.position[0]),
                                 static_cast<double>(cue.position[1]));
                 }
+            }
             }
         }
         // Live rear objects (the shared pool): slot, definition (0 mine, 1 oil, 2 glue,

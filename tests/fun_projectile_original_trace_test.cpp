@@ -9,6 +9,7 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -294,6 +295,89 @@ int main(int argc, char** argv) {
               "shot Z at tick 511 follows the original (D4: downward adjustment after immunity 0)");
         check(y_699.has_value() && std::fabs(*y_699 - original_y_699) <= 1e-6F,
               "shot Y at tick 699 follows the original (D5: x87 reflection and advance)");
+    }
+
+    // Prepared machine-gun boundary impact mcr13-r48-machinegun-edge-a.
+    std::vector<std::byte> edge_bytes;
+    const auto edge_course = decode_course(dat_path.string(), 41U, edge_bytes);
+    check(edge_course.has_value(), "world 41 course decodes for machine-gun edge capture");
+    if (edge_course && model0) {
+        const auto world = CourseCollisionWorld::from_course_payload(*edge_course);
+        FunFrontProjectileWorld projectiles(world);
+        projectiles.reset({0, -1, -1});
+        FunRefillState equipment{};
+        equipment.front[0] = {1U, 1U, 1U};
+        auto car = car_state();
+        car.pos_x = -4.158753; car.pos_y = 5.352;
+        car.yaw = 3.356062342934265;
+        car.forward_x = -0.9770893972388816; car.forward_y = -0.2128292973332361;
+        for (std::uint32_t tick = 0; tick <= 515U; ++tick) {
+            const bool held = tick >= 504U && tick <= 506U;
+            projectiles.update(car, *model0, original_half_extent, equipment,
+                               {held, false, false}, {tick == 504U, false, false});
+            if (tick == 514U)
+                check(projectiles.shots().size() == 1U, "machine-gun shot alive before original edge hit");
+            if (tick != 515U) continue;
+            CombatCueLog cues;
+            emit_ordered_projectile_cues(&cues, projectiles.cue_requests(), tick);
+            std::uint32_t rng = 0xd2f65b55U;
+            resolve_projectile_cue_sounds(cues, rng);
+            const auto events = cues.events();
+            check(projectiles.shots().empty() && events.size() == 1U,
+                  "machine-gun edge impact removes shot and emits one request");
+            if (events.size() == 1U) {
+                const auto sound = sound_for_cue_event(events[0]);
+                check(sound && static_cast<unsigned>(*sound) == 388U && rng == 0x098520c4U &&
+                          std::fabs(events[0].position[0] - (-5.055858135F)) < 2e-5F &&
+                          std::fabs(events[0].position[1] - 5.156594276F) < 2e-5F,
+                      "machine-gun edge cue and RNG match original capture");
+            }
+        }
+    }
+
+    // Prepared world-47 crest run mcr13-r45-w47-quantum-crest-a. The original
+    // projectile climbs to the plateau, reflects, and descends again.
+    std::vector<std::byte> crest_bytes;
+    const auto crest = decode_course(dat_path.string(), 47U, crest_bytes);
+    check(crest.has_value(), "world 47 course decodes from the canonical DAT");
+    if (crest && model0) {
+        const auto world = CourseCollisionWorld::from_course_payload(*crest);
+        FunFrontProjectileWorld projectiles(world);
+        projectiles.reset({7, -1, -1});
+        FunRefillState equipment{};
+        equipment.front[0] = {1U, 1U, 1U};
+        auto car = car_state();
+        car.pos_x = 0.0;
+        car.pos_y = 2.4;
+        car.yaw = 0.0;
+        car.forward_x = 1.0;
+        car.forward_y = 0.0;
+        struct Sample { std::uint32_t tick; float x, y, z, dx, dy, ground; };
+        constexpr std::array<Sample, 5U> samples{{
+            {617U, 3.315255642F, 2.400000095F, 0.029999999F, 1.0F, 0.0F, 0.0F},
+            {647U, 4.914211750F, 2.400000095F, 0.270779788F, 1.0F, 0.0F, 0.240779802F},
+            {700U, 8.005881310F, 2.400000095F, 0.529999971F, 1.0F, 0.0F, 0.5F},
+            {710U, 8.506680489F, 2.453076124F, 0.529999971F, -0.414887071F, 0.909872949F, 0.5F},
+            {1000U, 0.910240173F, 5.225152969F, 0.222688988F, -0.892640591F, -0.450769097F, 0.192688987F},
+        }};
+        std::size_t next = 0U;
+        for (std::uint32_t tick = 0; tick <= samples.back().tick; ++tick) {
+            const bool held = tick >= 504U && tick <= 620U;
+            projectiles.update(car, *model0, original_half_extent, equipment,
+                               {held, false, false}, {tick == 504U, false, false});
+            if (tick != samples[next].tick) continue;
+            const auto& expected = samples[next++];
+            check(projectiles.shots().size() == 1U, "crest Quantumtorpedo remains live at sample");
+            if (projectiles.shots().size() != 1U) continue;
+            const auto& shot = projectiles.shots()[0];
+            check(std::fabs(shot.motion.position.x - expected.x) < 2e-5F &&
+                      std::fabs(shot.motion.position.y - expected.y) < 2e-5F &&
+                      std::fabs(shot.motion.position.z - expected.z) < 2e-5F &&
+                      std::fabs(shot.motion.direction.x - expected.dx) < 2e-5F &&
+                      std::fabs(shot.motion.direction.y - expected.dy) < 2e-5F &&
+                      std::fabs(shot.ground_height - expected.ground) < 2e-5F,
+                  "crest Quantumtorpedo sample matches original trajectory");
+        }
     }
 
     if (failures != 0) {

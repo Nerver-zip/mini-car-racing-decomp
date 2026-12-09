@@ -3,8 +3,8 @@
 // Combat presentation event list (MCR-13). Emitters derive cue events from
 // outputs that the portable Fun code already produces (rear Update, projectile
 // hits, refill collection and placement, equipment before/after a tick). They
-// read their inputs only; nothing here changes simulation state, so gameplay
-// results do not depend on whether a log is attached.
+// read their inputs only. The separate projectile sound resolver advances the
+// caller-owned cosmetic RNG independently of whether playback is enabled.
 //
 // A null CombatCueLog* is the default-off consumer: emitters return without
 // recording. Sound resource keys are resolved later through
@@ -40,6 +40,10 @@ struct CombatCueEvent {
     // that FUN_00443fc0 stores on the spark record. Absent for every other event; a
     // consumer that ignores it plays the key exactly as before.
     std::optional<std::uint8_t> volume{};
+    // Resolved original table key when the shared RNG was supplied.
+    std::optional<audio::SoundId> resolved_sound{};
+    // Set by the multi-participant scenario trace for the shooting manager.
+    std::uint8_t source_participant{};
 };
 
 // Bounded, in-order event list. Overflow is counted, never silently ignored.
@@ -52,6 +56,9 @@ public:
     bool push(const CombatCueEvent& event) noexcept;
     void clear() noexcept;
     [[nodiscard]] std::span<const CombatCueEvent> events() const noexcept {
+        return {events_.data(), count_};
+    }
+    [[nodiscard]] std::span<CombatCueEvent> mutable_events() noexcept {
         return {events_.data(), count_};
     }
     [[nodiscard]] std::size_t dropped() const noexcept { return dropped_; }
@@ -80,6 +87,10 @@ void emit_projectile_hit_cues(CombatCueLog* log,
 void emit_ordered_projectile_cues(CombatCueLog* log,
                                   std::span<const FunProjectileCueRequest> requests,
                                   std::uint64_t tick, bool include_hits = true) noexcept;
+
+// Draw from the cosmetic stream once for each projectile impact request, including single-key
+// rows, and retain the selected key. Shield requests never draw.
+void resolve_projectile_cue_sounds(CombatCueLog& log, std::uint32_t& rng) noexcept;
 
 // Collected pickup positions in collection order, followed by placed pickups.
 void emit_refill_cues(CombatCueLog* log, std::span<const FunInitialPickup> collected,

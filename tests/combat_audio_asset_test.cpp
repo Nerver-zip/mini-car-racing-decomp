@@ -159,6 +159,27 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // The live resolver now preloads all eleven machine-gun impact variants.
+    // Verify that each canonical archive entry is present and decodable.
+    for (std::uint16_t key = 384U; key <= 394U; ++key) {
+        const auto extent = index->entry(key);
+        if (!extent || extent->length == 0U || extent->length > 8U * 1024U * 1024U) {
+            check(false, "machine-gun impact resource has a bounded nonempty extent");
+            continue;
+        }
+        std::vector<std::byte> bytes(extent->length);
+        file.clear();
+        file.seekg(static_cast<std::streamoff>(extent->offset), std::ios::beg);
+        file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        if (file.gcount() != static_cast<std::streamsize>(bytes.size())) {
+            check(false, "machine-gun impact resource is readable");
+            continue;
+        }
+        const auto clip = audio::decode_original_pcm_u8(bytes);
+        check(!clip.samples.empty() && clip.sample_rate == 22050U,
+              "machine-gun impact resource decodes as original PCM");
+    }
+
     std::optional<audio::AudioClip> spark, segment, hazard, flag, terrain_382, terrain_397;
     for (const auto& pin : pins) {
         auto clip = load_checked(file, *index, pin);

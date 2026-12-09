@@ -1,6 +1,7 @@
 #include "mcr/simulation/combat_cues.hpp"
 
 #include "mcr/audio/original_volume.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/vehicle_collision.hpp"
 
 namespace mcr::simulation {
@@ -100,6 +101,21 @@ void emit_ordered_projectile_cues(CombatCueLog* log,
     }
 }
 
+void resolve_projectile_cue_sounds(CombatCueLog& log, std::uint32_t& rng) noexcept {
+    for (auto& event : log.mutable_events()) {
+        const bool terrain = event.cue == audio::CombatCue::terrain_impact;
+        const bool vehicle = event.cue == audio::CombatCue::front_impact ||
+                             (event.cue == audio::CombatCue::rear_explode && event.weapon_id == 9);
+        if (!terrain && !vehicle) continue;
+        if (terrain && event.terrain_reason == audio::TerrainExpiry::lifetime && event.weapon_id != 6)
+            continue;
+        if (!(terrain ? audio::find_terrain_impact(event.weapon_id)
+                      : audio::find_front_impact(event.weapon_id))) continue;
+        const auto draw = next_fun_cosmetic_random(rng);
+        event.resolved_sound = audio::projectile_impact_sound_for_draw(event.weapon_id, terrain, draw);
+    }
+}
+
 void emit_terrain_expiry_cues(CombatCueLog* log,
                               std::span<const FunProjectileExpiryEvent> expired,
                               std::uint64_t tick) noexcept {
@@ -171,6 +187,7 @@ std::optional<float> collision_spark_gain(const CombatCueEvent& event, unsigned 
 }
 
 std::optional<audio::SoundId> sound_for_cue_event(const CombatCueEvent& event) noexcept {
+    if (event.resolved_sound) return event.resolved_sound;
     if (event.cue == audio::CombatCue::terrain_impact)
         return audio::terrain_impact_sound_for_expiry(event.terrain_reason, event.weapon_id);
     return audio::wired_sound_for(event.cue, event.weapon_id);

@@ -307,6 +307,12 @@ public:
     // the log, clears it when it has consumed the events, and plays each event with
     // audio::terrain_impact_sound_for_expiry. A null sink (the default) records nothing.
     void set_cue_sink(CombatCueLog* log) noexcept { cue_sink_ = log; }
+    // Optional chronological projectile sound and low-health cosmetic draws.
+    // Both objects are caller-owned; null keeps the existing read-only scenario.
+    void set_cosmetic_trace(std::uint32_t* rng, CombatCueLog* projectile_log) noexcept {
+        cosmetic_rng_ = rng;
+        projectile_sound_sink_ = projectile_log;
+    }
 
     [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
     [[nodiscard]] std::size_t participant_count() const noexcept { return participants_.size(); }
@@ -372,6 +378,8 @@ private:
     std::uint64_t vehicle_collision_first_tick_{};
     std::uint64_t tick_{};
     CombatCueLog* cue_sink_{nullptr};
+    std::uint32_t* cosmetic_rng_{nullptr};
+    CombatCueLog* projectile_sound_sink_{nullptr};
     CombatTickRecord last_;
     std::vector<CombatTickRecord> telemetry_;
 };

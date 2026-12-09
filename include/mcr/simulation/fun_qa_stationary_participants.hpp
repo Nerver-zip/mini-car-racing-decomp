@@ -2,6 +2,7 @@
 
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_refill.hpp"
@@ -43,6 +44,7 @@ public:
         OriginalVehicleParameters params;
         FunRefillState equipment;
         FunVehicleLifecycle lifecycle;
+        FunLowHealthLatch low_health{};
     };
 
     // Places `count` stationary targets along the owner's heading. Target i sits
@@ -121,6 +123,7 @@ public:
             entry.car = entry.initial;
             entry.equipment = {};
             entry.lifecycle.reset();
+            entry.low_health = {};
         }
         rebuild_targets();
     }
@@ -135,6 +138,7 @@ public:
             (void)entry.lifecycle.pre_step(entry.car);
             if (!was_active && entry.car.car_active) {
                 combat.clear(entry.id);
+                entry.low_health.clear();
                 ++respawned;
             }
         }
@@ -144,7 +148,8 @@ public:
 
     // Runs after the owner's hits were observed. Returns the number of
     // participants destroyed by this update.
-    std::size_t post_step(FunModeSession& session, FunCombatAttribution& combat) {
+    std::size_t post_step(FunModeSession& session, FunCombatAttribution& combat,
+                          std::uint32_t* cosmetic_rng = nullptr) {
         std::size_t destroyed = 0U;
         for (auto& entry : entries_) {
             const bool was_active = entry.car.car_active;
@@ -156,6 +161,7 @@ public:
                 ++destroyed;
             }
             if (session.finished()) entry.car.finish_lock = true;
+            entry.low_health.tick(entry.car.current_health, entry.car.car_active, cosmetic_rng);
         }
         rebuild_targets();
         return destroyed;

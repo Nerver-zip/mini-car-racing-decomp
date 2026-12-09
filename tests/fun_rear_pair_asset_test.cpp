@@ -113,6 +113,12 @@ constexpr Pose p0_cluster_hit_pose{0x4013691c087442c8ULL, 0xc0011d1c3ac929aaULL,
 // fx and fy are the recorded doubles at tick 499 (fy is the post-update value -4.1e-10).
 constexpr Pose p0_homing_pose{0x4015ee3ac0c62e4dULL, 0xc0011cac083126e9ULL, 0x0000000000000000ULL,
                               0xbff0000000000000ULL, 0xbdfc306f72d00000ULL, 3.141593};
+constexpr Pose p0_moving_missile_pose{0x4015ee3ac0c62e4dULL, 0xc001e978d4fdf3b6ULL,
+                                     0x0000000000000000ULL, 0xbff0000000000000ULL,
+                                     0xbdfc306f72d00000ULL, 3.141593};
+constexpr Pose p0_machinegun_pose{0x4015ee3ac0c62e4dULL, 0xc0038382a12f9011ULL,
+                                 0x0000000000000000ULL, 0xbff0000000000000ULL,
+                                 0xbdfc306f72d00000ULL, 3.141593};
 constexpr std::int32_t front_homing = 1;   // ID 1 (Homing), bought as weapon:8 in the garage
 constexpr float homing_muzzle_half_extent = 0.13624316453933716F;  // float bits 1040941908 (Van)
 
@@ -136,6 +142,7 @@ struct Run {
     std::vector<std::optional<std::array<float, 2U>>> p1_shield_position;
     std::vector<std::size_t> shield_cue_count;
     std::vector<CombatCueEvent> tick598_cues;
+    std::vector<std::pair<std::uint64_t, unsigned>> projectile_sounds;
 };
 
 struct Setup {
@@ -153,6 +160,8 @@ struct Setup {
     std::uint64_t fire_start{}, fire_last{};
     float muzzle_half_extent{};
     bool p1_protected{};
+    std::uint32_t front_rounds{1U};
+    std::optional<std::uint32_t> cosmetic_seed{};
 };
 
 CombatParticipantSpec make_spec(std::uint8_t id, std::size_t model_index,
@@ -213,7 +222,7 @@ Run run_pair(const CourseCollisionWorld& course,
     if (setup.front_weapon_id >= 0) {
         // One round, as the replay does for FUN_PAIR_* front-weapon runs.
         p0.front_weapon_ids = {setup.front_weapon_id, -1, -1};
-        p0.equipment.front[0] = {1U, 1U, 1U};
+        p0.equipment.front[0] = {1U, setup.front_rounds, setup.front_rounds};
         p0.muzzle_half_extent = setup.muzzle_half_extent;
         for (auto t = setup.fire_start; t <= setup.fire_last && t < p0.script.size(); ++t)
             p0.script[t].fire_held[0] = true;
@@ -233,11 +242,19 @@ Run run_pair(const CourseCollisionWorld& course,
     CombatScenario scenario(course, config);
     CombatCueLog cue_log;
     scenario.set_cue_sink(&cue_log);
+    CombatCueLog projectile_log;
+    auto cosmetic_rng = setup.cosmetic_seed;
+    if (cosmetic_rng) scenario.set_cosmetic_trace(&*cosmetic_rng, &projectile_log);
 
     Run out;
     for (std::uint64_t t = 0; t <= end_tick; ++t) {
         cue_log.clear();
+        projectile_log.clear();
         const auto& record = scenario.step();
+        for (const auto& cue : projectile_log.events()) {
+            const auto sound = sound_for_cue_event(cue);
+            if (sound) out.projectile_sounds.emplace_back(t, static_cast<unsigned>(*sound));
+        }
         if (t == 598U)
             out.tick598_cues.assign(cue_log.events().begin(), cue_log.events().end());
         out.p0_health.push_back(record.participants[0].health);
@@ -498,6 +515,35 @@ int main(int argc, char** argv) {
         check(std::fabs(r.p1_y[499] - (-2.4392135366797447)) < 1e-12,
               "fragment hit: P1 is not displaced at tick 499 (no car-to-car overlap)");
     }
+    // Purchased machine gun and low-health draws: mcr13-r50-low-health-rng-a.
+    {
+        Setup setup{model_micro, p0_machinegun_pose, -1, 0U, 0U, 0U, 0U,
+                    std::nullopt, std::nullopt, false, false, 0, 504U, 800U,
+                    0.08921387046575546F};
+        setup.front_rounds = 10U;
+        setup.cosmetic_seed = 0xd2f65b55U;
+        const auto r = run_pair(course, *view_micro, *view_micro, setup);
+        const std::vector<std::pair<std::uint64_t, unsigned>> original{
+            {510U, 384U}, {534U, 385U}, {558U, 385U}, {582U, 385U}, {606U, 387U},
+            {630U, 385U}, {654U, 387U}, {678U, 386U}, {702U, 387U}, {726U, 386U}};
+        check(r.projectile_sounds == original && r.p1_health[630] == 24 && r.p1_health[726] == 0,
+              "machine-gun impact variants include captured low-health RNG draws");
+    }
+
+    // Purchased Missile and scripted moving P1: mcr13-r46-moving-missile-a.
+    {
+        Setup setup{model_van, p0_moving_missile_pose, -1, 0U, 0U, 0U, 0U, std::nullopt,
+                    std::pair<std::uint64_t, std::uint64_t>{500U, 560U}, false, false,
+                    3, 504U, 506U, homing_muzzle_half_extent};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[529] == 60 && r.p1_health[530] == 20 && r.p1_health[700] == 20,
+              "moving Missile: P1 takes 40 damage once at tick 530");
+        check(std::fabs(r.p1_y[530] - (-2.3132937381811116)) < 1e-8 &&
+                  std::fabs(r.p1_vx[530] - (-0.03892556806573972)) < 1e-8 &&
+                  std::fabs(r.p1_vy[530] - 0.59366022016587527) < 1e-8,
+              "moving Missile: target position and impact velocity match original");
+    }
+
     // Case 6: moving-target Homing (P0 Van at y -2.139 fires at 504; P1 Micro drives +Y over
     // 500..559). The original hits P1 at tick 537 (60 -> 20) and the shot does not hit again.
     {

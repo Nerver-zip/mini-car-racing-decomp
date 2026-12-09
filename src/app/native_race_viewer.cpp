@@ -2027,6 +2027,11 @@ simulation::FunGameplayRng& process_fun_gameplay_rng() {
     return rng;
 }
 
+simulation::FunCosmeticRng& process_fun_cosmetic_rng() {
+    static simulation::FunCosmeticRng rng;
+    return rng;
+}
+
 int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         SDL_Window* frontend_window) {
     std::optional<simulation::VehicleReplay> legacy_drive_playback;
@@ -5406,6 +5411,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             }
             app::NativeOriginalDriveLoopOptions drive_options;
             drive_options.fun_rng = &process_fun_gameplay_rng();
+            drive_options.fun_cosmetic_rng = &process_fun_cosmetic_rng();
             if (frontend_record) drive_options.fun_equipment = frontend_record->fun_equipment;
             if (options.sandbox_course && frontend_record != nullptr) {
                 drive_options.fun_session = frontend_record->fun_session;

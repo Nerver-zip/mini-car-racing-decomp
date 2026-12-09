@@ -67,6 +67,7 @@ std::size_t FunExtraFrontHost::pre_step(FunCombatAttribution& combat) {
         (void)hosted.lifecycle.pre_step(hosted.car);
         if (!was_active && hosted.car.car_active) {
             combat.clear(hosted.spec.id);
+            hosted.low_health.clear();
             ++respawned;
         }
     }
@@ -175,7 +176,8 @@ void FunExtraFrontHost::step(std::span<const FunFrontProjectileWorld::Target> ex
     ++updates_;
 }
 
-std::size_t FunExtraFrontHost::post_step(FunModeSession& session, FunCombatAttribution& combat) {
+std::size_t FunExtraFrontHost::post_step(FunModeSession& session, FunCombatAttribution& combat,
+                                        std::uint32_t* cosmetic_rng) {
     std::size_t destroyed = 0U;
     for (auto& hosted : hosted_) {
         const bool was_active = hosted.car.car_active;
@@ -187,6 +189,7 @@ std::size_t FunExtraFrontHost::post_step(FunModeSession& session, FunCombatAttri
             ++destroyed;
         }
         if (session.finished()) hosted.car.finish_lock = true;
+        hosted.low_health.tick(hosted.car.current_health, hosted.car.car_active, cosmetic_rng);
     }
     return destroyed;
 }

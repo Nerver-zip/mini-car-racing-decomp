@@ -456,6 +456,17 @@ const CombatTickRecord& CombatScenario::step() {
         p.front.update_scripted(p.car, p.params, p.spec.muzzle_half_extent, p.equipment, held,
                                 targets);
         const std::size_t live_after = p.front.world().shots().size();
+        if (cosmetic_rng_) {
+            CombatCueLog projectile_sounds;
+            emit_ordered_projectile_cues(&projectile_sounds, p.front.world().cue_requests(), tick_);
+            resolve_projectile_cue_sounds(projectile_sounds, *cosmetic_rng_);
+            if (projectile_sound_sink_) {
+                for (auto cue : projectile_sounds.events()) {
+                    cue.source_participant = p.spec.id;
+                    projectile_sound_sink_->push(cue);
+                }
+            }
+        }
         emit_ordered_projectile_cues(cue_sink_, p.front.world().cue_requests(), tick_, false);
 
         const auto hits = p.front.world().hits();
@@ -534,8 +545,7 @@ const CombatTickRecord& CombatScenario::step() {
             record.events.push_back(event);
         }
         if (session_.finished()) p.car.finish_lock = true;
-        // Original +0xa14 latch, state only (consumer FUN_0040b460 not modelled).
-        p.low_health.tick(p.car.current_health, p.car.car_active);
+        p.low_health.tick(p.car.current_health, p.car.car_active, cosmetic_rng_);
     }
 
     // 6. Mode session tick, then end-of-tick observations.

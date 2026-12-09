@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 
 #include <cstdint>
 
@@ -28,12 +29,19 @@ public:
 
     // One per-tick evaluation in the original order. Returns true when the
     // presentation branch runs (alive and latched on entry to the tick).
-    bool tick(std::int32_t health, bool car_alive) noexcept {
+    bool tick(std::int32_t health, bool car_alive, std::uint32_t* cosmetic_rng = nullptr) noexcept {
         bool presentation = false;
         if (!car_alive) {
             latched_ = false;          // 0x40b7d7
         } else {
             presentation = latched_;   // 0x40b6a5 consumer
+            if (presentation && --presentation_countdown_ < 0) {
+                presentation_countdown_ = 3;  // 120 Hz: FUN_0040b460 0x40b6c6..0x40b6e9
+                if (cosmetic_rng) {
+                    (void)next_fun_cosmetic_random(*cosmetic_rng);
+                    (void)next_fun_cosmetic_random(*cosmetic_rng);  // 0x40b770 loop, ebx=2
+                }
+            }
         }
         // Reached for dead cars too: 0x40b7d7 falls into 0x40b7ef. A destroyed
         // car (health < 0) is therefore latched again within the same tick.
@@ -46,6 +54,7 @@ public:
 
 private:
     bool latched_{};
+    std::int32_t presentation_countdown_{};
 };
 
 // Definition 9 (Armor Up) contact, 0x410034..0x410081: the latch is cleared,

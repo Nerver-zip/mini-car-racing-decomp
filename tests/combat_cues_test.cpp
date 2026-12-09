@@ -5,6 +5,7 @@
 #include "mcr/audio/sound_record_queue.hpp"
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 
 #include <algorithm>
 #include <array>
@@ -166,6 +167,69 @@ void test_variant_index_emulation() {
           "rand 32767 with 1 variant reads index 1 (the next entry, key 0 for ids 1..9)");
     check(audio::front_impact_variant_index(32767U, 4U) == 4U,
           "rand 32767 with 4 variants reads index 4 (the next row's first entry)");
+}
+
+void test_projectile_variant_rng_routing() {
+    sim::FunGameplayRng gameplay;
+    gameplay.seed_once(0x12345678U);
+    const auto gameplay_before = gameplay.state_value();
+    sim::FunCosmeticRng cosmetic;
+    check(cosmetic.state_value() == 0U, "cosmetic RNG starts at the original zero state");
+    sim::CombatCueLog independent;
+    independent.push({audio::CombatCue::front_impact, 0, 1U, true, {0.0F, 0.0F}});
+    sim::resolve_projectile_cue_sounds(independent, cosmetic.state());
+    check(gameplay.state_value() == gameplay_before && cosmetic.state_value() == 2531011U,
+          "projectile cue advances cosmetic RNG without changing pickup RNG");
+    // First six successive original impact requests in mcr13-r47-machinegun-audio-a.
+    // The trace records RNG 0xd2f65b55 before the first call and each post-draw state.
+    sim::CombatCueLog captured;
+    for (std::uint64_t tick : {510U, 534U, 558U, 582U, 606U, 630U})
+        captured.push({audio::CombatCue::front_impact, 0, tick, true, {0.0F, 0.0F}});
+    std::uint32_t captured_rng = 0xd2f65b55U;
+    sim::resolve_projectile_cue_sounds(captured, captured_rng);
+    constexpr std::array<std::uint16_t, 6U> original_keys{384U, 385U, 385U, 385U, 387U, 385U};
+    for (std::size_t i = 0; i < original_keys.size(); ++i)
+        check(same_sound(sim::sound_for_cue_event(captured.events()[i]), original_keys[i]),
+              "machine-gun impact variant matches captured original RNG sequence");
+    check(captured_rng == 0xa8d2826bU, "six original impact draws match captured RNG state");
+    check(same_sound(audio::projectile_impact_sound_for_draw(0, false, 0U), 384U) &&
+              same_sound(audio::projectile_impact_sound_for_draw(0, false, 32767U), 381U),
+          "machine-gun vehicle row includes the original next-row boundary");
+    check(same_sound(audio::projectile_impact_sound_for_draw(0, true, 0U), 388U) &&
+              same_sound(audio::projectile_impact_sound_for_draw(0, true, 32767U), 382U),
+          "machine-gun terrain row includes the original next-row boundary");
+    check(same_sound(audio::projectile_impact_sound_for_draw(3, false, 32767U), 0U) &&
+              !audio::projectile_impact_sound_for_draw(0, false, 32768U),
+          "single-row boundary and invalid draw are distinguished");
+
+    sim::CombatCueLog log;
+    const std::array<sim::FunProjectileCueRequest, 5U> requests{{
+        {sim::FunProjectileCueKind::vehicle, 0, {1.0F, 0.0F}, false},
+        {sim::FunProjectileCueKind::shield, 3, {2.0F, 0.0F}, false},
+        {sim::FunProjectileCueKind::vehicle, 3, {3.0F, 0.0F}, false},
+        {sim::FunProjectileCueKind::ground, 0, {4.0F, 0.0F}, false},
+        {sim::FunProjectileCueKind::vehicle, 0, {5.0F, 0.0F}, true},
+    }};
+    sim::emit_ordered_projectile_cues(&log, requests, 10U);
+    std::uint32_t rng = 1U;
+    std::uint32_t expected = rng;
+    const auto draw = [&expected]() {
+        expected = expected * 214013U + 2531011U;
+        return (expected >> 16U) & 0x7fffU;
+    };
+    const auto first = draw();
+    const auto second = draw();
+    const auto third = draw();
+    sim::resolve_projectile_cue_sounds(log, rng);
+    const auto events = log.events();
+    check(rng == expected && events.size() == 4U, "three accepted impacts consume three shared RNG draws");
+    if (events.size() == 4U) {
+        check(sim::sound_for_cue_event(events[0]) == audio::projectile_impact_sound_for_draw(0, false, first) &&
+                  same_sound(sim::sound_for_cue_event(events[1]), 416U) &&
+                  sim::sound_for_cue_event(events[2]) == audio::projectile_impact_sound_for_draw(3, false, second) &&
+                  sim::sound_for_cue_event(events[3]) == audio::projectile_impact_sound_for_draw(0, true, third),
+              "shared draws select impact variants in event order while shield is draw-free");
+    }
 }
 
 void test_log_is_bounded_and_counts_overflow() {
@@ -397,8 +461,9 @@ void test_playable_keys_and_routing_null_consumers() {
     const auto keys = audio::combat_playable_keys();
     for (const std::uint16_t key : {382, 397, 400, 409, 379, 383, 395, 401, 405, 381, 396, 399, 403, 406, 398, 380, 415})
         check(std::find(keys.begin(), keys.end(), key) != keys.end(), "combat key is in the playable list");
-    check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(384)) == keys.end(),
-          "weapon-0 impact variants are not playable (cosmetic LCG)");
+    for (std::uint16_t key = 384U; key <= 394U; ++key)
+        check(std::find(keys.begin(), keys.end(), key) != keys.end(),
+              "machine-gun impact and terrain variants are preloaded");
     check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(362)) != keys.end(),
           "tracked segment key 362 is playable");
     check(std::find(keys.begin(), keys.end(), static_cast<std::uint16_t>(417)) != keys.end(),
@@ -643,6 +708,7 @@ int main() {
     test_front_fire_table_policy();
     test_impact_tables_match_static_evidence();
     test_variant_index_emulation();
+    test_projectile_variant_rng_routing();
     test_log_is_bounded_and_counts_overflow();
     test_null_consumer_records_nothing();
     test_rear_emission_order_and_selection();

@@ -22,6 +22,7 @@
 
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
@@ -187,7 +188,8 @@ public:
 
     // Destruction after the hits of this update were observed, as the owner's
     // lifecycle post_step and destroyed pass. Returns the number destroyed.
-    std::size_t post_step(FunModeSession& session, FunCombatAttribution& combat);
+    std::size_t post_step(FunModeSession& session, FunCombatAttribution& combat,
+                          std::uint32_t* cosmetic_rng = nullptr);
 
     [[nodiscard]] const FunExtraFrontSpec& spec(std::size_t index) const;
     [[nodiscard]] const OriginalVehicleState& car(std::size_t index) const;
@@ -202,6 +204,7 @@ private:
         OriginalVehicleState car;
         FunRefillState equipment;
         FunVehicleLifecycle lifecycle;
+        FunLowHealthLatch low_health;
         FunParticipantFrontCombat front;
         FunRearActionSampler rear_sampler;
         std::vector<std::array<float, 3U>> pending_clusters;

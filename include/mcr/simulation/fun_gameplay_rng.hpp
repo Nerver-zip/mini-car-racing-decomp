@@ -6,6 +6,23 @@
 
 namespace mcr::simulation {
 
+[[nodiscard]] constexpr std::uint32_t next_fun_cosmetic_random(std::uint32_t& state) noexcept {
+    state = state * 214013U + 2531011U;
+    return (state >> 16U) & 0x7fffU;
+}
+
+// FUN_0044fcb0 advances a different process-global word (0x470c4c) from
+// FUN_0044ec20's pickup/flag word (0x46f1ec), despite the same recurrence.
+// The PE loader zero-initializes this state. Other cosmetic consumers are
+// not yet all wired to this object.
+class FunCosmeticRng {
+public:
+    [[nodiscard]] std::uint32_t& state() noexcept { return state_; }
+    [[nodiscard]] std::uint32_t state_value() const noexcept { return state_; }
+private:
+    std::uint32_t state_{};
+};
+
 // Process-lifetime state of the original Fun gameplay RNG. The original seeds
 // once from the system clock at coordinator initialization and advances once;
 // later matches, in-race restarts and mode switches continue the same stream.

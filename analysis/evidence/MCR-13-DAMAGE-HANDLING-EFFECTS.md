@@ -514,3 +514,27 @@ python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r
 ```
 
 Ignored trace SHA-256 values: `fun_duel_special.bin` `3f2e6455821941d636780f4ce80d3e9d3a2b04542fc16ab556330cf467e27a28`, `fun_duel_emp.bin` `b1df2882abfc197c8ce500fd7f978e9926775d8119c3e5eb57dc0b05846329d4`, `fun_proj_state.bin` `60f03638f0a6b4620851b5dc6c6dd7abe5d616fe3bc6527c3f9b040ed5888d8c`, `audio_events.txt` `4f07e6b6cfaa0df99b38ee03c904be796266b75283ada0a75cbc0eb7ab9d39fb`, `pair_compare.json` `9bbddb825a985a6778fdb0f802270c93ec264e30019b0d6a22319d3ff4a622c4`, and `audio_compare.json` `1366e3a6ed9dae8048977ffbf9f50e29e5a9f4c071477a03274480751f1a3795`.
+
+## Round 46: purchased Missile against a moving target
+
+The isolated `mcr13-r46-moving-missile-a` run uses pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. P0 (model 4) bought a Missile; its pose was prepared at tick 499 and P1 (model 0) drove forward under scripted input. The original weapon, collision and damage handlers remained active. Hooks and race entry were verified, the runner exited 0 and the profile was restored. The front-slot snapshot shows ID 3 at tick 504; it corroborates the purchase route rather than proving the menu operation by itself.
+
+**Observed:** P1 health changed 60 to 20 at tick 530, with source 0. Immediately after the hit, P1 Y was `-2.3132937381811116`, and planar velocity was approximately `(-0.0389255681, 0.5936602202)`; health stayed 20 through tick 700. The original projectile impact caller `FUN_00412650` (RVA `0x12650`) requested key 381 at `0x4126d4` at the projectile's XY position.
+
+**Native comparison:** both participants' health and P1 position match across 202 sampled rows; maximum P1 velocity difference is `1.74e-18`. Projectile fields match within `4.89e-9` at tolerance `2e-5`; the impact cue tick, key and XY match within `2.02e-9`. The asset-gated `fun-rear-pair-local-asset` regression checks damage, target position and impact velocity. This is one prepared-shooter-pose and scripted-target trajectory; other speeds, headings, models and audible playback remain unverified.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r46-moving-missile-a \
+  --buy weapon:3 --model 4 --world 41 --pose-um 5482646,-2239000,0,3141593,-1000000,0 \
+  --pose-tick 499 --p0-key 500:506:0x40 --p1-key 500:560:0x01 --special-trace --audio-trace \
+  --end-tick 700 --timeout 420 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r46-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r46-moving-missile-a --native-bin /tmp/mcr-r46-pair \
+  --model0 4 --model1 0 --weapon 3 --rounds 1 --fire-tick 504 --hold-until 506 --end-tick 700 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r46-moving-missile-a \
+  --event 0x4126d4:381
+```
+
+Ignored trace SHA-256: `fun_duel_pose.bin` `1f4fd072493a8f39d6b045c9cacd259062ba593961f394a3010b738f1081cc6b`, `fun_proj_state.bin` `4caabb22ca8a4e871a09a241cb39f28275f672950778fed838e0aaa20e17de72`, `audio_events.txt` `ca13efb1befc0fe3e8e55873c410ff67e8e4260aaca80dd34a4220dbf2f7718c`, `pair_compare.json` `82eeb413c57bc867ed86080995f02a5b17ebf8506a8fb9064ef2111838ac9045`, and `audio_compare.json` `16f4f43eef6d0d1eee1de8523426616fedf2d8f93866f31191fa2cb986d9e05e`.

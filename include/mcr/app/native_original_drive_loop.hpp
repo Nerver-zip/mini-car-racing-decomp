@@ -140,6 +140,8 @@ struct NativeOriginalDriveLoopOptions {
     // on the first Fun launch and then continues the stream. Null uses a
     // loop-local state, which suits a single standalone run.
     simulation::FunGameplayRng* fun_rng{};
+    // Separate original 0x470c4c stream, owned across races when supplied.
+    simulation::FunCosmeticRng* fun_cosmetic_rng{};
     std::optional<simulation::FunCaptureLine> fun_capture_line;
     float fun_probe_half_extent{};
     // SDL scancodes for up, down, left and right. All zero keeps the

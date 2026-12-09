@@ -70,7 +70,7 @@ tags:
   x86 arithmetic, emulated exactly by `front_impact_variant_index`. The emulation
   differs from the plain floor at edge values: LCG15 = 32767 with count 1 gives index
   1, one past a single-entry row. The original draws one LCG value per impact even for
-  single-entry rows; the native does not, so the shared cosmetic stream differs.
+  single-entry rows; the live native projectile cue resolver now advances its separate cosmetic RNG for these calls, though other original callers remain incompletely represented (round 47).
 - **Rear and pickup sounds are definition rows.** `FUN_0040f060` writes 32-byte
   rows whose stack bases step by `0x20`. The placement key is at `+0x14`: it is read
   at `0x40f8e5` in `FUN_0040f630`, which enqueues through `0x40f8f0`. The contact key
@@ -94,7 +94,7 @@ tags:
 Impact columns give the vehicle-hit key (`FUN_00410860` manager+0x60e0 rows) and the
 terrain key (manager+0x61a8 rows, not emitted by the native front world).
 
-| ID 0 Standard machinegun | 383 (`FUN_00411390` table[0]) | vehicle 384-387 (4 variants); terrain 388-394 (7 variants) | fire proven, wired; vehicle impact variant drawn from the cosmetic LCG, not wired |
+| ID 0 Standard machinegun | 383 (`FUN_00411390` table[0]) | vehicle 384-387 (4 variants); terrain 388-394 (7 variants) | fire proven, wired; vehicle and terrain variants use the separate cosmetic RNG in the live projectile path; complete RNG interleaving remains open (round 47) |
 | ID 1 Homing missile | 379 (table[1]) | vehicle 381; terrain 382 | fire proven, wired; vehicle impact proven, wired |
 | ID 2 Plasma | 395 (table[2]) | vehicle 396; terrain 397 | fire proven, wired; vehicle impact proven, wired |
 | ID 3 Missile | 379 (table[3]) | vehicle 381; terrain 382 | fire proven, wired; vehicle impact proven, wired |
@@ -141,8 +141,9 @@ immediates were not located in this pass, so they are not re-verified here.
   `terrain_impact_sound_for_expiry` holds the original's policy. See
   [MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md).
 - Vehicle impact ID 0 (384-387): the variant is drawn from the cosmetic LCG
-  (`0x470c4c`), whose draws are shared with other effects and not fully traced. Not
-  wired.
+  (`0x470c4c`), whose draws are shared with other effects and not fully traced. The live
+  path now resolves the variants and advances its cosmetic RNG; six seeded impacts match
+  the original (round 47), but the complete shared stream remains open.
 - Fire IDs 0-3 and 5-8 (wired): the index chain is proven, but the slot writer is traced
   only from `FUN_0040cea0`'s two call sites. IDs 5 and 6 use the same chain, which is not
   separately logged. Audible playback of these keys is not checked.
@@ -180,13 +181,12 @@ raw PCM handled by `decode_original_pcm_u8`.
   `kTerrainImpactRows`) carry the same status vocabulary. `wired_sound_for` returns a
   key only for `static_call_site`, `static_loop_record`, `static_definition`,
   `static_table_observed` or `static_table_proven`. `static_table_variant` (several
-  variants, cosmetic LCG) and `static_table_inferred` are not wired. Impact keys are
-  wired only for single-entry rows. `SoundId::laser_fire = 398` was added; the viewer
+  variants) uses a separate draw-based resolver in the live projectile path; `static_table_inferred` remains unwired. The draw-free lookup retains single-entry rows only. `SoundId::laser_fire = 398` was added; the viewer
   preload list also includes the new fire and impact keys 379, 381, 383, 395, 396,
   399, 401, 403, 405, 406 (and 409 already present).
 - Event list and emitters: `include/mcr/simulation/combat_cues.hpp`,
-  `src/simulation/combat_cues.cpp`. A bounded `CombatCueLog` (64 entries, overflow
-  counted); emitters are read-only and a null log is the default-off consumer.
+  `src/simulation/combat_cues.cpp`. A bounded `CombatCueLog` (2,000 entries, overflow
+  counted); the separate projectile resolver consumes caller-owned RNG draws.
 - Native consumers: `src/app/native_race_viewer.cpp` (`play_cues`, rear, refill and
   hit callbacks; key 398 added to the preload list), and
   `src/app/native_original_drive_loop.cpp` (front fire from the ammunition drop of each
@@ -669,3 +669,83 @@ python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r
 ```
 
 Ignored trace SHA-256: `fun_collision_calls.bin` `d06d016d389a9eb1f9927b2556d006e7ae44a5b263b1e04fb728cba1575ae096`, `fun_duel_special.bin` `e7a22793d704c0bc587559af9a2c34d7687883d13fe158e3c206365e15ef64db`, `audio_events.txt` `47773b5b3056398971528973775c10aed5103f75bf1ffd9175556a8a30275a5e`, `pair_compare.json` `2f4e6cebb9e2881096e67d0be56bb29376eb19a12354c4633f55fe639af02bf6`, `audio_compare.json` `2d3577316528c1779d211ed7f9e4089976c530546fe0049730e562097b1e7139`.
+
+## Round 47: machine-gun impact variants and shared draws
+
+The isolated `mcr13-r47-machinegun-audio-a` run used pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. P0 bought the standard machine gun and held fire against a parked P1; P0's pose was prepared at tick 499. Hooks and race entry were verified, the runner exited 0, and the profile was restored. The original projectile and sound handlers remained active.
+
+**Observed:** the original enqueued impact keys 384, 385, 385, 385, 387 and 385 at ticks 510, 534, 558, 582, 606 and 630. The audio probe records the shared RNG state immediately before the first impact as `0xd2f65b55` and after the sixth as `0xa8d2826b`; these six states are consecutive applications of `FUN_0044fcb0` (RVA `0x4fcb0`). At `0x412691` the vehicle-impact handler draws even for a single-entry row; terrain draws at `0x412915`. The index is the pinned multiply/shift sequence, including the maximum-draw next-cell case.
+
+**Native change and comparison:** projectile cue handling now consumes one caller-owned cosmetic RNG draw for each eligible vehicle or terrain request, even when no audio callback is installed, and resolves the table key in request order. The viewer preloads machine-gun keys 384–394. Seeded with the recorded state before the first impact, the native pair replay matches these six keys, ticks and XY positions within `4.51e-9` at tolerance `2e-5`; the asset-free cue test also checks the six keys and final RNG state. The original's later impacts include intervening RNG draws from other systems, which the native shared stream does not yet fully reproduce. Thus this does not establish the unseeded live sequence, all RNG interleavings, terrain variants against an original runtime capture, or audible playback. At the maximum draw a single-entry row selects key 0; its request is represented but key 0 is not preloaded for playback.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r47-machinegun-audio-a \
+  --buy weapon:2 --model 0 --world 41 --pose-um 5482646,-2439214,0,3141593,-1000000,0 \
+  --p0-key 500:800:0x40 --audio-trace --end-tick 900 --timeout 420 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r47-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 FUN_PAIR_PROJECTILE_RNG=0xd2f65b55 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r47-machinegun-audio-a --native-bin /tmp/mcr-r47-pair \
+  --model0 0 --model1 0 --weapon 0 --rounds 10 --fire-tick 504 --hold-until 800 --end-tick 630 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r47-machinegun-audio-a \
+  --event 0x4126d4:384 --event 0x4126d4:385 --event 0x4126d4:386 --event 0x4126d4:387 --through-tick 630
+```
+
+Ignored trace SHA-256: `audio_events.txt` `cc7ee755dff24984c3509eb5b712474ace84580a2001fa2266f0c95e94508fb6`, `fun_duel_pose.bin` `b53326f2d5fdb51bb3ea925aea27a4938c658aa2a2e3c3bd191113559d6231c1`, `pair_compare.json` `205de2c1bd90b0ea7b059c829c9ef5acd5a329c863c91402adacd371b4110e2c`, and `audio_compare_first_six.json` `d69af7ce2784acc7c9f8ca635a683f2be2b9764af7bea4155debb7e3985ece51`.
+
+## Round 48: machine-gun boundary impact variant
+
+In isolated `mcr13-r48-machinegun-edge-a`, the pinned executable (`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`) ran with P0's pose and one machine-gun round prepared at tick 499; P1 remained parked away from the path. Hooks and race entry were verified, the runner exited 0, and the profile was restored. The original projectile and terrain handlers ran unchanged.
+
+**Observed:** the shot was live from ticks 504 through 514. At tick 515 the `FUN_00412ad0` edge call (RVA `0x12ad0`) changed its lifetime from 32756 to -1 at approximately `(-5.055858135, 5.156594276, 0.04)`. The terrain emitter `FUN_004128f0` (RVA `0x128f0`) requested key 388 at `0x412960`. The audio log recorded RNG state `0xd2f65b55` before the impact and `0x098520c4` after its draw.
+
+**Differential:** with that pre-impact RNG state supplied, native pair replay matched the edge expiry, key 388 and tick 515; cue XY differs by at most `4.78e-9`, and sampled projectile fields by at most `4.88e-9` at tolerance `2e-5`. The asset-gated `fun-projectile-original-trace-local-asset` regression checks that the shot is alive at 514, removed at 515, and emits the captured key, position and post-draw state. This is a single prepared-shot edge case; other machine-gun variants, ground contacts, full shared-RNG interleaving, and audible playback remain unverified.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r48-machinegun-edge-a \
+  --buy none --model 0 --world 41 --pose-um=-4158753,5352000,0,3356126,-977076,-212891 \
+  --pose-tick 499 --p0-key 500:506:0x40 --shim FUN_PREPARE_POSE_WEAPON=0 \
+  --d27-probe --audio-trace --end-tick 650 --timeout 420 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r48-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 FUN_PAIR_PROJECTILE_RNG=0xd2f65b55 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r48-machinegun-edge-a --native-bin /tmp/mcr-r48-pair \
+  --model0 0 --model1 0 --weapon 0 --rounds 1 --fire-tick 504 --hold-until 506 --end-tick 650 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r48-machinegun-edge-a \
+  --event 0x412960:388 --event 0x412960:389 --event 0x412960:390 --event 0x412960:391 \
+  --event 0x412960:392 --event 0x412960:393 --event 0x412960:394
+```
+
+Ignored trace SHA-256: `audio_events.txt` `b130b6b96de3338f0b1ed398fc34e1c5277e7d72cc5899bff0553d31ec4bc1c9`, `fun_proj_state.bin` `3c0f2f1824fddab3b0e661e42dadcc46fc45bae97e223e75792dc0a6eb1e1e11`, `fun_proj_edge_calls.bin` `a141107d20b62803dc21cc8d2a37ecf688e94d136c28c944a36592b31120dfc7`, `pair_compare.json` `53340eba8da73e3bec665e459b0a48994f8e0869c0fa736379cb567d34bcf466`, and `audio_compare.json` `ccde79351c81a54a04d0f8a33e10c11f3f6ef6f46812c2674668deb5ee29bee7`.
+
+## Round 49: separate projectile and pickup RNG states
+
+The round-47 implementation initially routed projectile sound draws through `FunGameplayRng`. That was incorrect: pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` uses `FUN_0044fcb0` (RVA `0x4fcb0`, global `0x470c4c`) for impact sounds, while pickup placement uses `FUN_0044ec20` (RVA `0x4ec20`, global `0x46f1ec`). Both use the same recurrence but have separate state. The native live path now keeps a distinct process-lifetime, zero-initialized cosmetic state and leaves `FunGameplayRng` for pickups and flags. A regression verifies that a projectile cue advances only the cosmetic state. Other original cosmetic consumers, including skid and low-health effects, are not yet connected to this stream.
+
+The round-47 audio trace shows 13 state advances between each impact from ticks 630 to 726: one impact draw and 12 intervening draws per 24-tick interval. A plausible source is the low-health presentation branch: `FUN_0040b460` sets `ebx=2` at `0x40b468`, calls the cosmetic RNG in a two-iteration loop at `0x40b770..0x40b7af`, and reloads its countdown to 3 at 120 Hz (`0x40b6c6..0x40b6e9`). P1 health crosses below 30 on the sixth hit at tick 630. This was an inference in round 49; the later [round-50 call-site trace](#round-50-low-health-cosmetic-rng-call-trace) confirms the low-health draws and their ticks for this encounter. Other effects and interleavings remain unverified.
+
+## Round 50: low-health cosmetic RNG call trace
+
+In `mcr13-r50-low-health-rng-a`, P0 bought a machine gun and fired at parked P1 using the round-47 prepared shooter pose. The opt-in shim trace call-through verified the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and the original call targets, retained the original generator and handlers, and recorded call site, tick, state before/after and returned value. The runner reported verified hooks, race entry, exit 0 and profile restoration. P1 health crossed below 30 at tick 630.
+
+**Observed:** at `0x40b770` the low-health routine drew twice at ticks 631, 635, 639, 643, 647 and 651; those twelve draws bridge the post-impact RNG state `0xa8d2826b` at tick 630 to pre-impact state `0xd1f05dc7` at tick 654. The next impact call at `0x412691` produced `0x7c93616e`. The bounded trace contains 100 calls: ten vehicle-impact draws and 90 low-health draws, with each individual transition validated by `fun_cosmetic_rng_trace.py`. Static initialization clears the countdown at `0x407efb`; the original loop count is two (`0x40b468`, `0x40b770..0x40b7af`) and its 120-Hz reload is 3 (`0x40b6c6..0x40b6e9`).
+
+**Native:** `FunLowHealthLatch` now models that countdown and two cosmetic draws for active latched cars. The live loop applies it to the local car and controlled or hosted participants; `CombatScenario` can use a caller-owned cosmetic stream for a deterministic comparison. Seeded with the original state before the first impact, native replay matches all ten original impact keys and ticks through 726, with XY error at most `4.51e-9`; P1 health matches all 302 sampled rows, and projectile fields are within `4.76e-9`. Asset-free countdown and asset-backed sustained-fire tests cover the captured sequence. The low-health particle ring/rendering is still not implemented; other RNG callers, multi-car interleaving, resets, audible playback and unseeded process-wide parity remain open.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r50-low-health-rng-a \
+  --buy weapon:2 --model 0 --world 41 --pose-um 5482646,-2439214,0,3141593,-1000000,0 \
+  --p0-key 500:800:0x40 --audio-trace --shim FUN_COSMETIC_RNG_TRACE=1 --end-tick 800 --timeout 420 --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_cosmetic_rng_trace.py \
+  analysis/raw/qa-harness/mcr13-r50-low-health-rng-a/qa-io/fun_cosmetic_rng_calls.bin
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r50-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 FUN_PAIR_PROJECTILE_RNG=0xd2f65b55 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r50-low-health-rng-a --native-bin /tmp/mcr-r50-pair \
+  --model0 0 --model1 0 --weapon 0 --rounds 10 --fire-tick 504 --hold-until 800 --end-tick 800 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r50-low-health-rng-a \
+  --event 0x4126d4:384 --event 0x4126d4:385 --event 0x4126d4:386 --event 0x4126d4:387
+```
+
+Ignored trace SHA-256: `fun_cosmetic_rng_calls.bin` `515d9a3fe1327edef6f597cc5abacd4f65f985bb1772f43bf0e4cb5541253280`, `audio_events.txt` `cc7ee755dff24984c3509eb5b712474ace84580a2001fa2266f0c95e94508fb6`, `pair_compare.json` `9d5bef4952ed203c43ff98dda52e3738d123855948858d028840cfc81c39ff0d`, `audio_compare.json` `b36aa3c3156d993335cb4b0b035800643d264242d962e5701a1ddffa1011e622`. Shim SHA-256: `ed2002e1d4cd90a731ac3cb539b6743859d250aa82c0cebedb7e98cab9a89e18`.

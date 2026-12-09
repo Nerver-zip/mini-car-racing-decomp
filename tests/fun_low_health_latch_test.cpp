@@ -38,6 +38,24 @@ void test_presentation_only_while_alive_and_latched() {
     check(!latch.tick(10, false), "a dead car never runs the presentation branch");
 }
 
+void test_captured_cosmetic_draw_schedule() {
+    // mcr13-r50-low-health-rng-a: the sixth hit crosses 30 at tick 630.
+    FunLowHealthLatch latch;
+    std::uint32_t rng = 0xa8d2826bU;
+    check(!latch.tick(24, true, &rng) && rng == 0xa8d2826bU,
+          "the low-health latch sets without a draw on the crossing tick");
+    for (unsigned tick = 631U; tick <= 653U; ++tick) {
+        const auto before = rng;
+        latch.tick(24, true, &rng);
+        const bool expected_draws = (tick - 631U) % 4U == 0U;
+        check((rng != before) == expected_draws, "two cosmetic draws occur every fourth tick");
+    }
+    check(rng == 0xd1f05dc7U, "twelve captured low-health draws reach the original pre-impact state");
+    const auto draw = mcr::simulation::next_fun_cosmetic_random(rng);
+    check(draw == 31891U && rng == 0x7c93616eU,
+          "the next impact draw matches the original tick-654 state");
+}
+
 void test_dead_car_refresh_quirk() {
     // 0x40b7d7 clears the latch and then falls into the set test (0x40b7ef), so a
     // destroyed car (health < 0) is latched again in the same tick.
@@ -139,6 +157,7 @@ void test_armor_up_collect_with_latch() {
 int main() {
     test_set_below_thirty_only();
     test_presentation_only_while_alive_and_latched();
+    test_captured_cosmetic_draw_schedule();
     test_dead_car_refresh_quirk();
     test_respawn_clear();
     test_armor_up_pickup_restores_and_clears();

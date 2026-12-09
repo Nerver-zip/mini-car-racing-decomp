@@ -1624,7 +1624,8 @@
     "collision",
     "particles",
     "physics",
-    "race_lifecycle"
+    "race_lifecycle",
+    "rendering"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -28058,7 +28059,7 @@
   "persistence": 44,
   "physics": 35,
   "race_lifecycle": 20,
-  "rendering": 108,
+  "rendering": 109,
   "resources": 50,
   "startup": 53,
   "timing": 6,

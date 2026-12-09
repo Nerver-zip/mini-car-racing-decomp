@@ -576,6 +576,7 @@ static uint32_t g_fun_prepare_keep_carrier_destruction = 0U;
 static uint32_t g_fun_prepare_keep_score = 0U;
 static uint32_t g_fun_lifecycle_trace = 0U;
 static uint32_t g_fun_rng_trace = 0U;
+static uint32_t g_fun_cosmetic_rng_trace = 0U;
 static uint32_t g_fun_shield_trace = 0U;
 static uint32_t g_fun_emp_trace = 0U;
 static uint32_t g_fun_penalty_trace = 0U;
@@ -945,6 +946,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_smoke_dump = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
         g_fun_rng_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_COSMETIC_RNG_TRACE")) {
+        g_fun_cosmetic_rng_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_CANDIDATE_TRACE")) {
         g_fun_candidate_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_SELF_DESTRUCTION")) {
@@ -1222,6 +1225,7 @@ typedef void (__thiscall *fn_fun_candidate_builder_t)(void* course, void* candid
 
 static void __cdecl hook_fun_rng_seed(uint32_t seed);
 static uint32_t __cdecl hook_fun_rng_draw(void);
+static uint32_t __cdecl hook_fun_cosmetic_rng_draw(void);
 static void __fastcall hook_fun_candidate_builder(void* course, uint32_t unused_edx,
                                                   void* candidate_storage);
 static char __fastcall hook_init_step(void* coord);
@@ -2091,6 +2095,9 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "cosmetic_low_health", 0x0040B770U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
+    { "cosmetic_vehicle_impact", 0x00412691U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
+    { "cosmetic_terrain_impact", 0x00412915U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "fun_candidate_builder", 0x00422D6EU, 0x0044D300U, (void*)hook_fun_candidate_builder },
     { "fun_rng_seed", 0x004191A7U, 0x0044EBF0U, (void*)hook_fun_rng_seed },
     { "fun_rng_flag", 0x0042308DU, 0x0044EC20U, (void*)hook_fun_rng_draw },
@@ -2193,6 +2200,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_cosmetic_rng_draw && !g_fun_cosmetic_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
         if (s->hook_fn == (void*)hook_fun_contact_pred && !g_fun_contact_probe) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
@@ -2233,6 +2241,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_cosmetic_rng_draw && !g_fun_cosmetic_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
         if (s->hook_fn == (void*)hook_fun_contact_pred && !g_fun_contact_probe) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
@@ -2594,6 +2603,29 @@ static uint32_t __cdecl hook_fun_rng_draw(void) {
     const uint32_t count = *(const uint32_t*)(uintptr_t)0x0046F1F0U;
     const uint32_t value = ((uint32_t (__cdecl *)(void))(uintptr_t)0x0044EC20U)();
     write_fun_rng_row(site, before, count, *(const uint32_t*)(uintptr_t)0x0046F1ECU, value);
+    return value;
+}
+
+/* Read-only call-through trace for three verified cosmetic RNG call sites. */
+static uint32_t __cdecl hook_fun_cosmetic_rng_draw(void) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U;
+    const uint32_t site = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
+    const uint32_t tick = g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0U;
+    const uint32_t before = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
+    const uint32_t value = ((uint32_t (__cdecl *)(void))(uintptr_t)0x0044FCB0U)();
+    const uint32_t after = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
+    if (g_in_race && rows < 4096U) {
+        if (file == INVALID_HANDLE_VALUE)
+            file = CreateFileA(QA_IO_DIR "\\fun_cosmetic_rng_calls.bin", GENERIC_WRITE,
+                               FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (file != INVALID_HANDLE_VALUE) {
+            const uint32_t row[] = {tick, site, before, after, value};
+            DWORD written = 0;
+            WriteFile(file, row, sizeof(row), &written, 0);
+            ++rows;
+        }
+    }
     return value;
 }
 

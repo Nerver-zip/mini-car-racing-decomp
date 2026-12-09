@@ -1,5 +1,7 @@
 """Reject missing, reordered or non-finite audio event comparisons."""
 import sys
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -9,6 +11,19 @@ from fun_audio_compare import (compare, compare_mixed, mixed_native_events, mixe
 
 
 class AudioComparisonTest(unittest.TestCase):
+    def test_tick_limit_filters_both_traces(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            (run / 'qa-io').mkdir()
+            (run / 'qa-io' / 'audio_events.txt').write_text(
+                'tick=510 call=0x004126d4 id=384 result=1 x=0x3f800000 y=0x40000000\n'
+                'tick=654 call=0x004126d4 id=384 result=1 x=0x3f800000 y=0x40000000\n')
+            (run / 'native_pair_replay.csv').write_text('q,510,0,384,1,2\n')
+            script = Path(__file__).resolve().parents[1] / 'analysis/qa_harness/fun_audio_compare.py'
+            result = subprocess.run([sys.executable, str(script), str(run), '--event', '0x4126d4:384',
+                                     '--through-tick', '630'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('"events": 1', result.stdout)
     def test_mixed_keys_preserve_interleaving(self):
         raw = ("tick=510 call=0x00412960 id=397 result=1 x=0x3f800000 y=0x40000000\n"
                "tick=510 call=0x004126d4 id=396 result=2 x=0x40400000 y=0x40800000\n"

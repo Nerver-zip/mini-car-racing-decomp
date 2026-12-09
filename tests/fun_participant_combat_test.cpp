@@ -692,6 +692,14 @@ void test_scenario_terrain_cue_sink_is_read_only() {
         check(event.tick == 1228U && event.position[0] > 40.0F,
               "the event is stamped with the removal tick and the bound position");
     }
+    CombatCueLog resolved;
+    std::uint32_t cosmetic_rng = 0U;
+    CombatScenario traced(course, make_cfg());
+    traced.set_cosmetic_trace(&cosmetic_rng, &resolved);
+    traced.run_until({}, 1400U);
+    check(resolved.events().size() == 1U && resolved.events()[0].source_participant == 1U &&
+              sound_for_cue_event(resolved.events()[0]).has_value(),
+          "seeded projectile trace retains the hosted shooter's participant ID");
 }
 
 } // namespace

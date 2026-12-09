@@ -136,15 +136,15 @@ enum class TerrainExpiry : std::uint8_t { ground, edge, lifetime };
 // Terrain impact key for an expiry, or nullopt when the original plays nothing.
 // Ground and edge expiries play the terrain row of the projectile's weapon id.
 // Lifetime expiry plays it only for weapon 6 (EMP-missile); FUN_004125c0 gates the
-// call with `cmpb $0x6`. Rows with several variants (weapon 0) stay silent, as in
-// wired_sound_for. The reason is reported per expired shot by FunFrontProjectileWorld;
+// call with `cmpb $0x6`. Without a draw, rows with several variants return nullopt.
+// The reason is reported per expired shot by FunFrontProjectileWorld;
 // the sweep's lifetime event applies to every removed weapon-6 shot, not only the
 // countdown (see analysis/evidence/MCR-13-COMBAT-PRESENTATION.md).
 [[nodiscard]] std::optional<SoundId> terrain_impact_sound_for_expiry(TerrainExpiry reason,
                                                                      std::int32_t weapon_id) noexcept;
 
-// Every resource key the combat tables can play (fixed rows, wired fire rows, single-variant
-// impact and terrain rows, for the weapon ids and expiry reasons above). The native viewer
+// The ordinary resource keys the combat tables can play, including machine-gun variants.
+// The exceptional zero key at the maximum draw is not preloaded. The native viewer
 // preloads these keys so each cue the routing can produce has its clip. Each key appears once.
 [[nodiscard]] std::vector<std::uint16_t> combat_playable_keys();
 
@@ -155,6 +155,11 @@ enum class TerrainExpiry : std::uint8_t { ground, edge, lifetime };
 // this is provided for the table tests.
 [[nodiscard]] std::uint32_t front_impact_variant_index(std::uint32_t lcg15,
                                                        std::uint32_t variant_count) noexcept;
+
+// Resolve the original projectile sound-table lookup for one already-consumed
+// 15-bit draw. The 32767 boundary can address the next table cell.
+[[nodiscard]] std::optional<SoundId> projectile_impact_sound_for_draw(
+    std::int32_t weapon_id, bool terrain, std::uint32_t draw) noexcept;
 
 // Key 362 volume (FUN_0040c9f0 0x40cc54..0x40ccf5). While the segment index b98 is below
 // count - 1 and count > 1, the routine enqueues key 362 positionally at the car every tick,

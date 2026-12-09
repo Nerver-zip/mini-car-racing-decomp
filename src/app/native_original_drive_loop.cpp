@@ -321,13 +321,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::optional<simulation::FunRefillWorld> fun_refill;
     std::optional<simulation::FunRefillState> fun_equipment;
     // Original +0xa14 low-health latch of the local car. State only: the
-    // presentation consumer (FUN_0040b460) is not modelled. Armor Up clears it.
+    // presentation countdown and its cosmetic draws are modelled; the particle
+    // ring is not rendered. Armor Up clears the latch.
     std::optional<simulation::FunLowHealthLatch> fun_low_health;
     // Process-level stream from the caller (or loop-local for standalone runs).
     // Only the first Fun launch seeds it; setup, restarts and mode switches
     // continue the same state, as the original's coordinator does.
     simulation::FunGameplayRng local_fun_rng;
     simulation::FunGameplayRng& fun_rng = options.fun_rng ? *options.fun_rng : local_fun_rng;
+    simulation::FunCosmeticRng local_cosmetic_rng;
+    simulation::FunCosmeticRng& cosmetic_rng = options.fun_cosmetic_rng
+        ? *options.fun_cosmetic_rng : local_cosmetic_rng;
     if (fun_session && !fun_rng.seeded()) {
         // The original seeds from GetTickCount/timeGetTime; steady_clock is a
         // stand-in (see DEVIATIONS). A QA-only override replays a recorded seed.
@@ -1276,11 +1280,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                           << " blocked=" << hit.blocked << std::endl;
                     if (callbacks.on_fun_projectile_hits)
                         callbacks.on_fun_projectile_hits(fun_front->world().hits());
-                    if (callbacks.on_fun_combat_cues) {
+                    {
                         simulation::CombatCueLog projectile_cues;
                         simulation::emit_ordered_projectile_cues(&projectile_cues,
                             fun_front->world().cue_requests(), fun_session->ticks());
-                        if (!projectile_cues.events().empty())
+                        simulation::resolve_projectile_cue_sounds(projectile_cues, cosmetic_rng.state());
+                        if (callbacks.on_fun_combat_cues && !projectile_cues.events().empty())
                             callbacks.on_fun_combat_cues(projectile_cues.events());
                     }
                     fun_fire_pressed.fill(false);
@@ -1306,13 +1311,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             fun_combat->observe(hosted_hits);
                             if (callbacks.on_extra_front_hits) callbacks.on_extra_front_hits(i, hosted_hits);
                         }
-                        if (callbacks.on_fun_combat_cues) {
+                        {
                             // Each hosted projectile manager preserves its own impact/sweep order.
                             for (std::size_t i = 0; i < extra_front->size(); ++i) {
                                 simulation::CombatCueLog projectile_cues;
                                 simulation::emit_ordered_projectile_cues(&projectile_cues,
                                     extra_front->front(i).world().cue_requests(), fun_session->ticks());
-                                if (!projectile_cues.events().empty())
+                                simulation::resolve_projectile_cue_sounds(projectile_cues, cosmetic_rng.state());
+                                if (callbacks.on_fun_combat_cues && !projectile_cues.events().empty())
                                     callbacks.on_fun_combat_cues(projectile_cues.events());
                             }
                         }
@@ -1372,7 +1378,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 // Latch evaluated after destruction. The original evaluates it in
                 // FUN_0040b460; the exact position in the tick is unverified. A
                 // destroyed car is latched again in the same evaluation (see the latch header).
-                if (fun_low_health) fun_low_health->tick(state.current_health, state.car_active);
+                if (fun_low_health)
+                    fun_low_health->tick(state.current_health, state.car_active, &cosmetic_rng.state());
                 if (was_active && !state.car_active) {
                     if (state.fun_self_damage_penalty) {
                         fun_session->flagged_destruction_penalty(kLocalParticipant);
@@ -1398,13 +1405,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     }
                 }
                 if (qa_participants) {
-                    const auto destroyed = qa_participants->post_step(*fun_session, *fun_combat);
+                    const auto destroyed = qa_participants->post_step(
+                        *fun_session, *fun_combat, &cosmetic_rng.state());
                     if (destroyed && qa_fun_telemetry)
                         std::cout << "fun_qa_participant_destroyed tick=" << fun_session->ticks()
                                   << " owner_score=" << fun_session->score(0)
                                   << " combat_0_1=" << fun_session->combat_result(0, 1) << std::endl;
                 }
-                if (extra_front) extra_front->post_step(*fun_session, *fun_combat);
+                if (extra_front) extra_front->post_step(*fun_session, *fun_combat, &cosmetic_rng.state());
                 if (fun_refill && fun_equipment) {
                     const auto spawned_pickups = fun_refill->replace(state, collected_pickups, fun_rng.state());
                     if (callbacks.on_fun_refill)

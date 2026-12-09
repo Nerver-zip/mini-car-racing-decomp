@@ -207,6 +207,25 @@ std::uint32_t front_impact_variant_index(std::uint32_t lcg15, std::uint32_t vari
     return static_cast<std::uint32_t>(s);
 }
 
+std::optional<SoundId> projectile_impact_sound_for_draw(
+    std::int32_t weapon_id, bool terrain, std::uint32_t draw) noexcept {
+    if (draw > 32767U) return std::nullopt;
+    const auto* row = terrain ? find_terrain_impact(weapon_id) : find_front_impact(weapon_id);
+    if (!row || row->variant_count == 0U) return std::nullopt;
+    const auto index = front_impact_variant_index(draw, row->variant_count);
+    if (index < row->variant_count)
+        return static_cast<SoundId>(row->sound_id + index);
+    // Rows have 4 vehicle or 7 terrain entries. At the maximum draw a
+    // full first row reaches the next row; a single-entry row reaches its
+    // zero-initialized second cell within the same row.
+    if (row->variant_count == (terrain ? 7U : 4U)) {
+        const auto* next = terrain ? find_terrain_impact(weapon_id + 1) : find_front_impact(weapon_id + 1);
+        if (next) return static_cast<SoundId>(next->sound_id);
+    }
+    if (row->variant_count == 1U) return static_cast<SoundId>(0U);
+    return std::nullopt;
+}
+
 std::uint8_t segment_tracked_volume_byte(std::int32_t index, std::int32_t count) noexcept {
     // The routine's gate (cmp eax,1 at 0x40cc5d): no volume unless count > 1.
     if (count <= 1) return 0U;
@@ -237,6 +256,7 @@ std::vector<std::uint16_t> combat_playable_keys() {
         if (std::find(keys.begin(), keys.end(), key) == keys.end()) keys.push_back(key);
     };
     for (const auto& row : combat_cue_rows()) add(wired_sound_for(row.cue));
+    for (std::uint16_t key = 384U; key <= 394U; ++key) add(static_cast<SoundId>(key));
     for (std::int32_t id = 0; id <= 9; ++id) {
         add(wired_sound_for(CombatCue::front_fire, id));
         add(wired_sound_for(CombatCue::front_impact, id));

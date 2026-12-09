@@ -675,3 +675,26 @@ owner health before and after tick 594, self-hit attribution and shot removal. T
 `fun-quantum-return-local-asset` test passes in dev and core with the canonical DAT;
 the asset gate skips it when that DAT is missing. This is a bounded regression for one
 prepared model, pose and terrain, not evidence for broader natural gameplay.
+
+### Round 45: Quantumtorpedo crest and boundary reflection
+
+The isolated `mcr13-r45-w47-quantum-crest-a` run uses the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. At tick 499 the shim prepared P0's flat-ground pose `(0, 2.4, 0)`, heading +X, and one Quantumtorpedo round; P1 remained parked away from the path. Hooks and race entry were verified, the runner exited 0, and the profile was restored. This is a prepared shot, not a natural purchase.
+
+**Observed:** the shot is live at tick 504. At tick 647 its X is 4.91421175, Z is 0.27077979 and stored ground is 0.24077980 on the ascent. At tick 700 it is on the plateau, X 8.00588131, Z 0.52999997 and ground 0.5. The `FUN_00412ad0` (RVA `0x12ad0`) edge call at tick 710 returns with the shot live and XY direction changed from `(1, 0)` to approximately `(-0.41488707, 0.90987295)`; Z stays 0.52999997. By tick 1000, after further reflections, Z has descended to 0.22268899 above stored ground 0.19268899. It remains live at tick 1100. No original edge identity was recorded.
+
+**Differential:** the per-tick telemetry-driven projectile replay matches all 602 sampled ticks, including 597 owner-immunity rows, without count or field mismatch at tolerance `2e-5`. Maximum XYZ difference is `6.00e-8` and ground difference `5.95e-8`. A static-car replay also matches this run; the asset-gated `fun-projectile-original-trace-local-asset` test checks original samples on the climb, plateau, tick-710 reflection, and descent. The earlier Plasma crest capture uses the same commanded pose on world 47 but a separate one-driver route: its Z remains near 0.04 and it expires on the rising terrain before the wall (section 4.3). Together these are a bounded comparison of two prepared runs, not proof for every slope, edge, layer or moving vehicle.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r45-w47-quantum-crest-a \
+  --buy none --model 0 --world 47 --pose-um 0,2400000,0,0,1000000,0 --pose-tick 499 \
+  --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=7 --d27-probe --end-tick 1100 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 480 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r45-projectile \
+  analysis/qa_harness/fun_proj_native_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+# Copy qa-io into an ignored adapter directory and write manifest.json with world=47,
+# weapon_id=7, rear_mine=false, pose_tick=499, fire_tick=500, fire_hold_until=620, end_tick=1100.
+python3 analysis/qa_harness/fun_proj_compare.py \
+  analysis/raw/qa-harness/mcr13-r45-quantum-crest-proj-compare --native-bin /tmp/mcr-r45-projectile
+```
+
+Ignored trace SHA-256: `fun_proj_state.bin` `31a5bf9bbf819c4a5b88e48e911fe20f94723f7b7b54fdce9c01bf7128c25fd9`, `fun_proj_edge_calls.bin` `3cec0d6c661bc82b1d607a3932780d38fbf5fc5cb7cea31342b8424969a6be9f`, `fun_proj_ground_calls.bin` `2812651fb0c9559a37148b9f2882d3df97d2552aa73363eb614c03129941936a`, `compare_summary.json` `dec0fd16132bb8c4034d98de2923ec7ebc1277f7d3ee01b757e66be2b3931f70`.
