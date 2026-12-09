@@ -350,6 +350,7 @@ struct NativeRenderer::Impl {
         }()};
     std::vector<NativeSmokeRibbonQuad> race_smoke_ribbons;
     std::optional<NativeRaceGhost> race_ghost;
+    std::vector<NativeRaceWeaponQuad> race_weapon_quads;
     bool race_projection_clipping_succeeded{};
     GLuint texture_vao{};
     GLuint texture_vbo{};
@@ -1511,6 +1512,16 @@ struct NativeRenderer::Impl {
             draw_ghost();
             covered.swap(player_covered);
         }
+        if (race_projection_enabled) {
+            for (const auto& quad : race_weapon_quads) {
+                if (quad.width != surface_width || quad.height > surface_height ||
+                    !rasterize_original_weapon_visual_unoccluded(
+                        resolved_pixels, quad.width, quad.height,
+                        quad.vertices, quad.lookup, quad.palette, quad.hidden)) {
+                    throw std::runtime_error("deferred weapon quad rejected its frame buffer");
+                }
+            }
+        }
         for (int y = 0; y < surface_height; ++y) {
             for (int x = 0; x < surface_width; ++x) {
                 const auto pixel = static_cast<std::size_t>(y) *
@@ -2037,6 +2048,10 @@ void NativeRenderer::replace_race_smoke_ribbons(
 
 void NativeRenderer::replace_race_ghost(NativeRaceGhost ghost) {
     impl_->race_ghost = std::move(ghost);
+}
+
+void NativeRenderer::replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads) {
+    impl_->race_weapon_quads = std::move(quads);
 }
 
 void NativeRenderer::clear_race_ghost() {

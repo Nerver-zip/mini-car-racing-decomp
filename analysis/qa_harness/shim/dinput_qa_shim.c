@@ -470,6 +470,7 @@ static uint32_t g_smoke_dump = 0U;
 static uint32_t g_fun_weapon_visual_trace = 0U;
 static uint32_t g_fun_weapon_visual_pixels = 0U;
 static uint32_t g_fun_weapon_visual_visibility = 0U;
+static uint32_t g_fun_scene_order_trace = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
 static uint32_t g_fun_sprite_visibility = 0U;
 static uint32_t g_fun_bonus_trace = 0U;
@@ -969,6 +970,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_weapon_visual_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_PIXELS")) {
         g_fun_weapon_visual_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_SCENE_ORDER_TRACE")) {
+        g_fun_scene_order_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_VISIBILITY")) {
         g_fun_weapon_visual_visibility = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SPRITE_PIXELS")) {
@@ -1696,6 +1699,38 @@ static void __fastcall hook_weapon_visual(void* ctx, uint32_t unused_edx,
             WriteFile(file, header, sizeof(header), &written, 0);
             WriteFile(file, ctx, 0x646U, &written, 0);
             ++rows;
+        }
+    }
+    /* Capture the already-sorted scene list, without altering game state. */
+    if (g_fun_scene_order_trace && g_race_coord && ctx && tick != 0xFFFFFFFFU) {
+        static HANDLE order_file = INVALID_HANDLE_VALUE;
+        static uint32_t order_rows = 0U;
+        static uint32_t nodes[256U][8U];
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        if (order_rows < 64U && (const uint8_t*)ctx == scene + 0x1a5c4U) {
+            uint32_t address = rd_u32(scene, 0x1ac04U), count = 0U;
+            const uint32_t head = address;
+            while (address >= 0x10000U && address < 0x7fff0000U && count < 256U) {
+                DWORD received = 0U;
+                memset(nodes[count], 0, sizeof(nodes[count]));
+                nodes[count][0] = address;
+                if (!ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)address,
+                                       &nodes[count][1], 28U, &received) || received != 28U) break;
+                address = nodes[count][5]; /* node + 0x10 */
+                ++count;
+            }
+            const uint32_t header[8] = {tick, (uint32_t)(uintptr_t)scene,
+                (uint32_t)(uintptr_t)ctx, head, count, address,
+                rd_u32(scene, 0x1a9a4U), rd_u32(scene, 0x1a9a8U)};
+            DWORD written = 0U;
+            if (order_file == INVALID_HANDLE_VALUE)
+                order_file = CreateFileA(QA_IO_DIR "\\fun_scene_order.bin", GENERIC_WRITE,
+                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (order_file != INVALID_HANDLE_VALUE) {
+                WriteFile(order_file, header, sizeof(header), &written, 0);
+                WriteFile(order_file, nodes, count * sizeof(nodes[0]), &written, 0);
+                ++order_rows;
+            }
         }
     }
     /* Opt-in bounded snapshots of the original call's row-pointer table and

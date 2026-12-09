@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/render/material_diagnostic.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
@@ -64,6 +65,16 @@ struct NativeRaceGhost {
     bool over_player{};
     // QA-only controlled participant uses an opaque car; ghosts stay translucent.
     bool opaque{};
+};
+
+// Prepared subtype-4 draws that follow the local car in the original scene queue.
+struct NativeRaceWeaponQuad {
+    int width{};
+    int height{};
+    std::array<OriginalWeaponVisualVertex, 4U> vertices{};
+    OriginalWeaponVisualLookup lookup{};
+    std::array<std::uint16_t, 32U> palette{};
+    std::vector<std::uint8_t> hidden;
 };
 
 struct NativeRenderProfile {
@@ -137,6 +148,7 @@ public:
     void clear_race_smoke_ribbons();
     void replace_race_ghost(NativeRaceGhost ghost);
     void clear_race_ghost();
+    void replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads);
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,

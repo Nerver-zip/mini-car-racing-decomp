@@ -70,6 +70,8 @@ def main():
                           rgb565(native.getpixel((x,y))) == before[y*640+x]
                           for y in range(box[1],box[3]) for x in range(box[0],box[2]))
             print(f'first_frame_original_second_draw_reverted_in_native={covered}')
+            if covered:
+                raise ValueError('first-frame Laser pixels remain hidden')
         elif mismatches:
             raise ValueError(f'later Laser-region mismatch at {ot}/{nt}')
 

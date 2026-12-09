@@ -859,3 +859,57 @@ python3 analysis/qa_harness/fun_laser_gameplay_compare.py \
 Next, trace the original scene queue and car entries dynamically in several
 orientations and overlapping configurations, then implement and test the
 observed ordering. Full-frame parity and other weapon animations remain open.
+
+## Original scene ordering and native first-frame correction (rounds 106–107)
+
+The isolated `mcr13-r106-laser-scene-order` capture used the same prepared
+pose, purchase and firing sequence as round 105. Its manifest records the
+pinned executable/DAT hashes above, verified hooks, race entry, successful
+capture and restored profile. An opt-in read-only hook at the original
+subtype-4 draw walks the `scene+0x1ac04` list with bounded safe reads. The
+three captured lists at tick 504 all contain, in order, Laser type 4 at depth
+119004, player-0 type 0 at 119261, Laser type 4 at 120050, and player-1 type
+0 at 127939. The player entries' renderer pointers equal their corresponding
+scene object slots. Thus the original really interleaves these two Laser
+draws with the local car for this frame; this is a runtime observation, not
+just an inference from the image.
+
+Static evidence from the same executable: `FUN_0040b9c0` selects the type-0
+vehicle renderer at `0x40ba28..0x40ba35`, and at `0x40bada..0x40bb17` stores
+three float32 source coordinates as `float(pos) - float(forward) * center`
+using the model's float32 `+0x7dc` center. `FUN_00423910` projects the queue
+source and stores signed depth; `FUN_00424610` compares signed depths at
+`0x424702..0x424708` and `0x42481d..0x424825`, taking the later merge run
+first on equal depth. `FUN_00423c50` dispatches the linked list at
+`0x42410a..0x424125` and advances at `0x4244d3`.
+
+Native sorts the available shot depths and composites subtype-4 quads before
+or after the local car according to that projected depth. Post-car quads are
+blended into the RGB565 scanline frame before its conversion to display color.
+The scene-list probe is reproducible with the round-105 original command plus
+`--shim FUN_SCENE_ORDER_TRACE=1`; validate the ignored capture with:
+
+```sh
+python3 analysis/qa_harness/fun_scene_order_compare.py \
+  analysis/raw/qa-harness/mcr13-r106-laser-scene-order/qa-io/fun_scene_order.bin
+```
+
+For the five aligned round-105 frame pairs, the first 61×41 region now differs
+in 132 RGB565 pixels, down from 194. All 57 pixels previously matching the
+original's second-draw *before* buffer now match its *after* buffer. All 95
+pixels changed by that original second draw match the final native RGB565
+values in this region. The four
+later regions remain exact in RGB565. Reproduce by running the round-105 native
+command with `--capture-output analysis/raw/qa-harness/mcr13-r107-laser-order`
+and passing that directory to `fun_laser_gameplay_compare.py`. The comparator
+now fails if the previously hidden second-draw pixels recur.
+
+These results cover one prepared car/shot pose, not general scene ordering.
+Other vehicles, subtype-1 sprites, pickup/rear objects, equal-depth ties across
+all object classes, alpha blending on other car colors, and full-frame parity
+remain unverified. Of the remaining 132 differing pixels, 126 are unchanged between the original
+pre-first-draw buffer and final frame and are all original RGB565 `0x2924`;
+they visually lie under the car where its shadow appears. This identifies an
+earlier-stage discrepancy; its exact original producer has not yet been
+traced. The other six require separate analysis. None of this establishes
+full pixel-perfect Laser or scene rendering.

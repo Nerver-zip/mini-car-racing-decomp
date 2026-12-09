@@ -3079,6 +3079,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             const auto& active_state =
                 hud_display_destroyed ? hud_frozen_state : stepped_state;
             ++scene_profile.scene_updates;
+            renderer.replace_race_weapon_quads({});
             synchronize_skid_generation(active_skid_marks);
             const auto next_camera = camera_origin_for_state(active_state);
             if (!next_camera) {
@@ -4309,7 +4310,38 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             static_cast<std::int32_t>(course.raster.height), sprite, bank.palette,
                             left, top, static_cast<std::uint8_t>(shot.layer), cover ? &*cover : nullptr);
                     };
-                    for (const auto& rendered_shot : fun_projectile_shots) {
+                    const auto offsets = course_camera_offsets();
+                    const render::AffineQueueProjection queue_projection{
+                        {original_camera_matrix[0], original_camera_matrix[1], original_camera_matrix[2]},
+                        original_camera_matrix[3],
+                        {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
+                        original_camera_matrix[7], offsets[0], offsets[1]};
+                    // FUN_0040bada stores float32(pos) - float32(forward) * center.
+                    const auto body_coordinate = [original_camera_center](double pos, double forward) {
+                        return static_cast<float>(static_cast<double>(static_cast<float>(pos)) -
+                            static_cast<double>(static_cast<float>(forward)) * original_camera_center);
+                    };
+                    const auto body_depth = render::project_affine_queue_point_bounded(
+                        queue_projection, {body_coordinate(active_state.pos_x, active_state.forward_x),
+                                           body_coordinate(active_state.pos_y, active_state.forward_y),
+                                           body_coordinate(active_state.pos_z, active_state.forward_z)});
+                    std::vector<const simulation::FunFrontProjectileWorld::Shot*> ordered_shots;
+                    for (const auto& shot : fun_projectile_shots) ordered_shots.push_back(&shot);
+                    const auto shot_depth = [&](const auto& shot) {
+                        const auto& p = shot.motion.position;
+                        return render::project_affine_queue_point_bounded(queue_projection, {p.x, p.y, p.z});
+                    };
+                    if (std::all_of(ordered_shots.begin(), ordered_shots.end(),
+                                    [&](const auto* shot) { return bool(shot_depth(*shot)); })) {
+                        // Equal-depth nodes are taken from the right merge run first.
+                        std::reverse(ordered_shots.begin(), ordered_shots.end());
+                        std::stable_sort(ordered_shots.begin(), ordered_shots.end(), [&](const auto* a, const auto* b) {
+                            return shot_depth(*a).point.depth < shot_depth(*b).point.depth;
+                        });
+                    }
+                    std::vector<render::NativeRaceWeaponQuad> deferred_quads;
+                    for (const auto* shot_ptr : ordered_shots) {
+                        const auto& rendered_shot = *shot_ptr;
                         const auto& shot = rendered_shot.motion;
                         if (rendered_shot.weapon_id == 2 && plasma_sprite_bank) {
                             if (composite_weapon_sprite(*plasma_sprite_bank, 0U, rendered_shot)) continue;
@@ -4357,6 +4389,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                                             !render::native_weapon_pixel_visible(*runs, top, x, y, mask);
                                             }
                                         }
+                                        const auto depth = shot_depth(rendered_shot);
+                                        if (body_depth && depth && depth.point.depth > body_depth.point.depth) {
+                                            deferred_quads.push_back({width, height, *quad, *weapon_lookup,
+                                                weapon_palettes[*quad_palette], std::move(hidden)});
+                                            continue;
+                                        }
                                         if (render::rasterize_original_weapon_visual_unoccluded(
                                                 composited_raster_pixels, width, height, *quad,
                                                 *weapon_lookup, weapon_palettes[*quad_palette], hidden)) continue;
@@ -4386,6 +4424,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                         }
                     }
+                    renderer.replace_race_weapon_quads(std::move(deferred_quads));
                     // Rear objects use the decoded DAT 357 BM15 banks when available
                     // (0=mine, 1=oil, 2=glue, 3=EMP mine, 4=cluster mine), falling
                     // back to a 3x3 marker only when DAT 357 is unavailable.

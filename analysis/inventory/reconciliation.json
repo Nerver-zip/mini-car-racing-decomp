@@ -1061,7 +1061,8 @@
     "mentions": [
      "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
     ]
    },
    {
@@ -3184,7 +3185,8 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-08-RACE-SCENE.md"
+     "analysis/evidence/MCR-08-RACE-SCENE.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
     ]
    },
    {
@@ -3218,6 +3220,7 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
@@ -10626,7 +10629,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for terrain+skids -> shadow -> smoke/dust -> vehicle ordering and for the captured arrow positive/negative windows and transition states",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native uses zero visible spans and an in-viewport arrow anchor; the original uses the projected object's bounds. A prepared Laser first-frame comparison exposes missing native beam pixels over the car; general projectile/car ordering, viewport-edge equivalence, multi-car/obstacle/bridge list dispatch and other scenes remain unverified. See [round 105](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#aligned-laser-gameplay-and-first-frame-ordering-round-105).",
+     "limitations": "Native uses zero visible spans and an in-viewport arrow anchor; the original uses the projected object's bounds. A prepared Laser first-frame trace places the car between two type-4 quads; native uses their projected depth around the local car and restores the 57 sampled hidden beam pixels. General projectile/car ordering, viewport-edge equivalence, multi-car/obstacle/bridge list dispatch and other scenes remain unverified. See [round 107](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-scene-ordering-and-native-first-frame-correction-rounds-106107).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_renderer.cpp",
