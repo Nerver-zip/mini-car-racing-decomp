@@ -14,6 +14,8 @@ class CosmeticRngTraceTest(unittest.TestCase):
         after = (before * 214013 + 2531011) & 0xffffffff
         good = struct.pack('<5I', 510, 0x412691, before, after, (after >> 16) & 0x7fff)
         self.assertEqual(parse_rows(good)[0][:2], (510, 0x412691))
+        rear = struct.pack('<5I', 504, 0x40f839, before, after, (after >> 16) & 0x7fff)
+        self.assertEqual(parse_rows(rear)[0][:2], (504, 0x40f839))
         for bad in (b'', good[:-1], struct.pack('<5I', 510, 0x412691, before, after ^ 1, 0),
                     struct.pack('<5I', 510, 0x123456, before, after, (after >> 16) & 0x7fff)):
             with self.assertRaises(ValueError):

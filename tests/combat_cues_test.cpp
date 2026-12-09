@@ -6,6 +6,7 @@
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
 
 #include <algorithm>
 #include <array>
@@ -170,6 +171,20 @@ void test_variant_index_emulation() {
 }
 
 void test_projectile_variant_rng_routing() {
+    // The original r67 oil placement consumes the same cosmetic stream used
+    // by projectile impact variants; this checks native cross-system wiring.
+    std::uint32_t shared_rng = 0xd2f65b55U;
+    sim::FunRearMineWorld rear(15.0F, &shared_rng);
+    sim::OriginalVehicleState owner{};
+    sim::FunRefillState rear_equipment{};
+    rear_equipment.rear_remaining = 1;
+    (void)rear.deploy(owner, rear_equipment, 0U, 1, true);
+    sim::CombatCueLog after_oil;
+    after_oil.push({audio::CombatCue::front_impact, 0, 1U, true, {0.0F, 0.0F}});
+    sim::resolve_projectile_cue_sounds(after_oil, shared_rng);
+    check(shared_rng == 0xa2974c77U && after_oil.events().size() == 1U &&
+              same_sound(sim::sound_for_cue_event(after_oil.events()[0]), 385U),
+          "oil frame draw precedes the next projectile draw on the shared cosmetic stream");
     sim::FunGameplayRng gameplay;
     gameplay.seed_once(0x12345678U);
     const auto gameplay_before = gameplay.state_value();

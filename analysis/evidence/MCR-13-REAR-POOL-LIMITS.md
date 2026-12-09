@@ -352,9 +352,9 @@ The isolated `mcr13-r66-rear-defs-a` capture uses executable SHA-256 `75df2508c8
 | 3 | EMP mine | 1 | 1 | 10 | 8 | 2 |
 | 4 | Cluster mine | 1 | 1 | 1 | 8 | 2 |
 
-**Observed and static:** the stored purchased mine and EMP-mine traces set the object `+0xe` bit 0 and show `+0x17` progress 0 through 9, wrapping to 0 at tick 583, with `+0x18` reloading to 8; the mine is active afterward. In the captured initialized table, bit 0 of the definition flags is clear and bit 1 is set for all five kinds. Thus the `0x40facc` mark-free branch is not reachable for these definitions while the table is unchanged: `0x40fac7` tests bit 0 first, and `0x40fada` resets the frame on bit 1. This does not exclude different or modified definitions. Oil and glue have the animation marker clear in the purchased captures; their initial frame comes from the cosmetic RNG path and remains unverified in native.
+**Observed and static:** the stored purchased mine and EMP-mine traces set the object `+0xe` bit 0 and show `+0x17` progress 0 through 9, wrapping to 0 at tick 583, with `+0x18` reloading to 8; the mine is active afterward. In the captured initialized table, bit 0 of the definition flags is clear and bit 1 is set for all five kinds. Thus the `0x40facc` mark-free branch is not reachable for these definitions while the table is unchanged: `0x40fac7` tests bit 0 first, and `0x40fada` resets the frame on bit 1. This does not exclude different or modified definitions. Oil and glue have the animation marker clear in the purchased captures; their initial frame comes from the cosmetic RNG path (compared for two draws in section 15).
 
-`FUN_0040fb10` (RVA `0xfb10`, `0x40fbcf..0x40fbd8`) copies the object's `+0x17` byte into the type-1 scene record `+0x18`; `FUN_00423c50` (`0x423efb..0x423f11`) passes that byte to `FUN_00401050`, which indexes 16-byte frame records (`0x401050..0x401065`). Native now keeps an independent eight-tick, ten-frame counter per standard and EMP mine and uses it in the viewer. `fun-rear-contact` checks the placement tick, independent timing for two objects, and the 80-tick wrap for both items. The animation-only native replay also matches all 106 recorded frame and countdown pairs for the older r58 standard mine at ticks 504–609; it omits owner contact and does not compare other state. This fixes the prior shared race-clock selection for those frames, but no original/native rendered pixel comparison is claimed; other sprite details and oil/glue random selection remain open.
+`FUN_0040fb10` (RVA `0xfb10`, `0x40fbcf..0x40fbd8`) copies the object's `+0x17` byte into the type-1 scene record `+0x18`; `FUN_00423c50` (`0x423efb..0x423f11`) passes that byte to `FUN_00401050`, which indexes 16-byte frame records (`0x401050..0x401065`). Native now keeps an independent eight-tick, ten-frame counter per standard and EMP mine and uses it in the viewer. `fun-rear-contact` checks the placement tick, independent timing for two objects, and the 80-tick wrap for both items. The animation-only native replay also matches all 106 recorded frame and countdown pairs for the older r58 standard mine at ticks 504–609; it omits owner contact and does not compare other state. This fixes the prior shared race-clock selection for those frames, but no original/native rendered pixel comparison is claimed; other sprite details remain open; section 15 compares two oil/glue random selections.
 
 ```sh
 python3 analysis/qa_harness/build_shim.py
@@ -370,3 +370,27 @@ python3 analysis/qa_harness/fun_rear_animation_compare.py \
 ```
 
 Ignored SHA-256: definitions `9af8de6b47df3bddbe988d53a444de0ca66fa93901657ad686d849b2d5f5efc6`; round-58 mine object trace `c3b04958354356e89f7dfc67a2deabd70a73cebeffd9e5c3f473f8c3cb3b433f`; purchased EMP object trace `e272427f2a518d0544dd8642ee43280903bb7266b297f8e2c8363abe7e6bfed5`; shim `b2ea224c420913db735fc83db12333f18dad2829ec5097aa5481d4ba1c16cae3`.
+
+## 15. Oil and glue frame draws (round 67)
+
+The isolated `mcr13-r67-oil-frame-a` and `mcr13-r67-glue-frame-a` captures use executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. Both use world 41, model 0, parked P1, prepared rear ID and two charges, and controlled rear input at ticks 500–506 and 512–518. Only the item ID differs. A fail-closed call-site hook traces `FUN_0044fcb0` at `0x40f839` without changing its result. Both runners verified hooks and race entry, exited 0 and restored the profile. These are prepared equipment captures, not natural garage purchases.
+
+**Observed:** each run calls the original cosmetic RNG at tick 504 with state `0xd2f65b55`, returning 2437 and leaving state `0x098520c4`; the slot-25 object records frame 0. At tick 516 the next call begins at that state, returns 8855, leaves `0xa2974c77`, and the slot-26 object records frame 2. Both objects retain their frames through the recorded interval. Oil and glue therefore match for these two controlled draws. Their definition's animated flag is clear (round 66), and the original allocator chooses the initial frame at `0x40f839..0x40f85a`. The signed multiply/shift there equals `floor(draw * 10 / 32767)` across all 32768 possible 15-bit draws; the maximum maps to index 10, despite the decoded banks having ten frames.
+
+**Native change and comparison:** successful oil and glue placements consume a draw from the same cosmetic stream used for projectile impacts and store the resulting frame per object. Refused placements and animated mine placements consume no rear-frame draw. The live Fun loop supplies its process-lifetime cosmetic RNG; hosted rear deployers share the same world, and `CombatScenario::set_cosmetic_trace` supplies it to controlled scenarios. Without a supplied RNG the rear world uses its own fallback. The renderer reads the stored frame instead of the vector index. The two original traces each match native frame and post-draw RNG state at both placements using `fun_rear_random_compare.py`; `fun-rear-contact` checks these states, refusal and arithmetic endpoints, and `combat-cues` checks a native oil draw followed by a projectile draw on one shared stream. This does not prove natural interleaving with all other cosmetic callers, which remain incomplete. The native sprite compositor currently wraps index 10 modulo the bank size; the original's out-of-range rendering behavior at the maximum draw is unverified and may differ. No original/native pixel match is claimed.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r67-oil-frame-a \
+  --buy none --model 0 --world 41 --p0-key 500:506:0x80 --p0-key 512:518:0x80 \
+  --rear-trace --shim FUN_PREPARE_REAR=2 --shim FUN_COSMETIC_RNG_TRACE=1 --end-tick 600 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+# Repeat with --name mcr13-r67-glue-frame-a and FUN_PREPARE_REAR=3.
+c++ -std=c++20 -O1 -Iinclude analysis/qa_harness/fun_rear_random_replay.cpp \
+  build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a -o /tmp/mcr-r67-replay
+python3 analysis/qa_harness/fun_rear_random_compare.py analysis/raw/qa-harness/mcr13-r67-oil-frame-a/qa-io --kind 1 --native-bin /tmp/mcr-r67-replay
+python3 analysis/qa_harness/fun_rear_random_compare.py analysis/raw/qa-harness/mcr13-r67-glue-frame-a/qa-io --kind 2 --native-bin /tmp/mcr-r67-replay
+ctest --preset dev -R '^(fun-rear-contact|combat-cues)$' --output-on-failure
+```
+
+Ignored SHA-256: both RNG call traces `e306bfd3f23ea1853b204322f49838a72c232535d6b034cf0f5434888b60db20`; oil object trace `c590155205332e9a3a12ba2b5e78fbac952045cdf7b86d3ffc4814746e0b2b11`; glue object trace `4b727fcb954cbef6a6fdf8f494efa53bb2ca8dd663fdd7f699b7702e89d5c008`; shim `4a41995288f9295c928a374ac54e24e855a9e5bbbd245e33de757cac2359107b`.

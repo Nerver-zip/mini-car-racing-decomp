@@ -307,10 +307,12 @@ public:
     // the log, clears it when it has consumed the events, and plays each event with
     // audio::terrain_impact_sound_for_expiry. A null sink (the default) records nothing.
     void set_cue_sink(CombatCueLog* log) noexcept { cue_sink_ = log; }
-    // Optional chronological projectile sound and low-health cosmetic draws.
-    // Both objects are caller-owned; null keeps the existing read-only scenario.
+    // Optional shared cosmetic draws for rear frames, projectile sounds and
+    // low-health effects. Both pointers are caller-owned; a null RNG leaves
+    // the rear world on its local fallback stream.
     void set_cosmetic_trace(std::uint32_t* rng, CombatCueLog* projectile_log) noexcept {
         cosmetic_rng_ = rng;
+        rear_.set_cosmetic_rng(rng);
         projectile_sound_sink_ = projectile_log;
     }
 

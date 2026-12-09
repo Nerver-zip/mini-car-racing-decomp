@@ -7914,7 +7914,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
-     "limitations": "For initialized rear objects, `0x40fbd5` copies the per-object animation byte into the type-1 record; `0x423efb` passes it to the frame selector. Native uses the captured per-object counter for mine and EMP-mine sprites ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#14-rear-object-animation-counters-and-fuse-flags-round-66)); pixel parity and other scene-record sources remain unverified.",
+     "limitations": "For initialized rear objects, `0x40fbd5` copies the per-object animation byte into the type-1 record; `0x423efb` passes it to the frame selector. Native uses the captured per-object counter for mine and EMP-mine sprites and the captured shared-RNG selection for two oil/glue frames ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#14-rear-object-animation-counters-and-fuse-flags-round-66)); pixel parity and other scene-record sources remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Traverses 64 linked-list heads and emits type-0 and type-1 scene records.",

@@ -398,7 +398,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::array<bool, 3U> local_fire_held{};
     std::optional<simulation::FunRearMineWorld> fun_rear_mines;
     if (fun_session && options.fun_equipment)
-        fun_rear_mines.emplace(context.collision_world.world_half_extent());
+        fun_rear_mines.emplace(context.collision_world.world_half_extent(), &cosmetic_rng.state());
     bool fun_rear_held = false;
     simulation::FunRearActionSampler fun_rear_sampler;
     bool fun_extra_held = false;

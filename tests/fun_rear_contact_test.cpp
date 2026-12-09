@@ -49,6 +49,26 @@ int main() {
     const OriginalVehicleParameters params{};
 
     {
+        // r67 original oil capture: two FUN_0044fcb0 calls at ticks 504/516
+        // start at 0xd2f65b55 and select object frames 0 and 2.
+        std::uint32_t rng = 0xd2f65b55U;
+        FunRearMineWorld world(15.0F, &rng);
+        auto owner = vehicle_at(0.0, 0.0);
+        FunRefillState eq{}; eq.rear_remaining = 4U;
+        (void)world.deploy(owner, eq, 0U, 0, true);
+        check(rng == 0xd2f65b55U, "animated mine placement consumes no cosmetic draw");
+        (void)world.deploy(owner, eq, 0U, 1, true, false);
+        check(rng == 0xd2f65b55U, "refused rear-object placement consumes no cosmetic draw");
+        (void)world.deploy(owner, eq, 0U, 1, true);
+        (void)world.deploy(owner, eq, 0U, 2, true);
+        check(world.mines().size() == 3U && world.mines()[1].animation_frame == 0U &&
+                  world.mines()[2].animation_frame == 2U && rng == 0xa2974c77U,
+              "oil and glue consume the shared original cosmetic sequence");
+        check(fun_rear_random_frame(0U) == 0U && fun_rear_random_frame(32766U) == 9U &&
+                  fun_rear_random_frame(32767U) == 10U,
+              "original frame scaling preserves both endpoints and the maximum-draw case");
+    }
+    {
         // Original captures: a mine placed at tick 504 has frame 0/count 7,
         // advances at 511, and wraps from frame 9 to 0 at 583.
         for (const int kind : {0, 3}) {

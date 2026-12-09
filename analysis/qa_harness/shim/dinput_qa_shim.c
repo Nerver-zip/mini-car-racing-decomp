@@ -2186,6 +2186,7 @@ static const HookSite g_hook_sites[] = {
     { "rear_bounds", 0x0040F92CU, 0x004083F0U, (void*)hook_rear_bounds },
     { "rear_dispatch", 0x0040FA12U, 0x0040FCD0U, (void*)hook_rear_dispatch },
     { "cosmetic_low_health", 0x0040B770U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
+    { "cosmetic_rear_frame", 0x0040F839U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "cosmetic_vehicle_impact", 0x00412691U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "cosmetic_terrain_impact", 0x00412915U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "fun_candidate_builder", 0x00422D6EU, 0x0044D300U, (void*)hook_fun_candidate_builder },
@@ -2700,7 +2701,7 @@ static uint32_t __cdecl hook_fun_rng_draw(void) {
     return value;
 }
 
-/* Read-only call-through trace for three verified cosmetic RNG call sites. */
+/* Read-only call-through trace for verified cosmetic RNG call sites. */
 static uint32_t __cdecl hook_fun_cosmetic_rng_draw(void) {
     static HANDLE file = INVALID_HANDLE_VALUE;
     static uint32_t rows = 0U;

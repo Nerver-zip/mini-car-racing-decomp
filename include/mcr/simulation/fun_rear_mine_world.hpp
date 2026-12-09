@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/fun_damage.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_rear_pool.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
@@ -49,6 +50,12 @@ private:
 // a kind 11 object can make a refusal; none is created here (see section 8).
 inline constexpr std::size_t kFunRearPoolCapacity = FunRearObjectPool::capacity;
 
+// FUN_0040f839..0x40f85a: the 15-bit draw is scaled by the ten-frame
+// definition using the original signed multiply/shift division by 32767.
+[[nodiscard]] constexpr std::uint8_t fun_rear_random_frame(std::uint32_t draw) noexcept {
+    return static_cast<std::uint8_t>((draw * 10U) / 32767U);
+}
+
 // One active participant tested by the rear object pass. The references are
 // not owned; the caller keeps the vehicle and equipment alive for the call.
 struct RearContactTarget {
@@ -83,8 +90,10 @@ struct RearContactTarget {
 // definition table at +0x1cc, and complete sound/spark ordering.
 class FunRearMineWorld {
 public:
-    explicit FunRearMineWorld(float world_half_extent = 10.0F) noexcept
-        : world_half_extent_(world_half_extent) {}
+    explicit FunRearMineWorld(float world_half_extent = 10.0F,
+                              std::uint32_t* cosmetic_rng = nullptr) noexcept
+        : world_half_extent_(world_half_extent), cosmetic_rng_(cosmetic_rng) {}
+    void set_cosmetic_rng(std::uint32_t* rng) noexcept { cosmetic_rng_ = rng; }
     struct Mine {
         float x{};
         float y{};
@@ -181,6 +190,10 @@ public:
                 if (allocation->evicted) {
                     erase_slot(*allocation->evicted);
                     result.object_evicted = true;
+                }
+                if (rear_id == 1 || rear_id == 2) {
+                    auto& rng = cosmetic_rng_ ? *cosmetic_rng_ : local_cosmetic_rng_;
+                    mine.animation_frame = fun_rear_random_frame(next_fun_cosmetic_random(rng));
                 }
                 mine.slot = allocation->slot;
                 mines_.push_back(mine);
@@ -400,6 +413,8 @@ private:
     std::vector<Mine> mines_;  // creation order; slots are in pool_
     FunRearObjectPool pool_;
     float world_half_extent_;
+    std::uint32_t* cosmetic_rng_{};
+    std::uint32_t local_cosmetic_rng_{};
 };
 
 } // namespace mcr::simulation

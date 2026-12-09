@@ -4252,10 +4252,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             static_cast<std::size_t>(mine.definition) < rear_object_sprite_banks.size() &&
                             rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)]) {
                             const auto& bank = *rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)];
-                            const std::size_t frame =
-                                (mine.definition == 1U || mine.definition == 2U)
-                                    ? (mine_idx % bank.frame_count)
-                                    : (mine.definition == 4U ? 0U : mine.animation_frame % bank.frame_count);
+                            const std::size_t frame = mine.animation_frame;
                             composite_bm15_sprite(bank, frame, mine.x, mine.y, mine.z);
                             continue;
                         }

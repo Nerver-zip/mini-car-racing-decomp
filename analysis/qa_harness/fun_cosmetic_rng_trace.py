@@ -8,7 +8,8 @@ import struct
 from pathlib import Path
 
 ROW = struct.Struct('<5I')  # tick, call site, state before, state after, returned draw
-SITES = {0x40B770: 'low_health', 0x412691: 'vehicle_impact', 0x412915: 'terrain_impact'}
+SITES = {0x40B770: 'low_health', 0x40F839: 'rear_frame',
+         0x412691: 'vehicle_impact', 0x412915: 'terrain_impact'}
 
 
 def parse_rows(data: bytes) -> list[tuple[int, int, int, int, int]]:
