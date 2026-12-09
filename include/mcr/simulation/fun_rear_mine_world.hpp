@@ -79,7 +79,7 @@ struct RearContactTarget {
 // bucket order cannot change the chosen slot). Not modelled: the object-bucket
 // broadphase (the native pass tests all objects and all targets), intra-tick
 // object order (creation order here, bucket order in the original), the
-// definition table at +0x1cc, and the sound/spark events.
+// definition table at +0x1cc, and complete sound/spark ordering.
 class FunRearMineWorld {
 public:
     struct Mine {
@@ -119,6 +119,8 @@ public:
         std::size_t other_contacts{};
         std::size_t other_hits{};
         std::vector<Contact> contacts;
+        // Positional shield requests from the object pass, in contact order.
+        std::vector<std::array<float, 2U>> shield_positions;
         std::vector<std::array<float, 2U>> impact_positions;
         std::vector<std::array<float, 2U>> oil_contact_positions;
         std::vector<std::array<float, 2U>> glue_contact_positions;
@@ -284,8 +286,8 @@ private:
                 record_fun_damage_penalty(car, mine.deployer, target.participant);
                 if (target.equipment.special_remaining != 0U) {
                     target.equipment.special_remaining = 0U;
-                    car.fun_shield_block_position = std::array<float, 2U>{
-                        static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)};
+                    result.shield_positions.push_back({
+                        static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
                 } else if (const auto effect = fun_emp_effect_index(car.forward_x, car.vel_y)) {
                     (void)car.emp.activate(*effect, 360);
                 }
@@ -294,7 +296,8 @@ private:
             }
             return true;
         default:  // mine (0): 30 damage; cluster (4): 40 damage and impact kick
-            if (apply_fun_projectile_damage(car, target.equipment, mine.definition == 4 ? 40 : 30)) {
+            if (apply_fun_projectile_damage(car, target.equipment, mine.definition == 4 ? 40 : 30,
+                                            false)) {
                 note(result, target, mine, true, false);
                 result.impact_positions.push_back({mine.x, mine.y});
                 record_fun_damage_penalty(car, mine.deployer, target.participant);
@@ -307,6 +310,8 @@ private:
                     apply_fun_impact_impulse(car, {mine.x, mine.y, mine.z}, 1.0F);
                 }
             } else {
+                result.shield_positions.push_back({
+                    static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
                 note(result, target, mine, false, true);
             }
             return true;

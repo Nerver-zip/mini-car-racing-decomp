@@ -32,6 +32,7 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
 
 #include <array>
@@ -131,6 +132,10 @@ struct Run {
     std::vector<bool> p1_glue;
     std::vector<std::size_t> rear_items;
     std::vector<std::size_t> p0_shots;
+    std::vector<std::uint32_t> p1_protection;
+    std::vector<std::optional<std::array<float, 2U>>> p1_shield_position;
+    std::vector<std::size_t> shield_cue_count;
+    std::vector<CombatCueEvent> tick598_cues;
 };
 
 struct Setup {
@@ -147,6 +152,7 @@ struct Setup {
     std::int32_t front_weapon_id{-1};
     std::uint64_t fire_start{}, fire_last{};
     float muzzle_half_extent{};
+    bool p1_protected{};
 };
 
 CombatParticipantSpec make_spec(std::uint8_t id, std::size_t model_index,
@@ -176,6 +182,7 @@ Run run_pair(const CourseCollisionWorld& course,
              const mcr::formats::AsphaltDuellMeshPayloadView& view_p1, const Setup& setup) {
     CombatParticipantSpec p0 = make_spec(0, setup.model0, view_p0, setup.pose0);
     CombatParticipantSpec p1 = make_spec(1, model_micro, view_p1, p1_grid_pose);
+    if (setup.p1_protected) p1.equipment.special_remaining = 1U;
     // The purchase profiles have no upgrades bought (levels 0,0,0, as fun_pair_replay's
     // FUN_PAIR_LEVELS); the production default 2,2,0 shifts post-hit velocity by up to 0.029.
     for (CombatParticipantSpec* spec : {&p0, &p1}) {
@@ -224,10 +231,15 @@ Run run_pair(const CourseCollisionWorld& course,
     config.participants = {p0, p1};
     config.vehicle_collisions = setup.vehicle_collisions;
     CombatScenario scenario(course, config);
+    CombatCueLog cue_log;
+    scenario.set_cue_sink(&cue_log);
 
     Run out;
     for (std::uint64_t t = 0; t <= end_tick; ++t) {
+        cue_log.clear();
         const auto& record = scenario.step();
+        if (t == 598U)
+            out.tick598_cues.assign(cue_log.events().begin(), cue_log.events().end());
         out.p0_health.push_back(record.participants[0].health);
         out.p1_health.push_back(record.participants[1].health);
         out.p1_vx.push_back(record.participants[1].velocity[0]);
@@ -239,6 +251,18 @@ Run run_pair(const CourseCollisionWorld& course,
         out.p1_glue.push_back(scenario.car(1U).glue_active);
         out.rear_items.push_back(scenario.all_rear_objects().size());
         out.p0_shots.push_back(scenario.shots(0U).size());
+        out.p1_protection.push_back(record.participants[1].protection);
+        std::optional<std::array<float, 2U>> shield;
+        std::size_t shield_count = 0U;
+        for (const auto& cue : cue_log.events()) {
+            if (cue.cue == mcr::audio::CombatCue::shield_block && cue.has_position &&
+                sound_for_cue_event(cue) && static_cast<unsigned>(*sound_for_cue_event(cue)) == 416U) {
+                shield = cue.position;
+                ++shield_count;
+            }
+        }
+        out.p1_shield_position.push_back(shield);
+        out.shield_cue_count.push_back(shield_count);
     }
     return out;
 }
@@ -320,6 +344,47 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // Prepared Active Armor and purchased standard mine: mcr13-r39-armored-mine-a.
+    {
+        Setup setup{model_van, p0_rear_pose, 0, 500U, 506U, 0x85U, 545U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{500U, 600U},
+                    false, false};
+        setup.p1_protected = true;
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[599] == 60 && r.p1_health[600] == 60 &&
+                  r.p1_protection[599] == 1U && r.p1_protection[600] == 0U,
+              "armored mine: protection consumed at tick 600 without health loss");
+        check(r.rear_items[599] == 1U && r.rear_items[600] == 0U,
+              "armored mine: blocked contact still consumes the object");
+        check(std::fabs(r.p1_y[600] - (-1.302582626860951)) < 2e-6,
+              "armored mine: target position matches original at contact");
+        const auto& shield = r.p1_shield_position[600];
+        check(r.shield_cue_count[600] == 1U && shield &&
+                  std::fabs((*shield)[0] - 4.852646350860596F) < 2e-6F &&
+                  std::fabs((*shield)[1] - (-1.3025826215744019F)) < 2e-6F,
+              "armored mine: shield request position matches original key 416");
+    }
+
+    // Prepared Active Armor and purchased EMP mine: mcr13-r40-armored-emp-mine-b.
+    {
+        Setup setup{model_van, p0_rear_pose, rear_mine_emp, 500U, 506U, 0x85U, 545U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{500U, 599U},
+                    false, false};
+        setup.p1_protected = true;
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[599] == 60 && r.p1_health[600] == 50 &&
+                  r.p1_protection[599] == 1U && r.p1_protection[600] == 0U,
+              "armored EMP mine: ten health lost and protection consumed at tick 600");
+        check(r.p1_emp_mask[599] == 0U && r.p1_emp_mask[600] == 0U &&
+                  r.p1_emp_mask[640] == 0U && r.rear_items[599] == 1U && r.rear_items[600] == 0U,
+              "armored EMP mine: electronics effect blocked and mine consumed");
+        const auto& shield = r.p1_shield_position[600];
+        check(r.shield_cue_count[600] == 1U && shield &&
+                  std::fabs((*shield)[0] - 4.852646350860596F) < 2e-6F &&
+                  std::fabs((*shield)[1] - (-1.3025826215744019F)) < 2e-6F,
+              "armored EMP mine: shield request position matches original key 416");
+    }
+
     // Case 1: EMP mine (P0 Van drops at 504, P1 scripted up over 500..598).
     {
         Setup setup{model_van, p0_rear_pose, rear_mine_emp, 500U, 506U, 0x85U, 545U,
@@ -352,6 +417,30 @@ int main(int argc, char** argv) {
               "cluster: eight fragment shots appear at the expiry tick 612");
         check(r.p1_health[700] == 60, "cluster: parked P1 is not hit by the fragments");
         check(r.p0_health[700] == 80, "cluster: P0 (model 6) takes no self damage");
+    }
+
+    // Purchased Ram-Booster against prepared P1 armor: mcr13-r44-armored-ram-a.
+    {
+        Setup setup{model_van, p0_ram_pose, -1, 0U, 0U, 0U, 0U,
+                    std::pair<std::uint64_t, std::uint64_t>{500U, 640U}, std::nullopt,
+                    true, true};
+        setup.p1_protected = true;
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[597] == 60 && r.p1_health[598] == 60 && r.p1_health[654] == 52 &&
+                  r.p1_protection[597] == 1U && r.p1_protection[598] == 0U,
+              "protected Ram-Booster collision blocks 31 then takes 8 on second contact");
+        const auto& cues = r.tick598_cues;
+        check(cues.size() == 2U, "protected collision emits shield and spark requests");
+        if (cues.size() == 2U) {
+            const std::array<unsigned, 2U> keys{416U, 368U};
+            for (std::size_t i = 0; i < keys.size(); ++i)
+                check(sound_for_cue_event(cues[i]) &&
+                          static_cast<unsigned>(*sound_for_cue_event(cues[i])) == keys[i] &&
+                          cues[i].has_position &&
+                          std::fabs(cues[i].position[0] - 4.852646350860596F) < 2e-5F &&
+                          std::fabs(cues[i].position[1] - (-2.430558919906616F)) < 2e-5F,
+                      "protected collision cue order and position match original");
+        }
     }
 
     // Case 3: Ram-Booster (P0 model 4 with the source flag drives into the parked P1).

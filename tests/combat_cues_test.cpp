@@ -604,9 +604,10 @@ void test_ordered_projectile_requests() {
     // Slot 0 ground, slot 1 EMP hit, then a blocked hit and a sweep request.
     // Distinct positions make the ordering observable at the consumer.
     using sim::FunProjectileCueKind;
-    const std::array<sim::FunProjectileCueRequest, 5U> requests{{
+    const std::array<sim::FunProjectileCueRequest, 6U> requests{{
         {FunProjectileCueKind::ground, 2, {1.0F, 0.0F}, false},
         {FunProjectileCueKind::vehicle, 6, {2.0F, 0.0F}, false},
+        {FunProjectileCueKind::shield, 6, {2.5F, 0.0F}, false},
         {FunProjectileCueKind::vehicle, 4, {3.0F, 0.0F}, true},
         {FunProjectileCueKind::sweep, 6, {4.0F, 0.0F}, false},
         {FunProjectileCueKind::sweep, 6, {5.0F, 0.0F}, false},
@@ -614,20 +615,23 @@ void test_ordered_projectile_requests() {
     sim::CombatCueLog log;
     sim::emit_ordered_projectile_cues(&log, requests, 531U);
     const auto events = log.events();
-    check(events.size() == 4U, "ordered projectile requests omit blocked hits");
+    check(events.size() == 5U, "ordered projectile requests include shield and omit blocked hits");
     sim::CombatCueLog terrain_only;
     sim::emit_ordered_projectile_cues(&terrain_only, requests, 531U, false);
     check(terrain_only.events().size() == 3U, "terrain-only sink omits vehicle impacts");
-    if (events.size() == 4U) {
+    if (events.size() == 5U) {
         check(events[0].terrain_reason == audio::TerrainExpiry::ground && events[0].position[0] == 1.0F,
               "ground event precedes a later slot vehicle hit");
         check(events[1].cue == audio::CombatCue::front_impact && events[1].weapon_id == 6 &&
                   events[1].position[0] == 2.0F, "vehicle impact retains its place");
-        check(events[2].terrain_reason == audio::TerrainExpiry::lifetime && events[2].position[0] == 4.0F &&
-                  events[3].terrain_reason == audio::TerrainExpiry::lifetime && events[3].position[0] == 5.0F,
+        check(events[2].cue == audio::CombatCue::shield_block && events[2].position[0] == 2.5F &&
+                  same_sound(sim::sound_for_cue_event(events[2]), 416),
+              "shield event follows EMP impact at the victim position");
+        check(events[3].terrain_reason == audio::TerrainExpiry::lifetime && events[3].position[0] == 4.0F &&
+                  events[4].terrain_reason == audio::TerrainExpiry::lifetime && events[4].position[0] == 5.0F,
               "sweep requests retain compaction order");
         check(same_sound(sim::sound_for_cue_event(events[1]), 396) &&
-                  same_sound(sim::sound_for_cue_event(events[2]), 397),
+                  same_sound(sim::sound_for_cue_event(events[3]), 397),
               "EMP impact precedes the terrain sweep key");
     }
 }

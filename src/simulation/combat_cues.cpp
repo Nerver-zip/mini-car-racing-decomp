@@ -41,6 +41,8 @@ void emit_rear_cues(CombatCueLog* log, const FunRearMineWorld::Update& update,
                                                                : audio::CombatCue::rear_drop_glue;
         append(log, cue, definition, tick, true, car_position);
     }
+    for (const auto& position : update.shield_positions)
+        append(log, audio::CombatCue::shield_block, -1, tick, true, position);
     for (const auto& position : update.impact_positions)
         append(log, audio::CombatCue::rear_explode, -1, tick, true, position);
     for (const auto& position : update.cluster_expirations)
@@ -72,6 +74,11 @@ void emit_ordered_projectile_cues(CombatCueLog* log,
                                   std::uint64_t tick, bool include_hits) noexcept {
     if (!log) return;
     for (const auto& request : requests) {
+        if (request.kind == FunProjectileCueKind::shield) {
+            if (include_hits) append(log, audio::CombatCue::shield_block, request.weapon_id,
+                                     tick, true, request.position);
+            continue;
+        }
         if (request.kind == FunProjectileCueKind::vehicle) {
             if (!include_hits || request.blocked) continue;
             const auto cue = request.weapon_id == 9 ? audio::CombatCue::rear_explode

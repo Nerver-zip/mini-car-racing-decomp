@@ -83,8 +83,11 @@ FunVehicleCollisionReport resolve_fun_vehicle_collisions(std::span<FunCollisionM
                 FunCollisionMember& victim = request.victim == 0U ? first : second;
                 const FunCollisionMember& source = request.victim == 0U ? second : first;
                 const bool applied = apply_fun_projectile_damage(*victim.car, *victim.equipment,
-                                                                 request.amount);
+                                                                 request.amount, false);
                 report.damage.push_back({victim.id, source.id, request.amount, !applied});
+                if (!applied)
+                    report.cues.push_back({FunVehicleCollisionCue::Kind::shield,
+                        {static_cast<float>(victim.car->pos_x), static_cast<float>(victim.car->pos_y)}, 0});
                 if (applied) {
                     record_fun_damage_penalty(*victim.car, static_cast<std::int32_t>(source.id),
                                               static_cast<std::int32_t>(victim.id));
@@ -94,6 +97,8 @@ FunVehicleCollisionReport resolve_fun_vehicle_collisions(std::span<FunCollisionM
 
             if (result.effect) {
                 report.sparks.push_back({{result.effect->x, result.effect->y}, result.effect->intensity});
+                report.cues.push_back({FunVehicleCollisionCue::Kind::spark,
+                    {result.effect->x, result.effect->y}, result.effect->intensity});
             }
         }
     }

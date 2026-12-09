@@ -236,6 +236,24 @@ void test_protection_blocks_collision_damage() {
     check(eb.special_remaining == 0U, "the block consumes the protection charge");
     check(b.current_health == health_before, "a blocked request leaves health unchanged");
     check(!combat.source(1U).has_value(), "a blocked request is not attributed");
+    check(!b.fun_shield_block_position && !report.cues.empty() &&
+              report.cues[0].kind == FunVehicleCollisionCue::Kind::shield &&
+              report.cues[0].position[0] == static_cast<float>(b.pos_x) &&
+              report.cues[0].position[1] == static_cast<float>(b.pos_y),
+          "hosted victim emits one positioned shield request before the collision spark");
+    OriginalVehicleState c{}, d{};
+    head_on(c, d, 2.0);
+    mcr::app::fun_apply_ram_booster(d, loadout);
+    FunRefillState ec{}, ed{};
+    ec.special_remaining = 1U;
+    FunCombatAttribution reversed_combat(2U);
+    std::vector<FunCollisionMember> reversed{member(0U, c, ec), member(1U, d, ed)};
+    const auto reverse_report = resolve_fun_vehicle_collisions(reversed, reversed_combat);
+    check(ec.special_remaining == 0U && !c.fun_shield_block_position &&
+              !reverse_report.cues.empty() &&
+              reverse_report.cues[0].kind == FunVehicleCollisionCue::Kind::shield &&
+              reverse_report.cues[0].position[0] == static_cast<float>(c.pos_x),
+          "local victim emits a shield request without a duplicate victim-state cue");
 }
 
 void test_spark_request_only_for_positive_impulse() {

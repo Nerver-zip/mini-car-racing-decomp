@@ -387,6 +387,7 @@ const CombatTickRecord& CombatScenario::step() {
     }
     FunRearMineWorld::Update rear_update{};
     rear_.contact_pass(rear_targets, rear_update);
+    emit_rear_cues(cue_sink_, rear_update, std::nullopt, {}, tick_);
     for (const auto& contact : rear_update.contacts) {
         if (contact.damage_applied) {
             combat_.observe_attacker(contact.victim, contact.deployer);
@@ -603,7 +604,11 @@ void CombatScenario::resolve_vehicle_pair(std::size_t first_index, std::size_t s
         const auto& request = result.damage[k];
         Participant& victim = request.victim == 0U ? first : second;
         const auto cause = static_cast<std::uint8_t>(request.cause);
-        const bool applied = apply_fun_projectile_damage(victim.car, victim.equipment, request.amount);
+        const bool applied = apply_fun_projectile_damage(victim.car, victim.equipment, request.amount, false);
+        if (!applied)
+            emit_single_cue(cue_sink_, audio::CombatCue::shield_block, tick_,
+                std::array<float, 2U>{static_cast<float>(victim.car.pos_x),
+                                      static_cast<float>(victim.car.pos_y)});
         CombatEvent event{CombatEventKind::vehicle_collision, victim.spec.id};
         event.source = cause;
         event.count = static_cast<std::uint32_t>(request.amount);
@@ -614,6 +619,9 @@ void CombatScenario::resolve_vehicle_pair(std::size_t first_index, std::size_t s
             combat_.observe_attacker(victim.spec.id, cause);
         }
     }
+    if (result.effect)
+        emit_collision_spark_cue(cue_sink_, tick_, {result.effect->x, result.effect->y},
+                                 result.effect->intensity);
 }
 
 void write_combat_record_jsonl(std::ostream& out, const CombatTickRecord& record) {

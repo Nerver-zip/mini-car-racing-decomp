@@ -380,3 +380,137 @@ Divergences found:
   the pinned image.
 - `+0x444`, `+0xb30`, `+0x2ec` (low-health latch consumers) are presentation or
   unidentified.
+
+## Round 39: prepared Active Armor against a purchased standard mine
+
+The pinned executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The standard-mine branch in `FUN_0040fcd0` (RVA `0xfcd0`) calls
+`FUN_0040ef00` (RVA `0xef00`) with damage 30 at `0x40fd23`; the damage
+handler's protection branch requests key 416 at `0x40ef4c` and consumes the
+charge. In isolated run `mcr13-r39-armored-mine-a`, model-4 P0 bought a
+standard mine and dropped it while a scripted model-0 P1 drove into it. The
+shim prepared P0's lane pose and P1's Active Armor bytes at tick 499; the
+original handled placement, contact, damage and removal. This is a prepared
+protection state, not a P1 garage purchase or natural encounter.
+
+**Observed:** P1's protection byte `+0xb8c` changed 1 to 0 at tick 600; health
+stayed 60, `+0xa0c` remained -1, and the mine was removed. The original
+requested shield key 416 at P1's float XY `(4.8526463509, -1.3025826216)` at
+600. No explosion key was enqueued for this blocked hit. The original runner
+reported race entry, verified hooks, exit 0 and profile restoration.
+
+**Native comparison:** over 142 paired rows, health and protection match
+exactly for both participants; maximum XY or planar-velocity difference is
+`1.20e-9`, and the rear-object sets match with maximum position difference
+`4.1e-9` at tolerance `2e-5`. The asset-gated `fun-rear-pair-local-asset`
+regression also checks the shield-block position stored by native; it does not
+prove live playback of the P1 cue. Other mine configurations, purchased P1
+armor, collision damage and sound mixing remain open.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r39-armored-mine-a \
+  --buy defense:1 --model 4 --world 41 --pose-um 4852646,-1200000,0,1570796,0,1000000 \
+  --p0-key 500:506:0x85 --p0-key 507:545:0x05 --p1-key 500:600:0x01 \
+  --rear-trace --special-trace --audio-trace --shim FUN_PREPARE_ACTIVE_ARMOR=1 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --end-tick 650 --timeout 360 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r39-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r39-armored-mine-a --native-bin /tmp/mcr-r39-pair \
+  --model0 4 --model1 0 --weapon 0 --rounds 0 --fire-tick 504 --hold-until 504 \
+  --end-tick 640 --rear-id 0 --pose-at
+```
+
+Ignored trace SHA-256 values: `fun_duel_special.bin`
+`95fd40c707723dfde800508fed7d56aa1f1f09b440db5a28d85ae31b39835a73`,
+`fun_rear_objects.bin` `c753fbd56dedd829017a85ed002704c23968af9f34bf967393ccaef842af7de3`,
+`audio_events.txt` `12aa1b4ded9e1b6d37431090583143a57e90fdd6dc8fad48c9ea1b54d88c7fdc`,
+and `pair_compare.json` `28423566b0bd73f50c136ab30609eb1e1bb2e8b441ee3329e0aab6f5090092d2`.
+
+## Round 40: prepared Active Armor against a purchased EMP mine
+
+The pinned executable SHA-256 is
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+The EMP-mine branch of `FUN_0040fcd0` (RVA `0xfcd0`) passes damage 10 to
+`FUN_0040ef00` at `0x40ff05..0x40ff17`, then calls `FUN_0040e5a0` (RVA
+`0xe5a0`) at `0x40ff8e`. The latter tests protection byte `+0xb8c` at
+`0x40e612..0x40e620` and requests key 416 at `0x40e651` when protected.
+
+In isolated run `mcr13-r40-armored-emp-mine-b`, model-4 P0 bought and dropped
+an EMP mine and scripted model-0 P1 drove into it. The shim prepared P0's lane
+pose and P1's protection at tick 499. At that same tick P0 also collected an
+Ammo Up due to the prepared pose; the original refill left its purchased rear
+charge at 1 before the drop. This is a prepared protection and pose case, not
+a P1 armor purchase or a natural encounter.
+
+**Observed:** P0's rear ID was 3 with one charge at tick 500 and the mine was
+dropped at 504. At tick 600 P1 health changed 60 to 50, source `+0xa0c`
+changed -1 to 0, the recent-damage field `+0xb0c` became 40, protection changed
+1 to 0, the EMP mask stayed 0 and the mine was removed. The log records an
+invalid key `-1` request from `0x40ff7f` and shield key 416 at P1's XY from
+`0x40e651`. The runner reported verified hooks, race entry, exit 0 and profile
+restoration.
+
+**Native comparison:** all 142 sampled health, protection and EMP-state rows
+match; maximum XY or planar-velocity difference is `1.20e-9`, and the rear
+object set matches with maximum position difference `4.1e-9` at tolerance
+`2e-5`. The asset-gated `fun-rear-pair-local-asset` regression checks damage,
+charge consumption, blocked EMP effect, removal and shield-position state. It
+does not prove live sound playback or a purchased P1 armor state. Other
+models, speeds, and other damage sources remain open.
+
+The first attempt, `mcr13-r40-armored-emp-mine-a`, reached the race and
+restored the profile, but its rear trace recorded ID -1 and zero charges; no
+mine was deployed. It is not interaction evidence. `fun_pair_compare.py` now
+rejects a requested defense purchase when an available rear trace shows a
+different equipped ID, and reports `rear_purchase_check: null` if that trace is
+absent; runner `status: captured` alone does not establish a successful purchase.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r40-armored-emp-mine-b \
+  --buy defense:4 --model 4 --world 41 --pose-um 4852646,-1200000,0,1570796,0,1000000 \
+  --p0-key 500:506:0x85 --p0-key 507:545:0x05 --p1-key 500:599:0x01 \
+  --rear-trace --special-trace --audio-trace --shim FUN_PREPARE_ACTIVE_ARMOR=1 \
+  --end-tick 650 --timeout 360 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r39-pair \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r40-armored-emp-mine-b --native-bin /tmp/mcr-r39-pair \
+  --model0 4 --model1 0 --weapon 0 --rounds 0 --fire-tick 504 --hold-until 504 \
+  --end-tick 640 --rear-id 3 --pose-at
+```
+
+Ignored trace SHA-256 values: `fun_duel_special.bin`
+`8bccbc22759d7f9cbfcb02eb0e0e34c58222c54469ae94ecc14996230425dccc`,
+`fun_duel_emp.bin` `286d97f0469d9e18f8775c1648e632b37d83af7882d681be0c1528fa6c498e69`,
+`fun_rear_objects.bin` `5fa791806a14a548b01fd1be0bb52e3f4e917e3fc5db6a90591681b84d4c2e08`,
+`audio_events.txt` `22dd3dcd65f7154043337fe8950f164270910de52ea11c4582677a7ccb0514a6`,
+and `pair_compare.json` `e7e0531b0fd5b2cf320443bffabbac2e4864b21a68d32a821b6132a95fac3869`.
+
+## Round 41: purchased Active Armor against a purchased EMP missile
+
+The pinned executable SHA-256 is `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. The EMP effect routine `FUN_0040e5a0` (RVA `0xe5a0`) checks protection at `0x40e612..0x40e620` and requests shield key 416 at `0x40e651`.
+
+In isolated run `mcr13-r41-purchased-armor-emp-a`, model-4 P0 purchased an EMP missile and model-2 P1 purchased Active Armor. P0's firing pose was prepared at tick 499; P1's armor was not prepared. The available original traces show P0 equipped front ID 6 at tick 504 and P1 armor installed and protection 1 at tick 480. These snapshots corroborate the recorded menu route; they alone do not establish the purchase route. The runner reported verified hooks, race entry, exit 0 and profile restoration.
+
+**Observed:** at tick 529 P1 health changed 80 to 70, protection 1 to 0 and its EMP mask remained 0. The original requested impact key 396, shield key 416, and EMP sweep key 397, in that order. Keys 396 and 397 were at XY (4.885986328125, -2.439213991165161); key 416 was at (4.852646350860596, -2.4999499320983887).
+
+**Native comparison:** health, protection and EMP state match across 202 sampled rows; maximum P1 planar-speed difference is `5.55e-17`, and maximum projectile-position difference is `4.889e-9`. The native projectile cue stream now includes the previously missing EMP shield request between impact and sweep; the three requests match the original order and tick, with maximum position difference `2.10e-9` at tolerance `2e-5`. The asset-gated EMP missile test checks the captured state and cue positions; the asset-free cue test checks ordering and routing. This is a bounded prepared-pose encounter, and audio requests do not establish audible playback. Other weapon and target combinations and multi-impact playback remain open.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r41-purchased-armor-emp-a \
+  --buy weapon:6 --model 4 --buy1 special:2 --model1 2 --world 41 \
+  --pose-um 5482646,-2439214,0,3141593,-1000000,0 --p0-key 500:506:0x40 \
+  --special-trace --audio-trace --end-tick 700 --timeout 420 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r41-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r41-purchased-armor-emp-a --native-bin /tmp/mcr-r41-pair \
+  --model0 4 --model1 2 --weapon 6 --rounds 1 --fire-tick 504 --hold-until 506 --end-tick 700 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r41-purchased-armor-emp-a \
+  --event 0x4126d4:396 --event 0x40e651:416 --event 0x412960:397
+```
+
+Ignored trace SHA-256 values: `fun_duel_special.bin` `3f2e6455821941d636780f4ce80d3e9d3a2b04542fc16ab556330cf467e27a28`, `fun_duel_emp.bin` `b1df2882abfc197c8ce500fd7f978e9926775d8119c3e5eb57dc0b05846329d4`, `fun_proj_state.bin` `60f03638f0a6b4620851b5dc6c6dd7abe5d616fe3bc6527c3f9b040ed5888d8c`, `audio_events.txt` `4f07e6b6cfaa0df99b38ee03c904be796266b75283ada0a75cbc0eb7ab9d39fb`, `pair_compare.json` `9bbddb825a985a6778fdb0f802270c93ec264e30019b0d6a22319d3ff4a622c4`, and `audio_compare.json` `1366e3a6ed9dae8048977ffbf9f50e29e5a9f4c071477a03274480751f1a3795`.

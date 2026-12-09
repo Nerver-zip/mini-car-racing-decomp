@@ -62,7 +62,53 @@ REAR_POOL_BYTES = 600 * 32
 # Rear item kinds in the original pool and the native definition numbers (0 mine, 1 oil,
 # 2 glue, 3 EMP mine, 4 cluster). Pool kinds 9, 10 and 12 are world pickups.
 REAR_KINDS = range(5)
+FRONT_PURCHASE_IDS = {1: 4, 2: 0, 3: 3, 4: 2, 5: 8, 6: 6, 7: 5, 8: 1, 9: 7}
 S_COLS = {"x": 4, "y": 5, "z": 6, "dx": 7, "dy": 8, "dz": 9, "speed": 10, "ground": 11}
+
+
+def verify_purchased_rear(path: Path, expected_id: int, sample_tick: int) -> dict:
+    """Reject a requested rear purchase when its traced equipment ID is different."""
+    data = path.read_bytes()
+    row_size = REAR_HEAD.size + REAR_POOL_BYTES
+    if not data or len(data) % row_size:
+        raise ValueError("rear equipment trace is empty or truncated")
+    rows = [REAR_HEAD.unpack_from(data, offset) for offset in range(0, len(data), row_size)]
+    eligible = [row for row in rows if row[0] >= sample_tick]
+    if not eligible:
+        raise ValueError(f"rear equipment trace has no row at or after tick {sample_tick}")
+    tick, actual_id, ammo, _ = min(eligible, key=lambda row: row[0])
+    if actual_id != expected_id:
+        raise ValueError(f"rear purchase mismatch at tick {tick}: expected ID {expected_id}, "
+                         f"original has {actual_id}")
+    return {"tick": tick, "id": actual_id, "ammo": ammo}
+
+
+def verify_purchased_armor(path: Path, participant: int) -> dict:
+    """Verify the original's persistent Active Armor installation byte (+0xb09)."""
+    data = path.read_bytes()
+    if not data or len(data) % SPECIAL_ROW.size:
+        raise ValueError("special equipment trace is empty or truncated")
+    rows = [row for row in SPECIAL_ROW.iter_unpack(data) if row[1] == participant]
+    if not rows:
+        raise ValueError(f"special equipment trace has no participant {participant}")
+    row = min(rows, key=lambda item: item[0])
+    if row[6] != 1:
+        raise ValueError(f"Active Armor purchase mismatch for participant {participant} "
+                         f"at tick {row[0]}: installation byte is {row[6]}")
+    return {"tick": row[0], "installed": row[6], "protection": row[7]}
+
+
+def verify_purchased_front(path: Path, expected_id: int) -> dict:
+    """Verify slot 0 ID in the original's tick-504 launch-car snapshot."""
+    data = path.read_bytes()
+    offset = 0x910 - 0x560
+    if len(data) < offset + 16:
+        raise ValueError("front equipment snapshot is truncated")
+    actual_id, factor, multiplier, ammo = struct.unpack_from("<iIII", data, offset)
+    if actual_id != expected_id:
+        raise ValueError(f"front purchase mismatch at tick 504: expected ID {expected_id}, "
+                         f"original has {actual_id}")
+    return {"tick": 504, "id": actual_id, "factor": factor, "multiplier": multiplier, "ammo": ammo}
 
 
 def read_emp(path: Path) -> dict[tuple[int, int], dict]:
@@ -509,7 +555,14 @@ def main() -> int:
     if extras.get("FUN_PREPARE_ACTIVE_ARMOR") is not None:
         env[f"FUN_PAIR_P{int(extras['FUN_PREPARE_ACTIVE_ARMOR'])}_PROTECTION"] = "1"
     # A garage Active armor for participant 1 (--buy1 special:2) starts with the same state.
+    armor_purchase_check = None
     if str(manifest.get("buy1") or "") == "special:2":
+        special_path = qa / "fun_duel_special.bin"
+        if special_path.is_file():
+            try:
+                armor_purchase_check = verify_purchased_armor(special_path, 1)
+            except ValueError as exc:
+                raise SystemExit(str(exc)) from exc
         env["FUN_PAIR_P1_PROTECTION"] = "1"
     if extras.get("FUN_PREPARE_FRONT_TICK"):
         if int(extras.get("FUN_PREPARE_FRONT_CAR", "0")) != 0:
@@ -532,6 +585,33 @@ def main() -> int:
     # The rear item: --rear-id if given, else a garage defense purchase defense:N (list cell
     # 1..5) gives one charge of definition N-1 (0 mine, 1 oil, 2 glue, 3 EMP mine, 4 cluster).
     purchase = str(manifest.get("purchase") or "")
+    front_purchase_check = None
+    if purchase.startswith("weapon:"):
+        cell = int(purchase.split(":", 1)[1])
+        if cell not in FRONT_PURCHASE_IDS:
+            raise SystemExit(f"unknown front purchase cell {cell}")
+        expected_front = FRONT_PURCHASE_IDS[cell]
+        if args.weapon != expected_front:
+            raise SystemExit("native front ID disagrees with the requested purchase")
+        front_path = qa / "fun_launch_car.bin"
+        if front_path.is_file():
+            try:
+                front_purchase_check = verify_purchased_front(front_path, expected_front)
+            except ValueError as exc:
+                raise SystemExit(str(exc)) from exc
+    rear_purchase_check = None
+    if purchase.startswith("defense:"):
+        expected_rear = int(purchase.split(":", 1)[1]) - 1
+        if args.rear_id is not None and args.rear_id != expected_rear:
+            raise SystemExit("native rear ID disagrees with the requested purchase")
+        rear_path = qa / "fun_rear_objects.bin"
+        if rear_path.is_file():
+            rear_spans = [s for s, _, mask in (manifest.get("p0_keys") or []) if mask & 0x80]
+            try:
+                rear_purchase_check = verify_purchased_rear(
+                    rear_path, expected_rear, min(rear_spans) if rear_spans else 498)
+            except ValueError as exc:
+                raise SystemExit(str(exc)) from exc
     if args.rear_id is not None:
         env["FUN_PAIR_REAR_ID"] = str(args.rear_id)
     if args.rear_id is None and purchase.startswith("defense:"):
@@ -567,6 +647,9 @@ def main() -> int:
         "native_levels": args.levels,
         "players": player_comparison,
         "p0_ammo": compare_ammo(qa / "fun_refill.bin", nat_players, ticks),
+        "rear_purchase_check": rear_purchase_check,
+        "front_purchase_check": front_purchase_check,
+        "armor_purchase_check": armor_purchase_check,
     }
     rear_path = qa / "fun_rear_objects.bin"
     if rear_path.is_file():

@@ -186,7 +186,8 @@ int main() {
         FunRearMineWorld::Update update{};
         world.contact_pass(targets, update);
         check(victim.current_health == 70 && victim_eq.special_remaining == 0U &&
-                  victim.fun_shield_block_position.has_value() && victim.emp.mask == 0U,
+                  update.shield_positions.size() == 1U && !victim.fun_shield_block_position &&
+                  victim.emp.mask == 0U,
               "EMP: victim takes 10, spends its protection charge, and records the shield position");
     }
     {
@@ -208,7 +209,8 @@ int main() {
                   update.blocked_contacts == 1U && update.other_hits == 0U && world.mines().empty(),
               "mine: protected non-deployer blocks 30 damage, loses the charge, mine consumed");
         check(update.contacts.size() == 1U && update.contacts[0].blocked &&
-                  !update.contacts[0].damage_applied,
+                  !update.contacts[0].damage_applied && update.shield_positions.size() == 1U &&
+                  !victim.fun_shield_block_position,
               "mine: blocked contact is recorded as blocked, not applied");
     }
     {

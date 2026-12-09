@@ -360,9 +360,10 @@ int main() {
         owner.pos_x += 0.2;
         (void)world.step(owner, params, equipment, 3, false);
         owner.pos_x = world.mines()[0].x;
-        (void)world.step(owner, params, equipment, 3, false);
+        const auto protected_hit = world.step(owner, params, equipment, 3, false);
         check(owner.current_health == 50 && equipment.special_remaining == 0U &&
-              owner.emp.mask == 0U && owner.fun_shield_block_position.has_value(),
+              owner.emp.mask == 0U && protected_hit.shield_positions.size() == 1U &&
+              !owner.fun_shield_block_position,
               "EMP mine damage precedes electronics protection");
     }
     {

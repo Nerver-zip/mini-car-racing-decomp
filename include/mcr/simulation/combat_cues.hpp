@@ -45,9 +45,9 @@ struct CombatCueEvent {
 // Bounded, in-order event list. Overflow is counted, never silently ignored.
 class CombatCueLog {
 public:
-    // At most 500 shots can each generate terrain, vehicle and sweep requests.
+    // At most 500 shots can each generate terrain, vehicle, shield and sweep requests.
     // Keep the complete ordered batch available to the presentation consumer.
-    static constexpr std::size_t capacity = 1500U;
+    static constexpr std::size_t capacity = 2000U;
 
     bool push(const CombatCueEvent& event) noexcept;
     void clear() noexcept;

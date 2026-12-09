@@ -131,9 +131,11 @@ int main(int argc, char** argv) {
     };
     std::vector<std::byte> storage0;
     std::vector<std::byte> storage1;
+    std::vector<std::byte> storage2;
     const auto view0 = load_model(model_p0, storage0);
     const auto view1 = load_model(model_p1, storage1);
-    if (!view0 || !view1) {
+    const auto view2 = load_model(2U, storage2);
+    if (!view0 || !view1 || !view2) {
         std::cerr << "FAIL: vehicle model payload\n";
         return 1;
     }
@@ -585,6 +587,77 @@ int main(int argc, char** argv) {
                   sound_for_cue_event(cue.events()[0]) &&
                   static_cast<unsigned>(*sound_for_cue_event(cue.events()[0])) == 419U,
               "Ammo Up emits captured original positional key 419");
+    }
+    {
+        // Purchased EMP missile and purchased P1 armor, mcr13-r41-purchased-armor-emp-a.
+        auto target = production_participant(1U, 2U, *view2);
+        target.engine_upgrade_level = target.tire_upgrade_level = target.armor_upgrade_level = 0;
+        target.initial.pos_x = 4.852646357415128;
+        target.initial.pos_y = -2.499949872493744;
+        target.initial.yaw = 1.570796327;
+        target.initial.forward_x = -2.0510342851735343e-10;
+        target.initial.forward_y = 1.0;
+        target.equipment.special_remaining = 1U;
+        CombatScenarioConfig armored_config;
+        armored_config.participants = {p0, target};
+        CombatScenario armored(course, armored_config);
+        for (std::uint64_t t = 0; t <= 529; ++t) armored.step();
+        check(armored.car(1U).current_health == 70 &&
+                  armored.equipment(1U).special_remaining == 0U && armored.car(1U).emp.mask == 0U,
+              "purchased EMP missile damages and consumes armor without an EMP effect");
+        CombatCueLog cue;
+        emit_ordered_projectile_cues(&cue, armored.projectile_cue_requests(0U), 529U);
+        const auto events = cue.events();
+        const std::array<unsigned, 3U> keys{396U, 416U, 397U};
+        const std::array<std::array<float, 2U>, 3U> original{{
+            {4.885986328125F, -2.439213991165161F},
+            {4.852646350860596F, -2.4999499320983887F},
+            {4.885986328125F, -2.439213991165161F},
+        }};
+        check(events.size() == keys.size(), "protected EMP produces three ordered requests");
+        if (events.size() == keys.size()) {
+            for (std::size_t i = 0; i < keys.size(); ++i) {
+                const auto sound = sound_for_cue_event(events[i]);
+                check(sound && static_cast<unsigned>(*sound) == keys[i] && events[i].has_position &&
+                          std::fabs(events[i].position[0] - original[i][0]) < 2e-5F &&
+                          std::fabs(events[i].position[1] - original[i][1]) < 2e-5F,
+                      "protected EMP cue key and position match original order");
+            }
+        }
+    }
+    {
+        // Purchased Missile and P1 armor, mcr13-r42-purchased-armor-missile-a.
+        auto shooter = production_participant(0U, 0U, *view1);
+        shooter.engine_upgrade_level = shooter.tire_upgrade_level = shooter.armor_upgrade_level = 0;
+        shooter.initial = p0.initial;
+        shooter.front_weapon_ids = {3, -1, -1};
+        shooter.muzzle_half_extent = 0.08921387046575546F;
+        shooter.equipment.front[0] = {1U, 1U, 1U};
+        shooter.script = p0.script;
+        auto target = production_participant(1U, 2U, *view2);
+        target.engine_upgrade_level = target.tire_upgrade_level = target.armor_upgrade_level = 0;
+        target.initial.pos_x = 4.852646357415128;
+        target.initial.pos_y = -2.499949872493744;
+        target.initial.yaw = 1.570796327;
+        target.initial.forward_x = -2.0510342851735343e-10;
+        target.initial.forward_y = 1.0;
+        target.equipment.special_remaining = 1U;
+        CombatScenarioConfig config42;
+        config42.participants = {shooter, target};
+        CombatScenario blocked(course, config42);
+        for (std::uint64_t t = 0; t <= 530; ++t) blocked.step();
+        CombatCueLog cues;
+        emit_ordered_projectile_cues(&cues, blocked.projectile_cue_requests(0U), 530U);
+        const auto events = cues.events();
+        check(blocked.car(1U).current_health == 80 && blocked.equipment(1U).special_remaining == 0U,
+              "purchased armor blocks purchased Missile without health loss");
+        check(events.size() == 1U && sound_for_cue_event(events[0]) &&
+                  static_cast<unsigned>(*sound_for_cue_event(events[0])) == 416U &&
+                  events[0].has_position &&
+                  std::fabs(events[0].position[0] - 4.852646350860596F) < 2e-5F &&
+                  std::fabs(events[0].position[1] - (-2.4999499320983887F)) < 2e-5F &&
+                  !blocked.car(1U).fun_shield_block_position,
+              "blocked Missile emits original shield key and position once");
     }
     if (failures == 0) std::cout << "PASS: fun_emp_missile_pair_asset\n";
     return failures == 0 ? 0 : 1;

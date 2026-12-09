@@ -76,9 +76,9 @@ struct FunProjectileExpiryEvent {
     FunProjectileExpiry reason{FunProjectileExpiry::other};
 };
 
-// Presentation requests in original manager order: per-slot terrain/vehicle impacts,
+// Presentation requests in original manager order: per-slot terrain/vehicle/shield cues,
 // followed by weapon-6 sweep requests in swap-and-recheck order.
-enum class FunProjectileCueKind : std::uint8_t { vehicle, ground, edge, sweep };
+enum class FunProjectileCueKind : std::uint8_t { vehicle, shield, ground, edge, sweep };
 struct FunProjectileCueRequest {
     FunProjectileCueKind kind{};
     std::int32_t weapon_id{-1};
@@ -237,6 +237,7 @@ public:
         }
         for (std::size_t slot = 0; slot < shots_.size(); ++slot) {
             const std::size_t first_hit = hits_.size();
+            std::optional<std::array<float, 2U>> shield_position;
             auto& shot = shots_[slot];
             if (shot.homing) {
                 // Pinned FUN_00411b40 scans participants by ascending index,
@@ -380,7 +381,13 @@ public:
                     1U << target.participant);
                 if ((shot.hit_participant_mask & participant_bit) != 0U) return false;
                 const auto before = target.car->current_health;
-                const bool applied = apply_fun_projectile_damage(*target.car, *target.equipment, shot.damage);
+                // Projectile requests are emitted in manager order below. Avoid also
+                // setting the victim's local shield cue, which would play it twice.
+                const bool applied = apply_fun_projectile_damage(
+                    *target.car, *target.equipment, shot.damage, false);
+                if (!applied)
+                    shield_position = std::array<float, 2U>{
+                        static_cast<float>(target.car->pos_x), static_cast<float>(target.car->pos_y)};
                 if (applied) {
                     // FUN_0040ef00 writes the latch after every accepted hit.
                     record_fun_damage_penalty(*target.car, shot.owner, target.participant);
@@ -391,6 +398,8 @@ public:
                     // the common damage routine (FUN_00412650 -> FUN_0040e5a0).
                     if (target.equipment->special_remaining != 0U) {
                         target.equipment->special_remaining = 0U;
+                        shield_position = std::array<float, 2U>{
+                            static_cast<float>(target.car->pos_x), static_cast<float>(target.car->pos_y)};
                     } else if (const auto effect = fun_emp_effect_index(
                                    target.car->forward_x, target.car->vel_y)) {
                         (void)target.car->emp.activate(*effect, 360);
@@ -444,6 +453,9 @@ public:
                 cue_requests_.push_back({FunProjectileCueKind::vehicle, impact.weapon_id,
                                          impact.position, impact.blocked});
             }
+            if (shield_position)
+                cue_requests_.push_back({FunProjectileCueKind::shield, shot.weapon_id,
+                                         *shield_position, false});
         }
         // FUN_004125c0 compacts the pool by moving its last active record
         // into each expired slot, then examines that slot again.

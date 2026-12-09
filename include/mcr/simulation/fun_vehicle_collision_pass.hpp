@@ -74,11 +74,20 @@ struct FunVehicleCollisionSpark {
     std::int32_t intensity{};
 };
 
+struct FunVehicleCollisionCue {
+    enum class Kind { shield, spark };
+    Kind kind{};
+    std::array<float, 2U> position{};
+    std::int32_t intensity{};
+};
+
 struct FunVehicleCollisionReport {
     std::size_t pairs_tested{};
     std::size_t contacts{};
     std::vector<FunVehicleCollisionDamage> damage;
     std::vector<FunVehicleCollisionSpark> sparks;
+    // Requests in pair and damage order, with the pair's spark last.
+    std::vector<FunVehicleCollisionCue> cues;
 };
 
 // Runs the pass over `members` (any order; sorted by id internally). Throws

@@ -297,6 +297,41 @@ int main(int argc, char** argv) {
         check(hit_count == 1U && victim == 1U, "vehicle hit: one hit on participant 1");
     }
 
+    // Protected projectile contacts publish a single positioned cue through
+    // the manager regardless of whether the victim is participant 0 or 1.
+    for (std::uint8_t owner_id : {std::uint8_t{0U}, std::uint8_t{1U}}) {
+        auto course = CourseCollisionWorld::flat_plane(40.0F);
+        FunFrontProjectileWorld world(course);
+        world.reset({3, -1, -1}, owner_id);
+        auto owner = car_at(0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        auto target = car_at(3.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+        target.current_health = 80;
+        const auto target_params = radius_params(1.0F);
+        FunRefillState target_equipment{};
+        target_equipment.special_remaining = 1U;
+        const std::array<FunFrontProjectileWorld::Target, 1> targets{{
+            {&target, &target_params, &target_equipment, static_cast<std::uint8_t>(1U - owner_id)}}};
+        auto ammo = one_round();
+        bool saw_block = false;
+        for (unsigned t = 0; t <= 200U; ++t) {
+            world.update(owner, params, muzzle_extent, ammo, {t == 0U, false, false},
+                         {t == 0U, false, false}, targets);
+            if (world.hits().empty()) continue;
+            saw_block = true;
+            const auto requests = world.cue_requests();
+            check(world.hits()[0].blocked && target.current_health == 80 &&
+                      target_equipment.special_remaining == 0U,
+                  "protected missile consumes shield without health loss");
+            check(requests.size() == 2U && requests[0].kind == FunProjectileCueKind::vehicle &&
+                      requests[0].blocked && requests[1].kind == FunProjectileCueKind::shield &&
+                      requests[1].position[0] == 3.0F && requests[1].position[1] == 0.0F,
+                  "protected missile emits ordered victim-position shield request");
+            check(!target.fun_shield_block_position,
+                  "projectile shield request is not duplicated in local victim state");
+        }
+        check(saw_block, "protected missile reaches target");
+    }
+
     // QA mixed-impact preparation: one original-constructed EMP record becomes
     // a ground-bound Plasma and a second EMP reaches the target on the same update.
     {

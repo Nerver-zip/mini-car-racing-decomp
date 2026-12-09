@@ -1140,6 +1140,13 @@
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ]
+  },
+  "fn_0040e5a0": {
+   "fidelity": "verified_bounded",
+   "scope": "One purchased EMP missile against purchased P1 Active Armor and one purchased EMP mine against prepared protection deal 10 damage, consume protection, and leave the EMP mask clear; the native comparisons match those sampled states. Other effects and configurations remain unverified.",
+   "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+   ]
   }
  },
  "understanding_overrides": {

@@ -458,6 +458,8 @@ int main(int argc, char** argv) {
     const auto participant_count = static_cast<std::uint8_t>(config.participants.size());
 
     CombatScenario scenario(world_course, config);
+    CombatCueLog world_cues;
+    if (std::getenv("FUN_PAIR_PRINT_WORLD_CUES")) scenario.set_cue_sink(&world_cues);
     // Probe-only second front round (FUN_PAIR_RELOAD=TICK:SLOT:REMAINING, P0 slot only): sets
     // the slot's remaining rounds before the update of TICK, as FUN_PREPARE_FRONT_TICK does.
     std::uint64_t reload_tick = ~0ULL;
@@ -554,7 +556,18 @@ int main(int argc, char** argv) {
             scenario.probe_set_car_position(0U, static_cast<double>(it->x) + (t == 525U ? 0.2 : 0.0),
                                             static_cast<double>(it->y), static_cast<double>(it->z));
         }
+        world_cues.clear();
         const auto& record = scenario.step();
+        if (std::getenv("FUN_PAIR_PRINT_WORLD_CUES")) {
+            for (const auto& cue : world_cues.events()) {
+                const auto sound = sound_for_cue_event(cue);
+                if (!sound) continue;
+                std::printf("q,%llu,0,%u,%.9g,%.9g\n",
+                            static_cast<unsigned long long>(record.tick),
+                            static_cast<unsigned>(*sound), static_cast<double>(cue.position[0]),
+                            static_cast<double>(cue.position[1]));
+            }
+        }
         if (std::getenv("FUN_PAIR_PRINT_CUES")) {
             for (std::uint8_t id = 0; id < participant_count; ++id) {
                 CombatCueLog cues;

@@ -1616,10 +1616,11 @@
    "entry_rva": "0x0000e5a0",
    "entry_va": "0x0040e5a0",
    "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
     "include/mcr/simulation/fun_emp_state.hpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "EMP effect: index `ftol(low16(ftol((+0x750 * 687 + +0x740) * 65536)) / 65536 * 3.9999)` in 0..3 (inputs `+0x750`, `+0x740`); protection check first (blocks and consumes `+0xb8c`, sound 416), otherwise assigns the 360-tick timer and sets the mask bit, returning whether the mask was previously empty.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "One purchased EMP missile against purchased P1 Active Armor and one purchased EMP mine against prepared protection deal 10 damage, consume protection, and leave the EMP mask clear; the native comparisons match those sampled states. Other effects and configurations remain unverified.",
    "id": "fn_0040e5a0",
    "implementation": "partial",
    "known_divergences": [],

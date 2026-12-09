@@ -606,3 +606,66 @@ test covers probe preconditions and the native ground/vehicle/sweep stream; the 
 EMP test embeds the original key and position sequence and P1 health. These are bounded
 prepared cases, not proof of all mixed impacts, natural acquisition, audible volume,
 RNG interleaving, or the live viewer's callback order.
+
+## Round 41: EMP missile shield cue
+
+A purchased EMP missile hitting purchased Active Armor requests keys 396, 416 and 397 in that order at tick 529. Native replay previously omitted key 416; its ordered projectile stream now requests the shield cue between impact and EMP sweep, matching the observed positions within `2.10e-9`. The terrain-only route excludes this vehicle cue. This verifies enqueue requests for one prepared-pose encounter, not audible mixing or every simultaneous-impact case. Capture details, commands and trace hashes are in [round 41](MCR-13-DAMAGE-HANDLING-EFFECTS.md#round-41-purchased-active-armor-against-a-purchased-emp-missile).
+
+## Round 42: ordinary missile shield cue on a hosted target
+
+The canonical executable SHA-256 is `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. In `FUN_0040ef00` (RVA `0xef00`), the protected-damage branch requests positional key 416 at `0x40ef4c` and consumes the protection byte at `0x40ef51`.
+
+In isolated run `mcr13-r42-purchased-armor-missile-a`, P0 (model 0) bought a Missile and P1 (model 2) bought Active Armor. P0's pose was prepared at tick 499; P1 armor and the shot were not prepared. The trace confirms equipped front ID 3 at tick 504 and P1 armor installed with protection 1 at tick 480. These snapshots corroborate the recorded garage route, but do not alone establish it. The runner verified hooks and race entry, exited successfully and restored the profile.
+
+**Observed:** P1 health remains 80, protection changes 1 to 0 at tick 530, and `0x40ef4c` requests key 416 at XY (4.852646350860596, -2.4999499320983887). The trace contains no selected projectile impact request for that blocked hit.
+
+**Native comparison:** health, protection, EMP, positions and planar velocities match across 152 sampled rows; maximum projectile-position difference is `4.66e-9`. The projectile cue stream now emits the shield request for blocked hits on any participant instead of relying on a victim-state signal read only for the local car. Its key, tick and position match the original within `2.10e-9` (tolerance `2e-5`). The native regression checks both participant directions and absence of a duplicate victim-state signal; an asset-gated fixture checks this captured event. Audible mixing, other shield sources and simultaneous impacts remain unverified.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r42-purchased-armor-missile-a \
+  --buy weapon:3 --model 0 --buy1 special:2 --model1 2 --world 41 \
+  --pose-um 5482646,-2439214,0,3141593,-1000000,0 --p0-key 500:506:0x40 \
+  --special-trace --audio-trace --end-tick 650 --timeout 420 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r42-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_CUES=1 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r42-purchased-armor-missile-a --native-bin /tmp/mcr-r42-pair \
+  --model0 0 --model1 2 --weapon 3 --rounds 1 --fire-tick 504 --hold-until 506 --end-tick 650 --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r42-purchased-armor-missile-a \
+  --event 0x40ef4c:416
+```
+
+Ignored trace SHA-256: `fun_duel_special.bin` `e4c4075cd645d6b5cd41e4565b8c48ecc2fda285f87570d6e5c13a24d105deff`, `audio_events.txt` `dd91b94bd535c9c1557a8355393cfa2bbb294cf62d48243bfff8d762dd089148`, `pair_compare.json` `feeeaa35a1c6cfcddc2e51cc450db04fe24082d83f6bfa9ee5371aa46b7f0d63`, `audio_compare.json` `99b59a091a042dd5c973f243365015b9d1b27d1276897a3efeebd33f91cc7f81`.
+
+## Round 43: rear and collision shield request routing
+
+The round-39 and round-40 original traces record key 416 at tick 600 for a standard mine and an EMP mine, respectively, against prepared P1 protection. Their observed positions are both (4.852646350860596, -1.3025826215744019). The original calls are `0x40ef4c` for ordinary damage and `0x40e651` for the EMP effect. Capture commands, state comparisons and trace hashes appear in [round 39](MCR-13-DAMAGE-HANDLING-EFFECTS.md#round-39-prepared-active-armor-against-a-purchased-standard-mine) and [round 40](MCR-13-DAMAGE-HANDLING-EFFECTS.md#round-40-prepared-active-armor-against-a-purchased-emp-mine).
+
+Previously, the native rear pass stored this signal on the victim while the viewer only read the local car. The rear update now carries each shield position to the live rear-cue callback; the victim state is not also marked, avoiding a duplicate for the local car. The asset-gated pair test runs the production rear pass and cue emitter for both recorded encounters, requiring exactly one key-416 request at tick 600 within `2e-6` of each original position. These are prepared-protection encounters; audible playback and interleaved multiple-contact ordering are not verified.
+
+The collision pass now likewise reports shield requests for any victim and routes them through the live combat-cue callback, before that pair's spark request. This ordering is a static inference: in pinned executable `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, `FUN_0040d9b0` (RVA `0xd9b0`) calls damage `FUN_0040ef00` at `0x40e3ca` before its key-368 request at `0x40e43e`; the protected-damage branch requests key 416 at `0x40ef4c`. Native tests cover each participant as the protected collision victim and reject a duplicate victim-state cue. A later prepared-protection collision captures the shield and spark sequence ([round 44](#round-44-protected-collision-with-a-purchased-ram-booster)); broader interleaving remains unverified.
+
+## Round 44: protected collision with a purchased Ram-Booster
+
+The isolated `mcr13-r44-armored-ram-a` run used the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. P0 bought a Ram-Booster; its pose and P1 protection were prepared at tick 499. P0 drove into parked P1. The runner verified hooks and race entry, exited successfully, and restored the profile. The original collision path and damage handler remained active.
+
+**Observed:** at tick 598 P1's protection changed 1 to 0 while health remained 60; P0 health changed 100 to 99. The original requested shield key 416 from `0x40ef4c`, followed by collision key 368 from `0x40e43e`, both at (4.852646350860596, -2.430558919906616). At tick 654 P1 health changed 60 to 52 and another key-368 request occurred. This is one prepared-protection, prepared-pose collision, not a purchased P1 armor capture.
+
+**Native comparison:** health and protection match all 202 sampled rows; maximum position or planar-velocity difference is `2.99e-8`. All three selected cue requests match in tick, order and position within `8.61e-10`, at tolerance `2e-5`. The asset-gated `fun-rear-pair-local-asset` test checks the two contacts, consumed protection and tick-598 shield/spark sequence. The replay's `FUN_PAIR_PRINT_WORLD_CUES=1` enables cue logging only for this QA comparison. Other collision angles, participants, simultaneous contacts, and audible mixing remain unverified.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r44-armored-ram-a \
+  --buy special:1 --model 4 --world 41 --pose-um 4852646,-3500000,0,1570796,0,1000000 \
+  --p0-key 500:640:0x01 --special-trace --audio-trace --shim FUN_COLLISION_TRACE=1 \
+  --shim FUN_PREPARE_ACTIVE_ARMOR=1 --end-tick 700 --timeout 420 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r44-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_PRINT_WORLD_CUES=1 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r44-armored-ram-a --native-bin /tmp/mcr-r44-pair \
+  --model0 4 --model1 0 --weapon -1 --rounds 0 --fire-tick 504 --hold-until 504 \
+  --end-tick 700 --collision --pose-at
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r44-armored-ram-a \
+  --event 0x40ef4c:416 --event 0x40e43e:368
+```
+
+Ignored trace SHA-256: `fun_collision_calls.bin` `d06d016d389a9eb1f9927b2556d006e7ae44a5b263b1e04fb728cba1575ae096`, `fun_duel_special.bin` `e7a22793d704c0bc587559af9a2c34d7687883d13fe158e3c206365e15ef64db`, `audio_events.txt` `47773b5b3056398971528973775c10aed5103f75bf1ffd9175556a8a30275a5e`, `pair_compare.json` `2f4e6cebb9e2881096e67d0be56bb29376eb19a12354c4633f55fe639af02bf6`, `audio_compare.json` `2d3577316528c1779d211ed7f9e4089976c530546fe0049730e562097b1e7139`.

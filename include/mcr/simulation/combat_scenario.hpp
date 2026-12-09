@@ -21,11 +21,10 @@
 // this header contains only the runtime and production defaults.
 //
 // Known limits: front expiry reasons are reported per shot (ground, edge,
-// lifetime, other) through FunFrontProjectileWorld::expired(); terrain cues are
-// emitted only when a sink is set (set_cue_sink), and the live drive loop does
-// not set one; projectile indices are per-tick pool positions, not stable
-// IDs; the car-to-car collision is not bit-exact (x87 approximation), its
-// spark is not represented, and the Ram-Booster flag and collision body
+// lifetime, other) through FunFrontProjectileWorld::expired(); selected terrain,
+// rear contact and collision cues are emitted only when a sink is set
+// (set_cue_sink); projectile indices are per-tick pool positions, not stable
+// IDs; the car-to-car collision is not bit-exact (x87 approximation), and the Ram-Booster flag and collision body
 // inputs are caller-provided because the native race does not yet supply them.
 
 #include "mcr/simulation/fun_combat_attribution.hpp"
