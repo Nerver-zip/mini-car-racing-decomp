@@ -465,6 +465,8 @@ static uint32_t g_dumped_hud = 0U;
 static uint32_t g_scene_dump = 0U;
 /* Research-only smoke quad records (SMOKE_DUMP=1 in config.txt). */
 static uint32_t g_smoke_dump = 0U;
+/* Opt-in read-only subtype-4 projectile renderer snapshot. */
+static uint32_t g_fun_weapon_visual_trace = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
 static uint32_t g_fun_prepare_pickup = 0U;
@@ -957,6 +959,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_scene_dump = parse_u32(val, 0);
     } else if (c_streq(key, "SMOKE_DUMP")) {
         g_smoke_dump = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_WEAPON_VISUAL_TRACE")) {
+        g_fun_weapon_visual_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
         g_fun_rng_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_COSMETIC_RNG_TRACE")) {
@@ -1597,6 +1601,31 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                                               int);
     ((sprite_blit_fn)(uintptr_t)TARGET_SPRITE_BLIT)(object, unused_edx, buffer,
                                                     counts, flag);
+}
+
+/* Read-only call-through of the subtype-4 projectile draw. Rows record tick,
+ * original call arguments, and the renderer context before draw (0x646 bytes).
+ * The context includes process-local pointers and is kept in ignored qa-io. */
+static void __fastcall hook_weapon_visual(void* ctx, uint32_t unused_edx,
+                                          void* pixels, void* visibility, int flag) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U;
+    const uint32_t tick = g_pending_frame_sim_tick;
+    if (ctx && tick != 0xFFFFFFFFU && rows < 256U) {
+        if (file == INVALID_HANDLE_VALUE)
+            file = CreateFileA(QA_IO_DIR "\\fun_weapon_visual.bin", GENERIC_WRITE,
+                               FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (file != INVALID_HANDLE_VALUE) {
+            const uint32_t header[4] = {tick, (uint32_t)(uintptr_t)pixels,
+                (uint32_t)(uintptr_t)visibility, (uint32_t)flag};
+            DWORD written = 0U;
+            WriteFile(file, header, sizeof(header), &written, 0);
+            WriteFile(file, ctx, 0x646U, &written, 0);
+            ++rows;
+        }
+    }
+    typedef void (__fastcall *weapon_visual_fn)(void*, uint32_t, void*, void*, int);
+    ((weapon_visual_fn)(uintptr_t)0x00437e70U)(ctx, unused_edx, pixels, visibility, flag);
 }
 
 /* At FUN_00439eb0's only FUN_0043a090 call (0x439f25), append one record per
@@ -2278,6 +2307,7 @@ static const HookSite g_hook_sites[] = {
     { "flat_face",  0x00413E2BU, TARGET_FLAT_FACE,    (void*)hook_flat_face },
     { "sprite_blit0", 0x00423F66U, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
     { "sprite_blit1", 0x004241ABU, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
+    { "weapon_visual", 0x004244CEU, 0x00437E70U, (void*)hook_weapon_visual },
     { "smoke_quad", 0x00439F25U, 0x0043A090U, (void*)hook_smoke_quad },
     /* MCR-10 c4-bounce sf capture: the minimal all-proven trampoline at
      * the lateral-block cos call. */
@@ -2295,6 +2325,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
+        if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
@@ -2338,6 +2369,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
+        if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;

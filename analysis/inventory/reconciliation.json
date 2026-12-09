@@ -4014,6 +4014,16 @@
     ]
    },
    {
+    "address": "0x00438020",
+    "function_id": "fn_00438020",
+    "function_name": "FUN_00438020",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
+    ]
+   },
+   {
     "address": "0x00438760",
     "function_id": "fn_00438760",
     "function_name": "FUN_00438760",
@@ -5695,10 +5705,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 13,
-   "one_to_one": 415,
+   "one_to_one": 416,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 433
+  "unique_addresses": 434
  },
  "evidence_only_addresses": [
   {

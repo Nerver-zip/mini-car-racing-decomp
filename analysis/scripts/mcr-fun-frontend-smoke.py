@@ -373,6 +373,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 session_output = output[sessions[-1].start():]
                 if controlled_participants:
                     check_controlled_combat(session_output)
+                    for event in re.findall(r"fun_qa_participant_(?:hit|destroyed|respawn) tick=\d+[^\n]*", session_output):
+                        print(event, flush=True)
                 if fixture_active:
                     if "fun_qa_fixture=flag_contact" not in session_output:
                         raise RuntimeError(f"{name} track {track}: flag-contact fixture did not run")

@@ -577,10 +577,10 @@
   "duplicate_addresses": 7,
   "evidence_note_mapping": {
    "contained_in_recognized_function": 13,
-   "one_to_one": 415,
+   "one_to_one": 416,
    "outside_recognized_functions": 5
   },
-  "evidence_note_unique_addresses": 433,
+  "evidence_note_unique_addresses": 434,
   "evidence_only_addresses": 6,
   "function_map_rows": 239,
   "function_map_unique_addresses": 259,
