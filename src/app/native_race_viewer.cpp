@@ -4232,6 +4232,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                         }
                     };
+                    // QA target uses the existing original fireball bank and
+                    // captured age-to-frame mapping. Its layer occlusion and
+                    // exact animation timing have not been compared yet.
+                    if (qa_target_view && !qa_target_view->car_active &&
+                        qa_target_view->respawn_timer > 0 && fire_sprite_bank) {
+                        const auto age = 120 - qa_target_view->respawn_timer;
+                        const auto frame = render::destruction_fireball_frame_index(
+                            age, fire_sprite_bank->frames.size());
+                        if (frame) composite_bm15_sprite(
+                            *fire_sprite_bank, *frame,
+                            static_cast<float>(qa_target_view->pos_x),
+                            static_cast<float>(qa_target_view->pos_y),
+                            static_cast<float>(qa_target_view->pos_z));
+                    }
                     for (const auto& item : fun_refill_items) {
                         const auto* bank = item.definition == 9U
                             ? (armor_sprite_bank ? &*armor_sprite_bank : nullptr)

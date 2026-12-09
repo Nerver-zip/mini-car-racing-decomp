@@ -155,7 +155,7 @@ MCR_QA_FUN_TARGET_DISTANCE=0.9 MCR_QA_EVIDENCE_TICKS=400,410,415,420,480,490,495
   --capture-output analysis/raw/qa-harness/visible-target --timeout 120
 ```
 
-The target's explosion and independently selected appearance remain unimplemented;
+At that stage the target explosion and independently selected appearance were unimplemented;
 the native target's rendering is a fixture aid, not a visual parity claim.
 
 The original run `mcr13-r83-original-target` used the same setup as the
@@ -166,6 +166,19 @@ shows `60 -> 20` at tick 518 and `20 -> -20` at tick 596. Frame 510 shows
 both cars and the approaching shots, and frame 600 shows the explosion and
 attacker score 1. The native fixture above shows its same-model QA target
 and approaching shots at tick 410, and target disappearance and score 1 by
-tick 500. It does not draw an explosion for the target. The runs have different
+tick 500. That earlier native build did not draw an explosion for the target. The runs have different
 views, target appearances, and timing; they are illustrative, not pixel-aligned
 or evidence of explosion parity.
+
+## Controlled-target fireball
+
+The native QA target now draws the existing original DAT 357 fireball sprite
+bank, using `destruction_fireball_frame_index` and age derived from the
+120-tick respawn timer. The isolated run
+`analysis/raw/qa-harness/mcr13-r84-target-explosion` confirms the controlled
+Laser elimination and respawn; frame 500 shows the target fireball and score 1.
+The original prepared-target frame 600 shows a fireball and score 1. Their
+view layouts and exact explosion ages differ, so this is visual evidence of an
+effect in both runs, not timing or pixel parity. The QA target compositor does
+not reproduce the original visibility runs, sprite depth ordering, particles,
+or independent target model and material. Those remain unverified.
