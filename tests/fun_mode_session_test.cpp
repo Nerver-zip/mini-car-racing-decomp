@@ -23,6 +23,28 @@ int main() {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
     {
+        FunModeSession match({FunMode::deathmatch, FunLimitKind::score, 10, 2U});
+        match.record_combat_result(0, 1);
+        match.tick();
+        check(match.score(0) == 1 && match.attack_bonus(0).ticks == 180 &&
+                  match.attack_bonus(0).combo == 1 && match.attack_bonus(1).ticks == 0,
+              "credited elimination starts attack bonus for attacker at 180");
+        for (int i = 0; i < 4; ++i) match.tick();
+        check(match.attack_bonus(0).ticks == 176, "attack bonus counts down once per update");
+        match.record_combat_result(0, 1);
+        match.tick();
+        check(match.attack_bonus(0).ticks == 180 && match.attack_bonus(0).combo == 2,
+              "another elimination during the window refreshes the combo");
+        for (int i = 0; i < 180; ++i) match.tick();
+        check(match.attack_bonus(0).ticks == 0, "attack bonus expires after 180 updates");
+        match.record_combat_result(0, 1);
+        match.tick();
+        check(match.attack_bonus(0).combo == 1, "expired attack combo restarts at one");
+        match.reset();
+        match.record_combat_result(0, 0);
+        check(match.attack_bonus(0).ticks == 0, "self destruction does not start attack bonus");
+    }
+    {
         mcr::app::VehicleLoadout loadout{};
         const auto stock = mcr::app::fun_vehicle_parameters(0U, loadout);
         const auto expected = OriginalVehicleParameters::from_model_index(0U, 0, 0, 0);

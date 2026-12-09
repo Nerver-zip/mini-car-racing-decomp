@@ -2230,7 +2230,8 @@
    "qualified_name": "FUN_0040eb50",
    "region": "game_code",
    "subsystem_tags": [
-    "audio"
+    "audio",
+    "hud"
    ],
    "unresolved_indirect_sites": 1
   },
@@ -28057,7 +28058,7 @@
   "audio": 41,
   "camera": 11,
   "collision": 31,
-  "hud": 35,
+  "hud": 36,
   "input": 16,
   "menus": 30,
   "networking": 9,

@@ -2808,7 +2808,7 @@ Static disassembly of `FUN_0043d5a0` (`0x43d5a0..0x43dc4f`), `FUN_0040eb50`
    horizontally at `x = (640 - width) / 2` starting at `y = 40`, advancing
    `y_offset` by `sprite_height + 2` after each active banner up to the `219`
    (`0xdb`) vertical cap:
-   - `Attack Bonus!` (`DAT 236`, `hud+0x2bc`): when combo count `> 1`, draws
+   - `Attack Bonus!` (`DAT 236`, `hud+0x2c0`): when combo count `> 1`, draws
      the clamped digit `2..9` at `(320, base_y + y_offset)` and `x` (`DAT 224`,
      `hud+0x2a0`) at `(320 - x_width, base_y + y_offset + 4)`, advancing
      `y_offset` by `digit_height + 2`.

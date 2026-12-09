@@ -188,6 +188,9 @@ or independent target model and material. Those remain unverified.
 
 ## Matched elimination offset
 
+The missing-banner statement in this historical section is superseded by
+the native reconstruction and new capture documented below.
+
 The native `mcr13-r85-aligned` controlled-target run logs both Laser hits and
 elimination at tick 494, and respawn at tick 614. The original
 `mcr13-r83-original-target` trace records the elimination at tick 596. Original
@@ -560,3 +563,41 @@ c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_screen_origin_verify.cp
   analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/fun_proj_state.bin \
   analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io/telemetry.bin
 ```
+
+## Deathmatch elimination banner timing
+
+The isolated original run `mcr13-r97-bonus-original` repeated the world-41
+prepared-target encounter with a purchased Laser and a prepared second round.
+Its manifest reports captured status, verified hooks, race entry and restored
+profile. A read-only `FUN_BONUS_TRACE=1` probe sampled both participants'
+event slots after each update. P0's first damage at tick 518 did not start the
+slot-1 banner. At credited elimination tick 596, its combo becomes 1 and its
+timer becomes 180; at tick 600 the timer is 176, and it reaches zero at 776.
+The original continues decrementing negative timer values; native display
+state saturates at zero and resets the combo on the next credited elimination.
+A check of the ignored capture is reproducible with:
+
+```sh
+python3 analysis/qa_harness/fun_bonus_verify.py \
+  analysis/raw/qa-harness/mcr13-r97-bonus-original/qa-io/fun_bonus.bin
+```
+
+Static evidence for the hash-pinned executable: the credited non-self
+destruction path calls `FUN_0040eb50` with event 1 at `0x4205bc..0x4205d7`.
+In Deathmatch, `0x40ebf6..0x40ec54` increments the score, resets the event
+combo if its timer is nonpositive, sets the timer to `3 * rate / 2`, and
+increments the combo. The HUD reads slot-1 timer `+0x9cc`, combo `+0x9a8`,
+and sprite `+0x2c0` at `0x43d5db..0x43d67e`; initializer `0x43b53a..0x43b53f`
+loads DAT 236 into `+0x2c0`. The earlier note identifying `+0x2bc` was
+incorrect. General mode rules, repeated kills and x87/clock edge cases are
+not proven by this single observed elimination.
+
+`FunModeSession` now owns an attacker-specific 180-tick display state for
+credited non-self Deathmatch eliminations, refreshes the combo during the
+window, and exposes it to the existing HUD. Headless regression checks timer,
+combo, expiry and self-destruction behavior. The native controlled-target run
+`mcr13-r97-target-native` logs elimination at tick 494 and respawn at 614; its
+frame 498 visibly shows `Attack Bonus!`, score 1 and the fireball. Original
+frame 600 is also four tick labels after elimination. Their viewports, target
+appearances and frame clocks differ, so these are event-aligned visual
+observations, not pixel-aligned parity evidence.

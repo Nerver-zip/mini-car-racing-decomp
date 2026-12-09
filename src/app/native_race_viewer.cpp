@@ -5001,6 +5001,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             original_callbacks.on_fun_session = [&](const simulation::FunModeSession& fun) {
                 fun_hud_score = fun.score(0);
+                fun_banners.attack_bonus_ticks = fun.attack_bonus(0).ticks;
+                fun_banners.attack_bonus_combo = fun.attack_bonus(0).combo;
                 fun_audio_tick = fun.ticks();
                 fun_hud_remaining_centis = fun.limit_kind() == simulation::FunLimitKind::minutes
                     ? std::optional<int>{std::max(0, fun.remaining_ticks()) * 100 / 120}
@@ -5039,10 +5041,6 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     fun_hud_ammo[i] = equipment.front[i].remaining;
                 fun_hud_rear_ammo = equipment.rear_remaining;
                 fun_hud_extra_ammo = equipment.extra_remaining;
-                if (fun_banners.attack_bonus_ticks > 0) {
-                    --fun_banners.attack_bonus_ticks;
-                    if (fun_banners.attack_bonus_ticks == 0) fun_banners.attack_bonus_combo = 0;
-                }
                 if (fun_banners.armor_up_ticks > 0) --fun_banners.armor_up_ticks;
                 if (fun_banners.ammo_up_ticks > 0) --fun_banners.ammo_up_ticks;
                 simulation::CombatCueLog pickup_cues;

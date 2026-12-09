@@ -470,6 +470,7 @@ static uint32_t g_smoke_dump = 0U;
 static uint32_t g_fun_weapon_visual_trace = 0U;
 static uint32_t g_fun_weapon_visual_pixels = 0U;
 static uint32_t g_fun_weapon_visual_visibility = 0U;
+static uint32_t g_fun_bonus_trace = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
 static uint32_t g_fun_prepare_pickup = 0U;
@@ -968,6 +969,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_weapon_visual_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_VISIBILITY")) {
         g_fun_weapon_visual_visibility = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_BONUS_TRACE")) {
+        g_fun_bonus_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
         g_fun_rng_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_COSMETIC_RNG_TRACE")) {
@@ -4152,6 +4155,31 @@ static char __fastcall hook_loop_step(void* coord) {
                 if (WriteFile(f, cptr + 0x2dd4cU, 10U * 56U, &written, 0) &&
                     written == 10U * 56U) weapon_table_written = 1;
                 CloseHandle(f);
+            }
+        }
+    }
+
+    /* Read-only post-step event slots 1 and 2 for the first two participants.
+     * HUD FUN_0043d5a0 reads slot 1; slot 2 has a separate producer. */
+    if (g_fun_bonus_trace && g_in_race && coord && rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U) {
+        static HANDLE bonus_file = INVALID_HANDLE_VALUE;
+        static uint32_t bonus_rows = 0U;
+        if (bonus_rows < MAX_FUN_TRACE_ROWS) {
+            if (bonus_file == INVALID_HANDLE_VALUE)
+                bonus_file = CreateFileA(QA_IO_DIR "\\fun_bonus.bin", GENERIC_WRITE,
+                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (bonus_file != INVALID_HANDLE_VALUE) {
+                const uint8_t* p0 = prepare_car_ptr(cptr, 0U);
+                const uint8_t* p1 = prepare_car_ptr(cptr, 1U);
+                const uint32_t row[] = {rd_u32(cptr, OFF_COORD_TICK),
+                    rd_u32(p0, 0xaecU), rd_u32(p0, 0x8b8U), rd_u32(p0, 0x988U),
+                    rd_u32(p0, 0x9acU), rd_u32(p0, 0x9d0U), rd_u32(p0, 0xaf4U),
+                    rd_u32(p1, 0xaecU), rd_u32(p1, 0x8b8U), rd_u32(p1, 0x988U),
+                    rd_u32(p1, 0x9acU), rd_u32(p1, 0x9d0U), rd_u32(p1, 0xaf4U),
+                    rd_u32(p0, 0x984U), rd_u32(p0, 0x9a8U), rd_u32(p0, 0x9ccU),
+                    rd_u32(p1, 0x984U), rd_u32(p1, 0x9a8U), rd_u32(p1, 0x9ccU)};
+                DWORD written = 0U;
+                if (WriteFile(bonus_file, row, sizeof(row), &written, 0) && written == sizeof(row)) ++bonus_rows;
             }
         }
     }

@@ -1168,6 +1168,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_0040eb50": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned x86 and a prepared Deathmatch Laser kill verify event-1 timer and combo timing; native banner state is wired. Multi-kill and other modes remain open; see MCR-13-LASER-PRESENTATION.md."
+  },
   "fn_00438760": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned x86 and 31 original Laser draws across two prepared headings establish bounded angle-word composition and matching coefficients, including a pitched shot; other orientations and live integration remain unverified. See MCR-13-LASER-PRESENTATION.md."

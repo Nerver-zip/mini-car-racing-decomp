@@ -10,11 +10,13 @@ FunModeSession::FunModeSession(FunModeSessionConfig config)
     : config_(config), score_(config.mode, config.participants),
       limit_({config.mode, config.limit_kind, config.limit}),
       score_scratch_(config.participants),
-      combat_matrix_(config.participants * config.participants) {}
+      combat_matrix_(config.participants * config.participants),
+      attack_bonus_(config.participants) {}
 
 void FunModeSession::reset() {
     score_.reset();
     std::fill(combat_matrix_.begin(), combat_matrix_.end(), 0);
+    std::fill(attack_bonus_.begin(), attack_bonus_.end(), FunAttackBonus{});
     score_events_.clear();
     limit_.reset();
     ticks_ = 0;
@@ -23,6 +25,10 @@ void FunModeSession::reset() {
 }
 
 void FunModeSession::tick() {
+    for (auto& bonus : attack_bonus_) {
+        if (bonus.started_this_update) bonus.started_this_update = false;
+        else if (bonus.ticks > 0) --bonus.ticks;
+    }
     if (finished()) {
         ++ticks_;
         if (finish_runout_remaining_ > 0U) --finish_runout_remaining_;
@@ -46,14 +52,22 @@ void FunModeSession::tick() {
 }
 
 void FunModeSession::credited_elimination(std::size_t attacker, std::size_t victim) {
-    if (!finished()) score_.credited_elimination(attacker, victim);
+    if (finished()) return;
+    score_.credited_elimination(attacker, victim);
+    if (config_.mode == FunMode::deathmatch && attacker != victim) {
+        auto& bonus = attack_bonus_.at(attacker);
+        if (bonus.ticks <= 0) bonus.combo = 0;
+        ++bonus.combo;
+        bonus.ticks = 180;
+        bonus.started_this_update = true;
+    }
 }
 void FunModeSession::record_combat_result(std::size_t attacker, std::size_t victim) {
     if (finished()) return;
     if (attacker >= config_.participants || victim >= config_.participants)
         throw std::out_of_range("Fun combat participant");
     ++combat_matrix_.at(attacker * config_.participants + victim);
-    if (attacker != victim) score_.credited_elimination(attacker, victim);
+    if (attacker != victim) credited_elimination(attacker, victim);
 }
 int FunModeSession::combat_result(std::size_t attacker, std::size_t victim) const {
     if (attacker >= config_.participants || victim >= config_.participants)

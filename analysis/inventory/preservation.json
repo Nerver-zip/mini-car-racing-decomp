@@ -1692,7 +1692,7 @@
     "src/simulation/fun_mode_score.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Updates per-driver event/bonus counters (`+0x980`, `+0x9a4`, `+0x9c8`) and scores (`+0xaf4`) for Attack Bonus (`2`, queueing positional sound `0x1a6` = `422` at `0x40ebed`), elimination, and self-penalty paths.",
+   "fidelity_scope": "Updates per-driver event/bonus counters (`+0x980`, `+0x9a4`, `+0x9c8`) and scores (`+0xaf4`) for event 2 (queueing positional sound `0x1a6` = `422` at `0x40ebed`), event-1 Deathmatch elimination banner, and self-penalty paths.",
    "id": "fn_0040eb50",
    "implementation": "partial",
    "known_divergences": [],
