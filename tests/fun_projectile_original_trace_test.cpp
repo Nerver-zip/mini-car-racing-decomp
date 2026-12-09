@@ -372,6 +372,41 @@ int main(int argc, char** argv) {
                       std::fabs(shot.motion.direction.z - 0.019633692F) < 2e-5F,
                   "airborne Plasma launch and boundary crossing match original");
         }
+
+        // Same prepared airborne pose, machine gun instead of Plasma (round 53).
+        // The grounded reference expires at the edge; this shot clears it and
+        // later expires against the rising ground.
+        FunFrontProjectileWorld machinegun(world);
+        machinegun.reset({0, -1, -1});
+        equipment.front[0] = {1U, 1U, 1U};
+        car.pos_z = 0.4968749998758237;
+        car.yaw = 3.3556788477372437; car.pitch = 0.019634952768683434;
+        car.forward_x = -0.9770503932623845; car.forward_y = -0.2124283626114018;
+        car.forward_z = 0.01570731625894836;
+        for (std::uint32_t tick = 0; tick < 504U; ++tick)
+            machinegun.update(car, *model0, original_half_extent, equipment, {}, {});
+        car.pos_z = 0.49562499982615316;
+        car.yaw = 3.355391226339478; car.pitch = 0.02356194332242012;
+        car.forward_x = -0.9770436397161693; car.forward_y = -0.21213261008675177;
+        car.forward_z = 0.019633691144629248;
+        for (std::uint32_t tick = 504U; tick <= 560U; ++tick) {
+            machinegun.update(car, *model0, original_half_extent, equipment,
+                              {true, false, false}, {tick == 504U, false, false});
+            if (tick == 515U) {
+                check(machinegun.shots().size() == 1U, "airborne machine gun crosses the original edge");
+                if (machinegun.shots().size() == 1U) {
+                    const auto& shot = machinegun.shots()[0];
+                    check(std::fabs(shot.motion.position.x - (-5.124492645F)) < 2e-5F &&
+                              std::fabs(shot.motion.position.y - 5.142319679F) < 2e-5F &&
+                              std::fabs(shot.motion.position.z - 0.555039287F) < 2e-5F,
+                          "airborne machine-gun boundary crossing matches original");
+                }
+            }
+            if (tick == 560U)
+                check(machinegun.shots().empty() && machinegun.expired().size() == 1U &&
+                          machinegun.expired()[0].reason == FunProjectileExpiry::ground,
+                      "airborne machine gun expires on ground at the original tick");
+        }
     }
 
     // Prepared world-47 crest run mcr13-r45-w47-quantum-crest-a. The original

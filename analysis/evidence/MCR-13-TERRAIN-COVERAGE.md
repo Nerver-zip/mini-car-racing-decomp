@@ -282,7 +282,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Bridge | Layer-1 faces (4) in world 40, boundary-edge hits | native-test (layer filter) | prepared shot across a world-40 layer-1 edge. Blocker (round 7, observed): the Fun track list has eleven tracks, worlds 41-51 (`FRONTEND-LOCAL-PLAYERS.md`, three Fun games); `<` on the first track leaves the track unchanged, so world 40 cannot be selected through the Fun course selector and the route cannot reach it. No pose was run. |
 | Multiple terrain layers | World 40 layers 0 and 1 | native-test (layer filter) | as bridge |
 | Overpass or underpass | none | static (layer gate decode only) | prepared shot beneath and above a world-40 upper-layer face. Same world-40 blocker as the bridge row |
-| Airborne firing | Round 52: prepared world-41 Plasma crosses a boundary at elevated Z, native trace matches; non-follower rows were also native-tested | prepared (one Plasma shot); native-test (four rows) | Natural jumps, other weapons and geometries remain unverified |
+| Airborne firing | Rounds 52–53: prepared world-41 Plasma and machine gun cross a boundary at elevated Z, native traces match; non-follower rows were also native-tested | prepared (one shot per weapon); native-test (four rows) | Natural jumps, other weapons and geometries remain unverified |
 | Firing downward into terrain | none (round 8 T3 starts on the plateau at z 0.5 and fires horizontally, which is altitude but not a downward shot) | uncovered (blocker, below) | prepared shot from altitude with a downward direction. Blocker: the prepared pose has yaw and horizontal forward only (`FUN_PREPARE_POSE` takes x, y, z, yaw, fx, fy; `dz` is 0 in every capture), so a pitched shot cannot be staged with the current shim |
 | Firing upward from a slope | World-43 pose fires up the ramp (yaw 1.2); round 8 T1 fires up the world-47 ramp from flat ground. Round 9 `mcr13-t-w47-ramp-fire-a` puts the car on the ramp (z 0.255308) facing uphill: the car slides before the fire tick and `fun_proj_compare.py` refuses the run (section 4.4) | observed (prepared, two poses) on flat-start shots; a shot from a sliding car on the slope is not compared | a pitched upward shot (blocker as above); a native car-motion replay for a shot fired from a sliding car |
 | Firing near the course boundary | Round 5 (`mcr13-t-w43-missile-bound`): Missile toward the south boundary, removed by the edge routine at tick 543 (y -9.3, z -0.22) on both sides; 602 ticks match (max Y 4.3e-8) | observed (prepared, round 5). The `|p| > world half extent` expiry in `FUN_00411b40` is not exercised | prepared shot that reaches the half-extent expiry |
@@ -809,3 +809,55 @@ Ignored trace SHA-256: `fun_proj_state.bin`
 `6e12c72dfcd5a3498fe3605fb0855a7df08c7ce99f00f71b6c38fcc031af7ba6`;
 `compare_summary.json`
 `df9a2d87b96dea9277520133f6de09e020a5a5b228106718f82e6c4e31f48137`.
+
+### Round 53: airborne machine-gun boundary and ground expiry
+
+The isolated `mcr13-r53-w41-airborne-machinegun-a` run uses the pinned
+executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+It repeats the two-driver prepared airborne pose and scripted input of round
+52, preparing machine gun ID 0 instead of Plasma. P1 is parked. Original input,
+movement, projectile and collision handlers run unchanged. Hooks and race entry
+were verified, the runner exited 0, and the profile was restored.
+
+**Observed:** the shot crosses the same boundary at tick 515: at 514 it is at
+`(-5.051214218, 5.158229828, 0.553566754)`; at 515 the edge call sees nine
+candidate faces and leaves lifetime at 32756 before the common decrement, and
+the shot is at `(-5.124492645, 5.142319679, 0.555039287)`. In the ground-level
+round-48 setup, the edge handler instead expires the machine-gun shot at 515.
+The elevated shot continues until the ground routine `FUN_00412190` (RVA
+`0x12190`) removes it at tick 560, when shot Z `0.621303260` is below sampled
+ground `0.673556805`. The crossed edge's exact identity was not logged; the
+comparison is bounded to this prepared pose and known course geometry.
+
+**Differential:** the telemetry-driven native replay matches all 302 sampled
+ticks, 56 immunity rows and the ground expiry, with no count or field mismatch
+at tolerance `2e-5`; maximum XY error `5.01e-9`, Z error `4.23e-10`, ground
+error `2.09e-7`. The canonical-asset projectile regression checks the boundary
+crossing and ground expiry. This complements the prepared Plasma crossing in
+round 52 and does not establish natural-jump, other-weapon or layer behavior.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r53-w41-airborne-machinegun-a \
+  --buy none --model 0 --world 41 \
+  --pose-um=-4158753,5352000,500000,3356126,-977076,-212891 --pose-tick 499 \
+  --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=0 --d27-probe --end-tick 800 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r53-projectile \
+  analysis/qa_harness/fun_proj_native_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+mkdir -p analysis/raw/qa-harness/mcr13-r53-airborne-machinegun-compare
+ln -s ../mcr13-r53-w41-airborne-machinegun-a/qa-io \
+  analysis/raw/qa-harness/mcr13-r53-airborne-machinegun-compare/qa-io
+cat > analysis/raw/qa-harness/mcr13-r53-airborne-machinegun-compare/manifest.json <<'JSON'
+{"world":41,"weapon_id":0,"rear_mine":false,"pose_tick":499,"fire_tick":500,"fire_hold_until":620,"end_tick":800}
+JSON
+python3 analysis/qa_harness/fun_proj_compare.py \
+  analysis/raw/qa-harness/mcr13-r53-airborne-machinegun-compare --native-bin /tmp/mcr-r53-projectile
+```
+
+Ignored trace SHA-256: `fun_proj_state.bin`
+`68917122dfa38370f64d2c1dd8af40c1d5f96eb86f70f106daac0c5f6db62a60`;
+`fun_proj_edge_calls.bin`
+`0c03afbed7b9a32ee23887a0f2a84a3410a850aca8240b69c7c62a88a03e01e3`;
+`compare_summary.json`
+`6879871e80f4baad188f9654679765b7ea8eddb4e648d911e4feb5a48e45abe8`.
