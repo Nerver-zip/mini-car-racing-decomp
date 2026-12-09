@@ -3,6 +3,7 @@
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_initial_pickups.hpp"
 #include "mcr/simulation/fun_low_health_latch.hpp"
+#include "mcr/simulation/fun_object_buckets.hpp"
 #include "mcr/simulation/original_object_contact.hpp"
 
 #include <cstddef>
@@ -63,12 +64,29 @@ public:
     Collected collect(std::span<Target> targets) {
         Collected collected{};
         armor_collected_ = 0;
-        // FUN_0040f900 visits participants before advancing to the next car.
-        for (auto& target : targets) for (auto it = objects_.begin(); it != objects_.end();) {
-            const auto& p = it->placement.position;
-            const float z = p.z + (it->definition == 10U ? 0.01F : 0.0F);
-            if (original_object_contact(target.car, target.params, p.x, p.y, z, 0.05F)) {
-                if (it->definition == 9U) {
+        // FUN_0040f900 visits cars in order, then buckets ascending and each
+        // bucket's head-linked objects newest first. Keep the backing vector in
+        // creation order, so later replacement retains the same chain order.
+        std::vector<std::size_t> ordered;
+        ordered.reserve(objects_.size());
+        for (std::size_t i = objects_.size(); i > 0; --i) ordered.push_back(i - 1U);
+        const float half_extent = course_.world_half_extent();
+        std::stable_sort(ordered.begin(), ordered.end(), [&](std::size_t a, std::size_t b) {
+            return fun_object_bucket_index(objects_[a].placement.position.x, half_extent) <
+                   fun_object_bucket_index(objects_[b].placement.position.x, half_extent);
+        });
+        std::vector<bool> consumed(objects_.size(), false);
+        for (auto& target : targets) {
+            const auto window = fun_object_candidate_window(target.car, target.params, half_extent);
+            for (const auto index : ordered) {
+                if (consumed[index]) continue;
+                const auto& item = objects_[index];
+                const auto& p = item.placement.position;
+                const int bucket = fun_object_bucket_index(p.x, half_extent);
+                if (bucket < window[0] || bucket > window[1]) continue;
+                const float z = p.z + (item.definition == 10U ? 0.01F : 0.0F);
+                if (!original_object_contact(target.car, target.params, p.x, p.y, z, 0.05F)) continue;
+                if (item.definition == 9U) {
                     if (target.latch) {
                         fun_armor_up_pickup(target.car, *target.latch);
                     } else {
@@ -80,13 +98,13 @@ public:
                     refill_fun_equipment(target.equipment);
                     ++collected.ammo;
                 }
-                collected.contacts.push_back(*it);
+                collected.contacts.push_back(item);
                 collected.participants.push_back(target.participant);
-                it = objects_.erase(it);
-            } else {
-                ++it;
+                consumed[index] = true;
             }
         }
+        std::size_t index = 0U;
+        std::erase_if(objects_, [&](const FunInitialPickup&) { return consumed[index++]; });
         return collected;
     }
 

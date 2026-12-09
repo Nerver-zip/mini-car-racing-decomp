@@ -213,6 +213,29 @@ void test_multiple_participants_collect() {
           "a shared pickup cannot also be consumed by a later participant");
 }
 
+void test_pickup_bucket_order() {
+    using namespace mcr::simulation;
+    ArmorFixture fx;
+    FunRefillWorld world(fx.course);
+    // The two negative-X objects share the lower bucket. Creation order is
+    // A, B, C; the original's bucket/head traversal visits C, A, B.
+    world.probe_set_objects({
+        {{{-0.01F, 0.0F, 0.0F}, 0U, 0}, 10U},
+        {{{0.01F, 0.0F, 0.0F}, 0U, 0}, 9U},
+        {{{-0.02F, 0.0F, 0.0F}, 0U, 0}, 9U},
+    });
+    OriginalVehicleState car;
+    OriginalVehicleParameters params;
+    FunRefillState equipment{};
+    const auto result = world.collect(car, params, equipment);
+    check(result.contacts.size() == 3U, "three overlapping pickups are consumed");
+    if (result.contacts.size() == 3U)
+        check(result.contacts[0].placement.position.x == -0.02F &&
+                  result.contacts[1].placement.position.x == -0.01F &&
+                  result.contacts[2].placement.position.x == 0.01F,
+              "pickup dispatch walks lower bucket first and newest first within a bucket");
+}
+
 } // namespace
 
 int main() {
@@ -225,6 +248,7 @@ int main() {
     test_armor_up_collect_with_latch();
     test_replacement_avoids_every_participant();
     test_multiple_participants_collect();
+    test_pickup_bucket_order();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

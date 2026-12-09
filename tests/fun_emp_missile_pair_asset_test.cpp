@@ -605,6 +605,7 @@ int main(int argc, char** argv) {
         car.pos_x = 4.855694770812988;
         car.pos_y = -6.929471492767334;
         car.pos_z = 0.009791666434870826;
+        car.wheel_positions_valid = false;
         FunRefillWorld pickups(course);
         // Native placement stores the ground Z; definition 10 adds 0.01 at contact.
         pickups.probe_set_objects({{{{pickup_x, pickup_y, 0.0F}, 0U, 0}, 10U}});

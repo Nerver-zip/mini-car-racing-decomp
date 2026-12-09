@@ -1371,6 +1371,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         if (item != objects.end()) {
                             const auto& p = item->placement.position;
                             state.pos_x = p.x; state.pos_y = p.y; state.pos_z = p.z;
+                            state.wheel_positions_valid = false;
                             if (qa_repair) {
                                 state.current_health = 20;
                                 std::cout << "fun_qa_repair_prepared before=20" << std::endl;

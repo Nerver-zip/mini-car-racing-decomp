@@ -409,7 +409,7 @@ ctest --preset core -R '^fun-low-health-latch$' --output-on-failure
 
 **Static observation:** `FUN_0040f900` (RVA `0xf900`) on the pinned executable loops participants at `0x40f919..0x40fa42`. For each participant it gathers eligible object records, invokes the contact predicate at `0x40f9f4`, and dispatches successful contacts at `0x40fa12`; the participant index advances at `0x40fa35`. Ammo Up and Armor Up dispatch their effect on that participant and deactivate the pickup in `FUN_0040fcd0` (RVA `0xfcd0`; `0x410003..0x410081`). This is an instruction-level observation, not an original multiplayer runtime trace.
 
-**Native implementation:** `FunRefillWorld::collect` accepts ordered participants; the live Fun loop supplies the owner, QA stationary cars and hosted cars in ascending ID order. A consumed pickup is removed before later participants are considered, updates only the collector's equipment or health and low-health latch, and records the collector for local HUD banners. Pickup sounds and replacement accounting include all contacts. Native tests cover distinct Ammo Up and Armor Up contacts, contested ownership, and hosted specifications supplied out of ID order. Object traversal within a participant remains the existing vector order, not the original bucket traversal; interactions with other world-object kinds, original multi-car timing and live presentation have not been compared.
+**Native implementation:** `FunRefillWorld::collect` accepts ordered participants; the live Fun loop supplies the owner, QA stationary cars and hosted cars in ascending ID order. A consumed pickup is removed before later participants are considered, updates only the collector's equipment or health and low-health latch, and records the collector for local HUD banners. Pickup sounds and replacement accounting include all contacts. Native tests cover distinct Ammo Up and Armor Up contacts, contested ownership, and hosted specifications supplied out of ID order. Object traversal within a participant used vector order at this stage; round 74 below changes it. Interactions with other world-object kinds, original multi-car timing and live presentation have not been compared.
 
 ```sh
 objdump -d -M intel --start-address=0x40f900 --stop-address=0x40fa48 original/asphalt-duell/AsphaltDuell.exe
@@ -432,3 +432,13 @@ ctest --preset core -R '^fun-emp-missile-pair-local-asset$' --output-on-failure
 ```
 
 Ignored SHA-256: participant state `ef6393ed2a57dd822528e6837b07d62cd83d7b51b706ecfa1026640511f00071`; race-entry object pool `3885fae0380090c035244daddde086193e144718eb1f885a45b2a905382e7b6a`; participant poses `dd638d7190f3123a41cfed3fc1ab0260b7a0dcba6e133a03b6a93ab9d5bcb30f`.
+
+## Round 74: pickup candidate window and bucket ordering
+
+**Evidence:** the pinned executable's shared `FUN_0040f900` (RVA `0xf900`) gathers each participant's candidate buckets in ascending order at `0x40f989..0x40f9c2` and traverses each bucket's head-linked objects; `FUN_0040f630` inserts an object at the bucket head at `0x40f8a1..0x40f8c9`. Rounds 54–58 and 62 in [rear pool evidence](MCR-13-REAR-POOL-LIMITS.md#10-rear-bucket-traversal-and-owner-separation-window-rounds-5457) directly observe this ordering and candidate-window behavior for prepared mines, not pickups.
+
+**Native change:** the pickup pass now shares the rear pass's candidate-window and bucket-index helpers, dispatching lower buckets first and newer pickups first within a bucket. A synthetic test checks both ordering rules, and the existing captured Armor Up and Ammo Up tests pass after the teleported-car fixture invalidates stale wheel anchors. The shared helpers preserve their existing fallback and out-of-world limitations. Pickups, rear objects, and flags still live in separate native collections, so their mutual order and shared pool capacity remain unverified and are not claimed to match the original shared object pass. There is no new original pickup ordering capture.
+
+```sh
+ctest --preset core -R '^(fun-low-health-latch|fun-rear-contact|fun-emp-missile-pair-local-asset|fun-participant-combat)$' --output-on-failure
+```
