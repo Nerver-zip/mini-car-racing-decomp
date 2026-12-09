@@ -58,6 +58,7 @@
 #include "mcr/simulation/ghost_track.hpp"
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
 #include <limits>
@@ -5452,6 +5453,26 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         write_ppm(directory / ("race" + std::to_string(race) + "_" +
                                                std::to_string(race_tick) + ".ppm"),
                                   width, height, rgba);
+                        if (std::getenv("MCR_QA_FUN_QUANTUM_OCCLUSION") != nullptr) {
+                            std::ofstream trace(directory / ("race" + std::to_string(race) + "_" +
+                                               std::to_string(race_tick) + ".txt"));
+                            trace << std::setprecision(17) << "tick=" << race_tick
+                                  << " camera=" << course.camera[0] << ',' << course.camera[1]
+                                  << " vehicle=" << state.pos_x << ',' << state.pos_y << ',' << state.pos_z
+                                  << " yaw=" << state.yaw << " shots=" << fun_projectile_shots.size() << '\n';
+                            for (const auto& shot : fun_projectile_shots) {
+                                const auto p = render::project_original_race_world_point(
+                                    {shot.motion.position.x, shot.motion.position.y, shot.motion.position.z},
+                                    original_camera_matrix, course_camera_offsets());
+                                trace << "weapon=" << shot.weapon_id << " lifetime=" << shot.lifetime
+                                      << " layer=" << static_cast<int>(shot.layer)
+                                      << " position=" << shot.motion.position.x << ',' << shot.motion.position.y
+                                      << ',' << shot.motion.position.z;
+                                if (p) trace << " screen=" << (*p)[0] - course.camera[0]
+                                             << ',' << (*p)[1] - course.camera[1];
+                                trace << '\n';
+                            }
+                        }
                     };
             }
             original_callbacks.on_key_down =

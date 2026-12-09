@@ -749,6 +749,8 @@ The standalone verifier does not validate the asset hashes. Raw frames, spans an
 
 ## Comparable original and native in-game barrier views (round 103)
 
+The fixture timing and reproduction command in this historical section are superseded by round 104 below.
+
 The original r102 run and a new native Capture fixture use model 5 on world 41. The native QA-only `MCR_QA_FUN_QUANTUM_OCCLUSION=1` preparation places the owner at tick 399 at `(5.482646, -1.539214, 0.04)`, yaw 0, forward `(1,0,0)` and zero XY velocity. This corresponds to r102's original preparation at tick 499. The fixture buys and fires Quantumtorpedo using the existing native input and gameplay path. Its smoke assertion requires the explicit pose-preparation log; the isolated run completed with `quantum_fire=passed@400`.
 
 For visual inspection only, original full-frame ticks 518 and 526 were cropped to `(0,20,640,240)`, its upper split-screen view; native ticks 414 and 422 were cropped to `(0,120,640,340)`, the corresponding center of its single-player view. The frames were selected by the visible projectile position and barrier approach; the 104-tick difference is an observed visual alignment, not proof of complete simulation or frame-clock equivalence. Both image pairs are directly cropped gameplay captures without compositing or altered pixels. The Original Deathmatch has a second player and other scene elements while Native is a single-player Capture fixture. HUD and camera layout differ.
@@ -776,3 +778,29 @@ PYCODE
 ```
 
 The captures and cropped images remain ignored local files. Future work must establish exact state, viewport, participant, rendering and frame-timing equivalence before using full-frame pixel identity as an acceptance claim.
+
+## Aligned gameplay projectile comparison (round 104)
+
+The earlier 438-pixel screenshot difference was investigated using capture-time native state. The original prepared the car at tick 499 and its first Quantumtorpedo shot appears at tick 504, while the r103 fixture prepared at 399 and fired at 400. The car was therefore four updates further into its fall when the original shot launched. With matching lifetime 697, the original tick-526 projectile was `(5.912374019622803, -1.539214015007019, 0.029999999329447746)`, while the old native tick-422 projectile was `(5.913082599639893, -1.539214015007019, 0.029999999329447746)`. Thus the earlier selected screenshot pair did not have equivalent projectile state; its red-pixel offset does not establish a renderer defect.
+
+The QA-only native fixture now fires at tick 404, preserving the four-update preparation-to-shot interval. Its capture callback records the vehicle, active projectile, lifetime, screen origin and camera for each requested frame. The isolated smoke run `mcr13-r104-quantum-timing` passed its explicit pose and `quantum_fire=passed@404` checks. The independent comparator reads these traces and the original r102 projectile/telemetry files; for each pair it requires bit-identical float32 projectile XYZ, identical lifetime, and camera X equality with the 120-pixel vertical viewport offset. It then compares 30×30 actual gameplay regions centered at the recorded projectile screen positions, converting both 8-bit PNG/PPM screenshots back to the game's RGB565 format:
+
+```text
+original=518 native=418 lifetime=705 screen=391,123 pixels565_mismatched=0/900 max_rgb8_delta=1
+original=522 native=422 lifetime=701 screen=403,130 pixels565_mismatched=0/900 max_rgb8_delta=1
+original=526 native=426 lifetime=697 screen=415,135 pixels565_mismatched=0/900 max_rgb8_delta=1
+```
+
+The 8-bit conversions still differ by at most one channel level in these regions. The full 640×220 tick-526/426 view crop has 3,802 differing RGB565 pixels, including the extra original player and HUD; no full-frame parity claim is justified. The matching regions cover one prepared shot and a single barrier, including partial occlusion, not other projectiles, targets, scenes, camera modes or layer flags.
+
+```sh
+MCR_QA_FUN_QUANTUM_OCCLUSION=1 MCR_QA_EVIDENCE_TICKS=404,408,414,418,422,426,430 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
+  --mode capture --quantum-fixture --track-count 1 \
+  --capture-output analysis/raw/qa-harness/mcr13-r104-quantum-timing --timeout 120
+python3 analysis/qa_harness/fun_quantum_gameplay_compare.py \
+  analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/qa-io \
+  analysis/raw/qa-harness/mcr13-r104-quantum-timing
+```
+
+Original full-frame `(0,20,640,240)` and native `(0,120,640,340)` crops are displayed on the PR. Captures and traces remain ignored local data.

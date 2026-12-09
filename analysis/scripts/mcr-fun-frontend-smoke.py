@@ -15,6 +15,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -133,6 +134,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                       "400 410 1024\n420 430 1024\n600 610 1024\n" if jumpjet_fixture or nitro_motion_fixture else
                       "400 410 1024\n420 430 1024\n" if nitro_fixture else
                       "400 410 512\n" if mine_fixture else
+                      "404 464 64\n" if quantum_fixture and env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") else
                       "400 460 64\n" if weapon_fixture or ammo_pickup_fixture else
                       "360 8 1\n368 960 0\n" if fixture_active else "360 600 1\n")
     env = env.copy()
@@ -609,6 +611,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=6"
                     elif machinegun_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=9 projectiles=1"
+                    elif quantum_fixture and env.get("MCR_QA_FUN_QUANTUM_OCCLUSION"):
+                        pattern = r"fun_qa_fire tick=404 ammo=0 projectiles=1"
                     elif plasma_fixture or missile_fixture or quantum_fixture or homing_fixture:
                         pattern = r"fun_qa_fire tick=400 ammo=0 projectiles=1"
                     else:
@@ -678,6 +682,11 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             image.convert("RGB").save(
                                 capture_output / f"{name}-track-{track}-tick-{tick}.png",
                                 format="PNG", optimize=True)
+                        if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION"):
+                            trace = directory / f"race1_{tick}.txt"
+                            if not trace.is_file():
+                                raise RuntimeError(f"missing Quantumtorpedo trace for tick {tick}")
+                            shutil.copyfile(trace, capture_output / f"{name}-track-{track}-tick-{tick}.txt")
                 checkpoint("click", "race_results", x=319, y=261)
                 result_output = process_log.read_text(errors="replace")
                 results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", result_output)
@@ -693,7 +702,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if swarmer_fixture:
                     suffix += " swarmer_fire=passed@400"
                 if quantum_fixture:
-                    suffix += " quantum_fire=passed@400"
+                    suffix += " quantum_fire=passed@404" if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") else " quantum_fire=passed@400"
                 if homing_fixture:
                     suffix += " homing_fire=passed@400"
                 if ammo_pickup_fixture:
