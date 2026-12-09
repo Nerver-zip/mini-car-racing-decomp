@@ -270,7 +270,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | Gentle ascending slope | World-42 ramp approach, prepared runs ID 0-8 | observed (prepared) | none |
 | Steep ascending slope | World-43 ramp, Quantumtorpedo to plateau Z 0.78 | observed (prepared); native-test (steep wall, 11.8 deg) | probe a prepared Plasma and Missile on the world-43 slope |
 | Descending slope | World-43 plateau edge, prepared Plasma (`mcr13-t-w43-plasma-desc`, round 5): ground falls from 0.75 to -0.28 under a z-held shot. Round 8: Missile from the world-47 plateau (z 0.5) down the ramp to flat ground (`mcr13-t-w47-missile-descend-a`) | observed (prepared): 602 ticks match (max XY 4.9e-8, z 4.6e-10); Missile: 278 immunity rows, max z 6e-8, ground 5.9e-8 | none |
-| Slope crest | World 47 ramp to plateau: ramp from x 3.25 to 6.5 (z 0 to 0.5), plateau at z 0.5 beyond x 6.5, and the mirror on the -X side (round 8, section 4.3) | observed (prepared, round 8): Missile up over the crest (T1, 602 ticks native-compared), Missile down the crest and up the far side (T3); Plasma intercepted by the rising ramp before the crest (T2) | none for the ground follower; a Plasma (z-held) across the crest itself is not run (T2 was intercepted at x 3.8) |
+| Slope crest | World 47 ramp to plateau: ramp from x 3.25 to 6.5 (z 0 to 0.5), plateau at z 0.5 beyond x 6.5, and the mirror on the -X side (round 8, section 4.3) | observed (prepared, round 8): Missile up over the crest (T1, 602 ticks native-compared), Missile down the crest and up the far side (T3); Plasma intercepted by the rising ramp before the crest (T2) | Round 51 confirms ground-handler expiry for Plasma at tick 601 in the same two-driver setup as the round-45 Quantumtorpedo; Plasma does not reach the crest or wall. |
 | Slope transition | World-42 flat-to-ramp at x 4.64 | observed (prepared) | none |
 | Ramp | Worlds 42 and 43 | observed (prepared); native-test | none |
 | Banked or tilted surface (lateral) | Survey only: tilted faces exist; no lateral bank sampled. Round-5 pilot B (`mcr13-t-w43-quantum-bank`) is named for a bank but stays on flat ground (car ground 0, shot ground 0 to -0.25), so it does not cover a lateral bank. Round 8: world 47 at x 5 has a constant height along y (the strip slopes only in X), so a shot along Y would be a lateral case, but the strip has side walls and no pilot was left | prepared, round 9 (`mcr13-t-w47-lateral-missile-a`): **not matched**. Shot along +Y at x 5 on the strip. The native first mismatch is tick 504 (y 8.0e-4); the car sinks and pitches on the bank, and the native car is held static (section 4.4) | prepared lateral shot with a Plasma (not run) and a native car-motion replay (CombatScenario or per-tick car input with forward z), before any match is claimed |
@@ -698,3 +698,54 @@ python3 analysis/qa_harness/fun_proj_compare.py \
 ```
 
 Ignored trace SHA-256: `fun_proj_state.bin` `31a5bf9bbf819c4a5b88e48e911fe20f94723f7b7b54fdce9c01bf7128c25fd9`, `fun_proj_edge_calls.bin` `3cec0d6c661bc82b1d607a3932780d38fbf5fc5cb7cea31342b8424969a6be9f`, `fun_proj_ground_calls.bin` `2812651fb0c9559a37148b9f2882d3df97d2552aa73363eb614c03129941936a`, `compare_summary.json` `dec0fd16132bb8c4034d98de2923ec7ebc1277f7d3ee01b757e66be2b3931f70`.
+
+### Round 51: matched Plasma and Quantumtorpedo slope setup
+
+The isolated `mcr13-r51-w47-plasma-crest-a` run uses executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+It repeats round 45's two-driver world-47 setup, model 0, parked P1, tick-499
+prepared pose `(0, 2.4, 0)` facing +X, and tick-500..620 fire input. The only
+intentional setup change is the prepared weapon ID, from Quantumtorpedo 7 to
+Plasma 2; neither is a natural garage purchase. The headless runner verified
+its hooks, entered the race, exited successfully and restored the profile.
+
+**Observed:** Plasma remains at Z 0.039999999 as the ground rises. At tick 600
+its X is 3.726710320 and its stored ground is 0.039677009. At tick 601 the
+original `FUN_00412190` (RVA `0x12190`) ground call changes lifetime from 383 to
+-1 as ground rises to 0.046027601, and the shot is absent afterward. No edge
+expiry is recorded. Under the otherwise matching round-45 setup,
+Quantumtorpedo climbs the slope, reflects on the plateau at tick 710, and later
+descends. Plasma never reaches that wall in this experiment; this does not
+establish its behavior for a slope-wall collision.
+
+**Differential:** telemetry-driven native replay matches all 602 sampled ticks,
+including 97 owner-immunity rows, with no count, field, or immunity mismatch
+at tolerance `2e-5`; maximum X error is `4.96e-9`, Z `5.94e-12`, and ground
+`1.91e-9`. `fun-projectile-original-trace-local-asset` checks the original
+Plasma samples and ground-expiry tick alongside the existing Quantumtorpedo
+crest and reflection samples. These are bounded prepared-state comparisons.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r51-w47-plasma-crest-a \
+  --buy none --model 0 --world 47 --pose-um 0,2400000,0,0,1000000,0 --pose-tick 499 \
+  --p0-key 500:620:0x40 --shim FUN_PREPARE_POSE_WEAPON=2 --d27-probe --end-tick 1100 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 480 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r51-projectile \
+  analysis/qa_harness/fun_proj_native_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+mkdir -p analysis/raw/qa-harness/mcr13-r51-plasma-crest-proj-compare
+ln -s ../mcr13-r51-w47-plasma-crest-a/qa-io \
+  analysis/raw/qa-harness/mcr13-r51-plasma-crest-proj-compare/qa-io
+cat > analysis/raw/qa-harness/mcr13-r51-plasma-crest-proj-compare/manifest.json <<'JSON'
+{"world":47,"weapon_id":2,"rear_mine":false,"pose_tick":499,"fire_tick":500,"fire_hold_until":620,"end_tick":1100}
+JSON
+python3 analysis/qa_harness/fun_proj_compare.py \
+  analysis/raw/qa-harness/mcr13-r51-plasma-crest-proj-compare --native-bin /tmp/mcr-r51-projectile
+```
+
+Ignored trace SHA-256: `fun_proj_state.bin`
+`21a22da5692ad53f992d95de2de504a6f9843c275f138d1e24c172a7ddc90db5`;
+`fun_proj_ground_calls.bin`
+`3e87481b8a1bd39925d4e9e3cc31bca5c130caaceefab635e68d1ee0be1ad0ae`;
+`compare_summary.json`
+`04e3c2b6c512bfa9aa56b1145e2be086b7b23225aef6df4a5919602c997598b2`.

@@ -378,6 +378,38 @@ int main(int argc, char** argv) {
                       std::fabs(shot.ground_height - expected.ground) < 2e-5F,
                   "crest Quantumtorpedo sample matches original trajectory");
         }
+
+        // Same two-car setup and pose, with Plasma prepared instead of Quantumtorpedo
+        // (mcr13-r51-w47-plasma-crest-a). Its unchanged Z falls below rising ground.
+        projectiles.reset({2, -1, -1});
+        equipment.front[0] = {1U, 1U, 1U};
+        car = car_state();
+        car.pos_x = 0.0;
+        car.pos_y = 2.4;
+        car.yaw = 0.0;
+        car.forward_x = 1.0;
+        car.forward_y = 0.0;
+        for (std::uint32_t tick = 0; tick <= 601U; ++tick) {
+            const bool held = tick >= 504U && tick <= 620U;
+            projectiles.update(car, *model0, original_half_extent, equipment,
+                               {held, false, false}, {tick == 504U, false, false});
+            if (tick == 590U || tick == 600U) {
+                check(projectiles.shots().size() == 1U, "crest Plasma remains live before ground contact");
+                if (projectiles.shots().size() == 1U) {
+                    const auto& shot = projectiles.shots()[0];
+                    const float x = tick == 590U ? 3.351711273F : 3.726710320F;
+                    const float ground = tick == 590U ? 0.000280397F : 0.039677009F;
+                    check(std::fabs(shot.motion.position.x - x) < 2e-5F &&
+                              std::fabs(shot.motion.position.z - 0.04F) < 2e-5F &&
+                              std::fabs(shot.ground_height - ground) < 2e-5F,
+                          "crest Plasma height and ground match the original");
+                }
+            }
+            if (tick == 601U)
+                check(projectiles.shots().empty() && projectiles.expired().size() == 1U &&
+                          projectiles.expired()[0].reason == FunProjectileExpiry::ground,
+                      "crest Plasma expires on rising ground at the original tick");
+        }
     }
 
     if (failures != 0) {
