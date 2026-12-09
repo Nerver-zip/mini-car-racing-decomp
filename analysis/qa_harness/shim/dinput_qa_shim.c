@@ -471,6 +471,7 @@ static uint32_t g_fun_weapon_visual_trace = 0U;
 static uint32_t g_fun_weapon_visual_pixels = 0U;
 static uint32_t g_fun_weapon_visual_visibility = 0U;
 static uint32_t g_fun_scene_order_trace = 0U;
+static uint32_t g_fun_shadow_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
 static uint32_t g_fun_sprite_visibility = 0U;
 static uint32_t g_fun_bonus_trace = 0U;
@@ -970,6 +971,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_weapon_visual_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_PIXELS")) {
         g_fun_weapon_visual_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_SHADOW_PIXELS")) {
+        g_fun_shadow_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SCENE_ORDER_TRACE")) {
         g_fun_scene_order_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_VISIBILITY")) {
@@ -1677,6 +1680,39 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
         DWORD written = 0U;
         WriteFile(pixel_file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
         ++pixel_rows;
+    }
+}
+
+/* Capture the local original ground-shadow draw, bounded to the prepared
+ * first Laser frame. The call-through preserves the original rendering. */
+static void __fastcall hook_fun_shadow(void* object, uint32_t unused_edx,
+                                       void* pixels, void* visibility, int flag) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U;
+    uint32_t framebuffer = 0U, pitch = 0U;
+    const uint32_t tick = g_pending_frame_sim_tick;
+    if (g_fun_shadow_pixels && object && tick == 504U && rows < 8U) {
+        framebuffer = rd_u32(object, 0x104U);
+        pitch = rd_u32(object, 0x108U);
+        if (framebuffer < 0x10000U || framebuffer >= 0x7fff0000U || pitch != 640U)
+            framebuffer = 0U;
+        if (framebuffer && file == INVALID_HANDLE_VALUE)
+            file = CreateFileA(QA_IO_DIR "\\fun_shadow_pixels.bin", GENERIC_WRITE,
+                FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (framebuffer && file != INVALID_HANDLE_VALUE) {
+            const uint32_t header[] = {tick, pitch, 220U, (uint32_t)flag};
+            DWORD written = 0U;
+            WriteFile(file, header, sizeof(header), &written, 0);
+            WriteFile(file, object, 0x2b0U, &written, 0);
+            WriteFile(file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
+        } else framebuffer = 0U;
+    }
+    typedef void (__fastcall *shadow_fn)(void*, uint32_t, void*, void*, int);
+    ((shadow_fn)(uintptr_t)0x00413a10U)(object, unused_edx, pixels, visibility, flag);
+    if (framebuffer) {
+        DWORD written = 0U;
+        WriteFile(file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
+        ++rows;
     }
 }
 
@@ -2485,6 +2521,7 @@ static const HookSite g_hook_sites[] = {
     { "flat_face",  0x00413E2BU, TARGET_FLAT_FACE,    (void*)hook_flat_face },
     { "sprite_blit0", 0x00423F66U, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
     { "sprite_blit1", 0x004241ABU, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
+    { "fun_shadow", 0x00423EB5U, 0x00413A10U, (void*)hook_fun_shadow },
     { "weapon_visual", 0x004244CEU, 0x00437E70U, (void*)hook_weapon_visual },
     { "smoke_quad", 0x00439F25U, 0x0043A090U, (void*)hook_smoke_quad },
     /* MCR-10 c4-bounce sf capture: the minimal all-proven trampoline at
@@ -2503,6 +2540,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
+        if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
@@ -2547,6 +2585,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
+        if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;

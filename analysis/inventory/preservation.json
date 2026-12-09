@@ -2971,7 +2971,7 @@
     "src/render/native_visibility_runs.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Rasterizes the projected quad with row masks and RGB565 channel-halving.",
+   "fidelity_scope": "Rasterizes the projected quad with row masks, selecting a course-colored solid fill for mode 1 or RGB565 channel-halving in the compared alternate mode.",
    "id": "fn_00417050",
    "implementation": "partial",
    "known_divergences": [],

@@ -2044,7 +2044,8 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
-     "analysis/evidence/MCR-10-C21-DISAPPEARANCE.md"
+     "analysis/evidence/MCR-10-C21-DISAPPEARANCE.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
     ]
    },
    {
@@ -9393,12 +9394,12 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE` for same-call behavioral match",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A1 replay matches 539 footprint pixels against a separate original state; other formats, modes and inputs are not reconstructed.",
+     "limitations": "A1 replay matches 539 footprint pixels against a separate original state. A prepared Fun capture observes mode 1, course color 0x787671 and 423 changed pixels of 0x2924; the aligned native Laser region matches at five sampled frames. Other formats, settings, courses and inputs remain unverified; see [round 110](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-solid-shadow-and-aligned-laser-frames-rounds-108110).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_visibility_runs.cpp"
      ],
-     "responsibility": "Rasterizes the projected quad with row masks and RGB565 channel-halving.",
+     "responsibility": "Rasterizes the projected quad with row masks, selecting a course-colored solid fill for mode 1 or RGB565 channel-halving in the compared alternate mode.",
      "row_index": 120,
      "section": "Vehicle rendering (MCR-05/06)"
     }

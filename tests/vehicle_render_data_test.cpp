@@ -902,6 +902,14 @@ int main() {
                     pixels[0] == 0x7befU && pixels[1] == 0xffffU &&
                     pixels[4] == 0x7befU && pixels[5] == 0xffffU,
                     "ground shadow halves RGB565 only in unmasked spans");
+        std::fill(pixels.begin(), pixels.end(), 0xffffU);
+        const auto flat = mcr::render::original_flat_ground_shadow_rgb565(0x787671U);
+        ok &= check(flat == 0x2924U &&
+                    mcr::render::apply_native_ground_shadow_rgb565(
+                        pixels, 4, 4, square, rows, 0, 1, flat) &&
+                    pixels[0] == 0x2924U && pixels[1] == 0xffffU &&
+                    pixels[4] == 0x2924U && pixels[5] == 0xffffU,
+                    "non-realistic ground shadow fills original course color only in unmasked spans");
     }
 
     {

@@ -342,6 +342,7 @@ struct NativeRenderer::Impl {
     std::vector<NativeProjectedVertex> ground_shadow_polygon;
     std::int32_t ground_shadow_top{};
     std::uint16_t ground_shadow_mask{};
+    std::optional<std::uint16_t> ground_shadow_flat_color;
     std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth>
         race_smoke_noise_table{[]() {
             std::array<std::uint8_t, kNativeSmokeNoiseRows * kNativeSmokeNoiseWidth> t{};
@@ -1131,7 +1132,7 @@ struct NativeRenderer::Impl {
         }
         if (race_projection_enabled && ground_shadow_runs &&
             !apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
-                ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask))
+                ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask, ground_shadow_flat_color))
             throw std::runtime_error("race ground shadow exceeds its bounded surface or runs");
         // FUN_00423c50 pass order: terrain + skids (0x423cbb) -> ground shadows
         // (0x423dbc) -> smoke/dust ribbons (0x424093) -> vehicle bodies (0x42410a).
@@ -2022,7 +2023,8 @@ void NativeRenderer::clear_race_visibility() {
 
 void NativeRenderer::replace_race_ground_shadow(
     std::vector<NativeProjectedVertex> polygon, NativeVisibilityRuns runs,
-    std::int32_t top, std::uint16_t mask) {
+    std::int32_t top, std::uint16_t mask, std::optional<std::uint16_t> flat_color) {
+    impl_->ground_shadow_flat_color = flat_color;
     impl_->ground_shadow_polygon = std::move(polygon);
     impl_->ground_shadow_runs = std::move(runs);
     impl_->ground_shadow_top = top;

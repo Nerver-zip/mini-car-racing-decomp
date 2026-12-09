@@ -199,10 +199,13 @@ struct NativeSkidWheelTrail {
 
 // Apply the RGB565 half-intensity branch of FUN_00417050 to a projected
 // polygon and its row runs. This is a bounded software surface operation.
+// A supplied solid color selects the original non-realistic shadow mode.
+[[nodiscard]] std::uint16_t original_flat_ground_shadow_rgb565(std::uint32_t rgb) noexcept;
 [[nodiscard]] bool apply_native_ground_shadow_rgb565(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     std::span<const NativeProjectedVertex> polygon,
-    const NativeVisibilityRuns& runs, std::int32_t top, std::uint16_t mask);
+    const NativeVisibilityRuns& runs, std::int32_t top, std::uint16_t mask,
+    std::optional<std::uint16_t> flat_color = std::nullopt);
 
 enum class NativeVisibilityRunError {
     invalid_bounds,

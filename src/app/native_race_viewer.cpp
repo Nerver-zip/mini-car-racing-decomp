@@ -158,6 +158,7 @@ struct Options {
     // Options "Car Graphics": 0 Normal, 1 Good, 2 Excellent. The Time Trial
     // draws Normal as Good (0x41eed3..0x41eeee).
     std::size_t car_graphics{1U};
+    bool realistic_car_shadow{};
     bool drive_mode{};
     bool no_audio{};
     unsigned master_volume{100U};  // original 0..100 Sound-Volume
@@ -215,7 +216,8 @@ struct NativeDriveSceneProfile {
     const std::optional<render::NativeRaceGroundShadow>& shadow,
     std::int32_t viewport_width,
     std::int32_t viewport_height,
-    std::uint16_t shadow_mask) {
+    std::uint16_t shadow_mask,
+    std::optional<std::uint16_t> flat_color = std::nullopt) {
     if (!shadow || !visibility || viewport_width <= 0 || viewport_height <= 0) {
         renderer.clear_race_ground_shadow();
         return true;
@@ -240,7 +242,7 @@ struct NativeDriveSceneProfile {
     renderer.replace_race_ground_shadow(
         std::vector<render::NativeProjectedVertex>(
             shadow->polygon.begin(), shadow->polygon.end()),
-        *ground, clamped_top, shadow_mask);
+        *ground, clamped_top, shadow_mask, flat_color);
     return true;
 }
 
@@ -408,6 +410,8 @@ void print_usage(std::ostream& out, const char* executable) {
             if (!parse_size(take("--car-graphics"), options.car_graphics) ||
                 options.car_graphics > 2U)
                 throw std::runtime_error("--car-graphics must be 0, 1 or 2");
+        } else if (arg == "--realistic-car-shadow") {
+            options.realistic_car_shadow = true;
         } else if (arg == "--variant") {
             std::size_t parsed{};
             if (!parse_size(take("--variant"), parsed) ||
@@ -4835,7 +4839,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     renderer, course.visibility, course.camera, shadow,
                     static_cast<std::int32_t>(raster_width),
                     static_cast<std::int32_t>(raster_height),
-                    shadow_vis_mask)) {
+                    shadow_vis_mask,
+                    // FUN_0044c953 loads metadata word 39 as the course color;
+                    // Fun modes honor the profile's shadow setting (Time Trial forces alpha).
+                    options.sandbox_course && !options.realistic_car_shadow
+                        ? std::optional{render::original_flat_ground_shadow_rgb565(
+                              course.payload.metadata_words[39U])}
+                        : std::nullopt)) {
                 throw std::runtime_error(
                     "dynamic ground-shadow visibility could not be rebuilt");
             }

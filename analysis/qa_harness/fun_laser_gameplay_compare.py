@@ -57,6 +57,12 @@ def main():
                          for y in range(box[1],box[3]) for x in range(box[0],box[2]))
         print(f'original={ot} native={nt} shots=2 box={box} rgb565_mismatches={mismatches}/2501')
         if ot == 504:
+            car_box = (280, 70, 400, 150)
+            car_mismatches = sum(rgb565(original.getpixel((x, y))) != rgb565(native.getpixel((x, y)))
+                for y in range(car_box[1], car_box[3]) for x in range(car_box[0], car_box[2]))
+            print(f'first_frame_car_and_lasers_rgb565_mismatches={car_mismatches}/9600')
+            if car_mismatches:
+                raise ValueError('first-frame car and Laser region differs')
             # Record 1 is the second top-view Laser blit; compare original's
             # before/after buffers against the final native frame.
             area = 640*220
@@ -72,8 +78,8 @@ def main():
             print(f'first_frame_original_second_draw_reverted_in_native={covered}')
             if covered:
                 raise ValueError('first-frame Laser pixels remain hidden')
-        elif mismatches:
-            raise ValueError(f'later Laser-region mismatch at {ot}/{nt}')
+        if mismatches:
+            raise ValueError(f'Laser-region mismatch at {ot}/{nt}')
 
 
 if __name__ == '__main__':

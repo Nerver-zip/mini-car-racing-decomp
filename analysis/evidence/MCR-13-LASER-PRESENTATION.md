@@ -913,3 +913,51 @@ they visually lie under the car where its shadow appears. This identifies an
 earlier-stage discrepancy; its exact original producer has not yet been
 traced. The other six require separate analysis. None of this establishes
 full pixel-perfect Laser or scene rendering.
+
+## Original solid shadow and aligned Laser frames (rounds 108–110)
+
+The seeded original profile explicitly sets realistic shadows off. In the
+isolated `mcr13-r108-shadow` run, a read-only probe at the vehicle shadow
+call observed renderer `+0x100 == 1` and course color `+0x120 == 0x787671`.
+Its first attempted before/after buffer was the wrong target and changed zero
+pixels; it is not evidence of shadow output. The corrected r109 probe reads
+the call's actual target at renderer `+0x104/+0x108`, set by the caller at
+`0x423dee..0x423df4`. Its manifest reports the pinned executable and DAT,
+verified hooks, race entry and restored profile. In the first player-0
+shadow call at tick 504, exactly 423 RGB565 pixels change, all to `0x2924`.
+The next original call belongs to the other car. The runtime capture is
+ignored locally and can be checked by:
+
+```sh
+python3 analysis/qa_harness/fun_shadow_capture_compare.py \
+  analysis/raw/qa-harness/mcr13-r109-shadow/qa-io/fun_shadow_pixels.bin
+```
+
+The corrected capture uses the round-105 original command with
+`--shim FUN_SHADOW_PIXELS=1`, and the probe snapshots the original target
+before and after the unchanged call to `FUN_00413a10`. Static instructions
+`0x4171cb..0x41726a` compute each RGB component of the course color divided
+by three when mode equals 1; `0x4173ff..0x41749e` fill visible spans with
+that packed color. `0x44c948..0x44c95f` load the color from course metadata
+word 39, and `0x4235c5..0x4235db` pass it to the vehicle renderer. The
+observed `0x787671` converts to `0x2924` in RGB565. For the other original
+mode, the prior A1 evidence documents channel halving.
+
+Native Fun races now pass the frontend's realistic-shadow setting into the
+race viewer. With the setting off, the existing bounded visibility-masked
+shadow polygon uses the original course-derived flat color; with it on, the
+existing channel-halving path remains. Time Trial retains its forced
+channel-halving setting. This corrects an earlier omission where Fun always
+used the translucent path, irrespective of the setting.
+
+In the state-aligned r110 native capture, all five 61×41 RGB565 regions around
+both Laser shots match their original counterparts exactly, including the
+first frame (0/2501 mismatches versus 194 before the scene-order and shadow
+fixes). A larger first-frame 120×80 region containing the car, its shadow and
+both beams also has 0/9600 RGB565 mismatches. The comparator now fails on any mismatch in those regions. Reproduce
+with the round-105 native command using capture directory
+`analysis/raw/qa-harness/mcr13-r110-shadow-aligned` and pass it to
+`fun_laser_gameplay_compare.py`. This is one prepared pose and five sampled
+frames. Other courses, shadow settings, cameras, moving cars, weapons, object
+interactions and full-frame equality remain unverified; the two full scenes
+still differ in participant count and HUD.

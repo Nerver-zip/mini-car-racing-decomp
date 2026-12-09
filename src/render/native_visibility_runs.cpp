@@ -817,10 +817,19 @@ bool native_weapon_pixel_visible(
     return false;
 }
 
+std::uint16_t original_flat_ground_shadow_rgb565(std::uint32_t rgb) noexcept {
+    const auto red = ((rgb >> 16U) & 0xffU) / 3U;
+    const auto green = ((rgb >> 8U) & 0xffU) / 3U;
+    const auto blue = (rgb & 0xffU) / 3U;
+    return static_cast<std::uint16_t>(((red >> 3U) << 11U) |
+        ((green >> 2U) << 5U) | (blue >> 3U));
+}
+
 bool apply_native_ground_shadow_rgb565(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     std::span<const NativeProjectedVertex> polygon,
-    const NativeVisibilityRuns& runs, std::int32_t top, std::uint16_t mask) {
+    const NativeVisibilityRuns& runs, std::int32_t top, std::uint16_t mask,
+    std::optional<std::uint16_t> flat_color) {
     if (width <= 0 || height <= 0 || static_cast<std::uint64_t>(width) *
         static_cast<std::uint64_t>(height) != pixels.size()) return false;
     const auto result = rasterize_native_projected_polygon(polygon, width, height);
@@ -842,7 +851,7 @@ bool apply_native_ground_shadow_rgb565(
                     if ((run.code & mask) == 0U) {
                         auto& pixel = pixels[static_cast<std::size_t>(span.y) *
                             static_cast<std::size_t>(width) + static_cast<std::size_t>(x)];
-                        pixel = static_cast<std::uint16_t>((pixel >> 1U) & 0x7befU);
+                        pixel = flat_color.value_or(static_cast<std::uint16_t>((pixel >> 1U) & 0x7befU));
                     }
                     break;
                 }

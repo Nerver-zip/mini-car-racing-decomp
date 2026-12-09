@@ -139,7 +139,8 @@ public:
     void clear_race_visibility();
     void replace_race_ground_shadow(std::vector<NativeProjectedVertex> polygon,
                                     NativeVisibilityRuns runs, std::int32_t top,
-                                    std::uint16_t mask);
+                                    std::uint16_t mask,
+                                    std::optional<std::uint16_t> flat_color = std::nullopt);
     void clear_race_ground_shadow();
     void set_race_smoke_noise_table(
         std::span<const std::uint8_t,
