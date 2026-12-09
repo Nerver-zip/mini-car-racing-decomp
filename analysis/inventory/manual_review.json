@@ -1170,7 +1170,7 @@
  "understanding_overrides": {
   "fn_00438020": {
    "binary_understanding": "analyzed",
-   "rationale": "Pinned x86 decodes the inner RGB565 blend; captured pre/post Laser pixels are consistent with it. Interpolation and visibility remain unreconstructed; see MCR-13-LASER-PRESENTATION.md."
+   "rationale": "Pinned x86 and 20 captured unoccluded Laser draws establish bounded quad scan conversion and RGB565 blend with original projected vertices, palette and tables. Projection, visibility and native integration remain unresolved; see MCR-13-LASER-PRESENTATION.md."
   },
   "fn_00411e10": {
    "binary_understanding": "analyzed",

@@ -2044,6 +2044,28 @@ int main() {
                     "weapon visual RGB565 blend covers transparent, opaque and mixed pixels");
     }
     {
+        using mcr::render::OriginalWeaponVisualVertex;
+        mcr::render::OriginalWeaponVisualLookup lookup;
+        lookup.alpha.fill(8U);
+        std::array<std::uint16_t, 32U> palette{};
+        palette[0] = 0xf800U;
+        const std::array<OriginalWeaponVisualVertex, 4U> quad{{
+            {1 << 16, 1}, {5 << 16, 1}, {5 << 16, 4}, {1 << 16, 4}}};
+        std::array<std::uint16_t, 36U> pixels{};
+        const bool drawn = mcr::render::rasterize_original_weapon_visual_unoccluded(
+            pixels, 6, 6, quad, lookup, palette);
+        bool correct = drawn;
+        for (int y = 0; y < 6; ++y) for (int x = 0; x < 6; ++x) {
+            const auto expected = y >= 1 && y < 4 && x >= 1 && x < 5 ? 0xf800U : 0U;
+            correct &= pixels[static_cast<std::size_t>(y * 6 + x)] == expected;
+        }
+        ok &= check(correct, "weapon quad uses half-open scanline and edge bounds");
+        const auto before = pixels;
+        ok &= check(!mcr::render::rasterize_original_weapon_visual_unoccluded(
+                        pixels, 7, 6, quad, lookup, palette) && pixels == before,
+                    "weapon quad rejects undersized surfaces");
+    }
+    {
         std::array<float, 16U> matrix{};
         matrix[0] = matrix[5] = 256.0F;
         matrix[10] = matrix[15] = 1.0F;

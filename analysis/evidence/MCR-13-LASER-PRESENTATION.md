@@ -252,6 +252,9 @@ no pixel-parity claim follows from these records alone.
 
 ## Original before-and-after pixel capture and blend helper
 
+The initial conclusions in this section were superseded for unoccluded scan
+conversion by the direct comparison in the next section.
+
 The isolated `mcr13-r87-laser-pixels` run uses the same purchased Laser and
 prepared target, with `FUN_WEAPON_VISUAL_TRACE=1` and
 `FUN_WEAPON_VISUAL_PIXELS=1`. The opt-in probe records each 640×220 RGB565
@@ -281,3 +284,58 @@ palette entry the original used for any pixel. The table index interpolation,
 quad projection, clipping and visibility still need reconstruction and direct
 pixel comparison. The helper is not yet connected to the native beam; the
 existing beam remains an explicitly inaccurate placeholder.
+
+## Captured unoccluded quad scan conversion
+
+For the pinned executable SHA-256
+`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+inspection of `FUN_00438020` (RVA `0x38020`, instructions
+`0x438020..0x4386a4`) identifies edge stepping in 16.16 X and integer U/V,
+with signed division truncating toward zero. The four local vertex texture
+coordinates are `(0x3fff,0)`, `(0,0)`, `(0,0x0fff)`, `(0x3fff,0x0fff)`.
+A span packs U and V into a 32-bit accumulator and indexes the converted
+lookup tables using `((packed >> 2) & 0x3fc0) | (packed >> 24)`.
+The implementation covers the bounded convex, unoccluded path only.
+
+The portable scan converter was given each captured draw's original projected
+vertices and palette, original before-draw viewport, and lookup table bytes
+read locally from the pinned executable at file offsets `0x6404c` and
+`0x6444c`. It reproduces the entire after-draw viewport for all 20 captured
+calls: `records=20 changed_pixels=1880 mismatches=0`. This comparison checks
+unchanged pixels too. The test is reproducible with the ignored r87 capture:
+
+```sh
+sha256sum original/asphalt-duell/AsphaltDuell.exe
+c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_quad_verify.cpp \
+  build/core/libmcr_vehicle_render_data.a build/core/libmcr_core.a -o /tmp/mcr-quad-verify
+/tmp/mcr-quad-verify \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual.bin \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual_pixels.bin \
+  original/asphalt-duell/AsphaltDuell.exe
+```
+
+Verify the executable hash above before running: the comparator does not check
+it. The captures cover two shots in two views of one prepared Laser encounter;
+they do not prove other angles, clipping, visibility runs, effects, or complete
+native frame parity. Native projection and palette generation are not recovered,
+and the native game still uses the clearly inaccurate placeholder beam. The
+new rasterizer is not yet integrated into that game path.
+
+The original `FUN_00437eb0` (RVA `0x37eb0`, instructions
+`0x437ec7..0x437f51`) multiplies each local vertex by the fixed-point matrix
+at context `+0x19c`; the original caller supplies the screen origin stored at
+`+0x0c` and `+0x10`. For these recorded, non-overflowing values, the resulting
+absolute screen X is `(origin_x << 16) + dot(matrix_x, vertex) +
+(matrix_x_translation << 8)`; screen Y is the corresponding origin minus the
+matrix Y result, shifted right 16. An independent check of the stored matrices,
+vertices and resulting screen coordinates reports `records=20 vertices=80
+mismatches=0`:
+
+```sh
+python3 analysis/qa_harness/fun_weapon_projection_verify.py \
+  analysis/raw/qa-harness/mcr13-r87-laser-pixels/qa-io/fun_weapon_visual.bin
+```
+
+This checks captured intermediate values against each other. It does not show
+that the native game constructs the same matrix or screen origin, and it does
+not test overflow, clipping or visibility.

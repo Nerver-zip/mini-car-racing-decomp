@@ -8476,7 +8476,7 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
     "src/render/fun_projectile_visual.cpp"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Rasterizes the subtype-4 weapon quad using interpolated lookup indices, visibility runs, palette and RGB565 blending.",
    "id": "fn_00438020",
    "implementation": "partial",

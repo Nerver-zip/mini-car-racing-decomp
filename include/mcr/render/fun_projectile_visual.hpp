@@ -27,6 +27,20 @@ struct OriginalWeaponVisualLookup {
     std::uint16_t destination, std::uint8_t alpha,
     std::uint16_t palette_color) noexcept;
 
+struct OriginalWeaponVisualVertex {
+    std::int32_t x_16_16{};
+    std::int16_t y{};
+};
+
+// FUN_00438020 scan conversion for a bounded convex quad with no occlusion.
+// Lookup tables, projected vertices, and RGB565 palette are caller-provided.
+// General visibility runs and original projection are not implemented here.
+[[nodiscard]] bool rasterize_original_weapon_visual_unoccluded(
+    std::span<std::uint16_t> pixels, std::int32_t pitch, std::int32_t height,
+    std::span<const OriginalWeaponVisualVertex, 4U> vertices,
+    const OriginalWeaponVisualLookup& lookup,
+    std::span<const std::uint16_t, 32U> palette) noexcept;
+
 // Bounded approximation of the original Laser subtype-4 visual. Its dimensions
 // and green palette use the original initializer; projection of the quad,
 // texture, color blending, depth ordering and occlusion are not yet recovered.

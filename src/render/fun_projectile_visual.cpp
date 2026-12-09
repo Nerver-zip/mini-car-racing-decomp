@@ -30,6 +30,68 @@ std::uint16_t blend_original_weapon_visual_pixel(
     return static_cast<std::uint16_t>(blend(0xf800U) | blend(0x07e0U) | blend(0x001fU));
 }
 
+bool rasterize_original_weapon_visual_unoccluded(
+    std::span<std::uint16_t> pixels, std::int32_t pitch, std::int32_t height,
+    std::span<const OriginalWeaponVisualVertex, 4U> vertices,
+    const OriginalWeaponVisualLookup& lookup,
+    std::span<const std::uint16_t, 32U> palette) noexcept {
+    if (pitch <= 0 || height <= 0 ||
+        static_cast<std::uint64_t>(pitch) * static_cast<std::uint64_t>(height) > pixels.size()) return false;
+    struct Edge {
+        std::int32_t y0{}, y1{};
+        std::int64_t x{}, dx{}, u{}, du{}, v{}, dv{};
+    };
+    constexpr std::array<std::array<std::int32_t, 2U>, 4U> uv{{
+        {{0x3fff, 0}}, {{0, 0}}, {{0, 0x0fff}}, {{0x3fff, 0x0fff}}
+    }};
+    std::array<Edge, 4U> edges{};
+    std::size_t count = 0U;
+    int first_y = vertices[0].y, last_y = vertices[0].y;
+    for (std::size_t i = 0; i < 4U; ++i) {
+        const auto j = (i + 1U) % 4U;
+        first_y = std::min(first_y, static_cast<int>(vertices[i].y));
+        last_y = std::max(last_y, static_cast<int>(vertices[i].y));
+        if (vertices[i].y == vertices[j].y) continue;
+        const bool forward = vertices[i].y < vertices[j].y;
+        const auto a = forward ? i : j, b = forward ? j : i;
+        const auto dy = static_cast<std::int64_t>(vertices[b].y) - vertices[a].y;
+        edges[count++] = Edge{vertices[a].y, vertices[b].y, vertices[a].x_16_16,
+            (static_cast<std::int64_t>(vertices[b].x_16_16) - vertices[a].x_16_16) / dy,
+            uv[a][0], (uv[b][0] - uv[a][0]) / dy,
+            uv[a][1], (uv[b][1] - uv[a][1]) / dy};
+    }
+    for (int y = std::max(0, first_y); y < std::min(height, last_y); ++y) {
+        struct Point { std::int64_t x{}, u{}, v{}; };
+        std::array<Point, 4U> hits{}; std::size_t n = 0U;
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto& e = edges[i];
+            if (y < e.y0 || y >= e.y1) continue;
+            const auto t = static_cast<std::int64_t>(y - e.y0);
+            hits[n++] = Point{e.x + t * e.dx, e.u + t * e.du, e.v + t * e.dv};
+        }
+        if (n != 2U) continue;
+        if (hits[0].x > hits[1].x) std::swap(hits[0], hits[1]);
+        const auto left = hits[0].x >> 16, right = hits[1].x >> 16;
+        const auto width = right - left;
+        if (width <= 0) continue;
+        const auto du = (hits[1].u - hits[0].u) / width;
+        const auto dv = (hits[1].v - hits[0].v) / width;
+        auto packed = (static_cast<std::uint32_t>(hits[0].u) << 16U) |
+                      (static_cast<std::uint32_t>(hits[0].v) & 0xffffU);
+        const auto step = (static_cast<std::uint32_t>(du) << 16U) |
+                          (static_cast<std::uint32_t>(dv) & 0xffffU);
+        if (left < 0) packed -= step * static_cast<std::uint32_t>(left);
+        for (auto x = std::max<std::int64_t>(0, left); x < std::min<std::int64_t>(pitch, right); ++x) {
+            const auto index = ((packed >> 2U) & 0x3fc0U) | (packed >> 24U);
+            if (index >= lookup.alpha.size() || lookup.intensity[index] >= palette.size() || lookup.alpha[index] > 8U) return false;
+            auto& dst = pixels[static_cast<std::size_t>(y) * static_cast<std::size_t>(pitch) + static_cast<std::size_t>(x)];
+            dst = blend_original_weapon_visual_pixel(dst, lookup.alpha[index], palette[lookup.intensity[index]]);
+            packed += step;
+        }
+    }
+    return true;
+}
+
 void draw_approximate_laser(std::span<std::uint16_t> pixels, std::int32_t width,
                             std::int32_t height,
                             formats::AsphaltDuellCoursePoint p,

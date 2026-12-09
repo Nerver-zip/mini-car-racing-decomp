@@ -4014,6 +4014,16 @@
     ]
    },
    {
+    "address": "0x00437eb0",
+    "function_id": "fn_00437eb0",
+    "function_name": "FUN_00437eb0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
+    ]
+   },
+   {
     "address": "0x00438020",
     "function_id": "fn_00438020",
     "function_name": "FUN_00438020",
@@ -5705,10 +5715,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 13,
-   "one_to_one": 416,
+   "one_to_one": 417,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 434
+  "unique_addresses": 435
  },
  "evidence_only_addresses": [
   {
@@ -11336,10 +11346,10 @@
      "evidence_docs": [
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`STATIC_VERIFIED` for the inner blend; one captured Laser run is consistent with it",
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for 20 captured unoccluded Laser draws using original projected vertices, palette and lookup tables",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The comparison tries possible palette and alpha values for each pixel; actual indices, interpolation, projection, clipping and visibility are not reconstructed. Native uses a placeholder beam. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#original-before-and-after-pixel-capture-and-blend-helper).",
+     "limitations": "All captured viewport pixels match in this bounded comparison. Projection, palette generation, visibility, other angles and integration into the native game remain unverified; the native beam remains a placeholder. See [Laser evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#captured-unoccluded-quad-scan-conversion).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/fun_projectile_visual.cpp"
