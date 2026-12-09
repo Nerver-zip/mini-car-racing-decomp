@@ -6,6 +6,7 @@
 #include "mcr/simulation/original_object_contact.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cmath>
@@ -77,11 +78,12 @@ struct RearContactTarget {
 // Slot allocation and full-pool eviction follow FUN_0040f630 through
 // FunRearObjectPool (index-order scans; bucket lists are membership only, so
 // bucket order cannot change the chosen slot). Not modelled: the object-bucket
-// broadphase (the native pass tests all objects and all targets), intra-tick
-// object order (creation order here, bucket order in the original), the
+// broadphase window (the native pass tests all objects and all targets), the
 // definition table at +0x1cc, and complete sound/spark ordering.
 class FunRearMineWorld {
 public:
+    explicit FunRearMineWorld(float world_half_extent = 10.0F) noexcept
+        : world_half_extent_(world_half_extent) {}
     struct Mine {
         float x{};
         float y{};
@@ -100,6 +102,7 @@ public:
         std::uint8_t deployer{};
         bool damage_applied{};  // unblocked damage was applied to the victim
         bool blocked{};         // damage was requested and blocked by protection
+        std::size_t object_slot{};  // pool slot, in original dispatch order
     };
     struct Update {
         bool charge_consumed{};
@@ -187,33 +190,42 @@ public:
     // processed in the given order; the drive loop passes ascending participant
     // ids. Objects consumed for one target are not tested for later targets.
     void contact_pass(std::span<RearContactTarget> targets, Update& result) {
+        // FUN_0040f900 walks buckets in ascending order, then each bucket's
+        // head-linked records newest first. The vector retains creation order;
+        // reverse it before a stable bucket sort to reconstruct those chains.
+        std::vector<Mine*> ordered;
+        ordered.reserve(mines_.size());
+        for (auto it = mines_.rbegin(); it != mines_.rend(); ++it) ordered.push_back(&*it);
+        std::stable_sort(ordered.begin(), ordered.end(), [this](const Mine* a, const Mine* b) {
+            return bucket_index(a->x) < bucket_index(b->x);
+        });
+        std::array<bool, kFunRearPoolCapacity> removed{};
         for (auto& target : targets) {
             const auto recovery_before = target.car.recovery_timer;
-            for (auto it = mines_.begin(); it != mines_.end();) {
-                const bool self = it->deployer == target.participant;
+            for (Mine* mine : ordered) {
+                if (removed[mine->slot]) continue;
+                const bool self = mine->deployer == target.participant;
                 const bool contact = original_object_contact(
-                    target.car, target.params, it->x, it->y, it->z, contact_radius(it->definition));
-                if (self && !contact) it->owner_separated = true;
-                if (!contact || (self && !it->owner_separated)) {
-                    ++it;
-                    continue;
-                }
-                if (dispatch(*it, target, recovery_before, result)) it = erase_mine(it);
-                else ++it;
+                    target.car, target.params, mine->x, mine->y, mine->z, contact_radius(mine->definition));
+                if (self && !contact) mine->owner_separated = true;
+                if (!contact || (self && !mine->owner_separated)) continue;
+                if (dispatch(*mine, target, recovery_before, result)) removed[mine->slot] = true;
             }
         }
-        for (auto it = mines_.begin(); it != mines_.end();) {
-            --it->lifetime;
-            if (it->lifetime < 0) {
-                if (it->definition == 4) {
-                    result.cluster_expirations.push_back({it->x, it->y, it->z});
-                    result.cluster_deployers.push_back(it->deployer);
+        for (Mine* mine : ordered) {
+            if (removed[mine->slot]) continue;
+            --mine->lifetime;
+            if (mine->lifetime < 0) {
+                if (mine->definition == 4) {
+                    result.cluster_expirations.push_back({mine->x, mine->y, mine->z});
+                    result.cluster_deployers.push_back(mine->deployer);
                 }
-                it = erase_mine(it);
-            } else {
-                ++it;
+                removed[mine->slot] = true;
             }
         }
+        for (auto it = mines_.begin(); it != mines_.end();)
+            if (removed[it->slot]) it = erase_mine(it);
+            else ++it;
     }
 
     // Owner-only convenience: deploy for `participant` and test that one
@@ -230,6 +242,18 @@ public:
     }
 
 private:
+    [[nodiscard]] int bucket_index(float x) const noexcept {
+        // Original FUN_0040f630: truncation toward zero after x87 arithmetic.
+        // Out-of-range native fixture positions are clamped; original insertion
+        // outside the world is not verified.
+        if (!(world_half_extent_ > 0.0F) || !std::isfinite(x)) return 0;
+        const double scaled = (static_cast<double>(x) + world_half_extent_) * 64.0 /
+                              (2.0 * world_half_extent_);
+        if (scaled <= 0.0) return 0;
+        if (scaled >= 63.0) return 63;
+        return static_cast<int>(scaled);
+    }
+
     // Consumed or expired object: free its pool slot (unlink and timer -1 in the
     // original) and remove it from the creation-ordered list.
     std::vector<Mine>::iterator erase_mine(std::vector<Mine>::iterator it) {
@@ -254,7 +278,7 @@ private:
 
     static void note(Update& result, const RearContactTarget& target, const Mine& mine,
                      bool damage_applied, bool blocked) {
-        result.contacts.push_back({target.participant, mine.deployer, damage_applied, blocked});
+        result.contacts.push_back({target.participant, mine.deployer, damage_applied, blocked, mine.slot});
         if (mine.deployer == target.participant) {
             ++result.owner_contacts;
             if (damage_applied) ++result.owner_hits;
@@ -320,6 +344,7 @@ private:
 
     std::vector<Mine> mines_;  // creation order; slots are in pool_
     FunRearObjectPool pool_;
+    float world_half_extent_;
 };
 
 } // namespace mcr::simulation

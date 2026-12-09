@@ -13,6 +13,8 @@ tags:
 
 # Preservation and fidelity audit
 
+The numerical tables below are a historical MCR-11 snapshot. For current counts and fidelity classifications, use the regenerated [coverage summary](../analysis/inventory/COVERAGE-SUMMARY.md) and machine-readable audit.
+
 This audit answers a narrower and more defensible question than "how much of
 the game is decompiled": for every function recognized by the pinned Ghidra
 snapshot, what is known about it, what is implemented, and what has actually

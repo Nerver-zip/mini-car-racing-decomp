@@ -1049,10 +1049,11 @@
   },
   "fn_0040f900": {
    "fidelity": "verified_bounded",
-   "scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared world-41 Keep car position produces carrier 0 and score 1 through the original contact/coordinator path.",
+   "scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared Keep contact; two prepared rear-mine dispatch orders. The native bucket window has a known owner-latch divergence.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
-    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
    ]
   },
   "fn_0040fcd0": {
@@ -1221,7 +1222,7 @@
   },
   "fn_0040f900": {
    "binary_understanding": "analyzed",
-   "rationale": "Active world-object/vehicle iteration and its contact-to-dispatch call sequence documented in natural CTF evidence; one prepared owner mine return confirms the separation gate and removal."
+   "rationale": "Active world-object/vehicle iteration and contact dispatch documented in natural CTF and prepared owner returns. Prepared same- and adjacent-bucket traces verify ordering; the native bucket-window latch divergence remains."
   },
   "fn_0040fcd0": {
    "binary_understanding": "analyzed",
@@ -1309,6 +1310,12 @@
   }
  },
  "known_divergences": {
+  "fn_0040f900": {
+   "items": [
+    "D-26: original bucket-window filtering can leave an owner-separation latch unset where the native all-object pass arms it (prepared run mcr13-r55-rear-bucket-order-a)."
+   ],
+   "fidelity": "known_divergence"
+  },
   "fn_0040e6c0": {
    "items": [
     "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."

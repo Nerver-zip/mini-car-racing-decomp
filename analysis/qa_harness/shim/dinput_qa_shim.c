@@ -543,6 +543,12 @@ static uint32_t g_fun_proj_ground_rows = 0U;
  * the edge gate (0x4118a2) reads them, before the original call. */
 static uint32_t g_fun_d27_probe = 0U;
 static uint32_t g_fun_d27_rows = 0U;
+/* Read-only ordered dispatch trace for the rear-object manager. */
+static uint32_t g_fun_rear_order_trace = 0U;
+static uint32_t g_fun_rear_order_rows = 0U;
+/* Prepared two-object probe: shift P0 X by 0.02 before the second placement. */
+static uint32_t g_fun_rear_order_shift = 0U;
+static uint32_t g_fun_rear_order_near_separate = 0U;
 /* MCR-13 D-29 probe (read-only, FUN_CONTACT_PROBE=1 with FUN_TRACE): one row per
  * FUN_0040a680 call (owner-contact predicate, call site 0x4118f8): the vehicle
  * index, the predicate result, prev/cur shot position and the car fields the
@@ -974,6 +980,12 @@ static void parse_config_line(const char* key, const char* val) {
     } else if (c_streq(key, "FUN_PREPARE_REAR")) {
         g_fun_prepare_rear = parse_u32(val, 0);
         g_fun_rear_trace = g_fun_prepare_rear;
+    } else if (c_streq(key, "FUN_REAR_ORDER_TRACE")) {
+        g_fun_rear_order_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_REAR_ORDER_SHIFT")) {
+        g_fun_rear_order_shift = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_REAR_ORDER_NEAR_SEPARATE")) {
+        g_fun_rear_order_near_separate = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_REAR_TRACE")) {
         /* Trace only (MCR-13): records fun_rear_objects.bin / fun_rear_contact.bin
          * without preparing a rear item. Requires FUN_TRACE=1. */
@@ -2087,6 +2099,45 @@ static uint8_t __fastcall hook_fun_contact_pred(void* car, uint32_t unused,
     return result;
 }
 
+typedef void (__thiscall *fn_rear_dispatch_t)(void*, void*, uint32_t);
+
+/* Read-only wrapper at FUN_0040f900's dispatch call; the original dispatcher
+ * always runs with the same arguments, in its original order. */
+static void __fastcall hook_rear_dispatch(void* manager, uint32_t unused,
+                                          void* object, uint32_t victim) {
+    (void)unused;
+    const uint8_t* base = (const uint8_t*)manager + 0x348U;
+    const uint8_t* obj = (const uint8_t*)object;
+    if (g_fun_rear_order_trace && g_fun_trace && g_race_coord && obj >= base &&
+        obj < base + 600U * 32U && ((size_t)(obj - base) % 32U) == 0U &&
+        g_fun_rear_order_rows < 4000U) {
+        const uint32_t row[8] = {rd_u32(g_race_coord, OFF_COORD_TICK),
+            (uint32_t)((obj - base) / 32U), victim, (uint32_t)*(const uint16_t*)(obj + 0xcU),
+            rd_u32(obj, 0U), rd_u32(obj, 4U), rd_u32(obj, 8U), rd_u32(obj, 0x10U)};
+        static HANDLE file = INVALID_HANDLE_VALUE;
+        if (file == INVALID_HANDLE_VALUE) {
+            file = CreateFileA(QA_IO_DIR "\\fun_rear_dispatch.bin", GENERIC_WRITE,
+                               FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            /* Original manager bucket scale and broadphase expansion. */
+            HANDLE meta = CreateFileA(QA_IO_DIR "\\fun_rear_order_meta.bin", GENERIC_WRITE,
+                                      FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (meta != INVALID_HANDLE_VALUE) {
+                const uint32_t values[2] = {rd_u32((const uint8_t*)manager, 0x57b8U),
+                                            rd_u32((const uint8_t*)manager, 0x57bcU)};
+                DWORD written = 0;
+                WriteFile(meta, values, sizeof(values), &written, 0);
+                CloseHandle(meta);
+            }
+        }
+        if (file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0;
+            WriteFile(file, row, sizeof(row), &written, 0);
+            ++g_fun_rear_order_rows;
+        }
+    }
+    ((fn_rear_dispatch_t)(uintptr_t)0x0040FCD0U)(manager, object, victim);
+}
+
 typedef struct HookSite {
     const char* name;
     uint32_t    call_va;
@@ -2095,6 +2146,7 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "rear_dispatch", 0x0040FA12U, 0x0040FCD0U, (void*)hook_rear_dispatch },
     { "cosmetic_low_health", 0x0040B770U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "cosmetic_vehicle_impact", 0x00412691U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "cosmetic_terrain_impact", 0x00412915U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
@@ -2191,6 +2243,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 1: fail-closed verification of every 5-byte call rel32 signature. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
@@ -2232,6 +2285,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 2: atomic per-site rel32 redirect. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
@@ -2770,6 +2824,14 @@ static char __fastcall hook_loop_step(void* coord) {
     int frozen = is_countdown_frozen(cptr);
     uint8_t active_mask = frozen ? 0U : current_active_mask();
 
+    if (g_fun_rear_order_shift && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 511U) {
+        uint8_t* car = prepare_car_ptr(coord, 0U);
+        *(double*)(car + OFF_CAR_POS_X) += 0.02;
+        g_fun_rear_order_shift = 0U;
+        write_log_line("INFO FUN_REAR_ORDER_SHIFT moved P0 X by 0.02 before second placement");
+    }
+
     /* Research-only slot setup before an ordinary scripted front-1 press.
      * The original trigger, constructor, update and collision still run. */
     if (g_fun_prepare_rear >= 1U && g_fun_prepare_rear <= 5U &&
@@ -2991,7 +3053,8 @@ static char __fastcall hook_loop_step(void* coord) {
             if (rd_i32(obj, 0x10U) >= 0 && g_fun_rear_trace >= 1U &&
                 *(const int16_t*)(obj + 0x0cU) == (int16_t)(g_fun_rear_trace - 1U)) {
                 *(double*)(car + OFF_CAR_POS_X) = (double)rd_f32(obj, 0U) +
-                    (rd_u32(cptr, OFF_COORD_TICK) == 525U ? 0.20 : 0.0);
+                    (rd_u32(cptr, OFF_COORD_TICK) == 525U ?
+                        (g_fun_rear_order_near_separate ? 0.14 : 0.20) : 0.0);
                 *(double*)(car + OFF_CAR_POS_Y) = (double)rd_f32(obj, 4U);
                 *(double*)(car + OFF_CAR_POS_Z) = (double)rd_f32(obj, 8U);
                 write_log_line(rd_u32(cptr, OFF_COORD_TICK) == 525U

@@ -20,7 +20,7 @@ not analyse the binary (see MCR-13-EQUIPMENT-CAPACITY.md, section header).
 Status vocabulary follows that note.
 
 Scope: the pool and its integration into `FunRearMineWorld` (section 7). Section 8
-resolves the bucket-order question (D-26).
+resolves allocation order; section 10 records the later contact-order traces and remaining window divergence.
 
 ## 1. Layout (observed)
 
@@ -171,17 +171,17 @@ kinds 0..4. The pool test covers refusal with kind 11 objects, and
 
 ## 7. Integration (done)
 
-`FunRearMineWorld` keeps its creation-ordered `mines_` list (so contact order is
-unchanged) and a `FunRearObjectPool` for slot occupancy. Each `Mine` records its
-`slot`.
+`FunRearMineWorld` retains a creation-ordered `mines_` list and a `FunRearObjectPool`
+for slot occupancy. Each `Mine` records its `slot`. Since rounds 54–57 it sorts
+contact and lifetime processing by bucket and chain order (section 10).
 
 - `deploy`: `allocate`; an evicted object is removed from `mines_` (`erase_slot`),
   and `Update::object_evicted` is set. `Update::pool_refused` covers a refusal.
 - Consumption (`dispatch` returns true) and natural expiry release the slot
   (`erase_mine`). `reset` clears the pool.
-- Full-pool behaviour changes. Not-full behaviour is bit-identical: slot order is
-  only recorded, and no existing expectation changed except the old 601st-deploy
-  refusal check, which now expects eviction (section 6).
+- The original pool integration changed full-pool behavior and the old 601st-deploy
+  refusal expectation (section 6). The later bucket ordering change also affects
+  not-full pools when multiple objects are processed in one update (section 10).
 
 ## 8. D-26: bucket order versus index order (resolved)
 
@@ -228,10 +228,38 @@ not decoded and reachability for kinds 0..4 is unverified.
    natively; their presence in this pool was not traced.
 5. A producer of kind 11 (the protected flag). None was found, so the native
    refusal path is unreachable through the world.
-6. Bucket-order contact dispatch: the original collects objects per bucket window
-   (`FUN_0040f900`, `0x4083f0`) and processes them in that order. The native pass
-   uses creation order. This affects only same-tick contacts with two objects.
+6. Bucket-window filtering and latch behavior remain open; section 10 compares
+   same- and adjacent-bucket dispatch order and records the observed divergence.
 7. The contact test `FUN_0040cf60` and its vertical bounds, which are documented in
    FUNCTION_MAP but not re-derived here.
 8. The timer and fuse semantics for the expiry hook, which are not modelled
    beyond the kind 4 cluster.
+
+## 10. Rear bucket traversal and owner-separation window (rounds 54–57)
+
+Pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`; canonical DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. The isolated headless runs below verified hooks and race entry, exited successfully and restored the profile. They prepare two mine charges, script two drops, and teleport the owner away and back; these are prepared-state observations. The optional `FUN_REAR_ORDER_TRACE` call-site wrapper records the original `FUN_0040fcd0` (RVA `0xfcd0`) dispatch arguments and then calls it unchanged.
+
+**Static:** `FUN_0040f900` (RVA `0xf900`) advances bucket pointers from lower to higher (`0x40f993..0x40f9c2`), walks each linked chain from its head (`0x40f99d..0x40f9bc`), then dispatches the resulting list (`0x40f9d0..0x40fa25`). Creation inserts at the bucket head (`0x40f8b7..0x40f8c9`); the lifetime walk uses the same bucket and chain order (`0x40fa48..0x40faf1`). The scale is `trunc((x + K) * 64 / (2*K))` (`0x40f8a1..0x40f8b5`, constant 64 at `0x45c5b8`, truncation helper `0x451f30`). `0x422127..0x422157` passes coordinator `+0x840c` as K to `FUN_0040f060`, which stores it at manager `+0x57b8` (`0x40f325..0x40f32c`). The course object starts at coordinator `+0x44c0` and its half-extent is `+0x3f4c`, equal to `+0x840c` ([course evidence](MCR-07-COURSE-WORLD.md#static-loader-and-consumers)). The original clamps the *query* window; out-of-range insertion behavior remains unverified.
+
+**Observed, same bucket:** `mcr13-r54-rear-order-a` places slots 25 and 26 at identical coordinates, separates the owner at tick 525, and returns it at tick 540. Both dispatch at 540, slot **26 then 25**; health drops 60 to 0. **Observed, adjacent buckets:** `mcr13-r57-rear-bucket-order-a` prepares P0 at X -0.01 and shifts X by +0.02 at tick 511 before the second drop; after a +0.14 separation at 525 and return to the first mine at 540, the original dispatches slot **25 at -0.01 then 26 at +0.01**, despite their creation order. Both separation latches are set at 525, both mines are consumed at 540, and health falls 60 to 0. The instrumented manager records K = 15 and broadphase expansion `0.14000000059604645`; the first and second X values therefore fall in buckets 31 and 32. The paired regression `fun-rear-contact` reproduces these two original orders using native slots 0/1 and the same prepared positions and health; it also checks simultaneous cluster expiry ordering against the static lifetime walk. These are bounded ordering comparisons, not complete gameplay replays.
+
+**Known divergence:** in `mcr13-r55-rear-bucket-order-a`, the same adjacent mines use a +0.20 owner separation at 525. Slot 25's latch remains 0 through tick 540 while slot 26's latch becomes 1; only slot 26 dispatches at 540. The original gathers only the bucket window derived from the transformed wheel anchors (`FUN_004083f0`, RVA `0x83f0`); the latch difference is consistent with slot 25 being outside that window, but the candidate list and anchor bounds were not captured. The native still tests every object and would arm both. Its new sort reproduces bucket/chain ordering for the objects it tests, but does **not** reproduce that window or the fuse-path exception (section 8). Fixture positions outside the world are clamped in native sorting; original out-of-range insertion is unverified.
+
+Reproduction (the second run adds the indicated flags; use distinct names):
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r54-rear-order-a \
+  --buy none --model 0 --world 41 --p0-key 500:506:0x80 --p0-key 512:518:0x80 \
+  --rear-trace --shim FUN_PREPARE_REAR=1 --shim FUN_PREPARE_REAR_CONTACT=1 \
+  --shim FUN_REAR_ORDER_TRACE=1 --end-tick 600 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+# For r57, also use --pose-um=-10000,2400000,0,0,1000000,0 --pose-tick 499,
+# --shim FUN_REAR_ORDER_SHIFT=1 and --shim FUN_REAR_ORDER_NEAR_SEPARATE=1.
+python3 analysis/qa_harness/fun_rear_order_trace.py analysis/raw/qa-harness/mcr13-r54-rear-order-a/qa-io
+python3 analysis/qa_harness/fun_rear_order_trace.py analysis/raw/qa-harness/mcr13-r57-rear-bucket-order-a/qa-io
+```
+
+Ignored trace SHA-256: r54 `fun_rear_dispatch.bin` `63b99c4f59f38c2df27e54774e514a26be2eed9d93a1a010d739dffefcd7b932`; r55 `fun_rear_objects.bin` `5f57705ea591adc8b3fd6807f50f8288c6f52340bad89db6328907fc6d4d8df6`; r57 `fun_rear_dispatch.bin` `f5a3b10b770c0c237ad236d2527ed6a185258798d4c5b5058d7c89cd3887d0bb`, `fun_rear_order_meta.bin` `2eb78ad210cf8ac8324d3d9829ebed43f27651a4da6483093929acd20e13fec5`.
+
+Validation note: the isolated 33-selection frontend smoke passed, and the single-track `--mode capture --track-count 1 --mine-fixture` passed. An additional `--mode deathmatch --track-count 3 --mine-fixture` run passed worlds 41 and 42 but failed world 43: the car was inactive by tick 480 and the scripted tick-440 mine contact was not logged. The reason for that inactive transition is unverified. That extra fixture is not evidence for world-43 rear contact or for a regression caused by this change.

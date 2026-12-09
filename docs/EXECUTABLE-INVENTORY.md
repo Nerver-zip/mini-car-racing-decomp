@@ -13,6 +13,8 @@ tags:
 
 # Executable function inventory
 
+The numerical tables below are a historical MCR-11 snapshot. For current counts and fidelity classifications, use the regenerated [coverage summary](../analysis/inventory/COVERAGE-SUMMARY.md) and machine-readable audit.
+
 This is the human-readable report for the MCR-11 inventory. It is generated
 from the same data as [PRESERVATION-AUDIT.md](PRESERVATION-AUDIT.md) and
 [RACE-PATH-MAP.md](RACE-PATH-MAP.md), but it is **manually reviewed prose**;

@@ -231,7 +231,7 @@ std::vector<CombatScenario::Participant> CombatScenario::build_participants(
 CombatScenario::CombatScenario(const CourseCollisionWorld& course, CombatScenarioConfig config)
     : course_(course),
       participants_(build_participants(course, config.participants, config.vehicle_collisions)),
-      rear_(),
+      rear_(course.world_half_extent()),
       combat_(participants_.size()),
       session_(session_config(config.session, participants_.size())),
       keep_telemetry_(config.keep_telemetry),

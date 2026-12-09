@@ -1844,14 +1844,17 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+    "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
     "include/mcr/simulation/fun_refill_world.hpp",
     "src/simulation/fun_flag_world.cpp"
    ],
-   "fidelity": "verified_bounded",
-   "fidelity_scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared world-41 Keep car position produces carrier 0 and score 1 through the original contact/coordinator path.",
+   "fidelity": "known_divergence",
+   "fidelity_scope": "One target-guided natural one-player world-41 CTF pickup; a separate prepared Keep contact; two prepared rear-mine dispatch orders. The native bucket window has a known owner-latch divergence.",
    "id": "fn_0040f900",
    "implementation": "partial",
-   "known_divergences": [],
+   "known_divergences": [
+    "D-26: original bucket-window filtering can leave an owner-separation latch unset where the native all-object pass arms it (prepared run mcr13-r55-rear-bucket-order-a)."
+   ],
    "mapped_in_function_map": true,
    "name": "FUN_0040f900",
    "primary_category": "game_logic"

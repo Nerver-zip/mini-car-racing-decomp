@@ -397,7 +397,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     // Front levels of the opt-in local keyboard participant (see local_fire_index).
     std::array<bool, 3U> local_fire_held{};
     std::optional<simulation::FunRearMineWorld> fun_rear_mines;
-    if (fun_session && options.fun_equipment) fun_rear_mines.emplace();
+    if (fun_session && options.fun_equipment)
+        fun_rear_mines.emplace(context.collision_world.world_half_extent());
     bool fun_rear_held = false;
     simulation::FunRearActionSampler fun_rear_sampler;
     bool fun_extra_held = false;

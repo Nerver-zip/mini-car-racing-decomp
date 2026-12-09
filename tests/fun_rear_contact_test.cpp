@@ -488,6 +488,81 @@ int main() {
               "observed oil contact: recovery 180 at P1 y = -1.2867 (tick 601), no damage, object persists");
     }
 
+    {
+        // Same bucket: original inserts each object at the chain head.
+        FunRearMineWorld world(15.0F);
+        auto owner = vehicle_at(0.1, 0.0);
+        auto victim = vehicle_at(0.1, 0.0);
+        FunRefillState eq{}; eq.rear_remaining = 2U;
+        FunRefillState victim_eq{};
+        (void)world.deploy(owner, eq, 0U, 0, true);
+        (void)world.deploy(owner, eq, 1U, 0, true);
+        auto t = target(2U, victim, victim_eq, params);
+        FunRearMineWorld::Update result{};
+        world.contact_pass(std::span<RearContactTarget>(&t, 1U), result);
+        check(result.contacts.size() == 2U && result.contacts[0].deployer == 1U &&
+                  result.contacts[1].deployer == 0U,
+              "same-bucket contacts dispatch newest object first");
+    }
+    {
+        // x=0 is a bucket boundary: lower bucket wins over newer placement.
+        FunRearMineWorld world(15.0F);
+        auto owner = vehicle_at(-0.01, 0.0);
+        auto victim = vehicle_at(0.0, 0.0);
+        FunRefillState eq{}; eq.rear_remaining = 2U;
+        FunRefillState victim_eq{};
+        (void)world.deploy(owner, eq, 0U, 0, true);
+        owner.pos_x = 0.01;
+        (void)world.deploy(owner, eq, 1U, 0, true);
+        auto t = target(2U, victim, victim_eq, params);
+        FunRearMineWorld::Update result{};
+        world.contact_pass(std::span<RearContactTarget>(&t, 1U), result);
+        check(result.contacts.size() == 2U && result.contacts[0].deployer == 0U &&
+                  result.contacts[1].deployer == 1U,
+              "contacts visit lower spatial buckets before newer objects");
+    }
+    {
+        // Original r54/r57 prepared owner-return captures: original slots
+        // 25/26 correspond to native slots 0/1 in these otherwise empty pools.
+        for (const bool adjacent_buckets : {false, true}) {
+            FunRearMineWorld world(15.0F);
+            auto owner = vehicle_at(adjacent_buckets ? -0.01 : 5.482646465301514,
+                                    adjacent_buckets ? 2.4 : -2.439213514328003);
+            owner.current_health = 60;
+            FunRefillState eq{}; eq.rear_remaining = 2U;
+            (void)world.deploy(owner, eq, 0U, 0, true);
+            if (adjacent_buckets) owner.pos_x += 0.02;
+            (void)world.deploy(owner, eq, 0U, 0, true);
+            owner.pos_x = adjacent_buckets ? 0.13 : 5.682646465301514;
+            auto t = target(0U, owner, eq, params);
+            FunRearMineWorld::Update away{};
+            world.contact_pass(std::span<RearContactTarget>(&t, 1U), away);
+            owner.pos_x = adjacent_buckets ? -0.01 : 5.482646465301514;
+            FunRearMineWorld::Update hit{};
+            world.contact_pass(std::span<RearContactTarget>(&t, 1U), hit);
+            const std::size_t first = adjacent_buckets ? 0U : 1U;
+            const std::size_t second = adjacent_buckets ? 1U : 0U;
+            check(hit.contacts.size() == 2U && hit.contacts[0].object_slot == first &&
+                      hit.contacts[1].object_slot == second && owner.current_health == 0,
+                  "prepared original owner return: contact slots and health match");
+        }
+    }
+    {
+        // The lifetime walk uses the same buckets and chain order, which also
+        // controls the ordering of simultaneous cluster-fragment spawns.
+        FunRearMineWorld world(15.0F);
+        auto owner = vehicle_at(0.1, 0.0);
+        FunRefillState eq{}; eq.rear_remaining = 2U;
+        (void)world.deploy(owner, eq, 0U, 4, true);
+        (void)world.deploy(owner, eq, 1U, 4, true);
+        FunRearMineWorld::Update result{};
+        for (std::uint32_t tick = 0; tick <= 108U; ++tick)
+            world.contact_pass({}, result);
+        check(result.cluster_deployers.size() == 2U && result.cluster_deployers[0] == 1U &&
+                  result.cluster_deployers[1] == 0U,
+              "same-bucket simultaneous cluster expiries follow chain order");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " rear contact check(s) failed\n";
         return 1;
