@@ -182,6 +182,10 @@ public:
     // participant's own front update in the next step(). Returns false when the
     // deployer is not hosted (the caller then spawns for the local car).
     [[nodiscard]] bool queue_cluster(std::uint8_t deployer, const std::array<float, 3U>& position);
+    // After the object pass, add fragments immediately so they first move on
+    // the next projectile update, as in FUN_004201b0.
+    [[nodiscard]] bool spawn_cluster_after_update(std::uint8_t deployer,
+                                                  const std::array<float, 3U>& position);
 
     // One 120 Hz front update for every hosted shooter. `external_targets` are the
     // caller's other participants (the local car and fixtures); they are tested

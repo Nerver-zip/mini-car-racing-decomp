@@ -388,6 +388,46 @@ int main() {
     const auto course = ground_course(40.0F);
 
     {
+        // Same-tick protected projectile and mine: FUN_004201b0 calls the
+        // projectile manager before the object pass. First find the impact
+        // tick with the same stationary target and scripted missile.
+        auto shooter = car(0, 0.0, 0.0, 0.0, 100);
+        shooter.front_weapon_ids = {3, -1, -1};
+        shooter.equipment.front[0] = slot(1U);
+        shooter.script = script(300U);
+        fire(shooter.script, 0U, 1U);
+        auto victim = car(1, 2.0, 0.0, 0.0, 100);
+        victim.equipment.special_remaining = 1U;
+        CombatScenarioConfig baseline_config;
+        baseline_config.participants = {shooter, victim};
+        CombatScenario baseline(course, baseline_config);
+        baseline.run_until([](const CombatScenario& s) { return !s.hits_received(1U).empty(); }, 300U);
+        check(!baseline.hits_received(1U).empty(), "mixed impact fixture reaches the protected target");
+        if (!baseline.hits_received(1U).empty()) {
+            const auto impact_tick = baseline.hits_received(1U).front().tick;
+            auto parked_victim = victim;
+            parked_victim.initial.pos_y = 5.0;
+            auto miner = car(2, 2.0, 0.0, 0.0, 100);
+            miner.rear_weapon_id = 0;
+            miner.equipment.rear_remaining = 1U;
+            miner.script = script(300U);
+            miner.script[0].rear_held = true;
+            CombatScenarioConfig config;
+            config.participants = {shooter, parked_victim, miner};
+            CombatScenario mixed(course, config);
+            mixed.step();
+            mixed.probe_set_car_position(2U, 8.0, 5.0, 0.0);
+            while (mixed.tick() < impact_tick) mixed.step();
+            mixed.probe_set_car_position(1U, 2.0, 0.0, 0.0);
+            mixed.step();
+            check(mixed.hits_received(1U).size() == 1U && mixed.hits_received(1U)[0].blocked &&
+                      mixed.car(1U).current_health == 70 &&
+                      mixed.equipment(1U).special_remaining == 0U && mixed.all_rear_objects().empty(),
+                  "same-tick projectile consumes protection before the mine deals 30 damage");
+        }
+    }
+
+    {
         // Shooter + stationary target: standard machinegun (ID 0, held fire, 6 damage,
         // 24-tick cadence). Target sits 2.0 m ahead and is never scripted.
         auto shooter = car(0, 0.0, 0.0, 0.0, 80);

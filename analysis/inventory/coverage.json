@@ -674,10 +674,10 @@
    "verified": 16
   },
   "rendering": {
-   "functions": 109,
-   "game_logic": 95,
-   "implemented": 97,
-   "verified": 65
+   "functions": 110,
+   "game_logic": 96,
+   "implemented": 98,
+   "verified": 66
   },
   "resources": {
    "functions": 50,
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "e09cd99b005e3f1a866f247fa827d293c1a20a35000ac72f86710411502f5aff",
+    "function_map": "188e90a850af2be9e1cda95edefc91d3b52fb7a36dfb05ac7f9265c87c653372",
     "manual_review": "505ca163c2ea7600e9b120e3b028095af265776922451928c34864842a87d875"
    },
    "inventory": {

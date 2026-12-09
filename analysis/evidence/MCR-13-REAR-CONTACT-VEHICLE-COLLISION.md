@@ -155,12 +155,14 @@ Arguments: object (first), participant index (second). The car is
 | `0x4202bd` | `FUN_0040d9b0` (car-to-car, unordered pairs `j < i`, `this` = car `i`; round 5) |
 | `0x4203c9` | `FUN_0040aef0` (action records, rear deployment request) |
 | `0x42046e` | `FUN_0040f630` (object creation) |
+| `0x4204e1` | `FUN_004117c0` (projectile manager) |
 | `0x4204ec` | `FUN_0040f900` (object pass) |
 | `0x420528` | `FUN_0040c840` (destruction check) |
 
-The native `CombatScenario` order follows this: vehicle physics, then the opt-in
-car-to-car pairs, then deployments in id order, then one object pass over all
-participants, then front shots, destruction and cluster spawns.
+The native `CombatScenario` order now follows the listed calls: vehicle physics, opt-in
+car-to-car pairs, deployments in id order, projectile updates, then the object
+pass and destruction. Cluster fragments spawn during the object pass and first
+move in the next projectile update (round 75).
 
 ## Native implementation
 
@@ -453,3 +455,14 @@ FUN_PAIR_REAR_OWNER_RETURN=1 python3 analysis/qa_harness/fun_pair_compare.py \
 ```
 
 The raw capture is ignored local data. Its `fun_rear_objects.bin` SHA-256 is `5b70cc12c84a34d7318e194318c71b5a0f265814cd0cc708833bf30235b5bd66`, `fun_duel_special.bin` is `febdc3c6385b1838d64d963838db858607df0bda324c126be4c2edff094a0c1f`, and `pair_compare.json` is `001733451feb67a227205cd49bd2b9f11b2fe854f4f5d555c4c754920cc9c979`.
+
+## Round 75: projectile and object pass ordering
+
+**Static observation:** the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` calls `FUN_004117c0` at `0x4204e1` and then `FUN_0040f900` at `0x4204ec` in `FUN_004201b0` (RVA `0x201b0`). Rear-object creation precedes both at `0x42046e`. Cluster expiry creates fragments from the object pass through `FUN_004101c0`, so those fragments enter after that tick's projectile update. These are instruction-level observations; the specific simultaneous protection scenario below is not captured on the original.
+
+**Native change:** the live Fun loop and `CombatScenario` now deploy rear objects first, update projectiles, then process rear contacts and expiry. Fragments spawn immediately after the object pass, ready for the next projectile update; the viewer receives the post-spawn shot set. A synthetic `combat-scenario` test arranges a protected victim to receive a Missile and mine contact on the same tick: the Missile consumes protection, then the mine removes 30 health. Existing captured rear-contact, cluster-expiry and projectile comparisons pass. Pickup, flag and rear objects still use separate collections and their mutual ordering remains open. Original simultaneous contact, multi-shooter ordering and live-window behavior have not been compared.
+
+```sh
+objdump -d -M intel --start-address=0x4204c9 --stop-address=0x4204f1 original/asphalt-duell/AsphaltDuell.exe
+ctest --preset core -R '^(combat-scenario|fun-rear-pair-local-asset|fun-participant-combat|fun-emp-missile-pair-local-asset)$' --output-on-failure
+```

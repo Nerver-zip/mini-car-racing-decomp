@@ -368,9 +368,8 @@ const CombatTickRecord& CombatScenario::step() {
         (void)activate_fun_nitro(p.car, p.equipment, p.spec.extra_id, pressed);
     }
 
-    // 3. Rear objects. Deployments first, in ascending id order (FUN_0040aef0 ->
-    //    FUN_0040f630), then one object pass that tests every participant
-    //    (FUN_0040f900). The pool is shared, so the 600-record cap is global.
+    // 3. Rear deployments in ascending id order (FUN_0040aef0 -> FUN_0040f630).
+    //    The shared object contact pass follows the projectile update below.
     std::vector<RearContactTarget> rear_targets;
     rear_targets.reserve(participants_.size());
     for (auto& p : participants_) rear_targets.push_back({p.spec.id, p.car, p.params, p.equipment});
@@ -385,56 +384,6 @@ const CombatTickRecord& CombatScenario::step() {
             record.events.push_back(event);
         }
     }
-    FunRearMineWorld::Update rear_update{};
-    rear_.contact_pass(rear_targets, rear_update);
-    emit_rear_cues(cue_sink_, rear_update, std::nullopt, {}, tick_);
-    for (const auto& contact : rear_update.contacts) {
-        if (contact.damage_applied) {
-            combat_.observe_attacker(contact.victim, contact.deployer);
-        }
-    }
-    // One event per (victim, deployer) pair, in first-contact order. The owner
-    // pair keeps the historic rear_contact shape.
-    std::vector<std::pair<std::uint8_t, std::uint8_t>> pairs;
-    for (const auto& contact : rear_update.contacts) {
-        const auto key = std::make_pair(contact.victim, contact.deployer);
-        if (std::find(pairs.begin(), pairs.end(), key) == pairs.end()) pairs.push_back(key);
-    }
-    for (const auto& [victim, deployer] : pairs) {
-        std::uint32_t hits = 0U;
-        std::uint32_t blocked = 0U;
-        for (const auto& contact : rear_update.contacts) {
-            if (contact.victim != victim || contact.deployer != deployer) continue;
-            if (contact.damage_applied) ++hits;
-            if (contact.blocked) ++blocked;
-        }
-        const auto& deployer_spec = at(deployer).spec;
-        if (victim == deployer) {
-            CombatEvent event{CombatEventKind::rear_contact, victim, deployer_spec.rear_weapon_id};
-            event.count = hits;
-            event.blocked = blocked;
-            record.events.push_back(event);
-        } else {
-            CombatEvent event{CombatEventKind::rear_contact_other, victim, deployer_spec.rear_weapon_id};
-            event.source = deployer;
-            event.count = hits;
-            event.blocked = blocked;
-            record.events.push_back(event);
-        }
-    }
-    for (std::size_t k = 0; k < rear_update.cluster_expirations.size(); ++k) {
-        at(rear_update.cluster_deployers[k]).pending_clusters.push_back(rear_update.cluster_expirations[k]);
-    }
-    // Cluster fragments come from rear ID 4 (FunRearMineWorld definition 4).
-    for (const auto& p : participants_) {
-        std::uint32_t expired = 0U;
-        for (const auto deployer : rear_update.cluster_deployers) expired += deployer == p.spec.id;
-        if (expired == 0U) continue;
-        CombatEvent event{CombatEventKind::cluster_expired, p.spec.id, 4};
-        event.count = expired;
-        record.events.push_back(event);
-    }
-
     // 4. Front shots. Each participant's front state is owned by its index; its targets
     //    are every other active participant, in ascending id order.
     for (auto& p : participants_) {
@@ -524,9 +473,58 @@ const CombatTickRecord& CombatScenario::step() {
             record.shooters.push_back(shooter);
         }
 
-        // Cluster fragments spawn after this world's update, as in the drive loop.
-        for (const auto& position : p.pending_clusters) p.front.world().spawn_cluster(position, p.spec.id);
-        p.pending_clusters.clear();
+    }
+
+    // Object contacts and cluster expiry follow the projectile manager (0x4204e1..0x4204ec).
+    FunRearMineWorld::Update rear_update{};
+    rear_.contact_pass(rear_targets, rear_update);
+    emit_rear_cues(cue_sink_, rear_update, std::nullopt, {}, tick_);
+    for (const auto& contact : rear_update.contacts) {
+        if (contact.damage_applied) {
+            combat_.observe_attacker(contact.victim, contact.deployer);
+        }
+    }
+    // One event per (victim, deployer) pair, in first-contact order. The owner
+    // pair keeps the historic rear_contact shape.
+    std::vector<std::pair<std::uint8_t, std::uint8_t>> pairs;
+    for (const auto& contact : rear_update.contacts) {
+        const auto key = std::make_pair(contact.victim, contact.deployer);
+        if (std::find(pairs.begin(), pairs.end(), key) == pairs.end()) pairs.push_back(key);
+    }
+    for (const auto& [victim, deployer] : pairs) {
+        std::uint32_t hits = 0U;
+        std::uint32_t blocked = 0U;
+        for (const auto& contact : rear_update.contacts) {
+            if (contact.victim != victim || contact.deployer != deployer) continue;
+            if (contact.damage_applied) ++hits;
+            if (contact.blocked) ++blocked;
+        }
+        const auto& deployer_spec = at(deployer).spec;
+        if (victim == deployer) {
+            CombatEvent event{CombatEventKind::rear_contact, victim, deployer_spec.rear_weapon_id};
+            event.count = hits;
+            event.blocked = blocked;
+            record.events.push_back(event);
+        } else {
+            CombatEvent event{CombatEventKind::rear_contact_other, victim, deployer_spec.rear_weapon_id};
+            event.source = deployer;
+            event.count = hits;
+            event.blocked = blocked;
+            record.events.push_back(event);
+        }
+    }
+    for (std::size_t k = 0; k < rear_update.cluster_expirations.size(); ++k) {
+        at(rear_update.cluster_deployers[k]).front.world().spawn_cluster(
+            rear_update.cluster_expirations[k], rear_update.cluster_deployers[k]);
+    }
+    // Cluster fragments come from rear ID 4 (FunRearMineWorld definition 4).
+    for (const auto& p : participants_) {
+        std::uint32_t expired = 0U;
+        for (const auto deployer : rear_update.cluster_deployers) expired += deployer == p.spec.id;
+        if (expired == 0U) continue;
+        CombatEvent event{CombatEventKind::cluster_expired, p.spec.id, 4};
+        event.count = expired;
+        record.events.push_back(event);
     }
 
     // 5. Destruction and attribution (FunVehicleLifecycle::post_step, then the

@@ -149,6 +149,16 @@ bool FunExtraFrontHost::queue_cluster(std::uint8_t deployer, const std::array<fl
     return false;
 }
 
+bool FunExtraFrontHost::spawn_cluster_after_update(std::uint8_t deployer,
+                                                    const std::array<float, 3U>& position) {
+    for (auto& hosted : hosted_) {
+        if (hosted.spec.id != deployer) continue;
+        hosted.front.world().spawn_cluster(position, deployer);
+        return true;
+    }
+    return false;
+}
+
 void FunExtraFrontHost::set_live_fire(std::size_t index, const std::array<bool, 3U>& held) {
     if (index >= hosted_.size() || !hosted_[index].spec.live_fire)
         throw std::invalid_argument("extra front host: set_live_fire needs a live-fire spec");

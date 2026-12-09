@@ -355,7 +355,6 @@ private:
         FunParticipantFrontCombat front;
         FunRearActionSampler rear_sampler;
         FunRearActionSampler extra_sampler;
-        std::vector<std::array<float, 3U>> pending_clusters;
         std::vector<CombatHitSample> hits_dealt;
         std::vector<CombatHitSample> hits_received;
     };

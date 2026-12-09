@@ -1080,8 +1080,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                       << " amount=" << damage.amount
                                       << " blocked=" << (damage.blocked ? 1 : 0) << std::endl;
                 }
-                std::vector<std::array<float, 3U>> expired_clusters;
-                std::vector<std::uint8_t> expired_cluster_deployers;
+                simulation::FunRearMineWorld::Update rear_update{};
                 if (fun_equipment) {
                     // The QA traces below use std::setprecision(17); restore std::cout at block end.
                     const StreamFormatGuard format_guard(std::cout);
@@ -1176,42 +1175,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         callbacks.on_fun_empty_weapon) {
                         callbacks.on_fun_empty_weapon(state);
                     }
-                    // Same order as CombatScenario: deploy for the local participant,
-                    // then one object pass over every active participant. Fixture
-                    // participants are targets only and never deploy. Without
-                    // fixtures the pass tests the local vehicle alone.
-                    auto update = fun_rear_mines->deploy(state, *fun_equipment, kLocalParticipant,
+                    // Deploy before the projectile update; the object contact
+                    // and expiry pass runs after it.
+                    rear_update = fun_rear_mines->deploy(state, *fun_equipment, kLocalParticipant,
                                                          options.fun_rear_weapon_id, pressed);
                     if (extra_front) {
                         // Hosted controls lock with the owner's after the finish.
                         extra_front->set_inputs_enabled(!fun_session->finished());
-                        extra_front->deploy_rear(*fun_rear_mines, update);
+                        extra_front->deploy_rear(*fun_rear_mines, rear_update);
                     }
-                    std::vector<simulation::RearContactTarget> rear_targets;
-                    rear_targets.push_back({kLocalParticipant, state, context.parameters,
-                                            *fun_equipment});
-                    if (qa_participants) qa_participants->append_rear_targets(rear_targets);
-                    if (extra_front) extra_front->append_rear_targets(rear_targets);
-                    fun_rear_mines->contact_pass(rear_targets, update);
-                    expired_clusters = update.cluster_expirations;
-                    expired_cluster_deployers = update.cluster_deployers;
-                    // Attribution: every unblocked rear cause, victim and deployer
-                    // (the local owner in the solo case, as before).
-                    for (const auto& contact : update.contacts) {
-                        if (contact.damage_applied)
-                            fun_combat->observe_attacker(contact.victim, contact.deployer);
-                    }
-                    if (qa_fun_telemetry && (update.charge_consumed || update.owner_contacts))
-                        std::cout << "fun_qa_rear tick=" << fun_session->ticks()
-                                  << " ammo=" << fun_equipment->rear_remaining
-                                  << " mines=" << fun_rear_mines->mines().size()
-                                  << " contacts=" << update.owner_contacts
-                                  << " health=" << state.current_health
-                                  << " recovery=" << state.recovery_timer
-                                  << " glue=" << state.glue_active
-                                  << " emp=" << state.emp.mask << std::endl;
-                    if (callbacks.on_fun_rear_mines)
-                        callbacks.on_fun_rear_mines(*fun_rear_mines, update, state);
                 }
                 if (fun_front && fun_equipment) {
                     auto held = fun_fire_held;
@@ -1258,16 +1230,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (extra_front) extra_front->append_targets(local_shot_targets);
                     fun_front->world().update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
                                        held, pressed, local_shot_targets);
-                    for (std::size_t i = 0; i < expired_clusters.size(); ++i) {
-                        // Hosted deployers' fragments spawn in their own world (after its update).
-                        if (extra_front && extra_front->queue_cluster(expired_cluster_deployers[i], expired_clusters[i]))
-                            continue;
-                        fun_front->world().spawn_cluster(expired_clusters[i],
-                                                       expired_cluster_deployers[i]);
-                    }
-                    if (qa_fun_telemetry && !expired_clusters.empty())
-                        std::cout << "fun_qa_cluster tick=" << fun_session->ticks()
-                                  << " projectiles=" << fun_front->world().shots().size() << std::endl;
                     if (qa_fun_telemetry && prior_front[0].remaining != fun_equipment->front[0].remaining)
                         std::cout << "fun_qa_fire tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->front[0].remaining
@@ -1305,7 +1267,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             callbacks.on_fun_combat_cues(projectile_cues.events());
                     }
                     fun_fire_pressed.fill(false);
-                    if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(fun_front->world().shots());
                     if (extra_front) {
                         // Hosted shots target the local car and the QA fixtures.
                         std::vector<simulation::FunFrontProjectileWorld::Target> hosted_external;
@@ -1356,6 +1317,43 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         }
                     }
                 }
+                // The original projectile manager runs before the object contact and expiry pass.
+                if (fun_rear_mines && fun_equipment) {
+                    std::vector<simulation::RearContactTarget> rear_targets;
+                    rear_targets.push_back({kLocalParticipant, state, context.parameters,
+                                            *fun_equipment});
+                    if (qa_participants) qa_participants->append_rear_targets(rear_targets);
+                    if (extra_front) extra_front->append_rear_targets(rear_targets);
+                    fun_rear_mines->contact_pass(rear_targets, rear_update);
+                    // Attribution: every unblocked rear cause, victim and deployer
+                    // (the local owner in the solo case, as before).
+                    for (const auto& contact : rear_update.contacts) {
+                        if (contact.damage_applied)
+                            fun_combat->observe_attacker(contact.victim, contact.deployer);
+                    }
+                    if (qa_fun_telemetry && (rear_update.charge_consumed || rear_update.owner_contacts))
+                        std::cout << "fun_qa_rear tick=" << fun_session->ticks()
+                                  << " ammo=" << fun_equipment->rear_remaining
+                                  << " mines=" << fun_rear_mines->mines().size()
+                                  << " contacts=" << rear_update.owner_contacts
+                                  << " health=" << state.current_health
+                                  << " recovery=" << state.recovery_timer
+                                  << " glue=" << state.glue_active
+                                  << " emp=" << state.emp.mask << std::endl;
+                    if (callbacks.on_fun_rear_mines)
+                        callbacks.on_fun_rear_mines(*fun_rear_mines, rear_update, state);
+                    for (std::size_t i = 0; i < rear_update.cluster_expirations.size(); ++i) {
+                        const auto deployer = rear_update.cluster_deployers[i];
+                        const auto& position = rear_update.cluster_expirations[i];
+                        if (extra_front && extra_front->spawn_cluster_after_update(deployer, position)) continue;
+                        if (fun_front) fun_front->world().spawn_cluster(position, deployer);
+                    }
+                    if (qa_fun_telemetry && fun_front && !rear_update.cluster_expirations.empty())
+                        std::cout << "fun_qa_cluster tick=" << fun_session->ticks()
+                                  << " projectiles=" << fun_front->world().shots().size() << std::endl;
+                }
+                if (fun_front && callbacks.on_fun_projectiles)
+                    callbacks.on_fun_projectiles(fun_front->world().shots());
                 simulation::FunRefillWorld::Collected collected_pickups{};
                 if (fun_refill && fun_equipment) {
                     const bool qa_repair = std::getenv("MCR_QA_FUN_REPAIR_FIXTURE") &&
