@@ -23,7 +23,7 @@ def main():
             raise ValueError(f'missing original shot or camera for tick {ot}')
         lines = (args.native / f'capture-track-0-tick-{nt}.txt').read_text().splitlines()
         head = re.fullmatch(r'tick=(\d+) camera=(-?\d+),(-?\d+) vehicle=([^ ]+) yaw=([^ ]+) shots=1', lines[0])
-        shot = re.fullmatch(r'weapon=7 lifetime=(-?\d+) layer=(-?\d+) position=([^ ]+) screen=(-?\d+),(-?\d+)', lines[1])
+        shot = re.fullmatch(r'weapon=7 lifetime=(-?\d+) layer=(-?\d+) position=([^ ]+)(?: direction=[^ ]+)? screen=(-?\d+),(-?\d+)', lines[1])
         if not head or not shot or int(head[1]) != nt:
             raise ValueError(f'invalid native trace tick {nt}')
         original_life = struct.unpack_from('<h', shots, row + 88 + 46)[0]

@@ -804,3 +804,58 @@ python3 analysis/qa_harness/fun_quantum_gameplay_compare.py \
 ```
 
 Original full-frame `(0,20,640,240)` and native `(0,120,640,340)` crops are displayed on the PR. Captures and traces remain ignored local data.
+
+## Aligned Laser gameplay and first-frame ordering (round 105)
+
+The ignored original run `mcr13-r94-laser-visibility` purchased Laser in
+world 41, model 0, prepared the car pose at tick 499, and fired at tick 500.
+The native fixture prepares the same pose at tick 399 and fires at tick 400.
+For original/native ticks 504/404, 508/408, 510/410, 514/414 and 516/416,
+`fun_laser_gameplay_compare.py` checks both shot positions and directions as
+identical float32 values, their lifetimes, and camera alignment after the
+120-pixel difference between the two viewport layouts. In 61-by-41 regions
+covering both shots, the RGB565 mismatch counts are respectively 194, 0, 0,
+0 and 0 pixels. These are bounded projectile regions, not full-frame matches.
+The original has a second participant and different HUD; the fixture pose is
+prepared rather than a natural driving encounter.
+
+At the first frame the original before/after draw captures show 57 pixels
+changed by the second Laser draw whose native final values instead equal the
+original values before that draw. The captured images show the resulting
+missing portion over the car. The original renderer walks linked scene records
+at `0x4244d3..0x4244d8` after the type-4 draw call at `0x4244ce`; the queue
+sorting at `FUN_00424610` uses signed depth. Native currently composites all
+Laser quads before `renderer.draw` draws the car. This is consistent with the
+observed ordering discrepancy, but the full original car/projectile scene order
+and a general replacement are not yet verified. Drawing every beam over the
+car would not establish the correct ordering.
+
+Recapture the original with local canonical media and readiness references:
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r94-laser-repeat --drivers 2 --buy weapon:1 --model 0 \
+  --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-1539214,40000,0,1000000,0 \
+  --pose-tick 499 --end-tick 540 --timeout 480 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --shim FUN_PREPARE_CAR=0 --shim FUN_WEAPON_VISUAL_TRACE=1 \
+  --shim FUN_WEAPON_VISUAL_PIXELS=1 --shim FUN_WEAPON_VISUAL_VISIBILITY=1 \
+  --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=508 --shim FUN_CAPTURE=510 \
+  --shim FUN_CAPTURE=514 --shim FUN_CAPTURE=516 --keep-frames --iso /mnt/asphalt
+```
+
+Reproduce the native capture and comparison using the retained original run:
+
+```sh
+MCR_QA_FUN_LASER_OCCLUSION=1 MCR_QA_EVIDENCE_TICKS=404,408,410,414,416 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
+  --mode deathmatch --laser-fixture --track-count 1 \
+  --capture-output analysis/raw/qa-harness/mcr13-r105-laser-aligned --timeout 120
+python3 analysis/qa_harness/fun_laser_gameplay_compare.py \
+  analysis/raw/qa-harness/mcr13-r94-laser-visibility/qa-io \
+  analysis/raw/qa-harness/mcr13-r105-laser-aligned
+```
+
+Next, trace the original scene queue and car entries dynamically in several
+orientations and overlapping configurations, then implement and test the
+observed ordering. Full-frame parity and other weapon animations remain open.

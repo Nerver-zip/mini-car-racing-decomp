@@ -918,10 +918,11 @@
   },
   "fn_00423c50": {
    "fidelity": "verified_bounded",
-   "scope": "The original hidden-arrow gate clears each view and sets it when the vehicle span flag is clear and FUN_004388e0 accepts the projected bounds. Native output matches captured positive/negative windows; viewport-edge equivalence remains unverified because native tests the anchor.",
+   "scope": "The original hidden-arrow gate clears each view and sets it when the vehicle span flag is clear and FUN_004388e0 accepts the projected bounds. Native output matches captured positive/negative windows; viewport-edge equivalence remains unverified because native tests the anchor. A prepared Laser first-frame comparison exposes missing native beam pixels over the car; general scene ordering is unverified.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
-    "docs/COMPARISON.md"
+    "docs/COMPARISON.md",
+    "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
    ]
   },
   "fn_0043c390": {

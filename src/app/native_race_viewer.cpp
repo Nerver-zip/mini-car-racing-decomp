@@ -5453,7 +5453,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         write_ppm(directory / ("race" + std::to_string(race) + "_" +
                                                std::to_string(race_tick) + ".ppm"),
                                   width, height, rgba);
-                        if (std::getenv("MCR_QA_FUN_QUANTUM_OCCLUSION") != nullptr) {
+                        if (std::getenv("MCR_QA_FUN_QUANTUM_OCCLUSION") != nullptr ||
+                            std::getenv("MCR_QA_FUN_LASER_OCCLUSION") != nullptr) {
                             std::ofstream trace(directory / ("race" + std::to_string(race) + "_" +
                                                std::to_string(race_tick) + ".txt"));
                             trace << std::setprecision(17) << "tick=" << race_tick
@@ -5467,7 +5468,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 trace << "weapon=" << shot.weapon_id << " lifetime=" << shot.lifetime
                                       << " layer=" << static_cast<int>(shot.layer)
                                       << " position=" << shot.motion.position.x << ',' << shot.motion.position.y
-                                      << ',' << shot.motion.position.z;
+                                      << ',' << shot.motion.position.z
+                                      << " direction=" << shot.motion.direction.x << ',' << shot.motion.direction.y
+                                      << ',' << shot.motion.direction.z;
                                 if (p) trace << " screen=" << (*p)[0] - course.camera[0]
                                              << ',' << (*p)[1] - course.camera[1];
                                 trace << '\n';
