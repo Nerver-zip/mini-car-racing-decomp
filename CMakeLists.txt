@@ -77,6 +77,7 @@ add_library(mcr_vehicle_render_data STATIC
   src/render/native_scanline.cpp
   src/render/native_projection.cpp
   src/render/native_drive_scene.cpp
+  src/render/fun_projectile_visual.cpp
   src/render/native_visibility_runs.cpp
   src/render/free_camera.cpp
   src/render/course_map_projection.cpp

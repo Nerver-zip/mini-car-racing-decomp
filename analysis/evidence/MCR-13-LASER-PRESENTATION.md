@@ -23,8 +23,8 @@ Both hashes were checked locally. The ignored run
 player 0 in a two-driver world-41 Deathmatch, then pressed fire over ticks
 500–505. The captured projectile state shows two ID-4 shots at tick 504 and
 through tick 520. The full-screen original captures at ticks 510 and 520
-show two green streaks ahead of the shooter. The native single-player Laser
-fixture shows two white point markers. The player layouts and camera views are
+show two green streaks ahead of the shooter. The earlier native single-player Laser
+fixture showed two white point markers. The player layouts and camera views are
 different, so this is an appearance observation, not a pixel-aligned test.
 
 To recapture the original when the local game data and readiness references are
@@ -79,11 +79,22 @@ isolate its contribution.
 
 ## Native and remaining work
 
-`src/app/native_race_viewer.cpp` currently draws a white 3-by-3 projected
-marker for every active front projectile. This is explicitly temporary and
-is not a reconstructed subtype-4 renderer. Recover the original type-4
-initialization and draw pipeline, preserve weapon type and direction in the
-viewer, and compare an equivalent original/native combat state and viewport
-before claiming visual parity. Other weapon subtypes and particle paths remain
-separately unresolved. Screenshots and original traces stay in ignored local
-storage; the current PR embeds GitHub-hosted attachments.
+The viewer now preserves the shot's weapon ID and renders ID 4 using
+`draw_approximate_laser` (`src/render/fun_projectile_visual.cpp`). It projects
+an oriented, green streak using the original initializer's local coordinate
+constants and the existing race camera. Its conversion of those coordinates to
+world units, width tuning, opaque raster, color gradient and draw order are
+approximations; it does not port `FUN_00437e70` or implement original visibility
+and occlusion. Other weapons still use the temporary white 3-by-3 marker.
+The headless `vehicle-render-data` test checks visible direction-dependent
+output and rejection of invalid inputs. The isolated native frontend Laser
+fixture captures ticks 400, 410, 420 and 440 with the command above, and the
+PR shows an original/native appearance comparison; their player layouts and
+viewport positions still differ. Full pixel parity, movement on slopes, depth
+and effect interaction remain unverified.
+
+Recover the original type-4 transform and draw pipeline and compare equivalent
+original/native combat states and viewports before claiming visual parity.
+Other weapon subtypes and particle paths remain separately unresolved.
+Screenshots and original traces stay in ignored local storage; the PR embeds
+GitHub-hosted attachments.

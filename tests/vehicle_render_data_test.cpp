@@ -5,6 +5,7 @@
 #include "mcr/render/native_scanline.hpp"
 #include "mcr/render/native_projection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_visibility_runs.hpp"
 #include "mcr/render/orbit_camera.hpp"
 #include "mcr/render/pinned_wheel_texture.hpp"
@@ -2025,6 +2026,30 @@ int main() {
                         !same_shadow_polygon(shadow_flat_ref0->polygon,
                                              shadow_posed->polygon),
                     "ground shadow projection responds to z_alignment_reference, height_above_ground, pose, and viewport culling");
+    }
+
+    {
+        std::array<float, 16U> matrix{};
+        matrix[0] = matrix[5] = 256.0F;
+        matrix[10] = matrix[15] = 1.0F;
+        std::vector<std::uint16_t> horizontal(64U * 64U, 0U), vertical = horizontal;
+        mcr::render::draw_approximate_laser(horizontal, 64, 64, {0, 0, 0}, {1, 0, 0},
+                                            matrix, {0, 0}, {-32, -32});
+        mcr::render::draw_approximate_laser(vertical, 64, 64, {0, 0, 0}, {0, 1, 0},
+                                            matrix, {0, 0}, {-32, -32});
+        const auto count = [](const auto& image) {
+            return std::count_if(image.begin(), image.end(), [](auto pixel) { return pixel != 0; });
+        };
+        ok &= check(count(horizontal) > 0 && count(vertical) > 0 &&
+                        horizontal != vertical && horizontal[32U * 64U + 40U] != 0 &&
+                        vertical[32U * 64U + 40U] == 0,
+                    "Laser visual follows direction and paints a green streak");
+        const auto before = horizontal;
+        mcr::render::draw_approximate_laser(horizontal, 64, 64, {0, 0, 0}, {0, 0, 0},
+                                            matrix, {0, 0}, {-32, -32});
+        mcr::render::draw_approximate_laser(horizontal, 65, 64, {0, 0, 0}, {1, 0, 0},
+                                            matrix, {0, 0}, {-32, -32});
+        ok &= check(horizontal == before, "Laser visual rejects invalid direction and surface");
     }
 
     return ok ? 0 : 1;

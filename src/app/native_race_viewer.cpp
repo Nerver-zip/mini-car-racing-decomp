@@ -23,6 +23,7 @@
 #include "mcr/render/asphalt_duell_course_tile_map_renderer.hpp"
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/destruction_effect.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_renderer.hpp"
@@ -2624,7 +2625,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::optional<formats::HudSprite> fun_dot_sprite; // resource 225
         std::optional<simulation::FunObjectiveCandidate> fun_ground_flag;
         std::vector<simulation::FunInitialPickup> fun_refill_items;
-        std::vector<simulation::FunProjectileMotion> fun_projectile_shots;
+        std::vector<simulation::FunFrontProjectileWorld::Shot> fun_projectile_shots;
         std::vector<simulation::FunRearMineWorld::Mine> fun_rear_mines;
         render::FunBannerState fun_banners{};
         bool fun_flag_placement_failed{};
@@ -4225,9 +4226,17 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             *bank, 0U, p.x, p.y,
                             p.z + (item.definition == 10U ? 0.01F : 0.0F));
                     }
-                    // Temporary projected marker: original shot models and
-                    // their colors remain unresolved in this compositor.
-                    for (const auto& shot : fun_projectile_shots) {
+                    // The Laser is a bounded subtype-4 approximation. Other
+                    // weapon visuals remain temporary markers.
+                    for (const auto& rendered_shot : fun_projectile_shots) {
+                        const auto& shot = rendered_shot.motion;
+                        if (rendered_shot.weapon_id == 4) {
+                            render::draw_approximate_laser(
+                                composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                                static_cast<std::int32_t>(course.raster.height), shot.position, shot.direction,
+                                original_camera_matrix, course_camera_offsets(), course.camera);
+                            continue;
+                        }
                         const auto projected = render::project_original_race_world_point(
                             {shot.position.x, shot.position.y, shot.position.z},
                             original_camera_matrix, course_camera_offsets());
@@ -4972,7 +4981,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
                 fun_projectile_shots.clear();
-                for (const auto& shot : shots) fun_projectile_shots.push_back(shot.motion);
+                for (const auto& shot : shots) fun_projectile_shots.push_back(shot);
             };
             original_callbacks.on_fun_combat_cues = [&](std::span<const simulation::CombatCueEvent> events) {
                 play_cues(events);
