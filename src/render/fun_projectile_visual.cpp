@@ -9,6 +9,23 @@
 
 namespace mcr::render {
 
+std::array<std::array<std::uint16_t, 32U>, 2U>
+make_original_weapon_visual_palettes_rgb565() noexcept {
+    constexpr std::array<std::uint32_t, 2U> targets{{0x00ff00U, 0xa000ffU}};
+    std::array<std::array<std::uint16_t, 32U>, 2U> palettes{};
+    for (std::size_t bank = 0; bank < palettes.size(); ++bank) {
+        for (std::size_t i = 0; i < palettes[bank].size(); ++i) {
+            const auto amount = static_cast<std::uint32_t>(std::min<std::size_t>(i + 5U, 30U));
+            const auto channel = [&](unsigned shift) {
+                return (255U * (31U - amount) + ((targets[bank] >> shift) & 0xffU) * amount) / 31U;
+            };
+            palettes[bank][i] = static_cast<std::uint16_t>(
+                ((channel(16U) >> 3U) << 11U) | ((channel(8U) >> 2U) << 5U) | (channel(0U) >> 3U));
+        }
+    }
+    return palettes;
+}
+
 OriginalWeaponVisualVertex project_original_weapon_visual_vertex(
     std::array<std::int32_t, 3U> local,
     std::span<const std::int32_t, 12U> transform,

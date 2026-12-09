@@ -2,6 +2,8 @@
 // unoccluded quad scan converter. The canonical EXE is supplied locally.
 #include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_projection.hpp"
+#include "mcr/render/native_drive_scene.hpp"
+#include "mcr/render/pinned_wheel_texture.hpp"
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -27,14 +29,17 @@ static std::vector<std::uint8_t> read(const std::string& path) {
 int main(int argc, char** argv) {
     if (argc != 4) { std::cerr << "usage: verifier context.bin pixels.bin canonical.exe\n"; return 2; }
     try {
-        const auto contexts = read(argv[1]); const auto pixels = read(argv[2]); const auto exe = read(argv[3]);
+        const auto contexts = read(argv[1]); const auto pixels = read(argv[2]);
         constexpr std::size_t context_size = 0x656U;
-        if (contexts.size() % context_size != 0U || exe.size() < 0x6484cU) throw std::runtime_error("truncated input");
-        const auto lookup = mcr::render::prepare_original_weapon_visual_lookup(
-            std::span<const std::uint8_t, 1024U>(exe.data()+0x6404cU, 1024U),
-            std::span<const std::uint8_t, 1024U>(exe.data()+0x6444cU, 1024U));
+        if (contexts.size() % context_size != 0U) throw std::runtime_error("truncated input");
+        const auto loaded = mcr::render::load_pinned_weapon_visual_lookup(argv[3]);
+        const auto* lookup = std::get_if<mcr::render::OriginalWeaponVisualLookup>(&loaded);
+        if (!lookup) throw std::runtime_error("canonical executable tables unavailable or hash mismatch");
         std::size_t cursor = 0U, records = 0U, changed = 0U, mismatches = 0U;
-        std::size_t coefficients = 0U, vertex_mismatches = 0U;
+        std::size_t coefficients = 0U, vertex_mismatches = 0U, palette_entries = 0U;
+        const auto palettes = mcr::render::make_original_weapon_visual_palettes_rgb565();
+        const auto native_basis = mcr::render::original_race_camera_matrix();
+        std::size_t basis_coefficients = 0U;
         for (std::size_t off = 0U; off < contexts.size(); off += context_size) {
             if (cursor + 16U > pixels.size()) throw std::runtime_error("truncated pixel header");
             const auto tick = u32(pixels, cursor), pitch = u32(pixels, cursor+4U), height = u32(pixels, cursor+8U);
@@ -43,10 +48,22 @@ int main(int argc, char** argv) {
             const auto size = std::size_t(pitch) * height * 2U;
             if (cursor + 16U + size * 2U > pixels.size()) throw std::runtime_error("truncated pixels");
             const auto base = off + 16U;
-            const auto palette_offset = base + 0x35eU + std::size_t(contexts[base+0x1dcU]) * 64U;
-            if (palette_offset + 64U > off + context_size) throw std::runtime_error("palette outside context");
-            std::array<std::uint16_t, 32U> palette{};
-            for (std::size_t i = 0; i < palette.size(); ++i) palette[i] = u16(contexts, palette_offset + 2U*i);
+            for (std::size_t i = 0; i < native_basis.size(); ++i) {
+                if (std::bit_cast<std::uint32_t>(native_basis[i]) != u32(contexts, base + 0xc4U + i * 4U))
+                    throw std::runtime_error("native camera basis differs from captured weapon basis");
+                ++basis_coefficients;
+            }
+            for (std::size_t bank = 0; bank < palettes.size(); ++bank) {
+                const auto palette_offset = base + 0x35eU + bank * 64U;
+                if (palette_offset + 64U > off + context_size) throw std::runtime_error("palette outside context");
+                for (std::size_t i = 0; i < palettes[bank].size(); ++i) {
+                    if (palettes[bank][i] != u16(contexts, palette_offset + 2U*i))
+                        throw std::runtime_error("palette entry mismatch");
+                    ++palette_entries;
+                }
+            }
+            const auto bank = contexts[base + 0x1dcU];
+            if (bank >= palettes.size()) throw std::runtime_error("unknown palette bank");
             std::array<mcr::render::OriginalWeaponVisualVertex, 4U> vertices{};
             std::array<std::int32_t, 12U> matrix{};
             for (std::size_t i = 0; i < matrix.size(); ++i) {
@@ -71,7 +88,7 @@ int main(int argc, char** argv) {
             }
             std::vector<std::uint16_t> output(size / 2U);
             for (std::size_t i = 0; i < output.size(); ++i) output[i] = u16(pixels, cursor + 16U + i*2U);
-            if (!mcr::render::rasterize_original_weapon_visual_unoccluded(output, pitch, height, vertices, lookup, palette))
+            if (!mcr::render::rasterize_original_weapon_visual_unoccluded(output, pitch, height, vertices, *lookup, palettes[bank]))
                 throw std::runtime_error("invalid raster inputs");
             for (std::size_t i = 0; i < output.size(); ++i) {
                 const auto before = u16(pixels, cursor + 16U + i*2U);
@@ -81,7 +98,8 @@ int main(int argc, char** argv) {
             ++records; cursor += 16U + 2U * size;
         }
         if (cursor != pixels.size() || records == 0U || changed == 0U) throw std::runtime_error("empty or trailing capture");
-        std::cout << "records=" << records << " coefficients=" << coefficients
+        std::cout << "records=" << records << " basis_coefficients=" << basis_coefficients
+                  << " palette_entries=" << palette_entries << " coefficients=" << coefficients
                   << " vertex_mismatches=" << vertex_mismatches << " changed_pixels=" << changed
                   << " mismatches=" << mismatches << '\n';
         return mismatches == 0U && vertex_mismatches == 0U ? 0 : 1;

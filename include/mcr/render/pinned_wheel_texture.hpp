@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/render/material_diagnostic.hpp"
+#include "mcr/render/fun_projectile_visual.hpp"
 
 #include <array>
 #include <cstddef>
@@ -45,6 +46,8 @@ using PinnedWheelTextureResult =
     std::variant<PinnedWheelTexture, PinnedWheelTextureError>;
 using PinnedSmokeNoiseResult =
     std::variant<PinnedSmokeNoiseTable, PinnedWheelTextureError>;
+using PinnedWeaponVisualResult =
+    std::variant<OriginalWeaponVisualLookup, PinnedWheelTextureError>;
 
 // The region parser is exposed so its metadata, palette and bounds can be
 // regression-tested using synthetic bytes without storing game data.
@@ -59,6 +62,10 @@ using PinnedSmokeNoiseResult =
 // Reads the 256x32 smoke/dust noise table at VA 0x46484c from the hash-pinned
 // executable into memory without committing or redistributing asset bytes.
 [[nodiscard]] PinnedSmokeNoiseResult load_pinned_smoke_noise_table(
+    const std::filesystem::path& executable_path);
+
+// Load and prepare the two subtype-4 effect tables only from the pinned EXE.
+[[nodiscard]] PinnedWeaponVisualResult load_pinned_weapon_visual_lookup(
     const std::filesystem::path& executable_path);
 
 // Deterministic uniform-128 fallback table used when the pinned executable is

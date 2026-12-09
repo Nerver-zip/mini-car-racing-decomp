@@ -73,9 +73,9 @@ initializes four local vertices using coordinates `+17`, `-17`, `+4` and `-4`
 at `0x437bba..0x437bfd`. The raw color and vertex constants are static
 observations; their complete transform, color selection, blending, depth and
 occlusion behavior still need tracing. The association of the green streaks
-with this subtype-4 path is supported by the captured active ID and original
-scene routing; the renderer was not separately disabled or instrumented to
-isolate its contribution.
+with this subtype-4 path was initially supported by the active ID and scene
+routing; the later draw-state and before/after probes below directly isolate
+the original draw contribution.
 
 ## Native and remaining work
 
@@ -298,11 +298,12 @@ lookup tables using `((packed >> 2) & 0x3fc0) | (packed >> 24)`.
 The implementation covers the bounded convex, unoccluded path only.
 
 The portable scan converter was given each captured draw's original projected
-vertices and palette, original before-draw viewport, and lookup table bytes
+vertices, original before-draw viewport, and lookup table bytes
 read locally from the pinned executable at file offsets `0x6404c` and
 `0x6444c`. It reproduces the entire after-draw viewport for all 20 captured
 calls. The comparator now derives the projected vertices from the original
-captured floating-point matrix and screen origin: `records=20 coefficients=240
+captured floating-point matrix and screen origin and generates both palettes:
+`records=20 basis_coefficients=320 palette_entries=1280 coefficients=240
 vertex_mismatches=0 changed_pixels=1880 mismatches=0`. This comparison checks
 unchanged pixels too. The test is reproducible with the ignored r87 capture:
 
@@ -316,10 +317,10 @@ c++ -std=c++20 -I include analysis/qa_harness/fun_weapon_quad_verify.cpp \
   original/asphalt-duell/AsphaltDuell.exe
 ```
 
-Verify the executable hash above before running: the comparator does not check
-it. The captures cover two shots in two views of one prepared Laser encounter;
+The comparator now uses the hash-pinned executable loader and rejects a different
+executable. The captures cover two shots in two views of one prepared Laser encounter;
 they do not prove other angles, clipping, visibility runs, effects, or complete
-native frame parity. Native projection and palette generation are not recovered,
+native frame parity. Native transform construction and visibility are not recovered,
 and the native game still uses the clearly inaccurate placeholder beam. The
 new rasterizer is not yet integrated into that game path.
 
@@ -367,3 +368,33 @@ This check requires the recorded shots to share a horizontal direction. It
 compares float values with a tolerance, not exact x87 operations or original
 angle-word instrumentation. Other directions, pitch, rotations, frame timing,
 and native camera-basis construction remain unverified.
+
+## Subtype-4 RGB565 palettes and pinned tables
+
+The initializer `FUN_00437ae0` (RVA `0x37ae0`, `0x437b11..0x437b38`
+and `0x437c00..0x437d82`) initializes two 32-entry RGB565 palettes. Both
+start at white, targeting green `0x00ff00` and magenta `0xa000ff` respectively.
+For entry `i`, `t = min(i + 5, 30)` and each 8-bit channel is the unsigned
+integer quotient `(255 * (31 - t) + target * t) / 31`. The result is reduced
+to the display channel widths and shifted into RGB565. The last seven entries
+therefore repeat the same capped value; the endpoints are not pure target
+colors. The implementation is portable and independent of game assets.
+
+The 20 captured contexts contain 1,280 entries across both banks, all matching
+`make_original_weapon_visual_palettes_rgb565`. The full-buffer comparator
+generates the palette instead of reading the captured one, and still reports
+zero vertex or pixel mismatches. This capture uses bank 0 for the Laser; bank 1
+is verified as an initialized table, not as an observed different weapon draw.
+The table loader `load_pinned_weapon_visual_lookup` reads both 1,024-byte
+source tables from file offsets `0x6404c` and `0x6444c` only after validating
+the canonical executable SHA-256. It does not write or distribute those bytes.
+Neither the table loader nor the recovered palette is yet wired to the live
+native weapon renderer. Transform construction, visibility and other display
+pixel formats remain open.
+
+The comparator also verifies `original_race_camera_matrix()` bit-for-bit
+against all 16 float coefficients of the captured view basis at context `+0xc4`
+for each of the 20 draws: 320 coefficients, zero mismatches. This validates the
+native basis for this captured configuration; the comparator still uses the
+captured composed shot matrix and screen origin, and it does not establish
+other camera configurations or complete transform construction.

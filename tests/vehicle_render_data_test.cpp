@@ -213,6 +213,12 @@ int main() {
                     std::get<mcr::render::PinnedWheelTextureError>(missing_noise).code ==
                         mcr::render::PinnedWheelTextureErrorCode::cannot_open,
                 "pinned smoke noise loader rejects missing executable paths cleanly");
+    const auto missing_weapon_tables =
+        mcr::render::load_pinned_weapon_visual_lookup("nonexistent-asphalt-duell.exe");
+    ok &= check(std::holds_alternative<mcr::render::PinnedWheelTextureError>(missing_weapon_tables) &&
+                    std::get<mcr::render::PinnedWheelTextureError>(missing_weapon_tables).code ==
+                        mcr::render::PinnedWheelTextureErrorCode::cannot_open,
+                "weapon lookup loader rejects missing executable paths");
 
     auto encoded = make_payload({0, 1, 2, 3}, {0, 2, 3, 0});
     const auto decoded = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
@@ -2030,6 +2036,11 @@ int main() {
 
     {
         std::array<std::uint8_t, 1024U> opacity{}, intensity{};
+        const auto palettes = mcr::render::make_original_weapon_visual_palettes_rgb565();
+        ok &= check(palettes[0][0] == 0xd7faU && palettes[0][25] == 0x0fe1U &&
+                        palettes[0][31] == 0x0fe1U && palettes[1][0] == 0xeebfU &&
+                        palettes[1][25] == 0xa05fU && palettes[1][31] == 0xa05fU,
+                    "weapon palettes use original RGB565 interpolation and capped endpoint");
         opacity[0] = 0U; opacity[1] = 255U; opacity[2] = 128U;
         intensity[0] = 0U; intensity[1] = 255U; intensity[2] = 128U;
         const auto converted = mcr::render::prepare_original_weapon_visual_lookup(opacity, intensity);

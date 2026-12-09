@@ -16,6 +16,11 @@ struct OriginalWeaponVisualLookup {
     std::array<std::uint8_t, 1024U> intensity{};
 };
 
+// RGB565 color ramps initialized by FUN_00437ae0 for subtype-4 visuals.
+// Bank 0 transitions white to green; bank 1 transitions white to magenta.
+[[nodiscard]] std::array<std::array<std::uint16_t, 32U>, 2U>
+make_original_weapon_visual_palettes_rgb565() noexcept;
+
 [[nodiscard]] OriginalWeaponVisualLookup prepare_original_weapon_visual_lookup(
     std::span<const std::uint8_t, 1024U> alpha_source,
     std::span<const std::uint8_t, 1024U> intensity_source) noexcept;
