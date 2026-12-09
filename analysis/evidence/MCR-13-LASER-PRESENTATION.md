@@ -705,3 +705,44 @@ c++ -std=c++20 -I include analysis/qa_harness/fun_sprite_pixels_verify.cpp \
 ```
 
 The DAT must have canonical SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`; the standalone comparator does not check the hash. Its original input pointer and image buffers remain local. Original occluded shots, original-versus-native sprite screen placement, layer edge cases, other display formats and effects still require targeted comparisons.
+
+## Original occluded Quantumtorpedo draws (round 102)
+
+The isolated `mcr13-r102-quantum-occlusion` run purchased Quantumtorpedo on model 5 in world-41 two-player Deathmatch. P0's pose was prepared at tick 499 to `(5.482646, -1.539214, 0.04)` with zero heading; fire input was held at ticks 500–505. The projectile and original renderers were not modified. The manifest reports captured status, verified hooks, race entry and restored profile. Actual in-game frames at ticks 518 and 526 show the red projectile approaching and partly disappearing behind the barrier.
+
+An opt-in read-only probe captures the original type-1 blitter's run counts and row spans as well as its original before/after viewport and sprite state. In nine captured draws, using those original spans with the native compositor gives `changed=10715 mismatches=0`; omitting the mask creates 295 extra pixels, 23 at tick 522 and 272 at tick 526. A separate native-path check builds course runs from the canonical world-41 resource with recorded camera coordinates and projects recorded projectile state using the native camera basis. Seven top-view calls match the original sprite screen origin and every output pixel, including both occluded calls (`native_records=7 native_mismatches=0 native_unmasked_mismatches=295`). Two final tick-559 draws have no projectile-state telemetry in the configured window and are explicitly skipped by that native-path check; they remain included in the original-span comparison. These are bounded draw-level results using original backgrounds, not whole-frame parity, general camera/track coverage or proof for other visibility layers.
+
+Reproduce with the canonical executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`:
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r102-quantum-occlusion --drivers 2 --buy weapon:9 --model 5 \
+  --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-1539214,40000,0,1000000,0 \
+  --pose-tick 499 --end-tick 550 --timeout 480 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --shim FUN_PREPARE_CAR=0 --shim SCENE_DUMP=1 --shim FUN_SPRITE_PIXELS=1 \
+  --shim FUN_SPRITE_VISIBILITY=1 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=508 \
+  --shim FUN_CAPTURE=510 --shim FUN_CAPTURE=514 --shim FUN_CAPTURE=518 \
+  --shim FUN_CAPTURE=522 --shim FUN_CAPTURE=526 --keep-frames --iso /mnt/asphalt
+python3 - <<'PYCODE'
+from pathlib import Path
+import struct
+p = Path('extracted/asphalt-duell/datfile.dat').read_bytes()
+out = Path('analysis/raw/qa-harness/mcr13-r102-quantum-occlusion')
+for i in (41, 357):
+    offset, length = struct.unpack_from('<II', p, i * 8)
+    (out / f'dat{i}.bin').write_bytes(p[offset:offset + length])
+PYCODE
+c++ -std=c++20 -I include analysis/qa_harness/fun_sprite_pixels_verify.cpp \
+  build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-r102-sprite-verify
+/tmp/mcr-r102-sprite-verify \
+  analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/qa-io/fun_sprite_pixels.bin \
+  analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/dat357.bin \
+  analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/qa-io/fun_sprite_visibility.bin \
+  analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/dat41.bin \
+  analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/qa-io/telemetry.bin \
+  analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/qa-io/fun_proj_state.bin
+```
+
+The standalone verifier does not validate the asset hashes. Raw frames, spans and proprietary resources remain ignored local data. Original and native whole-frame screenshots for an equivalent occluded setup remain unavailable; the pixel comparison supplies original backgrounds and camera states to the native render helpers.

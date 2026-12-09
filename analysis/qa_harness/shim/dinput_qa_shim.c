@@ -471,6 +471,7 @@ static uint32_t g_fun_weapon_visual_trace = 0U;
 static uint32_t g_fun_weapon_visual_pixels = 0U;
 static uint32_t g_fun_weapon_visual_visibility = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
+static uint32_t g_fun_sprite_visibility = 0U;
 static uint32_t g_fun_bonus_trace = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
@@ -972,6 +973,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_weapon_visual_visibility = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SPRITE_PIXELS")) {
         g_fun_sprite_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_SPRITE_VISIBILITY")) {
+        g_fun_sprite_visibility = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_BONUS_TRACE")) {
         g_fun_bonus_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
@@ -1631,6 +1634,35 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                 WriteFile(pixel_file, head, sizeof(head), &written, 0);
                 WriteFile(pixel_file, object, 0x80U, &written, 0);
                 WriteFile(pixel_file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
+                if (g_fun_sprite_visibility) {
+                    static HANDLE vis_file = INVALID_HANDLE_VALUE;
+                    if (vis_file == INVALID_HANDLE_VALUE)
+                        vis_file = CreateFileA(QA_IO_DIR "\\fun_sprite_visibility.bin", GENERIC_WRITE,
+                                               FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+                    if (vis_file != INVALID_HANDLE_VALUE) {
+                        const int32_t clip_top = rd_i32(object, 0x5cU);
+                        const int32_t clip_bottom = rd_i32(object, 0x64U);
+                        const uint32_t rows = clip_bottom >= clip_top && clip_bottom - clip_top <= 256
+                            ? (uint32_t)(clip_bottom - clip_top) : 0U;
+                        const uint32_t vh[] = {g_pending_frame_sim_tick, rows, (uint32_t)flag};
+                        WriteFile(vis_file, vh, sizeof(vh), &written, 0);
+                        for (uint32_t row = 0U; row < 256U; ++row) {
+                            uint8_t spans[192U]; uint32_t address = 0U, count = 0U;
+                            DWORD received = 0U, tmp = 0U;
+                            memset(spans, 0, sizeof(spans));
+                            if (row < rows) {
+                                ReadProcessMemory((HANDLE)(uintptr_t)-1, &buffer[row], &address, 4U, &tmp);
+                                ReadProcessMemory((HANDLE)(uintptr_t)-1, &counts[row], &count, 4U, &tmp);
+                                if (address >= 0x10000U && address < 0x7fff0000U)
+                                    ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)address,
+                                                      spans, sizeof(spans), &received);
+                            }
+                            WriteFile(vis_file, &count, sizeof(count), &written, 0);
+                            WriteFile(vis_file, &received, sizeof(received), &written, 0);
+                            WriteFile(vis_file, spans, sizeof(spans), &written, 0);
+                        }
+                    }
+                }
             } else framebuffer = 0U;
         }
     }
