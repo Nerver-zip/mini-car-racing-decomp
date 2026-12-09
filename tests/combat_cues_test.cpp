@@ -177,7 +177,7 @@ void test_projectile_variant_rng_routing() {
     sim::FunRearMineWorld rear(15.0F, &shared_rng);
     sim::OriginalVehicleState owner{};
     sim::FunRefillState rear_equipment{};
-    rear_equipment.rear_remaining = 1;
+    rear_equipment.rear_remaining = 2;
     (void)rear.deploy(owner, rear_equipment, 0U, 1, true);
     sim::CombatCueLog after_oil;
     after_oil.push({audio::CombatCue::front_impact, 0, 1U, true, {0.0F, 0.0F}});
@@ -185,6 +185,16 @@ void test_projectile_variant_rng_routing() {
     check(shared_rng == 0xa2974c77U && after_oil.events().size() == 1U &&
               same_sound(sim::sound_for_cue_event(after_oil.events()[0]), 385U),
           "oil frame draw precedes the next projectile draw on the shared cosmetic stream");
+    // r68 observes a second rear/impact pair at tick 534 after the first at 510.
+    (void)rear.deploy(owner, rear_equipment, 0U, 1, true);
+    sim::CombatCueLog second_impact;
+    second_impact.push({audio::CombatCue::front_impact, 0, 534U, true, {0.0F, 0.0F}});
+    sim::resolve_projectile_cue_sounds(second_impact, shared_rng);
+    check(rear.mines().size() == 2U && rear.mines()[0].animation_frame == 0U &&
+              rear.mines()[1].animation_frame == 3U && shared_rng == 0x20ad96a9U &&
+              second_impact.events().size() == 1U &&
+              same_sound(sim::sound_for_cue_event(second_impact.events()[0]), 385U),
+          "two original same-tick oil/impact pairs preserve frames, cues and RNG order");
     sim::FunGameplayRng gameplay;
     gameplay.seed_once(0x12345678U);
     const auto gameplay_before = gameplay.state_value();

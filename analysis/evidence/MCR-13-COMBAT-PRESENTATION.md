@@ -760,3 +760,34 @@ in that update does not hide the preceding shot. This is a native integration
 change based on the existing fire-key table and capture evidence above; hosted
 cue ordering and audible playback have not been compared with the original.
 `fun-participant-combat` checks cue generation for held and released hosted fire.
+
+## Round 68: same-tick oil and machine-gun impact RNG ordering
+
+The isolated `mcr13-r68-oil-impact-order-a` run uses executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. P0 purchased a standard machine gun; the shim prepared its pose and two oil charges, while P1 remained parked. Controlled keys hold front fire and request oil on the two predicted impact ticks. The original weapon, object and damage handlers ran. Hooks and race entry were verified, the runner exited 0, and the profile was restored. Oil equipment is prepared, not garage-purchased.
+
+**Observed:** the original cosmetic trace contains the allocator draw at `0x40f839` immediately before the vehicle-impact draw at `0x412691` on each of ticks 510 and 534. The four consecutive states/draws are `0xd2f65b55 -> 0x098520c4` (2437, oil frame 0), `0x098520c4 -> 0xa2974c77` (8855, impact key 385), `0xa2974c77 -> 0x2e15555e` (11797, oil frame 3), and `0x2e15555e -> 0x20ad96a9` (8365, impact key 385). The original coordinator calls object creation at `0x42046e` before the projectile manager at `0x4204e1`; the trace confirms that order in this case. P1 later enters the low-health sequence, adding two recorded cosmetic draws every four ticks from 631.
+
+**Native comparison:** a seeded `CombatScenario` replay matches both players' recorded health and planar motion on 228 ticks (499–726), projectile fields within `4.76e-9`, and ten ordered impact cue keys/ticks with positions within `4.51e-9` at tolerance `2e-5`. The original rear trace ends at tick 640: 142 rear-object rows (499–640) match the native object sets and positions within `1.54e-9`; frames match at all 131 rows from 510 through 640. The pair comparison explicitly reports the 86 missing original rear rows at 641–726, which are not evidence of either a match or mismatch. `fun-rear-impact-order-compare.py` checks the two original call-site pairs and all recorded oil-frame rows; `combat-cues` pins the two oil/impact draws and final state. Other participant orderings, natural equipment purchases, unknown cosmetic consumers, and the frame-10 rendering edge case remain open.
+
+The pair comparator formerly treated a missing original rear trace row as an observed empty pool, creating a false mismatch after tick 640. It now compares only present original rows, reports coverage and the first missing tick, and rejects empty, truncated or duplicate original rear traces. Native player-row coverage is separately required for the requested window. `test_fun_pair_compare.py` checks missing rows versus truly observed empty rows.
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r68-oil-impact-order-a \
+  --buy weapon:2 --model 0 --world 41 --pose-um 5482646,-2439214,0,3141593,-1000000,0 \
+  --p0-key 500:506:0x40 --p0-key 506:512:0xc0 --p0-key 512:530:0x40 \
+  --p0-key 530:536:0xc0 --p0-key 536:800:0x40 --rear-trace \
+  --shim FUN_PREPARE_REAR=2 --shim FUN_COSMETIC_RNG_TRACE=1 --audio-trace --end-tick 800 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 480 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r68-pair analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+FUN_PAIR_REAR_CHARGES=2 FUN_PAIR_PRINT_CUES=1 FUN_PAIR_PRINT_REAR_FRAMES=1 \
+  FUN_PAIR_PROJECTILE_RNG=0xd2f65b55 python3 analysis/qa_harness/fun_pair_compare.py \
+  analysis/raw/qa-harness/mcr13-r68-oil-impact-order-a --native-bin /tmp/mcr-r68-pair \
+  --model0 0 --model1 0 --weapon 0 --rounds 10 --rear-id 1 --fire-tick 504 \
+  --hold-until 800 --end-tick 726 --pose-at
+python3 analysis/qa_harness/fun_rear_impact_order_compare.py analysis/raw/qa-harness/mcr13-r68-oil-impact-order-a
+python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r68-oil-impact-order-a \
+  --event 0x4126d4:384 --event 0x4126d4:385 --event 0x4126d4:386 --event 0x4126d4:387 --through-tick 726
+```
+
+Ignored SHA-256: cosmetic RNG trace `c0c15d7ead52481cb8fc10696e7d15cb9895a61131e033ea2db2c856243423fd`; rear-object trace `6167009cac4666416eacbbd26cbb6fdff57ee7961ea008558fd427032ef9d1f9`; audio trace `db28ba9a73361a93b94adc405a473bad6132af60c5e5bcdf793a710e36ca35c0`; pair comparison `6befb222e2a5ee98f47cf2e47a513d734367982278f4faa9dadd22a9b4a9c0e4`; native replay `726a45496cae5646e99128d389213c0cdf562877bd7234bb23d6fe67c42518a0`; shim `4a41995288f9295c928a374ac54e24e855a9e5bbbd245e33de757cac2359107b`.

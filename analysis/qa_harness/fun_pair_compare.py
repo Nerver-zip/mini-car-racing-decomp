@@ -253,9 +253,13 @@ def read_orig_rear(path: Path) -> dict[int, list[tuple]]:
     """Live rear items per tick: (kind, deployer, x, y, z, lifetime) for kinds 0..4."""
     data = path.read_bytes()
     row = REAR_HEAD.size + REAR_POOL_BYTES
+    if not data or len(data) % row:
+        raise ValueError("original rear-object trace is empty or truncated")
     out: dict[int, list[tuple]] = {}
-    for off in range(0, len(data) - row + 1, row):
+    for off in range(0, len(data), row):
         tick = REAR_HEAD.unpack_from(data, off)[0]
+        if tick in out:
+            raise ValueError(f"duplicate original rear-object tick {tick}")
         pool = data[off + REAR_HEAD.size: off + row]
         items = []
         for slot in range(600):
@@ -273,12 +277,16 @@ def read_orig_rear(path: Path) -> dict[int, list[tuple]]:
 
 def compare_rear(orig: dict[int, list[tuple]], native: dict[int, list[tuple]],
                  ticks: range, tol: float) -> dict:
-    """Live rear items by (kind, deployer), matched in order of position per tick."""
+    """Compare recorded ticks; report missing original rows rather than treating them as empty."""
     count_mismatch = None
     worst = 0.0
     first_pos = None
-    for t in ticks:
-        o = sorted(orig.get(t, []), key=lambda r: (r[0], r[1], r[2], r[3]))
+    sampled = [t for t in ticks if t in orig]
+    missing = [t for t in ticks if t not in orig]
+    if not sampled:
+        raise ValueError("no original rear-object rows in the requested window")
+    for t in sampled:
+        o = sorted(orig[t], key=lambda r: (r[0], r[1], r[2], r[3]))
         n = sorted(native.get(t, []), key=lambda r: (r[0], r[1], r[2], r[3]))
         o_key = [(r[0], r[1]) for r in o]
         n_key = [(r[0], r[1]) for r in n]
@@ -293,7 +301,10 @@ def compare_rear(orig: dict[int, list[tuple]], native: dict[int, list[tuple]],
                 if d > tol and first_pos is None:
                     first_pos = (t, a[0], a[1])
     return {"max_abs_position_diff": worst, "first_position_mismatch": first_pos,
-            "first_set_mismatch": count_mismatch, "tolerance": tol}
+            "first_set_mismatch": count_mismatch, "tolerance": tol,
+            "original_ticks_compared": len(sampled), "original_ticks_missing": len(missing),
+            "first_missing_original_tick": missing[0] if missing else None,
+            "original_coverage_complete": not missing}
 
 
 COLL_ROW = 16 + 4 * 0x418  # fun_collision_calls.bin row: 16-byte header, then 4 car blocks
@@ -653,8 +664,11 @@ def main() -> int:
     }
     rear_path = qa / "fun_rear_objects.bin"
     if rear_path.is_file():
-        summary["rear_items"] = compare_rear(read_orig_rear(rear_path), nat_rear, ticks,
-                                             args.tolerance)
+        try:
+            summary["rear_items"] = compare_rear(read_orig_rear(rear_path), nat_rear, ticks,
+                                                 args.tolerance)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
     special_path = qa / "fun_duel_special.bin"
     if special_path.is_file():
         summary["special"] = compare_special(special_path, nat_players, ticks,

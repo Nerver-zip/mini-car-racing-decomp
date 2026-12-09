@@ -34,6 +34,7 @@
 //       at ticks 525 and 540; requires an existing standard mine at both ticks.
 //   FUN_PAIR_REAR_ORDER_SHIFT=1   move P0 X by 0.02 at tick 511, as in the rear-window probe.
 //   FUN_PAIR_PRINT_CUES=1   emit q rows for routed projectile requests in manager order.
+//   FUN_PAIR_PRINT_REAR_FRAMES=1   emit f rows with each rear object's selected frame.
 //   FUN_PAIR_PRINT_PARAMS=1   print P1's contact ellipse and start state, then the run.
 //   FUN_PAIR_P1_KEYS=START:END:MASK[,...]   script P1 with shim key masks (see main).
 //   FUN_PAIR_P1_WEAPON=ID:ROUNDS   P1 gets one front weapon in slot 0 with ROUNDS rounds, fired by
@@ -613,6 +614,10 @@ int main(int argc, char** argv) {
                         static_cast<unsigned long long>(record.tick), mine.slot, mine.definition,
                         static_cast<unsigned>(mine.deployer), static_cast<double>(mine.x),
                         static_cast<double>(mine.y), static_cast<double>(mine.z), mine.lifetime);
+            if (std::getenv("FUN_PAIR_PRINT_REAR_FRAMES"))
+                std::printf("f,%llu,%zu,%d,%u\n",
+                            static_cast<unsigned long long>(record.tick), mine.slot,
+                            mine.definition, static_cast<unsigned>(mine.animation_frame));
         }
         for (const auto& sample : record.participants) {
             const auto& car = scenario.car(sample.id);

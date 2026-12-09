@@ -6,10 +6,36 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis" / "qa_harness"))
-from fun_pair_compare import COLL_BASE, COLL_ROW, collision_env, compare_players, require_player_rows
+from fun_pair_compare import (COLL_BASE, COLL_ROW, REAR_HEAD, REAR_POOL_BYTES,
+                              collision_env, compare_players, compare_rear,
+                              read_orig_rear, require_player_rows)
 
 
 class PlayerCoverageTest(unittest.TestCase):
+    def test_rear_missing_rows_are_not_empty_pool_observations(self):
+        item = (1, 0, 1.0, 2.0, 3.0, 20)
+        result = compare_rear({10: [], 11: [item]}, {11: [item], 12: [item]}, range(10, 13), 1e-6)
+        self.assertEqual(result['original_ticks_compared'], 2)
+        self.assertEqual(result['original_ticks_missing'], 1)
+        self.assertEqual(result['first_missing_original_tick'], 12)
+        self.assertFalse(result['original_coverage_complete'])
+        self.assertIsNone(result['first_set_mismatch'])
+        mismatch = compare_rear({10: []}, {10: [item]}, range(10, 11), 1e-6)
+        self.assertTrue(mismatch['original_coverage_complete'])
+        self.assertEqual(mismatch['first_set_mismatch']['tick'], 10)
+        with self.assertRaisesRegex(ValueError, 'no original rear-object rows'):
+            compare_rear({}, {}, range(10, 11), 1e-6)
+
+    def test_original_rear_rejects_truncation_and_duplicate_ticks(self):
+        row = bytearray(REAR_HEAD.size + REAR_POOL_BYTES)
+        struct.pack_into('<I', row, 0, 17)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'rear.bin'
+            for data in (b'', row[:-1], row + row):
+                path.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    read_orig_rear(path)
+
     def test_collision_flags_follow_both_participants(self):
         row = bytearray(COLL_ROW)
         for index, participant in enumerate((1, 0)):
