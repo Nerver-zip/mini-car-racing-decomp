@@ -83,7 +83,7 @@ Quantumtorpedo presentation: a purchased original shot cycles through the six ef
 
 Plasma presentation: a purchased original world-41 shot selects subtype 1 and DAT 357 effect 21, a one-frame blue-white sprite. Native now displays that asset; original sprite-output pixels, visibility and full-scene alignment remain unverified ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#plasma-sprite-presentation-round-99)).
 
-Disruptor presentation: a purchased original world-41 run uses subtype-4 palette 1 in 16 recorded draws; the native quad matches those draw buffers when supplied original origins, backgrounds and visibility. The live native fixture now renders the same magenta quad; full-scene alignment remains unverified ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#disruptor-subtype-4-rendering-round-98)).
+Disruptor presentation: a purchased original shot and native model-2 shot now match positions, directions and lifetimes for five prepared frame pairs. Their 61×41 projectile regions match in RGB565; the first frame's 130×80 car-and-shot region also matches. Full scenes differ in participant count and HUD; other poses and impacts remain unverified ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#state-aligned-disruptor-gameplay-frames-round-112)).
 
 Deathmatch elimination banner: a prepared original Laser kill sets the attacker event-1 timer to 180 and combo to 1; native session state and HUD now show `Attack Bonus!` at the same four-tick elimination offset. Multi-kill and broader mode cases remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#deathmatch-elimination-banner-timing)).
 

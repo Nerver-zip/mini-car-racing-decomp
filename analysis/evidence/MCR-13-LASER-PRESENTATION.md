@@ -961,3 +961,57 @@ with the round-105 native command using capture directory
 frames. Other courses, shadow settings, cameras, moving cars, weapons, object
 interactions and full-frame equality remain unverified; the two full scenes
 still differ in participant count and HUD.
+
+## State-aligned Disruptor gameplay frames (round 112)
+
+A new isolated original run `mcr13-r112-disruptor-aligned` purchased the
+Disruptor (garage weapon 5, runtime ID 8) for model 2 in two-player world-41
+Deathmatch, prepared the same pose as round 105, and fired at tick 500. The
+manifest records the pinned executable and DAT hashes stated above, verified
+hooks, race entry, successful capture and restored profile. A native
+single-player Capture fixture selected the same model, purchased the
+Disruptor, prepared the same pose at tick 399 and fired at tick 404. It uses
+the existing `MCR_QA_FUN_LASER_OCCLUSION` fixture switch for the common
+weapon pose and diagnostics; it does not replace the Disruptor draw.
+
+For original/native tick pairs 504/404, 508/408, 510/410, 514/414 and
+516/416, the comparator verifies both projectile positions and directions
+as identical float32 values, both lifetimes and camera alignment accounting
+for the 120-pixel viewport offset. All five 61×41 regions containing the
+shots have 0/2501 RGB565 mismatches. At 504/404, a larger 130×80 region
+containing the model-2 car, its shadow and both Disruptor shots has 0/10400
+mismatches. The full 640×220 view has 3276 RGB565 mismatches and includes
+an original-only opponent and different mode HUD; this is not full-scene
+parity. The experiment covers one prepared pose and sampled frames, not
+all trajectories, target impacts, camera angles or modes.
+
+Reproduce with local canonical media and readiness references:
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py \
+  --name mcr13-r112-disruptor-aligned --drivers 2 --buy weapon:5 --model 2 \
+  --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-1539214,40000,0,1000000,0 \
+  --pose-tick 499 --end-tick 540 --timeout 480 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --shim FUN_PREPARE_CAR=0 --shim FUN_WEAPON_VISUAL_TRACE=1 \
+  --shim FUN_WEAPON_VISUAL_PIXELS=1 --shim FUN_SCENE_ORDER_TRACE=1 \
+  --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=508 --shim FUN_CAPTURE=510 \
+  --shim FUN_CAPTURE=514 --shim FUN_CAPTURE=516 --keep-frames --iso /mnt/asphalt
+MCR_QA_FUN_LASER_OCCLUSION=1 MCR_QA_EVIDENCE_TICKS=404,408,410,414,416 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
+  --mode capture --disruptor-fixture --track-count 1 \
+  --capture-output analysis/raw/qa-harness/mcr13-r112-disruptor-native --timeout 120
+python3 analysis/qa_harness/fun_disruptor_gameplay_compare.py \
+  analysis/raw/qa-harness/mcr13-r112-disruptor-aligned/qa-io \
+  analysis/raw/qa-harness/mcr13-r112-disruptor-native
+```
+
+The captured original sorted scene list at tick 504 places the first
+Disruptor at depth 119322, the local car at 119329, the second Disruptor at
+120368 and the opponent at 127939. The comparator verifies the links, types,
+car identities and depths. The seven-unit first-shot/car depth separation is
+one observed state and does not verify equal-depth or other orientations.
+
+The previous unprepared Disruptor capture and 16 individual original-buffer
+comparisons remain independently documented in round 98. The new evidence
+compares actual gameplay frames and does not expand the claim to other effects.
