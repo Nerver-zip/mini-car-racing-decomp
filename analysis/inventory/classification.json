@@ -1620,6 +1620,7 @@
    "region": "game_code",
    "subsystem_tags": [
     "collision",
+    "hud",
     "particles",
     "physics",
     "race_lifecycle",
@@ -28056,7 +28057,7 @@
   "audio": 41,
   "camera": 11,
   "collision": 31,
-  "hud": 36,
+  "hud": 37,
   "input": 15,
   "menus": 30,
   "networking": 9,

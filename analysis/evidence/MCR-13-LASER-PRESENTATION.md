@@ -1113,3 +1113,18 @@ with `--shim SCENE_DUMP=1` and captures at 510, 514, 518, 590, 595, 596,
 600 and 605. The opt-in shim records type-1 source XYZ with bounded safe reads;
 its files stay ignored. The original r83/native first-hit image is unchanged
 byte-for-byte by this anchor correction.
+
+## Isolated fireball draws and nearby effects (round 117)
+
+**Observed:** a completed isolated run `mcr13-r117-fireball-draw` captured the original RGB565 framebuffer immediately before and after each selected `FUN_00401120` sprite draw, with its frame, position and visibility spans. The runner verified the pinned executable (`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`), entered the race, exited successfully and restored the profile. For both views at tick 600 (fire frame 1, 90×96) and tick 605 (frame 2, 70×68), the native weapon sprite compositor reproduced every framebuffer pixel with the original background and spans: four draws changed 10,977 pixels, with zero mismatches. The unmasked compositor also matched these particular draws. The viewer's separate BM15 blending loop uses the same alpha and RGB565 arithmetic, but was not directly invoked by this isolated check. This does not establish full-scene, all-frame, depth, or visibility parity.
+
+The earlier r115 scene queue at tick 600 also contains twelve type-1 sprites with distinct frame indices and source pointers into the target car's presentation data, near the fireball. Static code at `0x40bc6f..0x40be24` traverses a car-local ring and submits type-1 sprites; the low-health renderer is absent from native. These observations identify a strong candidate for some full-scene differences, but their individual pixel contributions have not yet been isolated. Other effects, ordering and background differences remain possible.
+
+Reproduce using local canonical data (the runner keeps all captures ignored):
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r117-fireball-draw --drivers 2 --buy weapon:1 --model 0 --world 41 --p0-key 500:506:0x40 --p0-key 578:584:0x40 --pose-um 5482646,-1539214,40000,1570796,0,1000000 --pose-tick 499 --end-tick 620 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim FUN_PREPARE_CAR=1 --shim FUN_PREPARE_FRONT_TICK=576 --shim FUN_PREPARE_FRONT_CAR=0 --shim FUN_PREPARE_FRONT_ID=4 --shim FUN_FIREBALL_PIXELS=1 --shim FUN_SPRITE_VISIBILITY=1 --shim FUN_CAPTURE=600 --shim FUN_CAPTURE=605 --keep-frames --iso /mnt/asphalt
+c++ -std=c++20 -I include analysis/qa_harness/fun_fireball_pixels_verify.cpp build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-fireball-pixels-verify
+/tmp/mcr-fireball-pixels-verify analysis/raw/qa-harness/mcr13-r117-fireball-draw/qa-io/fun_fireball_pixels.bin analysis/raw/qa-harness/mcr13-r101-sprite-pixels/dat357.bin analysis/raw/qa-harness/mcr13-r117-fireball-draw/qa-io/fun_fireball_visibility.bin
+```
