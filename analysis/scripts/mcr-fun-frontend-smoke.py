@@ -371,6 +371,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if not sessions or int(sessions[-1].group(1)) != expected_mode or int(sessions[-1].group(4)) != expected_participants:
                     raise RuntimeError(f"{name} track {track}: incorrect mode or participant count")
                 session_output = output[sessions[-1].start():]
+                if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") and (
+                        not quantum_fixture or "fun_qa_fixture=quantum_occlusion_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Quantumtorpedo pose fixture did not run")
                 if controlled_participants:
                     check_controlled_combat(session_output)
                     for event in re.findall(r"fun_qa_participant_(?:hit|destroyed|respawn) tick=\d+[^\n]*", session_output):

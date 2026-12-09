@@ -898,6 +898,21 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 recording.input_transitions.push_back({state.tick, input});
                 applied_input = input;
             }
+            // QA-only counterpart of the prepared original r102 pose. Keep
+            // this behind a scripted Fun run and leave projectile simulation
+            // and rendering on their ordinary paths.
+            if (fun_session && !qa_script.empty() && qa_script_tick == 400U &&
+                std::getenv("MCR_QA_FUN_QUANTUM_OCCLUSION") != nullptr) {
+                state.pos_x = 5.482646;
+                state.pos_y = -1.539214;
+                state.pos_z = 0.04;
+                state.yaw = 0.0;
+                state.forward_x = 1.0;
+                state.forward_y = 0.0;
+                state.forward_z = 0.0;
+                state.vel_x = state.vel_y = 0.0;
+                std::cout << "fun_qa_fixture=quantum_occlusion_pose tick=399" << std::endl;
+            }
             if (qa_fun_objective && fun_session->ticks() == qa_objective_teleport_tick) {
                 if (const auto flag = options.fun_world->ground_flag()) {
                     state.pos_x = flag->position.x; state.pos_y = flag->position.y;

@@ -746,3 +746,33 @@ c++ -std=c++20 -I include analysis/qa_harness/fun_sprite_pixels_verify.cpp \
 ```
 
 The standalone verifier does not validate the asset hashes. Raw frames, spans and proprietary resources remain ignored local data. Original and native whole-frame screenshots for an equivalent occluded setup remain unavailable; the pixel comparison supplies original backgrounds and camera states to the native render helpers.
+
+## Comparable original and native in-game barrier views (round 103)
+
+The original r102 run and a new native Capture fixture use model 5 on world 41. The native QA-only `MCR_QA_FUN_QUANTUM_OCCLUSION=1` preparation places the owner at tick 399 at `(5.482646, -1.539214, 0.04)`, yaw 0, forward `(1,0,0)` and zero XY velocity. This corresponds to r102's original preparation at tick 499. The fixture buys and fires Quantumtorpedo using the existing native input and gameplay path. Its smoke assertion requires the explicit pose-preparation log; the isolated run completed with `quantum_fire=passed@400`.
+
+For visual inspection only, original full-frame ticks 518 and 526 were cropped to `(0,20,640,240)`, its upper split-screen view; native ticks 414 and 422 were cropped to `(0,120,640,340)`, the corresponding center of its single-player view. The frames were selected by the visible projectile position and barrier approach; the 104-tick difference is an observed visual alignment, not proof of complete simulation or frame-clock equivalence. Both image pairs are directly cropped gameplay captures without compositing or altered pixels. The Original Deathmatch has a second player and other scene elements while Native is a single-player Capture fixture. HUD and camera layout differ.
+
+At the later pair, the projectile is visibly partly occluded by the same barrier in both images. **They are not pixel-identical**: in the 30×30 crop `(400,120,430,150)` of these 640×220 view crops, 438 of 900 RGB pixels differ (mean absolute channel difference 7.965 on an 8-bit scale). The full 640×220 crop differs at 22,894 pixels, including participants and HUD. For red-dominant pixels (`R > 130`, `R > 1.5G`, `R > 1.5B`) in that area, the red-intensity-weighted X centroid is 414.092 in the original and 414.944 in native, about 0.85 pixels farther right. This thresholded measurement does not establish whether timing, camera, projectile position, masking or compositing caused the difference. The earlier pair has additional camera/background displacement. This is an actual in-game comparison that exposes remaining rendering and state differences, not proof of full-scene parity. The r102 draw-level comparisons remain independently bounded to original camera, background and recorded state.
+
+Reproduce the native run and crops:
+
+```sh
+MCR_QA_FUN_QUANTUM_OCCLUSION=1 MCR_QA_EVIDENCE_TICKS=414,418,422 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py \
+  --mode capture --quantum-fixture --track-count 1 \
+  --capture-output analysis/raw/qa-harness/mcr13-r103-quantum-verified --timeout 120
+python3 - <<'PYCODE'
+from pathlib import Path
+from PIL import Image
+orig = Path('analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/qa-io/frames_full')
+native = Path('analysis/raw/qa-harness/mcr13-r103-quantum-verified')
+out = Path('analysis/raw/qa-harness/mcr13-r103-quantum-comparison')
+out.mkdir(exist_ok=True)
+for original_tick, native_tick in ((518,414), (522,418), (526,422)):
+    Image.open(orig / f'frame_full_{original_tick:06d}.ppm').crop((0,20,640,240)).save(out / f'original-tick-{original_tick}-upper-view.png')
+    Image.open(native / f'capture-track-0-tick-{native_tick}.png').crop((0,120,640,340)).save(out / f'native-tick-{native_tick}-verified-view.png')
+PYCODE
+```
+
+The captures and cropped images remain ignored local files. Future work must establish exact state, viewport, participant, rendering and frame-timing equivalence before using full-frame pixel identity as an acceptance claim.
