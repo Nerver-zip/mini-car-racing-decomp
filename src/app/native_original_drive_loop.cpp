@@ -1141,8 +1141,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     if (std::getenv("MCR_QA_FUN_REAR_CONTACT") && !fun_rear_mines->mines().empty() &&
                         (fun_session->ticks() == 425U || fun_session->ticks() == 440U)) {
                         const auto& mine = fun_rear_mines->mines().front();
+                        // On world 43, moving +X from the starting mine leaves the
+                        // drivable mesh and destroys the car before its return.
                         state.pos_x = static_cast<double>(mine.x) +
-                            (fun_session->ticks() == 425U ? 0.2 : 0.0);
+                            (fun_session->ticks() == 425U ? -0.2 : 0.0);
                         state.pos_y = mine.y;
                         state.pos_z = mine.z;
                         state.wheel_positions_valid = false;
