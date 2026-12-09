@@ -561,6 +561,45 @@ int main(int argc, char** argv) {
     }
 
     {
+        // r70: purchased Homing hits moving P1 while a second opponent is present.
+        auto p0 = make_spec(0, model_van, *view_van, p1_grid_pose);
+        auto p1 = make_spec(1, model_micro, *view_micro, p1_grid_pose);
+        auto p2 = make_spec(2, model_micro, *view_micro, p1_grid_pose);
+        p0.initial.pos_x = from_bits(0x4015ee3ae0665008ULL);
+        p0.initial.pos_y = from_bits(0xc003e3d348000000ULL);
+        p2.initial.pos_x = 4.222646;
+        p2.initial.pos_y = -2.8;
+        p2.initial.yaw = 1.570796;
+        p2.initial.forward_x = 0.0;
+        p2.initial.forward_y = 1.0;
+        p0.front_weapon_ids = {front_homing, -1, -1};
+        p0.equipment.front[0] = {1U, 1U, 1U};
+        p0.muzzle_half_extent = homing_muzzle_half_extent;
+        for (std::size_t t = 504; t <= 506; ++t) p0.script[t].fire_held[0] = true;
+        apply_span(p1.script, 500U, 560U, 0x01U);
+        CombatScenarioConfig config;
+        config.participants = {p0, p1, p2};
+        CombatScenario scenario(course, config);
+        for (std::uint64_t tick = 0; tick <= 900U; ++tick) {
+            if (tick == 499U)
+                scenario.probe_set_car_pose(0U, 5.482646, -2.139, 0.0, 3.141593, 0.0, 0.0);
+            scenario.step();
+            if (tick == 536U)
+                check(scenario.car(1U).current_health == 60,
+                      "three-car Homing: moving P1 is intact before impact");
+            if (tick == 537U) {
+                check(scenario.car(1U).current_health == 20 && scenario.car(2U).current_health == 60,
+                      "three-car Homing: original impact damages only moving P1");
+                check(std::fabs(scenario.car(1U).pos_y - (-2.2439186991496545)) < 1e-9 &&
+                          std::fabs(scenario.car(1U).vel_y - 0.9656289302606276) < 1e-9,
+                      "three-car Homing: target position and impact velocity match original");
+            }
+        }
+        check(scenario.car(1U).current_health == 20 && scenario.car(2U).current_health == 60,
+              "three-car Homing: no subsequent damage to either opponent");
+    }
+
+    {
         // r69: purchased Homing, one moving and one parked opponent. The
         // projectile turns toward P1, then changes direction while P2 becomes
         // nearer; the selected target pointer itself was not traced.
