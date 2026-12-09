@@ -45,9 +45,9 @@ resolves allocation order; section 10 records the later contact-order traces and
 
 ## 2. Allocation, `FUN_0040f630(def, ...)` (observed)
 
-Returns `al = 1` when an object is created and `al = 0` otherwise. The success
-value was not traced in full, so the boolean mapping is inferred from the
-callers (`test al,al; je` at `0x420112`).
+Returns `al = 1` when an object is created and `al = 0` otherwise. The original
+static inference from the caller (`test al,al; je` at `0x420112`) is confirmed
+for the prepared full-pool success and refusal cases in section 13.
 
 1. **Free slot first.** Scan `k = 0..599` for the first slot with `+0x10 < 0`
    (`0x40f645..0x40f65a`). If found, use it.
@@ -219,7 +219,7 @@ not decoded and reachability for kinds 0..4 is unverified.
 
 ## 9. Unproven
 
-1. The exact success return of `FUN_0040f630` (only the caller test is seen).
+1. The success and refusal return values are observed for the prepared full-pool cases in section 13; other calling configurations remain unverified.
 2. Meaning of `[this+0x57b0]` and the random byte draw order.
 3. The definition-table fields `+0x1c8`, `+0x1d4` and `+0x1d0` per kind, and
    whether the fuse path of section 8 is reachable for kinds 0..4.
@@ -318,3 +318,24 @@ FUN_PAIR_REAR_CHARGES=2 FUN_PAIR_REAR_OWNER_RETURN=1 FUN_PAIR_REAR_ORDER_SHIFT=1
 ```
 
 Ignored trace SHA-256: `fun_rear_bounds.bin` `c89488ff351beb6f857ba8181937a44c1fff2fe1fdbb43df769845eeb1b50dc2`; `fun_rear_dispatch.bin` `f5a3b10b770c0c237ad236d2527ed6a185258798d4c5b5058d7c89cd3887d0bb`; `pair_compare.json` `0f0e70595e957efa3b98e9d0832b5c99374e610f4e228fc9a94debccbd252b40`.
+
+## 13. Prepared full-pool allocator comparison (round 65)
+
+The isolated `mcr13-r65-rear-full-pool-b` capture uses executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. Hooks and race entry were verified, the runner exited 0, and the profile was restored. This is a prepared allocator experiment, not a natural full race pool.
+
+At tick 499, the opt-in shim copies the initialized original object manager to aligned private storage, clears its bucket heads and marks all 600 records free. It calls the original `FUN_0040f630` (RVA `0xf630`) with audio disabled 600 times at `(0,0,0)`, using kind 1 for slot 5, kind 2 for slot 501, and kind 0 for the others. The allocator builds the real bucket links in the clone. Three further kind-0 calls use unique X markers 1, 2 and 3; the probe finds their resulting slots by scanning the clone. For the final refusal case only, it directly changes every live record's kind word to 11 while retaining those links, then attempts another kind-0 allocation with marker X=4. The cosmetic RNG at `0x470c4c`, advanced by allocator calls, is saved and restored; the live manager is not changed. The probe copies manager configuration from the active race, so this is not evidence for arbitrary manager configurations.
+
+**Observed:** all 600 initial calls return 1 and 600 records are active. The next calls return 1 and place their markers in slots 5, 501 and 0 respectively: the first kind-1 and kind-2 records are selected before the first ordinary record. With all kinds directly prepared as 11, the next call returns 0, no X=4 marker is present, and 600 records remain active. The separate earlier run `mcr13-r65-rear-full-pool-a` produced identical result bytes. The return paths correspond to success at `0x40f8f8` and refusal at `0x40f766`.
+
+**Native comparison:** `fun-rear-pool` fills the native pool with the same kinds and checks slots 5, 501 and 0 plus active count; a separately constructed native all-kind-11 pool checks refusal and count. This covers the allocator-visible prepared sequence only. It does not demonstrate natural saturation, a natural 600-flag state, full-pool cluster expiry, or behavior of corrupted/unlinked bucket records.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r65-rear-full-pool-b \
+  --buy none --model 0 --world 41 --shim FUN_REAR_POOL_PROBE=1 --end-tick 520 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+python3 -c 'import struct; from pathlib import Path; p=Path("analysis/raw/qa-harness/mcr13-r65-rear-full-pool-b/qa-io/fun_rear_pool_probe.bin"); print(struct.unpack("<12I", p.read_bytes()))'
+ctest --preset dev -R '^fun-rear-pool$' --output-on-failure
+```
+
+The 12 output words are magic `0x35365052`, failed fill count, active fill count, three `(return, marker slot)` pairs, refusal return, refusal marker count, and final active count. Ignored trace SHA-256 `3e7a8c1c995736797e921dc7256fe6a4ed88cea00e2718d046f6f29b0d8fe38d`; shim SHA-256 `c5f4145c6f65cb291bfe9308e07f0240ff44a1a00b27e0ad3b34a6c33aa2409d`.

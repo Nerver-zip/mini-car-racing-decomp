@@ -545,6 +545,9 @@ static uint32_t g_fun_d27_probe = 0U;
 static uint32_t g_fun_d27_rows = 0U;
 /* Read-only ordered dispatch trace for the rear-object manager. */
 static uint32_t g_fun_rear_order_trace = 0U;
+static uint32_t g_fun_rear_pool_probe = 0U;
+/* Private clone for an explicitly enabled allocator experiment. */
+__declspec(align(4)) static uint8_t g_fun_rear_pool_clone[0x5900U];
 static uint32_t g_fun_rear_order_rows = 0U;
 static uint32_t g_fun_rear_bounds_rows = 0U;
 /* Prepared two-object probe: shift P0 X by 0.02 before the second placement. */
@@ -983,6 +986,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_rear_trace = g_fun_prepare_rear;
     } else if (c_streq(key, "FUN_REAR_ORDER_TRACE")) {
         g_fun_rear_order_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_REAR_POOL_PROBE")) {
+        g_fun_rear_pool_probe = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_REAR_ORDER_SHIFT")) {
         g_fun_rear_order_shift = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_REAR_ORDER_NEAR_SEPARATE")) {
@@ -2853,11 +2858,75 @@ static uint32_t trace_participants(const uint8_t* coord) {
     return n > 8U ? 8U : n;
 }
 
+/* FUN_0040f630 is thiscall with five stack arguments (ret 0x14). The probe
+ * runs only on a private manager clone: reset its pool and bucket heads, then
+ * let the original allocator build all linked records. Cosmetic RNG is restored.
+ * Last case changes kind words to 11 to prepare an all-protected full pool;
+ * it does not claim those records are naturally created flags. */
+typedef uint8_t (__thiscall *fn_rear_allocate_t)(void*, const float*, int32_t,
+                                                int32_t, int32_t, int32_t);
+static void probe_rear_full_pool(const uint8_t* coord) {
+    uint8_t* manager = g_fun_rear_pool_clone;
+    uint32_t out[12] = {0};
+    const fn_rear_allocate_t alloc = (fn_rear_allocate_t)(uintptr_t)0x0040F630U;
+    uint32_t* rng = (uint32_t*)(uintptr_t)0x00470C4CU;
+    const uint32_t saved_rng = *rng;
+    float position[3] = {0.0f, 0.0f, 0.0f};
+    memcpy(manager, coord + 0x3b70cU, sizeof(g_fun_rear_pool_clone));
+    for (uint32_t i = 0; i < 64U; ++i)
+        *(uint32_t*)(manager + 0x57d8U + i * 4U) = 0U;
+    for (uint32_t i = 0; i < 600U; ++i)
+        *(int32_t*)(manager + 0x358U + i * 32U) = -1;
+    *(int32_t*)(manager + 0x57c0U) = 0;
+    out[0] = 0x35365052U; /* RP65 */
+    for (uint32_t i = 0; i < 600U; ++i) {
+        const int32_t kind = i == 5U ? 1 : (i == 501U ? 2 : 0);
+        if (alloc(manager, position, kind, 0, 0, 0) != 1U) ++out[1];
+    }
+    for (uint32_t i = 0; i < 600U; ++i)
+        if (rd_i32(manager, 0x358U + i * 32U) >= 0) ++out[2];
+    for (uint32_t attempt = 0; attempt < 3U; ++attempt) {
+        position[0] = (float)(attempt + 1U);
+        out[3U + attempt * 2U] = alloc(manager, position, 0, 0, 0, 0);
+        out[4U + attempt * 2U] = 0xffffffffU;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            float x;
+            memcpy(&x, manager + 0x348U + i * 32U, sizeof(x));
+            if (x == position[0]) out[4U + attempt * 2U] = i;
+        }
+    }
+    for (uint32_t i = 0; i < 600U; ++i)
+        *(uint16_t*)(manager + 0x354U + i * 32U) = 11U;
+    position[0] = 4.0f;
+    out[9] = alloc(manager, position, 0, 0, 0, 0);
+    for (uint32_t i = 0; i < 600U; ++i) {
+        float x;
+        memcpy(&x, manager + 0x348U + i * 32U, sizeof(x));
+        if (x == position[0]) ++out[10];
+        if (rd_i32(manager, 0x358U + i * 32U) >= 0) ++out[11];
+    }
+    *rng = saved_rng;
+    HANDLE h = CreateFileA(QA_IO_DIR "\\fun_rear_pool_probe.bin", GENERIC_WRITE,
+                           FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(h, out, sizeof(out), &written, 0);
+        CloseHandle(h);
+    }
+    write_log_line("INFO FUN_REAR_POOL_PROBE finished private allocator clone");
+}
+
 static char __fastcall hook_loop_step(void* coord) {
     const uint8_t* cptr = (const uint8_t*)coord;
     g_race_coord = cptr;
     int frozen = is_countdown_frozen(cptr);
     uint8_t active_mask = frozen ? 0U : current_active_mask();
+
+    if (g_fun_rear_pool_probe && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 499U) {
+        g_fun_rear_pool_probe = 0U;
+        probe_rear_full_pool(cptr);
+    }
 
     if (g_fun_rear_order_shift && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 511U) {

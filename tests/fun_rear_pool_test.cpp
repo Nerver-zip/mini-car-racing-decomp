@@ -91,6 +91,30 @@ void test_all_protected_pool_refuses() {
     check(pool.active_count() == 600U, "refused allocation leaves the pool unchanged");
 }
 
+void test_original_full_pool_sequence() {
+    // r65 cloned the original manager, populated it through FUN_0040f630,
+    // then allocated three mines after kinds 1 and 2 occupied slots 5/501.
+    FunRearObjectPool pool;
+    for (std::size_t i = 0; i < FunRearObjectPool::capacity; ++i) {
+        const std::uint16_t kind = i == 5U ? 1U : (i == 501U ? 2U : 0U);
+        const auto result = pool.allocate(item(kind));
+        check(result && result->slot == i && !result->evicted,
+              "r65: original fill uses every slot in index order");
+    }
+    for (const std::size_t expected : {5U, 501U, 0U}) {
+        const auto result = pool.allocate(item(0U));
+        check(result && result->slot == expected && result->evicted == expected,
+              "r65: full-pool priority and fallback eviction match original");
+    }
+    check(pool.active_count() == 600U, "r65: evictions retain a full pool");
+    // The original probe prepared kind words 11 on all linked records; a new
+    // native protected pool has the same allocator-visible kind/timer state.
+    FunRearObjectPool protected_pool;
+    fill(protected_pool, 11U);
+    check(!protected_pool.allocate(item(0U)) && protected_pool.active_count() == 600U,
+          "r65: prepared all-protected pool refuses and remains full");
+}
+
 void test_expiry_hook_runs_before_free() {
     FunRearObjectPool pool;
     (void)pool.allocate(item(4U, 0));
@@ -112,6 +136,7 @@ int main() {
     test_pass_one_prefers_kinds_one_and_two();
     test_pass_two_evicts_first_non_protected();
     test_all_protected_pool_refuses();
+    test_original_full_pool_sequence();
     test_expiry_hook_runs_before_free();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

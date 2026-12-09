@@ -75,7 +75,7 @@ Main open items: broader moving-target configurations (Homing, Plasma and Missil
 broader Quantumtorpedo terrain coverage; audible Swarmer fire playback (D-25; key 379 enqueue observed); broader terrain-impact sound cases and broader multi-shot cue-order comparisons (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
 D1 edge-height operand (static only); a live race with the car-to-car pass (on by default in the QA fixture since round 17, not captured); the spark and broader or naturally purchased boosted `c > 0`
 restitution contacts; reverse and brake against the original; the `+0xa14` latch presentation consumer;
-an original full-pool capture for the rear pool; raw output and tolerance comparisons for Ammo Up and
+natural full-pool saturation and expiry for the rear pool (a prepared allocator-clone sequence matches native in round 65); raw output and tolerance comparisons for Ammo Up and
 Armor Up; a run that logs key 421 at a flag pickup; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24
 reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
 (`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key masks per tick before
