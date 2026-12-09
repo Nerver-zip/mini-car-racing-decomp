@@ -207,22 +207,22 @@ with `+0x10 >= 0`. So index order is exact, and the port uses index order
 without buckets. D-26 is resolved for allocation and eviction; the native
 deviation that remains is the bucket index itself (contact order, section 9).
 
-Known exception, unproven: the fuse path at `0x40fa82..0x40fae0`. When the
+Potential exception (not reachable with the captured definitions in section 14): the fuse path at `0x40fa82..0x40fae0`. When the
 fuse counter `+0x18` reloads and the definition flag `+0x1d4` says expire, the
 code sets the timer to `-1` (`0x40facc`) and walks on without unlinking. The
 record stays in its chain until its next lifetime visit (`0x40fa7d`). If a
 slot is reallocated in that window, the record could be linked into a second
 chain. The path needs the fuse marker (`+0xe` bit 0, set at `0x40f81b`) and a
 definition whose count `+0x1c4` equals 1. The definition-table builder
-(around `0x40f2c0..0x40f460`) was only partly mapped, so its fuse fields are
-not decoded and reachability for kinds 0..4 is unverified.
+(around `0x40f2c0..0x40f460`) is only partly mapped. Section 14 captures the
+initialized fields for one world-41 configuration; other configurations remain unverified.
 
 ## 9. Unproven
 
 1. The success and refusal return values are observed for the prepared full-pool cases in section 13; other calling configurations remain unverified.
 2. Meaning of `[this+0x57b0]` and the random byte draw order.
 3. The definition-table fields `+0x1c8`, `+0x1d4` and `+0x1d0` per kind, and
-   whether the fuse path of section 8 is reachable for kinds 0..4.
+   whether the fuse path of section 8 is reachable under definitions other than the captured world-41 configuration (section 14).
 4. Callers that pass def 6, 7, 8 and 12. They are not native rear kinds, so
    the native pool omits them. Pickups (defs 9 and 10) are a separate list
    natively; their presence in this pool was not traced.
@@ -339,3 +339,34 @@ ctest --preset dev -R '^fun-rear-pool$' --output-on-failure
 ```
 
 The 12 output words are magic `0x35365052`, failed fill count, active fill count, three `(return, marker slot)` pairs, refusal return, refusal marker count, and final active count. Ignored trace SHA-256 `3e7a8c1c995736797e921dc7256fe6a4ed88cea00e2718d046f6f29b0d8fe38d`; shim SHA-256 `c5f4145c6f65cb291bfe9308e07f0240ff44a1a00b27e0ad3b34a6c33aa2409d`.
+
+## 14. Rear-object animation counters and fuse flags (round 66)
+
+The isolated `mcr13-r66-rear-defs-a` capture uses executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. The opt-in pool probe copies 13 initialized 28-byte definition records before preparing its private pool; it does not alter the live manager. Hooks and race entry were verified, the runner exited 0, and the profile was restored. This is one initialized world-41 Deathmatch configuration, not a survey of all modes or game states.
+
+| Kind | Item | Count `+0x1c4` | Animated `+0x1cc` | Frame limit `+0x1c8` | Reload `+0x1d0` | Flags `+0x1d4` |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | Mine | 1 | 1 | 10 | 8 | 2 |
+| 1 | Oil | 1 | 0 | 10 | 120 | 2 |
+| 2 | Glue | 1 | 0 | 10 | 120 | 2 |
+| 3 | EMP mine | 1 | 1 | 10 | 8 | 2 |
+| 4 | Cluster mine | 1 | 1 | 1 | 8 | 2 |
+
+**Observed and static:** the stored purchased mine and EMP-mine traces set the object `+0xe` bit 0 and show `+0x17` progress 0 through 9, wrapping to 0 at tick 583, with `+0x18` reloading to 8; the mine is active afterward. In the captured initialized table, bit 0 of the definition flags is clear and bit 1 is set for all five kinds. Thus the `0x40facc` mark-free branch is not reachable for these definitions while the table is unchanged: `0x40fac7` tests bit 0 first, and `0x40fada` resets the frame on bit 1. This does not exclude different or modified definitions. Oil and glue have the animation marker clear in the purchased captures; their initial frame comes from the cosmetic RNG path and remains unverified in native.
+
+`FUN_0040fb10` (RVA `0xfb10`, `0x40fbcf..0x40fbd8`) copies the object's `+0x17` byte into the type-1 scene record `+0x18`; `FUN_00423c50` (`0x423efb..0x423f11`) passes that byte to `FUN_00401050`, which indexes 16-byte frame records (`0x401050..0x401065`). Native now keeps an independent eight-tick, ten-frame counter per standard and EMP mine and uses it in the viewer. `fun-rear-contact` checks the placement tick, independent timing for two objects, and the 80-tick wrap for both items. The animation-only native replay also matches all 106 recorded frame and countdown pairs for the older r58 standard mine at ticks 504–609; it omits owner contact and does not compare other state. This fixes the prior shared race-clock selection for those frames, but no original/native rendered pixel comparison is claimed; other sprite details and oil/glue random selection remain open.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r66-rear-defs-a \
+  --buy none --model 0 --world 41 --shim FUN_REAR_POOL_PROBE=1 --end-tick 520 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+python3 -c 'import struct; from pathlib import Path; b=Path("analysis/raw/qa-harness/mcr13-r66-rear-defs-a/qa-io/fun_rear_pool_defs.bin").read_bytes(); print([(i,struct.unpack_from("<i",b,i*28)[0],struct.unpack_from("<i",b,i*28+4)[0],b[i*28+8],b[i*28+12],struct.unpack_from("<I",b,i*28+16)[0]) for i in range(5)])'
+ctest --preset dev -R '^fun-rear-contact$' --output-on-failure
+c++ -std=c++20 -O1 -Iinclude analysis/qa_harness/fun_rear_animation_replay.cpp \
+  build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a -o /tmp/mcr-r66-frame
+python3 analysis/qa_harness/fun_rear_animation_compare.py \
+  analysis/raw/qa-harness/mcr13-r58-rear-bounds-a/qa-io/fun_rear_objects.bin --native-bin /tmp/mcr-r66-frame
+```
+
+Ignored SHA-256: definitions `9af8de6b47df3bddbe988d53a444de0ca66fa93901657ad686d849b2d5f5efc6`; round-58 mine object trace `c3b04958354356e89f7dfc67a2deabd70a73cebeffd9e5c3f473f8c3cb3b433f`; purchased EMP object trace `e272427f2a518d0544dd8642ee43280903bb7266b297f8e2c8363abe7e6bfed5`; shim `b2ea224c420913db735fc83db12333f18dad2829ec5097aa5481d4ba1c16cae3`.

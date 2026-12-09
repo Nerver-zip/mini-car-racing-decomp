@@ -2873,6 +2873,15 @@ static void probe_rear_full_pool(const uint8_t* coord) {
     const uint32_t saved_rng = *rng;
     float position[3] = {0.0f, 0.0f, 0.0f};
     memcpy(manager, coord + 0x3b70cU, sizeof(g_fun_rear_pool_clone));
+    /* The 13 original 28-byte definition records are copied before any
+     * preparation; the output stays in the ignored QA directory. */
+    HANDLE defs = CreateFileA(QA_IO_DIR "\\fun_rear_pool_defs.bin", GENERIC_WRITE,
+                              FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (defs != INVALID_HANDLE_VALUE) {
+        DWORD written = 0;
+        WriteFile(defs, manager + 0x1c4U, 13U * 28U, &written, 0);
+        CloseHandle(defs);
+    }
     for (uint32_t i = 0; i < 64U; ++i)
         *(uint32_t*)(manager + 0x57d8U + i * 4U) = 0U;
     for (uint32_t i = 0; i < 600U; ++i)

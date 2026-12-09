@@ -96,6 +96,9 @@ public:
         std::uint8_t deployer{};
         // Pool slot (record index 0..599) of this object.
         std::size_t slot{};
+        // FUN_0040f900 +0x17/+0x18: animation is per object, not race time.
+        std::uint8_t animation_frame{};
+        std::uint8_t animation_countdown{8U};
     };
     // One eligible contact between an object and a participant.
     struct Contact {
@@ -225,6 +228,12 @@ public:
                     result.cluster_deployers.push_back(mine->deployer);
                 }
                 removed[mine->slot] = true;
+            } else if (mine->definition == 0 || mine->definition == 3) {
+                // Both initialized definitions reload 8 and wrap at 10 frames.
+                if (--mine->animation_countdown == 0U) {
+                    mine->animation_countdown = 8U;
+                    mine->animation_frame = static_cast<std::uint8_t>((mine->animation_frame + 1U) % 10U);
+                }
             }
         }
         for (auto it = mines_.begin(); it != mines_.end();)

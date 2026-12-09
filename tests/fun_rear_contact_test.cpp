@@ -49,6 +49,33 @@ int main() {
     const OriginalVehicleParameters params{};
 
     {
+        // Original captures: a mine placed at tick 504 has frame 0/count 7,
+        // advances at 511, and wraps from frame 9 to 0 at 583.
+        for (const int kind : {0, 3}) {
+            FunRearMineWorld world;
+            auto owner = vehicle_at(0.0, 0.0);
+            FunRefillState eq{}; eq.rear_remaining = 2U;
+            (void)world.deploy(owner, eq, 0U, kind, true);
+            for (int tick = 0; tick < 80; ++tick) {
+                if (tick == 4) (void)world.deploy(owner, eq, 0U, kind, true);
+                FunRearMineWorld::Update update{};
+                world.contact_pass({}, update);
+                if (tick == 0)
+                    check(world.mines()[0].animation_frame == 0U &&
+                              world.mines()[0].animation_countdown == 7U,
+                          "mine animation starts at frame 0 and decrements on placement tick");
+                if (tick == 7)
+                    check(world.mines()[0].animation_frame == 1U &&
+                              world.mines()[1].animation_frame == 0U,
+                          "mine animations advance independently of race time and each other");
+                if (tick == 79)
+                    check(world.mines()[0].animation_frame == 0U &&
+                              world.mines()[0].animation_countdown == 8U,
+                          "mine animation wraps after ten eight-tick frames");
+            }
+        }
+    }
+    {
         // A non-deployer touching a fresh mine is hit at once: no separation gate,
         // damage 30 and cause/attribution to the deployer (index 0).
         FunRearMineWorld world;

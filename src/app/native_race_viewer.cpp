@@ -4255,7 +4255,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             const std::size_t frame =
                                 (mine.definition == 1U || mine.definition == 2U)
                                     ? (mine_idx % bank.frame_count)
-                                    : (mine.definition == 4U ? 0U : (fun_audio_tick / 6U) % bank.frame_count);
+                                    : (mine.definition == 4U ? 0U : mine.animation_frame % bank.frame_count);
                             composite_bm15_sprite(bank, frame, mine.x, mine.y, mine.z);
                             continue;
                         }
