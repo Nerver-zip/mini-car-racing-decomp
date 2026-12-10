@@ -473,6 +473,8 @@ static uint32_t g_fun_weapon_visual_visibility = 0U;
 static uint32_t g_fun_scene_order_trace = 0U;
 static uint32_t g_fun_shadow_pixels = 0U;
 static uint32_t g_fun_swarmer_mesh_pixels = 0U;
+static uint32_t g_fun_car_mesh_pixels = 0U;
+static uint32_t g_fun_swarmer_order_trace = 0U;
 static uint32_t g_fun_swarmer_shadow_pixels = 0U;
 static uint32_t g_fun_swarmer_smoke_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
@@ -981,6 +983,10 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_weapon_visual_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SWARMER_MESH_PIXELS")) {
         g_fun_swarmer_mesh_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_CAR_MESH_PIXELS")) {
+        g_fun_car_mesh_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_SWARMER_ORDER_TRACE")) {
+        g_fun_swarmer_order_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SWARMER_SHADOW_PIXELS")) {
         g_fun_swarmer_shadow_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SWARMER_SMOKE_PIXELS")) {
@@ -1794,14 +1800,33 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
     }
 }
 
+/* Bounded call sequence and framebuffer samples for the three r146 residuals. */
+static void trace_swarmer_order(uint32_t code, uint32_t buffer, uint32_t object) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U;
+    if (!g_fun_swarmer_order_trace || g_pending_frame_sim_tick != 510U || rows >= 256U ||
+        buffer < 0x10000U || buffer >= 0x7fff0000U) return;
+    if (file == INVALID_HANDLE_VALUE)
+        file = CreateFileA(QA_IO_DIR "\\fun_swarmer_order.bin", GENERIC_WRITE,
+            FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (file != INVALID_HANDLE_VALUE) {
+        const uint16_t* pixels = (const uint16_t*)(uintptr_t)buffer;
+        const uint32_t row[] = {g_pending_frame_sim_tick, code, buffer, object,
+            pixels[82U * 640U + 268U], pixels[82U * 640U + 269U], pixels[82U * 640U + 270U]};
+        DWORD written = 0U;
+        if (WriteFile(file, row, sizeof(row), &written, 0) && written == sizeof(row)) ++rows;
+    }
+}
+
 /* Read-only original type-0 projectile draw. Identity is resolved from the
  * scene's live object slot, not a process-specific allocation address. */
 static void __fastcall hook_swarmer_mesh_draw(void* object, uint32_t unused,
                                                void* spans, void* counts,
                                                int layer, int flags) {
     static HANDLE file = INVALID_HANDLE_VALUE;
-    static uint32_t rows = 0U;
-    uint32_t framebuffer = 0U;
+    static HANDLE car_file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U, car_rows = 0U;
+    uint32_t framebuffer = 0U, car_framebuffer = 0U;
     const uint32_t tick = g_pending_frame_sim_tick;
     if (g_fun_swarmer_mesh_pixels && g_race_coord && object && rows < 24U &&
         (tick == 504U || tick == 510U)) {
@@ -1823,12 +1848,46 @@ static void __fastcall hook_swarmer_mesh_draw(void* object, uint32_t unused,
             } else framebuffer = 0U;
         }
     }
+    if (g_fun_car_mesh_pixels && g_race_coord && object && car_rows < 4U &&
+        (tick == 504U || tick == 510U)) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        if (rd_u32(scene, 0x1a9a4U) == (uint32_t)(uintptr_t)object) {
+            car_framebuffer = rd_u32(object, 0U);
+            if (car_framebuffer < 0x10000U || car_framebuffer >= 0x7fff0000U ||
+                rd_u32(object, 0x14U) != 640U) car_framebuffer = 0U;
+            if (car_framebuffer && car_file == INVALID_HANDLE_VALUE)
+                car_file = CreateFileA(QA_IO_DIR "\\fun_car_mesh_pixels.bin", GENERIC_WRITE,
+                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (car_framebuffer && car_file != INVALID_HANDLE_VALUE) {
+                const uint32_t header[] = {tick, 640U, 220U, (uint32_t)layer, (uint32_t)flags};
+                DWORD written = 0U;
+                WriteFile(car_file, header, sizeof(header), &written, 0);
+                WriteFile(car_file, object, 0x2e8U, &written, 0);
+                WriteFile(car_file, (const void*)(uintptr_t)car_framebuffer,
+                    640U * 220U * 2U, &written, 0);
+            } else car_framebuffer = 0U;
+        }
+    }
+    uint32_t order_buffer = 0U, order_code = 0U;
+    if (g_fun_swarmer_order_trace && g_race_coord && object && rd_u32(object, 0x14U) == 640U) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        if (rd_u32(scene, 0x1a9a4U + 5U * 4U) == (uint32_t)(uintptr_t)object) order_code = 3U;
+        else if (rd_u32(scene, 0x1a9a4U) == (uint32_t)(uintptr_t)object) order_code = 5U;
+        if (order_code) { order_buffer = rd_u32(object, 0U); trace_swarmer_order(order_code, order_buffer, (uint32_t)(uintptr_t)object); }
+    }
     typedef void (__fastcall *mesh_draw_fn)(void*, uint32_t, void*, void*, int, int);
     ((mesh_draw_fn)(uintptr_t)0x004137a0U)(object, unused, spans, counts, layer, flags);
+    if (order_buffer) trace_swarmer_order(order_code + 1U, order_buffer, (uint32_t)(uintptr_t)object);
     if (framebuffer) {
         DWORD written = 0U;
         WriteFile(file, (const void*)(uintptr_t)framebuffer, 640U * 220U * 2U, &written, 0);
         ++rows;
+    }
+    if (car_framebuffer) {
+        DWORD written = 0U;
+        WriteFile(car_file, (const void*)(uintptr_t)car_framebuffer,
+            640U * 220U * 2U, &written, 0);
+        ++car_rows;
     }
 }
 
@@ -2095,8 +2154,15 @@ static void __fastcall hook_smoke_quad(void* ctx, uint32_t unused_edx,
                     80U * 2U, &written, 0);
         } else swarmer_buffer = 0U;
     }
+    uint32_t order_buffer = 0U;
+    if (g_fun_swarmer_order_trace && ctx && rd_u32(ctx, 0x2890U) == 640U &&
+        rd_u32(ctx, 0x2898U) == 640U && rd_u32(ctx, 0x2894U) == 220U) {
+        order_buffer = rd_u32(ctx, 0x2800U);
+        trace_swarmer_order(1U, order_buffer, (uint32_t)(uintptr_t)quad);
+    }
     typedef void (__fastcall *smoke_quad_fn)(void*, uint32_t, const uint8_t*);
     ((smoke_quad_fn)(uintptr_t)0x0043A090U)(ctx, unused_edx, quad);
+    if (order_buffer) trace_swarmer_order(2U, order_buffer, (uint32_t)(uintptr_t)quad);
     if (swarmer_buffer) {
         DWORD written = 0U;
         for (uint32_t y = 60U; y < 110U; ++y)
@@ -2803,9 +2869,9 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
-        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump && !g_fun_swarmer_smoke_pixels) continue;
+        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump && !g_fun_swarmer_smoke_pixels && !g_fun_swarmer_order_trace) continue;
         if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels && !g_fun_swarmer_shadow_pixels) continue;
-        if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels) continue;
+        if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels && !g_fun_car_mesh_pixels && !g_fun_swarmer_order_trace) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
@@ -2851,9 +2917,9 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
-        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump && !g_fun_swarmer_smoke_pixels) continue;
+        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump && !g_fun_swarmer_smoke_pixels && !g_fun_swarmer_order_trace) continue;
         if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels && !g_fun_swarmer_shadow_pixels) continue;
-        if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels) continue;
+        if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels && !g_fun_car_mesh_pixels && !g_fun_swarmer_order_trace) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;

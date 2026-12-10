@@ -2216,7 +2216,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md",
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -2519,6 +2520,7 @@
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md",
      "formats/README.md"
@@ -2800,6 +2802,7 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
     ]
    },
@@ -3377,6 +3380,7 @@
     "mentions": [
      "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
     ]
    },
@@ -9598,7 +9602,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for source vertex XYZ in the started-race samples (rows 0\u20137, after row-specific translation) and for the indexed texture buffers of the picker samples (rows 0\u20137, variant 8)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The parser is structural, not a complete decoder. The picker allocation's source-XYZ prefix does not match DAT (lifecycle discrepancy, open). The 104-resource pipeline passes are not comparisons.",
+     "limitations": "The race loader now applies the observed model-4 texture-average color substitution; all 132 captured body-face colors match and an aligned 60\u00d740 gameplay region is exact ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#car-flat-color-correction-and-residual-attribution-round-146)). Other models and variants remain unverified. The parser is structural, not a complete decoder. The picker allocation's source-XYZ prefix does not match DAT (lifecycle discrepancy, open). The 104-resource pipeline passes are not comparisons.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_mesh_payload.hpp",

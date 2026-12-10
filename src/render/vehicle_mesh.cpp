@@ -138,6 +138,34 @@ NativeWheelAssembly pose_native_wheel_assembly(
     return result;
 }
 
+bool replace_vehicle_face_color_with_texture_average(
+    VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
+    std::uint32_t texture_mask, std::array<std::uint8_t, 3U> key) noexcept {
+    if (mesh.faces.size() != payload.face_count || texture_mask == 0U) return false;
+    std::array<std::uint32_t, 3U> sums{};
+    std::uint32_t count = 0U;
+    for (std::size_t texture = 0; texture < payload.textures.size() && texture < 32U; ++texture) {
+        if ((texture_mask & (std::uint32_t{1U} << texture)) == 0U) continue;
+        for (const auto sample : payload.textures[texture].samples) {
+            const auto color = payload.palette_entry(std::to_integer<std::uint8_t>(sample));
+            if (!color) return false;
+            // The original adds the low, middle and high palette bytes in
+            // wrapping dwords, then assigns them to face B, G and R.
+            for (std::size_t c = 0; c < 3U; ++c)
+                sums[c] += (*color >> (c * 8U)) & 0xffU;
+            ++count;
+        }
+    }
+    if (count == 0U) return false;
+    const std::array<std::uint8_t, 3U> average{
+        static_cast<std::uint8_t>(std::min(sums[2] / count, 255U)),
+        static_cast<std::uint8_t>(std::min(sums[1] / count, 255U)),
+        static_cast<std::uint8_t>(std::min(sums[0] / count, 255U))};
+    for (auto& face : mesh.faces)
+        if (face.raw_color_components == key) face.raw_color_components = average;
+    return true;
+}
+
 VehicleMeshResult prepare_vehicle_mesh(
     const formats::AsphaltDuellMeshPayloadView& payload) {
     if (payload.vertex_count == 0U) {

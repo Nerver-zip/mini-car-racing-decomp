@@ -220,6 +220,25 @@ int main() {
                     shadow[2].y == 9,
                     "projectile shadow projects source bounds and height correction");
     }
+    {
+        const auto encoded = make_material_payload();
+        const auto parsed = mcr::formats::decode_asphalt_duell_mesh_payload(encoded);
+        const auto* payload = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&parsed);
+        mcr::render::VehicleMesh mesh;
+        mesh.faces.resize(1U);
+        mesh.faces[0].raw_color_components = {32U, 128U, 192U};
+        ok &= check(payload && mcr::render::replace_vehicle_face_color_with_texture_average(
+                        mesh, *payload, 1U, {32U, 128U, 192U}) &&
+                    mesh.faces[0].raw_color_components == std::array<std::uint8_t, 3>{127U, 0U, 0U},
+                    "race loader replaces matching face key with selected texture average");
+        const auto invalid = make_material_payload(true);
+        const auto bad_parsed = mcr::formats::decode_asphalt_duell_mesh_payload(invalid);
+        const auto* bad = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&bad_parsed);
+        const auto before = mesh.faces[0].raw_color_components;
+        ok &= check(bad && !mcr::render::replace_vehicle_face_color_with_texture_average(
+                        mesh, *bad, 1U, before) && mesh.faces[0].raw_color_components == before,
+                    "invalid texture palette leaves face colors unchanged");
+    }
     auto wheel_region = make_wheel_material_region();
     const auto wheel_texture_result =
         mcr::render::decode_pinned_wheel_texture_region(wheel_region);

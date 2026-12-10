@@ -1905,7 +1905,13 @@ build_canonical_destruction_geometry(
     auto material_copy = *material;
     if (wheel_texture && !render::append_pinned_wheel_texture(material_copy, *wheel_texture))
         throw std::runtime_error("pinned wheel texture could not bind its palette");
-    return {model, variant, *resource_id, std::move(encoded), *payload, *mesh,
+    auto race_mesh = *mesh;
+    // FUN_0041e4b5 supplies model 4's texture mask 0x9 and RGB key
+    // 0xc8c8c8 to FUN_00417ae0; r146 captures the resulting face colors.
+    if (model == 4U && !render::replace_vehicle_face_color_with_texture_average(
+            race_mesh, *payload, 0x9U, {200U, 200U, 200U}))
+        throw std::runtime_error("model 4 face-color substitution failed");
+    return {model, variant, *resource_id, std::move(encoded), *payload, std::move(race_mesh),
             std::move(material_copy), std::move(prepared_race_body_source),
             std::move(race_projection)};
 }
@@ -3203,11 +3209,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             {projectile.motion.position.x, projectile.motion.position.y, projectile.motion.position.z},
                             original_camera_matrix, course_camera_offsets());
                         if (!angles || !origin) continue;
-                        auto basis = captured_a1_main_matrix();
-                        for (std::size_t row = 0; row < 3; ++row)
-                            for (std::size_t col = 0; col < 3; ++col)
-                                basis[row * 4 + col] = static_cast<float>(
-                                    static_cast<double>(basis[row * 4 + col]) * 0.9F);
+                        const auto base_view = captured_a1_main_matrix();
+                        const auto basis = render::original_swarmer_view_basis(base_view);
                         const auto posed = render::destruction_mesh_instance_matrix(basis, 1.0, *angles);
                         std::array<std::int32_t, 12U> transform{};
                         for (std::size_t j = 0; j < 12U; ++j)
@@ -4561,12 +4564,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 {shot.position.x, shot.position.y, shot.position.z},
                                 original_camera_matrix, course_camera_offsets());
                             if (angles && origin) {
-                                auto basis = captured_a1_main_matrix();
-                                // The effect bundle loads entry 3 with scale 0.9.
-                                for (std::size_t row = 0; row < 3; ++row)
-                                    for (std::size_t col = 0; col < 3; ++col)
-                                        basis[row * 4 + col] = static_cast<float>(
-                                            static_cast<double>(basis[row * 4 + col]) * 0.9F);
+                                const auto base_view = captured_a1_main_matrix();
+                                const auto basis = render::original_swarmer_view_basis(base_view);
                                 const auto composed = render::destruction_mesh_instance_matrix(basis, 1.0, *angles);
                                 const auto orientation_basis = captured_a1_face_orientation_matrix();
                                 const auto orientation_composed = render::destruction_mesh_instance_matrix(

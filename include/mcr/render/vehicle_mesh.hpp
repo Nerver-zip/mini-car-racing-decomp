@@ -131,6 +131,13 @@ using VehicleMeshResult = std::variant<VehicleMesh, VehicleMeshError>;
 [[nodiscard]] VehicleMeshResult prepare_vehicle_mesh(
     const formats::AsphaltDuellMeshPayloadView& payload);
 
+// FUN_00417ae0's caller-selected texture average replaces matching RGB keys
+// before face colors are quantized for the output format. Returns false when
+// the bounded texture or palette data cannot be used.
+[[nodiscard]] bool replace_vehicle_face_color_with_texture_average(
+    VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
+    std::uint32_t texture_mask, std::array<std::uint8_t, 3U> key) noexcept;
+
 // Applies only the reversible viewer centering and uniform scaling recorded
 // in VehicleMesh; source-format coordinates remain available unchanged.
 [[nodiscard]] std::array<float, 3> viewer_position(

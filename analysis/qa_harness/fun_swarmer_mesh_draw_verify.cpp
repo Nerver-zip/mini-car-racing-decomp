@@ -94,7 +94,18 @@ int main(int argc, char** argv) try {
         const auto records=read(root/(std::string("scene_records_000")+std::to_string(tick)+".bin"));
         std::array<std::int16_t,3> angles{}; for(int j=0;j<3;++j) angles[j]=at<std::int16_t>(records,(2+5-draw%6)*44+24+j*2);
         std::array<float,16> base_projection{}, base_orientation{};
-        for(int j=0;j<16;++j){base_projection[j]=at<float>(draws,object+0x184+j*4);base_orientation[j]=at<float>(draws,object+0x1c4+j*4);}
+        constexpr std::array<std::uint32_t, 16> view_bits{{
+            0x41c71f0cU, 0x41c71f0cU, 0U, 0U, 0xc0752c2cU, 0x40752c2cU, 0x416e27dcU, 0U,
+            0x413b1cdfU, 0xc13b1cdfU, 0x40c0a031U, 0U, 0U, 0U, 0U, 0x3f800000U}};
+        constexpr std::array<std::uint32_t, 16> orientation_bits{{
+            0x3f3504f3U, 0x3f3504f3U, 0U, 0U, 0xbe77a627U, 0x3e77a627U, 0x3f708fb2U, 0U,
+            0x3f2a1a3fU, 0xbf2a1a3fU, 0x3eaf1d44U, 0U, 0U, 0U, 0U, 0x3f800000U}};
+        std::array<float, 16> native_view{};
+        for (std::size_t j = 0; j < 16; ++j) {
+            native_view[j] = std::bit_cast<float>(view_bits[j]);
+            base_orientation[j] = std::bit_cast<float>(orientation_bits[j]);
+        }
+        base_projection = mcr::render::original_swarmer_view_basis(native_view);
         const auto composed=mcr::render::destruction_mesh_instance_matrix(base_projection,1.,angles);
         const auto oriented=mcr::render::destruction_mesh_instance_matrix(base_orientation,1.,angles);
         for(int j=0;j<12;++j){matrix[j]=mcr::render::native_projection_coefficient_to_8_8(static_cast<float>(composed[j]));orient[j]=mcr::render::native_projection_coefficient_to_8_8(static_cast<float>(oriented[j]));}

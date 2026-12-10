@@ -118,3 +118,38 @@ MCR_QA_FUN_SWARMER_MATCH=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410,412,414
 python3 analysis/qa_harness/fun_swarmer_smoke_compare.py analysis/raw/qa-harness/mcr13-r141-swarmer-trails/qa-io/fun_swarmer_smoke_pool.bin analysis/raw/qa-harness/mcr13-r145-swarmer-native
 python3 analysis/qa_harness/fun_swarmer_gameplay_compare.py analysis/raw/qa-harness/mcr13-r135-swarmer-draw/qa-io analysis/raw/qa-harness/mcr13-r145-swarmer-native --output analysis/raw/qa-harness/mcr13-r145-swarmer-comparison
 ```
+
+## Car flat-color correction and residual attribution (round 146)
+
+The two r145 gameplay regions differed at the same 11 car pixels; the second also differed at three projectile pixels. A read-only probe around `FUN_004137a0` at `0x4242c8` captured the actual model-4 car's pre/post framebuffer in the isolated `mcr13-r146-swarmer-car` Original run. The runner reports verified hooks, race entry, exit 0 and profile restoration. At both sampled ticks, all 11 persistent region differences are pixels changed by the Original car draw and preserved in its final frame. They are not missing projectile pixels.
+
+The pinned executable's driver resource loader `FUN_0041dd00` supplies model 4 texture mask `0x9` and the single RGB key `0xc8c8c8` to `FUN_00417ae0` via `FUN_00424f20` (`0x41e121..0x41e14d`, `0x41e2eb..0x41e303`, `0x41e3b9..0x41e3c2`, `0x41e479..0x41e4b5`). `FUN_00417ae0` accumulates palette components for selected texture samples (`0x417dea..0x417e6b`), divides by sample count (`0x417e84..0x417eb0`), and replaces matching face colors (`0x417eb2..0x417f12`) before `FUN_00415550` converts channels to the target format. For locally extracted canonical DAT resource 305, textures 0 and 3 average to RGB `(155,136,111)` and replace `(200,200,200)`. Applying this rule reproduces all RGB565 channel values of the 132 Original model-4 body faces at tick 510. The native race loader previously retained the source key; it now applies the model-4 replacement. The rule and other model/variant mappings are not yet dynamically verified outside this case.
+
+With that correction, the same Original/native gameplay comparisons have **0/2,400** differing RGB565 pixels in the first 60×40 region and **3/2,400** in the second. Full 640×220 viewports still differ in 3,321 and 3,324 pixels, including different participant and HUD content; the three remaining region pixels are projectile pixels and remain under investigation. The attached comparisons are actual gameplay crops, with prepared poses and separately aligned smoke-gate phase, not full-frame or general parity claims.
+
+Separately, a native smoke compositor replay of the first ten consecutive Original tick-510 smoke draws (five emitters) matches every pixel in the captured 80×50 crop, including all 23 changed pixels. It uses Original puff states and initial background, local canonical course visibility and the pinned executable noise table. The next captured smoke call starts from a different framebuffer state; its ordering and the three residual projectile pixels remain unresolved. The Original instruction path places its smoke-list traversal before the model-list traversal, so framebuffer differences alone must not be used to infer a different global pass order.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r146-swarmer-car --drivers 2 --buy weapon:7 --model 4 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2439214,0,3141593,-1000000,0 --pose-tick 499 --end-tick 520 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim SCENE_DUMP=1 --shim FUN_CAR_MESH_PIXELS=1 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=510 --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_swarmer_car_attribution.py analysis/raw/qa-harness/mcr13-r146-swarmer-car/qa-io/fun_car_mesh_pixels.bin analysis/raw/qa-harness/mcr13-r145-swarmer-comparison
+c++ -std=c++20 -O2 -I include analysis/qa_harness/fun_car_face_color_verify.cpp build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-car-face-color-verify
+/tmp/mcr-car-face-color-verify analysis/raw/qa-harness/mcr13-r146-swarmer-car/dat305.bin analysis/raw/qa-harness/mcr13-r146-swarmer-car/qa-io/scene_frame_000510_0_0.bin
+c++ -std=c++20 -O2 -I include analysis/qa_harness/fun_swarmer_smoke_raster_verify.cpp build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-swarmer-smoke-raster-verify
+/tmp/mcr-swarmer-smoke-raster-verify analysis/raw/qa-harness/mcr13-r141-swarmer-trails/qa-io/fun_swarmer_smoke_pool.bin analysis/raw/qa-harness/mcr13-r141-swarmer-trails/qa-io/fun_swarmer_smoke_pixels.bin analysis/raw/qa-harness/mcr13-r102-quantum-occlusion/dat41.bin original/asphalt-duell/AsphaltDuell.exe
+MCR_QA_FUN_SWARMER_MATCH=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410,412,414 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --swarmer-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r146-swarmer-native --timeout 180
+python3 analysis/qa_harness/fun_swarmer_gameplay_compare.py analysis/raw/qa-harness/mcr13-r135-swarmer-draw/qa-io analysis/raw/qa-harness/mcr13-r146-swarmer-native --output analysis/raw/qa-harness/mcr13-r146-swarmer-comparison
+```
+
+The DAT-305 resource for the asset verifier is extracted locally from the hash-pinned archive's index entry 305 into the ignored r146 directory; the DAT-41 input similarly comes from entry 41. Do not commit these resources or screenshots.
+
+## Scene ordering trace (round 147)
+
+An isolated call-through trace at tick 510 records draw order, framebuffer identity and RGB565 values at the three residual coordinates. In the first view, five pairs of smoke calls precede six projectile mesh calls and the car mesh call. Another pair of smoke calls then uses the same framebuffer; its first call changes `(268,82)` from `0x2124` to `0x2144` and `(269,82)` and `(270,82)` from `0x2985` to `0x29a5`. Those are exactly the three final Original/native differences in the r146 crop. A second view uses a distinct framebuffer. This establishes the later smoke call on the same framebuffer, but does not identify its scene invocation or owner. Multiple scene submissions sharing a framebuffer remain possible, so it does not establish an interleaved object ordering or contradict the static per-invocation pass order. The caller and ownership must be reconstructed before changing native rendering.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r147-swarmer-order --drivers 2 --buy weapon:7 --model 4 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2439214,0,3141593,-1000000,0 --pose-tick 499 --end-tick 520 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim SCENE_DUMP=1 --shim FUN_SWARMER_ORDER_TRACE=1 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=510 --keep-frames --iso /mnt/asphalt
+```
+
+The run reports verified hooks, race entry, exit 0 and profile restoration. Each ignored `fun_swarmer_order.bin` record consists of seven little-endian 32-bit words: tick, event (smoke before/after 1/2, projectile mesh before/after 3/4, car mesh before/after 5/6), framebuffer pointer, object pointer, and the three pixel values.
