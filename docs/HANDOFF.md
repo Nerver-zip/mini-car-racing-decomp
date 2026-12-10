@@ -51,6 +51,8 @@ and Active armor are bounded verified; pickup coverage remains partial. See the 
 the precise scopes and remaining limits. Round 16 (native, no Wine): `fun_pair_replay` drives a P1 shooter, and the EMP-latched Nitro
 press of `mcr13-r15-emp-nitro-c2` matches the Original end to end (`analysis/evidence/MCR-13-ROUND16-NATIVE.md`). The matrix lists the unmet GOAL section 22 items.
 
+EMP missile impact presentation now uses the locally loaded Original animation banks and observed frame timings. Prepared Original/native vehicle-hit captures use the same target model, but differ in color, target motion and scene ordering; pixel parity is not established. The full effect pool and other impact paths remain open ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)).
+
 Rounds 22 and 23 add prepared world-47 lateral Plasma and Quantumtorpedo trajectories.
 Quantumtorpedo reverses direction at tick 563; a round-24 original predicate trace
 confirms its returning self-contact, and the native combat scenario matches health and shot

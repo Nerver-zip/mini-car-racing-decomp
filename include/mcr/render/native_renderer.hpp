@@ -91,6 +91,16 @@ struct NativeRaceWeaponMesh {
     std::int32_t scene_depth{};
 };
 
+// Effect sprites deferred until after vehicle rasterization. Their global
+// depth ordering with other scene records is not yet reconstructed.
+struct NativeRaceEffectSprite {
+    formats::Bm15SpriteFrame frame;
+    std::vector<std::uint16_t> palette;
+    std::optional<NativeVisibilityRuns> visibility;
+    std::int32_t left{}, top{};
+    std::uint8_t layer{};
+};
+
 struct NativeSortedSmoke {
     std::vector<NativeSmokeRibbonQuad> quads;
     std::int32_t scene_depth{};
@@ -172,6 +182,7 @@ public:
     void clear_race_ghost();
     void replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads);
     void replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh> meshes);
+    void replace_race_effect_sprites(std::vector<NativeRaceEffectSprite> sprites);
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,

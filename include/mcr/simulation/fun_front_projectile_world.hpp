@@ -106,6 +106,8 @@ public:
         std::array<float, 2U> position{};
         formats::AsphaltDuellCoursePoint local_impact{};
         std::uint8_t layer{};
+        float impact_z{};
+        bool emp_started{};
     };
 
     explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(course) {}
@@ -425,6 +427,7 @@ public:
                     record_fun_damage_penalty(*target.car, shot.owner, target.participant);
                 }
                 if (applied) apply_fun_impact_impulse(*target.car, p, shot.impact_impulse);
+                bool emp_started = false;
                 if (applied && shot.weapon_id == 6) {
                     // ID 6's separate electronics protection check runs after
                     // the common damage routine (FUN_00412650 -> FUN_0040e5a0).
@@ -434,7 +437,7 @@ public:
                             static_cast<float>(target.car->pos_x), static_cast<float>(target.car->pos_y)};
                     } else if (const auto effect = fun_emp_effect_index(
                                    target.car->forward_x, target.car->vel_y)) {
-                        (void)target.car->emp.activate(*effect, 360);
+                        emp_started = target.car->emp.activate(*effect, 360);
                     }
                 }
                 shot.hit_participant_mask = static_cast<std::uint8_t>(
@@ -442,7 +445,7 @@ public:
                 hits_.push_back({shot.owner, target.participant, !applied,
                     applied && before >= 0 && target.car->current_health < 0,
                     shot.weapon_id, {p.x, p.y}, local_impact,
-                    static_cast<std::uint8_t>(shot.layer)});
+                    static_cast<std::uint8_t>(shot.layer), p.z, emp_started});
                 // FUN_004117c0 records one hit per participant in the shot's
                 // mask. Definition byte +0x07 decides whether a vehicle hit
                 // also expires the projectile; ID 8 clears that flag.

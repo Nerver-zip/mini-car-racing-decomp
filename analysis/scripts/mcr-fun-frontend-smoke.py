@@ -402,7 +402,11 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         not weapon_fixture or "fun_qa_fixture=weapon_occlusion_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Laser pose fixture did not run")
                 if controlled_participants:
-                    check_controlled_combat(session_output)
+                    if env.get("MCR_QA_FUN_EMP_IMPACT"):
+                        if not re.search(r"fun_qa_participant_hit tick=\d+[^\n]*weapon=6", session_output):
+                            raise RuntimeError("EMP impact fixture did not hit the target")
+                    else:
+                        check_controlled_combat(session_output)
                     for event in re.findall(r"fun_qa_participant_(?:hit|destroyed|respawn) tick=\d+[^\n]*", session_output):
                         print(event, flush=True)
                 if fixture_active:
@@ -725,7 +729,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", result_output)
                 if not results or (fixture_active and int(results[-1][0]) < 1):
                     raise RuntimeError(f"{name} track {track}: cancel lost its result score: {results[-1:]}")
-                if controlled_participants:
+                if controlled_participants and not env.get("MCR_QA_FUN_EMP_IMPACT"):
                     check_controlled_rows(last_session(result_output))
                 checkpoint("click", "overall_rating", x=319, y=386)
                 checkpoint("click", "course_selector", x=319, y=386, course=track)
@@ -741,7 +745,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if ammo_pickup_fixture:
                     suffix += " ammo_pickup=passed"
                 if controlled_participants:
-                    suffix += f" controlled_participants={controlled_participants}_kill=passed"
+                    suffix += f" controlled_participants={controlled_participants}" + ("_emp_hit=passed" if env.get("MCR_QA_FUN_EMP_IMPACT") else "_kill=passed")
                 print(f"PASS mode={name} track={track} resource={41 + track}{suffix}", flush=True)
                 if track < 10:
                     checkpoint("click", "course_selector", x=510, y=239, course=track + 1)
@@ -885,7 +889,7 @@ def main():
             raise RuntimeError("--timed-finish-fixture requires --mode capture without objective, or --mode keep")
         args.finish_fixture = True
     if args.controlled_participants:
-        if args.mode != "deathmatch" or not args.laser_fixture or args.laser_physical:
+        if args.mode != "deathmatch" or (not args.laser_fixture and not (args.missile_fixture and os.environ.get("MCR_QA_FUN_EMP_IMPACT"))) or args.laser_physical:
             raise RuntimeError("--controlled-participants requires --mode deathmatch and --laser-fixture")
     if args.countdown_escape_fixture:
         if args.mode not in ("capture", "keep") or args.finish_fixture:
@@ -916,7 +920,7 @@ def main():
             args.missile_fixture or args.objective_fixture or args.finish_fixture):
         raise RuntimeError("--plasma-fixture requires --mode capture --track-count 1 and no other fixture")
     if args.missile_fixture and (
-            args.mode != "capture" or args.track_count != 1 or
+            (args.mode != "capture" and not (args.mode == "deathmatch" and args.controlled_participants and os.environ.get("MCR_QA_FUN_EMP_IMPACT"))) or args.track_count != 1 or
             args.laser_fixture or args.laser_physical or args.machinegun_fixture or
             args.armor_fixture or args.repair_fixture or
             args.plasma_fixture or args.objective_fixture or args.finish_fixture):

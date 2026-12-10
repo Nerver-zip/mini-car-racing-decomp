@@ -349,6 +349,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     if (options.fun_world) options.fun_world->use_shared_rng(fun_rng.state());
     // Front-weapon state of the local car (world, trigger edges), shared with CombatScenario.
     simulation::FunLaserImpactEffects laser_impacts;
+    simulation::FunEmpImpactEffects emp_impacts;
     std::optional<simulation::FunParticipantFrontCombat> fun_front;
     if (fun_session && options.fun_equipment) {
         fun_front.emplace(context.collision_world);
@@ -614,6 +615,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         fun_extra_held = false;
         fun_extra_sampler.reset();
         laser_impacts.clear();
+        emp_impacts.clear();
         if (fun_rear_mines) fun_rear_mines->reset();
         if (fun_front)
             fun_front->reset(options.fun_front_weapon_ids, kLocalParticipant);
@@ -942,6 +944,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 state.forward_y = 0.0;
                 state.forward_z = 0.0;
                 state.vel_x = state.vel_y = 0.0;
+                if (qa_participants && std::getenv("MCR_QA_FUN_EMP_IMPACT") != nullptr)
+                    qa_participants->prepare_emp_impact_pose();
                 // r141 records gate 0 after Original tick 504; the native
                 // fixture is 104 ticks earlier, so align this visual phase.
                 smoke_pool.step_lifetimes(1);
@@ -1304,6 +1308,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     }
                     fun_combat->observe(fun_front->world().hits());
                     laser_impacts.add(fun_front->world().hits());
+                    emp_impacts.add(fun_front->world().hits());
                     if (qa_fun_telemetry && qa_participants)
                         for (const auto& hit : fun_front->world().hits())
                             if (hit.victim > 0U)
@@ -1354,6 +1359,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             // Hosted hits credit the same attribution as the owner's shots.
                             fun_combat->observe(hosted_hits);
                             laser_impacts.add(hosted_hits);
+                            emp_impacts.add(hosted_hits);
                             if (callbacks.on_extra_front_hits) callbacks.on_extra_front_hits(i, hosted_hits);
                         }
                         {
@@ -1536,6 +1542,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 // Original effect update follows projectile creation in this step.
                 laser_impacts.step();
+                emp_impacts.step();
                 fun_session->tick();
                 for (const auto event : fun_session->take_score_events()) {
                     if (callbacks.on_fun_score_event)
@@ -1604,6 +1611,38 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         effect.frame, effect.layer});
                 }
                 callbacks.on_fun_laser_impacts(visuals);
+            }
+            if (callbacks.on_fun_emp_impacts) {
+                const auto participant = [&](std::uint8_t id) {
+                    std::pair<const simulation::OriginalVehicleState*,
+                              const simulation::OriginalVehicleParameters*> found{nullptr, nullptr};
+                    if (id == kLocalParticipant) found = {&state, &context.parameters};
+                    if (qa_participants) for (std::size_t i = 0; i < qa_participants->size(); ++i)
+                        if (qa_participants->participant(i) == id)
+                            found = {&qa_participants->car(i), &qa_participants->params(i)};
+                    if (extra_front) for (std::size_t i = 0; i < extra_front->size(); ++i)
+                        if (extra_front->spec(i).id == id)
+                            found = {&extra_front->car(i), &extra_front->spec(i).params};
+                    return found;
+                };
+                emp_impacts.remove_inactive_emp([&](std::uint8_t id) {
+                    const auto [car, params] = participant(id);
+                    (void)params;
+                    return car && car->emp.mask != 0U;
+                });
+                std::vector<simulation::FunEmpImpactVisual> visuals;
+                for (const auto& effect : emp_impacts.effects()) {
+                    const auto& p = effect.position;
+                    std::array<float, 3U> point{p.x, p.y, p.z};
+                    if (effect.attached) {
+                        const auto [car, params] = participant(effect.victim);
+                        if (!car || !params || !params->model_contact_anchors) continue;
+                        point = simulation::original_attached_effect_position(
+                            *car, params->model_contact_anchors->center_offset, point);
+                    }
+                    visuals.push_back({point, effect.effect_id, effect.frame, effect.layer});
+                }
+                callbacks.on_fun_emp_impacts(visuals);
             }
             if (fun_low_health && callbacks.on_fun_low_health)
                 callbacks.on_fun_low_health(presentation_state, *fun_low_health);

@@ -6,6 +6,7 @@
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_laser_impact_effects.hpp"
+#include "mcr/simulation/fun_emp_impact_effects.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -107,6 +108,30 @@ int main() {
               "impact frame and delay match original tick 629");
         for (int i = 0; i < 20; ++i) effects.step();
         check(effects.effects().empty(), "impact retires after nine frames");
+    }
+    {
+        FunEmpImpactEffects effects;
+        const std::array<FunFrontProjectileWorld::Hit, 1> hits{{
+            {0, 1, false, false, 6, {4.8859863F, -2.439214F},
+             {0.0F, -0.0582878F, 0.03F}, 0, 0.03F, true}}};
+        effects.add(hits); effects.step();
+        check(effects.effects().size() == 3 && effects.effects()[0].effect_id == 15 &&
+              effects.effects()[0].frame == 0 && effects.effects()[0].countdown == 7 &&
+              effects.effects()[1].effect_id == 18 && effects.effects()[1].countdown == 1 &&
+              !effects.effects()[2].attached,
+              "EMP impact creates captured contact, attached and world effects");
+        effects.step();
+        check(effects.effects()[1].frame == 1 && effects.effects()[1].countdown == 2,
+              "EMP attached animation advances on the next update");
+        for (int i = 0; i < 69; ++i) effects.step();
+        check(effects.effects().size() == 3 && effects.effects()[0].frame == 8 &&
+              effects.effects()[1].frame == 5,
+              "EMP effect animation matches captured update 600");
+        effects.step();
+        check(effects.effects().size() == 1 && effects.effects()[0].effect_id == 18,
+              "EMP contact effects expire and looping effect remains");
+        effects.remove_inactive_emp([](std::uint8_t) { return false; });
+        check(effects.effects().empty(), "EMP attached effect retires when mask clears");
     }
     const auto params = contact_params();
 

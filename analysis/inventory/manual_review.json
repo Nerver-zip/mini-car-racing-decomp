@@ -1166,9 +1166,10 @@
   },
   "fn_00412650": {
    "fidelity": "verified_bounded",
-   "scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. Other RNG consumers, unseeded gameplay and impact effects remain incomplete.",
+   "scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. EMP ID-6 effect creation and sampled frame progression are recorded in MCR-13-MISSILE-VISUAL.md; pixel parity, other RNG consumers and complete impact effects remain incomplete.",
    "evidence": [
-    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
+    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+    "analysis/evidence/MCR-13-MISSILE-VISUAL.md"
    ]
   },
   "fn_004128f0": {

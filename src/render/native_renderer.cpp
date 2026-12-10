@@ -354,6 +354,7 @@ struct NativeRenderer::Impl {
     std::optional<NativeRaceGhost> race_ghost;
     std::vector<NativeRaceWeaponQuad> race_weapon_quads;
     std::vector<NativeRaceWeaponMesh> race_weapon_meshes;
+    std::vector<NativeRaceEffectSprite> race_effect_sprites;
     bool race_projection_clipping_succeeded{};
     GLuint texture_vao{};
     GLuint texture_vbo{};
@@ -1546,6 +1547,11 @@ struct NativeRenderer::Impl {
         }
         if (race_projection_enabled) {
             draw_sorted_scene(true);
+            for (const auto& sprite : race_effect_sprites)
+                (void)composite_original_weapon_sprite(
+                    resolved_pixels, surface_width, surface_height, sprite.frame,
+                    sprite.palette, sprite.left, sprite.top, sprite.layer,
+                    sprite.visibility ? &*sprite.visibility : nullptr);
             for (const auto& quad : race_weapon_quads) {
                 if (quad.width != surface_width || quad.height > surface_height ||
                     !rasterize_original_weapon_visual_unoccluded(
@@ -2090,6 +2096,10 @@ void NativeRenderer::replace_race_ghost(NativeRaceGhost ghost) {
 
 void NativeRenderer::replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh> meshes) {
     impl_->race_weapon_meshes = std::move(meshes);
+}
+
+void NativeRenderer::replace_race_effect_sprites(std::vector<NativeRaceEffectSprite> sprites) {
+    impl_->race_effect_sprites = std::move(sprites);
 }
 
 void NativeRenderer::replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads) {
