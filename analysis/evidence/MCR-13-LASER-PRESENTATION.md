@@ -1303,3 +1303,114 @@ python3 analysis/qa_harness/fun_prepared_pose_run.py --world 43 --weapon 2 --nam
 MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_STEEP_PLASMA=1 MCR_QA_MATCH_REALISTIC_SHADOWS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=400,406,412,418,424,430,436 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --plasma-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r203-w43-plasma-native --timeout 180
 python3 analysis/qa_harness/fun_steep_plasma_visual_compare.py analysis/raw/qa-harness/mcr13-r202-w43-plasma-original/qa-io analysis/raw/qa-harness/mcr13-r203-w43-plasma-native analysis/raw/qa-harness/mcr13-r203-w43-plasma-native/pr-evidence --expect-matched-regions
 ```
+
+## Cluster fragment sprite and machine-gun tracer status (passes V1 and V2)
+
+Pinned executable `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`;
+canonical DAT `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+Labels: **observed** means read from an existing capture, the DAT or the pinned
+disassembly; **inferred** follows from observed facts but is not measured directly;
+**unverified** is not yet checked.
+
+### Observed in existing original captures (pass V1)
+
+- **Weapon descriptors.** In all 255 captured manager snapshots (`qa-io/fun_projectile_510.bin`,
+  `0x60bc` bytes, descriptor at `manager+0x230+20*ID`), weapon 9 is (resource 2, subtype 1, frames 1,
+  divisor 4, parameter 0). Weapon 0 is (resource `0xffff`, subtype 3, frames 0, divisor 0, parameter 0),
+  the machine gun, see pass V2.
+- **Scene slots.** In all 153 captured scene lookups (`scene_effects_*.bin`), the 26 type-1 effects
+  (20, 21, 22, 23, 40, 41, 42, 50, 51, 60, 100, 110–123, 160) take slots 0–25 in ascending effect order.
+  Effect 22 is slot 2.
+- **Bank order.** A scan of DAT resource 357 finds 26 BM15 headers, in this order: 9944, 52048, 55067,
+  55695, 73313, 79005, 84697, 85703, 94356, 103390, 113592, 130138, 142829, 178661, 222645, 459151,
+  474534, 489458, 501246, 565031, 575374, 650329, 703254, 704428, 705602, 1124481. Slot k is therefore
+  the k-th bank. Slots 1 (effect 21, Plasma) and 3 (effect 23, Quantumtorpedo) point at banks already
+  compared with original pixels (rounds 99–101), which supports the same mapping for slot 2.
+  This is observed for the slot and order; the match of every other effect ID to its bank is inferred
+  from the same ordering.
+- **Effect 22** is at resource offset `55067`: one frame, 8x7, anchor `(-4, 0)`, 256-entry palette.
+  The asset test `asphalt-duell-bm15` checks this bank and the offsets and frame counts of all 26 banks.
+  It passes against the local DAT and exits 77 when the DAT is absent.
+- **Rear-item banks** 40, 41, 42, 50 and 51 (offsets 73313, 79005, 84697, 85703, 94356) match the loader
+  in `src/app/native_race_viewer.cpp` (rear-object block, comment citing `FUN_0040f060`).
+- **Banks with no native draw** (no consumer identified in this pass; Nitro, Jumpjet and shield visuals are
+  not drawn natively in the current survey): 20 (30 frames, 74x73), 60 (30, 14x18), 112 (19, 28x34),
+  113 (22, 96x95), 114 (9, 26x18), 115 (9, 24x17), 116 (10, 26x19), 117 (30, 28x32), 118 (9, 10x12),
+  119 (29, 96x36), 120 (30, 44x36).
+
+### Native change (pass V1)
+
+Weapon 9 composites bank 22 through the type-1 compositor used for Plasma and Quantumtorpedo, at frame 0
+(one frame, so the index is 0 for every lifetime). The 3-by-3 marker is kept only as the fallback when the
+bank does not load.
+
+Native before/after, same fixture (`analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --track-count 1
+--cluster-fixture`, `MCR_QA_EVIDENCE_TICKS=520,560,600`, under `xvfb-run -a`). The "before" binary is the
+working tree with only the fragment hunk reverted to `HEAD`, built in scratch. Measured pixel differences:
+
+| Tick | Differing pixels (full frame) | Bounding box | Observation |
+|---|---|---|---|
+| 520 | 0 | none | Identical, no fragment yet; also shows the fixture is deterministic |
+| 560 | 5 | x 326–347, y 212–231 | First fragment sprite |
+| 600 | 159 | x 283–373, y 208–239 | White 3x3 markers replaced by red round sprites around the car |
+
+Files (ignored): `analysis/raw/pr-evidence/mcr13-visual/fragment-before-after-tick600.png` (labelled
+crop, 4x), `cluster-before/` and `cluster-after/` (full frames). The `cluster-*-run.log` files hold the
+harness output.
+
+**Not measured:** there is no original fragment frame, so no original-versus-native mismatch count
+exists for weapon 9. The numbers above are native-to-native only.
+
+### Machine gun (weapon 0): static decode of the subtype-3 tracer (pass V2)
+
+Observed in the pinned disassembly (`analysis/raw/mcr13-combat/text.dis`):
+
+1. **Producer `0x41203c`** (subtype-3 target of the jump table at `0x41217c`). Appends a 40-byte record to the
+   list at scene `+0x91a4` (count `+0xdee8`, capped at 400). Record fields: `+0` the shot-record pointer;
+   `+0xc` the layer byte copied from shot `+0x2b`; `+0xe` active flag 1; `+0x14..+0x1c` the components
+   `V_i = P_i − 0.025·D_i·S`, where `P` is the shot position at shot `+0`, `D` the direction at `+0xc` and
+   `S` the value at `+0x18`. The constant 0.025 is the float at `0x45c5f8`.
+2. **Type-3 handler `0x4243ce`** (draw switch `0x4244e8`). Passes the line object at scene `+0x1085c`,
+   the layer byte (`+0xc`), the int16 words at `+4/+6` and the words at `+0x20/+0x24` to `0x437660`. It calls
+   the course-run routine `0x437750` only when that returns nonzero (`0x4243f2–0x424400`).
+3. **Line entry `0x437660`.** Stores the endpoints and layer into the object (`+0x3c..+0x78`) and writes a
+   layer-derived mask to object `+0x64` (`0x4376a4`). It calls the bounds check `0x4376f0` and the
+   visibility gate `0x4378f0`, and returns their combined result. The mask values 6 (layer 0) and 4
+   (otherwise) come from the earlier decode and are **unverified** in this pass.
+4. **Course-run routine `0x437750`** (from the earlier decode, **unverified** in this pass). Calls the line
+   routine `0x4377a0` at `0x437794`.
+5. **Pixel routine `0x4379a0`** (called from `0x4377a0` at `0x43783f` and `0x4378cc`). Read from the
+   instructions:
+   - finds the run for the pixel through the row table at object `+0x5c`, and skips the pixel when the run
+     flags AND the object mask at `+0x64` are nonzero (`0x4379d3`);
+   - computes the weight `w = tri(T)/2`, where `tri(T) = T` for `T ≤ 255` and `512 − T` otherwise (`T` is the
+     first stack argument; `0x4379dd–0x4379f5`, `0x437a28`);
+   - for each channel the instructions compute `((dst & mask)·(255 − w) + colour·w) >> 8`, with colour words
+     `+0x7c` (R), `+0x80` (G), `+0x84` (B), masks `+0x1c`, `+0x1e`, `+0x20`, and the destination buffer at `+0x54`
+     with row pitch `+0x14`.
+   - **Unverified:** the channel recombination with the masks and the final store (`0x437a87–0x437a96`). The
+     output address was not traced through the saved-register offsets.
+6. **Colour.** `0x437610` pushes `0x00FFF080` at `0x43762a` and calls `0x437930` at `0x43764a` with ecx = the
+   line object. The argument is observed. Inferred: `0x437930` packs the channels into the colour words, but
+   its writes were not decoded in this pass.
+
+**Unresolved (why weapon 0 stays a marker):** the line object's own format fields (masks `+0x1c..+0x20`,
+shifts and widths `+0x24..+0x38`) have no writer I could identify. `0x437aa0` writes 555 values to a different
+object (`+0x1a5c4`, Laser), so it does not apply here. `0x429840` is a `ret` stub. Pixel parity cannot be
+claimed from this static reading.
+
+**Capture needed** (not run; no Wine was used in this pass): repeat the round-47 machine-gun run
+(`mcr13-r47-machinegun-audio-a`, see [round 47](MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws))
+with a pre-HUD frame (`MCR_QA_CAPTURE_PRE_HUD=1`) at a tick where a shot is on screen, plus a read-only shim
+dump of the 0x100-byte line object at scene `+0x1085c` and the record arguments at entry to `0x437750`. That
+dump fixes the format fields and the colour expression, and the frame supplies the pixel comparison.
+
+### Other visuals found in this pass (not changed)
+
+- **Fitted overlay.** `render::draw_explosion` runs in the canonical destruction block (call at
+  `src/app/native_race_viewer.cpp:3862`; the comment at line 3825 says the fitted fire/smoke layer is still
+  required). It draws above the debris and is not gated by the DAT 357 fire bank. Removing it needs a native
+  destruction frame compared against an original frame; the round-117 run
+  (`mcr13-r117-fireball-draw`) contains fireball-sprite evidence only.
+- **Collision spark.** Effect 110 is the bank the viewer draws for collision sparks (`spark_sprite_bank`,
+  `find_bm15_spark_bank`); `MCR-11-2-COLLISION-SPARK.md` names the same entry.

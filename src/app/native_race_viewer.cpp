@@ -2116,6 +2116,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
     std::optional<formats::Bm15SpriteBank> plasma_sprite_bank;
     std::optional<formats::Bm15SpriteBank> quantum_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> fragment_sprite_bank;
     struct ProjectileMesh {
         std::vector<std::array<std::int32_t, 3U>> vertices;
         std::vector<render::OriginalWeaponMeshFace> faces;
@@ -2227,6 +2228,19 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 bank->frames[0].width == 44U && bank->frames[0].height == 44U &&
                 bank->frames[0].x_offset == -22 && bank->frames[0].y_offset == -22)
                 quantum_sprite_bank = *bank;
+        }
+        // DAT 357 effect 22 is the single-frame cluster-fragment sprite: weapon 9's
+        // descriptor selects scene slot 2 (subtype 1, one frame, divisor 4), and the
+        // scene lookup maps effect 22 to slot 2 (type 1) in captured dumps.
+        constexpr std::size_t fragment_bank_offset = 55067U;
+        if (fire_sprite_bank_data.size() > fragment_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(fragment_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 1U && bank->frames.size() == 1U &&
+                bank->frames[0].width == 8U && bank->frames[0].height == 7U &&
+                bank->frames[0].x_offset == -4 && bank->frames[0].y_offset == 0)
+                fragment_sprite_bank = *bank;
         }
         // DAT 357 effect entry 111 points to this 23-frame BM15 bank.
         constexpr std::size_t flag_bank_offset = 142829U;
@@ -4757,6 +4771,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             if (frame) {
                                 if (composite_weapon_sprite(*quantum_sprite_bank, *frame, rendered_shot)) continue;
                             }
+                        }
+                        // Subtype-1 descriptor with one frame: frame = (lifetime / 4) % 1 = 0.
+                        if (rendered_shot.weapon_id == 9 && fragment_sprite_bank) {
+                            if (composite_weapon_sprite(*fragment_sprite_bank, 0U, rendered_shot)) continue;
                         }
                         const auto quad_palette = render::original_weapon_quad_palette(rendered_shot.weapon_id);
                         if (quad_palette) {
