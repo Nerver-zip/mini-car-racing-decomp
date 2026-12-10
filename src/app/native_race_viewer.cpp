@@ -2110,6 +2110,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
     std::optional<formats::Bm15SpriteBank> plasma_sprite_bank;
     std::optional<formats::Bm15SpriteBank> quantum_sprite_bank;
+    struct SwarmerMesh {
+        std::vector<std::array<std::int32_t, 3U>> vertices;
+        std::vector<render::OriginalWeaponMeshFace> faces;
+    };
+    std::optional<SwarmerMesh> swarmer_mesh;
     std::array<std::optional<formats::Bm15SpriteBank>, 5U> rear_object_sprite_banks;
     std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::HudSprite> fun_armor_banner;
@@ -2122,6 +2127,40 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
+        // Effect entry 3 points to this mode-1 model (r134); keep its
+        // source data local to the user's canonical resource.
+        constexpr std::size_t swarmer_model_offset = 6946U;
+        if (fire_sprite_bank_data.size() > swarmer_model_offset) {
+            const auto decoded = formats::decode_asphalt_duell_mesh_payload(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(swarmer_model_offset));
+            if (const auto* mesh = std::get_if<formats::AsphaltDuellMeshPayloadView>(&decoded);
+                mesh && mesh->mode == 1U && mesh->vertex_count == 33U && mesh->face_count == 46U) {
+                SwarmerMesh candidate;
+                bool valid = true;
+                for (std::size_t v = 0; v < mesh->vertex_count; ++v) {
+                    const auto source = mesh->vertex(v);
+                    if (!source) { valid = false; break; }
+                    candidate.vertices.push_back({source->x, source->y, source->z});
+                }
+                for (std::size_t f = 0; valid && f < mesh->face_count; ++f) {
+                    const auto source = mesh->face(f);
+                    if (!source || source->corner_count < 3U || source->corner_count > 4U ||
+                        source->texture_selector < 0x80U) { valid = false; break; }
+                    render::OriginalWeaponMeshFace face;
+                    face.corner_count = source->corner_count;
+                    face.color = source->color_components;
+                    for (std::size_t j = 0; j < face.corner_count; ++j) {
+                        if (source->vertex_indices[j] < 0 ||
+                            static_cast<std::size_t>(source->vertex_indices[j]) >= candidate.vertices.size()) {
+                            valid = false; break;
+                        }
+                        face.vertices[j] = static_cast<std::uint16_t>(source->vertex_indices[j]);
+                    }
+                    candidate.faces.push_back(face);
+                }
+                if (valid) swarmer_mesh = std::move(candidate);
+            }
+        }
         // Original car-local 13-frame plume, identified by the r118 draw trace.
         constexpr std::size_t low_health_bank_offset = 113592U;
         if (fire_sprite_bank_data.size() > low_health_bank_offset) {
@@ -4450,6 +4489,57 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     for (const auto* shot_ptr : ordered_shots) {
                         const auto& rendered_shot = *shot_ptr;
                         const auto& shot = rendered_shot.motion;
+                        if (rendered_shot.weapon_id == 5 && swarmer_mesh && sample_rows == 1) {
+                            const auto angles = render::original_weapon_mesh_angles(
+                                shot.direction, rendered_shot.follows_ground,
+                                rendered_shot.visual_ground_correction);
+                            const auto origin = render::project_original_race_world_point(
+                                {shot.position.x, shot.position.y, shot.position.z},
+                                original_camera_matrix, course_camera_offsets());
+                            if (angles && origin) {
+                                auto basis = captured_a1_main_matrix();
+                                // The effect bundle loads entry 3 with scale 0.9.
+                                for (std::size_t row = 0; row < 3; ++row)
+                                    for (std::size_t col = 0; col < 3; ++col)
+                                        basis[row * 4 + col] = static_cast<float>(
+                                            static_cast<double>(basis[row * 4 + col]) * 0.9F);
+                                const auto composed = render::destruction_mesh_instance_matrix(basis, 1.0, *angles);
+                                const auto orientation_basis = captured_a1_face_orientation_matrix();
+                                const auto orientation_composed = render::destruction_mesh_instance_matrix(
+                                    orientation_basis, 1.0, *angles);
+                                std::array<std::int32_t, 12U> transform{}, orientation{};
+                                for (std::size_t j = 0; j < 12U; ++j) {
+                                    transform[j] = render::native_projection_coefficient_to_8_8(static_cast<float>(composed[j]));
+                                    orientation[j] = render::native_projection_coefficient_to_8_8(static_cast<float>(orientation_composed[j]));
+                                }
+                                const std::array<std::int32_t, 2U> screen{{(*origin)[0] - course.camera[0],
+                                                                             (*origin)[1] - course.camera[1]}};
+                                const auto projection = render::project_original_weapon_mesh_mode1(swarmer_mesh->vertices, transform);
+                                std::optional<render::NativeVisibilityRuns> cover;
+                                std::int32_t cover_top = 0;
+                                bool can_draw = static_cast<bool>(projection);
+                                if (projection && course.visibility) {
+                                    const auto left = screen[0] + projection->bounds_origin[0] / 2;
+                                    cover_top = screen[1] + projection->bounds_origin[1];
+                                    std::int32_t right = left, bottom = cover_top;
+                                    for (const auto& vertex : projection->vertices) {
+                                        right = std::max(right, left + (vertex[0] >> 17) + 2);
+                                        bottom = std::max(bottom, cover_top + (vertex[1] >> 16) + 1);
+                                    }
+                                    const auto built = render::build_native_visibility_runs(
+                                        course.visibility->grid(), {left, cover_top, right, bottom},
+                                        course.camera[0], course.camera[1]);
+                                    if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                                    else can_draw = false;
+                                }
+                                if (can_draw && render::rasterize_original_flat_weapon_mesh_mode1(
+                                        composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                                        static_cast<std::int32_t>(course.raster.height), swarmer_mesh->vertices,
+                                        swarmer_mesh->faces, transform, orientation, captured_a1_light, screen,
+                                        cover ? &*cover : nullptr, cover_top,
+                                        rendered_shot.layer == 0 ? 6U : 4U)) continue;
+                            }
+                        }
                         if (rendered_shot.weapon_id == 2 && plasma_sprite_bank) {
                             if (composite_weapon_sprite(*plasma_sprite_bank, 0U, rendered_shot)) continue;
                         }

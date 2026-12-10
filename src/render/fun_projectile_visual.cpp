@@ -1,12 +1,16 @@
 #include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/native_projection.hpp"
+#include "mcr/render/native_scanline.hpp"
+#include "mcr/render/destruction_effect.hpp"
+#include "mcr/render/material_diagnostic.hpp"
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace mcr::render {
 
@@ -76,6 +80,93 @@ std::optional<OriginalWeaponMeshProjection> project_original_weapon_mesh_mode1(
         v[1] = std::bit_cast<std::int32_t>(top - static_cast<std::uint32_t>(v[1]));
     }
     return result;
+}
+
+bool rasterize_original_flat_weapon_mesh_mode1(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    std::span<const std::array<std::int32_t, 3U>> vertices,
+    std::span<const OriginalWeaponMeshFace> faces,
+    std::span<const std::int32_t, 12U> transform,
+    const std::array<std::int32_t, 12U>& orientation,
+    std::array<std::int32_t, 3U> light,
+    std::array<std::int32_t, 2U> screen_origin,
+    const NativeVisibilityRuns* visibility, std::int32_t visibility_top,
+    std::uint16_t visibility_mask) {
+    if (width <= 0 || height <= 0 || width > 16383 || height > 32767 ||
+        static_cast<std::uint64_t>(width) * height != pixels.size()) return false;
+    const auto projection = project_original_weapon_mesh_mode1(vertices, transform);
+    if (!projection) return false;
+    const std::int64_t left = static_cast<std::int64_t>(screen_origin[0]) +
+                              projection->bounds_origin[0] / 2;
+    const std::int64_t top = static_cast<std::int64_t>(screen_origin[1]) +
+                             projection->bounds_origin[1];
+    struct Face {
+        std::array<NativeProjectedVertex, 4U> vertices{};
+        std::uint8_t count{};
+        std::size_t order{};
+        std::int32_t depth{};
+        std::uint16_t color{}, shadow{};
+    };
+    const auto format = observed_wine_rgb565_pixel_format();
+    std::vector<Face> prepared;
+    prepared.reserve(faces.size());
+    for (std::size_t index = 0; index < faces.size(); ++index) {
+        const auto& face = faces[index];
+        if (face.corner_count < 3U || face.corner_count > 4U) return false;
+        for (std::size_t j = 0; j < face.corner_count; ++j)
+            if (face.vertices[j] >= vertices.size()) return false;
+        const auto normal = destruction_mesh_face_normal(vertices[face.vertices[0]],
+            vertices[face.vertices[1]], vertices[face.vertices[2]]);
+        const auto facing = static_cast<std::int64_t>(normal[0]) * orientation[8] +
+            static_cast<std::int64_t>(normal[1]) * orientation[9] +
+            static_cast<std::int64_t>(normal[2]) * orientation[10];
+        const auto two_sided = destruction_face_two_sided(face.flags);
+        if (facing < 0 && !two_sided) continue;
+        const auto level = native_face_light_level(normal, orientation, light, two_sided);
+        Face out; out.count = face.corner_count; out.order = index;
+        out.color = pack_native_rgb_to_16(format, expand_native_face_color(format, face.color, level));
+        out.shadow = pack_native_rgb_to_16(format, expand_native_face_color(format, face.color, 5U));
+        std::array<std::int32_t, 4U> depths{};
+        for (std::size_t j = 0; j < face.corner_count; ++j) {
+            const auto& v = projection->vertices[face.vertices[j]];
+            const auto x = static_cast<std::int64_t>(v[0]) + left * 2 * 65536;
+            const auto y = static_cast<std::int64_t>(v[1] >> 16) + top;
+            if (x < std::numeric_limits<std::int32_t>::min() || x > std::numeric_limits<std::int32_t>::max() ||
+                y < std::numeric_limits<std::int16_t>::min() || y > std::numeric_limits<std::int16_t>::max()) return false;
+            out.vertices[j] = {static_cast<std::int32_t>(x), static_cast<std::int16_t>(y), 0, 0};
+            depths[j] = v[2];
+        }
+        out.depth = destruction_face_depth_average(depths, face.corner_count);
+        prepared.push_back(out);
+    }
+    std::stable_sort(prepared.begin(), prepared.end(), [](const Face& a, const Face& b) {
+        return a.depth != b.depth ? a.depth < b.depth : a.order > b.order;
+    });
+    const auto sample_width = static_cast<std::size_t>(width) * 2U;
+    std::vector<std::uint16_t> samples(pixels.size() * 2U);
+    for (const auto& face : prepared) {
+        const auto raster = rasterize_native_projected_polygon(
+            {face.vertices.data(), face.count}, width * 2, height);
+        const auto* spans = std::get_if<std::vector<NativeScanlineSpan>>(&raster);
+        if (!spans) return false;
+        for (const auto& span : *spans) {
+            if (span.y < 0 || span.y >= height) continue;
+            for (auto x = std::max<int>(0, span.left_x); x < std::min<int>(width * 2, span.right_x); ++x) {
+                std::uint16_t code = 0U;
+                if (visibility) {
+                    const auto run = native_visibility_mode1_code(*visibility, visibility_top, x, span.y);
+                    if (!run || (*run & visibility_mask) != 0U) continue;
+                    code = *run;
+                }
+                samples[static_cast<std::size_t>(span.y) * sample_width + x] =
+                    destruction_visibility_run_shadowed(code) ? face.shadow : face.color;
+            }
+        }
+    }
+    std::vector<std::uint32_t> pairs(pixels.size());
+    for (std::size_t i = 0; i < pairs.size(); ++i)
+        pairs[i] = samples[2U * i] | (static_cast<std::uint32_t>(samples[2U * i + 1U]) << 16U);
+    return resolve_native_2x1_rgb16(pairs, width, height, pixels, width, 0U, 0U, format);
 }
 
 bool composite_original_weapon_sprite(

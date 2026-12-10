@@ -193,6 +193,24 @@ int main() {
         ok &= check(!mcr::render::project_original_weapon_mesh_mode1({}, matrix),
                     "mode-1 mesh rejects empty vertex lists");
     }
+    {
+        const std::array<std::array<std::int32_t, 3>, 3> vertices{{
+            {{0, 0, 0}}, {{1024, 0, 0}}, {{0, 1024, 0}}}};
+        mcr::render::OriginalWeaponMeshFace face;
+        face.vertices = {0, 1, 2, 0}; face.corner_count = 3; face.color = {255, 0, 0};
+        const std::array faces{face};
+        const std::array<std::int32_t, 12> matrix{{256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0}};
+        std::array<std::uint16_t, 256> pixels{};
+        const bool drawn = mcr::render::rasterize_original_flat_weapon_mesh_mode1(
+            pixels, 16, 16, vertices, faces, matrix, matrix, {0, 0, 0}, {6, 6});
+        ok &= check(drawn && std::any_of(pixels.begin(), pixels.end(), [](auto pixel) { return pixel != 0; }),
+                    "flat mode-1 weapon mesh draws into its framebuffer");
+        face.vertices[2] = 99;
+        const std::array invalid_faces{face};
+        ok &= check(!mcr::render::rasterize_original_flat_weapon_mesh_mode1(
+                        pixels, 16, 16, vertices, invalid_faces, matrix, matrix, {0, 0, 0}, {6, 6}),
+                    "flat mode-1 weapon mesh rejects invalid face indices");
+    }
     auto wheel_region = make_wheel_material_region();
     const auto wheel_texture_result =
         mcr::render::decode_pinned_wheel_texture_region(wheel_region);

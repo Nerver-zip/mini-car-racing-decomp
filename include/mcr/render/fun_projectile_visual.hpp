@@ -38,6 +38,27 @@ project_original_weapon_mesh_mode1(
     std::span<const std::array<std::int32_t, 3U>> vertices,
     std::span<const std::int32_t, 12U> transform);
 
+// One flat face in a local model, with source RGB888 and vertex indices.
+struct OriginalWeaponMeshFace {
+    std::array<std::uint16_t, 4U> vertices{};
+    std::array<std::uint8_t, 3U> color{};
+    std::uint8_t corner_count{};
+    std::uint8_t flags{};
+};
+// Mode-1 flat mesh drawing with a caller-prepared projection and orientation.
+// Optional runs represent Original course occlusion/shadow for this object's
+// screen bounds. Full scene ordering remains the caller's responsibility.
+[[nodiscard]] bool rasterize_original_flat_weapon_mesh_mode1(
+    std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
+    std::span<const std::array<std::int32_t, 3U>> vertices,
+    std::span<const OriginalWeaponMeshFace> faces,
+    std::span<const std::int32_t, 12U> transform,
+    const std::array<std::int32_t, 12U>& orientation,
+    std::array<std::int32_t, 3U> light,
+    std::array<std::int32_t, 2U> screen_origin,
+    const NativeVisibilityRuns* visibility = nullptr, std::int32_t visibility_top = 0,
+    std::uint16_t visibility_mask = 0U);
+
 // Composite a captured type-1 weapon sprite with optional course visibility.
 // Layer 0xff bypasses the original layer mask; absent runs leave it unmasked.
 [[nodiscard]] bool composite_original_weapon_sprite(
