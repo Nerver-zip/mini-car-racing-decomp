@@ -56,3 +56,21 @@ c++ -std=c++20 -O2 -I include analysis/qa_harness/fun_homing_smoke_raster_verify
 MCR_QA_FUN_HOMING_MATCH=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410,412 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --homing-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r155-homing-native --timeout 180
 python3 analysis/qa_harness/fun_homing_gameplay_compare.py analysis/raw/qa-harness/mcr13-r153-homing-draw/qa-io analysis/raw/qa-harness/mcr13-r155-homing-native --output analysis/raw/qa-harness/mcr13-r155-homing-comparison
 ```
+
+## EMP missile model and gameplay (round 156)
+
+The completed isolated `mcr13-r156-emp-missile-draw` run used the hash-pinned Original, world 41, model 4 and a purchased EMP-Missile (`weapon:6`, runtime ID 6). The shooter pose was prepared at tick 499; purchase, firing and projectile movement followed the normal Original path. The runner reports verified hooks, race entry, exit 0 and restored profile. Its manager descriptor selects subtype 0, scene slot 4. At ticks 504, 510 and 516, the live model's 33 vertex triples and all 46 face corner counts, vertex references and RGB565 colors match resource 357 entry 2. This entry has a float32 scale of 1.4, a header at byte 3940, and a mode-1 payload beginning at byte 3948. Its local resource hash is recorded above; vertices alone do not distinguish the three missile entries.
+
+The read-only call-through probe captured four draws across two views at ticks 504/510. With captured scene inputs and backgrounds, the native mode-1 mesh reconstruction matches all 396 projected coordinate words, 102 visible faces and 166 changed-pixel instances, with zero framebuffer mismatches. This isolated check does not establish other camera or visibility behavior.
+
+The native viewer now selects entry 2 for EMP-Missile ID 6 and uses its captured scale in the existing mesh and shadow paths. A native fixture purchased the same weapon and prepared the same model-4 pose. Original/native pairs 504/400 and 510/406 have matching projectile positions, directions and lifetimes; each 60×40 region has 0/2,400 RGB565 mismatches. The 45 and 38 pixels changed by the Original mesh in the two top-view draws also match the native final frames. Each complete 640×220 viewport differs by 3,321/140,800 pixels, including participant and HUD differences. This compares two prepared in-flight moments, not EMP impact animation, all trajectories, alternate view modes or full-scene parity.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r156-emp-missile-draw --drivers 2 --buy weapon:6 --model 4 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2439214,0,3141593,-1000000,0 --pose-tick 499 --end-tick 520 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim SCENE_DUMP=1 --shim FUN_MISSILE_MESH_PIXELS=3 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=510 --shim FUN_CAPTURE=516 --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_emp_missile_visual_verify.py analysis/raw/qa-harness/mcr13-r156-emp-missile-draw/qa-io analysis/raw/qa-harness/mcr13-r101-sprite-pixels/dat357.bin
+c++ -std=c++20 -O2 -I include analysis/qa_harness/fun_emp_missile_mesh_draw_verify.cpp build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-emp-missile-draw-verify
+/tmp/mcr-emp-missile-draw-verify analysis/raw/qa-harness/mcr13-r156-emp-missile-draw/qa-io
+MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410,412 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r156-emp-missile-native --timeout 180
+python3 analysis/qa_harness/fun_emp_missile_gameplay_compare.py analysis/raw/qa-harness/mcr13-r156-emp-missile-draw/qa-io analysis/raw/qa-harness/mcr13-r156-emp-missile-native --output analysis/raw/qa-harness/mcr13-r156-emp-missile-comparison
+```

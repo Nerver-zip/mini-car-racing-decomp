@@ -275,12 +275,15 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 # Model 4 is the first vehicle that can mount ID 1.
                 for _ in range(4):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
+            if missile_fixture and env.get("MCR_QA_FUN_EMP_MISSILE_MATCH"):
+                for _ in range(4):
+                    checkpoint("click", "vehicle_selector", x=530, y=372)
             checkpoint("click", "championship_menu", x=439, y=432)
             if weapon_fixture:
                 checkpoint("click", "championship_garage", x=170, y=441)
                 weapon_x = (516 if homing_fixture else 582 if quantum_fixture else 450 if swarmer_fixture else 318 if disruptor_fixture else
                             120 if machinegun_fixture else 274 if plasma_fixture else
-                            197 if missile_fixture else 43)
+                            (384 if env.get("MCR_QA_FUN_EMP_MISSILE_MATCH") else 197) if missile_fixture else 43)
                 if nitro_fixture or jumpjet_fixture:
                     checkpoint("click", "championship_garage", x=572, y=357)
                     weapon_x = 186 if jumpjet_fixture else 252
@@ -389,6 +392,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if env.get("MCR_QA_FUN_HOMING_MATCH") and (
                         not homing_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Homing pose fixture did not run")
+                if env.get("MCR_QA_FUN_EMP_MISSILE_MATCH") and (
+                        not missile_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: EMP missile pose fixture did not run")
                 if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") and (
                         not quantum_fixture or "fun_qa_fixture=weapon_occlusion_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Quantumtorpedo pose fixture did not run")
