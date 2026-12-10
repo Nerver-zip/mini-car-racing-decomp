@@ -1222,7 +1222,7 @@
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence, while rendering and other RNG callers remain open.",
+   "fidelity_scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws are isolated in one Laser encounter, while rendering integration and other RNG callers remain open.",
    "id": "fn_0040b460",
    "implementation": "partial",
    "known_divergences": [

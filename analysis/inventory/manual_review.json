@@ -765,7 +765,7 @@
   },
   "fn_0040b460": {
    "fidelity": "runtime_observational",
-   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence, while rendering and other RNG callers remain open.",
+   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws are isolated in one Laser encounter, while rendering integration and other RNG callers remain open.",
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
@@ -1171,7 +1171,7 @@
  "understanding_overrides": {
   "fn_00407a70": {
    "binary_understanding": "analyzed",
-   "rationale": "Pinned x86 and prepared Laser elimination snapshots identify an unattached type-1 fireball source and animation frames; the creator receives the destroyed car render position. Native stationary-target fireball bounds match at two sampled ages; isolated original fireball draws match native sprite compositing on four captured backgrounds, while full-scene pixels and general effect behavior remain unverified; see MCR-13-LASER-PRESENTATION.md."
+   "rationale": "Pinned x86 and prepared Laser elimination snapshots identify an unattached type-1 fireball source and animation frames; the creator receives the destroyed car render position. Native stationary-target fireball bounds match at two sampled ages; isolated original fire-bank draws of unconfirmed source match native sprite compositing on four captured backgrounds, while full-scene pixels and general effect behavior remain unverified; see MCR-13-LASER-PRESENTATION.md."
   },
   "fn_00417050": {
    "binary_understanding": "analyzed",
