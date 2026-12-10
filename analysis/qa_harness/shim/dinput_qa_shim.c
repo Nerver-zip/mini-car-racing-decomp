@@ -1419,7 +1419,7 @@ static void dump_destruction_geometry_call(const void* object,
         !((object_index >= 7U && object_index <= 13U) ||
           (g_fun_car_mesh_pixels == 3U && object_index == 1U) ||
           (g_fun_swarmer_mesh_pixels && object_index == 5U) ||
-          (g_fun_missile_mesh_pixels && object_index == (g_fun_missile_mesh_pixels == 2U ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U)))) return;
+          (g_fun_missile_mesh_pixels && object_index == ((g_fun_missile_mesh_pixels == 2U || g_fun_missile_mesh_pixels == 4U) ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U)))) return;
 
     const uint8_t* obj = (const uint8_t*)object;
     const uint32_t faces = rd_u32(obj, 0x3cU);
@@ -1484,7 +1484,7 @@ static int __fastcall hook_face_prepare(void* object, uint32_t unused_edx) {
         const uint8_t* scene = g_race_coord + 0x843cU;
         uint32_t count = rd_u32(scene, 0x1abfcU);
         if (count > 0x32U) count = 0x32U;
-        for (uint32_t i = g_fun_car_mesh_pixels == 3U ? 1U : g_fun_missile_mesh_pixels ? (g_fun_missile_mesh_pixels == 2U ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U) : (g_fun_swarmer_mesh_pixels ? 5U : 7U); i <= 13U && i < count; ++i) {
+        for (uint32_t i = g_fun_car_mesh_pixels == 3U ? 1U : g_fun_missile_mesh_pixels ? ((g_fun_missile_mesh_pixels == 2U || g_fun_missile_mesh_pixels == 4U) ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U) : (g_fun_swarmer_mesh_pixels ? 5U : 7U); i <= 13U && i < count; ++i) {
             if (i == 6U) continue;
             if (rd_u32(scene, 0x1a9a4U + i * 4U) ==
                 (uint32_t)(uintptr_t)object) {
@@ -1861,9 +1861,10 @@ static void __fastcall hook_swarmer_mesh_draw(void* object, uint32_t unused,
     uint32_t missile_framebuffer = 0U;
     const uint32_t tick = g_pending_frame_sim_tick;
     if (g_fun_missile_mesh_pixels && g_race_coord && object && rows < 24U &&
-        (tick == 504U || tick == 510U)) {
+        ((g_fun_missile_mesh_pixels == 4U && (tick == 504U || tick == 544U)) ||
+         (g_fun_missile_mesh_pixels != 4U && (tick == 504U || tick == 510U)))) {
         const uint8_t* scene = g_race_coord + 0x843cU;
-        const uint32_t slot = g_fun_missile_mesh_pixels == 2U ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U;
+        const uint32_t slot = (g_fun_missile_mesh_pixels == 2U || g_fun_missile_mesh_pixels == 4U) ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U;
         if (rd_u32(scene, 0x1a9a4U + slot * 4U) == (uint32_t)(uintptr_t)object &&
             rd_u32(object, 0x14U) == 640U) {
             missile_framebuffer = rd_u32(object, 0U);
@@ -1984,9 +1985,11 @@ static void __fastcall hook_fun_shadow(void* object, uint32_t unused_edx,
     }
     if (g_fun_swarmer_shadow_pixels && g_race_coord && object && swarmer_rows < 24U &&
         ((g_fun_swarmer_shadow_pixels == 1U && (tick == 504U || tick == 510U)) ||
-         (g_fun_swarmer_shadow_pixels == 2U && (tick == 529U || tick == 538U)))) {
+         (g_fun_swarmer_shadow_pixels == 2U && (tick == 529U || tick == 538U)) ||
+         (g_fun_swarmer_shadow_pixels == 3U && (tick == 504U || tick == 544U)))) {
         const uint8_t* scene = g_race_coord + 0x843cU;
-        const uint32_t index = g_fun_swarmer_shadow_pixels == 2U ? 1U : 5U;
+        const uint32_t index = g_fun_swarmer_shadow_pixels == 2U ? 1U :
+            g_fun_swarmer_shadow_pixels == 3U ? 2U : 5U;
         if (rd_u32(scene, 0x1a9a4U + index * 4U) == (uint32_t)(uintptr_t)object) {
             swarmer_framebuffer = rd_u32(object, 0x104U);
             if (swarmer_framebuffer < 0x10000U || swarmer_framebuffer >= 0x7fff0000U ||

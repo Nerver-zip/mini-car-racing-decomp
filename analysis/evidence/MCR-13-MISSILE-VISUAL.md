@@ -242,3 +242,17 @@ MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_STEEP_MISSILE=1 MCR_QA_FUN_CAPTURE_STATE=1 M
 python3 analysis/qa_harness/fun_steep_missile_smoke_compare.py analysis/raw/qa-harness/mcr13-r193-w43-missile-smoke/qa-io/fun_swarmer_smoke_pool.bin analysis/raw/qa-harness/mcr13-r197-w43-missile-paint
 python3 analysis/qa_harness/fun_steep_missile_visual_compare.py analysis/raw/qa-harness/mcr13-r190-w43-missile-visual/qa-io analysis/raw/qa-harness/mcr13-r197-w43-missile-paint analysis/raw/qa-harness/mcr13-r197-w43-missile-paint/pr-evidence
 ```
+
+## World-43 missile shadow setting (rounds 198–200)
+
+**Observed:** in the single-driver Original scene the Missile is object 2; the earlier probe's object-3 assumption captured nothing (r198). The corrected r199 call-through probes, on the canonical binary SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, captured `FUN_004137a0` (RVA `0x137a0`) and `FUN_00413a10` (RVA `0x13a10`) at ticks 504 and 544. The run exited 0 with verified hooks and restored profile. Its projectile crops agree with r190. In the captured upper 220 rows, the mesh draw changed 45 pixels at each tick and none of the residual crop pixels. The shadow draw changed 30 pixels at each tick, including all eight residual pixels within those captured rows at 504 and all 14 residual pixels at 544. For example it changed `0x528a` to `0x2945` at (536,147), while r197 used `0x2124`.
+
+The x86 `FUN_00417050` (RVA `0x17050`, `0x4175d7..0x417607`) shifts and masks channels in its alternate shadow path. The r199 before/after words show this path in the sampled draws; r197's synthetic profile instead requested the flat-color mode. In r200, the native synthetic profile explicitly requests realistic shadows, matching the observed Original draw. The 60×40 projectile regions then differ by **0/2,400 RGB565 pixels** at both 504/400 and 544/440; the complete 640×460 views differ by **1,373/294,400** at each moment, including pickup layout. This corrects the comparison fixture setting; it is not a production renderer change or evidence of universal projectile, shadow, or full-frame parity. The probe captures only the top 220 rows and does not attribute the remaining 11 initial residual pixels directly.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_prepared_pose_run.py --world 43 --weapon 3 --name mcr13-r199-w43-missile-draws --pose-um=-3370000,3200000,0,1570796,0,1000000 --scene-dump --missile-mesh-trace --end-tick 550 --capture-tick 504 --capture-tick 544 --timeout 600 --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_steep_missile_draw_compare.py
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_STEEP_MISSILE=1 MCR_QA_MATCH_REALISTIC_SHADOWS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=400,440,460,480,500 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --missile-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r200-w43-shadow-match --timeout 180
+python3 analysis/qa_harness/fun_steep_missile_visual_compare.py analysis/raw/qa-harness/mcr13-r190-w43-missile-visual/qa-io analysis/raw/qa-harness/mcr13-r200-w43-shadow-match analysis/raw/qa-harness/mcr13-r200-w43-shadow-match/pr-evidence --expect-matched-regions
+```

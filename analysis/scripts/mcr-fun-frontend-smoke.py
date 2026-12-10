@@ -127,7 +127,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     profile = directory / "profile.ini"
     # r196's Original model-0 face data identifies paint 8 (resource 274).
     emblem = 8 if env.get("MCR_QA_FUN_STEEP_MISSILE") else 0
-    profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", emblem]], "players": [0]}))
+    profile_data = bytearray(scenario.seeded_profile({"drivers": [["Alpha", emblem]], "players": [0]}))
+    if env.get("MCR_QA_MATCH_REALISTIC_SHADOWS"):
+        profile_data[4:8] = (2).to_bytes(4, "little")
+    profile.write_bytes(profile_data)
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
     # Two Laser pulls (ticks 400 and 480) are needed to destroy one controlled participant.

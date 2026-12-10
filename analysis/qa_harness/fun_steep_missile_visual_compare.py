@@ -11,6 +11,8 @@ p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('original', type=Path, help='Original qa-io')
 p.add_argument('native', type=Path, help='native capture directory')
 p.add_argument('output', type=Path, help='ignored directory for image comparisons')
+p.add_argument('--expect-matched-regions', action='store_true',
+               help='require exact RGB565 equality in the two missile regions')
 a = p.parse_args()
 a.output.mkdir(parents=True, exist_ok=True)
 records = parse_proj_state((a.original / 'fun_proj_state.bin').read_bytes())
@@ -45,6 +47,8 @@ for index, (ot, nt, sx, sy, _) in enumerate(shots[:2]):
         raise ValueError('unexpected viewport or off-screen selected projectile')
     differences = rgb565(orig) != rgb565(native)
     region = differences[sy-20:sy+20, sx-30:sx+30]
+    if a.expect_matched_regions and region.any():
+        raise ValueError(f'missile region differs at {ot}/{nt}: {region.sum()} pixels')
     print(f'Original={ot} native={nt} full_view_different={differences.sum()}/{differences.size} '
           f'projectile_region_different={region.sum()}/{region.size}')
     y = index * 480

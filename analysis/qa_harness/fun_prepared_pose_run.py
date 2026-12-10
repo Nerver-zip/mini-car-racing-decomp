@@ -77,6 +77,7 @@ def main() -> int:
     ap.add_argument("--face-trace", action="store_true", help="FUN_FACE_TRACE=1 (D2 probe)")
     ap.add_argument("--smoke-trace", action="store_true", help="capture the bounded Original smoke pool")
     ap.add_argument("--scene-dump", action="store_true", help="capture bounded scene data at requested frames")
+    ap.add_argument("--missile-mesh-trace", action="store_true", help="capture Missile mesh and shadow draws at ticks 504 and 544")
     ap.add_argument("--homing-probe", action="store_true",
                     help="FUN_HOMING_TARGET_PROBE=1 (fixture targets during guidance, ticks 504-510)")
     ap.add_argument("--homing-xy", default="",
@@ -143,6 +144,11 @@ def main() -> int:
         lines.append("FUN_SWARMER_SMOKE_PIXELS=3")
     if args.scene_dump:
         lines.append("SCENE_DUMP=1")
+    if args.missile_mesh_trace:
+        if args.weapon != 3:
+            raise SystemExit("--missile-mesh-trace requires weapon ID 3")
+        lines.append("FUN_MISSILE_MESH_PIXELS=4")
+        lines.append("FUN_SWARMER_SHADOW_PIXELS=3")
     if args.d27_probe:
         lines.append("FUN_D27_PROBE=1")
     if args.homing_probe:
@@ -176,6 +182,7 @@ def main() -> int:
         "face_trace": args.face_trace,
         "smoke_trace": args.smoke_trace,
         "scene_dump": args.scene_dump,
+        "missile_mesh_trace": args.missile_mesh_trace,
         "d27_probe": args.d27_probe,
         "homing_probe": args.homing_probe,
         "homing_xy_um": args.homing_xy,
@@ -194,7 +201,8 @@ def main() -> int:
     }
     for name in ("fun_proj_state.bin", "fun_proj_edge_calls.bin", "fun_proj_ground_calls.bin",
                  "fun_proj_face_calls.bin", "fun_homing_target.bin", "fun_launch_car.bin",
-                 "fun_rear_objects.bin", "fun_swarmer_smoke_pool.bin", "telemetry.bin", "fun_state.bin"):
+                 "fun_rear_objects.bin", "fun_swarmer_smoke_pool.bin", "fun_missile_mesh_pixels.bin", "fun_swarmer_shadow_pixels.bin",
+                 "telemetry.bin", "fun_state.bin"):
         path = qa_io / name
         if path.is_file():
             manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}

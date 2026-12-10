@@ -1187,7 +1187,7 @@
   },
   "fn_00413a10": {
    "binary_understanding": "analyzed",
-   "rationale": "A direct target shadow capture on two prepared EMP-hit frames writes the course flat color; native controlled-target shadows reduce registered residuals and match two later target crops. Other shadow modes, occlusion and general scenes remain open; see MCR-13-MISSILE-VISUAL.md."
+   "rationale": "A direct target shadow capture on two prepared EMP-hit frames writes the course flat color; native controlled-target shadows reduce registered residuals and match two later target crops. A World-43 Missile capture also observes channel-halving at two frames; matching the graphics setting removes the sampled projectile-region differences. Broader modes, occlusion and general scenes remain open; see MCR-13-MISSILE-VISUAL.md."
   },
   "fn_00417ae0": {
    "binary_understanding": "analyzed",
@@ -1203,7 +1203,7 @@
   },
   "fn_00417050": {
    "binary_understanding": "analyzed",
-   "rationale": "Pinned x86 distinguishes mode-1 solid course-colored shadow from channel-halving. A prepared original Fun draw changed 423 pixels to 0x2924 with course color 0x787671; native mode 1 now matches five state-aligned Laser regions, while broader cases remain unverified; see MCR-13-LASER-PRESENTATION.md."
+   "rationale": "Pinned x86 distinguishes mode-1 solid course-colored shadow from channel-halving. A prepared original Fun draw changed 423 pixels to 0x2924 with course color 0x787671; native mode 1 now matches five state-aligned Laser regions, and a World-43 Missile draw observes channel-halving at two frames; broader cases remain unverified; see MCR-13-LASER-PRESENTATION.md and MCR-13-MISSILE-VISUAL.md."
   },
   "fn_00401120": {
    "binary_understanding": "analyzed",

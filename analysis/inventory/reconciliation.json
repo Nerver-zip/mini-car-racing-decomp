@@ -2427,7 +2427,8 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-13-MISSILE-VISUAL.md"
     ]
    },
    {
@@ -8880,7 +8881,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for canonical A1 mask (`0x74a67a716043d250`); visually aligned across 44 start-grid pairs; airborne placement frame-verified on the dense course-4 jump (the diff panels no longer show an isolated shadow blob; apex 5248 -> 55 px)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Submits `project_native_race_ground_shadow` polygons with layer code `0x7` (ground layer 0) vs `0x5` (elevated layer > 0) and viewport-clamped bounds. The native Swarmer shadow matches 24 isolated original draws with captured inputs and reduces differences in two state-aligned gameplay regions ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#swarmer-ground-shadows-round-139)); other projectile types and visibility cases remain open. One EMP-hit target shadow is captured directly; native target crops improve and match exactly at two later prepared moments ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)). Sloped/moving-turn shadow edges and other target cases remain open.",
+     "limitations": "Submits `project_native_race_ground_shadow` polygons with layer code `0x7` (ground layer 0) vs `0x5` (elevated layer > 0) and viewport-clamped bounds. The native Swarmer shadow matches 24 isolated original draws with captured inputs and reduces differences in two state-aligned gameplay regions ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#swarmer-ground-shadows-round-139)); a World-43 Missile shadow capture observes channel-halving at two prepared moments, and matching the shadow setting yields exact 60\u00d740 projectile crops ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#world-43-missile-shadow-setting-rounds-198200)); broader projectile and visibility cases remain open. One EMP-hit target shadow is captured directly; native target crops improve and match exactly at two later prepared moments ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)). Sloped/moving-turn shadow edges and other target cases remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp",
