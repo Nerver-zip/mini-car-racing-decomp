@@ -409,6 +409,55 @@ int main(int argc, char** argv) {
         }
     }
 
+    // Prepared world-43 Missile ascent mcr13-r189-w43-missile-ascent.
+    // Samples are Original post-update projectile state, not a native fit.
+    std::vector<std::byte> steep_bytes;
+    const auto steep = decode_course(dat_path.string(), 43U, steep_bytes);
+    check(steep.has_value(), "world 43 course decodes from the canonical DAT");
+    if (steep && model0) {
+        const auto world = CourseCollisionWorld::from_course_payload(*steep);
+        FunFrontProjectileWorld projectiles(world);
+        projectiles.reset({3, -1, -1});
+        FunRefillState equipment{};
+        equipment.front[0] = {1U, 1U, 1U};
+        auto car = car_state();
+        car.pos_x = -3.37;
+        car.pos_y = 3.2;
+        car.yaw = 1.5707004532007447;
+        car.forward_x = 9.587359400504985e-05;
+        car.forward_y = 0.999999995404127;
+        struct Sample { std::uint32_t tick; float x, y, z, ground; };
+        constexpr std::array<Sample, 5U> samples{{
+            {504U, -3.369990349F, 3.298241615F, 0.039999999F, 0.0F},
+            {544U, -3.369901180F, 4.228796959F, 0.037514124F, 0.007514125F},
+            {564U, -3.369816780F, 5.110741615F, 0.276905328F, 0.246905327F},
+            {584U, -3.369705915F, 6.266297817F, 0.662637889F, 0.632637918F},
+            {604U, -3.369586706F, 7.516297817F, 0.779999971F, 0.75F},
+        }};
+        std::size_t next = 0U;
+        for (std::uint32_t tick = 0; tick <= 634U; ++tick) {
+            const bool held = tick >= 504U && tick <= 620U;
+            projectiles.update(car, *model0, original_half_extent, equipment,
+                               {held, false, false}, {tick == 504U, false, false});
+            if (next < samples.size() && tick == samples[next].tick) {
+                const auto& expected = samples[next++];
+                check(projectiles.shots().size() == 1U, "steep Missile remains live at sample");
+                if (projectiles.shots().size() == 1U) {
+                    const auto& shot = projectiles.shots()[0];
+                    check(std::fabs(shot.motion.position.x - expected.x) < 2e-5F &&
+                              std::fabs(shot.motion.position.y - expected.y) < 2e-5F &&
+                              std::fabs(shot.motion.position.z - expected.z) < 2e-5F &&
+                              std::fabs(shot.ground_height - expected.ground) < 2e-5F,
+                          "steep Missile ascent matches Original samples");
+                }
+            }
+            if (tick == 634U)
+                check(projectiles.shots().empty() && projectiles.expired().size() == 1U &&
+                          projectiles.expired()[0].reason == FunProjectileExpiry::edge,
+                      "steep Missile reaches the Original edge-expiry tick");
+        }
+    }
+
     // Prepared world-47 crest run mcr13-r45-w47-quantum-crest-a. The original
     // projectile climbs to the plateau, reflects, and descends again.
     std::vector<std::byte> crest_bytes;

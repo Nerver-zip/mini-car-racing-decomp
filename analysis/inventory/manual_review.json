@@ -721,7 +721,7 @@
   },
   "fn_00412190": {
    "fidelity": "verified_bounded",
-   "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent match native sampled state; other geometries remain open.",
+   "scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent and a world-43 Missile climb to ground 0.75 match native samples; other geometries remain open.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"

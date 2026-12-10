@@ -268,7 +268,7 @@ Status values: **observed** (Original run), **prepared** (prepared Original run)
 | --- | --- | --- | --- |
 | Flat ground | MCR-13 matrix runs on world 42 approach and world 41 shots | observed (prepared) | none |
 | Gentle ascending slope | World-42 ramp approach, prepared runs ID 0-8 | observed (prepared) | none |
-| Steep ascending slope | World-43 ramp, Quantumtorpedo to plateau Z 0.78 | observed (prepared); native-test (steep wall, 11.8 deg) | probe a prepared Plasma and Missile on the world-43 slope |
+| Steep ascending slope | World-43 ramp: prepared Missile reaches plateau Z 0.78 and expires at an edge; prepared Plasma from a different heading expires on rising ground | observed (prepared); both runs native-compared; native-test (steep wall, 11.8 deg) | Plasma and Missile on more steep trajectories, slope-wall combinations and natural launches |
 | Descending slope | World-43 plateau edge, prepared Plasma (`mcr13-t-w43-plasma-desc`, round 5): ground falls from 0.75 to -0.28 under a z-held shot. Round 8: Missile from the world-47 plateau (z 0.5) down the ramp to flat ground (`mcr13-t-w47-missile-descend-a`) | observed (prepared): 602 ticks match (max XY 4.9e-8, z 4.6e-10); Missile: 278 immunity rows, max z 6e-8, ground 5.9e-8 | none |
 | Slope crest | World 47 ramp to plateau: ramp from x 3.25 to 6.5 (z 0 to 0.5), plateau at z 0.5 beyond x 6.5, and the mirror on the -X side (round 8, section 4.3) | observed (prepared, round 8): Missile up over the crest (T1, 602 ticks native-compared), Missile down the crest and up the far side (T3); Plasma intercepted by the rising ramp before the crest (T2) | Round 51 confirms ground-handler expiry for Plasma at tick 601 in the same two-driver setup as the round-45 Quantumtorpedo; Plasma does not reach the crest or wall. |
 | Slope transition | World-42 flat-to-ramp at x 4.64 | observed (prepared) | none |
@@ -889,3 +889,19 @@ python3 analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-r6
 ```
 
 Ignored trace SHA-256: Plasma `fun_proj_state.bin` `ada1ab9e90b60a599f50ed32ca1ec3ec2bb0f43140d2954a39184e43f380f512`, `fun_proj_edge_calls.bin` `59d8e92f2ab489ca325297721479bffc549bdbb217ae2c02b1b72cb4ee9de3af`, `compare_summary.json` `11941de21113168cc224276ceb188db9b6163108d3ef451e8e4c36412b83e7b5`; Quantumtorpedo `fun_proj_state.bin` `e8bb6cd5e8f9733ed00577df0cccc891d7ad0350449169c21409d2adbd1b7565`, `fun_proj_edge_calls.bin` `b2789d3e2bbe4baf5e5f8bf6ba81c9d2c09e32dcb76f880de79b7284aa6ef4ce`, `compare_summary.json` `b17f6838d518d199ea87a5845cd52178aeaeb6e1babb78ac736fd96d523c8b87`.
+
+
+## Round 189: Missile climbing the world-43 ramp
+
+**Prepared Original setup:** after a native-only direction survey selected a route without an early side-wall hit, isolated run `mcr13-r189-w43-missile-ascent` set model-0 car position `(-3.37, 3.2, 0)`, yaw `1.570796` and horizontal forward `(0, 1)` at tick 499, prepared one Missile and held fire from tick 500. The original trigger, projectile and terrain routines ran normally. The runner used the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`; it verified hooks, entered the race, applied the pose, and exited 0. This is prepared state, not a natural driving launch.
+
+**Observed Original:** the first live projectile is tick 504. Ground height rises from `0.007514125` at tick 544 to `0.246905327` at 564, `0.632637918` at 584 and `0.75` at 604; missile Z at those ticks is respectively `0.037514124`, `0.276905328`, `0.662637889` and `0.779999971`. At tick 634 the original edge routine removes it after it has reached the plateau. The exact Original edge identity is not captured. A telemetry-driven native replay compares all 302 ticks with no count, field or owner-immunity mismatch (130 immunity rows); maximum XYZ error is `6.01e-8` and ground-height error `6.0e-8`. A static-car replay also matches this prepared case. The canonical-DAT-gated `fun-projectile-original-trace-local-asset` regression checks five Original samples and tick-634 edge expiry.
+
+For comparison, the earlier prepared `mcr13-w43-plasma` capture used yaw `1.2` from the same start point, and its ground handler removes Plasma at tick 537 as ground rises from `0.038979635` to `0.046271373` above its Z `0.04`. Its 602-tick native replay matches (maximum XY error `4.9e-9`). A separate Missile at that heading, `mcr13-r188-w43-missile-steep`, hits an edge at tick 553 with ground about `0.0432`; its 602-tick native replay matches (maximum XYZ error `5.0e-9`). These are different headings, and neither the Plasma nor the r188 Missile reaches the steep climb. Other ascent angles, natural firing, layered geometry and the exact edge remain unverified.
+
+```sh
+python3 analysis/qa_harness/fun_prepared_pose_run.py --world 43 --weapon 3 --name mcr13-r189-w43-missile-ascent --pose-um=-3370000,3200000,0,1570796,0,1000000 --face-trace --end-tick 800 --timeout 600 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r189-projectile analysis/qa_harness/fun_proj_native_replay.cpp build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+python3 analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-r189-w43-missile-ascent --native-bin /tmp/mcr-r189-projectile
+ctest --preset dev -R '^fun-projectile-original-trace-local-asset$' --output-on-failure
+```

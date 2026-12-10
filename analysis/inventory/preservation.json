@@ -2157,7 +2157,7 @@
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent match native sampled state; other geometries remain open.",
+   "fidelity_scope": "World-41 Laser ground height and layer have bounded original samples through tick 544. Other projectile layers and courses remain unverified. Prepared world-47 Quantumtorpedo crest, boundary reflection and subsequent descent and a world-43 Missile climb to ground 0.75 match native samples; other geometries remain open.",
    "id": "fn_00412190",
    "implementation": "partial",
    "known_divergences": [],
