@@ -30,10 +30,30 @@ void FunFlagWorld::reset() noexcept {
     ground_flag_.reset();
     pending_contact_.reset();
     collected_by_.reset();
+    collected_in_pass_ = false;
+    pending_from_pass_ = false;
+    pass_evaluated_ = false;
     probes_.clear();
     update_staged_ = false;
     loss_requested_ = false;
     placement_failed_ = false;
+}
+
+bool FunFlagWorld::pass_open(const FunModeSession& session) const noexcept {
+    return !session.finished() && session.mode() != FunMode::deathmatch && !session.carrier() &&
+           !pending_contact_ && ground_flag_.has_value();
+}
+
+bool FunFlagWorld::pass_contact(const FunModeSession& session, std::size_t participant,
+                                const OriginalVehicleState& car, const OriginalVehicleParameters& params) {
+    if (!pass_open(session) || participant >= session.participant_count()) return false;
+    const auto& p = ground_flag_->position;
+    if (!original_object_contact(car, params, p.x, p.y, p.z, 0.05F)) return false;
+    pending_contact_ = participant;
+    pending_from_pass_ = true;
+    release_flag_slot();
+    ground_flag_.reset();
+    return true;
 }
 
 void FunFlagWorld::reset_probe_history() noexcept {
@@ -80,6 +100,8 @@ bool FunFlagWorld::place(std::span<const FunFlagVehicle> vehicles) {
 }
 
 void FunFlagWorld::stage_update(FunModeSession& session, std::span<const FunFlagVehicle> vehicles) {
+    const bool contact_evaluated_by_pass = pass_evaluated_;
+    pass_evaluated_ = false;
     if (session.finished() || session.mode() == FunMode::deathmatch) return;
     if (update_staged_) return;
     update_staged_ = true;
@@ -100,7 +122,7 @@ void FunFlagWorld::stage_update(FunModeSession& session, std::span<const FunFlag
         probes_[i].current = current;
         probes_[i].valid = true;
     }
-    stage_contact(session, vehicles);
+    if (!contact_evaluated_by_pass) stage_contact(session, vehicles);
 }
 
 void FunFlagWorld::stage_contact(FunModeSession& session, std::span<const FunFlagVehicle> vehicles) {
@@ -121,6 +143,7 @@ void FunFlagWorld::stage_contact(FunModeSession& session, std::span<const FunFla
 
 void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicle> vehicles) {
     collected_by_.reset();
+    collected_in_pass_ = false;
     allocation_evicted_ = false;
     if (session.finished() || session.mode() == FunMode::deathmatch) return;
     if (!update_staged_) stage_update(session, vehicles);
@@ -131,6 +154,8 @@ void FunFlagWorld::update(FunModeSession& session, std::span<const FunFlagVehicl
     if (pending_contact_) {
         session.flag_acquired(*pending_contact_);
         collected_by_ = pending_contact_;
+        collected_in_pass_ = pending_from_pass_;
+        pending_from_pass_ = false;
         pending_contact_.reset();
     }
     const auto carrier = session.carrier();

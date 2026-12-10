@@ -4,7 +4,7 @@
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_extra.hpp"
 #include "mcr/simulation/fun_low_health_latch.hpp"
-#include "mcr/simulation/fun_course_object_rng.hpp"
+#include "mcr/simulation/fun_course_objects.hpp"
 #include "mcr/simulation/fun_qa_stationary_participants.hpp"
 
 #include "mcr/simulation/vehicle_simulation.hpp"
@@ -321,6 +321,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::optional<simulation::FunCombatAttribution> fun_combat;
     if (fun_session) fun_combat.emplace(fun_config.participants);
     simulation::FunObjectClock fun_object_clock;
+    // Static course objects share the pool with pickups, rear items and the flag.
+    simulation::FunCourseObjectRegistry fun_course_objects;
     struct FlagObjectClockLease {
         simulation::FunFlagWorld* world{};
         ~FlagObjectClockLease() { if (world) world->use_shared_object_clock(nullptr); }
@@ -463,13 +465,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         const auto positions = refill_car_positions();
         fun_refill->initialize_original(positions, fun_rng.state(),
                                         options.fun_session->mode == simulation::FunMode::keep_flag);
-        // Static course objects are allocated after the initial pickup pass.
-        // At the original allocator's 0x40f839, their fixed-frame definitions
-        // consume one value each from the shared cosmetic stream.
-        if (!simulation::advance_original_course_object_rng(
-                context.collision_world.hazards(), fun_refill->objects().size(), cosmetic_rng.state())) {
-            std::cerr << "fun_course_object_rng=unverified_pool_saturation\n";
+        // Static course objects are allocated after the initial pickup pass (FUN_0041fce0
+        // 0x4200c4 -> 0x4200d9..0x42018a), in record order, through the shared pool. Each
+        // creation draws once from the cosmetic stream (0x40f839).
+        if (!fun_course_objects.allocate(context.collision_world.hazards(), fun_object_clock,
+                                         cosmetic_rng.state())) {
+            std::cerr << "fun_course_objects=refused (original setup fails at 0x4200cd)\n";
         }
+        fun_course_objects.apply(context.collision_world, fun_object_clock);
         if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, {}, {});
     };
     if (fun_session && options.fun_equipment) {
@@ -1035,6 +1038,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 run_physics = session->pre_step(state);
                 if (session->controls_locked()) input = {};
             }
+            // Pool evictions from the previous tick decide which static course objects still act.
+            if (fun_session) fun_course_objects.apply(context.collision_world, fun_object_clock);
             if (fun_lifecycle) {
                 const bool was_active = state.car_active;
                 run_physics = fun_lifecycle->pre_step(state);
@@ -1469,8 +1474,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                             *fun_equipment, fun_low_health ? &*fun_low_health : nullptr});
                     if (qa_participants) qa_participants->append_rear_targets(rear_targets);
                     if (extra_front) extra_front->append_rear_targets(rear_targets);
+                    // The ground flag joins this pass (stage_update tests it only without a pass).
                     fun_rear_mines->contact_pass(rear_targets, rear_update, fun_refill ? &*fun_refill : nullptr,
-                                                 fun_refill ? &collected_pickups : nullptr);
+                                                 fun_refill ? &collected_pickups : nullptr,
+                                                 options.fun_world ? &*options.fun_world : nullptr,
+                                                 fun_session ? &*fun_session : nullptr);
                     // Attribution: every unblocked rear cause, victim and deployer
                     // (the local owner in the solo case, as before).
                     for (const auto& contact : rear_update.contacts) {
@@ -1576,7 +1584,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         if (fun_rear_mines && callbacks.on_fun_rear_mines)
                             callbacks.on_fun_rear_mines(*fun_rear_mines, {}, state);
                     }
-                    if (callbacks.on_fun_combat_cues && options.fun_world->flag_collected_by()) {
+                    // A pass collection already reached the ordered cue list (via on_fun_rear_mines).
+                    const bool cue_sent_by_pass = options.fun_world->flag_collected_in_pass() &&
+                                                  callbacks.on_fun_rear_mines;
+                    if (callbacks.on_fun_combat_cues && options.fun_world->flag_collected_by() &&
+                        !cue_sent_by_pass) {
                         // FUN_0040fcd0 kind 23 (0x410083): the flag object is consumed and key 421 is
                         // enqueued without a position (MCR-13 round 16).
                         simulation::CombatCueLog flag_cues;

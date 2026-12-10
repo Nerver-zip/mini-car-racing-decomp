@@ -2282,6 +2282,8 @@ bool step_original_vehicle(
         for (const auto& hazard : world.hazards()) {
             if (hazard.record_type != 0U && hazard.record_type != 1U &&
                 hazard.record_type != 2U && hazard.record_type != 5U) continue;
+            // An object evicted from the shared pool is no longer linked in the original.
+            if (!hazard.pool_active) continue;
             // Preserve the existing hazard caller eligibility; the original
             // contact helper also supports an explicit car_active gate.
             const double object_radius = hazard.record_type == 5U ? 0.14 : 0.0;

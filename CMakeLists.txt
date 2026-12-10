@@ -596,6 +596,24 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME fun-flag-rule-order COMMAND mcr_fun_flag_rule_order_tests)
 
+    add_executable(mcr_fun_course_objects_tests tests/fun_course_objects_test.cpp)
+    target_link_libraries(mcr_fun_course_objects_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_course_objects_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_course_objects_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-course-objects COMMAND mcr_fun_course_objects_tests)
+
+    add_executable(mcr_fun_object_pass_tests tests/fun_object_pass_test.cpp)
+    target_link_libraries(mcr_fun_object_pass_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_object_pass_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_object_pass_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-object-pass COMMAND mcr_fun_object_pass_tests)
+
     add_executable(mcr_ghost_track_tests tests/ghost_track_test.cpp)
     target_link_libraries(mcr_ghost_track_tests PRIVATE mcr_vehicle_simulation)
     add_test(NAME ghost-track COMMAND mcr_ghost_track_tests)
@@ -778,6 +796,8 @@ if(MCR_BUILD_TESTS)
     add_test(NAME course-viewer-navigation
       COMMAND mcr_course_viewer_navigation_tests)
 
+    add_executable(mcr_fun_course_objects_asset_tests tests/fun_course_objects_asset_test.cpp)
+    target_link_libraries(mcr_fun_course_objects_asset_tests PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_fun_objective_candidates_asset_tests tests/fun_objective_candidates_asset_test.cpp)
     target_link_libraries(mcr_fun_objective_candidates_asset_tests PRIVATE mcr_vehicle_simulation)
 
@@ -1012,6 +1032,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME fun-terrain-edge-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_terrain_edge_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME fun-course-objects-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_fun_course_objects_asset_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME fun-emp-missile-pair-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_emp_missile_pair_asset_tests>" "${MCR_DAT_ASSET}")
@@ -1042,7 +1065,7 @@ if(MCR_BUILD_TESTS)
         mesh-payload-local-asset native-race-projection-local-capture
         course-candidate-local-asset fun-objective-candidates-local-asset fun-capture-zone-local-asset
         fun-projectile-original-trace-local-asset fun-projectile-expiry-local-asset fun-terrain-edge-local-asset
-        fun-quantum-return-local-asset
+        fun-quantum-return-local-asset fun-course-objects-local-asset
         original-differential-local-asset
         destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)

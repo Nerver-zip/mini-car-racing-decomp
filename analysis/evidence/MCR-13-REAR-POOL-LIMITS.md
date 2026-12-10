@@ -438,7 +438,7 @@ rg 'tick=520 ' analysis/raw/qa-harness/mcr13-r77-armor-mine-order-a/qa-io/audio_
 
 **Original observation:** the isolated `mcr13-r207-mixed-pool` run used the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and the existing read-only media. A QA-only probe copied the initialized object manager into private memory, cleared its records and bucket heads, and used the unmodified `FUN_0040f630` allocator (RVA `0xf630`) to create 600 linked records: Armor Up in slot 0, Ammo Up in slot 1, oil in slot 5, and mines elsewhere. Four further allocations—mine, mine, Ammo Up, Armor Up—each succeeded in slots **5, 0, 0, 0** respectively; active count remained 600. The probe restores the shared cosmetic RNG after calling the allocator and does not modify the live manager. The runner reported verified hooks, race entry, exit 0 and restored profile. This is a prepared saturated clone, not naturally accumulated gameplay.
 
-**Native change:** pickup and rear worlds using the same `FunObjectClock` now allocate through one 600-slot `FunRearObjectPool`, retaining the observed first-free, oil/glue-first and non-flag eviction rules. Each allocation has a generation and creation order; each world removes evicted entries and only releases a slot it still owns. This prevents a stale mine or pickup from deleting the object that replaced it. The live frontend republishes the rear-object list when a replacement pickup evicts one. A headless regression fills the mixed pool and checks the four Original slot outcomes, cross-kind eviction, and stale-owner reset. Existing contact and native frontend tests remain relevant. At this stage flags and static course objects did not occupy this pool; section 20 adds the flag. Complete race capacity, allocation slot identity in ordinary sessions and natural saturation remain **unverified**. Pickup placement overlap and failed-allocation details also remain open. The world-41 native Capture repair, Ammo Up and mine frontend scenarios pass after this change; they do not cover a saturated race.
+**Native change:** pickup and rear worlds using the same `FunObjectClock` now allocate through one 600-slot `FunRearObjectPool`, retaining the observed first-free, oil/glue-first and non-flag eviction rules. Each allocation has a generation and creation order; each world removes evicted entries and only releases a slot it still owns. This prevents a stale mine or pickup from deleting the object that replaced it. The live frontend republishes the rear-object list when a replacement pickup evicts one. A headless regression fills the mixed pool and checks the four Original slot outcomes, cross-kind eviction, and stale-owner reset. Existing contact and native frontend tests remain relevant. At this stage flags and static course objects did not occupy this pool; section 20 adds the flag. Section 21 supersedes the course-object part of this sentence. Complete race capacity, allocation slot identity in ordinary sessions and natural saturation remain **unverified**. Pickup placement overlap and failed-allocation details also remain open. The world-41 native Capture repair, Ammo Up and mine frontend scenarios pass after this change; they do not cover a saturated race.
 
 ```sh
 python3 analysis/qa_harness/build_shim.py
@@ -458,7 +458,7 @@ Probe words: magic `0x37305052`, failed fills 0, active fills 600, four success/
 
 **Static:** `FUN_00423060` (RVA `0x23060`, `0x423130..0x423155`) allocates definition 11 and aborts its placement if allocation fails. `FUN_0040fcd0` (RVA `0xfcd0`, `0x410083..0x4100ad`) marks the contacted flag inactive and publishes the carrier. The original pool's fallback scan skips kind 11. These instructions and the probe are for the pinned executable only.
 
-**Native change:** the live flag world now registers its ground flag in the shared pickup/rear pool, releases the owned slot on contact, reset or detachment, and reports refusal when no slot is available. A flag allocation that evicts an object refreshes the visible rear and pickup lists without replaying sounds or banner updates. Race reset releases the previous flag before initializing pickups. A headless regression recreates the prepared clone's slot outcomes, tests flag protection, release/reuse, stale-owner reset, and a synthetic all-protected refusal. Native world-41 Capture and Keep objective frontend fixtures both pass after this integration; they do not test a saturated race. Flag contact still uses its separate native stage rather than the original shared contact dispatch; static course objects are still absent from the pool, allocation timing and audio ordering against other contacts are unverified, and natural saturation is not claimed.
+**Native change:** the live flag world now registers its ground flag in the shared pickup/rear pool, releases the owned slot on contact, reset or detachment, and reports refusal when no slot is available. A flag allocation that evicts an object refreshes the visible rear and pickup lists without replaying sounds or banner updates. Race reset releases the previous flag before initializing pickups. A headless regression recreates the prepared clone's slot outcomes, tests flag protection, release/reuse, stale-owner reset, and a synthetic all-protected refusal. Native world-41 Capture and Keep objective frontend fixtures both pass after this integration; they do not test a saturated race. Flag contact still uses its separate native stage rather than the original shared contact dispatch and static course objects are still absent from the pool **(both superseded by section 21: the flag now enters the shared contact pass and course records are registered)**; allocation timing and audio ordering against other contacts are unverified, and natural saturation is not claimed.
 
 ```sh
 python3 analysis/qa_harness/build_shim.py
@@ -470,3 +470,48 @@ xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode keep --obj
 ```
 
 Probe output: magic `0x38305052`, 0 failed fills, allocation pairs `(1,1), (1,1)`, kinds 11 in slots 0 and 1, and 600 active records. Probe SHA-256 `aab5259d9a8c7a8de132562ffb58bb35f6f8ccb3ec6f288f149f7f11550b6a90`; shim SHA-256 `c293acd8a7e232e6b86d1f9ba5a72aef6ea293eebf90fa52ed2bb2c75afb40cc`.
+
+## 21. Static course objects and flag contact order (round 209)
+
+**Scope.** Static disassembly of the pinned executable (SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`) and the local canonical DAT census. No Original run was made for this section; no Wine or Asphalt Duell process was launched.
+
+**Original observation (static):**
+
+- `FUN_0041fce0` (RVA `0x1fce0`). The mode test at `0x4200b9` (`cmp [ebx+0x16d8],1`) skips only the pickup call `FUN_00421920` (`0x4200c4`). The course-record loop at `0x4200d9..0x42018a` follows and has no mode test. For each record of type 0, 1, 2 or 5 it calls `FUN_0040f630` with definition 6, 7, 8 or 12 (`0x4200f2..0x42018a`). Types 3 and 4 (boosters) are not allocated. A failed course allocation returns 0 from setup at `0x4200cd` (`0x420112`, `je 0x4200cd`).
+- Course records are passed `-1` as the fourth stack argument of `FUN_0040f630` (`0x420100`). Inferred: `-1` marks a lifetime that does not expire within a race. The stored timer value was not re-read in this round.
+- `FUN_0040fcd0` (RVA `0xfcd0`) does not switch on the definition number. It reads the dword at `this + 32*def` (`0x40fce1..0x40fce4`), sends values above 23 to the empty case `0x4100fa` (`0x40fce7..0x40fcea`), and maps the rest through byte table `0x410134` into jump table `0x410104` (`0x40fcf2..0x40fcf8`). The per-definition dispatch key is written by `FUN_0040f060` (`0x40f4f8..0x40f5d5`, stack-to-record copy).
+- Decoded key table (observed through the listing and the initializer; consistent with existing physics comments and the `FUN_0040e550` 20-damage timer `+0x8b8/5 = 24` ticks observed on world 46): def 0 (mine) to key 0, case 0, 30 damage; def 1 (oil) to key 10, case 3, recovery 180; def 2 (glue) to key 11, case 4; def 6 to key 10; def 7 to key 11; def 8 to key 12, case 5, 20 damage; def 9 (Armor Up) to key 21, case 8; def 10 (Ammo Up) to key 22, case 9; def 11 (flag) to key 23, case 10 (`0x410083`); def 12 to key 13, case 6 (oil spin).
+- Eviction is unchanged from section 2: pass 1 evicts definitions 1 and 2, pass 2 evicts any definition except 11. Definitions 6, 7, 8 and 12 are therefore pass-2 victims only.
+- Flag contact (`0x410083..0x4100ad`) sits in the same `FUN_0040f900` pass as rear items and pickups (bucket ascending, creation descending, section 17). The window helper `FUN_004083f0` is called per bucket. Inferred: the flag uses the same window; not checked per object kind.
+
+**Census (native decoder, local canonical DAT; allocated records per resource; not runtime evidence):** resource 7 = 4 (types 0, 0, 1, 1); 8 = 1; 9 = 2; 12 = 1; 13 = 1; 15 = 3; 17 = 4; 21 = 3; 22 = 1; 23 = 2; 24 = 8 (all type 2); 25 = 5; 26 = 2; 29 = 2; 30 = 3; 32 = 4; 33 = 2; 41 = 3 (all type 5); 45 = 3; 46 = 4; 49 = 2. Every other resource through 51 has none. The largest count is 8, so course objects alone cannot saturate the 600-slot pool.
+
+**Native change:**
+
+- `FunCourseObjectRegistry` (`include/mcr/simulation/fun_course_objects.hpp`) allocates the course records in record order after the pickups, through the shared `FunObjectClock`, with one cosmetic draw per creation (`next_fun_cosmetic_random`). Course objects use timer `0x40000000` in place of the `-1` argument. An evicted record is deactivated in `CourseCollisionWorld` (`CourseHazard::pool_active`), so it stops contacting cars.
+- The drive loop prints `fun_course_objects=refused` when allocation fails. It does not reproduce the Original setup failure at `0x4200cd`.
+- `FunRearMineWorld::contact_pass` takes the ground flag as an entry in its bucket, ordered by creation, and emits the flag cue in that order. `FunFlagWorld::stage_update` runs only when the pass did not evaluate the flag.
+
+**Regression coverage:** `fun-course-objects` (mapping, plan order, slots 22 to 26, RNG draws, pass-1 and pass-2 eviction, flag protection, refusal, release and reuse, the apply gate), `fun-course-objects-local-asset` (census resources 41, 24, 7 and 51; RNG `0xd2f65b55` for world 41), `fun-object-pass` (flag and mine in one bucket, newer flag first, carrier block, fallback and no double test), and `original-physics` (evicted type-0 record never fires; active record fires).
+
+**Inferred:**
+
+- The Original's course-record contact is the pool dispatch (`FUN_0040f900` to `FUN_0040fcd0`), because the records are pool objects. Eviction therefore ends the hazard. Not observed.
+- The timer `0x40000000` is equivalent to the Original's `-1` lifetime.
+
+**Unverified:**
+
+- Course-record contacts still run in the native vehicle pre-pass, outside the bucket-ordered pass and without the window. Their order against mines, pickups and the flag within one tick is not reproduced.
+- Flag window application, and the carrier and owner-latch behaviour inside the pass, are not checked against the Original. The mode guard for the `FUN_0040f900` call is not identified.
+- The flag cue tick now follows `fun_audio_tick` (previously `state.tick-1`); equivalence is not verified.
+- Mode 1 divergence: the Original skips the pickup setup call in mode 1 (`0x4200b9`). Native pickup initialization (`initialize_original`) is not mode-gated. Not changed in this round.
+- Refusal of course allocation is reported natively but not reproduced as a setup failure. Natural pool saturation is not claimed.
+- The type-5 record radius (0.14) is chosen natively and not read from the Original.
+
+**Correction:** the MCR-10 hazard table (`0x40fcd0..0x410101`) stated that definitions 6, 7 and 8 hit the empty case `0x4100fa`. That was wrong: the switch key is the dispatch key at `this + 32*def`, so definitions 6, 7, 8 and 12 map to keys 10, 11, 12 and 13 (cases 3 to 6). MCR-10 is corrected.
+
+**Reproduce (agent build directory):**
+
+```sh
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER ctest --test-dir build/agent-pool -R '^(fun-course-objects|fun-course-objects-local-asset|fun-object-pass|original-physics|fun-rear-pool|fun-rear-contact|fun-flag-world)$' --output-on-failure
+```

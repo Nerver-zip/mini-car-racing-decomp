@@ -50,8 +50,9 @@ void emit_rear_cues(CombatCueLog* log, const FunRearMineWorld::Update& update,
                 : contact.kind == Kind::shield ? audio::CombatCue::shield_block
                 : contact.kind == Kind::impact ? audio::CombatCue::rear_explode
                 : contact.kind == Kind::oil ? audio::CombatCue::rear_contact_oil
+                : contact.kind == Kind::flag ? audio::CombatCue::flag_pickup
                                            : audio::CombatCue::rear_contact_glue;
-            append(log, cue, -1, tick, true, contact.position);
+            append(log, cue, -1, tick, contact.has_position, contact.position);
         }
     } else {
         for (const auto& position : update.shield_positions)

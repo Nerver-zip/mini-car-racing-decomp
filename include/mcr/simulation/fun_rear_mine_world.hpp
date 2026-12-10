@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/fun_damage.hpp"
+#include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_rear_pool.hpp"
 #include "mcr/simulation/fun_object_buckets.hpp"
@@ -123,10 +124,12 @@ public:
         bool blocked{};         // damage was requested and blocked by protection
         std::size_t object_slot{};  // pool slot, in original dispatch order
     };
-    enum class ContactCueKind : std::uint8_t { armor, ammo, shield, impact, oil, glue };
+    enum class ContactCueKind : std::uint8_t { armor, ammo, shield, impact, oil, glue, flag };
     struct ContactCue {
         ContactCueKind kind;
         std::array<float, 2U> position;
+        // The flag cue (key 421) is enqueued without a position (FUN_0040fcd0 at 0x4100f5).
+        bool has_position{true};
     };
     struct Update {
         bool charge_consumed{};
@@ -226,9 +229,11 @@ public:
     // ids. Objects consumed for one target are not tested for later targets.
     void contact_pass(std::span<RearContactTarget> targets, Update& result,
                       FunRefillWorld* pickups = nullptr,
-                      FunRefillWorld::Collected* collected = nullptr) {
+                      FunRefillWorld::Collected* collected = nullptr,
+                      FunFlagWorld* flag = nullptr, const FunModeSession* session = nullptr) {
         prune_evicted();
         result.ordered_contact_pass = true;
+        if (flag) flag->begin_object_pass();
         // FUN_0040f900 walks buckets in ascending order, then each bucket's
         // head-linked records newest first. The vector retains creation order;
         // reverse it before a stable bucket sort to reconstruct those chains.
@@ -239,7 +244,7 @@ public:
             return fun_object_bucket_index(a->x, world_half_extent_) < fun_object_bucket_index(b->x, world_half_extent_);
         });
         std::array<bool, kFunRearPoolCapacity> removed{};
-        struct Entry { int bucket; std::uint64_t order; Mine* mine; std::size_t pickup; };
+        struct Entry { int bucket; std::uint64_t order; Mine* mine; std::size_t pickup; bool flag{}; };
         std::vector<Entry> combined;
         combined.reserve(ordered.size() + (pickups ? pickups->objects().size() : 0U));
         for (auto* mine : ordered)
@@ -253,6 +258,13 @@ public:
                                     item.creation_order, nullptr, i});
             }
         }
+        // The ground flag (definition 11, dispatch key 23) is one more entry of this pass; its
+        // bucket and creation order place it among the rear items and pickups.
+        if (flag && session && flag->pass_open(*session)) {
+            const auto ground = flag->ground_flag();
+            combined.push_back({fun_object_bucket_index(ground->position.x, world_half_extent_),
+                                flag->pass_order(), nullptr, 0U, true});
+        }
         std::stable_sort(combined.begin(), combined.end(), [](const Entry& a, const Entry& b) {
             return a.bucket != b.bucket ? a.bucket < b.bucket : a.order > b.order;
         });
@@ -262,6 +274,11 @@ public:
             const auto window = fun_object_candidate_window(target.car, target.params, world_half_extent_);
             for (const auto& entry : combined) {
                 if (entry.bucket < window[0] || entry.bucket > window[1]) continue;
+                if (entry.flag) {
+                    if (flag->pass_contact(*session, target.participant, target.car, target.params))
+                        result.ordered_contact_cues.push_back({ContactCueKind::flag, {}, false});
+                    continue;
+                }
                 if (!entry.mine) {
                     if (!pickup_consumed[entry.pickup]) {
                         FunRefillWorld::Target pickup_target{target.participant, target.car, target.params,

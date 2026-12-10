@@ -1353,6 +1353,33 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(locked.speed_2d < free_car.speed_2d - 0.3F);
     }
 
+    // A static course object evicted from the shared pool (MCR-13-REAR-POOL-LIMITS.md, section 21)
+    // no longer contacts cars; the same type-0 record with pool_active set does.
+    {
+        auto evicted_world = road_world;
+        evicted_world.add_hazard({0U, 0.0F, 0.5F, 0.0F});
+        evicted_world.set_hazard_pool_active(evicted_world.hazards().size() - 1U, false);
+        auto car = canonical_a1_initial_state();
+        car.pos_x = 0.0;
+        car.pos_y = -0.5;
+        for (int t = 0; t < 200; ++t) {
+            assert(step_original_vehicle(car, {0.0F, 1.0F, 0U}, params, evicted_world));
+            assert(car.recovery_timer == 0);
+        }
+
+        auto active_world = road_world;
+        active_world.add_hazard({0U, 0.0F, 0.5F, 0.0F});
+        auto active_car = canonical_a1_initial_state();
+        active_car.pos_x = 0.0;
+        active_car.pos_y = -0.5;
+        bool armed = false;
+        for (int t = 0; t < 200 && !armed; ++t) {
+            assert(step_original_vehicle(active_car, {0.0F, 1.0F, 0U}, params, active_world));
+            armed = active_car.recovery_timer > 0;
+        }
+        assert(armed);
+    }
+
     // Type-1 record (kind 11, glue): the next tick's drag gains 2 * v^5 without the
     // 1/120 scaling, so a car at speed loses most of it in a tick (UNVERIFIED against
     // an original capture; decoded statically from 0x408c8e..0x408cd9).

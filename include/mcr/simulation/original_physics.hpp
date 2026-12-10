@@ -68,6 +68,9 @@ struct CourseHazard {
     float dx{};
     float dy{};
     float dz{};
+    // False once the shared object pool evicted this static course object
+    // (see fun_course_objects.hpp). Records outside the pool stay active.
+    bool pool_active{true};
 };
 
 // Self-centering yaw snap of FUN_00408590 (0x408982..0x408a50), active when
@@ -146,6 +149,9 @@ public:
         return hazards_;
     }
     void add_hazard(const CourseHazard& hazard) { hazards_.push_back(hazard); }
+    void set_hazard_pool_active(std::size_t index, bool active) noexcept {
+        if (index < hazards_.size()) hazards_[index].pool_active = active;
+    }
 
 private:
     std::vector<CourseHazard> hazards_;
