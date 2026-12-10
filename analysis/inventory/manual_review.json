@@ -1061,7 +1061,7 @@
   },
   "fn_0040f900": {
    "fidelity": "verified_bounded",
-   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record contact order, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77–78, 206 and 209). Other models and boundary conditions remain unverified.",
+   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record entries join the pass from round 210 (static, owner -1, no Original capture); course-record contact order against a capture, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77–78, 206 and 209). Other models and boundary conditions remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",

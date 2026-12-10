@@ -2951,7 +2951,8 @@
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -3110,6 +3111,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
      "analysis/evidence/MCR-13-UPGRADE-FORMULAS.md",
      "formats/ASPHALT-DUELL-PROFILE.md"
     ]
@@ -3136,7 +3138,8 @@
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
-     "analysis/evidence/MCR-13-PARITY-MATRIX.md"
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -5061,7 +5064,8 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -5100,7 +5104,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-10-START-GRID-QA.md"
+     "analysis/evidence/MCR-10-START-GRID-QA.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -7975,7 +7980,7 @@
       "src/app/native_race_viewer.cpp",
       "tests/asphalt_duell_bm15_test.cpp"
      ],
-     "responsibility": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level. Round 209: the initializer also writes the per-definition dispatch keys read by `FUN_0040fcd0` (`0x40f4f8..0x40f5d5`): definition 0 to key 0, 1 to 10, 2 to 11, 6 to 10, 7 to 11, 8 to 12, 9 to 21, 10 to 22, 11 to 23 and 12 to 13 ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)).",
+     "responsibility": "Round 210: stores the type-5 course radius 0.14 in the definition-12 row `+0x10` (`0x40f436`) and zero for definitions 6, 7 and 8 (section 22). Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level. Round 209: the initializer also writes the per-definition dispatch keys read by `FUN_0040fcd0` (`0x40f4f8..0x40f5d5`): definition 0 to key 0, 1 to 10, 2 to 11, 6 to 10, 7 to 11, 8 to 12, 9 to 21, 10 to 22, 11 to 23 and 12 to 13 ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)).",
      "row_index": 241,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -8004,7 +8009,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared type-0 mine, type-1 oil, type-2 glue, type-3 EMP and type-4 cluster placements; no flag constructor comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native keeps objective behavior in the flag world but shares its allocation slot with pickups, rear objects and static course records. Round 209 puts the flag and course records into the shared contact pass; the flag window, mode guard and course-record ordering remain unverified. Creation zeroes the deployer latch (`+0x16`, `0x40f7a6`). The 600-record pool evicts when full (pass 1 kinds 1/2, then pass 2 non-11, `0x40f668..0x40f75b`), integrated in `FunRearObjectPool` and `FunRearMineWorld`; Round 68 also captures oil frame draws immediately before same-tick projectile impact draws and matches native ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-68-same-tick-oil-and-machine-gun-impact-rng-ordering)). Round 127 traces three pre-race shared cosmetic RNG draws to this allocator and reconstructs mapped course-object setup in the native Fun drive loop; the captured world-41 particle velocities align, while pool saturation and other configurations remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#course-object-rng-and-aligned-plume-round-127)). Round 65 compares a prepared full original allocator clone: priority evictions, fallback eviction and a prepared all-kind-11 refusal match native; natural saturation and full-pool expiry remain unobserved. Round 207 observes cross-kind pickup/rear eviction and shares their native slots; the ground flag now also reserves a protected slot, static course records (types 0, 1, 2, 5) are registered from round 209 ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Round 208 is in section 20 of the same note. See [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
+     "limitations": "Native keeps objective behavior in the flag world but shares its allocation slot with pickups, rear objects and static course records. Round 209 puts the flag and course records into the shared contact pass; the flag window is unverified; the mode guard (none on the call at `0x4204ec`) and the course-record order are recorded in `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` section 22. Creation zeroes the deployer latch (`+0x16`, `0x40f7a6`). The 600-record pool evicts when full (pass 1 kinds 1/2, then pass 2 non-11, `0x40f668..0x40f75b`), integrated in `FunRearObjectPool` and `FunRearMineWorld`; Round 68 also captures oil frame draws immediately before same-tick projectile impact draws and matches native ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-68-same-tick-oil-and-machine-gun-impact-rng-ordering)). Round 127 traces three pre-race shared cosmetic RNG draws to this allocator and reconstructs mapped course-object setup in the native Fun drive loop; the captured world-41 particle velocities align, while pool saturation and other configurations remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#course-object-rng-and-aligned-plume-round-127)). Round 65 compares a prepared full original allocator clone: priority evictions, fallback eviction and a prepared all-kind-11 refusal match native; natural saturation and full-pool expiry remain unobserved. Round 207 observes cross-kind pickup/rear eviction and shares their native slots; the ground flag now also reserves a protected slot, static course records (types 0, 1, 2, 5) are registered from round 209 ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Round 208 is in section 20 of the same note. See [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine. Static recovery: Allocation: first free slot (`+0x10 < 0`), else pass 1 evicts the first kind 1/2 object, else pass 2 evicts the first non-11 object, else refuses. 600 slots. Both scans run in index order; bucket chains are membership tests only (D-26 resolved). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` sections 7\u20138.",
@@ -8047,7 +8052,7 @@
       "include/mcr/simulation/fun_rear_mine_world.hpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Iterates active world objects and vehicle participants, calls `FUN_0040cf60` at `0x40f9d0..0x40f9f4`, then dispatches a successful contact through `FUN_0040fcd0` at `0x40fa12`; coordinator call `0x4204ec` follows projectile update `0x4204e1` (round 75), with a prepared same-tick blocked Missile and damaging mine matching native (round 76). Static recovery: Lifetime: timers decrement per tick over 64 buckets; a negative timer unlinks the object (kind 4 calls `FUN_004101c0`). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` section 3.",
+     "responsibility": "Iterates active world objects and vehicle participants, calls `FUN_0040cf60` at `0x40f9d0..0x40f9f4`, then dispatches a successful contact through `FUN_0040fcd0` at `0x40fa12`; coordinator call `0x4204ec` follows projectile update `0x4204e1` (round 75), with a prepared same-tick blocked Missile and damaging mine matching native (round 76). Static recovery: Lifetime: timers decrement per tick over 64 buckets; a negative timer unlinks the object (kind 4 calls `FUN_004101c0`). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` section 3. Round 210: course-record entries join this pass with owner -1 (section 22).",
      "row_index": 227,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -8114,7 +8119,7 @@
       "src/simulation/fun_flag_world.cpp",
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
-     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`, then enqueues key 421 unpositioned at `0x4100f5` (round 16: the native `FunFlagWorld::flag_collected_by` drives the cue, static only; `analysis/evidence/MCR-13-ROUND16-NATIVE.md` section 2); kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Round 209: the switch key is the dword at `this + 32*def`, not the definition, so definitions 6, 7, 8 and 12 dispatch through keys 10, 11, 12 and 13 (cases 3 to 6; [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`; with the latch passed to `FunRefillWorld::collect`, tested in `fun-low-health-latch`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3.",
+     "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`, then enqueues key 421 unpositioned at `0x4100f5` (round 16: the native `FunFlagWorld::flag_collected_by` drives the cue, static only; `analysis/evidence/MCR-13-ROUND16-NATIVE.md` section 2); kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Round 210: definitions 6, 7, 8 and 12 (keys 10 to 13) dispatch through `FunRearMineWorld::dispatch_course_object` in the pass (section 22). Round 209: the switch key is the dword at `this + 32*def`, not the definition, so definitions 6, 7, 8 and 12 dispatch through keys 10, 11, 12 and 13 (cases 3 to 6; [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`; with the latch passed to `FunRefillWorld::collect`, tested in `fun-low-health-latch`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3.",
      "row_index": 230,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -10115,7 +10120,7 @@
      "limitations": "The C2/resource-11 selector-3 call directly used descriptor 1 for driver row 0. Native mode-specific setup applies that slot to all course arrays and model resources. Native `ground_z=slot Z`, `contact=on-ground`, and `grip=1` are startup assumptions; original post-correction XYZ, first active pose, contact flags and seed-time camera were not captured. Full original/native parity remains unverified. Slot 0 is exercised on all 11 worlds in the native asset and frontend matrix; original post-correction pose and all-world runtime setup remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Per-entry transform of loaded records and per-driver setup. Uses descriptor `param_2[i]` as start-slot index, reads XYZ and yaw from course pointers at coordinator `+0x7cdc/+0x7ce0`, seeds row `i` through `FUN_0040c100`, then calls `FUN_0040d440` for model correction. Round 209: the mode test at `0x4200b9` skips only the pickup call `FUN_00421920`; the course-record loop `0x4200d9..0x42018a` allocates types 0, 1, 2 and 5 through `FUN_0040f630` in record order ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Course allocation failure returns setup failure at `0x4200cd`.",
+     "responsibility": "Round 210: the mode-1 (Time Trial) test at `0x4200b9` skips only the initial pickup call; native `fun_initial_pickup_pass_runs` (section 22). Per-entry transform of loaded records and per-driver setup. Uses descriptor `param_2[i]` as start-slot index, reads XYZ and yaw from course pointers at coordinator `+0x7cdc/+0x7ce0`, seeds row `i` through `FUN_0040c100`, then calls `FUN_0040d440` for model correction. Round 209: the mode test at `0x4200b9` skips only the pickup call `FUN_00421920`; the course-record loop `0x4200d9..0x42018a` allocates types 0, 1, 2 and 5 through `FUN_0040f630` in record order ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Course allocation failure returns setup failure at `0x4200cd`.",
      "row_index": 84,
      "section": "Archive and resources (MCR-01 to MCR-03)"
     }

@@ -478,7 +478,7 @@ Probe output: magic `0x38305052`, 0 failed fills, allocation pairs `(1,1), (1,1)
 **Original observation (static):**
 
 - `FUN_0041fce0` (RVA `0x1fce0`). The mode test at `0x4200b9` (`cmp [ebx+0x16d8],1`) skips only the pickup call `FUN_00421920` (`0x4200c4`). The course-record loop at `0x4200d9..0x42018a` follows and has no mode test. For each record of type 0, 1, 2 or 5 it calls `FUN_0040f630` with definition 6, 7, 8 or 12 (`0x4200f2..0x42018a`). Types 3 and 4 (boosters) are not allocated. A failed course allocation returns 0 from setup at `0x4200cd` (`0x420112`, `je 0x4200cd`).
-- Course records are passed `-1` as the fourth stack argument of `FUN_0040f630` (`0x420100`). Inferred: `-1` marks a lifetime that does not expire within a race. The stored timer value was not re-read in this round.
+- Course records are passed `-1` as the fourth stack argument of `FUN_0040f630` (`0x420100`). Corrected in section 22: `-1` is the owner (deployer) index, not a lifetime.
 - `FUN_0040fcd0` (RVA `0xfcd0`) does not switch on the definition number. It reads the dword at `this + 32*def` (`0x40fce1..0x40fce4`), sends values above 23 to the empty case `0x4100fa` (`0x40fce7..0x40fcea`), and maps the rest through byte table `0x410134` into jump table `0x410104` (`0x40fcf2..0x40fcf8`). The per-definition dispatch key is written by `FUN_0040f060` (`0x40f4f8..0x40f5d5`, stack-to-record copy).
 - Decoded key table (observed through the listing and the initializer; consistent with existing physics comments and the `FUN_0040e550` 20-damage timer `+0x8b8/5 = 24` ticks observed on world 46): def 0 (mine) to key 0, case 0, 30 damage; def 1 (oil) to key 10, case 3, recovery 180; def 2 (glue) to key 11, case 4; def 6 to key 10; def 7 to key 11; def 8 to key 12, case 5, 20 damage; def 9 (Armor Up) to key 21, case 8; def 10 (Ammo Up) to key 22, case 9; def 11 (flag) to key 23, case 10 (`0x410083`); def 12 to key 13, case 6 (oil spin).
 - Eviction is unchanged from section 2: pass 1 evicts definitions 1 and 2, pass 2 evicts any definition except 11. Definitions 6, 7, 8 and 12 are therefore pass-2 victims only.
@@ -488,7 +488,7 @@ Probe output: magic `0x38305052`, 0 failed fills, allocation pairs `(1,1), (1,1)
 
 **Native change:**
 
-- `FunCourseObjectRegistry` (`include/mcr/simulation/fun_course_objects.hpp`) allocates the course records in record order after the pickups, through the shared `FunObjectClock`, with one cosmetic draw per creation (`next_fun_cosmetic_random`). Course objects use timer `0x40000000` in place of the `-1` argument. An evicted record is deactivated in `CourseCollisionWorld` (`CourseHazard::pool_active`), so it stops contacting cars.
+- `FunCourseObjectRegistry` (`include/mcr/simulation/fun_course_objects.hpp`) allocates the course records in record order after the pickups, through the shared `FunObjectClock`, with one cosmetic draw per creation (`next_fun_cosmetic_random`). Course objects take timer `0x40000000` (the allocator result for a zero row timer), with owner -1. An evicted record is deactivated in `CourseCollisionWorld` (`CourseHazard::pool_active`), so it stops contacting cars.
 - The drive loop prints `fun_course_objects=refused` when allocation fails. It does not reproduce the Original setup failure at `0x4200cd`.
 - `FunRearMineWorld::contact_pass` takes the ground flag as an entry in its bucket, ordered by creation, and emits the flag cue in that order. `FunFlagWorld::stage_update` runs only when the pass did not evaluate the flag.
 
@@ -497,16 +497,13 @@ Probe output: magic `0x38305052`, 0 failed fills, allocation pairs `(1,1), (1,1)
 **Inferred:**
 
 - The Original's course-record contact is the pool dispatch (`FUN_0040f900` to `FUN_0040fcd0`), because the records are pool objects. Eviction therefore ends the hazard. Not observed.
-- The timer `0x40000000` is equivalent to the Original's `-1` lifetime.
+- The timer `0x40000000` is the allocator result for a zero dispatch-row timer (section 22). It is not a mapping of `-1`.
 
 **Unverified:**
 
-- Course-record contacts still run in the native vehicle pre-pass, outside the bucket-ordered pass and without the window. Their order against mines, pickups and the flag within one tick is not reproduced.
-- Flag window application, and the carrier and owner-latch behaviour inside the pass, are not checked against the Original. The mode guard for the `FUN_0040f900` call is not identified.
-- The flag cue tick now follows `fun_audio_tick` (previously `state.tick-1`); equivalence is not verified.
-- Mode 1 divergence: the Original skips the pickup setup call in mode 1 (`0x4200b9`). Native pickup initialization (`initialize_original`) is not mode-gated. Not changed in this round.
+- Course-record contacts ran in the native vehicle pre-pass in round 209. Resolved in section 22 for Fun sessions.
+- Flag window application, and the carrier and owner-latch behaviour inside the pass, are not checked against the Original.
 - Refusal of course allocation is reported natively but not reproduced as a setup failure. Natural pool saturation is not claimed.
-- The type-5 record radius (0.14) is chosen natively and not read from the Original.
 
 **Correction:** the MCR-10 hazard table (`0x40fcd0..0x410101`) stated that definitions 6, 7 and 8 hit the empty case `0x4100fa`. That was wrong: the switch key is the dispatch key at `this + 32*def`, so definitions 6, 7, 8 and 12 map to keys 10, 11, 12 and 13 (cases 3 to 6). MCR-10 is corrected.
 
@@ -514,4 +511,46 @@ Probe output: magic `0x38305052`, 0 failed fills, allocation pairs `(1,1), (1,1)
 
 ```sh
 env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER ctest --test-dir build/agent-pool -R '^(fun-course-objects|fun-course-objects-local-asset|fun-object-pass|original-physics|fun-rear-pool|fun-rear-contact|fun-flag-world)$' --output-on-failure
+```
+
+## 22. Course-record pass contacts, owner -1, radius, mode 1 and cue tick (round 210)
+
+**Scope.** Static disassembly of the pinned executable (SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`), the saved listings of `FUN_0040f060`, `FUN_0040f900`, `FUN_0040fcd0`, `FUN_0040f630`, `FUN_00443e10` and `FUN_004201b0` (scratch, not committed), and the local canonical DAT. No Wine or Asphalt Duell process was launched in this round.
+
+**Original observation (static):**
+
+- Mode guard on the object pass. `FUN_004201b0` calls `FUN_0040f900` at `0x4204ec` with no mode test on that call. Mode-dependent code in the coordinator is limited to the countdown control zeroing at `+0x16d8 == 2`. Observed.
+- Mode values at coordinator `+0x16d8`: 0 default race, 1 Time Trial (`FUN_00422290` writes 1 at `0x422303`), 2 Fun (`FUN_004229f0` writes 2 at `0x422a12`). Mode 1 skips the initial pickup call `FUN_00421920` (`0x4200c4`) through the test at `0x4200b9`. The course-record loop that follows has no mode test. Observed.
+- Owner `-1`. `FUN_0040f630` stores the fourth argument as the deployer byte at node `+0x14` (`-1` means none). The lifetime comes from the dispatch row timer (`+0x04`, a float): a zero timer yields `0x40000000`. Course records therefore have owner -1 and timer `0x40000000`. Observed in the allocator; the mapping is not a lifetime.
+- Type-5 radius. The definition-12 row is built at `[esp+0x204]` (key `0xd`, key 13 for case 6) and its `+0x10` radius is stored at `0x40f436` as `0x3e0f5c29` (0.14f). Definitions 6, 7 and 8 store `eax` at `+0x10` (`0x40f229`, `0x40f265`, `0x40f2a1`); `eax` is zero from `0x40f06c` and is not written in that range, so their radius is 0. Definition 0 (mine) stores `0x3c23d70a` (0.01f) at `0x40f0a1`, matching the native mine rule. Observed.
+- Flag cue stamp. `FUN_00443e10` stamps each queued sound with `[sound+0x14]` and then increments it: a monotonic serial, not a time value. The per-frame flush `FUN_00444260` plays in that order. The stamp orders events; it does not carry a tick. Observed.
+- Course-record contact in the pass. `FUN_0040f900` visits buckets ascending and chain nodes newest first, with the candidate window of section 12. Course nodes are pool nodes and take the same path as mines (`FUN_0040cf60` contact, `FUN_0040fcd0` dispatch with the participant index). Inferred from the shared pool and dispatch; the course rows were not run through the window in the Original.
+
+**Native change:**
+
+- `FunRearMineWorld::contact_pass` takes course entries (`FunCourseObjectPassEntry`) and merges them into the bucket-ordered list. Bucket and order come from the shared clock (`FunCourseObjectRegistry::pass_entries`), the window from `fun_object_candidate_window`, the contact test from `original_object_contact` with radius `fun_course_object_radius` (0.14 for definition 12, 0 otherwise), and owner -1 (every participant contacts a course object).
+- Dispatch: definition 6 oil (recovery 180, oil cue), definition 7 glue (glue flag), definition 8 20 damage with the 24-tick cooldown, source from `fun_barrier_damage_source` (the rule of the vehicle pre-pass), and definition 12 oil spin through `apply_course_oil_spin_contact`, which the vehicle pre-pass now shares.
+- `CourseHazard::in_object_pass` is set by `FunCourseObjectRegistry::apply` for every registered record, and the vehicle pre-pass skips such records. Each contact is therefore applied once. Non-Fun races have no registry and keep the pre-pass unchanged.
+- The drive loop passes `fun_course_objects.pass_entries(...)` to `contact_pass` on every Fun tick. The rear pass sits under `if (fun_session)` outside the `run_physics` branch, so it runs whether or not the car steps, as the unconditional object pass does.
+- Initial pickup pass: `fun_initial_pickup_pass_runs(time_trial)` (`include/mcr/simulation/fun_refill_world.hpp`) gates `initialize_original`; when false the refill world is reset and the course objects are still allocated. The native Fun session throws on Time Trial (`src/app/native_original_drive_loop.cpp`), so this branch is a structural mirror that cannot be reached through the drive loop today.
+- Cue tick: `on_fun_session` sets `fun_audio_tick` only at reset and start, so every later pass or refill cue carried a stale reset-time tick. The `on_fun_rear_mines` callback, which runs each Fun tick before the refill path, now sets `fun_audio_tick = car.tick - 1` (`src/app/native_race_viewer.cpp`). This is the base the staged flag cue already uses. The tick feeds `records.enqueue(tick + clip_ticks)`, so the change alters sound-record timing for pass and refill cues.
+
+**Regression coverage:** `fun-object-pass` (owner -1 contact of an oil record, oil recovery 180 and its cue, 20-damage hit with the 24-tick cooldown blocking a second hit, spin record at 0.1 m with the oil sound, registered records marked pass-owned and pool-active), `fun-course-objects` (definition-12 radius 0.14 and zero for 6, 7 and 8; the time-trial pickup predicate), `fun-course-objects-local-asset` (records of worlds 41 and 24 lie inside the course half extent), with `original-physics`, `fun-rear-contact`, `fun-rear-pair-local-asset`, `original-differential-local-asset` and `fun-audio-compare-unit` unchanged and passing.
+
+**Inferred:**
+
+- Course-record contact order in the Original is the pool order of section 17, applied to course nodes. Not observed in a run.
+- Non-Fun races keep course records in the vehicle pre-pass. No other pool object exists there, so the order is not observable in that mode. Inferred, not checked.
+
+**Unverified:**
+
+- The viewer change has no unit test; its effect is checked only by build and the audio compare tests.
+- Course contacts now apply after `step_original_vehicle` rather than inside it. Glue and spin flags are therefore set after the step and read at the next step, the same path the rear glue already uses. The existing physics, differential and rear tests pass, but no Original trace of this ordering was taken.
+- A record outside the course half extent gets an empty window (the x86 `-1` index of `fun_object_candidate_window`) and would no longer contact cars. Checked only for worlds 41 and 24 on the local DAT.
+- No Wine run; no differential or gameplay comparison.
+
+**Reproduce (agent build directory):**
+
+```sh
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER ctest --test-dir build/agent-pool -R '^(fun-object-pass|fun-course-objects|fun-course-objects-local-asset|original-physics|fun-rear-contact|fun-rear-pair-local-asset|original-differential-local-asset|fun-audio-compare-unit)$' --output-on-failure
 ```

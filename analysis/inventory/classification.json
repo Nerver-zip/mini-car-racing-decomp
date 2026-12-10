@@ -4820,6 +4820,7 @@
    "region": "game_code",
    "subsystem_tags": [
     "collision",
+    "persistence",
     "startup",
     "vehicle_data"
    ],
@@ -28068,7 +28069,7 @@
   "menus": 30,
   "networking": 9,
   "particles": 16,
-  "persistence": 45,
+  "persistence": 46,
   "physics": 35,
   "race_lifecycle": 19,
   "rendering": 112,
