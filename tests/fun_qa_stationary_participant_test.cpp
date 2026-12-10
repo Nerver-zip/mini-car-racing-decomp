@@ -111,6 +111,29 @@ int main() {
     };
 
     {
+        const auto world = CourseCollisionWorld::from_triangles({}, {});
+        auto params = OriginalVehicleParameters::from_model_index(0U, 0, 0, 0);
+        params.low_health_emitter_local = std::array<float, 3U>{-0.06F, 0.0F, 0.05F};
+        OriginalVehicleState owner{};
+        owner.car_active = true; owner.max_health = owner.current_health = 60;
+        FunQaStationaryParticipants fixture(world, owner, params, 1U, 0.9);
+        FunModeSession session({FunMode::deathmatch, FunLimitKind::score, 5, 2});
+        FunCombatAttribution combat(2);
+        std::uint32_t rng = 0xa2974c77U;
+        for (int i = 0; i < 24; ++i) fixture.pre_step(combat);
+        check(fixture.car(0).low_health_emitter_history_size == 24U,
+              "stationary visual fixture retains emitter history");
+        fixture.targets()[0].car->current_health = 20;
+        fixture.post_step(session, combat, &rng);
+        fixture.pre_step(combat);
+        fixture.post_step(session, combat, &rng);
+        check(fixture.low_health(0).particles()[0].active && fixture.low_health(0).particles()[0].velocity_known,
+              "stationary visual fixture exposes the original-seeded plume ring");
+        fixture.reset();
+        check(fixture.car(0).low_health_emitter_history_size == 0U && !fixture.low_health(0).particles()[0].active,
+              "fixture reset clears presentation history and ring");
+    }
+    {
         // Laser (ID 4): twin 20-damage beams. Two pulls take the fixture 60 -> 20 -> -20.
         const auto laser = run_duel(4, {3U, 1U, 3U}, 1U, 1, 6000U);
         check(laser.fixture_size == 1U && laser.hits >= 2U,

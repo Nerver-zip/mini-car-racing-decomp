@@ -222,8 +222,7 @@ throttle `key(1) - key(3)`), key query `0x42aa70`, default bindings `0x42a000`
   gameplay result (`fun-participant-combat`, `test_scenario_terrain_cue_sink_is_read_only`).
   The live loop itself is not run here (no SDL window).
 - **Latch and pickups.** The low-health latch is created in the Fun drive loop
-  (`fun_low_health`) and passed to the refill pickup. Its countdown and cosmetic draws are modelled; the particle ring is not
-  rendered (round 50). `fun-low-health-latch` tests the Armor Up pickup on a synthetic course.
+  (`fun_low_health`) and passed to the refill pickup. Its countdown, cosmetic draws and particle ring are modelled; the local and controlled-target plume is rendered with bounded in-game comparison ([round 123](MCR-13-LASER-PRESENTATION.md#in-game-plume-rendering-round-123)), while broad draw order and pixel parity remain open. `fun-low-health-latch` tests the Armor Up pickup on a synthetic course.
 - **Input.** `map_drive_keys_to_original_input` now delegates to
   `original_input_from_drive_keys` (`include/mcr/simulation/original_physics.hpp`), which the
   `original-physics` test checks for each key, the opposite-key cancellation and the reverse sign.

@@ -35,6 +35,7 @@
 #include "mcr/render/vehicle_mesh.hpp"
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
+#include "mcr/simulation/fun_low_health_particle_position.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
@@ -2102,6 +2103,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::vector<std::byte> fire_sprite_bank_data;
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> low_health_sprite_bank;
     std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
@@ -2119,6 +2121,18 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
+        // Original car-local 13-frame plume, identified by the r118 draw trace.
+        constexpr std::size_t low_health_bank_offset = 113592U;
+        if (fire_sprite_bank_data.size() > low_health_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(low_health_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 13U && bank->frames.size() == 13U &&
+                bank->frames[0].width == 22U && bank->frames[0].height == 16U &&
+                bank->frames[0].x_offset == -9 && bank->frames[0].y_offset == -8 &&
+                bank->frames[10].width == 40U && bank->frames[10].height == 29U)
+                low_health_sprite_bank = *bank;
+        }
         // DAT 357 effect 21 is the single-frame subtype-1 Plasma sprite.
         constexpr std::size_t plasma_bank_offset = 52048U;
         if (fire_sprite_bank_data.size() > plasma_bank_offset) {
@@ -3003,6 +3017,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // QA targets use the same mesh as the local car. This is a controlled
         // fixture, not original multiplayer rendering or destruction effects.
         std::optional<simulation::OriginalVehicleState> qa_target_view;
+        std::optional<simulation::FunLowHealthLatch> qa_target_low_health;
+        std::optional<simulation::OriginalVehicleState> local_low_health_state;
+        std::optional<simulation::FunLowHealthLatch> local_low_health;
+
         const auto update_ghost_car = [&] {
             renderer.clear_race_ghost();
             std::optional<simulation::GhostPose> sample;
@@ -4265,6 +4283,55 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                         }
                     };
+                    // Original queues the car-local plume sprites by projected
+                    // depth. The prepared target fireball follows these records
+                    // in the captured encounter; broader scene ordering is open.
+                    struct PlumeDraw { simulation::FunLowHealthParticlePosition value; std::uint8_t layer; std::int32_t depth; };
+                    std::vector<PlumeDraw> plume_draws;
+                    const auto offsets_for_plume = course_camera_offsets();
+                    const render::AffineQueueProjection plume_projection{
+                        {original_camera_matrix[0], original_camera_matrix[1], original_camera_matrix[2]},
+                        original_camera_matrix[3],
+                        {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
+                        original_camera_matrix[7], offsets_for_plume[0], offsets_for_plume[1]};
+                    const auto collect_plume = [&](const auto& car, const auto& latch) {
+                        if (!low_health_sprite_bank || car.low_health_emitter_history_size < 24U) return;
+                        for (const auto& particle : latch.particles()) {
+                            if (!particle.active || !particle.velocity_known) continue;
+                            const auto position = simulation::original_low_health_particle_position(
+                                particle.age, 120, static_cast<std::int32_t>(low_health_sprite_bank->frames.size()),
+                                {}, particle.velocity, car.low_health_emitter_history);
+                            if (!position) continue;
+                            const auto projected = render::project_affine_queue_point_bounded(
+                                plume_projection, {position->position[0], position->position[1], position->position[2]});
+                            if (projected) plume_draws.push_back({*position, particle.layer, projected.point.depth});
+                        }
+                    };
+                    if (local_low_health_state && local_low_health) collect_plume(*local_low_health_state, *local_low_health);
+                    if (qa_target_view && qa_target_low_health) collect_plume(*qa_target_view, *qa_target_low_health);
+                    std::reverse(plume_draws.begin(), plume_draws.end());
+                    std::stable_sort(plume_draws.begin(), plume_draws.end(),
+                                     [](const auto& a, const auto& b) { return a.depth < b.depth; });
+                    for (const auto& draw : plume_draws) {
+                        const auto& sprite = low_health_sprite_bank->frames[draw.value.frame];
+                        const auto p = render::project_original_race_world_point(
+                            {draw.value.position[0], draw.value.position[1], draw.value.position[2]},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!p) continue;
+                        const int left = (*p)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*p)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        (void)render::composite_original_weapon_sprite(
+                            composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                            static_cast<std::int32_t>(course.raster.height), sprite, low_health_sprite_bank->palette,
+                            left, top, draw.layer, cover ? &*cover : nullptr);
+                    }
                     // FUN_004201b0 passes the destroyed car's +0xb68 render
                     // position into the fireball effect. The stationary QA
                     // target keeps that pose during its respawn timer. Other
@@ -5161,8 +5228,15 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     if (collected.contacts[i].definition == 10U) fun_banners.ammo_up_ticks = 180;
                 }
             };
-            original_callbacks.on_fun_qa_target = [&](const simulation::OriginalVehicleState& target) {
+            original_callbacks.on_fun_qa_target = [&](const simulation::OriginalVehicleState& target,
+                                                     const simulation::FunLowHealthLatch& latch) {
                 qa_target_view = target;
+                qa_target_low_health = latch;
+            };
+            original_callbacks.on_fun_low_health = [&](const simulation::OriginalVehicleState& state,
+                                                       const simulation::FunLowHealthLatch& latch) {
+                local_low_health_state = state;
+                local_low_health = latch;
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
                 fun_projectile_shots.clear();
@@ -5194,6 +5268,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 play_cues(rear_cues.events());
             };
             original_callbacks.on_reset = [&] {
+                qa_target_low_health.reset();
+                local_low_health_state.reset();
+                local_low_health.reset();
                 fun_projectile_shots.clear();
                 fun_rear_mines.clear();
                 loop_controls.reset();

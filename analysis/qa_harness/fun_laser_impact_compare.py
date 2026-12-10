@@ -18,6 +18,8 @@ def main():
     parser.add_argument('original', type=Path, help='original qa-io directory')
     parser.add_argument('native', type=Path, help='native capture directory')
     parser.add_argument('--scene-source', type=Path, help='optional original tick-600 type-1 source capture')
+    parser.add_argument('--require-plume', action='store_true',
+                        help='enforce the r123 plume comparison bounds')
     args = parser.parse_args()
     data = (args.original / 'fun_duel_pose.bin').read_bytes()
     telemetry = (args.original / 'telemetry.bin').read_bytes()
@@ -74,7 +76,7 @@ def main():
                for y in range(box[1], box[3]) for x in range(box[0], box[2]))
     print(f'original=600 native=498 event_age=4 health=-20 active=0 target_xyz_delta<=1e-6 camera=aligned')
     print(f'fireball_region={box} rgb565_mismatches={diff}/10800')
-    if diff > 684:
+    if diff > (638 if args.require_plume else 684):
         raise ValueError('fireball-region regression versus the bounded baseline')
     bounds = []
     for name, image in (('original', original), ('native', native)):
@@ -115,7 +117,7 @@ def main():
     later_diff = sum(rgb565(later_original.getpixel((x, y))) != rgb565(later_native.getpixel((x, y)))
                      for y in range(10, 80) for x in range(465, 545))
     print(f'original=605 native=503 event_age=9 fireball_region_rgb565_mismatches={later_diff}/5600')
-    if later_diff > 420:
+    if later_diff > (396 if args.require_plume else 420):
         raise ValueError('later fireball-region regression versus the bounded baseline')
     later_bounds = []
     for image in (later_original, later_native):

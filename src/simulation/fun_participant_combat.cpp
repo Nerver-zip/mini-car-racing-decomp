@@ -213,7 +213,7 @@ std::size_t FunExtraFrontHost::post_step(FunModeSession& session, FunCombatAttri
             ++destroyed;
         }
         if (session.finished()) hosted.car.finish_lock = true;
-        hosted.low_health.tick(hosted.car.current_health, hosted.car.car_active, cosmetic_rng);
+        hosted.low_health.tick(hosted.car.current_health, hosted.car.car_active, cosmetic_rng, static_cast<std::uint8_t>(hosted.car.current_layer));
     }
     return destroyed;
 }

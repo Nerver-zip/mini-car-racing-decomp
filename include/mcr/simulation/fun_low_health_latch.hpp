@@ -29,6 +29,7 @@ public:
     struct Particle {
         std::array<float, 3> velocity{};
         std::int16_t age{};
+        std::uint8_t layer{};
         bool active{};
         bool velocity_known{};
     };
@@ -40,7 +41,8 @@ public:
 
     // One per-tick evaluation in the original order. Returns true when the
     // presentation branch runs (alive and latched on entry to the tick).
-    bool tick(std::int32_t health, bool car_alive, std::uint32_t* cosmetic_rng = nullptr) noexcept {
+    bool tick(std::int32_t health, bool car_alive, std::uint32_t* cosmetic_rng = nullptr,
+              std::uint8_t layer = 0U) noexcept {
         bool presentation = false;
         if (!car_alive) {
             latched_ = false;          // 0x40b7d7
@@ -51,6 +53,7 @@ public:
                 auto& particle = particles_[static_cast<std::size_t>(particle_cursor_ % particle_capacity)];
                 particle = {};
                 particle.active = true;
+                particle.layer = layer; // original car +0x7b8 at emission
                 particle.velocity[2] = 0.2F;
                 if (cosmetic_rng) {
                     for (std::size_t axis = 0; axis < 2; ++axis) {

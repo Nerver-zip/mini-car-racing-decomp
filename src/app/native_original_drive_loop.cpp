@@ -679,7 +679,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     };
     log_fun_pose();
     if (qa_participants && callbacks.on_fun_qa_target)
-        callbacks.on_fun_qa_target(qa_participants->car(0));
+        callbacks.on_fun_qa_target(qa_participants->car(0), qa_participants->low_health(0));
     callbacks.update_scene(state, skidmarks, smoke_pool);
     ++scene_updates;
     if (options.playback_replay) {
@@ -1438,7 +1438,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 // FUN_0040b460; the exact position in the tick is unverified. A
                 // destroyed car is latched again in the same evaluation (see the latch header).
                 if (fun_low_health)
-                    fun_low_health->tick(state.current_health, state.car_active, &cosmetic_rng.state());
+                    fun_low_health->tick(state.current_health, state.car_active, &cosmetic_rng.state(), static_cast<std::uint8_t>(state.current_layer));
                 if (was_active && !state.car_active) {
                     if (state.fun_self_damage_penalty) {
                         fun_session->flagged_destruction_penalty(kLocalParticipant);
@@ -1545,7 +1545,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             const auto& presentation_state =
                 hud_shadow_authoritative ? hud_shadow_state : state;
             if (qa_participants && callbacks.on_fun_qa_target)
-                callbacks.on_fun_qa_target(qa_participants->car(0));
+                callbacks.on_fun_qa_target(qa_participants->car(0), qa_participants->low_health(0));
+            if (fun_low_health && callbacks.on_fun_low_health)
+                callbacks.on_fun_low_health(presentation_state, *fun_low_health);
             callbacks.update_scene(presentation_state, skidmarks, smoke_pool);
             ++scene_updates;
             scene_changed = false;

@@ -96,6 +96,7 @@ public:
     [[nodiscard]] std::size_t size() const noexcept { return entries_.size(); }
     [[nodiscard]] std::uint8_t participant(std::size_t index) const { return entries_.at(index).id; }
     [[nodiscard]] const OriginalVehicleState& car(std::size_t index) const { return entries_.at(index).car; }
+    [[nodiscard]] const FunLowHealthLatch& low_health(std::size_t index) const { return entries_.at(index).low_health; }
     [[nodiscard]] const OriginalVehicleParameters& params(std::size_t index) const {
         return entries_.at(index).params;
     }
@@ -151,6 +152,9 @@ public:
                 entry.car.wheel_positions_valid = false;
                 ++respawned;
             }
+            // This controlled fixture does not run vehicle physics; publish its
+            // stationary pose at the corresponding pre-contact point.
+            if (entry.car.car_active) record_original_low_health_emitter(entry.car, entry.params);
         }
         rebuild_targets();
         return respawned;
@@ -171,7 +175,8 @@ public:
                 ++destroyed;
             }
             if (session.finished()) entry.car.finish_lock = true;
-            entry.low_health.tick(entry.car.current_health, entry.car.car_active, cosmetic_rng);
+            entry.low_health.tick(entry.car.current_health, entry.car.car_active, cosmetic_rng,
+                                  static_cast<std::uint8_t>(entry.car.current_layer));
         }
         rebuild_targets();
         return destroyed;

@@ -24,7 +24,8 @@ int main(int argc, char** argv) {
     for (std::size_t p = 0; p < data.size(); p += size) {
         const auto tick = u32(p); const auto car = p + 4U;
         if (tick != 510U + samples) { std::cerr << "nonconsecutive ticks\n"; return 2; }
-        native.tick(std::bit_cast<std::int32_t>(u32(car + 0x908U)), data[car + 0x795U] != 0, &rng);
+        native.tick(std::bit_cast<std::int32_t>(u32(car + 0x908U)), data[car + 0x795U] != 0, &rng,
+                    static_cast<std::uint8_t>(data[car + 0x7b8U]));
         if (static_cast<std::uint32_t>(native.particle_cursor()) != u32(car + 0x2ecU) ||
             static_cast<std::uint32_t>(native.presentation_countdown()) != u32(car + 0x2f0U) ||
             native.latched() != (data[car + 0xa14U] != 0)) ++mismatch;
@@ -34,8 +35,11 @@ int main(int argc, char** argv) {
                                                         static_cast<unsigned char>(data[at + 25U]) << 8U);
             if (particle.active != (data[at + 27U] != 0) ||
                 static_cast<std::uint16_t>(particle.age) != age) ++mismatch;
-            if (particle.active) for (std::size_t axis = 0; axis < 3; ++axis)
-                if (!particle.velocity_known || std::bit_cast<std::uint32_t>(particle.velocity[axis]) != u32(at + 12U + axis*4U)) ++mismatch;
+            if (particle.active) {
+                if (particle.layer != static_cast<std::uint8_t>(data[at + 26U])) ++mismatch;
+                for (std::size_t axis = 0; axis < 3; ++axis)
+                    if (!particle.velocity_known || std::bit_cast<std::uint32_t>(particle.velocity[axis]) != u32(at + 12U + axis*4U)) ++mismatch;
+            }
         }
         ++samples;
     }

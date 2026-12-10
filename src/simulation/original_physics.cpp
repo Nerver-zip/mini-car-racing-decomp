@@ -1118,6 +1118,19 @@ std::array<float, 3U> original_low_health_emitter_source(
     return source;
 }
 
+void record_original_low_health_emitter(OriginalVehicleState& state,
+                                        const OriginalVehicleParameters& params) noexcept {
+    state.low_health_emitter_source = params.low_health_emitter_local
+        ? std::optional{original_low_health_emitter_source(state, *params.low_health_emitter_local)}
+        : std::nullopt;
+    if (!state.low_health_emitter_source) return;
+    for (std::size_t i = state.low_health_emitter_history.size() - 1U; i > 0U; --i)
+        state.low_health_emitter_history[i] = state.low_health_emitter_history[i - 1U];
+    state.low_health_emitter_history[0] = *state.low_health_emitter_source;
+    if (state.low_health_emitter_history_size < state.low_health_emitter_history.size())
+        ++state.low_health_emitter_history_size;
+}
+
 std::array<std::array<double, 3U>, 4U>
 transform_original_vehicle_contact_anchors(
     const OriginalVehicleState& state,
@@ -1992,18 +2005,8 @@ bool step_original_vehicle(
                           static_cast<float>(amplitude * hazard.dz * kInvDiv)};
     }
 
-    // FUN_00408590 publishes the plume history head before the subsequent
-    // ground/contact pass; exposing this snapshot preserves that call order.
-    state.low_health_emitter_source = params.low_health_emitter_local
-        ? std::optional{original_low_health_emitter_source(state, *params.low_health_emitter_local)}
-        : std::nullopt;
-    if (state.low_health_emitter_source) {
-        for (std::size_t i = state.low_health_emitter_history.size() - 1U; i > 0U; --i)
-            state.low_health_emitter_history[i] = state.low_health_emitter_history[i - 1U];
-        state.low_health_emitter_history[0] = *state.low_health_emitter_source;
-        if (state.low_health_emitter_history_size < state.low_health_emitter_history.size())
-            ++state.low_health_emitter_history_size;
-    }
+    // Original movement writes the source before the ground/contact pass.
+    record_original_low_health_emitter(state, params);
 
     // 2. FUN_00408230 produces four transformed anchors; FUN_004083f0 reduces
     // their XY coordinates to the exact ground-query candidate AABB.

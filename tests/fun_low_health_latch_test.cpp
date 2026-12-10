@@ -142,7 +142,8 @@ void test_captured_particle_ring_lifecycle() {
     check(active == 5 && latch.particle_cursor() == 20,
           "particles age after destruction without further emission");
     FunLowHealthLatch unseeded;
-    unseeded.tick(20, true); unseeded.tick(20, true);
+    unseeded.tick(20, true); unseeded.tick(20, true, nullptr, 3U);
+    check(unseeded.particles()[0].layer == 3U, "particle preserves emission layer");
     check(unseeded.particles()[0].active && !unseeded.particles()[0].velocity_known,
           "missing cosmetic RNG does not invent a particle velocity");
 }

@@ -566,6 +566,10 @@ transform_original_vehicle_contact_anchors(
 [[nodiscard]] std::array<float, 3U> original_low_health_emitter_source(
     const OriginalVehicleState& state, const std::array<float, 3U>& local) noexcept;
 
+// Record one movement-boundary source when model data is available.
+void record_original_low_health_emitter(OriginalVehicleState& state,
+                                        const OriginalVehicleParameters& params) noexcept;
+
 // FUN_0040b9c0 (0x40b9d2..0x40bad9): visual body roll offset from signed
 // lateral acceleration (+0xb88), clamped to [-0.3, +0.3] rad and zeroed
 // during spinout (+0x888 != 0).
