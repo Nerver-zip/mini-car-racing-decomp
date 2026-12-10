@@ -1417,6 +1417,7 @@ static void dump_destruction_geometry_call(const void* object,
     }
     if (!object || tick == 0xFFFFFFFFU ||
         !((object_index >= 7U && object_index <= 13U) ||
+          (g_fun_car_mesh_pixels == 3U && object_index == 1U) ||
           (g_fun_swarmer_mesh_pixels && object_index == 5U) ||
           (g_fun_missile_mesh_pixels && object_index == (g_fun_missile_mesh_pixels == 2U ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U)))) return;
 
@@ -1483,7 +1484,7 @@ static int __fastcall hook_face_prepare(void* object, uint32_t unused_edx) {
         const uint8_t* scene = g_race_coord + 0x843cU;
         uint32_t count = rd_u32(scene, 0x1abfcU);
         if (count > 0x32U) count = 0x32U;
-        for (uint32_t i = g_fun_missile_mesh_pixels ? (g_fun_missile_mesh_pixels == 2U ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U) : (g_fun_swarmer_mesh_pixels ? 5U : 7U); i <= 13U && i < count; ++i) {
+        for (uint32_t i = g_fun_car_mesh_pixels == 3U ? 1U : g_fun_missile_mesh_pixels ? (g_fun_missile_mesh_pixels == 2U ? 2U : g_fun_missile_mesh_pixels == 3U ? 4U : 3U) : (g_fun_swarmer_mesh_pixels ? 5U : 7U); i <= 13U && i < count; ++i) {
             if (i == 6U) continue;
             if (rd_u32(scene, 0x1a9a4U + i * 4U) ==
                 (uint32_t)(uintptr_t)object) {

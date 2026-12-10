@@ -2138,6 +2138,7 @@
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
      "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
@@ -8792,7 +8793,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE` against full frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses. A captured EMP target draw changes one pixel that remains different in a registered pre-HUD overlap; its precise cause remains unresolved ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#pre-hud-full-overlap-comparison-and-last-pixel-rounds-181183)).",
+     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses. A captured EMP target draw exposed one differing pixel; target wheel-byte quantization removed it in seven sampled registered pre-HUD overlaps ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#target-wheel-byte-quantization-rounds-184187)).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
@@ -9335,7 +9336,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A1 B1 in run `20261110T223240Z-89518` records `+0x284/+0x288=0` and `+0x2c4/+0x2c8=0.31f`; the latter fields are captured pivot translations, not angles. Dynamic original values and per-frame matrix parity remain unverified. The captured `+0x244` matrix is from one pose only. 2026-11-30: spin and steering composed into the wheel matrix remove the ghost wheel pixels in sampled frames ([ghost](../analysis/evidence/FRONTEND-GHOST.md#wheel-posing-corrected)); the pivot is mesh header word 6/7 for vertices (the face gate still uses 0.31).",
+     "limitations": "A1 B1 in run `20261110T223240Z-89518` records `+0x284/+0x288=0` and `+0x2c4/+0x2c8=0.31f`; the latter fields are captured pivot translations, not angles. In two prepared EMP target draws with zero published wheel bytes, all 132 native projected vertices match the Original after wheel-byte quantization ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#target-wheel-byte-quantization-rounds-184187)). General dynamic angles and per-frame matrix parity remain unverified. The captured `+0x244` matrix is from one pose only. 2026-11-30: spin and steering composed into the wheel matrix remove the ghost wheel pixels in sampled frames ([ghost](../analysis/evidence/FRONTEND-GHOST.md#wheel-posing-corrected)); the pivot is mesh header word 6/7 for vertices (the face gate still uses 0.31).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/native_projection.cpp",

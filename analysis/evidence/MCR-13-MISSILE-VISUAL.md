@@ -199,3 +199,22 @@ MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 
 python3 analysis/qa_harness/fun_emp_gameplay_frame_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/frames analysis/raw/qa-harness/mcr13-r183-emp-pre-hud --max-target-differences 0 0 0 0 1 0 0 --max-overlap-differences 0 0 0 0 1 0 0
 python3 analysis/qa_harness/fun_emp_last_pixel_verify.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r181-emp-last-pixel/qa-io analysis/raw/qa-harness/mcr13-r162-emp-sprite-draw/qa-io analysis/raw/qa-harness/mcr13-r183-emp-pre-hud
 ```
+
+
+## Target wheel-byte quantization (rounds 184–187)
+
+The isolated Original r184 run captured target geometry immediately after `FUN_00413e40` preparation (RVA `0x13e40`) at ticks 545 and 560, in both viewports. The runner verified hooks and race entry, exited 0 and restored the profile. In the upper-view records, the target's scene spin and steering bytes are zero at both ticks. At 545 the native controlled target's physical wheel spin is `8.110973794828169e-06`, while its previous renderer passed this raw value to the wheel matrix. All 68 body vertices and three 16-vertex wheels agree, but 16 projected X coordinates of one wheel differ by 256 in 16.16 units. At 560 all 132 vertices already agree. These are direct per-vertex comparisons of 132 projected X/Y/Z triples in each captured target draw, not a general wheel-pose census.
+
+In the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, `FUN_0040b9c0` (RVA `0xb9c0`) reads steering at `0x40bb86`, divides and converts at `0x40bb8c..0x40bb9e`, and stores its low byte at `0x40bba3`; it reads wheel spin at `0x40bba6`, divides and converts at `0x40bbac..0x40bbbe`, and stores its low byte at `0x40bbc3`. The scene reconstructs byte angles before wheel posing. Native already applied this rule to its local car; the controlled target now uses the same shared helper for steer and spin. After the correction, all 132 projected vertex triples match at each of the two captured ticks. The formerly differing tick-545 pixel also matches.
+
+All seven r161/r187 aligned **pre-HUD shared viewport rectangles** now have zero RGB565 differences: 108,020, 107,800, 107,360, 107,140, 106,920, 106,920 and 106,920 compared pixels at Original ticks 529, 530, 534, 538, 545, 560 and 579 respectively. The 8 target pose and 21 effect-record checks still pass. This is one prepared initially stationary two-car EMP encounter, seven sampled moments and only the overlap of two differently-following cameras. It does not establish full-screen, HUD, arbitrary wheel speeds, other encounters, or other weapon parity.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r184-emp-victim-geometry --drivers 2 --buy weapon:6 --model 4 --model1 4 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2486243,0,3141593,-1000000,0 --pose-tick 499 --end-tick 570 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim SCENE_DUMP=1 --shim FUN_CAR_MESH_PIXELS=3 --shim FUN_CAPTURE=545 --shim FUN_CAPTURE=560 --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_emp_target_projection_compare.py analysis/raw/qa-harness/mcr13-r184-emp-victim-geometry/qa-io analysis/raw/qa-harness/mcr13-r185-emp-victim-projection --expected-mismatches 16 0
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_EMP_SAME_MODEL=1 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_FUN_CAPTURE_PROJECTION=1 MCR_QA_EVIDENCE_TICKS=424,425,426,430,434,441,456,475 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r187-emp-wheel-byte --timeout 180
+python3 analysis/qa_harness/fun_emp_target_projection_compare.py analysis/raw/qa-harness/mcr13-r184-emp-victim-geometry/qa-io analysis/raw/qa-harness/mcr13-r187-emp-wheel-byte
+python3 analysis/qa_harness/fun_emp_target_motion_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r187-emp-wheel-byte
+python3 analysis/qa_harness/fun_emp_gameplay_frame_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/frames analysis/raw/qa-harness/mcr13-r187-emp-wheel-byte --max-target-differences 0 0 0 0 0 0 0 --max-overlap-differences 0 0 0 0 0 0 0
+```

@@ -1181,6 +1181,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_00416470": {
+   "binary_understanding": "analyzed",
+   "rationale": "Two prepared EMP target draws with zero wheel bytes match all 132 native projected vertex triples after reconstructing byte quantization; general wheel poses and complete matrix behavior remain open. See MCR-13-MISSILE-VISUAL.md."
+  },
   "fn_00413a10": {
    "binary_understanding": "analyzed",
    "rationale": "A direct target shadow capture on two prepared EMP-hit frames writes the course flat color; native controlled-target shadows reduce registered residuals and match two later target crops. Other shadow modes, occlusion and general scenes remain open; see MCR-13-MISSILE-VISUAL.md."

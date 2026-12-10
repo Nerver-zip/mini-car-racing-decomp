@@ -167,6 +167,14 @@ bool finite_matrix(const std::array<float, 16>& matrix) {
 } // namespace
 
 int main() {
+    // r184 tick 545: tiny physical spin publishes byte zero for the victim.
+    constexpr double turn_step = 2.0 * static_cast<double>(3.14159265358979323846F) / 256.0;
+    if (mcr::render::original_visual_wheel_angle(8.110973794828169e-06, 2.0) != 0.0 ||
+        mcr::render::original_visual_wheel_angle(0.03, 2.0) != turn_step ||
+        mcr::render::original_visual_wheel_angle(-0.03, 2.0) != 255.0 * turn_step) {
+        std::cerr << "FAIL: wheel angles must use the Original wrapping byte\n";
+        return 1;
+    }
     bool ok = true;
     {
         std::array<float, 16U> view{};

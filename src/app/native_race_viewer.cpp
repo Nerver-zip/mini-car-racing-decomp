@@ -3104,12 +3104,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::vector<simulation::FunEmpImpactVisual> emp_impact_visuals;
         std::vector<std::array<std::int32_t, 3U>> emp_depth_trace;
         std::optional<simulation::OriginalVehicleState> qa_target_view;
+        std::optional<render::NativePickerProjection> qa_target_projection;
         std::optional<simulation::FunLowHealthLatch> qa_target_low_health;
         std::optional<simulation::OriginalVehicleState> local_low_health_state;
         std::optional<simulation::FunLowHealthLatch> local_low_health;
 
         const auto update_ghost_car = [&] {
             renderer.clear_race_ghost();
+            qa_target_projection.reset();
             std::optional<simulation::GhostPose> sample;
             const bool qa_target = qa_target_view.has_value();
             if (qa_target && qa_target_view->car_active) {
@@ -3145,7 +3147,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 ghost_vehicle.payload, *ghost_vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
                 ghost_vehicle.prepared_race_body_source->z_alignment_reference,
-                sample->yaw, sample->steer, sample->spin,
+                sample->yaw,
+                qa_target ? render::original_visual_wheel_angle(qa_target_view->visual_steer_angle, 1.3F) : sample->steer,
+                qa_target ? render::original_visual_wheel_angle(qa_target_view->wheel_spin, 2.0) : sample->spin,
                 captured_a1_face_orientation_matrix(), captured_a1_light,
                 qa_target ? render::original_render_angle(sample->pitch) : sample->pitch,
                 qa_target ? render::original_render_angle(sample->roll) : sample->roll, sample_rows);
@@ -3207,6 +3211,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             // Draw order by screen height (inferred from the shared car list).
             ghost.over_player = anchor[1] > captured_vehicle_anchor[1];
             ghost.opaque = qa_target;
+            if (qa_target && std::getenv("MCR_QA_FUN_CAPTURE_PROJECTION") != nullptr)
+                qa_target_projection = ghost.projection;
             renderer.replace_race_ghost(std::move(ghost));
         };
         const auto update_original_scene = [&] (
@@ -5068,24 +5074,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             // visual steer byte is quantized with kSlideYawMultiplier (1.3f) and pi,
             // then reconstructed with 2*pi/256, giving an amplification factor
             // of 2.0 / 1.3 (~1.538x) for visual front wheel steering during drift/turn.
-            constexpr float kPi = 3.14159265358979323846F;
-            constexpr float kSlideYawMultiplier = 1.3F;
-            // Both bytes are truncations (0x40bb86..0x40bbc3, factor
-            // 255.9999) of which only the low byte is kept.
-            const auto angle_byte = [](double value, double half_turn) {
-                return static_cast<std::uint8_t>(static_cast<std::int64_t>(
-                    value / half_turn / static_cast<double>(kPi) *
-                    static_cast<double>(255.99989F)));
-            };
-            const auto byte_steer = angle_byte(
-                static_cast<double>(active_state.visual_steer_angle),
-                static_cast<double>(kSlideYawMultiplier));
-            const double visual_wheel_spin =
-                static_cast<double>(angle_byte(
-                    static_cast<double>(active_state.wheel_spin), 2.0)) *
-                (2.0 * static_cast<double>(kPi) / 256.0);
-            const double visual_wheel_steer =
-                static_cast<double>(byte_steer) * (2.0 * static_cast<double>(kPi) / 256.0);
+            const double visual_wheel_spin = render::original_visual_wheel_angle(active_state.wheel_spin, 2.0);
+            const double visual_wheel_steer = render::original_visual_wheel_angle(active_state.visual_steer_angle, 1.3F);
             // FUN_0040b9c0 (0x40b9d2..0x40bad9, 0x40bb5d..0x40bb82): body roll
             // adds visual drift lean (`lat_accel / -300`, clamped `[-0.3, 0.3]`,
             // zeroed while spinning), while shadow roll at 0x40bc33 omits it.
@@ -6023,6 +6013,17 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                       << " forward=" << target.forward_x << ',' << target.forward_y
                                       << " health=" << target.current_health << " active=" << target.car_active
                                       << " respawn=" << target.respawn_timer << '\n';
+                                if (qa_target_projection && std::getenv("MCR_QA_FUN_CAPTURE_PROJECTION") != nullptr) {
+                                    const auto& projection = *qa_target_projection;
+                                    trace << "target_projection=" << projection.bounds.x_origin << ','
+                                          << projection.bounds.y_origin << ',' << projection.bounds.width << ','
+                                          << projection.bounds.height << " rows=" << projection.vertical_samples << '\n';
+                                    for (std::size_t i = 0; i < projection.vertices.size(); ++i) {
+                                        const auto& vertex = projection.vertices[i];
+                                        trace << "target_vertex=" << i << ',' << vertex.x_16_16 << ','
+                                              << vertex.y << ',' << vertex.z_16_16 << '\n';
+                                    }
+                                }
                                 trace << "target_orientation=" << target.yaw << ',' << target.pitch << ','
                                       << target.roll << " drift_roll="
                                       << simulation::original_vehicle_visual_drift_roll(target)
