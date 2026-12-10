@@ -77,6 +77,8 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
                        const simulation::FunRefillWorld::Collected&,
                        std::span<const simulation::FunRefillPlacement>)> on_fun_refill;
+    // Refresh render state after another object allocation evicts a pickup.
+    std::function<void(const simulation::FunRefillWorld&)> on_fun_refill_objects;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Shot>)> on_fun_projectiles;
     // QA-only first controlled target, for an optional native visual fixture.
     std::function<void(const simulation::OriginalVehicleState&, const simulation::FunLowHealthLatch&)> on_fun_qa_target;

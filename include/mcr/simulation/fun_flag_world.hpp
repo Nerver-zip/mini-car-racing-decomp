@@ -3,6 +3,7 @@
 #include "mcr/simulation/course_segment_crossing.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_objective_candidates.hpp"
+#include "mcr/simulation/fun_object_buckets.hpp"
 
 #include <array>
 #include <cstdint>
@@ -28,6 +29,9 @@ public:
                  std::optional<FunCaptureLine> capture_line,
                  std::uint32_t random_seed);
     void reset() noexcept;
+    // Bind only before placing a flag; nullptr detaches and releases its slot.
+    void use_shared_object_clock(FunObjectClock* clock) noexcept;
+    [[nodiscard]] bool allocation_evicted() const noexcept { return allocation_evicted_; }
     // The caller owns the shared state and outlives this world.
     void use_shared_rng(std::uint32_t& state) noexcept { shared_rng_ = &state; }
     // Call after an explicit reposition/teleport so the next sample starts
@@ -54,12 +58,16 @@ private:
         bool valid{};
     };
     bool place(std::span<const FunFlagVehicle> vehicles);
+    void release_flag_slot() noexcept;
     void stage_contact(FunModeSession& session, std::span<const FunFlagVehicle> vehicles);
     std::vector<FunObjectiveCandidate> candidates_;
     std::optional<FunCaptureLine> capture_line_;
     std::uint32_t initial_seed_{};
     std::uint32_t rng_state_{};
     std::uint32_t* shared_rng_{};
+    FunObjectClock* object_clock_{};
+    std::optional<FunObjectClock::Handle> flag_slot_;
+    bool allocation_evicted_{};
     std::optional<FunObjectiveCandidate> ground_flag_;
     std::optional<std::size_t> pending_contact_;
     std::vector<Probes> probes_;

@@ -1,5 +1,6 @@
 #include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
+#include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 
 #include <array>
@@ -45,6 +46,73 @@ int main() {
     refill_world.reset();
     check(refill_world.objects().empty(), "refill objects reset");
     const FunObjectiveCandidate candidate{0, 0, 0, {0.0F, 0.0F, 0.0F}, 0};
+    {
+        // r208 fills an Original allocator clone with flag slot 0, pickup
+        // slot 1 and mines in the rest, then creates a mine and another flag.
+        FunObjectClock clock;
+        OriginalVehicleState collector{}; collector.pos_x = 5.0;
+        OriginalVehicleParameters params{};
+        const std::array<FunFlagVehicle, 1> vehicles{{{&collector, &params, 0.0F}}};
+        FunFlagWorld flag({candidate}, std::nullopt, 1U);
+        flag.use_shared_object_clock(&clock);
+        FunModeSession session({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        flag.update(session, vehicles);
+        check(flag.ground_flag().has_value() && clock.pool.at(0U).kind == 11U,
+              "ground flag owns protected pool slot zero");
+        FunRefillWorld pickups(course, &clock);
+        pickups.probe_set_objects({{{{0.0F, 0.0F, 0.0F}, 0U, 0}, 9U}});
+        FunRearMineWorld rear(course.world_half_extent(), nullptr, &clock);
+        OriginalVehicleState owner{}; owner.car_active = true;
+        FunRefillState equipment{}; equipment.rear_remaining = 700U;
+        for (std::size_t i = 2U; i < 600U; ++i) {
+            const auto result = rear.deploy(owner, equipment, 0U, 0, true);
+            check(result.mine_created && rear.mines().back().slot == i, "flag pool fills in slot order");
+        }
+        const auto replacement = rear.deploy(owner, equipment, 0U, 0, true);
+        check(replacement.object_evicted && rear.mines().back().slot == 1U &&
+                  pickups.objects().empty() && flag.ground_flag().has_value() &&
+                  clock.pool.at(0U).kind == 11U,
+              "mine evicts pickup and preserves the protected flag");
+        FunFlagWorld second({candidate}, std::nullopt, 1U);
+        second.use_shared_object_clock(&clock);
+        FunModeSession second_session({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        second.update(second_session, vehicles);
+        check(second.ground_flag().has_value() && second.allocation_evicted() &&
+                  clock.pool.at(0U).kind == 11U && clock.pool.at(1U).kind == 11U,
+              "second flag replaces first eligible mine, matching the prepared clone");
+        rear.reset();
+        check(clock.pool.at(0U).kind == 11U && clock.pool.at(1U).kind == 11U &&
+                  clock.pool.active_count() == 2U,
+              "rear reset cannot release either protected flag slot");
+        collector.pos_x = 0.0;
+        flag.stage_update(session, vehicles);
+        flag.update(session, vehicles);
+        check(session.carrier() == 0U && !flag.ground_flag() && !clock.pool.is_active(0U),
+              "flag collection releases its shared slot");
+        const auto after_contact = rear.deploy(owner, equipment, 0U, 0, true);
+        check(after_contact.mine_created && rear.mines().back().slot == 0U,
+              "collected flag slot is reusable");
+        flag.reset();
+        check(clock.pool.at(0U).kind == 0U && clock.pool.at(1U).kind == 11U,
+              "reset cannot release a slot reassigned after collection");
+        flag.use_shared_object_clock(nullptr);
+        second.use_shared_object_clock(nullptr);
+    }
+    {
+        FunObjectClock clock;
+        for (std::size_t i = 0; i < 600U; ++i)
+            check(clock.allocate({11U, 0.0F, 0.0F, 0.0F, 100}).has_value(), "protected pool fixture fills");
+        FunFlagWorld flag({candidate}, std::nullopt, 1U);
+        flag.use_shared_object_clock(&clock);
+        OriginalVehicleState far{}; far.pos_x = 5.0;
+        OriginalVehicleParameters params{};
+        const std::array<FunFlagVehicle, 1> vehicles{{{&far, &params, 0.0F}}};
+        FunModeSession session({FunMode::capture_flag, FunLimitKind::score, 10, 1});
+        flag.update(session, vehicles);
+        check(flag.placement_failed() && !flag.ground_flag() && clock.pool.active_count() == 600U,
+              "full protected pool refuses flag allocation without replacing another flag");
+        flag.use_shared_object_clock(nullptr);
+    }
     {
         // Original prepared Keep run 20261204T020742Z-2589387, lifecycle
         // rows 740..742: the established carrier is destroyed at 741, while

@@ -5590,6 +5590,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     if (collected.contacts[i].definition == 10U) fun_banners.ammo_up_ticks = 180;
                 }
             };
+            original_callbacks.on_fun_refill_objects = [&](const simulation::FunRefillWorld& world) {
+                fun_refill_items = world.objects();
+            };
             original_callbacks.on_fun_laser_impacts = [&](std::span<const simulation::FunLaserImpactVisual> effects) {
                 laser_impact_visuals.assign(effects.begin(), effects.end());
             };

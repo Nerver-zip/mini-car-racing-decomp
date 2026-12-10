@@ -765,7 +765,7 @@
   },
   "fn_0040f630": {
    "fidelity": "verified_bounded",
-   "scope": "Prepared rear-object allocation, eviction and seeded animation cases; a saturated Original clone and native shared pickup/rear fixture match four mixed-kind evictions. Flags and static course objects remain outside the native shared pool. Three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured; other courses, setup saturation and broader scene parity remain open.",
+   "scope": "Prepared rear-object allocation, eviction and seeded animation cases; a saturated Original clone and native shared pickup/rear fixture match four mixed-kind evictions. The ground flag now reserves a protected shared slot and has a bounded prepared allocator comparison; static course objects remain outside the pool. Three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured; other courses, setup saturation and broader scene parity remain open.",
    "evidence": [
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"

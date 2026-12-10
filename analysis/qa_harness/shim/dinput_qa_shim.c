@@ -3661,6 +3661,42 @@ static void probe_mixed_full_pool(const uint8_t* coord) {
     write_log_line("INFO FUN_MIXED_POOL_PROBE finished private allocator clone");
 }
 
+/* Saturated clone with an actually allocated protected flag in slot zero. */
+static void probe_flag_full_pool(const uint8_t* coord) {
+    uint8_t* manager = g_fun_rear_pool_clone;
+    uint32_t out[9] = {0x38305052U};
+    const fn_rear_allocate_t alloc = (fn_rear_allocate_t)(uintptr_t)0x0040F630U;
+    uint32_t* rng = (uint32_t*)(uintptr_t)0x00470C4CU;
+    const uint32_t saved_rng = *rng;
+    float pos[3] = {0.0f, 0.0f, 0.0f};
+    memcpy(manager, coord + 0x3b70cU, sizeof(g_fun_rear_pool_clone));
+    for (uint32_t i = 0; i < 64U; ++i) *(uint32_t*)(manager + 0x57d8U + i * 4U) = 0U;
+    for (uint32_t i = 0; i < 600U; ++i) *(int32_t*)(manager + 0x358U + i * 32U) = -1;
+    *(int32_t*)(manager + 0x57c0U) = 0;
+    for (uint32_t i = 0; i < 600U; ++i) {
+        const int32_t kind = i == 0U ? 11 : i == 1U ? 9 : 0;
+        if (alloc(manager, pos, kind, 0, 0, 0) != 1U) ++out[1];
+    }
+    for (uint32_t a = 0; a < 2U; ++a) {
+        pos[0] = (float)(a + 1U);
+        out[2U + a * 2U] = alloc(manager, pos, a == 0U ? 0 : 11, 0, 0, 0);
+        out[3U + a * 2U] = 0xffffffffU;
+        for (uint32_t i = 0; i < 600U; ++i) {
+            float x; memcpy(&x, manager + 0x348U + i * 32U, sizeof(x));
+            if (x == pos[0]) out[3U + a * 2U] = i;
+        }
+    }
+    out[6] = rd_u32(manager, 0x354U) & 0xffffU;
+    out[7] = rd_u32(manager, 0x354U + 32U) & 0xffffU;
+    for (uint32_t i = 0; i < 600U; ++i)
+        if (rd_i32(manager, 0x358U + i * 32U) >= 0) ++out[8];
+    *rng = saved_rng;
+    HANDLE h = CreateFileA(QA_IO_DIR "\\fun_flag_pool_probe.bin", GENERIC_WRITE,
+                           FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h != INVALID_HANDLE_VALUE) { DWORD written = 0; WriteFile(h, out, sizeof(out), &written, 0); CloseHandle(h); }
+    write_log_line("INFO FUN_FLAG_POOL_PROBE finished private allocator clone");
+}
+
 static char __fastcall hook_loop_step(void* coord) {
     const uint8_t* cptr = (const uint8_t*)coord;
     g_race_coord = cptr;
@@ -3671,7 +3707,8 @@ static char __fastcall hook_loop_step(void* coord) {
         rd_u32(cptr, OFF_COORD_TICK) == 499U) {
         const uint32_t probe = g_fun_rear_pool_probe;
         g_fun_rear_pool_probe = 0U;
-        if (probe == 2U) probe_mixed_full_pool(cptr);
+        if (probe == 3U) probe_flag_full_pool(cptr);
+        else if (probe == 2U) probe_mixed_full_pool(cptr);
         else probe_rear_full_pool(cptr);
     }
 

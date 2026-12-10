@@ -321,6 +321,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::optional<simulation::FunCombatAttribution> fun_combat;
     if (fun_session) fun_combat.emplace(fun_config.participants);
     simulation::FunObjectClock fun_object_clock;
+    struct FlagObjectClockLease {
+        simulation::FunFlagWorld* world{};
+        ~FlagObjectClockLease() { if (world) world->use_shared_object_clock(nullptr); }
+    } flag_object_clock_lease{options.fun_world ? &*options.fun_world : nullptr};
+    if (flag_object_clock_lease.world)
+        flag_object_clock_lease.world->use_shared_object_clock(&fun_object_clock);
     std::optional<simulation::FunRefillWorld> fun_refill;
     std::optional<simulation::FunRefillState> fun_equipment;
     // Original +0xa14 low-health latch of the local car. State only: the
@@ -631,12 +637,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             fun_lifecycle->reset();
             fun_combat->reset();
             if (qa_participants) qa_participants->reset();
+            if (options.fun_world) options.fun_world->reset();
             reset_fun_refill();
             if (fun_low_health) fun_low_health->clear();
-            if (options.fun_world) {
-                options.fun_world->reset();
-                if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
-            }
+            if (options.fun_world && callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
             if (callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
         }
         qa_script_tick = 0U;
@@ -1566,6 +1570,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const auto prior_carrier = fun_session->carrier();
                     const int prior_score = fun_session->score(0);
                     options.fun_world->update(*fun_session, vehicles);
+                    if (options.fun_world->allocation_evicted()) {
+                        if (fun_refill && callbacks.on_fun_refill_objects)
+                            callbacks.on_fun_refill_objects(*fun_refill);
+                        if (fun_rear_mines && callbacks.on_fun_rear_mines)
+                            callbacks.on_fun_rear_mines(*fun_rear_mines, {}, state);
+                    }
                     if (callbacks.on_fun_combat_cues && options.fun_world->flag_collected_by()) {
                         // FUN_0040fcd0 kind 23 (0x410083): the flag object is consumed and key 421 is
                         // enqueued without a position (MCR-13 round 16).
