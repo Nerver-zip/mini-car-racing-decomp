@@ -169,6 +169,15 @@ bool finite_matrix(const std::array<float, 16>& matrix) {
 int main() {
     bool ok = true;
     {
+        std::array<float, 16U> view{};
+        view[0] = 2.0F; view[5] = -3.0F; view[10] = 4.0F;
+        view[3] = 7.0F; view[15] = 1.0F;
+        const auto scaled = mcr::render::original_weapon_mesh_view_basis(view, 1.4F);
+        ok &= check(scaled[0] == 2.0F * 1.4F && scaled[5] == -3.0F * 1.4F &&
+                    scaled[10] == 4.0F * 1.4F && scaled[3] == 7.0F && scaled[15] == 1.0F,
+                    "missile mesh scale preserves translation and homogeneous terms");
+    }
+    {
         const auto flat = mcr::render::original_weapon_mesh_angles(
             {-0.9950371980667114F, -0.09950371086597443F, 0.0F}, true, 0.0F);
         const auto ground_following = mcr::render::original_weapon_mesh_angles(

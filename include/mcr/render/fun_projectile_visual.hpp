@@ -30,6 +30,8 @@ original_weapon_mesh_angles(formats::AsphaltDuellCoursePoint direction,
 // Effect entry 3's original bundle scale, applied to the supplied view basis.
 [[nodiscard]] std::array<float, 16U> original_swarmer_view_basis(
     std::span<const float, 16U> view_basis) noexcept;
+[[nodiscard]] std::array<float, 16U> original_weapon_mesh_view_basis(
+    std::span<const float, 16U> view_basis, float scale) noexcept;
 
 // FUN_00413a60 mode-1 mesh projection, before face preparation. The caller
 // supplies the already-composed 8.8 transform and integer source vertices.

@@ -383,6 +383,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if env.get("MCR_QA_FUN_SWARMER_MATCH") and (
                         not swarmer_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Swarmer pose fixture did not run")
+                if env.get("MCR_QA_FUN_MISSILE_MATCH") and (
+                        not missile_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Missile pose fixture did not run")
                 if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") and (
                         not quantum_fixture or "fun_qa_fixture=weapon_occlusion_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Quantumtorpedo pose fixture did not run")

@@ -70,6 +70,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -2116,11 +2117,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
     std::optional<formats::Bm15SpriteBank> plasma_sprite_bank;
     std::optional<formats::Bm15SpriteBank> quantum_sprite_bank;
-    struct SwarmerMesh {
+    struct ProjectileMesh {
         std::vector<std::array<std::int32_t, 3U>> vertices;
         std::vector<render::OriginalWeaponMeshFace> faces;
     };
-    std::optional<SwarmerMesh> swarmer_mesh;
+    std::optional<ProjectileMesh> swarmer_mesh;
+    std::optional<ProjectileMesh> missile_mesh;
     std::array<std::optional<formats::Bm15SpriteBank>, 5U> rear_object_sprite_banks;
     std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::HudSprite> fun_armor_banner;
@@ -2133,15 +2135,17 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
-        // Effect entry 3 points to this mode-1 model (r134); keep its
-        // source data local to the user's canonical resource.
-        constexpr std::size_t swarmer_model_offset = 6946U;
-        if (fire_sprite_bank_data.size() > swarmer_model_offset) {
+        // Effect entries 3 and 1 supply the Swarmer and Missile models.
+        // Source data stays local to the user's canonical resource.
+        for (const auto [offset, expected_mode, target] : {
+                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(6946U, 1U, &swarmer_mesh),
+                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(1978U, 0U, &missile_mesh)}) {
+            if (fire_sprite_bank_data.size() > offset) {
             const auto decoded = formats::decode_asphalt_duell_mesh_payload(
-                std::span<const std::byte>{fire_sprite_bank_data}.subspan(swarmer_model_offset));
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(offset));
             if (const auto* mesh = std::get_if<formats::AsphaltDuellMeshPayloadView>(&decoded);
-                mesh && mesh->mode == 1U && mesh->vertex_count == 33U && mesh->face_count == 46U) {
-                SwarmerMesh candidate;
+                mesh && mesh->mode == expected_mode && mesh->vertex_count == 33U && mesh->face_count == 46U) {
+                ProjectileMesh candidate;
                 bool valid = true;
                 for (std::size_t v = 0; v < mesh->vertex_count; ++v) {
                     const auto source = mesh->vertex(v);
@@ -2164,8 +2168,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     }
                     candidate.faces.push_back(face);
                 }
-                if (valid) swarmer_mesh = std::move(candidate);
+                if (valid) *target = std::move(candidate);
             }
+        }
         }
         // Original car-local 13-frame plume, identified by the r118 draw trace.
         constexpr std::size_t low_health_bank_offset = 113592U;
@@ -3199,9 +3204,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 }
                 // Type-0 projectile ground shadows are drawn in the original
                 // shadow pass before vehicle and projectile models (r139).
-                if (swarmer_mesh && sample_rows == 1 && course.visibility) {
+                if ((swarmer_mesh || missile_mesh) && sample_rows == 1 && course.visibility) {
                     for (const auto& projectile : fun_projectile_shots) {
-                        if (projectile.weapon_id != 5) continue;
+                        const auto& mesh = projectile.weapon_id == 5 ? swarmer_mesh :
+                                           projectile.weapon_id == 3 ? missile_mesh : swarmer_mesh;
+                        if ((projectile.weapon_id != 5 && projectile.weapon_id != 3) || !mesh) continue;
                         const auto angles = render::original_weapon_mesh_angles(
                             projectile.motion.direction, projectile.follows_ground,
                             projectile.visual_ground_correction);
@@ -3210,7 +3217,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             original_camera_matrix, course_camera_offsets());
                         if (!angles || !origin) continue;
                         const auto base_view = captured_a1_main_matrix();
-                        const auto basis = render::original_swarmer_view_basis(base_view);
+                        const auto basis = render::original_weapon_mesh_view_basis(base_view,
+                            projectile.weapon_id == 5 ? 0.9F : 1.4F);
                         const auto posed = render::destruction_mesh_instance_matrix(basis, 1.0, *angles);
                         std::array<std::int32_t, 12U> transform{};
                         for (std::size_t j = 0; j < 12U; ++j)
@@ -3220,7 +3228,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         auto min_y = min_x;
                         auto max_x = std::numeric_limits<std::int32_t>::min();
                         auto max_y = max_x;
-                        for (const auto& v : swarmer_mesh->vertices) {
+                        for (const auto& v : mesh->vertices) {
                             min_x = std::min(min_x, v[0]); min_y = std::min(min_y, v[1]);
                             max_x = std::max(max_x, v[0]); max_y = std::max(max_y, v[1]);
                         }
@@ -4556,7 +4564,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     for (const auto* shot_ptr : ordered_shots) {
                         const auto& rendered_shot = *shot_ptr;
                         const auto& shot = rendered_shot.motion;
-                        if (rendered_shot.weapon_id == 5 && swarmer_mesh && sample_rows == 1) {
+                        const auto& mesh = rendered_shot.weapon_id == 5 ? swarmer_mesh :
+                                           rendered_shot.weapon_id == 3 ? missile_mesh : swarmer_mesh;
+                        if ((rendered_shot.weapon_id == 5 || rendered_shot.weapon_id == 3) && mesh && sample_rows == 1) {
                             const auto angles = render::original_weapon_mesh_angles(
                                 shot.direction, rendered_shot.follows_ground,
                                 rendered_shot.visual_ground_correction);
@@ -4565,7 +4575,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 original_camera_matrix, course_camera_offsets());
                             if (angles && origin) {
                                 const auto base_view = captured_a1_main_matrix();
-                                const auto basis = render::original_swarmer_view_basis(base_view);
+                                const auto basis = render::original_weapon_mesh_view_basis(base_view,
+                                    rendered_shot.weapon_id == 5 ? 0.9F : 1.4F);
                                 const auto composed = render::destruction_mesh_instance_matrix(basis, 1.0, *angles);
                                 const auto orientation_basis = captured_a1_face_orientation_matrix();
                                 const auto orientation_composed = render::destruction_mesh_instance_matrix(
@@ -4577,7 +4588,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 }
                                 const std::array<std::int32_t, 2U> screen{{(*origin)[0] - course.camera[0],
                                                                              (*origin)[1] - course.camera[1]}};
-                                const auto projection = render::project_original_weapon_mesh_mode1(swarmer_mesh->vertices, transform);
+                                const auto projection = render::project_original_weapon_mesh_mode1(mesh->vertices, transform);
                                 std::optional<render::NativeVisibilityRuns> cover;
                                 std::int32_t cover_top = 0;
                                 bool can_draw = static_cast<bool>(projection);
@@ -4597,7 +4608,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 }
                                 if (can_draw) {
                                     const auto depth = shot_depth(rendered_shot);
-                                    deferred_meshes.push_back({swarmer_mesh->vertices, swarmer_mesh->faces,
+                                    deferred_meshes.push_back({mesh->vertices, mesh->faces,
                                         transform, orientation, captured_a1_light, screen, std::move(cover),
                                         cover_top, static_cast<std::uint16_t>(rendered_shot.layer == 0 ? 6U : 4U),
                                         body_depth && depth && depth.point.depth > body_depth.point.depth,

@@ -1213,7 +1213,7 @@
   },
   "fn_00411e10": {
    "binary_understanding": "analyzed",
-   "rationale": "Pinned x86 and original Laser and purchased Disruptor draws establish their subtype-4 routing and palette selectors; the Disruptor matches 16 captured draw buffers with original origins and visibility and five prepared state-aligned gameplay shot regions, plus one larger first-frame car region. One purchased Plasma capture identifies subtype 1 and effect 21 frame 0; nine Quantumtorpedo scene records verify all six lifetime-selected frames and effect 23. Other subtypes and full-scene parity remain unverified. See MCR-13-LASER-PRESENTATION.md."
+   "rationale": "Pinned x86 and original Laser and purchased Disruptor draws establish their subtype-4 routing and palette selectors; the Disruptor matches 16 captured draw buffers with original origins and visibility and five prepared state-aligned gameplay shot regions, plus one larger first-frame car region. One purchased Plasma capture identifies subtype 1 and effect 21 frame 0; nine Quantumtorpedo scene records verify all six lifetime-selected frames and effect 23. Purchased Missile subtype 0 selects the captured model and two prepared regions match; other subtypes and full-scene parity remain unverified. See MCR-13-LASER-PRESENTATION.md and MCR-13-MISSILE-VISUAL.md."
   },
   "fn_004125c0": {
    "binary_understanding": "analyzed",

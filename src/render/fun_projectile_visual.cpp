@@ -46,12 +46,17 @@ std::optional<std::array<std::int16_t, 3U>> original_weapon_mesh_angles(
 
 std::array<float, 16U> original_swarmer_view_basis(
     std::span<const float, 16U> view_basis) noexcept {
+    return original_weapon_mesh_view_basis(view_basis, 0.9F);
+}
+
+std::array<float, 16U> original_weapon_mesh_view_basis(
+    std::span<const float, 16U> view_basis, float scale) noexcept {
     std::array<float, 16U> result{};
     std::copy(view_basis.begin(), view_basis.end(), result.begin());
     for (std::size_t row = 0; row < 3U; ++row)
         for (std::size_t col = 0; col < 3U; ++col)
             result[row * 4U + col] = static_cast<float>(
-                static_cast<double>(result[row * 4U + col]) * 0.9F);
+                static_cast<double>(result[row * 4U + col]) * scale);
     return result;
 }
 
