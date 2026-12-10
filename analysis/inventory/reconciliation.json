@@ -2528,6 +2528,7 @@
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
+     "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
      "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md",
@@ -2810,6 +2811,7 @@
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
+     "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
      "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
     ]
@@ -8599,7 +8601,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` (kind 1, lifetime 12) and `c8_offroad_dust` (kind 2, cooldown `life_pct`)",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "The native local-projectile path uses the shared pool; 24 Swarmer puff records match a prepared Original run ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#projectile-smoke-trails-round-140145)). Hosted participants and other projectile cases remain unverified. Kinds 4/5 verified statically in `0x41306e..0x41309f` and `0x40b468..0x40b4c7`; theme-1/9 captures not yet run.",
+     "limitations": "The native local-projectile path uses the shared pool; 24 Swarmer puff records match a prepared Original run ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#projectile-smoke-trails-round-140145)). Two aligned world-43 Missile smoke-pool samples match all 10 puffs after preparing the observed gate ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#world-43-missile-gameplay-and-model-0-colors-rounds-190197)); general live phase, hosted participants and other projectile cases remain unverified. Kinds 4/5 verified statically in `0x41306e..0x41309f` and `0x40b468..0x40b4c7`; theme-1/9 captures not yet run.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -9618,7 +9620,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for source vertex XYZ in the started-race samples (rows 0\u20137, after row-specific translation) and for the indexed texture buffers of the picker samples (rows 0\u20137, variant 8)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The race loader now applies the observed model-4 texture-average color substitution; all 132 captured body-face colors match and an aligned 60\u00d740 gameplay region is exact ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#car-flat-color-correction-and-residual-attribution-round-146)). Seven captured model-4 variant-4 target body-face records also match resource 309 after the same substitution ([EMP evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)). Other models and variants remain unverified. The parser is structural, not a complete decoder. The picker allocation's source-XYZ prefix does not match DAT (lifecycle discrepancy, open). The 104-resource pipeline passes are not comparisons.",
+     "limitations": "The race loader now applies the observed model-4 texture-average color substitution; all 132 captured body-face colors match and an aligned 60\u00d740 gameplay region is exact ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#car-flat-color-correction-and-residual-attribution-round-146)). Seven captured model-4 variant-4 target body-face records also match resource 309 after the same substitution ([EMP evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)). Two captured model-0 paint-8 body-face records also match after the pinned five-key, mask-0x85 color replacement ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#world-43-missile-gameplay-and-model-0-colors-rounds-190197)). Other models and variants remain unverified. The parser is structural, not a complete decoder. The picker allocation's source-XYZ prefix does not match DAT (lifecycle discrepancy, open). The 104-resource pipeline passes are not comparisons.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_mesh_payload.hpp",

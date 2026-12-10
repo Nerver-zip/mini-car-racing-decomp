@@ -4890,7 +4890,8 @@ static char __fastcall hook_loop_step(void* coord) {
     if (!frozen) {
         rec_sim_tick = g_sim_ticks;
         if (coord && ((g_fun_swarmer_smoke_pixels == 1U && rec_sim_tick >= 495U && rec_sim_tick <= 520U) ||
-                      (g_fun_swarmer_smoke_pixels == 2U && rec_sim_tick >= 500U && rec_sim_tick <= 540U))) {
+                      (g_fun_swarmer_smoke_pixels == 2U && rec_sim_tick >= 500U && rec_sim_tick <= 540U) ||
+                      (g_fun_swarmer_smoke_pixels == 3U && rec_sim_tick >= 500U && rec_sim_tick <= 550U))) {
             static HANDLE pool_file = INVALID_HANDLE_VALUE;
             if (pool_file == INVALID_HANDLE_VALUE)
                 pool_file = CreateFileA(QA_IO_DIR "\\fun_swarmer_smoke_pool.bin", GENERIC_WRITE,

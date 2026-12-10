@@ -75,6 +75,8 @@ def main() -> int:
     ap.add_argument("--d27-probe", action="store_true",
                     help="FUN_D27_PROBE=1: log the slot stored ground (+0x314) at the edge call")
     ap.add_argument("--face-trace", action="store_true", help="FUN_FACE_TRACE=1 (D2 probe)")
+    ap.add_argument("--smoke-trace", action="store_true", help="capture the bounded Original smoke pool")
+    ap.add_argument("--scene-dump", action="store_true", help="capture bounded scene data at requested frames")
     ap.add_argument("--homing-probe", action="store_true",
                     help="FUN_HOMING_TARGET_PROBE=1 (fixture targets during guidance, ticks 504-510)")
     ap.add_argument("--homing-xy", default="",
@@ -86,6 +88,8 @@ def main() -> int:
     ap.add_argument("--end-tick", type=int, default=1100)
     ap.add_argument("--pose-um", default=pose_text(DEFAULT_POSE_UM),
                     help="x,y,z,yaw(urad),fx,fy in micro-units")
+    ap.add_argument("--capture-tick", type=int, action="append", default=[],
+                    help="capture the Original pre-HUD frame at this race tick (repeatable)")
     ap.add_argument("--iso", default="/mnt/asphalt")
     ap.add_argument("--timeout", default="900")
     args = ap.parse_args()
@@ -130,8 +134,15 @@ def main() -> int:
     else:
         lines += [f"FUN_PREPARE_POSE_WEAPON={args.weapon}",
                   f"KEY={args.fire_tick}:{args.fire_hold_until}:0x{FRONT1_MASK:02x}"]
+    if any(tick < 0 or tick > args.end_tick for tick in args.capture_tick):
+        raise SystemExit("capture ticks must fall within the run")
+    lines += [f"FUN_CAPTURE={tick}" for tick in args.capture_tick]
     if args.face_trace:
         lines.append("FUN_FACE_TRACE=1")
+    if args.smoke_trace:
+        lines.append("FUN_SWARMER_SMOKE_PIXELS=3")
+    if args.scene_dump:
+        lines.append("SCENE_DUMP=1")
     if args.d27_probe:
         lines.append("FUN_D27_PROBE=1")
     if args.homing_probe:
@@ -163,6 +174,8 @@ def main() -> int:
         "weapon_id": args.weapon if args.weapon is not None else "rear-clustermine",
         "rear_mine": args.rear_mine,
         "face_trace": args.face_trace,
+        "smoke_trace": args.smoke_trace,
+        "scene_dump": args.scene_dump,
         "d27_probe": args.d27_probe,
         "homing_probe": args.homing_probe,
         "homing_xy_um": args.homing_xy,
@@ -170,6 +183,7 @@ def main() -> int:
         "fire_tick": args.fire_tick,
         "fire_hold_until": args.fire_hold_until,
         "end_tick": args.end_tick,
+        "capture_ticks": args.capture_tick,
         "pose_um_x_y_z_yaw_fx_fy": list(values),
         "runner_exit": proc.returncode,
         "shim_sha256": sha256(SHIM_DLL),
@@ -180,7 +194,7 @@ def main() -> int:
     }
     for name in ("fun_proj_state.bin", "fun_proj_edge_calls.bin", "fun_proj_ground_calls.bin",
                  "fun_proj_face_calls.bin", "fun_homing_target.bin", "fun_launch_car.bin",
-                 "fun_rear_objects.bin", "telemetry.bin", "fun_state.bin"):
+                 "fun_rear_objects.bin", "fun_swarmer_smoke_pool.bin", "telemetry.bin", "fun_state.bin"):
         path = qa_io / name
         if path.is_file():
             manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}

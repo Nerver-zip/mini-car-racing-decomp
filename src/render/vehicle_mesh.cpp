@@ -166,6 +166,25 @@ bool replace_vehicle_face_color_with_texture_average(
     return true;
 }
 
+bool apply_original_vehicle_race_face_colors(
+    VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
+    std::size_t model) noexcept {
+    if (model == 0U) {
+        // FUN_0041dd00: texture mask 0x85 and five packed RGB keys.
+        constexpr std::array<std::array<std::uint8_t, 3U>, 5U> keys{{
+            {255U, 255U, 0U}, {0U, 0U, 255U}, {0U, 255U, 255U},
+            {0U, 255U, 0U}, {146U, 146U, 0U},
+        }};
+        for (const auto key : keys)
+            if (!replace_vehicle_face_color_with_texture_average(mesh, payload, 0x85U, key))
+                return false;
+    } else if (model == 4U) {
+        return replace_vehicle_face_color_with_texture_average(mesh, payload, 0x9U,
+                                                              {200U, 200U, 200U});
+    }
+    return true;
+}
+
 VehicleMeshResult prepare_vehicle_mesh(
     const formats::AsphaltDuellMeshPayloadView& payload) {
     if (payload.vertex_count == 0U) {

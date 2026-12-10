@@ -1907,11 +1907,8 @@ build_canonical_destruction_geometry(
     if (wheel_texture && !render::append_pinned_wheel_texture(material_copy, *wheel_texture))
         throw std::runtime_error("pinned wheel texture could not bind its palette");
     auto race_mesh = *mesh;
-    // FUN_0041e4b5 supplies model 4's texture mask 0x9 and RGB key
-    // 0xc8c8c8 to FUN_00417ae0; r146 captures the resulting face colors.
-    if (model == 4U && !render::replace_vehicle_face_color_with_texture_average(
-            race_mesh, *payload, 0x9U, {200U, 200U, 200U}))
-        throw std::runtime_error("model 4 face-color substitution failed");
+    if (!render::apply_original_vehicle_race_face_colors(race_mesh, *payload, model))
+        throw std::runtime_error("vehicle race face-color substitution failed");
     return {model, variant, *resource_id, std::move(encoded), *payload, std::move(race_mesh),
             std::move(material_copy), std::move(prepared_race_body_source),
             std::move(race_projection)};
@@ -3221,7 +3218,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             const simulation::OriginalSmokePool& active_smoke_pool) {
             if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
                 std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr ||
-                std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr)
+                std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr ||
+                std::getenv("MCR_QA_FUN_STEEP_MISSILE") != nullptr)
                 qa_smoke_snapshot = active_smoke_pool;
             hud_arrow_alpha = render::hidden_vehicle_arrow_next_alpha(
                 hud_arrow_alpha, hud_arrow_previous_view_flag);
@@ -5977,7 +5975,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                             if ((std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
                                  std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr ||
-                                 std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr) && qa_smoke_snapshot) {
+                                 std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr ||
+                                 std::getenv("MCR_QA_FUN_STEEP_MISSILE") != nullptr) && qa_smoke_snapshot) {
                                 std::ofstream smoke_trace(directory / ("race" + std::to_string(race) + "_" +
                                     std::to_string(race_tick) + "-smoke.txt"));
                                 smoke_trace << std::setprecision(17) << "gate=" << qa_smoke_snapshot->cursor_gate() << '\n';

@@ -248,6 +248,16 @@ int main() {
                         mesh, *payload, 1U, {32U, 128U, 192U}) &&
                     mesh.faces[0].raw_color_components == std::array<std::uint8_t, 3>{127U, 0U, 0U},
                     "race loader replaces matching face key with selected texture average");
+        constexpr std::array<std::array<std::uint8_t, 3>, 5> model0_keys{{
+            {255U, 255U, 0U}, {0U, 0U, 255U}, {0U, 255U, 255U},
+            {0U, 255U, 0U}, {146U, 146U, 0U},
+        }};
+        for (const auto key : model0_keys) {
+            mesh.faces[0].raw_color_components = key;
+            ok &= check(payload && mcr::render::apply_original_vehicle_race_face_colors(mesh, *payload, 0U) &&
+                        mesh.faces[0].raw_color_components == std::array<std::uint8_t, 3>{127U, 0U, 0U},
+                        "model-0 race loader replaces all captured color keys");
+        }
         const auto invalid = make_material_payload(true);
         const auto bad_parsed = mcr::formats::decode_asphalt_duell_mesh_payload(invalid);
         const auto* bad = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&bad_parsed);

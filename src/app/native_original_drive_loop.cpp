@@ -928,6 +928,23 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 state.vel_x = state.vel_y = 0.0;
                 std::cout << "fun_qa_fixture=weapon_occlusion_pose tick=399" << std::endl;
             }
+            // Prepared world-43 Missile ascent, matching the Original car at
+            // its tick 503; projectile updates remain on the normal path.
+            if (fun_session && !qa_script.empty() && qa_script_tick == 400U &&
+                std::getenv("MCR_QA_FUN_STEEP_MISSILE") != nullptr) {
+                state.pos_x = -3.37;
+                state.pos_y = 3.2;
+                state.pos_z = 0.0;
+                state.yaw = 1.5707004532007447;
+                state.forward_x = 9.587359400504985e-05;
+                state.forward_y = 0.999999995404127;
+                state.forward_z = 0.0;
+                state.vel_x = state.vel_y = 0.0;
+                // The prepared Original starts its projectile at gate 0;
+                // align the opt-in fixture's smoke-pool phase before firing.
+                smoke_pool.step_lifetimes(1);
+                std::cout << "fun_qa_fixture=steep_missile_pose tick=399" << std::endl;
+            }
             // Counterpart of the prepared r135 Original Swarmer pose. Only
             // the car pose is prepared; firing and projectile state remain
             // on the ordinary simulation path.

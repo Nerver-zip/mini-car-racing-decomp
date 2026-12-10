@@ -125,7 +125,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
-    profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", 0]], "players": [0]}))
+    # r196's Original model-0 face data identifies paint 8 (resource 274).
+    emblem = 8 if env.get("MCR_QA_FUN_STEEP_MISSILE") else 0
+    profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", emblem]], "players": [0]}))
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
     # Two Laser pulls (ticks 400 and 480) are needed to destroy one controlled participant.
@@ -312,6 +314,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 checkpoint("click", "championship_garage", x=186, y=395)
                 checkpoint("click", "championship_menu", x=596, y=456)
             checkpoint("click", "course_selector", x=55, y=440)
+            if env.get("MCR_QA_FUN_STEEP_MISSILE"):
+                checkpoint("click", "course_selector", x=510, y=239, course=1)
+                checkpoint("click", "course_selector", x=510, y=239, course=2)
 
             for track in range(track_count):
                 frames = [directory / "race1_380.ppm", directory / "race1_480.ppm"]
@@ -341,6 +346,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if mine_physical:
                     smoke.send_input(smoke.KEY_HELPER, "Alt_L", "320", "240", "--hold-ms", "300", environment=env)
                 scenario.wait_race_frame(frames[1], process, timeout=timeout)
+                if env.get("MCR_QA_FUN_STEEP_MISSILE") and evidence_ticks:
+                    scenario.wait_race_frame(directory / f"race1_{max(evidence_ticks)}.ppm", process, timeout=timeout)
                 if (fixture_active and name == "keep") or cluster_hit_fixture or nitro_motion_fixture or jumpjet_fixture or upgraded_motion_fixture or controlled_participants:
                     scenario.wait_race_frame(keep_frame, process, timeout=timeout)
                 if repair_fixture or ammo_pickup_fixture or cluster_fixture:
@@ -375,7 +382,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 scenario.wait_race_box(process_log, box_count, process, timeout=timeout)
                 output = process_log.read_text(errors="replace")
                 starts = re.findall(r"drive_start=course_resource=(\d+)", output)
-                if not starts or int(starts[-1]) != 41 + track:
+                expected_world = 43 if env.get("MCR_QA_FUN_STEEP_MISSILE") else 41 + track
+                if not starts or int(starts[-1]) != expected_world:
                     raise RuntimeError(f"{name} track {track}: wrong loaded world: {starts[-1:]}")
                 sessions = list(re.finditer(r"fun_session=mode=(\d+) limit_kind=(\w+) limit=(\d+) participants=(\d+)", output))
                 expected_mode = {"deathmatch": 0, "capture": 1, "keep": 2}[name]
@@ -383,6 +391,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if not sessions or int(sessions[-1].group(1)) != expected_mode or int(sessions[-1].group(4)) != expected_participants:
                     raise RuntimeError(f"{name} track {track}: incorrect mode or participant count")
                 session_output = output[sessions[-1].start():]
+                if env.get("MCR_QA_FUN_STEEP_MISSILE") and (
+                        not missile_fixture or "fun_qa_fixture=steep_missile_pose tick=399" not in session_output):
+                    raise RuntimeError("steep Missile pose fixture did not run")
                 if env.get("MCR_QA_FUN_SWARMER_MATCH") and (
                         not swarmer_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Swarmer pose fixture did not run")
@@ -719,7 +730,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             if not trace.is_file():
                                 raise RuntimeError(f"missing projectile trace for tick {tick}")
                             shutil.copyfile(trace, capture_output / f"{name}-track-{track}-tick-{tick}.txt")
-                        if env.get("MCR_QA_FUN_SWARMER_MATCH") or env.get("MCR_QA_FUN_HOMING_MATCH") or env.get("MCR_QA_FUN_EMP_SAME_MODEL"):
+                        if (env.get("MCR_QA_FUN_SWARMER_MATCH") or env.get("MCR_QA_FUN_HOMING_MATCH") or
+                                env.get("MCR_QA_FUN_EMP_SAME_MODEL") or env.get("MCR_QA_FUN_STEEP_MISSILE")):
                             smoke_trace = directory / f"race1_{tick}-smoke.txt"
                             if not smoke_trace.is_file():
                                 raise RuntimeError(f"missing smoke trace for tick {tick}")
@@ -732,7 +744,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if controlled_participants and not env.get("MCR_QA_FUN_EMP_IMPACT"):
                     check_controlled_rows(last_session(result_output))
                 checkpoint("click", "overall_rating", x=319, y=386)
-                checkpoint("click", "course_selector", x=319, y=386, course=track)
+                checkpoint("click", "course_selector", x=319, y=386,
+                           course=2 if env.get("MCR_QA_FUN_STEEP_MISSILE") else track)
                 suffix = " objective=passed" if fixture_active else ""
                 if missile_fixture:
                     suffix += " missile_fire=passed@400"
@@ -746,8 +759,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     suffix += " ammo_pickup=passed"
                 if controlled_participants:
                     suffix += f" controlled_participants={controlled_participants}" + ("_emp_hit=passed" if env.get("MCR_QA_FUN_EMP_IMPACT") else "_kill=passed")
-                print(f"PASS mode={name} track={track} resource={41 + track}{suffix}", flush=True)
-                if track < 10:
+                print(f"PASS mode={name} track={track} resource={expected_world}{suffix}", flush=True)
+                if track < 10 and not env.get("MCR_QA_FUN_STEEP_MISSILE"):
                     checkpoint("click", "course_selector", x=510, y=239, course=track + 1)
             return 0
         except Exception:
@@ -919,6 +932,9 @@ def main():
             args.armor_fixture or args.ammo_pickup_fixture or args.repair_fixture or
             args.missile_fixture or args.objective_fixture or args.finish_fixture):
         raise RuntimeError("--plasma-fixture requires --mode capture --track-count 1 and no other fixture")
+    if os.environ.get("MCR_QA_FUN_STEEP_MISSILE") and (
+            not args.missile_fixture or args.mode != "capture" or args.track_count != 1):
+        raise RuntimeError("steep Missile evidence requires a single Capture Missile fixture")
     if args.missile_fixture and (
             (args.mode != "capture" and not (args.mode == "deathmatch" and args.controlled_participants and os.environ.get("MCR_QA_FUN_EMP_IMPACT"))) or args.track_count != 1 or
             args.laser_fixture or args.laser_physical or args.machinegun_fixture or

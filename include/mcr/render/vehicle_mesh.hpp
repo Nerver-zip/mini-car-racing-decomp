@@ -138,6 +138,12 @@ using VehicleMeshResult = std::variant<VehicleMesh, VehicleMeshError>;
     VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
     std::uint32_t texture_mask, std::array<std::uint8_t, 3U> key) noexcept;
 
+// Reconstructs race-loader color keys for the directly verified model rows.
+// Other rows are left unchanged until their loader tables are verified.
+[[nodiscard]] bool apply_original_vehicle_race_face_colors(
+    VehicleMesh& mesh, const formats::AsphaltDuellMeshPayloadView& payload,
+    std::size_t model) noexcept;
+
 // Applies only the reversible viewer centering and uniform scaling recorded
 // in VehicleMesh; source-format coordinates remain available unchanged.
 [[nodiscard]] std::array<float, 3> viewer_position(
