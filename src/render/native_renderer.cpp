@@ -352,6 +352,7 @@ struct NativeRenderer::Impl {
     std::vector<NativeSmokeRibbonQuad> race_smoke_ribbons;
     std::optional<NativeRaceGhost> race_ghost;
     std::vector<NativeRaceWeaponQuad> race_weapon_quads;
+    std::vector<NativeRaceWeaponMesh> race_weapon_meshes;
     bool race_projection_clipping_succeeded{};
     GLuint texture_vao{};
     GLuint texture_vbo{};
@@ -1143,6 +1144,18 @@ struct NativeRenderer::Impl {
             throw std::runtime_error(
                 "race smoke/dust ribbons could not be composited into the frame");
         }
+        const auto draw_weapon_meshes = [&](bool after_car) {
+            for (const auto& mesh : race_weapon_meshes) {
+                if (mesh.after_car != after_car) continue;
+                if (!rasterize_original_flat_weapon_mesh_mode1(
+                        resolved_pixels, surface_width, surface_height, mesh.vertices,
+                        mesh.faces, mesh.transform, mesh.orientation, mesh.light, mesh.origin,
+                        mesh.visibility ? &*mesh.visibility : nullptr, mesh.visibility_top,
+                        mesh.visibility_mask))
+                    throw std::runtime_error("deferred weapon mesh rejected its frame buffer");
+            }
+        };
+        if (race_projection_enabled) draw_weapon_meshes(false);
         scanline_geometry_pixels = 0U;
         scanline_visible_geometry_spans = 0U;
 
@@ -1514,6 +1527,7 @@ struct NativeRenderer::Impl {
             covered.swap(player_covered);
         }
         if (race_projection_enabled) {
+            draw_weapon_meshes(true);
             for (const auto& quad : race_weapon_quads) {
                 if (quad.width != surface_width || quad.height > surface_height ||
                     !rasterize_original_weapon_visual_unoccluded(
@@ -2050,6 +2064,10 @@ void NativeRenderer::replace_race_smoke_ribbons(
 
 void NativeRenderer::replace_race_ghost(NativeRaceGhost ghost) {
     impl_->race_ghost = std::move(ghost);
+}
+
+void NativeRenderer::replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh> meshes) {
+    impl_->race_weapon_meshes = std::move(meshes);
 }
 
 void NativeRenderer::replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads) {

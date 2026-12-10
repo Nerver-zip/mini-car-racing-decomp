@@ -284,10 +284,17 @@ inline constexpr std::int16_t kOriginalSmokeStepsBeforeGreen = 359;
 class OriginalSmokePool {
 public:
     static constexpr std::size_t kWheelCount = 4U;
+    static constexpr std::size_t kEmitterCount = 80U;
     static constexpr std::size_t kSlotsPerWheel = 12U;
     static constexpr std::int16_t kPuffLifetime = 12;
 
+    // Allocate a non-wheel emitter from the original 80-slot pool.
+    void reserve_participant_emitters(std::size_t participant_count) noexcept;
+    [[nodiscard]] std::optional<std::size_t> allocate_dynamic();
     void emit(std::size_t wheel, const OriginalSmokePuff& puff);
+    // Projectile emissions precede the Original global aging pass, whereas
+    // the native driver step has already advanced that shared pass.
+    void emit_projectile(std::size_t emitter, const OriginalSmokePuff& puff);
     // FUN_00413220: age every slot once.
     void step_lifetimes(std::int16_t elapsed_ticks = 1);
     void clear() noexcept;
@@ -301,17 +308,18 @@ public:
     [[nodiscard]] std::uint32_t cursor_gate() const noexcept { return cursor_gate_; }
 
 private:
-    std::array<std::array<OriginalSmokePuff, kSlotsPerWheel>, kWheelCount> slots_{};
+    std::array<std::array<OriginalSmokePuff, kSlotsPerWheel>, kEmitterCount> slots_{};
     // FUN_00413060 per-wheel ring cursors (+0x120), active flags (+0x134),
     // monotonic sequence counters (+0x138), and the shared owner +0x62d4 gate
     // The
     // observed gate after coordinator tick g (+0x41074) is (-g) mod 3, so a
     // pool stepped once per tick from race load starts at 0. FUN_00412f50
     // (0x412fb4) writes 2; the steps between that and tick 0 are not traced.
-    std::array<std::size_t, kWheelCount> cursors_{};
-    std::array<std::uint16_t, kWheelCount> sequences_{};
-    std::array<bool, kWheelCount> active_{};
+    std::array<std::size_t, kEmitterCount> cursors_{};
+    std::array<std::uint16_t, kEmitterCount> sequences_{};
+    std::array<bool, kEmitterCount> active_{};
     std::uint32_t cursor_gate_{0U};
+    std::size_t reserved_emitters_{kWheelCount};
     std::uint64_t generation_{};
 };
 

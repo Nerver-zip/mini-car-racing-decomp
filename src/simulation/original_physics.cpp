@@ -758,8 +758,26 @@ std::vector<SkidMarkSegment> SkidMarkPool::take_emitted_segments() noexcept {
     return emitted;
 }
 
+void OriginalSmokePool::reserve_participant_emitters(std::size_t participant_count) noexcept {
+    reserved_emitters_ = std::min(participant_count, kEmitterCount / kWheelCount) * kWheelCount;
+}
+
+std::optional<std::size_t> OriginalSmokePool::allocate_dynamic() {
+    // FUN_00412fd0 scans from the driver-reserved emitters to slot 79.
+    for (std::size_t i = reserved_emitters_; i < kEmitterCount; ++i) {
+        if (active_[i]) continue;
+        slots_[i] = {};
+        cursors_[i] = 0U;
+        sequences_[i] = 0U;
+        active_[i] = true;
+        ++generation_;
+        return i;
+    }
+    return std::nullopt;
+}
+
 void OriginalSmokePool::emit(std::size_t wheel, const OriginalSmokePuff& puff) {
-    if (wheel >= kWheelCount) return;
+    if (wheel >= kEmitterCount) return;
     // FUN_00413060 0x4130a0..0x4130ca: mark trail active, advance the per-wheel
     // ring cursor only when the shared gate (owner +0x62d4) is zero, wrapping at
     // 12 slots, then assign monotonic sequence (+0x138) on every call.
@@ -773,6 +791,20 @@ void OriginalSmokePool::emit(std::size_t wheel, const OriginalSmokePuff& puff) {
     ++generation_;
 }
 
+void OriginalSmokePool::emit_projectile(std::size_t emitter, const OriginalSmokePuff& puff) {
+    if (emitter >= kEmitterCount) return;
+    active_[emitter] = true;
+    // At this point the native coordinator already advanced gate 0 -> 2.
+    // Reconstruct the Original's gate at the earlier projectile emission.
+    if (cursor_gate_ == 2U)
+        cursors_[emitter] = (cursors_[emitter] + 1U) % kSlotsPerWheel;
+    auto stored = puff;
+    stored.sequence = sequences_[emitter]++;
+    if (stored.lifetime >= 0) --stored.lifetime;
+    slots_[emitter][cursors_[emitter]] = stored;
+    ++generation_;
+}
+
 void OriginalSmokePool::step_lifetimes(std::int16_t elapsed_ticks) {
     // FUN_00413220 0x413223..0x413245: the shared cursor gate cycles 2,1,0.
     for (std::int16_t t = 0; t < elapsed_ticks; ++t) {
@@ -782,7 +814,7 @@ void OriginalSmokePool::step_lifetimes(std::int16_t elapsed_ticks) {
             --cursor_gate_;
         }
     }
-    for (std::size_t w = 0; w < kWheelCount; ++w) {
+    for (std::size_t w = 0; w < kEmitterCount; ++w) {
         if (!active_[w]) continue;
         bool any_alive = false;
         for (auto& slot : slots_[w]) {
@@ -807,7 +839,7 @@ void OriginalSmokePool::clear() noexcept {
 
 const OriginalSmokePuff* OriginalSmokePool::puff(std::size_t wheel,
                                                  std::size_t slot) const noexcept {
-    if (wheel >= kWheelCount || slot >= kSlotsPerWheel) return nullptr;
+    if (wheel >= kEmitterCount || slot >= kSlotsPerWheel) return nullptr;
     return &slots_[wheel][slot];
 }
 
@@ -824,7 +856,7 @@ std::vector<OriginalSmokePuff> OriginalSmokePool::alive_puffs() const {
 std::vector<OriginalSmokePuff> OriginalSmokePool::wheel_trail_puffs(
     std::size_t wheel) const {
     std::vector<OriginalSmokePuff> trail;
-    if (wheel >= kWheelCount || !active_[wheel]) return trail;
+    if (wheel >= kEmitterCount || !active_[wheel]) return trail;
     trail.reserve(kSlotsPerWheel);
     for (std::size_t offset = 0U; offset < kSlotsPerWheel; ++offset) {
         const auto slot_index =

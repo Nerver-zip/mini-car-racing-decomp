@@ -1765,6 +1765,7 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
@@ -1791,6 +1792,7 @@
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
@@ -1923,6 +1925,16 @@
     ]
    },
    {
+    "address": "0x00412e50",
+    "function_id": "fn_00412e50",
+    "function_name": "FUN_00412e50",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
+    ]
+   },
+   {
     "address": "0x00412f50",
     "function_id": "fn_00412f50",
     "function_name": "FUN_00412f50",
@@ -1930,7 +1942,18 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
+    ]
+   },
+   {
+    "address": "0x00412fd0",
+    "function_id": "fn_00412fd0",
+    "function_name": "FUN_00412fd0",
+    "gap_start": null,
+    "mapping": "one_to_one",
+    "mentions": [
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -1943,7 +1966,8 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -1956,7 +1980,8 @@
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -4253,7 +4278,8 @@
      "analysis/evidence/FRONTEND-CAR-GRAPHICS.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -5747,10 +5773,10 @@
   ],
   "mapping_counts": {
    "contained_in_recognized_function": 13,
-   "one_to_one": 417,
+   "one_to_one": 419,
    "outside_recognized_functions": 5
   },
-  "unique_addresses": 435
+  "unique_addresses": 437
  },
  "evidence_only_addresses": [
   {
@@ -8553,7 +8579,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` (kind 1, lifetime 12) and `c8_offroad_dust` (kind 2, cooldown `life_pct`)",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Kinds 4/5 verified statically in `0x41306e..0x41309f` and `0x40b468..0x40b4c7`; theme-1/9 captures not yet run.",
+     "limitations": "The native local-projectile path uses the shared pool; 24 Swarmer puff records match a prepared Original run ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#projectile-smoke-trails-round-140145)). Hosted participants and other projectile cases remain unverified. Kinds 4/5 verified statically in `0x41306e..0x41309f` and `0x40b468..0x40b4c7`; theme-1/9 captures not yet run.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",

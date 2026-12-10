@@ -2615,6 +2615,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         simulation::SkidMarkPool skid_marks;
         // FUN_00413060/FUN_00413220 drift-smoke pool (kind 1, slip > 30).
         simulation::OriginalSmokePool drift_smoke;
+        std::optional<simulation::OriginalSmokePool> qa_smoke_snapshot;
         const auto make_course_initial_state = [&] {
             // The first Fun player appears to use descriptor 0; intermediate
             // callbacks and the runtime pose still require verification.
@@ -3142,6 +3143,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             const simulation::OriginalVehicleState& stepped_state,
             const simulation::SkidMarkPool& active_skid_marks,
             const simulation::OriginalSmokePool& active_smoke_pool) {
+            if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr)
+                qa_smoke_snapshot = active_smoke_pool;
             hud_arrow_alpha = render::hidden_vehicle_arrow_next_alpha(
                 hud_arrow_alpha, hud_arrow_previous_view_flag);
             hud_arrow_position_valid = false;
@@ -3153,6 +3156,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 hud_display_destroyed ? hud_frozen_state : stepped_state;
             ++scene_profile.scene_updates;
             renderer.replace_race_weapon_quads({});
+            renderer.replace_race_weapon_meshes({});
             synchronize_skid_generation(active_skid_marks);
             const auto next_camera = camera_origin_for_state(active_state);
             if (!next_camera) {
@@ -4545,6 +4549,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         });
                     }
                     std::vector<render::NativeRaceWeaponQuad> deferred_quads;
+                    std::vector<render::NativeRaceWeaponMesh> deferred_meshes;
                     for (const auto* shot_ptr : ordered_shots) {
                         const auto& rendered_shot = *shot_ptr;
                         const auto& shot = rendered_shot.motion;
@@ -4591,12 +4596,14 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                     if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
                                     else can_draw = false;
                                 }
-                                if (can_draw && render::rasterize_original_flat_weapon_mesh_mode1(
-                                        composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
-                                        static_cast<std::int32_t>(course.raster.height), swarmer_mesh->vertices,
-                                        swarmer_mesh->faces, transform, orientation, captured_a1_light, screen,
-                                        cover ? &*cover : nullptr, cover_top,
-                                        rendered_shot.layer == 0 ? 6U : 4U)) continue;
+                                if (can_draw) {
+                                    const auto depth = shot_depth(rendered_shot);
+                                    deferred_meshes.push_back({swarmer_mesh->vertices, swarmer_mesh->faces,
+                                        transform, orientation, captured_a1_light, screen, std::move(cover),
+                                        cover_top, static_cast<std::uint16_t>(rendered_shot.layer == 0 ? 6U : 4U),
+                                        body_depth && depth && depth.point.depth > body_depth.point.depth});
+                                    continue;
+                                }
                             }
                         }
                         if (rendered_shot.weapon_id == 2 && plasma_sprite_bank) {
@@ -4681,6 +4688,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                     }
                     renderer.replace_race_weapon_quads(std::move(deferred_quads));
+                    renderer.replace_race_weapon_meshes(std::move(deferred_meshes));
                     // Rear objects use the decoded DAT 357 BM15 banks when available
                     // (0=mine, 1=oil, 2=glue, 3=EMP mine, 4=cluster mine), falling
                     // back to a 3x3 marker only when DAT 357 is unavailable.
@@ -5127,7 +5135,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                   : std::nullopt;
             // FUN_00424610 prepends type-2 nodes to the +0x1ac08 list
             // (0x42473f..0x424748), so the wheel trails draw 3, 2, 1, 0.
-            for (std::size_t wheel = simulation::OriginalSmokePool::kWheelCount;
+            for (std::size_t wheel = simulation::OriginalSmokePool::kEmitterCount;
                  wheel-- > 0U;) {
                 const auto trail = active_smoke_pool.wheel_trail_puffs(wheel);
                 if (trail.size() < 2U) continue;
@@ -5791,6 +5799,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 if (p) trace << " screen=" << (*p)[0] - course.camera[0]
                                              << ',' << (*p)[1] - course.camera[1];
                                 trace << '\n';
+                            }
+                            if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr && qa_smoke_snapshot) {
+                                std::ofstream smoke_trace(directory / ("race" + std::to_string(race) + "_" +
+                                    std::to_string(race_tick) + "-smoke.txt"));
+                                smoke_trace << std::setprecision(17) << "gate=" << qa_smoke_snapshot->cursor_gate() << '\n';
+                                for (std::size_t emitter = 4U; emitter < 10U; ++emitter) {
+                                    const auto trail = qa_smoke_snapshot->wheel_trail_puffs(emitter);
+                                    for (const auto& puff : trail)
+                                        smoke_trace << "emitter=" << emitter << " seq=" << puff.sequence
+                                            << " life=" << puff.lifetime << " kind=" << unsigned(puff.kind)
+                                            << " layer=" << unsigned(puff.layer) << " position=" << puff.x << ','
+                                            << puff.y << ',' << puff.z << " direction=" << puff.dir_x << ','
+                                            << puff.dir_y << '\n';
+                                }
                             }
                             if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr) {
                                 for (const auto& effect : laser_impact_visuals)

@@ -205,7 +205,8 @@ public:
     void update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
                 float half_extent, FunRefillState& equipment, const std::array<bool, 3U>& held,
                 const std::array<bool, 3U>& pressed,
-                std::span<const Target> extra_targets = {}) {
+                std::span<const Target> extra_targets = {},
+                OriginalSmokePool* smoke_pool = nullptr) {
         hits_.clear();
         expired_.clear();
         cue_requests_.clear();
@@ -242,6 +243,13 @@ public:
                                       definition->maximum_speed, definition->acceleration,
                                       definition->id, definition->impact_impulse,
                                       car_participant_, follows_ground, definition->homing});
+                    // FUN_00411390 allocates a trail only when definition byte
+                    // +0x08 is nonnegative; the emitter belongs to the shot.
+                    if (smoke_pool && (definition->id == 1 || definition->id == 3 ||
+                                       definition->id == 5 || definition->id == 6)) {
+                        if (const auto emitter = smoke_pool->allocate_dynamic())
+                            shots_.back().smoke_emitter = static_cast<std::int8_t>(*emitter);
+                    }
                 }
             }
         }
@@ -482,6 +490,21 @@ public:
                 cue_requests_.push_back({FunProjectileCueKind::shield, shot.weapon_id,
                                          *shield_position, false});
         }
+        // FUN_004117c0 emits surviving projectile trails after the movement
+        // and impact pass, before swap-and-recheck pool compaction.
+        if (smoke_pool) for (const auto& shot : shots_) {
+            if (shot.smoke_emitter < 0 || shot.lifetime < 0) continue;
+            const auto& d = shot.motion.direction;
+            const double magnitude = std::sqrt(static_cast<double>(d.x) * d.x +
+                                               static_cast<double>(d.y) * d.y);
+            if (!(magnitude > 0.0)) continue;
+            const auto kind = static_cast<std::uint8_t>(shot.weapon_id == 5 ? 3U : 0U);
+            smoke_pool->emit_projectile(static_cast<std::size_t>(shot.smoke_emitter), OriginalSmokePuff{
+                shot.motion.position.x, shot.motion.position.y, shot.motion.position.z,
+                original_smoke_initial_lifetime(kind, 0), static_cast<std::uint8_t>(shot.layer),
+                static_cast<float>(d.x / magnitude), static_cast<float>(d.y / magnitude),
+                kind, 0U, car.tick});
+        }
         // FUN_004125c0 compacts the pool by moving its last active record
         // into each expired slot, then examines that slot again.
         for (std::size_t i = 0; i < shots_.size();) {
@@ -523,6 +546,7 @@ public:
         bool follows_ground;
         bool homing;
         float visual_ground_correction{};
+        std::int8_t smoke_emitter{-1};
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }

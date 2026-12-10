@@ -310,6 +310,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         simulation::validate_extra_front_layout(options.extra_front_participants,
                                                 qa_stationary_count, fun_config.participants);
         fun_session.emplace(fun_config);
+        smoke_pool.reserve_participant_emitters(fun_config.participants);
         std::cout << "fun_session=mode=" << static_cast<unsigned>(fun_config.mode)
                   << " limit_kind=" << (fun_config.limit_kind == simulation::FunLimitKind::minutes ? "minutes" : "score")
                   << " limit=" << fun_config.limit
@@ -938,6 +939,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 state.forward_y = 0.0;
                 state.forward_z = 0.0;
                 state.vel_x = state.vel_y = 0.0;
+                // r141 records gate 0 after Original tick 504; the native
+                // fixture is 104 ticks earlier, so align this visual phase.
+                smoke_pool.step_lifetimes(1);
                 std::cout << "fun_qa_fixture=swarmer_match_pose tick=399" << std::endl;
             }
             if (qa_fun_objective && fun_session->ticks() == qa_objective_teleport_tick) {
@@ -1282,7 +1286,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     }
                     if (extra_front) extra_front->append_targets(local_shot_targets);
                     fun_front->world().update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
-                                       held, pressed, local_shot_targets);
+                                       held, pressed, local_shot_targets, &smoke_pool);
                     if (qa_fun_telemetry && prior_front[0].remaining != fun_equipment->front[0].remaining)
                         std::cout << "fun_qa_fire tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->front[0].remaining

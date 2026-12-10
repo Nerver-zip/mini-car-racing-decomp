@@ -474,6 +474,7 @@ static uint32_t g_fun_scene_order_trace = 0U;
 static uint32_t g_fun_shadow_pixels = 0U;
 static uint32_t g_fun_swarmer_mesh_pixels = 0U;
 static uint32_t g_fun_swarmer_shadow_pixels = 0U;
+static uint32_t g_fun_swarmer_smoke_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
 static uint32_t g_fun_fireball_pixels = 0U;
 static uint32_t g_fun_car_effect_pixels = 0U;
@@ -982,6 +983,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_swarmer_mesh_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SWARMER_SHADOW_PIXELS")) {
         g_fun_swarmer_shadow_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_SWARMER_SMOKE_PIXELS")) {
+        g_fun_swarmer_smoke_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SHADOW_PIXELS")) {
         g_fun_shadow_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SCENE_ORDER_TRACE")) {
@@ -2023,7 +2026,7 @@ static void __fastcall hook_smoke_quad(void* ctx, uint32_t unused_edx,
                                        const uint8_t* quad) {
     static HANDLE file = INVALID_HANDLE_VALUE;
     const uint32_t tick = g_pending_frame_sim_tick;
-    if (tick != 0xFFFFFFFFU && quad) {
+    if (g_smoke_dump && tick != 0xFFFFFFFFU && quad) {
         if (file == INVALID_HANDLE_VALUE) {
             file = CreateFileA(QA_IO_DIR "\\smoke_quads.bin", GENERIC_WRITE,
                                FILE_SHARE_READ, 0, CREATE_ALWAYS,
@@ -2067,8 +2070,41 @@ static void __fastcall hook_smoke_quad(void* ctx, uint32_t unused_edx,
             trace_pixels = 1;
         }
     }
+    /* Read-only bounded crop around the r138 Swarmer discrepancy. */
+    static HANDLE swarmer_file = INVALID_HANDLE_VALUE;
+    static uint32_t swarmer_rows = 0U;
+    uint32_t swarmer_buffer = 0U, swarmer_pitch = 0U;
+    if (g_fun_swarmer_smoke_pixels && ctx && quad && swarmer_rows < 128U &&
+        (tick == 504U || tick == 510U)) {
+        const uint8_t* c = (const uint8_t*)ctx;
+        swarmer_buffer = rd_u32(c, 0x2800U);
+        swarmer_pitch = rd_u32(c, 0x2890U);
+        const uint32_t height = rd_u32(c, 0x2894U), width = rd_u32(c, 0x2898U);
+        if (swarmer_buffer < 0x10000U || swarmer_buffer >= 0x7fff0000U ||
+            width != 640U || height != 220U || swarmer_pitch != 640U) swarmer_buffer = 0U;
+        if (swarmer_buffer && swarmer_file == INVALID_HANDLE_VALUE)
+            swarmer_file = CreateFileA(QA_IO_DIR "\\fun_swarmer_smoke_pixels.bin", GENERIC_WRITE,
+                FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (swarmer_buffer && swarmer_file != INVALID_HANDLE_VALUE) {
+            DWORD written = 0U;
+            const uint32_t header[] = {tick, swarmer_pitch, width, height};
+            WriteFile(swarmer_file, header, sizeof(header), &written, 0);
+            WriteFile(swarmer_file, quad, 0x50U, &written, 0);
+            for (uint32_t y = 60U; y < 110U; ++y)
+                WriteFile(swarmer_file, (const void*)(uintptr_t)(swarmer_buffer + (y * swarmer_pitch + 235U) * 2U),
+                    80U * 2U, &written, 0);
+        } else swarmer_buffer = 0U;
+    }
     typedef void (__fastcall *smoke_quad_fn)(void*, uint32_t, const uint8_t*);
     ((smoke_quad_fn)(uintptr_t)0x0043A090U)(ctx, unused_edx, quad);
+    if (swarmer_buffer) {
+        DWORD written = 0U;
+        for (uint32_t y = 60U; y < 110U; ++y)
+            WriteFile(swarmer_file, (const void*)(uintptr_t)(swarmer_buffer + (y * swarmer_pitch + 235U) * 2U),
+                80U * 2U, &written, 0);
+        ++swarmer_rows;
+    }
+
     if (trace_pixels) {
         const uint16_t* pixels = (const uint16_t*)(uintptr_t)buffer;
         for (unsigned int i = 0; i < 11U; ++i)
@@ -2767,7 +2803,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
-        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
+        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump && !g_fun_swarmer_smoke_pixels) continue;
         if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels && !g_fun_swarmer_shadow_pixels) continue;
         if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
@@ -2815,7 +2851,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
-        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
+        if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump && !g_fun_swarmer_smoke_pixels) continue;
         if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels && !g_fun_swarmer_shadow_pixels) continue;
         if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
@@ -4716,6 +4752,17 @@ static char __fastcall hook_loop_step(void* coord) {
 
     if (!frozen) {
         rec_sim_tick = g_sim_ticks;
+        if (g_fun_swarmer_smoke_pixels && coord && rec_sim_tick >= 495U && rec_sim_tick <= 520U) {
+            static HANDLE pool_file = INVALID_HANDLE_VALUE;
+            if (pool_file == INVALID_HANDLE_VALUE)
+                pool_file = CreateFileA(QA_IO_DIR "\\fun_swarmer_smoke_pool.bin", GENERIC_WRITE,
+                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (pool_file != INVALID_HANDLE_VALUE) {
+                DWORD written = 0U;
+                WriteFile(pool_file, &rec_sim_tick, sizeof(rec_sim_tick), &written, 0);
+                WriteFile(pool_file, cptr + 0x3405cU, 0x62d8U, &written, 0);
+            }
+        }
         if (should_capture_sim_tick(rec_sim_tick) ||
             (g_mode == QA_MODE_INTERACTIVE && g_pause_at_start && rec_sim_tick == 0U)) {
             g_pending_frame_sim_tick = rec_sim_tick;

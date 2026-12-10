@@ -1507,6 +1507,33 @@ void test_drift_lean_and_offroad_dust() {
         replay.step_lifetimes(1);
         assert(replay.cursor_gate() == 0U);
     }
+    {
+        // r141: projectile emit occurs before the shared aging pass; at
+        // captured gate 0 the six-step history retains sequences 6, 3, 0.
+        OriginalSmokePool pool;
+        const auto emitter = pool.allocate_dynamic();
+        assert(emitter && *emitter == 4U);
+        OriginalSmokePuff puff{};
+        puff.lifetime = 12; puff.kind = 3;
+        pool.emit_projectile(*emitter, puff);
+        for (int i = 0; i < 6; ++i) {
+            pool.step_lifetimes();
+            pool.emit_projectile(*emitter, puff);
+        }
+        const auto trail = pool.wheel_trail_puffs(*emitter);
+        assert(trail.size() == 3U);
+        assert(trail[0].sequence == 6 && trail[0].lifetime == 11);
+        assert(trail[1].sequence == 3 && trail[1].lifetime == 8);
+        assert(trail[2].sequence == 0 && trail[2].lifetime == 5);
+        pool.step_lifetimes(12);
+        assert(pool.wheel_trail_puffs(*emitter).empty());
+        assert(pool.allocate_dynamic() == emitter);
+        OriginalSmokePool multiplayer_pool;
+        multiplayer_pool.reserve_participant_emitters(2U);
+        assert(multiplayer_pool.allocate_dynamic() == 8U);
+        multiplayer_pool.clear();
+        assert(multiplayer_pool.allocate_dynamic() == 8U);
+    }
     auto offroad_car = canonical_a1_initial_state();
     // Force high slip while touching an off-road face (flag 1): should arm
     // 72 ticks, emit theme-1 kind-4 dust, and suppress skid marks completely.

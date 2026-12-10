@@ -77,6 +77,20 @@ struct NativeRaceWeaponQuad {
     std::vector<std::uint8_t> hidden;
 };
 
+// Flat type-0 projectile queued relative to the local car. It must draw after
+// smoke, because the Original renders all smoke before the model scene list.
+struct NativeRaceWeaponMesh {
+    std::vector<std::array<std::int32_t, 3U>> vertices;
+    std::vector<OriginalWeaponMeshFace> faces;
+    std::array<std::int32_t, 12U> transform{}, orientation{};
+    std::array<std::int32_t, 3U> light{};
+    std::array<std::int32_t, 2U> origin{};
+    std::optional<NativeVisibilityRuns> visibility;
+    std::int32_t visibility_top{};
+    std::uint16_t visibility_mask{};
+    bool after_car{};
+};
+
 struct NativeRenderProfile {
     std::uint64_t draw_frames{};
     std::uint64_t scanline_frames{};
@@ -150,6 +164,7 @@ public:
     void replace_race_ghost(NativeRaceGhost ghost);
     void clear_race_ghost();
     void replace_race_weapon_quads(std::vector<NativeRaceWeaponQuad> quads);
+    void replace_race_weapon_meshes(std::vector<NativeRaceWeaponMesh> meshes);
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,
