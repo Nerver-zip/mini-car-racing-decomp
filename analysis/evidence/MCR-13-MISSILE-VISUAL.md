@@ -115,3 +115,19 @@ Eight impact-relative target pose and health samples from Original ticks 528–5
 MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_EMP_SAME_MODEL=1 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=424,425,426,430,434,441,456,475 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r166-emp-matched-target --timeout 180
 python3 analysis/qa_harness/fun_emp_target_motion_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r166-emp-matched-target
 ```
+
+## Matched target paint and gameplay crops (rounds 167–168)
+
+Original run `mcr13-r161-emp-impact-same-model` has a model-4 P1 rendered red. The captured P1 body-face records at ticks 529, 530, 534, 538, 545, 560 and 579 match all 396 RGB565 channel values derived from the 132 faces of locally extracted DAT resource 309 (SHA-256 `5ffe261a67021a6382378599bcd3358b2eacabed325c0dcd1970feb69fbfef82`), using the model-4 texture-average substitution documented in the Swarmer evidence. Resource 309 is variant 4 in the pinned executable's model-resource table; this comparison identifies the captured rendering data, not the frontend's selection rule for every driver. The opt-in matching fixture now renders its controlled target using that independently loaded local mesh and material. Other fixtures and the translucent Time Trial ghost retain their existing scene.
+
+The completed native run `mcr13-r168-emp-matched-paint` preserves the target motion, 21 effect positions and sort keys checked by `fun_emp_target_motion_compare.py`. For the in-game crop comparison, the Original upper viewport follows P1 and the native viewport follows P0. The frame verifier independently registers each pair using a background region with the target excluded, converts the 8-bit frame exports back to RGB565, and compares an Original-space 105×85 target crop. At Original 529 / native 425, 121 of 8,925 pixels differ; at 538 / 434, 473 differ. Other sampled frames differ by 95–660 pixels. The background registration itself has 398 and 509 differences, respectively, outside that crop. The comparisons therefore still show genuine unresolved scene differences and are not pixel-perfect parity claims; the registrations do not establish exact camera-state parity.
+
+```sh
+# Extract resource 309 locally from the canonical DAT index; keep it under ignored analysis/raw.
+python3 -c 'import struct; from pathlib import Path; f=Path("extracted/asphalt-duell/datfile.dat").open("rb"); f.seek(309*8); off,n=struct.unpack("<II",f.read(8)); f.seek(off); Path("analysis/raw/qa-harness/mcr13-r167-target-paint/dat309.bin").write_bytes(f.read(n))'
+c++ -std=c++20 -O2 -I include analysis/qa_harness/fun_car_face_color_verify.cpp build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-target-paint-verify
+/tmp/mcr-target-paint-verify analysis/raw/qa-harness/mcr13-r167-target-paint/dat309.bin analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/scene_frame_000529_1_0.bin
+MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_EMP_SAME_MODEL=1 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=424,425,426,430,434,441,456,475 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r168-emp-matched-paint --timeout 180
+python3 analysis/qa_harness/fun_emp_target_motion_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r168-emp-matched-paint
+python3 analysis/qa_harness/fun_emp_gameplay_frame_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/frames analysis/raw/qa-harness/mcr13-r168-emp-matched-paint
+```

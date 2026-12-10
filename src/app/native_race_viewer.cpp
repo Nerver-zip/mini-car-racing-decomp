@@ -2312,6 +2312,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     auto course = load_course(dat_file, index, options.initial_course);
     auto vehicle = load_vehicle(dat_file, index, options.initial_model,
                                 options.initial_variant, wheel_texture);
+    // The captured two-driver model-4 encounter uses variant 4 for P1.
+    // Keep this selection inside the explicit prepared QA fixture.
+    std::optional<LoadedVehicle> qa_emp_target_vehicle;
+    if (std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr && vehicle.model == 4U)
+        qa_emp_target_vehicle = load_vehicle(dat_file, index, 4U, 4, wheel_texture);
     std::optional<CanonicalDestructionGeometry> destruction_geometry;
     if (destruction_assets && vehicle.model == canonical_vehicle_model) {
         destruction_geometry = build_canonical_destruction_geometry(
@@ -2584,6 +2589,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
 
     replace_background();
     renderer.replace_scene(vehicle.mesh, vehicle.material);
+    if (qa_emp_target_vehicle)
+        renderer.replace_race_ghost_scene(qa_emp_target_vehicle->mesh, qa_emp_target_vehicle->material);
     refresh_race_projection();
 
     render::NativeFrameOptions frame;
@@ -3129,10 +3136,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 captured_vehicle_anchor[1] + (*origin)[1] - course.camera[1]};
             // Far outside the view; also keeps the offsets representable.
             if (std::abs(anchor[0]) > 2000.0 || std::abs(anchor[1]) > 2000.0) return;
+            const auto& ghost_vehicle = qa_target && qa_emp_target_vehicle ? *qa_emp_target_vehicle : vehicle;
             const auto pose_result = render::project_native_race_vehicle_pose(
-                vehicle.payload, *vehicle.mesh.native_wheels,
+                ghost_vehicle.payload, *ghost_vehicle.mesh.native_wheels,
                 captured_a1_main_matrix(),
-                vehicle.prepared_race_body_source->z_alignment_reference,
+                ghost_vehicle.prepared_race_body_source->z_alignment_reference,
                 sample->yaw, sample->steer, sample->spin,
                 captured_a1_face_orientation_matrix(), captured_a1_light,
                 sample->pitch, sample->roll, sample_rows);

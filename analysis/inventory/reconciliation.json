@@ -9614,7 +9614,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for source vertex XYZ in the started-race samples (rows 0\u20137, after row-specific translation) and for the indexed texture buffers of the picker samples (rows 0\u20137, variant 8)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The race loader now applies the observed model-4 texture-average color substitution; all 132 captured body-face colors match and an aligned 60\u00d740 gameplay region is exact ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#car-flat-color-correction-and-residual-attribution-round-146)). Other models and variants remain unverified. The parser is structural, not a complete decoder. The picker allocation's source-XYZ prefix does not match DAT (lifecycle discrepancy, open). The 104-resource pipeline passes are not comparisons.",
+     "limitations": "The race loader now applies the observed model-4 texture-average color substitution; all 132 captured body-face colors match and an aligned 60\u00d740 gameplay region is exact ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#car-flat-color-correction-and-residual-attribution-round-146)). Seven captured model-4 variant-4 target body-face records also match resource 309 after the same substitution ([EMP evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)). Other models and variants remain unverified. The parser is structural, not a complete decoder. The picker allocation's source-XYZ prefix does not match DAT (lifecycle discrepancy, open). The 104-resource pipeline passes are not comparisons.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/formats/asphalt_duell_mesh_payload.hpp",

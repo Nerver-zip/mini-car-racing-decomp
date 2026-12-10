@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Compare bounded EMP gameplay crops after registering their backgrounds.
+
+The Original upper split-screen viewport tracks P1; Native tracks P0. This
+reports image differences and deliberately does not assert scene parity.
+"""
+import argparse
+from pathlib import Path
+import numpy as np
+from PIL import Image
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('original', type=Path, help='Original frames directory')
+parser.add_argument('native', type=Path, help='native capture output directory')
+args = parser.parse_args()
+mask = np.ones((180, 200), dtype=bool)
+mask[40:125, 65:170] = False  # exclude the impact target from registration
+def rgb565(rgb):
+    value = rgb.astype(np.uint16)
+    return ((value[:, :, 0] >> 3) << 11) | ((value[:, :, 1] >> 2) << 5) | (value[:, :, 2] >> 3)
+
+for original_tick, native_tick in ((529, 425), (530, 426), (534, 430), (538, 434),
+                                   (545, 441), (560, 456), (579, 475)):
+    original = np.asarray(Image.open(args.original / f'frame_{original_tick:06}.ppm').convert('RGB'))
+    native = np.asarray(Image.open(args.native / f'deathmatch-track-0-tick-{native_tick}.png').convert('RGB'))
+    if original.shape != (460, 640, 3) or native.shape != (480, 640, 3):
+        raise ValueError('unexpected capture dimensions')
+    original = rgb565(original)
+    native = rgb565(native)
+    background = original[20:200, 220:420]
+    candidates = []
+    for dy in range(70, 86):
+        for dx in range(-160, -139):
+            other = native[20 + dy:200 + dy, 220 + dx:420 + dx]
+            differences = background != other
+            candidates.append((int(differences[mask].sum()), dx, dy))
+    background_diff, dx, dy = min(candidates)
+    target = original[60:145, 285:390]
+    native_target = native[60 + dy:145 + dy, 285 + dx:390 + dx]
+    differences = target != native_target
+    print(f'Original={original_tick} native={native_tick} offset={dx},{dy} '
+          f'background_different={background_diff}/{int(mask.sum())} '
+          f'target_different={int(differences.sum())}/{differences.size}')

@@ -178,6 +178,45 @@ void write_ppm(const std::filesystem::path& path,
     }
 }
 
+[[nodiscard]] bool run_independent_target_material_regression() {
+    try {
+        mcr::render::NativeRenderer renderer(
+            {"MCR independent target material", frame_width, frame_height, true});
+        auto owner = make_mesh(true);
+        auto target = owner;
+        target.faces[0].raw_color_components = {8U, 24U, 255U};
+        renderer.replace_scene(owner, {});
+        renderer.replace_race_ghost_scene(target, {});
+        renderer.replace_background_rgb565(frame_width, frame_height,
+            std::vector<std::uint16_t>(frame_width * frame_height, background_rgb565));
+        mcr::render::NativeRaceGhost ghost;
+        ghost.projection = make_projection(0.0, 300, 130);
+        ghost.opaque = true;
+        renderer.replace_race_ghost(ghost);
+        const auto image = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
+        const auto at = [&](int x, int channel) {
+            return image[(static_cast<std::size_t>(130) * frame_width + x) * 4U + channel];
+        };
+        if (at(130, 0) <= at(130, 2) || at(300, 2) <= at(300, 0)) {
+            std::cerr << "controlled target did not use its independent material\n";
+            return false;
+        }
+        // Replacing the owner scene clears the optional target scene.
+        renderer.replace_scene(owner, {});
+        renderer.replace_race_ghost(ghost);
+        const auto fallback = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
+        const auto pixel = (static_cast<std::size_t>(130) * frame_width + 300U) * 4U;
+        if (fallback[pixel] <= fallback[pixel + 2U]) {
+            std::cerr << "target material was not cleared on scene replacement\n";
+            return false;
+        }
+        return true;
+    } catch (const std::exception& error) {
+        std::cerr << "independent target material regression failed: " << error.what() << '\n';
+        return false;
+    }
+}
+
 [[nodiscard]] std::vector<mcr::render::NativeProjectedVertex> make_shadow(
     int center_x, int center_y, double heading) {
     constexpr int half_width = 56;
@@ -611,5 +650,6 @@ int main() {
     const auto shadow_enabled = run_pose_sequence(true);
     const auto wheel_occlusion = run_wheel_occlusion_regression();
     const auto visibility_shadow = run_vehicle_visibility_shadow_regression();
-    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow ? 0 : 1;
+    const auto target_material = run_independent_target_material_regression();
+    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow && target_material ? 0 : 1;
 }

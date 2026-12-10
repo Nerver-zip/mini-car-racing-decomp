@@ -188,6 +188,9 @@ public:
     void replace_race_effect_sprites(std::vector<NativeRaceEffectSprite> sprites);
     void replace_scene(const VehicleMesh& mesh,
                        const DiagnosticMaterial& material);
+    // Optional independent material and mesh for the controlled target.
+    void replace_race_ghost_scene(const VehicleMesh& mesh,
+                                  const DiagnosticMaterial& material);
     void draw(const OrbitCamera& camera,
               const NativeFrameOptions& options = {});
     void present();

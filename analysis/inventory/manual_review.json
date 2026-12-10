@@ -1181,6 +1181,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_00417ae0": {
+   "binary_understanding": "analyzed",
+   "rationale": "The model-4 texture-average substitution matches captured body-face RGB565 channels for the variant-0 shooter and seven variant-4 target frames. Other models, variants and the complete loader remain open; see MCR-13-MISSILE-VISUAL.md and MCR-13-SWARMER-VISUAL.md."
+  },
   "fn_00424610": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned signed key comparisons and six captured EMP vehicle-hit queues establish one effect/car ordering. The native viewer partitions effects around the two rendered vehicles; the complete scene queue, ties and other objects remain incomplete. See MCR-13-MISSILE-VISUAL.md."

@@ -360,6 +360,7 @@ struct NativeRenderer::Impl {
     GLuint texture_vbo{};
     GLuint texture_ebo{};
     std::unique_ptr<GpuScene> scene;
+    std::unique_ptr<GpuScene> race_ghost_scene;
     std::string graphics_info;
     bool last_draw_was_scanline{};
     bool scanline_native_viewport_clipping_succeeded{};
@@ -463,6 +464,7 @@ struct NativeRenderer::Impl {
 
     void cleanup() noexcept {
         if (context != nullptr && window != nullptr) (void)SDL_GL_MakeCurrent(window, context);
+        race_ghost_scene.reset();
         scene.reset();
         std::array<GLuint, gpu_draw_query_capacity> query_ids{};
         GLsizei query_count = 0;
@@ -1199,15 +1201,16 @@ struct NativeRenderer::Impl {
         // Both original paths sort faces and keep no per-pixel depth.
         const bool painter_order =
             race_projection_enabled || picker_vehicle != nullptr;
-        const auto raster_car = [&](const NativePickerProjection* projection,
+        const auto raster_car = [&](const GpuScene* car_scene,
+                                    const NativePickerProjection* projection,
                                     const NativeVisibilityRuns* visibility_runs,
                                     std::int32_t visibility_top,
                                     std::uint16_t visibility_mask,
                                     bool count_spans) {
             std::vector<std::size_t> face_order;
-            face_order.reserve(scene->scanline_faces.size());
+            face_order.reserve(car_scene->scanline_faces.size());
             for (std::size_t face_index = 0U;
-                 face_index < scene->scanline_faces.size(); ++face_index) {
+                 face_index < car_scene->scanline_faces.size(); ++face_index) {
                 face_order.push_back(face_index);
             }
             if (painter_order) {
@@ -1231,9 +1234,9 @@ struct NativeRenderer::Impl {
                 std::stable_sort(face_order.begin(), face_order.end(),
                     [&](std::size_t left, std::size_t right) {
                         const auto left_depth = average_projected_depth(
-                            scene->scanline_faces[left]);
+                            car_scene->scanline_faces[left]);
                         const auto right_depth = average_projected_depth(
-                            scene->scanline_faces[right]);
+                            car_scene->scanline_faces[right]);
                         return left_depth == right_depth
                             ? left > right
                             : left_depth < right_depth;
@@ -1242,12 +1245,12 @@ struct NativeRenderer::Impl {
 
             const bool native_face_culling_available = painter_order &&
                 projection->native_face_visibility.size() ==
-                    scene->scanline_faces.size();
+                    car_scene->scanline_faces.size();
             for (const auto face_index : face_order) {
-                const auto& face = scene->scanline_faces[face_index];
+                const auto& face = car_scene->scanline_faces[face_index];
                 const bool has_original_light = projection &&
                     projection->native_face_light_levels.size() ==
-                        scene->scanline_faces.size();
+                        car_scene->scanline_faces.size();
                 const auto face_level = has_original_light
                     ? static_cast<std::int32_t>(
                           projection->native_face_light_levels[face_index])
@@ -1417,8 +1420,8 @@ struct NativeRenderer::Impl {
                             ? face.shadow_flat_rgb : lit_flat;
                         if (face.texture_layer >= 0) {
                             const auto layer = static_cast<std::size_t>(face.texture_layer);
-                            if (layer >= scene->scanline_textures.size()) continue;
-                            const auto& texture = scene->scanline_textures[layer];
+                            if (layer >= car_scene->scanline_textures.size()) continue;
+                            const auto& texture = car_scene->scanline_textures[layer];
                             auto packed_uv = span.packed_uv +
                                 span.packed_uv_step *
                                     static_cast<std::uint32_t>(x - span.left_x);
@@ -1429,16 +1432,16 @@ struct NativeRenderer::Impl {
                             const auto palette_index =
                                 static_cast<std::size_t>(texture.palette_base) +
                                 texture.sample_bytes[*sample_index];
-                            const auto palette_width = scene->scanline_palette.size() /
+                            const auto palette_width = car_scene->scanline_palette.size() /
                                                        (32U * 3U);
                             if (palette_index >= palette_width) continue;
                             const auto palette_offset =
                                 (static_cast<std::size_t>(std::clamp(
                                      (run_code & 1U) != 0U ? 5 : face_level, 0, 31)) * palette_width +
                                  palette_index) * 3U;
-                            color = {scene->scanline_palette[palette_offset],
-                                     scene->scanline_palette[palette_offset + 1U],
-                                     scene->scanline_palette[palette_offset + 2U]};
+                            color = {car_scene->scanline_palette[palette_offset],
+                                     car_scene->scanline_palette[palette_offset + 1U],
+                                     car_scene->scanline_palette[palette_offset + 2U]};
                         }
                         covered[pixel] = 1U;
                         if (!painter_order) {
@@ -1457,7 +1460,7 @@ struct NativeRenderer::Impl {
         const auto draw_ghost = [&] {
             const auto& ghost = *race_ghost;
             covered.assign(render_pixel_count, 0U);
-            raster_car(&ghost.projection,
+            raster_car(race_ghost_scene ? race_ghost_scene.get() : scene.get(), &ghost.projection,
                        ghost.visibility ? &*ghost.visibility : nullptr,
                        ghost.visibility_top, ghost.visibility_mask, false);
             for (int y = 0; y < surface_height; ++y) {
@@ -1495,7 +1498,7 @@ struct NativeRenderer::Impl {
         if (ghost_enabled && !race_ghost->over_player) draw_ghost();
         if (race_projection_enabled && (!ghost_enabled || !race_ghost->over_player))
             draw_effect_phase(1U);
-        raster_car(native_projection ? &*native_projection : nullptr,
+        raster_car(scene.get(), native_projection ? &*native_projection : nullptr,
                    race_visibility ? &*race_visibility : nullptr,
                    race_visibility_top, race_visibility_mask, true);
 
@@ -2129,9 +2132,16 @@ void NativeRenderer::replace_scene(const VehicleMesh& mesh,
     impl_->make_current();
     auto replacement = impl_->make_scene(mesh, material);
     impl_->scene.swap(replacement);
+    impl_->race_ghost_scene.reset();
     impl_->race_ghost.reset();
     impl_->race_projection.reset();
     impl_->race_projection_clipping_succeeded = false;
+}
+
+void NativeRenderer::replace_race_ghost_scene(const VehicleMesh& mesh,
+                                              const DiagnosticMaterial& material) {
+    impl_->make_current();
+    impl_->race_ghost_scene = impl_->make_scene(mesh, material);
 }
 
 void NativeRenderer::draw(const OrbitCamera& camera,
