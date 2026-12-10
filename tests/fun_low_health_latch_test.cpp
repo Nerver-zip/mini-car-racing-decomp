@@ -85,6 +85,35 @@ void test_captured_cosmetic_draw_schedule() {
           "the next impact draw matches the original tick-654 state");
 }
 
+void test_captured_particle_ring_lifecycle() {
+    // r119: P1 crosses the threshold at tick 518; these two draws seed
+    // particle slot 0 and the original finalizer increments its age to 1.
+    FunLowHealthLatch latch;
+    std::uint32_t rng = 0xa2974c77U;
+    latch.tick(20, true, &rng);
+    latch.tick(20, true, &rng);
+    const auto& first = latch.particles()[0];
+    check(first.active && first.velocity_known && first.age == 1 && latch.particle_cursor() == 1,
+          "captured first plume particle is emitted and aged");
+    check(std::bit_cast<std::uint32_t>(first.velocity[0]) == 0xbcc5b333U &&
+          std::bit_cast<std::uint32_t>(first.velocity[1]) == 0xbd2cd159U &&
+          std::bit_cast<std::uint32_t>(first.velocity[2]) == 0x3e4ccccdU,
+          "captured original plume velocity and float rounding");
+    check(rng == 0x20ad96a9U, "plume emission consumes exactly two shared cosmetic draws");
+    for (int tick = 520; tick <= 595; ++tick) latch.tick(20, true, &rng);
+    check(latch.particle_cursor() == 20 && latch.presentation_countdown() == 3,
+          "captured twenty emissions occur at four-tick intervals");
+    for (int tick = 596; tick <= 629; ++tick) latch.tick(-20, false, &rng);
+    std::size_t active = 0;
+    for (const auto& particle : latch.particles()) active += particle.active;
+    check(active == 5 && latch.particle_cursor() == 20,
+          "particles age after destruction without further emission");
+    FunLowHealthLatch unseeded;
+    unseeded.tick(20, true); unseeded.tick(20, true);
+    check(unseeded.particles()[0].active && !unseeded.particles()[0].velocity_known,
+          "missing cosmetic RNG does not invent a particle velocity");
+}
+
 void test_dead_car_refresh_quirk() {
     // 0x40b7d7 clears the latch and then falls into the set test (0x40b7ef), so a
     // destroyed car (health < 0) is latched again in the same tick.
@@ -324,6 +353,7 @@ int main() {
     test_set_below_thirty_only();
     test_presentation_only_while_alive_and_latched();
     test_captured_cosmetic_draw_schedule();
+    test_captured_particle_ring_lifecycle();
     test_dead_car_refresh_quirk();
     test_respawn_clear();
     test_armor_up_pickup_restores_and_clears();

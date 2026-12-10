@@ -1041,7 +1041,8 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
     ]
    },
    {
@@ -5630,6 +5631,7 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
@@ -7156,7 +7158,7 @@
       "src/render/native_visibility_runs.cpp",
       "src/app/native_race_viewer.cpp"
      ],
-     "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`). Static recovery: Also the low-health latch: set when `health < 30` (`0x40b7f8`), cleared when dead (`0x40b7d7`, then re-set if health < 30). The latched branch at `0x40b6a5` drives the `+0x2f0`/`+0x2ec` presentation only (`FunLowHealthLatch`). Twelve car-local sprite calls per view were captured in the prepared Laser encounter; their frame indices and distinct changed-pixel union are recorded, while full-scene attribution and renderer integration remain open (round 118). The latch state and low-health countdown are ticked after destruction in the Fun drive loop and `CombatScenario::step`; their two cosmetic draws match one original call-site trace, while the particle renderer remains absent ([round 50](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-50-low-health-cosmetic-rng-call-trace)).",
+     "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`). Static recovery: Also the low-health latch: set when `health < 30` (`0x40b7f8`), cleared when dead (`0x40b7d7`, then re-set if health < 30). The latched branch at `0x40b6a5` drives the `+0x2f0`/`+0x2ec` presentation only (`FunLowHealthLatch`). Twelve car-local sprite calls per view were captured in the prepared Laser encounter; their frame indices and distinct changed-pixel union are recorded, while full-scene attribution and renderer integration remain open (round 118). The native latch also maintains the 26-slot plume ring and its shared cosmetic draws; its state matches 120 captured ticks for the 120-Hz, 13-frame Laser encounter ([round 120](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-plume-ring-state-round-120)). Source history and particle renderer remain absent.",
      "row_index": 208,
      "section": "Vehicle input and update (MCR-09)"
     }

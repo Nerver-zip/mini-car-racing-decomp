@@ -765,7 +765,7 @@
   },
   "fn_0040b460": {
    "fidelity": "runtime_observational",
-   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter, while emission and rendering integration and other RNG callers remain open.",
+   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, while history, rendering integration and other RNG callers remain open.",
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"

@@ -1623,7 +1623,6 @@
     "hud",
     "particles",
     "physics",
-    "race_lifecycle",
     "rendering"
    ],
    "unresolved_indirect_sites": 0
@@ -28064,7 +28063,7 @@
   "particles": 16,
   "persistence": 45,
   "physics": 35,
-  "race_lifecycle": 20,
+  "race_lifecycle": 19,
   "rendering": 112,
   "resources": 50,
   "startup": 54,

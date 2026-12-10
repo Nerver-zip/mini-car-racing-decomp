@@ -3,6 +3,7 @@
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 
+#include <array>
 #include <cstdint>
 
 namespace mcr::simulation {
@@ -24,8 +25,18 @@ namespace mcr::simulation {
 class FunLowHealthLatch {
 public:
     static constexpr std::int32_t threshold = 30;
+    static constexpr std::size_t particle_capacity = 26;
+    struct Particle {
+        std::array<float, 3> velocity{};
+        std::int16_t age{};
+        bool active{};
+        bool velocity_known{};
+    };
 
     [[nodiscard]] bool latched() const noexcept { return latched_; }
+    [[nodiscard]] const std::array<Particle, particle_capacity>& particles() const noexcept { return particles_; }
+    [[nodiscard]] std::int32_t particle_cursor() const noexcept { return particle_cursor_; }
+    [[nodiscard]] std::int32_t presentation_countdown() const noexcept { return presentation_countdown_; }
 
     // One per-tick evaluation in the original order. Returns true when the
     // presentation branch runs (alive and latched on entry to the tick).
@@ -37,15 +48,32 @@ public:
             presentation = latched_;   // 0x40b6a5 consumer
             if (presentation && --presentation_countdown_ < 0) {
                 presentation_countdown_ = 3;  // 120 Hz: FUN_0040b460 0x40b6c6..0x40b6e9
+                auto& particle = particles_[static_cast<std::size_t>(particle_cursor_ % particle_capacity)];
+                particle = {};
+                particle.active = true;
+                particle.velocity[2] = 0.2F;
                 if (cosmetic_rng) {
-                    (void)next_fun_cosmetic_random(*cosmetic_rng);
-                    (void)next_fun_cosmetic_random(*cosmetic_rng);  // 0x40b770 loop, ebx=2
+                    for (std::size_t axis = 0; axis < 2; ++axis) {
+                        const auto draw = next_fun_cosmetic_random(*cosmetic_rng);
+                        // x87: float(draw) / float(32767) - float(0.5), then / float(5.8).
+                        particle.velocity[axis] = static_cast<float>(
+                            (static_cast<long double>(static_cast<float>(draw)) / 32767.0F - 0.5F) / 5.8F);
+                    }
+                    particle.velocity_known = true;
                 }
+                particle_cursor_ = particle_cursor_ % static_cast<std::int32_t>(particle_capacity) + 1;
             }
         }
         // Reached for dead cars too: 0x40b7d7 falls into 0x40b7ef. A destroyed
         // car (health < 0) is therefore latched again within the same tick.
         if (health < threshold && !latched_) latched_ = true;  // 0x40b7f8..0x40b802
+        // 0x40b81e..0x40b857: aging still runs after destruction. The
+        // captured sprite bank has 13 frames and advances every four ticks.
+        for (auto& particle : particles_) {
+            if (!particle.active) continue;
+            ++particle.age;
+            if (particle.age / 4 >= 13) particle.active = false;
+        }
         return presentation;
     }
 
@@ -55,6 +83,8 @@ public:
 private:
     bool latched_{};
     std::int32_t presentation_countdown_{};
+    std::int32_t particle_cursor_{};
+    std::array<Particle, particle_capacity> particles_{};
 };
 
 // Definition 9 (Armor Up) contact, 0x410034..0x410081: the latch is cleared,

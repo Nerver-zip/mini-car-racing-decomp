@@ -1159,3 +1159,19 @@ c++ -std=c++20 -I include analysis/qa_harness/fun_car_effect_state_verify.cpp -o
 /tmp/mcr-car-effect-state-verify analysis/raw/qa-harness/mcr13-r119-car-effect-state/qa-io/fun_car_effect_render_state.bin
 ctest --preset dev -R '^fun-low-health-latch$' --output-on-failure
 ```
+
+## Native plume ring state (round 120)
+
+The original r119 post-step trace also permits a bounded reconstruction of the 26-slot plume ring in `FUN_0040b460` (RVA `0xb460`, pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`). At `0x40b6b3..0x40b7cf`, the alive, latched branch decrements its countdown, wraps the cursor modulo 26, clears an entry and draws two values from `FUN_0044fcb0`. At `0x40b790..0x40b7ab`, each draw becomes `float32((float(draw) / 32767.0f - 0.5f) / 5.8f)` using x87 intermediates; z velocity is `0.2f`. At `0x40b81e..0x40b857`, all active entries age even after the car dies and deactivate once `age / (tick_rate / 30) >= frame_count`.
+
+`FunLowHealthLatch` now keeps the ring alongside the existing shared cosmetic RNG draws. At 120 Hz it uses the captured 13-frame bank; callers without a cosmetic RNG retain the emission and age state but explicitly mark velocity unknown. This is integrated wherever the native latch ticks, but is not yet passed to the renderer. Its fixed timing and 13-frame assumption have not been verified for alternate tick rates or sprite banks.
+
+**Observed:** initialized before the first plume emission with captured cosmetic state `0xa2974c77`, native ring state matches every r119 post-step snapshot from ticks 510 through 629: cursor, countdown, latch, each slot's active flag and age, and all active velocity float32 bits have zero mismatches. This includes 20 emissions and the post-elimination fade. The two projectile impact draws at tick 596 are outside this ring comparison; the original shared RNG has other consumers, and full interleaving remains open. The input snapshot is ignored local QA data; the committed headless test retains the first original velocity, RNG transition, emission timing and post-death count.
+
+```sh
+c++ -std=c++20 -I include analysis/qa_harness/fun_car_effect_ring_verify.cpp -o /tmp/mcr-car-effect-ring-verify
+/tmp/mcr-car-effect-ring-verify analysis/raw/qa-harness/mcr13-r119-car-effect-state/qa-io/fun_car_effect_step_state.bin
+ctest --preset dev -R '^fun-low-health-latch$' --output-on-failure
+```
+
+The original source history is written at `0x409491..0x409508` using the vehicle's rotation matrix and model-derived emitter offset. At initialization `0x408214..0x408220` derives the offset's x component from model field `+0x808` times the float32 constant `0.7`; the other two captured components are 0 and 0.05. Recovering and validating its native production and publication is required before drawing a trustworthy plume. A preliminary calculation using the post-step position, stored rotation matrix and emitter offset matched 193 of 258 coordinate values from the 86 alive r119 snapshots; 65 differed by more than `1e-7` (maximum absolute error 0.003750004; the diagnostic uses double rather than x87 extended intermediates). At tick 518, for example, post-step z is 0 while the history reflects an earlier z. This indicates that post-step inputs alone do not reliably describe the history-write moment; capture the actual calling context before using them as a source. Reproduce with `python3 analysis/qa_harness/fun_car_effect_history_compare.py analysis/raw/qa-harness/mcr13-r119-car-effect-state/qa-io/fun_car_effect_step_state.bin`.
