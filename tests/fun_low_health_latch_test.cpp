@@ -3,6 +3,9 @@
 // pickup branch 0x410034..0x410081. Deterministic.
 
 #include "mcr/simulation/fun_low_health_latch.hpp"
+#include "mcr/simulation/fun_low_health_particle_position.hpp"
+
+#include <bit>
 #include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 
@@ -20,6 +23,31 @@ void check(bool ok, const char* what) {
         std::fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
+}
+
+void test_captured_particle_positions() {
+    // Original r119: frames 520, 560 and 600; adjacent history entries,
+    // particle velocities and outputs retained as exact float32 bit patterns.
+    const auto vec = [](std::uint32_t a, std::uint32_t b, std::uint32_t c) {
+        return std::array<float, 3>{std::bit_cast<float>(a), std::bit_cast<float>(b), std::bit_cast<float>(c)};
+    };
+    struct Sample { int age, index; std::array<float, 3> velocity, first, second, expected; };
+    const std::array samples{
+        Sample{2, 0, vec(0xbcc5b333U,0xbd2cd159U,0x3e4ccccdU), vec(0x40af71d6U,0xbfcd09bcU,0x3d53df45U), vec(0x40af71d6U,0xbfcd0351U,0x3d51440aU), vec(0x40af6e8aU,0xbfcd1b1aU,0x3d5f3848U)},
+        Sample{42, 18, vec(0xbcc5b333U,0xbd2cd159U,0x3e4ccccdU), vec(0x40af71d6U,0xbfcd0351U,0x3d4bf259U), vec(0x40af71d6U,0xbfcd0351U,0x3d4bf259U), vec(0x40af2ca4U,0xbfcee735U,0x3df55556U)},
+        Sample{50, 22, vec(0x3da71c9dU,0x3ce33a0dU,0x3e4ccccdU), vec(0x40af71d6U,0xbfcd0351U,0x3d4bf259U), vec(0x40af71d6U,0xbfcd0351U,0x3d4bf259U), vec(0x40b0885bU,0xbfcb889bU,0x3e0851ecU)}
+    };
+    for (const auto& sample : samples) {
+        std::array<std::array<float, 3>, 24> history{};
+        history[sample.index] = sample.first; history[sample.index + 1] = sample.second;
+        const auto result = mcr::simulation::original_low_health_particle_position(
+            static_cast<std::int16_t>(sample.age), 120, 13, {}, sample.velocity, history);
+        check(result && result->position == sample.expected && result->frame == sample.age / 4,
+              "captured original particle position and animation frame");
+    }
+    std::array<std::array<float, 3>, 24> history{};
+    check(!mcr::simulation::original_low_health_particle_position(52, 120, 13, {}, {}, history),
+          "expired particle has no position");
 }
 
 void test_set_below_thirty_only() {
@@ -292,6 +320,7 @@ void test_mixed_pickup_mine_order() {
 } // namespace
 
 int main() {
+    test_captured_particle_positions();
     test_set_below_thirty_only();
     test_presentation_only_while_alive_and_latched();
     test_captured_cosmetic_draw_schedule();

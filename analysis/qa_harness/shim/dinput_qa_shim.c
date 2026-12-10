@@ -475,6 +475,7 @@ static uint32_t g_fun_shadow_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
 static uint32_t g_fun_fireball_pixels = 0U;
 static uint32_t g_fun_car_effect_pixels = 0U;
+static uint32_t g_fun_car_effect_state = 0U;
 static uint32_t g_fun_sprite_visibility = 0U;
 static uint32_t g_fun_bonus_trace = 0U;
 static uint32_t g_fun_trace = 0U;
@@ -979,6 +980,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_scene_order_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_VISIBILITY")) {
         g_fun_weapon_visual_visibility = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_CAR_EFFECT_STATE")) {
+        g_fun_car_effect_state = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_CAR_EFFECT_PIXELS")) {
         g_fun_car_effect_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_FIREBALL_PIXELS")) {
@@ -1622,6 +1625,37 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                 dump_sprite_region(tick, obj_addr, "color", color_ptr, w * h);
                 dump_sprite_region(tick, obj_addr, "alpha", alpha_ptr,
                                    (w * h + 1U) / 2U);
+            }
+        }
+    }
+    /* One read-only target snapshot at each requested rendered tick. Resolve
+     * object identity through the scene queue's car-local source pointer. */
+    if (g_fun_car_effect_state && g_race_coord && object &&
+        rd_u32(g_race_coord, OFF_COORD_PARTICIPANTS) >= 2U &&
+        g_pending_frame_sim_tick != 0xffffffffU) {
+        static uint32_t last_tick = 0xffffffffU;
+        const uint32_t tick = g_pending_frame_sim_tick;
+        const uint8_t* car = g_race_coord + OFF_COORD_CAR0 + 0xbb8U;
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        const uint32_t base = (uint32_t)(uintptr_t)car;
+        const uint32_t count = rd_u32(scene, 0xdee0U);
+        int found = 0;
+        if (tick != last_tick && count <= 1000U) for (uint32_t i = 0; i < count; ++i) {
+            const uint8_t* rec = scene + 0x1b84U + i * 28U;
+            const uint32_t source = rd_u32(rec, 0U);
+            if (source >= base + 0x30cU && source < base + 0x444U &&
+                rd_u32(rec, 0x14U) == (uint32_t)(uintptr_t)object) { found = 1; break; }
+        }
+        if (found) {
+            static HANDLE file = INVALID_HANDLE_VALUE;
+            if (file == INVALID_HANDLE_VALUE)
+                file = CreateFileA(QA_IO_DIR "\\fun_car_effect_render_state.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (file != INVALID_HANDLE_VALUE) {
+                const uint32_t head[] = {tick, base}; DWORD written = 0U;
+                WriteFile(file, head, sizeof(head), &written, 0);
+                WriteFile(file, car, 0xbb8U, &written, 0);
+                last_tick = tick;
             }
         }
     }
@@ -3915,6 +3949,21 @@ static char __fastcall hook_loop_step(void* coord) {
                 rd_u32(source, 0xaf4U), target[0x795U]};
             DWORD written = 0;
             WriteFile(finish_file, row, sizeof(row), &written, 0);
+        }
+    }
+
+    /* Target state after each race step; bounded for the prepared Laser case. */
+    if (g_fun_car_effect_state && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U &&
+        rd_u32(cptr, OFF_COORD_TICK) >= 510U && rd_u32(cptr, OFF_COORD_TICK) <= 630U) {
+        static HANDLE file = INVALID_HANDLE_VALUE;
+        if (file == INVALID_HANDLE_VALUE)
+            file = CreateFileA(QA_IO_DIR "\\fun_car_effect_step_state.bin", GENERIC_WRITE,
+                               FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (file != INVALID_HANDLE_VALUE) {
+            const uint32_t tick = rd_u32(cptr, OFF_COORD_TICK); DWORD written = 0U;
+            WriteFile(file, &tick, sizeof(tick), &written, 0);
+            WriteFile(file, cptr + OFF_COORD_CAR0 + 0xbb8U, 0xbb8U, &written, 0);
         }
     }
 

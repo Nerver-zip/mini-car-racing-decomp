@@ -1143,3 +1143,19 @@ Reproduce by using the round-117 original command with run name `mcr13-r118-car-
 python3 analysis/qa_harness/fun_car_effect_pixels_check.py \
   analysis/raw/qa-harness/mcr13-r118-car-effect-draw/qa-io/fun_car_effect_pixels.bin
 ```
+
+## Original low-health plume position (round 119)
+
+On pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, `FUN_0040b9c0` (RVA `0xb9c0`) computes a position for each active 28-byte car-local particle at `0x40bc8f..0x40bd87`. It interpolates 24 float32 source-history points, newest at car `+0x448`, with `phase = float32(age * 23 / ((tick_rate / 30) * frame_count))`. The x87 truncation helper at `0x451f30` selects adjacent history entries. After float32 stores of phase, fraction, inverse and interpolated position, the routine adds `age / tick_rate * velocity + offset` and stores the result at car `+0x30c + 12*slot`. It publishes frame `(uint8_t)age / (tick_rate / 30)` at `0x40bdf7..0x40be21`. The renderer does this for active ring entries even when the car is inactive (`0x40b9f4..0x40b9fc`).
+
+The producer at `0x409491..0x409508` shifts 23 prior three-float history points and inserts a transformed source as the newest point. The particle finalizer at `0x40b81e..0x40b857` increments each active signed 16-bit age and clears the active byte when `age / (tick_rate / 30) >= frame_count`. Emission uses the two random draws and ring initialization described in round 118.
+
+**Observed:** completed isolated run `mcr13-r119-car-effect-state` reports verified hooks, race entry, exit 0 and profile restoration. At 120 Hz with 13 frames, P1's health falls 60→20 at tick 518; post-step snapshots show emissions at ticks 519, 523, …, 595, with newly emitted age 1. Elimination occurs at tick 596 and emission stops, while existing particles continue aging: 13 active at 596, 12 at 600 and 5 at 629. Ten render snapshots from ticks 520..629 contain 93 active particles. `original_low_health_particle_position` reproduces all 279 captured float32 coordinates bit-for-bit with the captured age, 24-point history, offset and velocity. Asset-free regression cases retain three original samples. This is a bounded position calculation check with captured inputs, not native emission, history, draw-order, visibility or full-frame parity.
+
+Reproduce with the round-118 original command, replacing `FUN_CAR_EFFECT_PIXELS=1` and capture options with `--shim FUN_CAR_EFFECT_STATE=1 --shim FUN_COSMETIC_RNG_TRACE=1` and `--shim FUN_CAPTURE=` values 520, 540, 560, 580, 590, 595, 600, 605 and 610 (the runner also captures its final frame). Then:
+
+```sh
+c++ -std=c++20 -I include analysis/qa_harness/fun_car_effect_state_verify.cpp -o /tmp/mcr-car-effect-state-verify
+/tmp/mcr-car-effect-state-verify analysis/raw/qa-harness/mcr13-r119-car-effect-state/qa-io/fun_car_effect_render_state.bin
+ctest --preset dev -R '^fun-low-health-latch$' --output-on-failure
+```
