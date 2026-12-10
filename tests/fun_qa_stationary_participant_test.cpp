@@ -109,6 +109,30 @@ int main() {
             ++failures;
         }
     };
+    {
+        const auto world = CourseCollisionWorld::from_triangles(
+            {{-5.0, -5.0, 0.0}, {5.0, -5.0, 0.0}, {5.0, 5.0, 0.0}, {-5.0, 5.0, 0.0}},
+            {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
+             {{0, 2, 3}, {0, -1, -1}, 0, 0, 0, 0, 0}});
+        auto params = OriginalVehicleParameters::from_model_index(0U, 0U, 0U, 0U);
+        params.low_health_emitter_local = std::array<float, 3>{-0.06F, 0.0F, 0.05F};
+        OriginalVehicleState owner{};
+        owner.car_active = true;
+        owner.forward_x = 1.0; owner.forward_y = 0.0; owner.face_id = 0;
+        FunQaStationaryParticipants fixture(world, owner, params, 1U, 1.0, true);
+        auto expected = fixture.car(0);
+        std::uint8_t protection = 0;
+        check(step_original_vehicle(expected, {}, params, world, nullptr, nullptr, true, &protection),
+              "reference fixture physics step succeeds");
+        FunCombatAttribution attribution(2);
+        fixture.pre_step(attribution);
+        const auto& actual = fixture.car(0);
+        check(actual.tick == expected.tick && actual.pos_x == expected.pos_x &&
+              actual.pos_y == expected.pos_y && actual.pos_z == expected.pos_z &&
+              actual.low_health_emitter_source == expected.low_health_emitter_source &&
+              actual.low_health_emitter_history_size == 1,
+              "opt-in target runs the production physics and publishes the pre-contact source");
+    }
 
     {
         const auto world = CourseCollisionWorld::from_triangles({}, {});

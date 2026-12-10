@@ -54,8 +54,9 @@ public:
     FunQaStationaryParticipants(const CourseCollisionWorld& world,
                                 const OriginalVehicleState& owner,
                                 const OriginalVehicleParameters& params,
-                                std::size_t count, double first_distance = 2.0)
-        : entries_() {
+                                std::size_t count, double first_distance = 2.0,
+                                bool run_vehicle_physics = false)
+        : course_(world), run_vehicle_physics_(run_vehicle_physics), entries_() {
         if (count > maximum_count)
             throw std::invalid_argument("stationary Fun participants exceed the participant limit");
         if (!std::isfinite(first_distance) || first_distance < 0.5 || first_distance > 10.0)
@@ -119,7 +120,7 @@ public:
 
     // Appends one car-to-car member per fixture (ascending ids). The fixtures are
     // copies of the owner's model, so they take the owner's collision inputs. They
-    // are never physics-stepped, but the pass can push them.
+    // are normally fixed, but an explicit QA option steps vehicle physics.
     void append_collision_members(std::vector<FunCollisionMember>& out,
                                   const FunCollisionInputs& inputs) {
         for (auto& entry : entries_)
@@ -152,9 +153,17 @@ public:
                 entry.car.wheel_positions_valid = false;
                 ++respawned;
             }
-            // This controlled fixture does not run vehicle physics; publish its
-            // stationary pose at the corresponding pre-contact point.
-            if (entry.car.car_active) record_original_low_health_emitter(entry.car, entry.params);
+            // By default the fixture publishes its fixed pose. The opt-in QA
+            // path runs normal vehicle physics, including its pre-contact source.
+            if (entry.car.car_active) {
+                if (run_vehicle_physics_) {
+                    if (!step_original_vehicle(entry.car, {}, entry.params, course_, nullptr, nullptr,
+                                               true, &entry.equipment.special_remaining))
+                        throw std::runtime_error("QA participant physics rejected a fixed step");
+                } else {
+                    record_original_low_health_emitter(entry.car, entry.params);
+                }
+            }
         }
         rebuild_targets();
         return respawned;
@@ -191,6 +200,8 @@ private:
         }
     }
 
+    const CourseCollisionWorld& course_;
+    bool run_vehicle_physics_{};
     std::vector<Entry> entries_;
     std::vector<FunFrontProjectileWorld::Target> targets_;
 };

@@ -1270,3 +1270,18 @@ MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_FUN_FIRST_FIRE_TICK=402 MCR_QA_FUN_TARGET_DIST
 python3 analysis/qa_harness/fun_laser_impact_compare.py analysis/raw/qa-harness/mcr13-r83-original-target/qa-io analysis/raw/qa-harness/mcr13-r132-impact-state --require-course-rng --laser-impact-source-dir analysis/raw/qa-harness/mcr13-r115-laser-impact/qa-io
 ctest --preset dev -R '^(fun-projectile-owner|fun-low-health-latch)$' --output-on-failure
 ```
+
+## Physics-driven comparison target (round 133)
+
+The original r121 pre-contact movement snapshots show the prepared target at z `-0.00020833334161175622` and vertical velocity about `-0.025` before the ground pass from ticks 570 through 596. The existing native controlled target did not execute physics and instead sampled a fixed, settled z of zero. In the r132 comparison this made all 12 tick-600 plume particles `0.000208333135` world units too high; exactly one of their screen anchors crossed a pixel boundary at each of the 600/498 and 605/503 comparisons.
+
+A QA-only opt-in, `MCR_QA_FUN_TARGET_PHYSICS=1`, now runs the same `step_original_vehicle` path used by the local car for each controlled participant, including the pre-contact emitter-history write. The fixture remains fixed by default. In the completed r133 native frontend run, the same two Laser hits occur at native ticks 416 and 494, 78 updates apart as in the Original. At Original tick 600/native tick 498 the 12 active plume slots still have matching ages, frames, layers and velocities, and the maximum coordinate difference falls to `4.76837158e-7`. The two impact sprites match their sampled frames and are within `1.54972076e-6` world units of r115.
+
+**Bounded pixel result:** in the 90×90 gameplay region `(450,0)..(539,89)`, which contains the explosion, plume and hit sprites, all 8,100 RGB565 pixels match at both Original 600/native 498 and Original 605/native 503. The wider 120×90 first region differs in 282 pixels, all outside this effect region, where the Original shows two-player overlay content absent from native. The wider 80×70 second region has 13 differing pixels outside the effect region. Full screens, first-hit motion, other viewing angles, target models, effects and the general combat goal remain unverified. This is a physics-driven controlled fixture, not a claim that native ordinary multiplayer presentation or all Original movement matches. The PR contains the actual full game frames and matching enlarged effect crops.
+
+```sh
+MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_FIRST_FIRE_TICK=402 MCR_QA_FUN_TARGET_DISTANCE=0.9 MCR_QA_EVIDENCE_TICKS=410,414,416,418,488,490,491,492,493,494,495,496,497,498,499,500,503,505 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --laser-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r133-physical-target --timeout 180
+python3 analysis/qa_harness/fun_plume_particle_compare.py analysis/raw/qa-harness/mcr13-r119-car-effect-state/qa-io/fun_car_effect_render_state.bin analysis/raw/qa-harness/mcr13-r133-physical-target/deathmatch-track-0-tick-498.txt --require-velocity-match
+python3 analysis/qa_harness/fun_laser_impact_compare.py analysis/raw/qa-harness/mcr13-r83-original-target/qa-io analysis/raw/qa-harness/mcr13-r133-physical-target --require-course-rng --laser-impact-source-dir analysis/raw/qa-harness/mcr13-r115-laser-impact/qa-io --require-physical-target
+ctest --preset dev -R '^fun-qa-stationary-participant$' --output-on-failure
+```

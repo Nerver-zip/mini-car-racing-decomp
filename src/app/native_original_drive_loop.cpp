@@ -381,9 +381,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             if (taken) throw std::invalid_argument("local fire participant keys must not repeat the owner's keys");
         }
     }
-    // QA/TEST-ONLY, NOT ORIGINAL: stationary extra participants. They are hit
-    // by owner projectiles and go through the same attribution, destruction,
-    // respawn, score and limit code as the owner.
+    // QA/TEST-ONLY controlled extra participants. They are fixed by default;
+    // an explicit QA option runs their production vehicle physics. They share
+    // combat attribution, destruction, respawn, score and limit handling.
     std::optional<simulation::FunQaStationaryParticipants> qa_participants;
     if (qa_stationary_count > 0U) {
         if (!fun_front) {
@@ -399,7 +399,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 throw std::invalid_argument("MCR_QA_FUN_TARGET_DISTANCE must be 0.5..10");
         }
         qa_participants.emplace(context.collision_world, context.initial_state,
-                                context.parameters, qa_stationary_count, qa_distance);
+                                context.parameters, qa_stationary_count, qa_distance,
+                                std::getenv("MCR_QA_FUN_TARGET_PHYSICS") != nullptr);
         std::cout << "fun_qa_fixture=controlled_participants count="
                   << qa_stationary_count << " original=0" << std::endl;
     }

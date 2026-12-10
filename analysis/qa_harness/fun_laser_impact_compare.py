@@ -24,6 +24,8 @@ def main():
                         help='enforce aligned first-hit and r127 image bounds')
     parser.add_argument('--laser-impact-source-dir', type=Path,
                         help='original r115 scene-effect snapshots; require the new impact sprites')
+    parser.add_argument('--require-physical-target', action='store_true',
+                        help='require the bounded r133 physics-driven target comparison')
     args = parser.parse_args()
     data = (args.original / 'fun_duel_pose.bin').read_bytes()
     telemetry = (args.original / 'telemetry.bin').read_bytes()
@@ -83,6 +85,14 @@ def main():
     box = (450, 0, 570, 90)
     diff = sum(rgb565(original.getpixel((x, y))) != rgb565(native.getpixel((x, y)))
                for y in range(box[1], box[3]) for x in range(box[0], box[2]))
+    if args.require_physical_target:
+        if not args.require_course_rng or not args.laser_impact_source_dir:
+            raise ValueError('physical target check requires the RNG and original effect checks')
+        exact = sum(rgb565(original.getpixel((x, y))) != rgb565(native.getpixel((x, y)))
+                    for y in range(0, 90) for x in range(450, 540))
+        print(f'first_effect_region=(450,0,540,90) rgb565_mismatches={exact}/8100')
+        if exact:
+            raise ValueError('first effect-region pixels differ')
     print(f'original=600 native=498 event_age=4 health=-20 active=0 target_xyz_delta<=1e-6 camera=aligned')
     print(f'fireball_region={box} rgb565_mismatches={diff}/10800')
     if diff > (328 if args.laser_impact_source_dir else 384 if args.require_course_rng else 638 if args.require_plume else 684):
@@ -155,6 +165,12 @@ def main():
             if max_delta > 3e-6:
                 raise ValueError('impact sprite positions differ by more than 3e-6')
             print(f'impact_original={original_tick} native={native_tick} sprites=2 frame={expected_frame} max_xyz_delta={max_delta:.9g}')
+    if args.require_physical_target:
+        exact = sum(rgb565(later_original.getpixel((x, y))) != rgb565(later_native.getpixel((x, y)))
+                    for y in range(0, 90) for x in range(450, 540))
+        print(f'later_effect_region=(450,0,540,90) rgb565_mismatches={exact}/8100')
+        if exact:
+            raise ValueError('later effect-region pixels differ')
     later_bounds = []
     for image in (later_original, later_native):
         points = [(x, y) for y in range(0, 100) for x in range(450, 570)
