@@ -5,6 +5,7 @@
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_laser_impact_effects.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -83,6 +84,29 @@ int main() {
               std::bit_cast<std::uint32_t>(point.y) == std::bit_cast<std::uint32_t>(0.029999732971191406F) &&
               std::bit_cast<std::uint32_t>(point.z) == std::bit_cast<std::uint32_t>(0.03999999910593033F),
               "captured Laser local impact coordinates match");
+    }
+    // r115/r129: impact sprites first advance in the creation step, then
+    // frame every six updates and disappear at the nine-frame boundary.
+    {
+        FunLaserImpactEffects effects;
+        const std::array<FunFrontProjectileWorld::Hit, 3> hits{{
+            {0, 1, false, false, 4, {}, {-0.0686336F, 0.03F, 0.04F}, 0},
+            {0, 1, false, false, 4, {}, {-0.0686317F, -0.03F, 0.04F}, 0},
+            {0, 1, true, false, 4, {}, {}, 0}}};
+        effects.add(hits); effects.step();
+        check(effects.effects().size() == 2 && effects.effects()[0].frame == 0 &&
+              effects.effects()[0].countdown == 5, "impact creation matches original tick 596");
+        for (int i = 0; i < 4; ++i) effects.step();
+        check(effects.effects()[0].frame == 0 && effects.effects()[0].countdown == 1,
+              "impact frame and delay match original tick 600");
+        for (int i = 0; i < 5; ++i) effects.step();
+        check(effects.effects()[0].frame == 1 && effects.effects()[0].countdown == 2,
+              "impact frame and delay match original tick 605");
+        for (int i = 0; i < 24; ++i) effects.step();
+        check(effects.effects()[0].frame == 5 && effects.effects()[0].countdown == 2,
+              "impact frame and delay match original tick 629");
+        for (int i = 0; i < 20; ++i) effects.step();
+        check(effects.effects().empty(), "impact retires after nine frames");
     }
     const auto params = contact_params();
 

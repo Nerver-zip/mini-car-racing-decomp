@@ -1118,6 +1118,24 @@ std::array<float, 3U> original_low_health_emitter_source(
     return source;
 }
 
+std::array<float, 3U> original_attached_effect_position(
+    const OriginalVehicleState& state, float center_offset,
+    const std::array<float, 3U>& local) noexcept {
+    const auto matrix = original_vehicle_rotation_matrix(state);
+    const std::array<double, 3U> pos{state.pos_x, state.pos_y, state.pos_z};
+    const std::array<double, 3U> forward{state.forward_x, state.forward_y, state.forward_z};
+    std::array<float, 3U> out{};
+    for (std::size_t axis = 0; axis < 3U; ++axis) {
+        const float origin = store_x87_float(static_cast<long double>(static_cast<float>(pos[axis])) -
+            static_cast<long double>(static_cast<float>(forward[axis])) * center_offset);
+        const float rotated = store_x87_float(static_cast<long double>(matrix[axis][2]) * local[2] +
+            static_cast<long double>(matrix[axis][1]) * local[1] +
+            static_cast<long double>(matrix[axis][0]) * local[0] + matrix[axis][3]);
+        out[axis] = store_x87_float(static_cast<long double>(origin) + rotated);
+    }
+    return out;
+}
+
 void record_original_low_health_emitter(OriginalVehicleState& state,
                                         const OriginalVehicleParameters& params) noexcept {
     state.low_health_emitter_source = params.low_health_emitter_local

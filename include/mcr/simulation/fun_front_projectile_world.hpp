@@ -105,6 +105,7 @@ public:
         std::int32_t weapon_id{-1};
         std::array<float, 2U> position{};
         formats::AsphaltDuellCoursePoint local_impact{};
+        std::uint8_t layer{};
     };
 
     explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(course) {}
@@ -419,7 +420,8 @@ public:
                     shot.hit_participant_mask | participant_bit);
                 hits_.push_back({shot.owner, target.participant, !applied,
                     applied && before >= 0 && target.car->current_health < 0,
-                    shot.weapon_id, {p.x, p.y}, local_impact});
+                    shot.weapon_id, {p.x, p.y}, local_impact,
+                    static_cast<std::uint8_t>(shot.layer)});
                 // FUN_004117c0 records one hit per participant in the shot's
                 // mask. Definition byte +0x07 decides whether a vehicle hit
                 // also expires the projectile; ID 8 clears that flag.

@@ -2104,6 +2104,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
     std::optional<formats::Bm15SpriteBank> low_health_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> laser_impact_sprite_bank;
     std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
@@ -2132,6 +2133,16 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 bank->frames[0].x_offset == -9 && bank->frames[0].y_offset == -8 &&
                 bank->frames[10].width == 40U && bank->frames[10].height == 29U)
                 low_health_sprite_bank = *bank;
+        }
+        // Original attached Laser vehicle-hit bank, observed in r129.
+        constexpr std::size_t laser_impact_bank_offset = 474534U;
+        if (fire_sprite_bank_data.size() > laser_impact_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(laser_impact_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 9U && bank->frames.size() == 9U &&
+                bank->frames[0].width == 24U && bank->frames[0].height == 17U)
+                laser_impact_sprite_bank = *bank;
         }
         // DAT 357 effect 21 is the single-frame subtype-1 Plasma sprite.
         constexpr std::size_t plasma_bank_offset = 52048U;
@@ -3016,6 +3027,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         };
         // QA targets use the same mesh as the local car. This is a controlled
         // fixture, not original multiplayer rendering or destruction effects.
+        std::vector<simulation::FunLaserImpactVisual> laser_impact_visuals;
         std::optional<simulation::OriginalVehicleState> qa_target_view;
         std::optional<simulation::FunLowHealthLatch> qa_target_low_health;
         std::optional<simulation::OriginalVehicleState> local_low_health_state;
@@ -4332,6 +4344,29 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             static_cast<std::int32_t>(course.raster.height), sprite, low_health_sprite_bank->palette,
                             left, top, draw.layer, cover ? &*cover : nullptr);
                     }
+                    // The captured scene queues these impacts after the plume
+                    // and before the target fireball. Global depth ordering is open.
+                    if (laser_impact_sprite_bank) for (const auto& effect : laser_impact_visuals) {
+                        if (effect.frame >= laser_impact_sprite_bank->frames.size()) continue;
+                        const auto& sprite = laser_impact_sprite_bank->frames[effect.frame];
+                        const auto projected = render::project_original_race_world_point(
+                            {effect.position[0], effect.position[1], effect.position[2]},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!projected) continue;
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        (void)render::composite_original_weapon_sprite(
+                            composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                            static_cast<std::int32_t>(course.raster.height), sprite,
+                            laser_impact_sprite_bank->palette, left, top, effect.layer, cover ? &*cover : nullptr);
+                    }
                     // FUN_004201b0 passes the destroyed car's +0xb68 render
                     // position into the fireball effect. The stationary QA
                     // target keeps that pose during its respawn timer. Other
@@ -5228,6 +5263,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     if (collected.contacts[i].definition == 10U) fun_banners.ammo_up_ticks = 180;
                 }
             };
+            original_callbacks.on_fun_laser_impacts = [&](std::span<const simulation::FunLaserImpactVisual> effects) {
+                laser_impact_visuals.assign(effects.begin(), effects.end());
+            };
             original_callbacks.on_fun_qa_target = [&](const simulation::OriginalVehicleState& target,
                                                      const simulation::FunLowHealthLatch& latch) {
                 qa_target_view = target;
@@ -5268,6 +5306,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 play_cues(rear_cues.events());
             };
             original_callbacks.on_reset = [&] {
+                laser_impact_visuals.clear();
                 qa_target_low_health.reset();
                 local_low_health_state.reset();
                 local_low_health.reset();
@@ -5602,6 +5641,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 if (p) trace << " screen=" << (*p)[0] - course.camera[0]
                                              << ',' << (*p)[1] - course.camera[1];
                                 trace << '\n';
+                            }
+                            if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr) {
+                                for (const auto& effect : laser_impact_visuals)
+                                    trace << "laser_impact_frame=" << unsigned(effect.frame)
+                                          << " layer=" << unsigned(effect.layer)
+                                          << " position=" << effect.position[0] << ',' << effect.position[1]
+                                          << ',' << effect.position[2] << '\n';
                             }
                             if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr && qa_target_view) {
                                 const auto& target = *qa_target_view;

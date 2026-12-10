@@ -566,6 +566,12 @@ transform_original_vehicle_contact_anchors(
 [[nodiscard]] std::array<float, 3U> original_low_health_emitter_source(
     const OriginalVehicleState& state, const std::array<float, 3U>& local) noexcept;
 
+// FUN_00407a70: transform a car-local effect through the render rotation,
+// then add the model-centered render origin. Requires the model center offset.
+[[nodiscard]] std::array<float, 3U> original_attached_effect_position(
+    const OriginalVehicleState& state, float center_offset,
+    const std::array<float, 3U>& local) noexcept;
+
 // Record one movement-boundary source when model data is available.
 void record_original_low_health_emitter(OriginalVehicleState& state,
                                         const OriginalVehicleParameters& params) noexcept;

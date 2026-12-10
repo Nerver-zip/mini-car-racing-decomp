@@ -9,6 +9,7 @@
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_laser_impact_effects.hpp"
 #include "mcr/simulation/fun_participant_combat.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 
@@ -85,6 +86,7 @@ struct NativeOriginalDriveLoopCallbacks {
     std::function<void(std::size_t, std::span<const simulation::FunFrontProjectileWorld::Hit>)>
         on_extra_front_hits;
     std::function<void(std::span<const simulation::FunFrontProjectileWorld::Hit>)> on_fun_projectile_hits;
+    std::function<void(std::span<const simulation::FunLaserImpactVisual>)> on_fun_laser_impacts;
     std::function<void(const simulation::FunRearMineWorld&, const simulation::FunRearMineWorld::Update&,
                        const simulation::OriginalVehicleState&)> on_fun_rear_mines;
     // Front-fire, ordered projectile impact/sweep, and destruction cues from the Fun drive path

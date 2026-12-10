@@ -59,6 +59,23 @@ void test_emitter_history_advances_with_physics() {
           "emitter history retains the prior movement source");
 }
 
+void test_captured_attached_impact_position() {
+    // r115 tick 600: original car rotation and model-centered anchor, with
+    // both local and transformed effect positions from the scene dump.
+    OriginalVehicleState car{};
+    car.pos_x = 5.482646; car.pos_y = -1.539214; car.pos_z = 0.0;
+    car.forward_x = -2.0510342851735343e-10; car.forward_y = 1.0;
+    car.yaw = 1.570796327;
+    const auto result = mcr::simulation::original_attached_effect_position(
+        car, 0.04643847793340683F,
+        {std::bit_cast<float>(0xbd8c8fc6U), std::bit_cast<float>(0x3cf5c200U),
+         std::bit_cast<float>(0x3d23d70aU)});
+    check(std::bit_cast<std::uint32_t>(result[0]) == 0x40ae7c14U &&
+          std::bit_cast<std::uint32_t>(result[1]) == 0xbfd3bfa5U &&
+          std::bit_cast<std::uint32_t>(result[2]) == 0x3d23d70aU,
+          "captured original attached impact position");
+}
+
 void test_captured_emitter_source() {
     // r121 tick 518, before the contact pass changes the vehicle's Z.
     mcr::simulation::OriginalVehicleState state;
@@ -404,6 +421,7 @@ int main() {
     test_course_object_cosmetic_draws();
     test_emitter_history_advances_with_physics();
     test_captured_emitter_source();
+    test_captured_attached_impact_position();
     test_captured_particle_positions();
     test_set_below_thirty_only();
     test_presentation_only_while_alive_and_latched();

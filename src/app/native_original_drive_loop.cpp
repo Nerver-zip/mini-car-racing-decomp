@@ -347,6 +347,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     // Attached regardless of fun_equipment so flag placement always draws from the shared stream.
     if (options.fun_world) options.fun_world->use_shared_rng(fun_rng.state());
     // Front-weapon state of the local car (world, trigger edges), shared with CombatScenario.
+    simulation::FunLaserImpactEffects laser_impacts;
     std::optional<simulation::FunParticipantFrontCombat> fun_front;
     if (fun_session && options.fun_equipment) {
         fun_front.emplace(context.collision_world);
@@ -610,6 +611,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         fun_rear_sampler.reset();
         fun_extra_held = false;
         fun_extra_sampler.reset();
+        laser_impacts.clear();
         if (fun_rear_mines) fun_rear_mines->reset();
         if (fun_front)
             fun_front->reset(options.fun_front_weapon_ids, kLocalParticipant);
@@ -1278,6 +1280,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             callbacks.on_fun_combat_cues(fire_cues.events());
                     }
                     fun_combat->observe(fun_front->world().hits());
+                    laser_impacts.add(fun_front->world().hits());
                     if (qa_fun_telemetry && qa_participants)
                         for (const auto& hit : fun_front->world().hits())
                             if (hit.victim > 0U)
@@ -1327,6 +1330,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             if (hosted_hits.empty()) continue;
                             // Hosted hits credit the same attribution as the owner's shots.
                             fun_combat->observe(hosted_hits);
+                            laser_impacts.add(hosted_hits);
                             if (callbacks.on_extra_front_hits) callbacks.on_extra_front_hits(i, hosted_hits);
                         }
                         {
@@ -1507,6 +1511,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " score=" << fun_session->score(0) << std::endl;
                     if (callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
                 }
+                // Original effect update follows projectile creation in this step.
+                laser_impacts.step();
                 fun_session->tick();
                 for (const auto event : fun_session->take_score_events()) {
                     if (callbacks.on_fun_score_event)
@@ -1554,6 +1560,28 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 hud_shadow_authoritative ? hud_shadow_state : state;
             if (qa_participants && callbacks.on_fun_qa_target)
                 callbacks.on_fun_qa_target(qa_participants->car(0), qa_participants->low_health(0));
+            if (callbacks.on_fun_laser_impacts) {
+                std::vector<simulation::FunLaserImpactVisual> visuals;
+                for (const auto& effect : laser_impacts.effects()) {
+                    const simulation::OriginalVehicleState* car = nullptr;
+                    const simulation::OriginalVehicleParameters* params = nullptr;
+                    if (effect.victim == kLocalParticipant) { car = &state; params = &context.parameters; }
+                    if (qa_participants) for (std::size_t i = 0; i < qa_participants->size(); ++i)
+                        if (qa_participants->participant(i) == effect.victim) {
+                            car = &qa_participants->car(i); params = &qa_participants->params(i);
+                        }
+                    if (extra_front) for (std::size_t i = 0; i < extra_front->size(); ++i)
+                        if (extra_front->spec(i).id == effect.victim) {
+                            car = &extra_front->car(i); params = &extra_front->spec(i).params;
+                        }
+                    if (!car || !params || !params->model_contact_anchors) continue;
+                    const auto& point = effect.local;
+                    visuals.push_back({simulation::original_attached_effect_position(
+                        *car, params->model_contact_anchors->center_offset, {point.x, point.y, point.z}),
+                        effect.frame, effect.layer});
+                }
+                callbacks.on_fun_laser_impacts(visuals);
+            }
             if (fun_low_health && callbacks.on_fun_low_health)
                 callbacks.on_fun_low_health(presentation_state, *fun_low_health);
             callbacks.update_scene(presentation_state, skidmarks, smoke_pool);

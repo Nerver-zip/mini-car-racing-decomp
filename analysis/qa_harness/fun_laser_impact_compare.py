@@ -22,6 +22,8 @@ def main():
                         help='enforce the r123 plume comparison bounds')
     parser.add_argument('--require-course-rng', action='store_true',
                         help='enforce aligned first-hit and r127 image bounds')
+    parser.add_argument('--laser-impact-source-dir', type=Path,
+                        help='original r115 scene-effect snapshots; require the new impact sprites')
     args = parser.parse_args()
     data = (args.original / 'fun_duel_pose.bin').read_bytes()
     telemetry = (args.original / 'telemetry.bin').read_bytes()
@@ -83,7 +85,7 @@ def main():
                for y in range(box[1], box[3]) for x in range(box[0], box[2]))
     print(f'original=600 native=498 event_age=4 health=-20 active=0 target_xyz_delta<=1e-6 camera=aligned')
     print(f'fireball_region={box} rgb565_mismatches={diff}/10800')
-    if diff > (384 if args.require_course_rng else 638 if args.require_plume else 684):
+    if diff > (328 if args.laser_impact_source_dir else 384 if args.require_course_rng else 638 if args.require_plume else 684):
         raise ValueError('fireball-region regression versus the bounded baseline')
     bounds = []
     for name, image in (('original', original), ('native', native)):
@@ -124,8 +126,35 @@ def main():
     later_diff = sum(rgb565(later_original.getpixel((x, y))) != rgb565(later_native.getpixel((x, y)))
                      for y in range(10, 80) for x in range(465, 545))
     print(f'original=605 native=503 event_age=9 fireball_region_rgb565_mismatches={later_diff}/5600')
-    if later_diff > (182 if args.require_course_rng else 396 if args.require_plume else 420):
+    if later_diff > (94 if args.laser_impact_source_dir else 182 if args.require_course_rng else 396 if args.require_plume else 420):
         raise ValueError('later fireball-region regression versus the bounded baseline')
+    if args.laser_impact_source_dir:
+        for original_tick, native_tick, expected_frame in ((600, 498, 0), (605, 503, 1)):
+            captured = (args.laser_impact_source_dir / f'scene_effects_{original_tick:06}.bin').read_bytes()
+            if len(captured) != 0x13d8 + 0x300 or struct.unpack_from('<I', captured, 0x13b0)[0] != 3:
+                raise ValueError('unexpected original effect manager')
+            original_points = []
+            for index in range(2):
+                off = 36 * index
+                if struct.unpack_from('<H', captured, off + 24)[0] != 16 or captured[off + 28] != expected_frame:
+                    raise ValueError('original impact identity or frame differs')
+                original_points.append(struct.unpack_from('<3f', captured, off + 12))
+            lines = (args.native / f'deathmatch-track-0-tick-{native_tick}.txt').read_text().splitlines()
+            entries = [re.fullmatch(r'laser_impact_frame=(\d+) layer=(\d+) position=([^ ]+)', line)
+                       for line in lines if line.startswith('laser_impact_frame=')]
+            if len(entries) != 2 or any(not entry for entry in entries):
+                raise ValueError('native impact sprites missing')
+            max_delta = 0.0
+            for original_point, entry in zip(original_points, entries):
+                if (int(entry[1]), int(entry[2])) != (expected_frame, 0):
+                    raise ValueError('native impact frame or layer differs')
+                values = [float(v) for v in entry[3].split(',')]
+                if len(values) != 3:
+                    raise ValueError('invalid native impact point')
+                max_delta = max(max_delta, *(abs(a - b) for a, b in zip(original_point, values)))
+            if max_delta > 3e-6:
+                raise ValueError('impact sprite positions differ by more than 3e-6')
+            print(f'impact_original={original_tick} native={native_tick} sprites=2 frame={expected_frame} max_xyz_delta={max_delta:.9g}')
     later_bounds = []
     for image in (later_original, later_native):
         points = [(x, y) for y in range(0, 100) for x in range(450, 570)
