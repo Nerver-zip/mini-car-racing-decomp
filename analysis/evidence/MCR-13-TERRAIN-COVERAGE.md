@@ -922,3 +922,12 @@ ctest --preset dev -R '^fun-projectile-original-trace-local-asset$' --output-on-
 ```
 
 Ignored trace SHA-256: projectile state `80ef767bc50dd273b909fc6f5148c78f7ebdef035303d60b7d2224986eff5894`, edge calls `c90cc75042590a221ee5a8ae7e0f8af3eb9208ae31483b46564177d81abbc38a`, comparison summary `797357fe949166e53711a27655a2362649ed236f3a8c7d65a6cfbb4b96932da0`.
+
+### Round 205: in-game view of the first banked reflection
+
+The native frontend capture `mcr13-r205-w47-plasma-native` uses world 47 and a QA-only car pose seeded from Original tick 503; native firing, projectile update, collision and rendering run normally. It uses model 0, paint 8 and realistic shadows. The actual pre-HUD gameplay frame pairs Original 506/native 402 and Original 508/native 404 show the shot before and after its first reversal. Lifetime and layer match; maximum XYZ/direction difference is `2.288819e-5` world units (position dominates), so these are tolerance-aligned, not exact state. Each 60×40 projectile region matches in RGB565 (0/2,400 differing pixels); each complete 640×460 viewport differs by 792/294,400 pixels. The second reflection is not shown and full-frame parity is not established. The Original run is the prepared r204 capture described above; native car state was seeded, not replayed through the full original vehicle physics.
+
+```sh
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_BANK_PLASMA=1 MCR_QA_MATCH_REALISTIC_SHADOWS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --plasma-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r205-w47-plasma-native --timeout 180
+python3 analysis/qa_harness/fun_bank_plasma_visual_compare.py analysis/raw/qa-harness/mcr13-r204-w47-plasma-oblique-bank/qa-io analysis/raw/qa-harness/mcr13-r205-w47-plasma-native analysis/raw/qa-harness/mcr13-r205-w47-plasma-native/pr-evidence --expect-matched-regions
+```

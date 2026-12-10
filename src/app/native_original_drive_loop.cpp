@@ -946,6 +946,19 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 smoke_pool.step_lifetimes(1);
                 std::cout << "fun_qa_fixture=steep_missile_pose tick=399" << std::endl;
             }
+            // QA-only r204 banked Plasma setup, seeded from Original tick 503.
+            if (fun_session && !qa_script.empty() && qa_script_tick == 400U &&
+                std::getenv("MCR_QA_FUN_BANK_PLASMA") != nullptr) {
+                state.pos_x = 4.99992899306288; state.pos_y = 3.199889422070198;
+                state.pos_z = state.ground_z = 0.255295991897583;
+                state.prev_ground_z = state.ground_z;
+                state.vel_x = -0.0030320391156623576; state.vel_y = -0.0047217444109940495;
+                state.yaw = 0.9999637262335206; state.pitch = 0.0908764973282814;
+                state.roll = -0.14097008109092712;
+                state.forward_x = 0.5381031843986549; state.forward_y = 0.8379791970188377;
+                state.forward_z = 0.09075146447133088;
+                std::cout << "fun_qa_fixture=bank_plasma_pose tick=399" << std::endl;
+            }
             // Counterpart of the prepared r135 Original Swarmer pose. Only
             // the car pose is prepared; firing and projectile state remain
             // on the ordinary simulation path.
