@@ -93,7 +93,7 @@ Disruptor presentation: a purchased original shot and native model-2 shot now ma
 
 Deathmatch elimination banner: a prepared original Laser kill sets the attacker event-1 timer to 180 and combo to 1; native session state and HUD now show `Attack Bonus!` at the same four-tick elimination offset. Multi-kill and broader mode cases remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#deathmatch-elimination-banner-timing)).
 
-Rounds 77–78 expose and fix the prepared Armor Up/mine gameplay ordering: the shared pickup/rear pass now matches P1 health 30. Flag ordering, shared pool capacity and mixed cue order remain open under D-36 ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#17-shared-pickup-and-rear-contact-order-round-78)).
+Rounds 77–78 expose and fix the prepared Armor Up/mine gameplay ordering: the shared pickup/rear pass now matches P1 health 30. Round 209 moves the flag and static course records into the shared pass and pool (see [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)); course-record contact order, the flag window and mixed cue order remain open under D-36 ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#17-shared-pickup-and-rear-contact-order-round-78)).
 
 Round 75 corrects projectile-before-rear-contact ordering in the drive loop and `CombatScenario`; a prepared simultaneous protected Missile/mine case now matches the original health, protection and individual cue requests (round 76) ([evidence](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md#round-75-projectile-and-object-pass-ordering)).
 

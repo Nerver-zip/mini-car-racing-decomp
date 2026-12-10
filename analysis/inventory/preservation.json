@@ -1811,7 +1811,7 @@
     "tests/asphalt_duell_bm15_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level.",
+   "fidelity_scope": "Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level. Round 209: the initializer also writes the per-definition dispatch keys read by `FUN_0040fcd0` (`0x40f4f8..0x40f5d5`): definition 0 to key 0, 1 to 10, 2 to 11, 6 to 10, 7 to 11, 8 to 12, 9 to 21, 10 to 22, 11 to 23 and 12 to 13 ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)).",
    "id": "fn_0040f060",
    "implementation": "partial",
    "known_divergences": [],
@@ -1831,7 +1831,7 @@
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Prepared rear-object allocation, eviction and seeded animation cases; a saturated Original clone and native shared pickup/rear fixture match four mixed-kind evictions. The ground flag now reserves a protected shared slot and has a bounded prepared allocator comparison; static course objects remain outside the pool. Three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured; other courses, setup saturation and broader scene parity remain open.",
+   "fidelity_scope": "Prepared rear-object allocation, eviction and seeded animation cases; a saturated Original clone and native shared pickup/rear fixture match four mixed-kind evictions. The ground flag now reserves a protected shared slot and has a bounded prepared allocator comparison; from round 209 the static course records (types 0, 1, 2, 5) are also registered in the native shared pool, with eviction-driven hazard gating, but this is not a runtime capture. Three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured; other courses, setup saturation and broader scene parity remain open.",
    "id": "fn_0040f630",
    "implementation": "partial",
    "known_divergences": [],
@@ -1850,11 +1850,12 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+    "include/mcr/simulation/fun_rear_mine_world.hpp",
     "include/mcr/simulation/fun_refill_world.hpp",
     "src/simulation/fun_flag_world.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; flag ordering, shared capacity and broader cue order remain open (D-36, rounds 77\u201378 and 206). Other models and boundary conditions remain unverified.",
+   "fidelity_scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record contact order, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77\u201378, 206 and 209). Other models and boundary conditions remain unverified.",
    "id": "fn_0040f900",
    "implementation": "partial",
    "known_divergences": [],
@@ -3726,7 +3727,7 @@
     "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Per-entry transform of loaded records and per-driver setup. Uses descriptor `param_2[i]` as start-slot index, reads XYZ and yaw from course pointers at coordinator `+0x7cdc/+0x7ce0`, seeds row `i` through `FUN_0040c100`, then calls `FUN_0040d440` for model correction.",
+   "fidelity_scope": "Per-entry transform of loaded records and per-driver setup. Uses descriptor `param_2[i]` as start-slot index, reads XYZ and yaw from course pointers at coordinator `+0x7cdc/+0x7ce0`, seeds row `i` through `FUN_0040c100`, then calls `FUN_0040d440` for model correction. Round 209: the mode test at `0x4200b9` skips only the pickup call `FUN_00421920`; the course-record loop `0x4200d9..0x42018a` allocates types 0, 1, 2 and 5 through `FUN_0040f630` in record order ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Course allocation failure returns setup failure at `0x4200cd`.",
    "id": "fn_0041fce0",
    "implementation": "partial",
    "known_divergences": [],
@@ -8298,16 +8299,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00037660",
    "entry_va": "0x00437660",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Line-record setup for subtype-3 scene records: stores the head, tail and layer fields and the layer-derived run mask at object `+0x64`, calls the bounds check `0x4376f0` and visibility gate `0x4378f0`, and returns their combined result. The type-3 handler `0x4243ce` calls the course-run routine `0x437750` only when this result is nonzero (`0x4243f2..0x424400`).",
    "id": "fn_00437660",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00437660",
    "primary_category": "game_logic"
   },
@@ -8396,16 +8399,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000379a0",
    "entry_va": "0x004379a0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Per-pixel masked blend for the subtype-3 line tracer, called from `0x4377a0` (`0x43783f`, `0x4378cc`): finds the run for the pixel, skips it when the run flags AND the object mask at `+0x64` are nonzero, computes the weight `tri(T)/2` from the intensity argument, and blends each channel toward the colour words `+0x7c/+0x80/+0x84` using the masks at `+0x1c/+0x1e/+0x20`.",
    "id": "fn_004379a0",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004379a0",
    "primary_category": "game_logic"
   },

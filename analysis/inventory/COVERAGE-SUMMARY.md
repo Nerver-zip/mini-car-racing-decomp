@@ -51,7 +51,7 @@ tags:
 
 ## Dimension totals (whole executable)
 
-**binary_understanding**: `uninvestigated` 520, `identified` 1, `analyzed` 268, `unresolved` 0, `not_applicable` 570
+**binary_understanding**: `uninvestigated` 518, `identified` 1, `analyzed` 270, `unresolved` 0, `not_applicable` 570
 
 **implementation**: `not_implemented` 560, `partial` 183, `implemented` 36, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
@@ -61,19 +61,19 @@ tags:
 
 | Scope | Functions | Investigated | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 269 (19.8%) | 229 (16.9%) | 143 (10.5%) | 7 (0.5%) | 0 (0.0%) | 3 (0.2%) | 150 (11.0%) |
-| `internal_functions` | 1259 | 269 (21.4%) | 229 (18.2%) | 143 (11.4%) | 7 (0.6%) | 0 (0.0%) | 3 (0.2%) | 150 (11.9%) |
-| `application_functions` | 638 | 268 (42.0%) | 228 (35.7%) | 142 (22.3%) | 7 (1.1%) | 0 (0.0%) | 3 (0.5%) | 149 (23.4%) |
-| `game_logic_functions` | 576 | 246 (42.7%) | 211 (36.6%) | 139 (24.1%) | 7 (1.2%) | 0 (0.0%) | 3 (0.5%) | 146 (25.3%) |
-| `mapped_functions` | 259 | 259 (100.0%) | 221 (85.3%) | 142 (54.8%) | 6 (2.3%) | 0 (0.0%) | 3 (1.2%) | 148 (57.1%) |
+| `whole_executable` | 1359 | 271 (19.9%) | 229 (16.9%) | 143 (10.5%) | 7 (0.5%) | 0 (0.0%) | 3 (0.2%) | 150 (11.0%) |
+| `internal_functions` | 1259 | 271 (21.5%) | 229 (18.2%) | 143 (11.4%) | 7 (0.6%) | 0 (0.0%) | 3 (0.2%) | 150 (11.9%) |
+| `application_functions` | 638 | 270 (42.3%) | 228 (35.7%) | 142 (22.3%) | 7 (1.1%) | 0 (0.0%) | 3 (0.5%) | 149 (23.4%) |
+| `game_logic_functions` | 576 | 248 (43.1%) | 211 (36.6%) | 139 (24.1%) | 7 (1.2%) | 0 (0.0%) | 3 (0.5%) | 146 (25.3%) |
+| `mapped_functions` | 261 | 261 (100.0%) | 221 (84.7%) | 142 (54.4%) | 6 (2.3%) | 0 (0.0%) | 3 (1.1%) | 148 (56.7%) |
 | `race_path_functions` | 61 | 61 (100.0%) | 49 (80.3%) | 38 (62.3%) | 2 (3.3%) | 0 (0.0%) | 2 (3.3%) | 40 (65.6%) |
 
 ## Reconciliation
 
-- FUNCTION_MAP rows: 243
-- Unique addresses in the map: 263
-- Linked recognized functions: 259
-- Native implementation paths: 108 (46 shared by multiple original functions)
+- FUNCTION_MAP rows: 245
+- Unique addresses in the map: 265
+- Linked recognized functions: 261
+- Native implementation paths: 109 (46 shared by multiple original functions)
 - Addresses contained in a larger recognized function: 0
 - Addresses outside any recognized function: 4
 - Missing addresses: 0
