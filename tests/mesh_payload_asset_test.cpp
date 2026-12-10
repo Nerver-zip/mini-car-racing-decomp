@@ -100,6 +100,27 @@ int main(int argc, char** argv) {
         return fail("the index parser rejected the local archive");
     }
 
+    // DAT 357 effect entry 3 selects the Swarmer mode-1 mesh. The original
+    // scene dump independently matches its vertices and faces (round 134).
+    {
+        const auto extent = index->entry(357U);
+        if (!extent || extent->length <= 6946U || extent->length > 8U * 1024U * 1024U)
+            return fail("missing bounded effect resource 357");
+        std::vector<std::byte> resource(extent->length);
+        stream.clear(); stream.seekg(extent->offset);
+        stream.read(reinterpret_cast<char*>(resource.data()), static_cast<std::streamsize>(resource.size()));
+        if (stream.gcount() != static_cast<std::streamsize>(resource.size()))
+            return fail("could not read effect resource 357");
+        const auto parsed = mcr::formats::decode_asphalt_duell_mesh_payload(
+            std::span<const std::byte>{resource}.subspan(6946U));
+        const auto* mesh = std::get_if<mcr::formats::AsphaltDuellMeshPayloadView>(&parsed);
+        if (!mesh || mesh->mode != 1U || mesh->vertex_count != 33U || mesh->face_count != 46U)
+            return fail("Swarmer source mesh framing differs");
+        const auto first = mesh->vertex(0U);
+        if (!first || first->x != -77 || first->y != 11 || first->z != 11)
+            return fail("Swarmer source mesh first captured vertex differs");
+    }
+
     std::size_t parsed_resources = 0;
     std::size_t triangle_count = 0;
     std::size_t quad_count = 0;
