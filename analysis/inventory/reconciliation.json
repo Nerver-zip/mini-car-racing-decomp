@@ -759,7 +759,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-11-2-COLLISION-SPARK.md",
-     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
     ]
    },
    {
@@ -1155,6 +1156,7 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
@@ -1877,6 +1879,7 @@
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
@@ -8448,7 +8451,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the key 399 logged twice on Laser hits and 409 on ID-9 hits; the table reads are proven statically",
      "implementation_status": "ANALYZED",
-     "limitations": "Blocked hits emit no impact. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. Hazard D3 is not established.",
+     "limitations": "Blocked hits emit no impact. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Contact-point production, full lifetime and native rendering remain open. Hazard D3 is not established.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/combat_cues.cpp",
