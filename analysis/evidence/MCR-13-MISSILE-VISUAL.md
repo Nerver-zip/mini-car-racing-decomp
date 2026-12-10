@@ -104,3 +104,14 @@ c++ -std=c++20 -O2 -I include analysis/qa_harness/fun_emp_effect_pixels_verify.c
 /tmp/mcr-emp-effect-pixels-verify analysis/raw/qa-harness/mcr13-r162-emp-sprite-draw/qa-io/fun_hit_effect_pixels.bin analysis/raw/qa-harness/mcr13-r101-sprite-pixels/dat357.bin analysis/raw/qa-harness/mcr13-r162-emp-sprite-draw/qa-io/fun_hit_effect_visibility.bin
 MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=425,426,430,434,441,456 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r164-emp-depth-native --timeout 180
 ```
+
+## EMP impact target motion (round 166)
+
+The completed native fixture `mcr13-r166-emp-matched-target` prepares the shooter and target at the positions observed in Original run `mcr13-r161-emp-impact-same-model`; the target uses normal native vehicle physics. Both fire a purchased EMP missile and hit the initially stationary model-4 target at Original tick 529 / native tick 425. Its health falls from 100 to 90. The Original's impact impulse then moves the target by about 0.0261 world units along X before it stops.
+
+Eight impact-relative target pose and health samples from Original ticks 528–579 and native ticks 424–475 agree within `2.1e-21` in the five recorded pose components. At the seven samples with active effects, all 21 effect IDs, frames, layers, float32 world positions and depth keys agree exactly, in the captured effect/car order. The verifier below compares the recorded Original manager slots with native trace output. This is a prepared initially stationary target, not an incoming moving-target test. Other vehicle states, targets, collision contexts, equal-depth ties and full-scene pixels remain unverified; the QA target is rendered in a different color from the Original target.
+
+```sh
+MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_EMP_SAME_MODEL=1 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=424,425,426,430,434,441,456,475 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r166-emp-matched-target --timeout 180
+python3 analysis/qa_harness/fun_emp_target_motion_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r166-emp-matched-target
+```

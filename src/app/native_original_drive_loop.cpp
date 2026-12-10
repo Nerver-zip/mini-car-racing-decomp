@@ -944,8 +944,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 state.forward_y = 0.0;
                 state.forward_z = 0.0;
                 state.vel_x = state.vel_y = 0.0;
-                if (qa_participants && std::getenv("MCR_QA_FUN_EMP_IMPACT") != nullptr)
-                    qa_participants->prepare_emp_impact_pose();
+                if (qa_participants && std::getenv("MCR_QA_FUN_EMP_IMPACT") != nullptr) {
+                    const bool same_model_capture = std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr;
+                    if (same_model_capture) {
+                        state.pos_y = -2.486243;
+                        state.forward_y = -4.1020685703470686e-10;
+                    }
+                    qa_participants->prepare_emp_impact_pose(same_model_capture);
+                }
                 // r141 records gate 0 after Original tick 504; the native
                 // fixture is 104 ticks earlier, so align this visual phase.
                 smoke_pool.step_lifetimes(1);

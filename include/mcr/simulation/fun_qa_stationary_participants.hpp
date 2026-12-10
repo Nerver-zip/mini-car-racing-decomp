@@ -98,9 +98,11 @@ public:
     [[nodiscard]] std::uint8_t participant(std::size_t index) const { return entries_.at(index).id; }
     [[nodiscard]] const OriginalVehicleState& car(std::size_t index) const { return entries_.at(index).car; }
     // Prepared capture pose for the opt-in EMP impact comparison.
-    void prepare_emp_impact_pose() {
+    void prepare_emp_impact_pose(bool same_model_capture = false) {
         auto& car = entries_.at(0).car;
-        car.pos_x = 4.85264635; car.pos_y = -2.43921354; car.pos_z = 0.0;
+        car.pos_x = same_model_capture ? 4.852646356815974 : 4.85264635;
+        car.pos_y = same_model_capture ? -2.4862428307533264 : -2.43921354;
+        car.pos_z = 0.0;
         car.yaw = 1.5707963267948966;
         car.forward_x = 0.0; car.forward_y = 1.0; car.forward_z = 0.0;
         car.vel_x = car.vel_y = car.vel_z = 0.0;

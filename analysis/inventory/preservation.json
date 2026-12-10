@@ -2207,7 +2207,7 @@
     "src/simulation/combat_cues.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. EMP ID-6 effect creation and sampled frame progression are recorded in MCR-13-MISSILE-VISUAL.md; pixel parity, other RNG consumers and complete impact effects remain incomplete.",
+   "fidelity_scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. EMP ID-6 effect creation, sampled frame progression and one initially stationary victim recoil are recorded in MCR-13-MISSILE-VISUAL.md; pixel parity, other RNG consumers and complete impact effects remain incomplete.",
    "id": "fn_00412650",
    "implementation": "not_implemented",
    "known_divergences": [],
