@@ -27,6 +27,26 @@ namespace mcr::simulation {
 // Their definitions have a zero timer float (lifetime 0x40000000), an animated
 // flag of 0 (one cosmetic draw per creation at 0x40f839) and no protection, so
 // they are evicted only by the pass-2 rule (any object except definition 11).
+// Contact radius added to the car's bounding radius by the object pass: the float at
+// record +0x10 of the definition's dispatch row. The initializer stores 0.14f for
+// definition 12 (stack entry 0x214, MCR-13-REAR-POOL-LIMITS.md section 22) and zero for
+// definitions 6, 7 and 8.
+[[nodiscard]] constexpr float fun_course_object_radius(std::uint16_t definition) noexcept {
+    return definition == 12U ? 0.14F : 0.0F;
+}
+
+// One course object as an entry of the unified object pass. The bucket and creation order
+// use the same keys as rear items and pickups, so FUN_0040f900 interleaves them.
+struct FunCourseObjectPassEntry {
+    int bucket{};
+    std::uint64_t order{};
+    std::uint16_t definition{};
+    std::size_t hazard_index{};
+    float x{};
+    float y{};
+    float z{};
+};
+
 struct FunCourseObjectSpec {
     std::size_t hazard_index{};  // index into CourseCollisionWorld::hazards()
     std::uint16_t record_type{};
@@ -83,6 +103,9 @@ public:
         std::size_t hazard_index{};
         FunObjectClock::Handle handle{};
         std::uint16_t definition{};
+        float x{};
+        float y{};
+        float z{};
     };
 
     // Allocates in record order. A successful creation draws once from the
@@ -96,7 +119,7 @@ public:
             const auto handle = clock.allocate({spec.definition, spec.x, spec.y, spec.z, 0x40000000});
             if (!handle) return false;
             (void)next_fun_cosmetic_random(cosmetic_rng);
-            entries_.push_back({spec.hazard_index, *handle, spec.definition});
+            entries_.push_back({spec.hazard_index, *handle, spec.definition, spec.x, spec.y, spec.z});
         }
         return true;
     }
@@ -106,12 +129,28 @@ public:
         entries_.clear();
     }
 
-    // Writes each course hazard's pool state. An evicted object stops
-    // contacting cars because the original's object pass no longer links it.
+    // Writes each course hazard's pool state. Registered records are contacted by the
+    // object pass (the vehicle pre-pass skips them); an evicted record is not linked into
+    // that pass, so it stops contacting cars.
     void apply(CourseCollisionWorld& world, const FunObjectClock& clock) const {
-        for (const auto& entry : entries_)
+        for (const auto& entry : entries_) {
+            world.set_hazard_object_pass(entry.hazard_index, true);
             world.set_hazard_pool_active(entry.hazard_index,
                                          clock.owns(entry.handle.slot, entry.handle.order));
+        }
+    }
+
+    // Pass entries for the live course objects, in creation order with their bucket on
+    // the X axis (FUN_0040f630 bucket formula, see fun_object_bucket_index).
+    [[nodiscard]] std::vector<FunCourseObjectPassEntry> pass_entries(
+        const FunObjectClock& clock, float world_half_extent) const {
+        std::vector<FunCourseObjectPassEntry> out;
+        for (const auto& entry : entries_) {
+            if (!clock.owns(entry.handle.slot, entry.handle.order)) continue;
+            out.push_back({fun_object_bucket_index(entry.x, world_half_extent), entry.handle.order,
+                           entry.definition, entry.hazard_index, entry.x, entry.y, entry.z});
+        }
+        return out;
     }
 
     [[nodiscard]] bool active(std::size_t entry, const FunObjectClock& clock) const noexcept {

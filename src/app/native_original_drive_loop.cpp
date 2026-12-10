@@ -463,8 +463,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                       << " extra=" << fun_equipment->extra_remaining
                       << std::endl;
         const auto positions = refill_car_positions();
-        fun_refill->initialize_original(positions, fun_rng.state(),
-                                        options.fun_session->mode == simulation::FunMode::keep_flag);
+        if (simulation::fun_initial_pickup_pass_runs(static_cast<bool>(options.time_trial))) {
+            fun_refill->initialize_original(positions, fun_rng.state(),
+                                            options.fun_session->mode == simulation::FunMode::keep_flag);
+        } else {
+            fun_refill->reset();
+        }
         // Static course objects are allocated after the initial pickup pass (FUN_0041fce0
         // 0x4200c4 -> 0x4200d9..0x42018a), in record order, through the shared pool. Each
         // creation draws once from the cosmetic stream (0x40f839).
@@ -952,6 +956,18 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 // align the opt-in fixture's smoke-pool phase before firing.
                 smoke_pool.step_lifetimes(1);
                 std::cout << "fun_qa_fixture=steep_missile_pose tick=399" << std::endl;
+            }
+            // QA-only prepared pose of the Original clustermine run
+            // (mcr13-visual-cluster-orig, FUN_PREPARE_POSE at Original tick 499).
+            // The native script index is 102 earlier (rear drop 402 versus
+            // Original 504); the scripted keys follow the same offset.
+            if (fun_session && !qa_script.empty() && qa_script_tick == 398U &&
+                std::getenv("MCR_QA_FUN_CLUSTER_MATCH") != nullptr) {
+                state.pos_x = 4.852646; state.pos_y = -1.2; state.pos_z = 0.0;
+                state.yaw = 1.570796;
+                state.forward_x = 0.0; state.forward_y = 1.0; state.forward_z = 0.0;
+                state.vel_x = state.vel_y = 0.0;
+                std::cout << "fun_qa_fixture=cluster_match_pose tick=397" << std::endl;
             }
             // QA-only r204 banked Plasma setup, seeded from Original tick 503.
             if (fun_session && !qa_script.empty() && qa_script_tick == 400U &&
@@ -1474,11 +1490,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                             *fun_equipment, fun_low_health ? &*fun_low_health : nullptr});
                     if (qa_participants) qa_participants->append_rear_targets(rear_targets);
                     if (extra_front) extra_front->append_rear_targets(rear_targets);
-                    // The ground flag joins this pass (stage_update tests it only without a pass).
+                    // The ground flag and the static course objects join this pass (stage_update
+                    // tests the flag only without a pass; the vehicle pre-pass skips course records
+                    // registered here).
+                    const auto course_pass_entries = fun_course_objects.pass_entries(
+                        fun_object_clock, context.collision_world.world_half_extent());
                     fun_rear_mines->contact_pass(rear_targets, rear_update, fun_refill ? &*fun_refill : nullptr,
                                                  fun_refill ? &collected_pickups : nullptr,
                                                  options.fun_world ? &*options.fun_world : nullptr,
-                                                 fun_session ? &*fun_session : nullptr);
+                                                 fun_session ? &*fun_session : nullptr, course_pass_entries);
                     // Attribution: every unblocked rear cause, victim and deployer
                     // (the local owner in the solo case, as before).
                     for (const auto& contact : rear_update.contacts) {

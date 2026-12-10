@@ -71,6 +71,10 @@ struct CourseHazard {
     // False once the shared object pool evicted this static course object
     // (see fun_course_objects.hpp). Records outside the pool stay active.
     bool pool_active{true};
+    // True when the record is a shared-pool object contacted by the unified object
+    // pass (FunRearMineWorld::contact_pass, FUN_0040f900). The vehicle pre-pass then
+    // skips it so each contact is applied once.
+    bool in_object_pass{};
 };
 
 // Self-centering yaw snap of FUN_00408590 (0x408982..0x408a50), active when
@@ -151,6 +155,9 @@ public:
     void add_hazard(const CourseHazard& hazard) { hazards_.push_back(hazard); }
     void set_hazard_pool_active(std::size_t index, bool active) noexcept {
         if (index < hazards_.size()) hazards_[index].pool_active = active;
+    }
+    void set_hazard_object_pass(std::size_t index, bool in_pass) noexcept {
+        if (index < hazards_.size()) hazards_[index].in_object_pass = in_pass;
     }
 
 private:
@@ -593,6 +600,12 @@ transform_original_vehicle_contact_anchors(
 // Record one movement-boundary source when model data is available.
 void record_original_low_health_emitter(OriginalVehicleState& state,
                                         const OriginalVehicleParameters& params) noexcept;
+
+// FUN_0040efd0 (0x40efd0) as reached from the record-5 course object (key 13, case 6 at
+// 0x4100ba): on the first overlapping tick the oil sound is queued and the spin direction is
+// chosen from the smoothed steering (parity of ftol(forward.x * 65536) when it is zero); the
+// spin flag is then re-asserted. Shared by the vehicle pre-pass and the object pass.
+void apply_course_oil_spin_contact(OriginalVehicleState& state) noexcept;
 
 // FUN_0040b9c0 (0x40b9d2..0x40bad9): visual body roll offset from signed
 // lateral acceleration (+0xb88), clamped to [-0.3, +0.3] rad and zeroed

@@ -5648,6 +5648,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 const simulation::FunRearMineWorld::Update& update,
                 const simulation::OriginalVehicleState& car) {
                 fun_rear_mines = world.mines();
+                // The race tick of this pass, the base the staged flag cue uses (state.tick - 1).
+                // on_fun_session sets it only at reset, so it was stale for every later cue.
+                fun_audio_tick = car.tick ? car.tick - 1U : 0U;
                 const std::optional<std::int32_t> placed_definition = update.mine_created && !world.mines().empty()
                     ? std::optional<std::int32_t>(world.mines().back().definition) : std::nullopt;
                 simulation::CombatCueLog rear_cues;

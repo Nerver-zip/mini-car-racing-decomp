@@ -9,6 +9,7 @@
 #include "mcr/simulation/fun_course_objects.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -21,8 +22,19 @@ using namespace mcr::simulation;
 
 namespace {
 
+// True when every record lies inside the course half extent. The object window
+// (fun_object_candidate_window) is empty outside that extent, so an outside record would
+// never reach the pass.
+bool records_inside(const std::vector<CourseHazard>& hazards, float half_extent) {
+    if (!(half_extent > 0.0F)) return false;
+    for (const auto& hazard : hazards)
+        if (std::fabs(hazard.x) > half_extent || std::fabs(hazard.y) > half_extent) return false;
+    return true;
+}
+
 std::optional<std::vector<CourseHazard>> course_records(const std::string& dat_path,
-                                                        std::size_t resource) {
+                                                        std::size_t resource,
+                                                        float* half_extent = nullptr) {
     std::ifstream file(dat_path, std::ios::binary);
     std::array<std::byte, mcr::formats::datfile_index_size> raw{};
     if (!file.read(reinterpret_cast<char*>(raw.data()), raw.size())) return std::nullopt;
@@ -41,6 +53,7 @@ std::optional<std::vector<CourseHazard>> course_records(const std::string& dat_p
     const auto* course = std::get_if<mcr::formats::AsphaltDuellCoursePayloadView>(&decoded);
     if (!course || !course->has_face_grid) return std::nullopt;
     const auto world = CourseCollisionWorld::from_course_payload(*course);
+    if (half_extent) *half_extent = world.world_half_extent();
     return world.hazards();
 }
 
@@ -79,7 +92,9 @@ int main(int argc, char** argv) {
 
     // World 41: three static type-5 records. Their allocations take slots 22..24 and draw the
     // cosmetic stream to 0xd2f65b55 (the state observed before the first oil frame draw).
-    if (const auto hazards = course_records(dat, 41U)) {
+    float extent41 = 0.0F;
+    if (const auto hazards = course_records(dat, 41U, &extent41)) {
+        check(records_inside(*hazards, extent41), "world 41 records lie inside the course half extent");
         const auto setup = allocate_after_pickups(*hazards);
         check(setup.ok && setup.registry.entries().size() == 3U, "world 41 has three course objects");
         bool slots = setup.registry.entries().size() == 3U;
@@ -93,7 +108,9 @@ int main(int argc, char** argv) {
     }
 
     // World 24: eight type-2 records (definition 8, dispatch key 12), slots 22..29.
-    if (const auto hazards = course_records(dat, 24U)) {
+    float extent24 = 0.0F;
+    if (const auto hazards = course_records(dat, 24U, &extent24)) {
+        check(records_inside(*hazards, extent24), "world 24 records lie inside the course half extent");
         const auto setup = allocate_after_pickups(*hazards);
         bool all_type2 = setup.ok && setup.registry.entries().size() == 8U;
         for (std::size_t i = 0; all_type2 && i < 8U; ++i)

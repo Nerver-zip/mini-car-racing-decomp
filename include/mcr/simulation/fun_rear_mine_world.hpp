@@ -4,6 +4,7 @@
 #include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_rear_pool.hpp"
+#include "mcr/simulation/fun_course_objects.hpp"
 #include "mcr/simulation/fun_object_buckets.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_refill_world.hpp"
@@ -230,7 +231,8 @@ public:
     void contact_pass(std::span<RearContactTarget> targets, Update& result,
                       FunRefillWorld* pickups = nullptr,
                       FunRefillWorld::Collected* collected = nullptr,
-                      FunFlagWorld* flag = nullptr, const FunModeSession* session = nullptr) {
+                      FunFlagWorld* flag = nullptr, const FunModeSession* session = nullptr,
+                      std::span<const FunCourseObjectPassEntry> course = {}) {
         prune_evicted();
         result.ordered_contact_pass = true;
         if (flag) flag->begin_object_pass();
@@ -244,7 +246,8 @@ public:
             return fun_object_bucket_index(a->x, world_half_extent_) < fun_object_bucket_index(b->x, world_half_extent_);
         });
         std::array<bool, kFunRearPoolCapacity> removed{};
-        struct Entry { int bucket; std::uint64_t order; Mine* mine; std::size_t pickup; bool flag{}; };
+        struct Entry { int bucket; std::uint64_t order; Mine* mine; std::size_t pickup; bool flag{};
+                       const FunCourseObjectPassEntry* course{}; };
         std::vector<Entry> combined;
         combined.reserve(ordered.size() + (pickups ? pickups->objects().size() : 0U));
         for (auto* mine : ordered)
@@ -265,6 +268,10 @@ public:
             combined.push_back({fun_object_bucket_index(ground->position.x, world_half_extent_),
                                 flag->pass_order(), nullptr, 0U, true});
         }
+        // Static course objects (oil, glue, 20-damage and spin records) are pool objects of
+        // this pass: FUN_0040f900 links them in the same buckets, creation order applies.
+        for (const auto& record : course)
+            combined.push_back({record.bucket, record.order, nullptr, 0U, false, &record});
         std::stable_sort(combined.begin(), combined.end(), [](const Entry& a, const Entry& b) {
             return a.bucket != b.bucket ? a.bucket < b.bucket : a.order > b.order;
         });
@@ -277,6 +284,22 @@ public:
                 if (entry.flag) {
                     if (flag->pass_contact(*session, target.participant, target.car, target.params))
                         result.ordered_contact_cues.push_back({ContactCueKind::flag, {}, false});
+                    continue;
+                }
+                if (entry.course) {
+                    // Course objects have no deployer (owner -1), so every participant contacts
+                    // them; the test is the car-box/circle test with the definition radius.
+                    const auto& record = *entry.course;
+                    if (original_object_contact(target.car, target.params, record.x, record.y, record.z,
+                                                fun_course_object_radius(record.definition), false)) {
+                        const auto oils = result.oil_contact_positions.size();
+                        const auto glues = result.glue_contact_positions.size();
+                        dispatch_course_object(record, target, recovery_before, result);
+                        if (result.oil_contact_positions.size() != oils)
+                            result.ordered_contact_cues.push_back({ContactCueKind::oil, result.oil_contact_positions.back()});
+                        if (result.glue_contact_positions.size() != glues)
+                            result.ordered_contact_cues.push_back({ContactCueKind::glue, result.glue_contact_positions.back()});
+                    }
                     continue;
                 }
                 if (!entry.mine) {
@@ -435,6 +458,35 @@ private:
                 note(result, target, mine, false, true);
             }
             return true;
+        }
+    }
+
+    // Course-object effects (FUN_0040fcd0 cases 3 to 6, dispatch keys 10, 11, 12, 13). Keys 10
+    // and 11 are shared with the rear oil and glue, so they use the same effects.
+    void dispatch_course_object(const FunCourseObjectPassEntry& record, RearContactTarget& target,
+                                std::int32_t recovery_before, Update& result) {
+        OriginalVehicleState& car = target.car;
+        switch (record.definition) {
+        case 6:  // oil, case 3 (0x40fd60): recovery 180, no damage, object persists
+            if (recovery_before == 0) result.oil_contact_positions.push_back({record.x, record.y});
+            car.recovery_timer = 3 * static_cast<std::int32_t>(kOriginalIntegrationDivisor) / 2;
+            return;
+        case 7:  // glue, case 4 (0x40fda1): glue flag, object persists
+            if (!car.glue_prev) result.glue_contact_positions.push_back({record.x, record.y});
+            car.glue_active = true;
+            return;
+        case 8:  // 20 damage on a cooldown, case 5 (0x40fdd5 -> FUN_0040e550)
+            if (car.hazard_cooldown != 0) return;
+            // Source per FUN_00409650 (fun_barrier_damage_source), as the vehicle pre-pass uses.
+            if (apply_fun_projectile_damage(car, target.equipment, 20)) {
+                record_fun_damage_penalty(car, fun_barrier_damage_source(car), car.fun_self_index);
+                car.fun_self_source_this_tick = true;
+            }
+            car.hazard_cooldown = static_cast<std::int32_t>(kOriginalIntegrationDivisor) / 5;
+            return;
+        default:  // 12: oil spin, case 6 (0x4100ba -> FUN_0040efd0)
+            apply_course_oil_spin_contact(car);
+            return;
         }
     }
 

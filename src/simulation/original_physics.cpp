@@ -2284,6 +2284,8 @@ bool step_original_vehicle(
                 hazard.record_type != 2U && hazard.record_type != 5U) continue;
             // An object evicted from the shared pool is no longer linked in the original.
             if (!hazard.pool_active) continue;
+            // Shared-pool records are contacted by the unified object pass instead.
+            if (hazard.in_object_pass) continue;
             // Preserve the existing hazard caller eligibility; the original
             // contact helper also supports an explicit car_active gate.
             const double object_radius = hazard.record_type == 5U ? 0.14 : 0.0;
@@ -2298,19 +2300,7 @@ bool step_original_vehicle(
                 // FUN_0040efd0 (0x40efd0): direction chosen only on the first
                 // overlapping tick, from the sign of the smoothed steering, or the
                 // parity of ftol(forward.x * 65536) when it is exactly zero.
-                if (!state.spin_prev) {
-                    emit_hazard_sound(audio::SoundId::oil);
-                    if (state.ctrl_steer < 0.0F) {
-                        state.oil_spin_dir = -1.0F;
-                    } else if (state.ctrl_steer > 0.0F) {
-                        state.oil_spin_dir = 1.0F;
-                    } else {
-                        const auto trunc =
-                            static_cast<std::int64_t>(state.forward_x * 65536.0);
-                        state.oil_spin_dir = (trunc & 1) != 0 ? -1.0F : 1.0F;
-                    }
-                }
-                state.spin_active = true;
+                apply_course_oil_spin_contact(state);
                 continue;
             }
             if (hazard.record_type == 0U) {
@@ -2431,6 +2421,22 @@ bool step_original_vehicle(
     state.emp.tick();
     ++state.tick;
     return true;
+}
+
+void apply_course_oil_spin_contact(OriginalVehicleState& state) noexcept {
+    if (!state.spin_prev) {
+        if (state.hazard_sound_count < state.hazard_sounds_this_tick.size())
+            state.hazard_sounds_this_tick[state.hazard_sound_count++] = audio::SoundId::oil;
+        if (state.ctrl_steer < 0.0F) {
+            state.oil_spin_dir = -1.0F;
+        } else if (state.ctrl_steer > 0.0F) {
+            state.oil_spin_dir = 1.0F;
+        } else {
+            const auto trunc = static_cast<std::int64_t>(state.forward_x * 65536.0);
+            state.oil_spin_dir = (trunc & 1) != 0 ? -1.0F : 1.0F;
+        }
+    }
+    state.spin_active = true;
 }
 
 } // namespace mcr::simulation

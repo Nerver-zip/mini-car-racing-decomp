@@ -192,4 +192,11 @@ private:
     std::size_t armor_collected_{};
 };
 
+// FUN_0041fce0 at 0x4200b9: the initial pickup pass runs unless the coordinator is in mode 1
+// (Time Trial). The static course objects are still allocated in that case (MCR-13-REAR-POOL-LIMITS.md,
+// section 22). The native Fun session rejects Time Trial, so this is a structural mirror.
+[[nodiscard]] constexpr bool fun_initial_pickup_pass_runs(bool time_trial) noexcept {
+    return !time_trial;
+}
+
 } // namespace mcr::simulation

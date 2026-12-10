@@ -4,6 +4,7 @@
 
 #include "mcr/simulation/fun_course_object_rng.hpp"
 #include "mcr/simulation/fun_course_objects.hpp"
+#include "mcr/simulation/fun_refill_world.hpp"
 
 #include <cstdint>
 #include <iostream>
@@ -139,6 +140,10 @@ int main() {
         check(!registry.allocate(hazards, clock, rng) && registry.entries().empty() && rng == 7U,
               "a protected-only pool refuses course objects without drawing");
     }
+
+    // Initial pickup pass (0x4200b9): Time Trial (coordinator mode 1) skips it; other setups run it.
+    check(!fun_initial_pickup_pass_runs(true) && fun_initial_pickup_pass_runs(false),
+          "time trial skips the initial pickup pass, other setups run it");
 
     if (failures == 0) std::cout << "fun-course-objects: all checks passed\n";
     return failures == 0 ? 0 : 1;

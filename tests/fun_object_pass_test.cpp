@@ -4,8 +4,10 @@
 // precedes the mine's impact cue. The carrier is still assigned by update(), as in the
 // coordinator, and a staged test is skipped for a tick the pass already evaluated.
 
+#include "mcr/simulation/fun_course_objects.hpp"
 #include "mcr/simulation/fun_flag_world.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
+#include "mcr/simulation/original_physics.hpp"
 
 #include <array>
 #include <iostream>
@@ -154,6 +156,95 @@ int main() {
         s.flag.stage_update(s.session, vehicles);
         check(!s.session.carrier() && s.flag.ground_flag().has_value(),
               "the staged test does not re-test a flag the pass evaluated");
+    }
+
+    // 4. Static course records join the same pass with owner -1: every participant contacts them.
+    //    Oil (key 10) sets the 180-tick recovery and reports its position; the owner is not exempt.
+    {
+        std::vector<CourseHazard> hazards(3);
+        hazards[0].record_type = 0U;  // oil at the victim's spot
+        hazards[0].x = 5.0F;
+        hazards[0].y = 5.0F;
+        hazards[1].record_type = 2U;  // 20 damage, inside the 10 m test world (the window is empty outside it)
+        hazards[1].x = -9.0F;
+        hazards[1].y = 0.0F;
+        hazards[2].record_type = 5U;  // spin, 0.1 m from the victim test point
+        hazards[2].x = -8.0F;
+        hazards[2].y = -8.0F;
+        Scenario s;
+        FunCourseObjectRegistry registry;
+        std::uint32_t course_rng = 1U;
+        check(registry.allocate(hazards, s.clock, course_rng), "course records allocate");
+        const auto entries = registry.pass_entries(s.clock, 10.0F);
+        check(entries.size() == 3U, "three course records join the pass");
+        check(entries.size() == 3U && entries[0].definition == 6U && entries[1].definition == 8U &&
+                  entries[2].definition == 12U,
+              "course definitions keep the record order");
+        check(fun_course_object_radius(12U) == 0.14F && fun_course_object_radius(6U) == 0.0F &&
+                  fun_course_object_radius(8U) == 0.0F,
+              "course contact radius is 0.14 for definition 12 and zero otherwise");
+        {
+            FunRearMineWorld::Update pass;
+            RearContactTarget target{1U, s.victim, s.params, s.victim_equipment};
+            s.rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass, nullptr, nullptr,
+                                nullptr, nullptr, entries);
+            check(s.victim.recovery_timer == 180, "oil record sets the 180-tick recovery in the pass");
+            check(pass.oil_contact_positions.size() == 1U, "oil record reports one contact position");
+            check(pass.ordered_contact_cues.size() == 1U &&
+                      pass.ordered_contact_cues[0].kind == FunRearMineWorld::ContactCueKind::oil,
+                  "oil record emits one oil cue");
+        }
+        // Owner -1: the owner standing on the oil is contacted as well.
+        {
+            s.owner.pos_x = 5.0;
+            s.owner.pos_y = 5.0;
+            s.victim.pos_x = -30.0;
+            s.victim.pos_y = 30.0;
+            FunRearMineWorld::Update pass;
+            RearContactTarget owner_target{0U, s.owner, s.params, s.owner_equipment};
+            s.rear.contact_pass(std::span<RearContactTarget>(&owner_target, 1U), pass, nullptr, nullptr,
+                                nullptr, nullptr, entries);
+            check(s.owner.recovery_timer == 180, "the owner is contacted by a course record (owner -1)");
+        }
+        // 20-damage record: one hit, then the 24-tick cooldown blocks a second hit in the same pass.
+        {
+            s.victim.pos_x = -9.0;
+            s.victim.pos_y = 0.0;
+            s.victim.recovery_timer = 0;
+            FunRearMineWorld::Update pass;
+            RearContactTarget target{1U, s.victim, s.params, s.victim_equipment};
+            s.rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass, nullptr, nullptr,
+                                nullptr, nullptr, entries);
+            check(s.victim.current_health == 80 && s.victim.hazard_cooldown == 24,
+                  "the 20-damage record hits once and sets the 24-tick cooldown");
+            s.rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass, nullptr, nullptr,
+                                nullptr, nullptr, entries);
+            check(s.victim.current_health == 80, "the cooldown blocks a second 20-damage hit");
+        }
+        // Spin record (definition 12, radius 0.14): contact at 0.1 m from its centre sets the spin.
+        {
+            s.victim.pos_x = -8.1;
+            s.victim.pos_y = -8.0;
+            s.victim.hazard_cooldown = 0;
+            s.victim.spin_active = false;
+            s.victim.hazard_sound_count = 0U;
+            FunRearMineWorld::Update pass;
+            RearContactTarget target{1U, s.victim, s.params, s.victim_equipment};
+            s.rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass, nullptr, nullptr,
+                                nullptr, nullptr, entries);
+            check(s.victim.spin_active && s.victim.hazard_sound_count == 1U,
+                  "the spin record sets the spin and queues the oil sound");
+        }
+        // Registration marks each record as pass-owned, so the vehicle pre-pass skips it, and an
+        // evicted record stops contacting (checked through the pool state written by apply).
+        {
+            CourseCollisionWorld world;
+            for (const auto& hazard : hazards) world.add_hazard(hazard);
+            registry.apply(world, s.clock);
+            check(world.hazards()[0].in_object_pass && world.hazards()[2].in_object_pass &&
+                      world.hazards()[0].pool_active,
+                  "registered records are pass-owned and pool-active");
+        }
     }
 
     if (failures == 0) std::cout << "fun-object-pass: all checks passed\n";
