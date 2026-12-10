@@ -3209,7 +3209,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             const simulation::SkidMarkPool& active_skid_marks,
             const simulation::OriginalSmokePool& active_smoke_pool) {
             if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
-                std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr)
+                std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr ||
+                std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr)
                 qa_smoke_snapshot = active_smoke_pool;
             hud_arrow_alpha = render::hidden_vehicle_arrow_next_alpha(
                 hud_arrow_alpha, hud_arrow_previous_view_flag);
@@ -4581,7 +4582,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             {effect.position[0], effect.position[1], effect.position[2]});
                         // FUN_00407a70 copies the EMP entries' flag bit 0 to
                         // type-1 +0x19; FUN_00423a20 then adds 10000 to the key.
-                        const auto key = depth ? render::effect_biased_scene_depth(depth.point.depth) : 0;
+                        const auto key = depth ? render::original_biased_scene_depth(depth.point.depth) : 0;
                         const auto phase = depth && emp_owner_depth
                             ? render::effect_vehicle_draw_phase(key, emp_owner_depth.point.depth,
                                                                 emp_target_depth)
@@ -5304,8 +5305,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     const auto depth = render::project_affine_queue_point_bounded(
                         smoke_queue_projection, {position[0], position[1], position[2]});
                     if (depth && body_depth) {
-                        sorted_smoke.push_back({std::move(wheel_quads), depth.point.depth,
-                                                depth.point.depth > body_depth.point.depth});
+                        // FUN_00423a20 adds 10000 to every projected type-2 key.
+                        const auto key = render::original_biased_scene_depth(depth.point.depth);
+                        sorted_smoke.push_back({std::move(wheel_quads), key,
+                                                key > body_depth.point.depth});
                         continue;
                     }
                 }
@@ -5962,7 +5965,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 trace << '\n';
                             }
                             if ((std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
-                                 std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr) && qa_smoke_snapshot) {
+                                 std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr ||
+                                 std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr) && qa_smoke_snapshot) {
                                 std::ofstream smoke_trace(directory / ("race" + std::to_string(race) + "_" +
                                     std::to_string(race_tick) + "-smoke.txt"));
                                 smoke_trace << std::setprecision(17) << "gate=" << qa_smoke_snapshot->cursor_gate() << '\n';

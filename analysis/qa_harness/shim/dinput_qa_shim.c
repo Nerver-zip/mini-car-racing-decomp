@@ -1812,7 +1812,9 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
 static void trace_swarmer_order(uint32_t code, uint32_t buffer, uint32_t object) {
     static HANDLE file = INVALID_HANDLE_VALUE;
     static uint32_t rows = 0U;
-    if (!g_fun_swarmer_order_trace || g_pending_frame_sim_tick != 510U || rows >= 256U ||
+    if (!g_fun_swarmer_order_trace ||
+        (g_fun_swarmer_order_trace == 1U && g_pending_frame_sim_tick != 510U) ||
+        (g_fun_swarmer_order_trace == 2U && g_pending_frame_sim_tick != 529U) || rows >= 256U ||
         buffer < 0x10000U || buffer >= 0x7fff0000U) return;
     if (file == INVALID_HANDLE_VALUE)
         file = CreateFileA(QA_IO_DIR "\\fun_swarmer_order.bin", GENERIC_WRITE,
@@ -1820,7 +1822,9 @@ static void trace_swarmer_order(uint32_t code, uint32_t buffer, uint32_t object)
     if (file != INVALID_HANDLE_VALUE) {
         const uint16_t* pixels = (const uint16_t*)(uintptr_t)buffer;
         const uint32_t row[] = {g_pending_frame_sim_tick, code, buffer, object,
-            pixels[82U * 640U + 268U], pixels[82U * 640U + 269U], pixels[82U * 640U + 270U]};
+            g_fun_swarmer_order_trace == 2U ? pixels[104U * 640U + 350U] : pixels[82U * 640U + 268U],
+            g_fun_swarmer_order_trace == 2U ? pixels[105U * 640U + 354U] : pixels[82U * 640U + 269U],
+            g_fun_swarmer_order_trace == 2U ? pixels[106U * 640U + 358U] : pixels[82U * 640U + 270U]};
         DWORD written = 0U;
         if (WriteFile(file, row, sizeof(row), &written, 0) && written == sizeof(row)) ++rows;
     }
@@ -1923,6 +1927,8 @@ static void __fastcall hook_swarmer_mesh_draw(void* object, uint32_t unused,
         const uint8_t* scene = g_race_coord + 0x843cU;
         if (rd_u32(scene, 0x1a9a4U + 5U * 4U) == (uint32_t)(uintptr_t)object) order_code = 3U;
         else if (rd_u32(scene, 0x1a9a4U) == (uint32_t)(uintptr_t)object) order_code = 5U;
+        else if (g_fun_swarmer_order_trace == 2U &&
+                 rd_u32(scene, 0x1a9a4U + 1U * 4U) == (uint32_t)(uintptr_t)object) order_code = 11U;
         if (order_code) { order_buffer = rd_u32(object, 0U); trace_swarmer_order(order_code, order_buffer, (uint32_t)(uintptr_t)object); }
     }
     typedef void (__fastcall *mesh_draw_fn)(void*, uint32_t, void*, void*, int, int);
@@ -4879,7 +4885,8 @@ static char __fastcall hook_loop_step(void* coord) {
 
     if (!frozen) {
         rec_sim_tick = g_sim_ticks;
-        if (g_fun_swarmer_smoke_pixels && coord && rec_sim_tick >= 495U && rec_sim_tick <= 520U) {
+        if (coord && ((g_fun_swarmer_smoke_pixels == 1U && rec_sim_tick >= 495U && rec_sim_tick <= 520U) ||
+                      (g_fun_swarmer_smoke_pixels == 2U && rec_sim_tick >= 500U && rec_sim_tick <= 540U))) {
             static HANDLE pool_file = INVALID_HANDLE_VALUE;
             if (pool_file == INVALID_HANDLE_VALUE)
                 pool_file = CreateFileA(QA_IO_DIR "\\fun_swarmer_smoke_pool.bin", GENERIC_WRITE,

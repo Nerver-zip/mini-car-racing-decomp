@@ -60,6 +60,26 @@
   },
   {
    "binary_understanding": "analyzed",
+   "body_size": 672,
+   "entry_rva": "0x00024610",
+   "entry_va": "0x00424610",
+   "fidelity": "not_compared",
+   "function_id": "fn_00424610",
+   "implementation": "partial",
+   "incoming_code_refs": 1,
+   "name": "FUN_00424610",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented",
+    "adjacent to a verified routine",
+    "1 unresolved indirect call site(s)",
+    "large body (>=500 bytes)",
+    "on the mapped single-player race path"
+   ],
+   "score": 13
+  },
+  {
+   "binary_understanding": "analyzed",
    "body_size": 1225,
    "entry_rva": "0x0001fce0",
    "entry_va": "0x0041fce0",
@@ -209,25 +229,6 @@
     "adjacent to a verified routine",
     "large body (>=500 bytes)",
     "documented fidelity divergence",
-    "on the mapped single-player race path"
-   ],
-   "score": 11
-  },
-  {
-   "binary_understanding": "analyzed",
-   "body_size": 672,
-   "entry_rva": "0x00024610",
-   "entry_va": "0x00424610",
-   "fidelity": "not_compared",
-   "function_id": "fn_00424610",
-   "implementation": "partial",
-   "incoming_code_refs": 1,
-   "name": "FUN_00424610",
-   "primary_category": "game_logic",
-   "reasons": [
-    "FUNCTION_MAP row is partially implemented",
-    "1 unresolved indirect call site(s)",
-    "large body (>=500 bytes)",
     "on the mapped single-player race path"
    ],
    "score": 11
@@ -423,24 +424,6 @@
   },
   {
    "binary_understanding": "analyzed",
-   "body_size": 474,
-   "entry_rva": "0x00023a20",
-   "entry_va": "0x00423a20",
-   "fidelity": "not_compared",
-   "function_id": "fn_00423a20",
-   "implementation": "not_implemented",
-   "incoming_code_refs": 3,
-   "name": "FUN_00423a20",
-   "primary_category": "game_logic",
-   "reasons": [
-    "FUNCTION_MAP row is analyzed but not implemented",
-    "adjacent to a verified routine",
-    "on the mapped single-player race path"
-   ],
-   "score": 9
-  },
-  {
-   "binary_understanding": "analyzed",
    "body_size": 888,
    "entry_rva": "0x0000d440",
    "entry_va": "0x0040d440",
@@ -599,6 +582,24 @@
    "implementation": "partial",
    "incoming_code_refs": 3,
    "name": "FUN_00413700",
+   "primary_category": "game_logic",
+   "reasons": [
+    "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",
+    "adjacent to a verified routine",
+    "on the mapped single-player race path"
+   ],
+   "score": 8
+  },
+  {
+   "binary_understanding": "analyzed",
+   "body_size": 474,
+   "entry_rva": "0x00023a20",
+   "entry_va": "0x00423a20",
+   "fidelity": "verified_bounded",
+   "function_id": "fn_00423a20",
+   "implementation": "partial",
+   "incoming_code_refs": 3,
+   "name": "FUN_00423a20",
    "primary_category": "game_logic",
    "reasons": [
     "FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain",

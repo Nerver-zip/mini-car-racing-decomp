@@ -42,9 +42,9 @@ struct ProjectedQueuePoint {
     std::int32_t depth{};
 };
 
-// FUN_00423a20 adds 10000 to a type-1 record's key when its +0x19
-// depth-bias flag is set. The x86 integer add wraps at 32 bits.
-[[nodiscard]] constexpr std::int32_t effect_biased_scene_depth(std::int32_t depth) noexcept {
+// FUN_00423a20 adds 10000 to flagged type-1 keys and all type-2 keys.
+// The x86 integer add wraps at 32 bits.
+[[nodiscard]] constexpr std::int32_t original_biased_scene_depth(std::int32_t depth) noexcept {
     return std::bit_cast<std::int32_t>(std::bit_cast<std::uint32_t>(depth) + 10000U);
 }
 

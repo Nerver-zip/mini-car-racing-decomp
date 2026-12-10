@@ -719,7 +719,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             if not trace.is_file():
                                 raise RuntimeError(f"missing projectile trace for tick {tick}")
                             shutil.copyfile(trace, capture_output / f"{name}-track-{track}-tick-{tick}.txt")
-                        if env.get("MCR_QA_FUN_SWARMER_MATCH") or env.get("MCR_QA_FUN_HOMING_MATCH"):
+                        if env.get("MCR_QA_FUN_SWARMER_MATCH") or env.get("MCR_QA_FUN_HOMING_MATCH") or env.get("MCR_QA_FUN_EMP_SAME_MODEL"):
                             smoke_trace = directory / f"race1_{tick}-smoke.txt"
                             if not smoke_trace.is_file():
                                 raise RuntimeError(f"missing smoke trace for tick {tick}")

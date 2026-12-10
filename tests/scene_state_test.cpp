@@ -172,9 +172,11 @@ int test_a1_observed_projection_replay() {
 
 int main() {
     using mcr::render::effect_vehicle_draw_phase;
-    if (mcr::render::effect_biased_scene_depth(125480) != 135480 ||
-        mcr::render::effect_biased_scene_depth(std::numeric_limits<std::int32_t>::max()) != -2147473649)
+    if (mcr::render::original_biased_scene_depth(125480) != 135480 ||
+        mcr::render::original_biased_scene_depth(std::numeric_limits<std::int32_t>::max()) != -2147473649)
         return fail("flagged type-1 depth must use the original wrapping bias");
+    if (!(130652 < 139993 && mcr::render::original_biased_scene_depth(130652) > 139993))
+        return fail("type-2 smoke depth bias must change the owner-relative ordering");
     // r161 tick 529: target, active EMP, world burst, contact burst, owner.
     if (effect_vehicle_draw_phase(136300, 139993, 129010) != 1 ||
         effect_vehicle_draw_phase(136498, 139993, 129010) != 1 ||

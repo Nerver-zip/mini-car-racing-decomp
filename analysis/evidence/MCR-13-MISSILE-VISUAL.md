@@ -144,3 +144,21 @@ MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_EMP_SAME_MODEL
 python3 analysis/qa_harness/fun_emp_target_shadow_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/frames analysis/raw/qa-harness/mcr13-r170-emp-target-shadow/qa-io analysis/raw/qa-harness/mcr13-r168-emp-matched-paint analysis/raw/qa-harness/mcr13-r172-emp-target-shadow-native
 python3 analysis/qa_harness/fun_emp_gameplay_frame_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/frames analysis/raw/qa-harness/mcr13-r172-emp-target-shadow-native
 ```
+
+## Projectile smoke depth at EMP impact (rounds 173–176)
+
+**Observed:** isolated Original trace `mcr13-r173-emp-residual-order` sampled three residual pixels at tick 529. The target car first writes `0x5800`, `0x5000`, `0x0821`; after both cars, a depth-sorted smoke quad changes them to `0xb471`, `0xbd34`, `0xc638`. The queued type-2 emitter is slot 8, associated with the projectile trail in the prepared fixture. The runner exited successfully, verified hooks and restored the profile. A separate r174 Original smoke-pool capture has 37 active-emitter samples with no sort-position mismatches in the existing verifier. These observations identify the captured draw and pool state, not every smoke emitter's behavior.
+
+**Static evidence:** in the SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` executable, `FUN_00423a20` (RVA `0x23a20`) projects type-2 records at `0x423aa4..0x423ab9` and adds `0x2710` at `0x423ab4`. `FUN_00424610` (RVA `0x24610`) compares signed depth keys at `0x424702..0x424708`. Native now applies that wrapping 10,000 bias to sorted dynamic smoke, putting this trail after the shooter for the captured scene. The earlier native smoke key lacked the bias.
+
+**Native comparison:** r176's independently registered 105×85 target crops have 0/8,925 differing RGB565 pixels at Original/native ticks 529/425, compared with 26 before the change. The counts at 530/426, 534/430, 538/434 and 545/441 are 545, 503, 378 and 302; 560/456 and 579/475 remain 0. The background registration differs by 398/27,075 at the first sample; exact full-viewport or general scene parity is not established. The target was initially stationary, and other viewports, emitter order ties, effects and encounters remain open. Eight target poses and 21 sampled effect records still pass the existing comparator.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r173-emp-residual-order --drivers 2 --buy weapon:6 --model 4 --model1 4 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2486243,0,3141593,-1000000,0 --pose-tick 499 --end-tick 560 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim SCENE_DUMP=1 --shim FUN_SWARMER_ORDER_TRACE=2 --shim FUN_CAPTURE=529 --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r174-emp-smoke-pool --drivers 2 --buy weapon:6 --model 4 --model1 4 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2486243,0,3141593,-1000000,0 --pose-tick 499 --end-tick 560 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim SCENE_DUMP=1 --shim FUN_SWARMER_ORDER_TRACE=2 --shim FUN_SWARMER_SMOKE_PIXELS=2 --shim FUN_CAPTURE=529 --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_smoke_sort_positions_verify.py analysis/raw/qa-harness/mcr13-r174-emp-smoke-pool/qa-io/fun_swarmer_smoke_pool.bin
+MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_EMP_SAME_MODEL=1 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=424,425,426,430,434,441,456,475 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r176-emp-sorted-smoke-native --timeout 180
+python3 analysis/qa_harness/fun_emp_target_motion_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r176-emp-sorted-smoke-native
+python3 analysis/qa_harness/fun_emp_gameplay_frame_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/frames analysis/raw/qa-harness/mcr13-r176-emp-sorted-smoke-native
+```

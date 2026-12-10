@@ -4217,12 +4217,13 @@
    "entry_va": "0x00423a20",
    "evidence": [
     "analysis/evidence/MCR-07-COURSE-WORLD.md",
-    "analysis/evidence/MCR-08-RACE-SCENE.md"
+    "analysis/evidence/MCR-08-RACE-SCENE.md",
+    "src/app/native_race_viewer.cpp"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Projects five per-view object arrays (types 0\u20134) through `FUN_00423910`, then builds render-list heads with `FUN_00424610`.",
    "id": "fn_00423a20",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00423a20",
