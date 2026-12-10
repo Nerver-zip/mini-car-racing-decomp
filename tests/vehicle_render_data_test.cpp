@@ -1308,6 +1308,23 @@ int main() {
                         quads[1].u0 == (6 << 8) / 20,
                     "FUN_0043a7d0 ribbon builder generates tapered quads with noise row mapping");
 
+        // FUN_00439d10 adds the x and z products before y, storing once.
+        const std::array<float, 16U> cancellation_camera{{
+            16777216.0F, 1.0F, -16777216.0F, 50.0F,
+            0.0F, 0.0F, 0.0F, -20.0F,
+            0.0F, 0.0F, 1.0F, 0.0F,
+            0.0F, 0.0F, 0.0F, 1.0F,
+        }};
+        const std::array<mcr::render::NativeSmokeTrailPuffInput, 2U> cancellation_puffs{{
+            {1.0, 1.0, 1.0, 24, 0U, 0U, 0U, 1.0F, 0.0F},
+            {1.0, 1.0, 1.0, 24, 1U, 0U, 0U, 1.0F, 0.0F},
+        }};
+        const auto cancellation = mcr::render::build_native_smoke_ribbon_quads(
+            cancellation_puffs, cancellation_camera, {0.0F, 0.0F}, 0, 0, 64, 64);
+        ok &= check(cancellation.size() == 1U &&
+                    (cancellation[0].vertices[0].x_16_16 >> 16) == 51,
+                    "smoke projection preserves original accumulation order");
+
         const auto fallback_noise = mcr::render::fallback_smoke_noise_table();
         std::vector<std::uint16_t> pixels(64U * 64U, 0x2104U);
         ok &= check(mcr::render::composite_native_smoke_ribbons_rgb565(

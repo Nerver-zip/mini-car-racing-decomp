@@ -2123,6 +2123,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     };
     std::optional<ProjectileMesh> swarmer_mesh;
     std::optional<ProjectileMesh> missile_mesh;
+    std::optional<ProjectileMesh> homing_mesh;
     std::array<std::optional<formats::Bm15SpriteBank>, 5U> rear_object_sprite_banks;
     std::optional<formats::HudSprite> fun_ammo_banner;
     std::optional<formats::HudSprite> fun_armor_banner;
@@ -2135,11 +2136,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         fire_sprite_bank =
             formats::find_bm15_fire_bank(fire_sprite_bank_data);
         spark_sprite_bank = formats::find_bm15_spark_bank(fire_sprite_bank_data);
-        // Effect entries 3 and 1 supply the Swarmer and Missile models.
+        // Effect entries 3, 1 and 0 supply the Swarmer, Missile and Homing models.
         // Source data stays local to the user's canonical resource.
         for (const auto [offset, expected_mode, target] : {
                  std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(6946U, 1U, &swarmer_mesh),
-                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(1978U, 0U, &missile_mesh)}) {
+                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(1978U, 0U, &missile_mesh),
+                 std::tuple<std::size_t, std::uint32_t, std::optional<ProjectileMesh>*>(8U, 0U, &homing_mesh)}) {
             if (fire_sprite_bank_data.size() > offset) {
             const auto decoded = formats::decode_asphalt_duell_mesh_payload(
                 std::span<const std::byte>{fire_sprite_bank_data}.subspan(offset));
@@ -3154,7 +3156,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             const simulation::OriginalVehicleState& stepped_state,
             const simulation::SkidMarkPool& active_skid_marks,
             const simulation::OriginalSmokePool& active_smoke_pool) {
-            if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr)
+            if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
+                std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr)
                 qa_smoke_snapshot = active_smoke_pool;
             hud_arrow_alpha = render::hidden_vehicle_arrow_next_alpha(
                 hud_arrow_alpha, hud_arrow_previous_view_flag);
@@ -3204,11 +3207,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 }
                 // Type-0 projectile ground shadows are drawn in the original
                 // shadow pass before vehicle and projectile models (r139).
-                if ((swarmer_mesh || missile_mesh) && sample_rows == 1 && course.visibility) {
+                if ((swarmer_mesh || missile_mesh || homing_mesh) && sample_rows == 1 && course.visibility) {
                     for (const auto& projectile : fun_projectile_shots) {
                         const auto& mesh = projectile.weapon_id == 5 ? swarmer_mesh :
-                                           projectile.weapon_id == 3 ? missile_mesh : swarmer_mesh;
-                        if ((projectile.weapon_id != 5 && projectile.weapon_id != 3) || !mesh) continue;
+                                           projectile.weapon_id == 3 ? missile_mesh : homing_mesh;
+                        if ((projectile.weapon_id != 5 && projectile.weapon_id != 3 && projectile.weapon_id != 1) || !mesh) continue;
                         const auto angles = render::original_weapon_mesh_angles(
                             projectile.motion.direction, projectile.follows_ground,
                             projectile.visual_ground_correction);
@@ -4565,8 +4568,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         const auto& rendered_shot = *shot_ptr;
                         const auto& shot = rendered_shot.motion;
                         const auto& mesh = rendered_shot.weapon_id == 5 ? swarmer_mesh :
-                                           rendered_shot.weapon_id == 3 ? missile_mesh : swarmer_mesh;
-                        if ((rendered_shot.weapon_id == 5 || rendered_shot.weapon_id == 3) && mesh && sample_rows == 1) {
+                                           rendered_shot.weapon_id == 3 ? missile_mesh : homing_mesh;
+                        if ((rendered_shot.weapon_id == 5 || rendered_shot.weapon_id == 3 ||
+                             rendered_shot.weapon_id == 1) && mesh && sample_rows == 1) {
                             const auto angles = render::original_weapon_mesh_angles(
                                 shot.direction, rendered_shot.follows_ground,
                                 rendered_shot.visual_ground_correction);
@@ -5835,7 +5839,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                              << ',' << (*p)[1] - course.camera[1];
                                 trace << '\n';
                             }
-                            if (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr && qa_smoke_snapshot) {
+                            if ((std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
+                                 std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr) && qa_smoke_snapshot) {
                                 std::ofstream smoke_trace(directory / ("race" + std::to_string(race) + "_" +
                                     std::to_string(race_tick) + "-smoke.txt"));
                                 smoke_trace << std::setprecision(17) << "gate=" << qa_smoke_snapshot->cursor_gate() << '\n';

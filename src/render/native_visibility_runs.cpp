@@ -663,10 +663,13 @@ std::vector<NativeSmokeRibbonQuad> build_native_smoke_ribbon_quads(
         const float vx = static_cast<float>(wx);
         const float vy = static_cast<float>(wy);
         const float vz = static_cast<float>(wz);
-        const float tx = camera_matrix[0] * vx + camera_matrix[1] * vy +
-                         camera_matrix[2] * vz + camera_matrix[3];
-        const float ty = camera_matrix[4] * vx + camera_matrix[5] * vy +
-                         camera_matrix[6] * vz + camera_matrix[7];
+        // FUN_00439d10 accumulates x, z, then y on x87 and stores once.
+        const float tx = static_cast<float>(static_cast<double>(camera_matrix[0]) * vx +
+                         static_cast<double>(camera_matrix[2]) * vz +
+                         static_cast<double>(camera_matrix[1]) * vy + camera_matrix[3]);
+        const float ty = static_cast<float>(static_cast<double>(camera_matrix[4]) * vx +
+                         static_cast<double>(camera_matrix[6]) * vz +
+                         static_cast<double>(camera_matrix[5]) * vy + camera_matrix[7]);
         const float sx = tx - cam_off_x;
         const float sy = cam_off_y - ty;
         const double fx = std::trunc(static_cast<double>(sx) * 65536.0);

@@ -8809,10 +8809,11 @@
    "entry_va": "0x00439d10",
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
     "src/render/native_visibility_runs.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "c3/c8 ribbon vertex placement parity.",
+   "fidelity_scope": "c3/c8 ribbon placement and captured Homing smoke raster; general x87 precision remains open.",
    "id": "fn_00439d10",
    "implementation": "implemented",
    "known_divergences": [],

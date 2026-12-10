@@ -1418,7 +1418,7 @@ static void dump_destruction_geometry_call(const void* object,
     if (!object || tick == 0xFFFFFFFFU ||
         !((object_index >= 7U && object_index <= 13U) ||
           (g_fun_swarmer_mesh_pixels && object_index == 5U) ||
-          (g_fun_missile_mesh_pixels && object_index == 3U))) return;
+          (g_fun_missile_mesh_pixels && object_index == (g_fun_missile_mesh_pixels == 2U ? 2U : 3U)))) return;
 
     const uint8_t* obj = (const uint8_t*)object;
     const uint32_t faces = rd_u32(obj, 0x3cU);
@@ -1483,7 +1483,7 @@ static int __fastcall hook_face_prepare(void* object, uint32_t unused_edx) {
         const uint8_t* scene = g_race_coord + 0x843cU;
         uint32_t count = rd_u32(scene, 0x1abfcU);
         if (count > 0x32U) count = 0x32U;
-        for (uint32_t i = g_fun_missile_mesh_pixels ? 3U : (g_fun_swarmer_mesh_pixels ? 5U : 7U); i <= 13U && i < count; ++i) {
+        for (uint32_t i = g_fun_missile_mesh_pixels ? (g_fun_missile_mesh_pixels == 2U ? 2U : 3U) : (g_fun_swarmer_mesh_pixels ? 5U : 7U); i <= 13U && i < count; ++i) {
             if (i == 6U) continue;
             if (rd_u32(scene, 0x1a9a4U + i * 4U) ==
                 (uint32_t)(uintptr_t)object) {
@@ -1854,13 +1854,15 @@ static void __fastcall hook_swarmer_mesh_draw(void* object, uint32_t unused,
     if (g_fun_missile_mesh_pixels && g_race_coord && object && rows < 24U &&
         (tick == 504U || tick == 510U)) {
         const uint8_t* scene = g_race_coord + 0x843cU;
-        if (rd_u32(scene, 0x1a9a4U + 3U * 4U) == (uint32_t)(uintptr_t)object &&
+        const uint32_t slot = g_fun_missile_mesh_pixels == 2U ? 2U : 3U;
+        if (rd_u32(scene, 0x1a9a4U + slot * 4U) == (uint32_t)(uintptr_t)object &&
             rd_u32(object, 0x14U) == 640U) {
             missile_framebuffer = rd_u32(object, 0U);
             if (missile_framebuffer < 0x10000U || missile_framebuffer >= 0x7fff0000U)
                 missile_framebuffer = 0U;
             if (missile_framebuffer && missile_file == INVALID_HANDLE_VALUE)
-                missile_file = CreateFileA(QA_IO_DIR "\\fun_missile_mesh_pixels.bin", GENERIC_WRITE,
+                missile_file = CreateFileA(g_fun_missile_mesh_pixels == 2U ?
+                    QA_IO_DIR "\\fun_homing_mesh_pixels.bin" : QA_IO_DIR "\\fun_missile_mesh_pixels.bin", GENERIC_WRITE,
                     FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
             if (missile_framebuffer && missile_file != INVALID_HANDLE_VALUE) {
                 const uint32_t head[] = {tick, 640U, 220U, (uint32_t)layer, (uint32_t)flags};

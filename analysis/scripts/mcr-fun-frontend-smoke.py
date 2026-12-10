@@ -386,6 +386,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if env.get("MCR_QA_FUN_MISSILE_MATCH") and (
                         not missile_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Missile pose fixture did not run")
+                if env.get("MCR_QA_FUN_HOMING_MATCH") and (
+                        not homing_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Homing pose fixture did not run")
                 if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") and (
                         not quantum_fixture or "fun_qa_fixture=weapon_occlusion_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Quantumtorpedo pose fixture did not run")
@@ -706,7 +709,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                             if not trace.is_file():
                                 raise RuntimeError(f"missing projectile trace for tick {tick}")
                             shutil.copyfile(trace, capture_output / f"{name}-track-{track}-tick-{tick}.txt")
-                        if env.get("MCR_QA_FUN_SWARMER_MATCH"):
+                        if env.get("MCR_QA_FUN_SWARMER_MATCH") or env.get("MCR_QA_FUN_HOMING_MATCH"):
                             smoke_trace = directory / f"race1_{tick}-smoke.txt"
                             if not smoke_trace.is_file():
                                 raise RuntimeError(f"missing smoke trace for tick {tick}")

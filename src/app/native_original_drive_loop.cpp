@@ -931,7 +931,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             // on the ordinary simulation path.
             if (fun_session && !qa_script.empty() && qa_script_tick == 400U &&
                 (std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr ||
-                 std::getenv("MCR_QA_FUN_MISSILE_MATCH") != nullptr)) {
+                 std::getenv("MCR_QA_FUN_MISSILE_MATCH") != nullptr ||
+                 std::getenv("MCR_QA_FUN_HOMING_MATCH") != nullptr)) {
                 state.pos_x = 5.482646;
                 state.pos_y = -2.439214;
                 state.pos_z = 0.0;
