@@ -265,7 +265,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if swarmer_fixture:
                 # Model 3 is the first vehicle that can mount ID 5.
-                for _ in range(3):
+                for _ in range(4 if env.get("MCR_QA_FUN_SWARMER_MATCH") else 3):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if quantum_fixture:
                 # Model 5 is the first vehicle that can mount ID 7.
@@ -380,6 +380,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if not sessions or int(sessions[-1].group(1)) != expected_mode or int(sessions[-1].group(4)) != expected_participants:
                     raise RuntimeError(f"{name} track {track}: incorrect mode or participant count")
                 session_output = output[sessions[-1].start():]
+                if env.get("MCR_QA_FUN_SWARMER_MATCH") and (
+                        not swarmer_fixture or "fun_qa_fixture=swarmer_match_pose tick=399" not in session_output):
+                    raise RuntimeError(f"{name} track {track}: Swarmer pose fixture did not run")
                 if env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") and (
                         not quantum_fixture or "fun_qa_fixture=weapon_occlusion_pose tick=399" not in session_output):
                     raise RuntimeError(f"{name} track {track}: Quantumtorpedo pose fixture did not run")
@@ -695,7 +698,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                                 capture_output / f"{name}-track-{track}-tick-{tick}.png",
                                 format="PNG", optimize=True)
                         if (env.get("MCR_QA_FUN_QUANTUM_OCCLUSION") or env.get("MCR_QA_FUN_LASER_OCCLUSION") or
-                                env.get("MCR_QA_FUN_CAPTURE_STATE")):
+                                env.get("MCR_QA_FUN_CAPTURE_STATE") or env.get("MCR_QA_FUN_SWARMER_MATCH")):
                             trace = directory / f"race1_{tick}.txt"
                             if not trace.is_file():
                                 raise RuntimeError(f"missing projectile trace for tick {tick}")

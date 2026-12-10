@@ -5711,7 +5711,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                   width, height, rgba);
                         if (std::getenv("MCR_QA_FUN_QUANTUM_OCCLUSION") != nullptr ||
                             std::getenv("MCR_QA_FUN_LASER_OCCLUSION") != nullptr ||
-                            std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr) {
+                            std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr ||
+                            std::getenv("MCR_QA_FUN_SWARMER_MATCH") != nullptr) {
                             std::ofstream trace(directory / ("race" + std::to_string(race) + "_" +
                                                std::to_string(race_tick) + ".txt"));
                             trace << std::setprecision(17) << "tick=" << race_tick

@@ -69,3 +69,16 @@ c++ -std=c++20 -O2 -I include analysis/qa_harness/fun_swarmer_mesh_draw_verify.c
 /tmp/mcr-swarmer-draw-verify analysis/raw/qa-harness/mcr13-r135-swarmer-draw/qa-io
 MCR_QA_EVIDENCE_TICKS=400,404,410,416 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --swarmer-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r137-swarmer-native --timeout 180
 ```
+
+## State-aligned in-game comparison (round 138)
+
+The native opt-in `MCR_QA_FUN_SWARMER_MATCH=1` fixture prepares model 4 at `(5.482646, -2.439214, 0)`, facing approximately pi, at native tick 399. As in the Original r135 capture, only the car pose is prepared; a garage-purchased Swarmer is fired and updated by the ordinary simulation. The single-player Capture fixture and Original two-player Deathmatch run use the same world 41 but different participant and HUD layouts. The native frontend smoke passed, including the pose and six-shot assertions.
+
+The comparator aligns Original/native ticks 504/400 and 510/406 by all six projectile lifetimes. Across positions and directions the maximum absolute difference is `9.686e-8`; camera coordinates match after the 120-pixel vertical viewport offset. The images are direct gameplay crops: Original `(0,20,640,240)`, native `(0,120,640,340)`. The 60×40 region `(245,65,305,105)` differs in 24/2,400 RGB565 pixels at the first pair and 41/2,400 at the second; complete viewport differences are 3,362/140,800 and 3,379/140,800, including unrelated HUD and participant differences. The union of pixels changed by the six top-view Original mesh draws has 26 pixels in the first frame and 34 in the second; comparing final gameplay frames at those positions yields respectively 0 and 4 mismatches. This is not a proof that the other differences are all caused by the weapon. The second screenshot visibly includes bright and dark marks absent or different in native; their source and the four mesh-region differences require further investigation.
+
+The PR embeds the real gameplay view and an enlarged nearest-neighbor crop, both labeled with the captured ticks. The crop is for inspection; measurements use the unscaled original RGB565 pixels. These two prepared state pairs do not establish parity for other cameras, occlusion, animation, weapons or modes.
+
+```sh
+MCR_QA_FUN_SWARMER_MATCH=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410,412,414 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --swarmer-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r138-swarmer-matched --timeout 180
+python3 analysis/qa_harness/fun_swarmer_gameplay_compare.py analysis/raw/qa-harness/mcr13-r135-swarmer-draw/qa-io analysis/raw/qa-harness/mcr13-r138-swarmer-matched --output analysis/raw/qa-harness/mcr13-r138-swarmer-comparison
+```
