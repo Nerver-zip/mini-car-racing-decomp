@@ -20,6 +20,8 @@ def main():
     parser.add_argument('--scene-source', type=Path, help='optional original tick-600 type-1 source capture')
     parser.add_argument('--require-plume', action='store_true',
                         help='enforce the r123 plume comparison bounds')
+    parser.add_argument('--require-course-rng', action='store_true',
+                        help='enforce aligned first-hit and r127 image bounds')
     args = parser.parse_args()
     data = (args.original / 'fun_duel_pose.bin').read_bytes()
     telemetry = (args.original / 'telemetry.bin').read_bytes()
@@ -29,7 +31,12 @@ def main():
              (POSE.unpack_from(data, offset) for offset in range(0, len(data), POSE.size))}
     if poses[595, 1][7:11] != (20, 0, 0, 1) or poses[596, 1][7] != -20 or poses[596, 1][10] != 0:
         raise ValueError('original elimination state does not match the capture')
-    for tick, expected_health, expected_active in ((493, 20, 1), (494, -20, 0)):
+    checks = [(493, 20, 1), (494, -20, 0)]
+    if args.require_course_rng:
+        if poses[518, 1][7] != 20 or poses[517, 1][7] != 60:
+            raise ValueError('original first-hit transition differs')
+        checks += [(414, 60, 1), (416, 20, 1)]
+    for tick, expected_health, expected_active in checks:
         rows = (args.native / f'deathmatch-track-0-tick-{tick}.txt').read_text().splitlines()
         match = next((re.fullmatch(r'target=([^ ]+) forward=([^ ]+) health=(-?\d+) active=(\d+) respawn=(\d+)', line)
                       for line in rows if line.startswith('target=')), None)
@@ -76,7 +83,7 @@ def main():
                for y in range(box[1], box[3]) for x in range(box[0], box[2]))
     print(f'original=600 native=498 event_age=4 health=-20 active=0 target_xyz_delta<=1e-6 camera=aligned')
     print(f'fireball_region={box} rgb565_mismatches={diff}/10800')
-    if diff > (638 if args.require_plume else 684):
+    if diff > (384 if args.require_course_rng else 638 if args.require_plume else 684):
         raise ValueError('fireball-region regression versus the bounded baseline')
     bounds = []
     for name, image in (('original', original), ('native', native)):
@@ -117,7 +124,7 @@ def main():
     later_diff = sum(rgb565(later_original.getpixel((x, y))) != rgb565(later_native.getpixel((x, y)))
                      for y in range(10, 80) for x in range(465, 545))
     print(f'original=605 native=503 event_age=9 fireball_region_rgb565_mismatches={later_diff}/5600')
-    if later_diff > (396 if args.require_plume else 420):
+    if later_diff > (182 if args.require_course_rng else 396 if args.require_plume else 420):
         raise ValueError('later fireball-region regression versus the bounded baseline')
     later_bounds = []
     for image in (later_original, later_native):

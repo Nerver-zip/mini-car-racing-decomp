@@ -46,7 +46,8 @@ def check_controlled_combat(session_output):
     """QA fixture: two Laser pulls (ticks 400, 480) destroy participant 1,
     which is credited to the owner and respawns 120 updates later."""
     fires = re.findall(r"fun_qa_fire tick=(\d+) ammo=(\d+) projectiles=2", session_output)
-    if [(tick, ammo) for tick, ammo in fires[:2]] != [("400", "1"), ("480", "0")]:
+    first_tick = os.environ.get("MCR_QA_FUN_FIRST_FIRE_TICK", "400")
+    if [(tick, ammo) for tick, ammo in fires[:2]] != [(first_tick, "1"), ("480", "0")]:
         raise RuntimeError(f"controlled Laser pulses mismatch: {fires[:3]}")
     destroyed = re.search(r"fun_qa_participant_destroyed tick=(\d+) owner_score=1 combat_0_1=1",
                           session_output)
@@ -128,7 +129,12 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     script = directory / "inputs.txt"
     fixture_active = objective_fixture and name in ("capture", "keep")
     # Two Laser pulls (ticks 400 and 480) are needed to destroy one controlled participant.
-    script.write_text("400 410 64\n480 490 64\n" if controlled_participants else
+    # The optional first-pull offset aligns the inter-hit interval with an
+    # independently captured Original encounter; it does not alter game state.
+    first_laser_tick = int(env.get("MCR_QA_FUN_FIRST_FIRE_TICK", "400"))
+    if controlled_participants and not 390 <= first_laser_tick <= 460:
+        raise ValueError("MCR_QA_FUN_FIRST_FIRE_TICK must be between 390 and 460")
+    script.write_text(f"{first_laser_tick} {first_laser_tick + 10} 64\n480 490 64\n" if controlled_participants else
                       "400 700 1\n500 510 1024\n" if upgraded_motion_fixture else
                       "360 600 0\n" if timed_finish_fixture and not fixture_active else
                       "400 410 1024\n420 430 1024\n600 610 1024\n" if jumpjet_fixture or nitro_motion_fixture else

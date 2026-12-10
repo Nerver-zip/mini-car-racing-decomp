@@ -763,6 +763,14 @@
     "docs/COMPARISON.md"
    ]
   },
+  "fn_0040f630": {
+   "fidelity": "verified_bounded",
+   "scope": "Prepared rear-object allocation, eviction and seeded animation cases; three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured. Other courses, pool saturation during setup and broader scene parity remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+    "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
+   ]
+  },
   "fn_0040b460": {
    "fidelity": "runtime_observational",
    "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open.",

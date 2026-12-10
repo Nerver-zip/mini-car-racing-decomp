@@ -4,6 +4,7 @@
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_extra.hpp"
 #include "mcr/simulation/fun_low_health_latch.hpp"
+#include "mcr/simulation/fun_course_object_rng.hpp"
 #include "mcr/simulation/fun_qa_stationary_participants.hpp"
 
 #include "mcr/simulation/vehicle_simulation.hpp"
@@ -452,6 +453,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         const auto positions = refill_car_positions();
         fun_refill->initialize_original(positions, fun_rng.state(),
                                         options.fun_session->mode == simulation::FunMode::keep_flag);
+        // Static course objects are allocated after the initial pickup pass.
+        // At the original allocator's 0x40f839, their fixed-frame definitions
+        // consume one value each from the shared cosmetic stream.
+        if (!simulation::advance_original_course_object_rng(
+                context.collision_world.hazards(), fun_refill->objects().size(), cosmetic_rng.state())) {
+            std::cerr << "fun_course_object_rng=unverified_pool_saturation\n";
+        }
         if (callbacks.on_fun_refill) callbacks.on_fun_refill(*fun_refill, *fun_equipment, {}, {});
     };
     if (fun_session && options.fun_equipment) {

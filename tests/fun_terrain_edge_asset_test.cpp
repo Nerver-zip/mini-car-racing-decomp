@@ -16,6 +16,7 @@
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_course_object_rng.hpp"
 #include "mcr/simulation/fun_projectile.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/original_physics.hpp"
@@ -279,6 +280,16 @@ int main(int argc, char** argv) {
         if (!course) continue;
         worlds[i] = CourseCollisionWorld::from_course_payload(*course);
         const auto& world = *worlds[i];
+        if (survey[i].resource == 41U) {
+            std::uint32_t cosmetic = 0U;
+            const auto& hazards = world.hazards();
+            check(hazards.size() == 3U && std::all_of(hazards.begin(), hazards.end(),
+                    [](const auto& h) { return h.record_type == 5U; }),
+                  "world 41 has the three captured static objects");
+            check(advance_original_course_object_rng(hazards, 22U, cosmetic) &&
+                  cosmetic == 0xd2f65b55U,
+                  "world-41 object setup matches the original cosmetic RNG state");
+        }
         std::size_t upper = 0U;
         for (const auto& face : world.faces()) upper += face.layer != 0 ? 1U : 0U;
         const auto boundary = boundary_edges(world).size();

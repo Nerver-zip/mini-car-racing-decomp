@@ -3,6 +3,7 @@
 // pickup branch 0x410034..0x410081. Deterministic.
 
 #include "mcr/simulation/fun_low_health_latch.hpp"
+#include "mcr/simulation/fun_course_object_rng.hpp"
 #include "mcr/simulation/fun_low_health_particle_position.hpp"
 
 #include <bit>
@@ -23,6 +24,23 @@ void check(bool ok, const char* what) {
         std::fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
+}
+
+void test_course_object_cosmetic_draws() {
+    const std::array<mcr::simulation::CourseHazard, 7> hazards{{
+        {0}, {1}, {2}, {3}, {4}, {5}, {6}
+    }};
+    std::uint32_t rng = 0U;
+    check(mcr::simulation::advance_original_course_object_rng(hazards, 10U, rng),
+          "course objects fit into the original pool");
+    check(rng == 0x098520c4U, "four supported course records consume four cosmetic draws");
+    const auto before = rng;
+    check(!mcr::simulation::advance_original_course_object_rng(hazards, 597U, rng) && rng == before,
+          "unreconstructed saturated pool leaves cosmetic stream untouched");
+    const std::array<mcr::simulation::CourseHazard, 3> world41{{{5}, {5}, {5}}};
+    rng = 0U;
+    check(mcr::simulation::advance_original_course_object_rng(world41, 22U, rng) && rng == 0xd2f65b55U,
+          "three world-41 static objects reach captured original pre-impact state");
 }
 
 void test_emitter_history_advances_with_physics() {
@@ -383,6 +401,7 @@ void test_mixed_pickup_mine_order() {
 } // namespace
 
 int main() {
+    test_course_object_cosmetic_draws();
     test_emitter_history_advances_with_physics();
     test_captured_emitter_source();
     test_captured_particle_positions();

@@ -5609,6 +5609,26 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                       << " forward=" << target.forward_x << ',' << target.forward_y
                                       << " health=" << target.current_health << " active=" << target.car_active
                                       << " respawn=" << target.respawn_timer << '\n';
+                                if (qa_target_low_health) {
+                                    trace << "plume_history_size=" << unsigned(target.low_health_emitter_history_size)
+                                          << " cursor=" << qa_target_low_health->particle_cursor() << '\n';
+                                    for (std::size_t slot = 0; slot < qa_target_low_health->particles().size(); ++slot) {
+                                        const auto& item = qa_target_low_health->particles()[slot];
+                                        if (!item.active || !item.velocity_known) continue;
+                                        const auto position = simulation::original_low_health_particle_position(
+                                            item.age, 120, 13, {}, item.velocity, target.low_health_emitter_history);
+                                        if (!position) continue;
+                                        const auto point = render::project_original_race_world_point(
+                                            {position->position[0], position->position[1], position->position[2]},
+                                            original_camera_matrix, course_camera_offsets());
+                                        trace << "plume=" << slot << " age=" << item.age
+                                              << " frame=" << unsigned(position->frame) << " layer=" << unsigned(item.layer)
+                                              << " velocity=" << item.velocity[0] << ',' << item.velocity[1] << ',' << item.velocity[2]
+                                              << " position=" << position->position[0] << ',' << position->position[1] << ',' << position->position[2];
+                                        if (point) trace << " screen=" << (*point)[0] - course.camera[0] << ',' << (*point)[1] - course.camera[1];
+                                        trace << '\n';
+                                    }
+                                }
                             }
                         }
                     };

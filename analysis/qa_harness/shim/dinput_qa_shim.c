@@ -603,6 +603,7 @@ static uint32_t g_fun_prepare_keep_score = 0U;
 static uint32_t g_fun_lifecycle_trace = 0U;
 static uint32_t g_fun_rng_trace = 0U;
 static uint32_t g_fun_cosmetic_rng_trace = 0U;
+static uint32_t g_fun_cosmetic_rng_full = 0U;
 static uint32_t g_fun_shield_trace = 0U;
 static uint32_t g_fun_emp_trace = 0U;
 static uint32_t g_fun_penalty_trace = 0U;
@@ -994,6 +995,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_bonus_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
         g_fun_rng_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_COSMETIC_RNG_FULL")) {
+        g_fun_cosmetic_rng_full = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_COSMETIC_RNG_TRACE")) {
         g_fun_cosmetic_rng_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_CANDIDATE_TRACE")) {
@@ -1288,6 +1291,7 @@ typedef void (__thiscall *fn_fun_candidate_builder_t)(void* course, void* candid
 static void __cdecl hook_fun_rng_seed(uint32_t seed);
 static uint32_t __cdecl hook_fun_rng_draw(void);
 static uint32_t __cdecl hook_fun_cosmetic_rng_draw(void);
+static uint32_t __cdecl hook_fun_cosmetic_rng_full(void);
 static void __fastcall hook_fun_candidate_builder(void* course, uint32_t unused_edx,
                                                   void* candidate_storage);
 static char __fastcall hook_init_step(void* coord);
@@ -2527,6 +2531,24 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "cosmetic_full_405267", 0x00405267U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_405283", 0x00405283U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_409b50", 0x00409B50U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_40b770", 0x0040B770U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_40bfda", 0x0040BFDAU, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_40f839", 0x0040F839U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_41048e", 0x0041048EU, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_4104c5", 0x004104C5U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_4104dc", 0x004104DCU, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_4104f9", 0x004104F9U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_410583", 0x00410583U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_4105a5", 0x004105A5U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_4105c7", 0x004105C7U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_412691", 0x00412691U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_412915", 0x00412915U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_420d0c", 0x00420D0CU, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_439919", 0x00439919U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
+    { "cosmetic_full_439962", 0x00439962U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_full },
     { "car_effect_after_movement", 0x00408534U, 0x00408230U, (void*)hook_car_effect_after_movement },
     { "rear_bounds", 0x0040F92CU, 0x004083F0U, (void*)hook_rear_bounds },
     { "rear_dispatch", 0x0040FA12U, 0x0040FCD0U, (void*)hook_rear_dispatch },
@@ -2643,7 +2665,8 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
-        if (s->hook_fn == (void*)hook_fun_cosmetic_rng_draw && !g_fun_cosmetic_rng_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_cosmetic_rng_draw && (!g_fun_cosmetic_rng_trace || g_fun_cosmetic_rng_full)) continue;
+        if (s->hook_fn == (void*)hook_fun_cosmetic_rng_full && !g_fun_cosmetic_rng_full) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
         if (s->hook_fn == (void*)hook_fun_contact_pred && !g_fun_contact_probe) continue;
         const uint8_t* insn = (const uint8_t*)(uintptr_t)s->call_va;
@@ -2689,7 +2712,8 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
-        if (s->hook_fn == (void*)hook_fun_cosmetic_rng_draw && !g_fun_cosmetic_rng_trace) continue;
+        if (s->hook_fn == (void*)hook_fun_cosmetic_rng_draw && (!g_fun_cosmetic_rng_trace || g_fun_cosmetic_rng_full)) continue;
+        if (s->hook_fn == (void*)hook_fun_cosmetic_rng_full && !g_fun_cosmetic_rng_full) continue;
         if (s->hook_fn == (void*)hook_fun_candidate_builder && !g_fun_candidate_trace) continue;
         if (s->hook_fn == (void*)hook_fun_contact_pred && !g_fun_contact_probe) continue;
         uint8_t* insn = (uint8_t*)(uintptr_t)s->call_va;
@@ -3070,6 +3094,29 @@ static uint32_t __cdecl hook_fun_cosmetic_rng_draw(void) {
         if (file != INVALID_HANDLE_VALUE) {
             const uint32_t row[] = {tick, site, before, after, value};
             DWORD written = 0;
+            WriteFile(file, row, sizeof(row), &written, 0);
+            ++rows;
+        }
+    }
+    return value;
+}
+
+/* Opt-in comprehensive direct-call trace, including before race entry. */
+static uint32_t __cdecl hook_fun_cosmetic_rng_full(void) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U;
+    const uint32_t site = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
+    const uint32_t tick = g_in_race && g_race_coord ? rd_u32(g_race_coord, OFF_COORD_TICK) : 0xffffffffU;
+    const uint32_t before = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
+    const uint32_t value = ((uint32_t (__cdecl *)(void))(uintptr_t)0x0044FCB0U)();
+    const uint32_t after = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
+    if (rows < 8192U) {
+        if (file == INVALID_HANDLE_VALUE)
+            file = CreateFileA(QA_IO_DIR "\\fun_cosmetic_full_calls.bin", GENERIC_WRITE,
+                               FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (file != INVALID_HANDLE_VALUE) {
+            const uint32_t row[] = {tick, site, before, after, value};
+            DWORD written = 0U;
             WriteFile(file, row, sizeof(row), &written, 0);
             ++rows;
         }
