@@ -868,6 +868,32 @@ std::vector<OriginalSmokePuff> OriginalSmokePool::wheel_trail_puffs(
     return trail;
 }
 
+std::array<std::optional<std::array<float, 3U>>, OriginalSmokePool::kEmitterCount>
+OriginalSmokePool::scene_sort_positions() const noexcept {
+    std::array<std::optional<std::array<float, 3U>>, kEmitterCount> positions{};
+    std::uint32_t total = 0U;
+    for (std::size_t emitter = 0; emitter < kEmitterCount; ++emitter) {
+        if (!active_[emitter]) continue;
+        std::array<float, 3U> sum{};
+        std::uint32_t local = 0U;
+        for (const auto& puff : slots_[emitter]) {
+            if (puff.lifetime < 0) continue;
+            sum[0] += static_cast<float>(puff.x);
+            sum[1] += static_cast<float>(puff.y);
+            sum[2] += static_cast<float>(puff.z);
+            ++total;
+            ++local;
+        }
+        if (local != 0U) {
+            positions[emitter] = std::array<float, 3U>{
+                static_cast<float>(static_cast<double>(sum[0]) / total),
+                static_cast<float>(static_cast<double>(sum[1]) / total),
+                static_cast<float>(static_cast<double>(sum[2]) / total)};
+        }
+    }
+    return positions;
+}
+
 OriginalVehicleState canonical_a1_initial_state() noexcept {
     OriginalVehicleState s;
     s.pos_x = -0.021;

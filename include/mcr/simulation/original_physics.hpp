@@ -304,8 +304,12 @@ public:
     // FUN_00413320: returns alive puffs for `wheel` ordered newest-to-oldest
     // from the ring cursor, stopping at the first dead slot (max 12).
     [[nodiscard]] std::vector<OriginalSmokePuff> wheel_trail_puffs(std::size_t wheel) const;
+    // FUN_00413220 uses one live-puff divisor across all active emitters.
+    [[nodiscard]] std::array<std::optional<std::array<float, 3U>>, kEmitterCount>
+    scene_sort_positions() const noexcept;
     [[nodiscard]] std::uint64_t generation() const noexcept { return generation_; }
     [[nodiscard]] std::uint32_t cursor_gate() const noexcept { return cursor_gate_; }
+    [[nodiscard]] std::size_t reserved_emitters() const noexcept { return reserved_emitters_; }
 
 private:
     std::array<std::array<OriginalSmokePuff, kSlotsPerWheel>, kEmitterCount> slots_{};

@@ -1818,6 +1818,23 @@ static void trace_swarmer_order(uint32_t code, uint32_t buffer, uint32_t object)
     }
 }
 
+/* Distinguish the unsorted smoke pass from the depth-sorted type-2 path. */
+static void __fastcall hook_swarmer_smoke_pass(void* ctx, uint32_t unused) {
+    uint32_t buffer = ctx ? rd_u32(ctx, 0x2800U) : 0U;
+    if (ctx && rd_u32(ctx, 0x2890U) == 640U)
+        trace_swarmer_order(7U, buffer, (uint32_t)(uintptr_t)ctx);
+    ((void (__fastcall *)(void*, uint32_t))(uintptr_t)0x00439eb0U)(ctx, unused);
+    if (buffer) trace_swarmer_order(8U, buffer, (uint32_t)(uintptr_t)ctx);
+}
+
+static void __fastcall hook_swarmer_smoke_sorted(void* ctx, uint32_t unused) {
+    uint32_t buffer = ctx ? rd_u32(ctx, 0x2800U) : 0U;
+    if (ctx && rd_u32(ctx, 0x2890U) == 640U)
+        trace_swarmer_order(9U, buffer, (uint32_t)(uintptr_t)ctx);
+    ((void (__fastcall *)(void*, uint32_t))(uintptr_t)0x00439eb0U)(ctx, unused);
+    if (buffer) trace_swarmer_order(10U, buffer, (uint32_t)(uintptr_t)ctx);
+}
+
 /* Read-only original type-0 projectile draw. Identity is resolved from the
  * scene's live object slot, not a process-specific allocation address. */
 static void __fastcall hook_swarmer_mesh_draw(void* object, uint32_t unused,
@@ -2853,6 +2870,8 @@ static const HookSite g_hook_sites[] = {
     { "fun_shadow", 0x00423EB5U, 0x00413A10U, (void*)hook_fun_shadow },
     { "weapon_visual", 0x004244CEU, 0x00437E70U, (void*)hook_weapon_visual },
     { "smoke_quad", 0x00439F25U, 0x0043A090U, (void*)hook_smoke_quad },
+    { "smoke_pass", 0x004240F6U, 0x00439EB0U, (void*)hook_swarmer_smoke_pass },
+    { "smoke_sorted", 0x004243C4U, 0x00439EB0U, (void*)hook_swarmer_smoke_sorted },
     /* MCR-10 c4-bounce sf capture: the minimal all-proven trampoline at
      * the lateral-block cos call. */
     { "lat_cos",    0x00408E43U, TARGET_TRIG_COS,      (void*)hook_lat_cos_minimal },
@@ -2865,6 +2884,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 1: fail-closed verification of every 5-byte call rel32 signature. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if ((s->hook_fn == (void*)hook_swarmer_smoke_pass || s->hook_fn == (void*)hook_swarmer_smoke_sorted) && !g_fun_swarmer_order_trace) continue;
         if (s->hook_fn == (void*)hook_car_effect_after_movement && !g_fun_car_effect_state) continue;
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
@@ -2913,6 +2933,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 2: atomic per-site rel32 redirect. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if ((s->hook_fn == (void*)hook_swarmer_smoke_pass || s->hook_fn == (void*)hook_swarmer_smoke_sorted) && !g_fun_swarmer_order_trace) continue;
         if (s->hook_fn == (void*)hook_car_effect_after_movement && !g_fun_car_effect_state) continue;
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;

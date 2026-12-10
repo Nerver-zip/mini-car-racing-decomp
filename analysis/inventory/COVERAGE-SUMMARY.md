@@ -53,7 +53,7 @@ tags:
 
 **binary_understanding**: `uninvestigated` 520, `identified` 1, `analyzed` 268, `unresolved` 0, `not_applicable` 570
 
-**implementation**: `not_implemented` 562, `partial` 180, `implemented` 37, `replaced` 10, `outside_scope` 0, `not_applicable` 570
+**implementation**: `not_implemented` 562, `partial` 181, `implemented` 36, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
 **fidelity**: `not_compared` 637, `verified_bounded` 128, `verified_indirect` 7, `strong_equivalence` 0, `runtime_observational` 14, `known_divergence` 3, `not_applicable` 570
 

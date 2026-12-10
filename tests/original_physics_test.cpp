@@ -1534,6 +1534,19 @@ void test_drift_lean_and_offroad_dust() {
         multiplayer_pool.clear();
         assert(multiplayer_pool.allocate_dynamic() == 8U);
     }
+    {
+        // FUN_00413220 retains the divisor across the emitter loop.
+        OriginalSmokePool pool;
+        OriginalSmokePuff puff{};
+        puff.lifetime = 12;
+        puff.x = 6.0; puff.y = -3.0; puff.z = 1.0;
+        pool.emit(0U, puff);
+        pool.emit(1U, puff);
+        const auto positions = pool.scene_sort_positions();
+        assert(positions[0] && positions[1] && !positions[2]);
+        assert((*positions[0])[0] == 6.0F && (*positions[0])[1] == -3.0F);
+        assert((*positions[1])[0] == 3.0F && (*positions[1])[1] == -1.5F);
+    }
     auto offroad_car = canonical_a1_initial_state();
     // Force high slip while touching an off-road face (flag 1): should arm
     // 72 ticks, emit theme-1 kind-4 dust, and suppress skid marks completely.

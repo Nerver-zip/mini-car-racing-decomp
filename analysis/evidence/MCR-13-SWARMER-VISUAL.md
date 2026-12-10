@@ -153,3 +153,25 @@ python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r147-swarme
 ```
 
 The run reports verified hooks, race entry, exit 0 and profile restoration. Each ignored `fun_swarmer_order.bin` record consists of seven little-endian 32-bit words: tick, event (smoke before/after 1/2, projectile mesh before/after 3/4, car mesh before/after 5/6), framebuffer pointer, object pointer, and the three pixel values.
+
+## Sorted smoke path and sort position (round 148)
+
+Static analysis of pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` resolves the two possible smoke paths. `FUN_00411390` passes sort flag 1 to `FUN_00412fd0` at `0x4116c7..0x4116cb`. `FUN_00420e80` copies the emitter flag into its type-2 scene record at `0x420f3d..0x420f4a`; `FUN_00424610` routes flagged records into its depth-sorted list at `0x4246de..0x424738`. `FUN_00423c50` draws those type-2 records through `FUN_00439eb0` at `0x42437c..0x4243c4`, distinct from the unsorted smoke-list call at `0x4240f6`.
+
+The r148 call-through trace explicitly identifies the sorted call site. Its first view records five sorted smoke calls, six projectile model calls, the car call, then a sixth sorted smoke call that changes the same three residual RGB565 values. The shim log confirms verified hooks, race entry and clean QA session completion, and the target tick-510 output is present. The supervising capture process exited 143 before writing a completion manifest; after confirming no Wine or Xvfb process remained, the pre-run profile was restored from its backup and its SHA-256 verified. This is a useful call-site observation, but is not reported as a fully completed runner capture.
+
+`FUN_00413220` initializes a live-puff counter once at `0x41322d`, clears each active emitter's position at `0x413264..0x413280`, sums live float32 puff coordinates at `0x413290..0x4132a5`, increments the counter at `0x4132c4`, and divides that emitter's sum by the cumulative counter at `0x4132dd..0x4132f3`. The counter is not reset for each emitter. Comparing all 102 active-emitter records in the verified r141 smoke-pool capture produces zero bitwise position mismatches. Native exposes this calculation for its current puff pool and has an asset-free regression for the shared divisor; the r149 viewer uses it for projectile smoke ordering. The r141 fixture does not exercise all puff flags or emitter lifecycles.
+
+```sh
+python3 analysis/qa_harness/fun_smoke_sort_positions_verify.py analysis/raw/qa-harness/mcr13-r141-swarmer-trails/qa-io/fun_swarmer_smoke_pool.bin
+ctest --preset dev -R '^original-physics$' --output-on-failure
+```
+
+## Sorted projectile trails in gameplay (round 149)
+
+The native viewer now projects the recovered emitter sort positions, orders dynamic projectile smoke with type-0 projectile meshes, and places both relative to the local car. The unsorted wheel-smoke pass remains separate. At the two prepared Original/native state-aligned tick pairs 504/400 and 510/406, the 60×40 projectile regions now both have **0/2,400** RGB565 differences. The complete 640×220 views still differ by 3,321/140,800 pixels each, including participant and HUD differences. This is a bounded visual result, not full-frame or general combat parity. Other scene objects, sprite/quad interleaving, equal-depth ties, hosted participants, smoke rise flags and alternate views remain unverified.
+
+```sh
+MCR_QA_FUN_SWARMER_MATCH=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410,412,414 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --swarmer-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r149-swarmer-native --timeout 180
+python3 analysis/qa_harness/fun_swarmer_gameplay_compare.py analysis/raw/qa-harness/mcr13-r135-swarmer-draw/qa-io analysis/raw/qa-harness/mcr13-r149-swarmer-native --output analysis/raw/qa-harness/mcr13-r149-swarmer-comparison
+```

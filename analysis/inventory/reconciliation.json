@@ -2959,7 +2959,8 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md"
+     "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -3270,7 +3271,8 @@
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
-     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -3302,7 +3304,8 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -4259,7 +4262,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -8615,13 +8619,13 @@
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` on `c3_drift_lean` and `c8_offroad_dust` (called once per step in `step_original_vehicle` and post-death in `native_original_drive_loop.cpp`)",
-     "implementation_status": "IMPLEMENTED",
-     "limitations": "Gate after coordinator tick `g` observed as `(-g) mod 3` (2026-11-30); interactive countdown phase unverified. Wheel trails initialize with flags `0` (`0x41ff2d`); the writer for rise-flag bit `0x10` remains unlocated.",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Gate after coordinator tick `g` observed as `(-g) mod 3` (2026-11-30); interactive countdown phase unverified. Wheel trails initialize with flags `0` (`0x41ff2d`); the writer for rise-flag bit `0x10` remains unlocated. The sort position matches 102 recorded emitter positions, and the viewer uses it for projectile smoke sorting ([round 148](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#sorted-smoke-path-and-sort-position-round-148)).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
      ],
-     "responsibility": "Per-tick pool aging (`0x420618`, before `FUN_0040b460` at `0x420653`): the shared gate cycles `2 -> 1 -> 0`; each active wheel sub-object decrements all 12 slot lifetimes, rises flagged slots by `0.3 / +0x62c8` (`bit 0x10`), and computes alive average position.",
+     "responsibility": "Per-tick pool aging (`0x420618`, before `FUN_0040b460` at `0x420653`): the shared gate cycles `2 -> 1 -> 0`; each active wheel sub-object decrements all 12 slot lifetimes, rises flagged slots by `0.3 / +0x62c8` (`bit 0x10`), and computes each emitter position using a running live-puff count shared across emitters.",
      "row_index": 213,
      "section": "Vehicle input and update (MCR-09)"
     }

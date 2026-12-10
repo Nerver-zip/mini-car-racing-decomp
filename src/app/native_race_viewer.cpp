@@ -4600,7 +4600,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                     deferred_meshes.push_back({swarmer_mesh->vertices, swarmer_mesh->faces,
                                         transform, orientation, captured_a1_light, screen, std::move(cover),
                                         cover_top, static_cast<std::uint16_t>(rendered_shot.layer == 0 ? 6U : 4U),
-                                        body_depth && depth && depth.point.depth > body_depth.point.depth});
+                                        body_depth && depth && depth.point.depth > body_depth.point.depth,
+                                        depth ? depth.point.depth : 0});
                                     continue;
                                 }
                             }
@@ -5123,11 +5124,25 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 renderer.clear_race_ground_shadow();
             }
 
-            // FUN_00423c50 (0x424093..0x42410a): build smoke/dust ribbon quads for
-            // the renderer to draw after shadows (0x423dbc) and before vehicle
-            // bodies (0x42410a) via FUN_0043a7d0/FUN_0043a090.
+            // Wheel smoke uses the unsorted pass; projectile smoke joins the
+            // depth-sorted type-2 scene list (0x42437c..0x4243c4).
             std::vector<render::NativeSmokeRibbonQuad> smoke_quads;
+            std::vector<render::NativeSortedSmoke> sorted_smoke;
             const auto smoke_offsets = course_camera_offsets();
+            const render::AffineQueueProjection smoke_queue_projection{
+                {original_camera_matrix[0], original_camera_matrix[1], original_camera_matrix[2]},
+                original_camera_matrix[3],
+                {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
+                original_camera_matrix[7], smoke_offsets[0], smoke_offsets[1]};
+            const auto body_coordinate = [original_camera_center](double pos, double forward) {
+                return static_cast<float>(static_cast<double>(static_cast<float>(pos)) -
+                    static_cast<double>(static_cast<float>(forward)) * original_camera_center);
+            };
+            const auto body_depth = render::project_affine_queue_point_bounded(smoke_queue_projection,
+                {body_coordinate(active_state.pos_x, active_state.forward_x),
+                 body_coordinate(active_state.pos_y, active_state.forward_y),
+                 body_coordinate(active_state.pos_z, active_state.forward_z)});
+            const auto smoke_positions = active_smoke_pool.scene_sort_positions();
             const std::optional<render::NativeVisibilityGrid> smoke_visibility_grid =
                 course.visibility ? std::optional<render::NativeVisibilityGrid>(
                                         course.visibility->grid())
@@ -5151,10 +5166,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     static_cast<std::int32_t>(raster_width),
                     static_cast<std::int32_t>(raster_height),
                     smoke_visibility_grid ? &*smoke_visibility_grid : nullptr);
-                smoke_quads.insert(smoke_quads.end(),
-                                   std::make_move_iterator(wheel_quads.begin()),
+                if (wheel >= active_smoke_pool.reserved_emitters() && smoke_positions[wheel]) {
+                    const auto& position = *smoke_positions[wheel];
+                    const auto depth = render::project_affine_queue_point_bounded(
+                        smoke_queue_projection, {position[0], position[1], position[2]});
+                    if (depth && body_depth) {
+                        sorted_smoke.push_back({std::move(wheel_quads), depth.point.depth,
+                                                depth.point.depth > body_depth.point.depth});
+                        continue;
+                    }
+                }
+                smoke_quads.insert(smoke_quads.end(), std::make_move_iterator(wheel_quads.begin()),
                                    std::make_move_iterator(wheel_quads.end()));
             }
+            renderer.replace_race_sorted_smoke(std::move(sorted_smoke));
             if (smoke_quads.empty()) {
                 renderer.clear_race_smoke_ribbons();
             } else {

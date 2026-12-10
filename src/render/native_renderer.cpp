@@ -350,6 +350,7 @@ struct NativeRenderer::Impl {
             return t;
         }()};
     std::vector<NativeSmokeRibbonQuad> race_smoke_ribbons;
+    std::vector<NativeSortedSmoke> race_sorted_smoke;
     std::optional<NativeRaceGhost> race_ghost;
     std::vector<NativeRaceWeaponQuad> race_weapon_quads;
     std::vector<NativeRaceWeaponMesh> race_weapon_meshes;
@@ -1144,9 +1145,26 @@ struct NativeRenderer::Impl {
             throw std::runtime_error(
                 "race smoke/dust ribbons could not be composited into the frame");
         }
-        const auto draw_weapon_meshes = [&](bool after_car) {
-            for (const auto& mesh : race_weapon_meshes) {
-                if (mesh.after_car != after_car) continue;
+        const auto draw_sorted_scene = [&](bool after_car) {
+            struct Entry { std::int32_t depth; bool smoke; std::size_t index; };
+            std::vector<Entry> entries;
+            for (std::size_t i = 0; i < race_weapon_meshes.size(); ++i)
+                if (race_weapon_meshes[i].after_car == after_car)
+                    entries.push_back({race_weapon_meshes[i].scene_depth, false, i});
+            for (std::size_t i = 0; i < race_sorted_smoke.size(); ++i)
+                if (race_sorted_smoke[i].after_car == after_car)
+                    entries.push_back({race_sorted_smoke[i].scene_depth, true, i});
+            std::stable_sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
+                return a.depth == b.depth ? a.smoke > b.smoke : a.depth < b.depth;
+            });
+            for (const auto& entry : entries) {
+                if (entry.smoke) {
+                    if (!composite_native_smoke_ribbons_rgb565(resolved_pixels, surface_width,
+                            surface_height, race_sorted_smoke[entry.index].quads, race_smoke_noise_table))
+                        throw std::runtime_error("sorted race smoke rejected its frame buffer");
+                    continue;
+                }
+                const auto& mesh = race_weapon_meshes[entry.index];
                 if (!rasterize_original_flat_weapon_mesh_mode1(
                         resolved_pixels, surface_width, surface_height, mesh.vertices,
                         mesh.faces, mesh.transform, mesh.orientation, mesh.light, mesh.origin,
@@ -1155,7 +1173,7 @@ struct NativeRenderer::Impl {
                     throw std::runtime_error("deferred weapon mesh rejected its frame buffer");
             }
         };
-        if (race_projection_enabled) draw_weapon_meshes(false);
+        if (race_projection_enabled) draw_sorted_scene(false);
         scanline_geometry_pixels = 0U;
         scanline_visible_geometry_spans = 0U;
 
@@ -1527,7 +1545,7 @@ struct NativeRenderer::Impl {
             covered.swap(player_covered);
         }
         if (race_projection_enabled) {
-            draw_weapon_meshes(true);
+            draw_sorted_scene(true);
             for (const auto& quad : race_weapon_quads) {
                 if (quad.width != surface_width || quad.height > surface_height ||
                     !rasterize_original_weapon_visual_unoccluded(
@@ -2060,6 +2078,10 @@ void NativeRenderer::set_race_smoke_noise_table(
 void NativeRenderer::replace_race_smoke_ribbons(
     std::vector<NativeSmokeRibbonQuad> quads) {
     impl_->race_smoke_ribbons = std::move(quads);
+}
+
+void NativeRenderer::replace_race_sorted_smoke(std::vector<NativeSortedSmoke> smoke) {
+    impl_->race_sorted_smoke = std::move(smoke);
 }
 
 void NativeRenderer::replace_race_ghost(NativeRaceGhost ghost) {

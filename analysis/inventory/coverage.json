@@ -66,11 +66,11 @@
    },
    "functions": 576,
    "implementation": {
-    "implemented": 37,
+    "implemented": 36,
     "not_applicable": 0,
     "not_implemented": 367,
     "outside_scope": 0,
-    "partial": 172,
+    "partial": 173,
     "replaced": 0
    },
    "understanding": {
@@ -217,11 +217,11 @@
     "verified_indirect": 7
    },
    "implementation": {
-    "implemented": 37,
+    "implemented": 36,
     "not_applicable": 0,
     "not_implemented": 412,
     "outside_scope": 0,
-    "partial": 179,
+    "partial": 180,
     "replaced": 10
    }
   },
@@ -243,11 +243,11 @@
     "verified_indirect": 6
    },
    "implementation": {
-    "implemented": 37,
+    "implemented": 36,
     "not_applicable": 0,
     "not_implemented": 40,
     "outside_scope": 0,
-    "partial": 178,
+    "partial": 179,
     "replaced": 4
    }
   },
@@ -295,11 +295,11 @@
     "verified_indirect": 7
    },
    "implementation": {
-    "implemented": 37,
+    "implemented": 36,
     "not_applicable": 570,
     "not_implemented": 562,
     "outside_scope": 0,
-    "partial": 180,
+    "partial": 181,
     "replaced": 10
    },
    "primary_category": {
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "8ebc46d42236d21800f5f4fb86da0a217e5a36ff68d7d4ab4ede68401bc89b22",
-    "manual_review": "7c869dea2ae37046224a6edd18cd6b2087a592d0488032456ff1c107d6705747"
+    "function_map": "429101091f919fc7e0fea375a92b0ac67221e4e54b38054df4a1ce56020a1ee9",
+    "manual_review": "aad705ae62cad09b8ce1738456846f7e5714871d8ceb0d43b047bf0eb0a23121"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

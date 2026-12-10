@@ -2335,12 +2335,13 @@
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+    "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "c3/c8 pool aging capture parity.",
+   "fidelity_scope": "c3/c8 pool aging and r141 smoke sort-position capture parity; projectile scene sorting has two aligned gameplay samples; general scene integration remains open.",
    "id": "fn_00413220",
-   "implementation": "implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00413220",

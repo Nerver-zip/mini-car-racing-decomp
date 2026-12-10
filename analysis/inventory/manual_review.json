@@ -797,9 +797,10 @@
   },
   "fn_00413220": {
    "fidelity": "runtime_observational",
-   "scope": "c3/c8 pool aging capture parity.",
+   "scope": "c3/c8 pool aging and r141 smoke sort-position capture parity; projectile scene sorting has two aligned gameplay samples; general scene integration remains open.",
    "evidence": [
-    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+    "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+    "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
    ]
   },
   "fn_00413320": {
