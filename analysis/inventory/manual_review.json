@@ -1181,6 +1181,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_00413a10": {
+   "binary_understanding": "analyzed",
+   "rationale": "A direct target shadow capture on two prepared EMP-hit frames writes the course flat color; native controlled-target shadows reduce registered residuals and match two later target crops. Other shadow modes, occlusion and general scenes remain open; see MCR-13-MISSILE-VISUAL.md."
+  },
   "fn_00417ae0": {
    "binary_understanding": "analyzed",
    "rationale": "The model-4 texture-average substitution matches captured body-face RGB565 channels for the variant-0 shooter and seven variant-4 target frames. Other models, variants and the complete loader remain open; see MCR-13-MISSILE-VISUAL.md and MCR-13-SWARMER-VISUAL.md."

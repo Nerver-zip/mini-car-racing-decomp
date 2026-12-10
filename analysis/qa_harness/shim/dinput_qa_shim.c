@@ -1973,9 +1973,11 @@ static void __fastcall hook_fun_shadow(void* object, uint32_t unused_edx,
         } else framebuffer = 0U;
     }
     if (g_fun_swarmer_shadow_pixels && g_race_coord && object && swarmer_rows < 24U &&
-        (tick == 504U || tick == 510U)) {
+        ((g_fun_swarmer_shadow_pixels == 1U && (tick == 504U || tick == 510U)) ||
+         (g_fun_swarmer_shadow_pixels == 2U && (tick == 529U || tick == 538U)))) {
         const uint8_t* scene = g_race_coord + 0x843cU;
-        if (rd_u32(scene, 0x1a9a4U + 5U * 4U) == (uint32_t)(uintptr_t)object) {
+        const uint32_t index = g_fun_swarmer_shadow_pixels == 2U ? 1U : 5U;
+        if (rd_u32(scene, 0x1a9a4U + index * 4U) == (uint32_t)(uintptr_t)object) {
             swarmer_framebuffer = rd_u32(object, 0x104U);
             if (swarmer_framebuffer < 0x10000U || swarmer_framebuffer >= 0x7fff0000U ||
                 rd_u32(object, 0x108U) != 640U) swarmer_framebuffer = 0U;

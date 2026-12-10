@@ -57,6 +57,14 @@ struct NativeFrameOptions {
 // missing asynchronous samples from measured zero-time work.
 // A second, translucent copy of the loaded car (the Time Trial ghost): same
 // mesh and material, no shadow, no effect on the span counters.
+struct NativeRaceGhostShadow {
+    std::vector<NativeProjectedVertex> polygon;
+    NativeVisibilityRuns visibility;
+    std::int32_t top{};
+    std::uint16_t mask{};
+    std::optional<std::uint16_t> flat_color;
+};
+
 struct NativeRaceGhost {
     NativePickerProjection projection;
     std::optional<NativeVisibilityRuns> visibility;
@@ -65,6 +73,7 @@ struct NativeRaceGhost {
     bool over_player{};
     // QA-only controlled participant uses an opaque car; ghosts stay translucent.
     bool opaque{};
+    std::optional<NativeRaceGhostShadow> shadow;
 };
 
 // Prepared subtype-4 draws that follow the local car in the original scene queue.

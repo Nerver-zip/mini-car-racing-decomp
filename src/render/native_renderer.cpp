@@ -1135,6 +1135,12 @@ struct NativeRenderer::Impl {
                 }
             }
         }
+        if (race_projection_enabled && race_ghost && race_ghost->shadow) {
+            const auto& shadow = *race_ghost->shadow;
+            if (!apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
+                    shadow.polygon, shadow.visibility, shadow.top, shadow.mask, shadow.flat_color))
+                throw std::runtime_error("target ground shadow exceeds its bounded surface or runs");
+        }
         if (race_projection_enabled && ground_shadow_runs &&
             !apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
                 ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask, ground_shadow_flat_color))

@@ -243,6 +243,40 @@ void write_ppm(const std::filesystem::path& path,
     return pose->polygon;
 }
 
+[[nodiscard]] bool run_target_shadow_regression() {
+    try {
+        mcr::render::NativeRenderer renderer(
+            {"MCR controlled target shadow", frame_width, frame_height, true});
+        renderer.replace_scene(make_mesh(true), {});
+        renderer.replace_background_rgb565(frame_width, frame_height,
+            std::vector<std::uint16_t>(frame_width * frame_height, background_rgb565));
+        mcr::render::NativeRaceGhost ghost;
+        ghost.projection = make_projection(0.0, 50, 130);
+        ghost.opaque = true;
+        renderer.replace_race_ghost(ghost);
+        const auto clear = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
+        ghost.shadow = mcr::render::NativeRaceGhostShadow{
+            make_shadow(300, 130, 0.0), make_shadow_runs(), 0, 1U, std::uint16_t{0x2924}};
+        renderer.replace_race_ghost(ghost);
+        const auto shadow = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
+        const auto index = (static_cast<std::size_t>(130) * frame_width + 300U) * 4U;
+        if (clear[index] == shadow[index]) {
+            std::cerr << "controlled target shadow did not alter its background\n";
+            return false;
+        }
+        renderer.clear_race_ghost();
+        const auto removed = capture_frame(renderer, make_projection(0.0, 130, 130), nullptr, {});
+        if (removed[index] != clear[index]) {
+            std::cerr << "controlled target shadow survived target removal\n";
+            return false;
+        }
+        return true;
+    } catch (const std::exception& error) {
+        std::cerr << "controlled target shadow regression failed: " << error.what() << '\n';
+        return false;
+    }
+}
+
 [[nodiscard]] mcr::render::VehicleMesh make_body_with_wheels() {
     mcr::render::VehicleMesh mesh;
     mesh.source_vertices = {
@@ -651,5 +685,6 @@ int main() {
     const auto wheel_occlusion = run_wheel_occlusion_regression();
     const auto visibility_shadow = run_vehicle_visibility_shadow_regression();
     const auto target_material = run_independent_target_material_regression();
-    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow && target_material ? 0 : 1;
+    const auto target_shadow = run_target_shadow_regression();
+    return shadow_disabled && shadow_enabled && wheel_occlusion && visibility_shadow && target_material && target_shadow ? 0 : 1;
 }

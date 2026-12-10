@@ -3170,6 +3170,35 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     return;
                 }
             }
+            if (qa_target && course.visibility) {
+                const auto& car = *qa_target_view;
+                const auto shadow_pose = render::original_race_shadow_pose(
+                    car.pitch, car.target_pitch, car.roll, car.target_roll,
+                    car.pos_z, car.forward_z,
+                    orig_params.model_contact_anchors ? orig_params.model_contact_anchors->center_offset : 0.0F,
+                    car.ground_z);
+                const auto shadow = render::project_native_race_ground_shadow(
+                    ghost_vehicle.payload, *ghost_vehicle.mesh.native_wheels,
+                    captured_a1_main_matrix(), ghost_vehicle.prepared_race_body_source->z_alignment_reference,
+                    render::original_render_angle(sample->yaw), shadow_pose.pitch, shadow_pose.roll,
+                    shadow_pose.height_above_ground, (*offsets)[0], (*offsets)[1],
+                    static_cast<std::int32_t>(raster_width), static_cast<std::int32_t>(raster_height));
+                if (shadow) {
+                    const auto left = std::clamp(shadow->bounds[0], 0, static_cast<int>(raster_width));
+                    const auto top = std::clamp(shadow->bounds[1], 0, static_cast<int>(raster_height) - 1);
+                    const auto right = std::clamp(shadow->bounds[2], left, static_cast<int>(raster_width));
+                    const auto bottom = std::clamp(shadow->bounds[3], top, static_cast<int>(raster_height));
+                    auto runs = render::build_native_visibility_runs(course.visibility->grid(),
+                        {left, top, right, bottom}, course.camera[0], course.camera[1]);
+                    if (const auto* visibility = std::get_if<render::NativeVisibilityRuns>(&runs))
+                        ghost.shadow = render::NativeRaceGhostShadow{
+                            {shadow->polygon.begin(), shadow->polygon.end()}, *visibility, top,
+                            static_cast<std::uint16_t>(car.surface_material == 0 ? 0x7U : 0x5U),
+                            options.sandbox_course && !options.realistic_car_shadow
+                                ? std::optional{render::original_flat_ground_shadow_rgb565(course.payload.metadata_words[39U])}
+                                : std::nullopt};
+                }
+            }
             // Draw order by screen height (inferred from the shared car list).
             ghost.over_player = anchor[1] > captured_vehicle_anchor[1];
             ghost.opaque = qa_target;
