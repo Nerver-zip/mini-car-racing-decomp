@@ -185,12 +185,13 @@ struct FunMuzzleOrientation {
 // 1.3 at 0x45c4cc) but not the current point's (0x40a7f3..0x40a805). Probe-verified
 // on all 392 predicate calls of the Swarmer volley (`mcr13-swarmer-m4-c`,
 // FUN_CONTACT_PROBE); a symmetric divide accepts four edge shots at tick 535 that
-// the original rejects. The impact-vector output (0x40a94f..0x40aaba) does not
-// affect the boolean and is not modelled.
+// the original rejects. The optional local impact point follows the quadratic
+// at 0x40a947..0x40aace; its observed Laser samples are documented in MCR-13.
 [[nodiscard]] inline bool original_projectile_vehicle_contact(
     const OriginalVehicleState& car, const OriginalVehicleParameters& params,
     const formats::AsphaltDuellCoursePoint& previous,
-    const formats::AsphaltDuellCoursePoint& current) noexcept {
+    const formats::AsphaltDuellCoursePoint& current,
+    formats::AsphaltDuellCoursePoint* local_impact = nullptr) noexcept {
     if (!car.car_active) return false;
     const auto f32 = [](double v) noexcept { return static_cast<double>(static_cast<float>(v)); };
     const double cr = std::cos(car.roll), sr = std::sin(car.roll);
@@ -239,7 +240,32 @@ struct FunMuzzleOrientation {
     }
     const double radius_squared = f32(static_cast<double>(params.bounding_radius) *
                                       static_cast<double>(params.bounding_radius));
-    return r2 < radius_squared;
+    if (!(r2 < radius_squared)) return false;
+    if (local_impact) {
+        // The quadratic uses the transformed segment but publishes a point in
+        // the car's local planar axes and a height relative to the car.
+        const double b = f32(2.0 * (vx * xp + vy * yp));
+        const double c = f32(xp * xp + yp * yp - radius_squared);
+        const double disc = f32(b * b - 4.0 * c * len2);
+        double t = 1.0;
+        if (disc >= 0.0) {
+            const double root = f32(std::sqrt(disc));
+            const double a = len2 == 0.0 ? f32(1e-10) : len2;
+            const double denom = f32(2.0 * a);
+            double t0 = f32((-b - root) / denom);
+            double t1 = f32((root - b) / denom);
+            if (t0 < 0.0) t0 = 1.0;
+            if (t1 < 0.0) t1 = 1.0;
+            t = std::min(t0, t1);
+            if (t > 1.0) t = 1.0;
+        }
+        const double ix = f32((static_cast<double>(current.x) - previous.x) * t + dxp);
+        const double iy = f32((static_cast<double>(current.y) - previous.y) * t + dyp);
+        local_impact->x = static_cast<float>(f32(iy * fy + ix * fx));
+        local_impact->y = static_cast<float>(f32(-(iy * -fx + ix * fy)));
+        local_impact->z = static_cast<float>(f32((static_cast<double>(current.z) - previous.z) * t + previous.z - cz));
+    }
+    return true;
 }
 
 // Geometric intersection in FUN_00412ad0 (MCR-13-PROJECTILE-SLOT-STATE.md

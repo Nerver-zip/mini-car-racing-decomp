@@ -475,6 +475,7 @@ static uint32_t g_fun_shadow_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
 static uint32_t g_fun_fireball_pixels = 0U;
 static uint32_t g_fun_car_effect_pixels = 0U;
+static uint32_t g_fun_hit_effect_pixels = 0U;
 static uint32_t g_fun_car_effect_state = 0U;
 static uint32_t g_fun_sprite_visibility = 0U;
 static uint32_t g_fun_bonus_trace = 0U;
@@ -985,6 +986,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_car_effect_state = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_CAR_EFFECT_PIXELS")) {
         g_fun_car_effect_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_HIT_EFFECT_PIXELS")) {
+        g_fun_hit_effect_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_FIREBALL_PIXELS")) {
         g_fun_fireball_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SPRITE_PIXELS")) {
@@ -1666,7 +1669,7 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
     static HANDLE pixel_file = INVALID_HANDLE_VALUE;
     static uint32_t pixel_rows = 0U;
     uint32_t framebuffer = 0U, pitch = 0U;
-    if (((g_fun_sprite_pixels && g_scene_dump) || g_fun_fireball_pixels || g_fun_car_effect_pixels) && g_race_coord && object &&
+    if (((g_fun_sprite_pixels && g_scene_dump) || g_fun_fireball_pixels || g_fun_car_effect_pixels || g_fun_hit_effect_pixels) && g_race_coord && object &&
         g_pending_frame_sim_tick != 0xFFFFFFFFU && pixel_rows < 32U) {
         const uint8_t* scene = g_race_coord + 0x843cU;
         const uint32_t tick = g_pending_frame_sim_tick;
@@ -1698,14 +1701,37 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                 }
             }
         }
-        if (car_effect || fireball || (!g_fun_car_effect_pixels && !g_fun_fireball_pixels && g_fun_sprite_pixels && g_scene_dump &&
+        /* A captured target-attached impact entry points to its transformed
+         * XYZ at slot+0x0c. Resolve the live sprite object from the queue. */
+        int hit_effect = 0;
+        if (g_fun_hit_effect_pixels && (tick == 596U || tick == 600U ||
+                                        tick == 605U || tick == 629U)) {
+            const uint8_t* manager = g_race_coord + 0x3a334U;
+            const uint32_t count = rd_u32(manager, 0x13b0U);
+            const uint32_t scene_count = rd_u32(scene, 0xdee0U);
+            if (count <= 140U && scene_count <= 1000U) {
+                for (uint32_t i = 0U; i < count && !hit_effect; ++i) {
+                    const uint8_t* slot = manager + i * 36U;
+                    if ((rd_u32(slot, 0x18U) & 0xffffU) != 16U ||
+                        rd_u8(slot, 0x1fU) != 1U) continue;
+                    for (uint32_t j = 0U; j < scene_count; ++j) {
+                        const uint8_t* rec = scene + 0x1b84U + j * 28U;
+                        if (rd_u32(rec, 0U) == (uint32_t)(uintptr_t)(slot + 12U) &&
+                            rd_u32(rec, 0x14U) == (uint32_t)(uintptr_t)object) {
+                            hit_effect = 1; break;
+                        }
+                    }
+                }
+            }
+        }
+        if (hit_effect || car_effect || fireball || (!g_fun_hit_effect_pixels && !g_fun_car_effect_pixels && !g_fun_fireball_pixels && g_fun_sprite_pixels && g_scene_dump &&
             rd_u32(scene, 0x1aa6cU + 3U * 4U) == (uint32_t)(uintptr_t)object)) {
             framebuffer = rd_u32(object, 0U);
             pitch = rd_u32(object, 0x14U);
             if (framebuffer < 0x10000U || framebuffer >= 0x7fff0000U || pitch != 640U)
                 framebuffer = 0U;
             if (framebuffer && pixel_file == INVALID_HANDLE_VALUE)
-                pixel_file = CreateFileA(car_effect ? QA_IO_DIR "\\fun_car_effect_pixels.bin" : fireball ? QA_IO_DIR "\\fun_fireball_pixels.bin" : QA_IO_DIR "\\fun_sprite_pixels.bin", GENERIC_WRITE,
+                pixel_file = CreateFileA(hit_effect ? QA_IO_DIR "\\fun_hit_effect_pixels.bin" : car_effect ? QA_IO_DIR "\\fun_car_effect_pixels.bin" : fireball ? QA_IO_DIR "\\fun_fireball_pixels.bin" : QA_IO_DIR "\\fun_sprite_pixels.bin", GENERIC_WRITE,
                                          FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
             if (framebuffer && pixel_file != INVALID_HANDLE_VALUE) {
                 const uint32_t head[] = {g_pending_frame_sim_tick, pitch, 220U, (uint32_t)flag};
@@ -1716,7 +1742,7 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                 if (g_fun_sprite_visibility) {
                     static HANDLE vis_file = INVALID_HANDLE_VALUE;
                     if (vis_file == INVALID_HANDLE_VALUE)
-                        vis_file = CreateFileA(car_effect ? QA_IO_DIR "\\fun_car_effect_visibility.bin" : fireball ? QA_IO_DIR "\\fun_fireball_visibility.bin" : QA_IO_DIR "\\fun_sprite_visibility.bin", GENERIC_WRITE,
+                        vis_file = CreateFileA(hit_effect ? QA_IO_DIR "\\fun_hit_effect_visibility.bin" : car_effect ? QA_IO_DIR "\\fun_car_effect_visibility.bin" : fireball ? QA_IO_DIR "\\fun_fireball_visibility.bin" : QA_IO_DIR "\\fun_sprite_visibility.bin", GENERIC_WRITE,
                                                FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
                     if (vis_file != INVALID_HANDLE_VALUE) {
                         const int32_t clip_top = rd_i32(object, 0x5cU);
@@ -2393,7 +2419,7 @@ static uint8_t __fastcall hook_fun_contact_pred(void* car, uint32_t unused,
     const uint8_t* c = (const uint8_t*)car;
     const uint8_t* coord = g_race_coord;
     const uint32_t tick = coord ? rd_u32(coord, OFF_COORD_TICK) : 0U;
-    const uint32_t base = coord ? rd_u32(coord, 0x60c4U) : 0U;
+    const uint32_t base = coord ? (uint32_t)(uintptr_t)(coord + OFF_COORD_CAR0) : 0U;
     uint32_t row[28];
     if (g_fun_contact_probe && g_fun_trace && g_fun_contact_rows < 4000U && c) {
         row[0] = tick;
@@ -2424,6 +2450,16 @@ static uint8_t __fastcall hook_fun_contact_pred(void* car, uint32_t unused,
         if (contact_file != INVALID_HANDLE_VALUE) {
             DWORD written = 0;
             WriteFile(contact_file, row, sizeof(row), &written, 0);
+            if (result && out) {
+                static HANDLE point_file = INVALID_HANDLE_VALUE;
+                if (point_file == INVALID_HANDLE_VALUE)
+                    point_file = CreateFileA(QA_IO_DIR "\\fun_contact_points.bin", GENERIC_WRITE,
+                                             FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+                if (point_file != INVALID_HANDLE_VALUE) {
+                    WriteFile(point_file, row, sizeof(row), &written, 0);
+                    WriteFile(point_file, out, 12U, &written, 0);
+                }
+            }
             ++g_fun_contact_rows;
         }
     }

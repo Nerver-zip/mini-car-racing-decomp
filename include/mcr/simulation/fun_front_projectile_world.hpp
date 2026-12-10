@@ -104,6 +104,7 @@ public:
         bool crossed_death_threshold;
         std::int32_t weapon_id{-1};
         std::array<float, 2U> position{};
+        formats::AsphaltDuellCoursePoint local_impact{};
     };
 
     explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(course) {}
@@ -378,8 +379,9 @@ public:
             const auto hit_target = [&](const Target& target) {
                 if (!target.car || !target.params || !target.equipment || target.participant >= 8U)
                     return false;
+                formats::AsphaltDuellCoursePoint local_impact{};
                 const bool contact = original_projectile_vehicle_contact(
-                    *target.car, *target.params, previous, p);
+                    *target.car, *target.params, previous, p, &local_impact);
                 if (target.participant == shot.owner && shot.owner_immunity > 0U) {
                     if (!contact) --shot.owner_immunity;
                     return false;
@@ -417,7 +419,7 @@ public:
                     shot.hit_participant_mask | participant_bit);
                 hits_.push_back({shot.owner, target.participant, !applied,
                     applied && before >= 0 && target.car->current_health < 0,
-                    shot.weapon_id, {p.x, p.y}});
+                    shot.weapon_id, {p.x, p.y}, local_impact});
                 // FUN_004117c0 records one hit per participant in the shot's
                 // mask. Definition byte +0x07 decides whether a vehicle hit
                 // also expires the projectile; ID 8 clears that flag.

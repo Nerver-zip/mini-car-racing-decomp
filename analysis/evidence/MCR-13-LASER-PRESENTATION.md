@@ -1240,3 +1240,21 @@ python3 analysis/qa_harness/fun_laser_impact_effects_verify.py \
 ```
 
 Next isolate the original per-sprite framebuffer changes and capture the contact-point calculation and attachment transform at their actual call boundaries. Then reconstruct the shared attached-effect manager and compare complete animations, including moving targets, rather than adding a stationary-target-only approximation.
+
+## Laser impact blits and contact points (rounds 129-130)
+
+**Draw observation:** the isolated r129 run on the pinned executable selected sprite objects by matching live type-1 scene records to target-attached effect-manager entries, rather than matching their dimensions. Its manifest reports verified hooks, race entry, exit 0 and restored profile. It captured 16 calls across the two views at ticks 596, 600, 605 and 629, selecting frames 0, 0, 1 and 5 of the nine-frame DAT-357 bank at offset 474534. The captured calls changed 1,955 RGB565 pixel instances. The native sprite compositor, supplied each original pre-draw background, origin, layer and captured visibility spans, reproduces every captured post-draw buffer with zero pixel mismatches. These are isolated draw comparisons, not native gameplay frames: an object can be shared by scene records, the instrumentation can affect timing, and the tick-596 view origin differs from the prior r83/r115 scene. Attribution of individual full-frame differences and depth ordering remain open.
+
+**Contact-point observation:** the completed isolated r130 run wrapped the original projectile-contact call at `0x4118f8` and recorded inputs and the returned local point. Its manifest reports verified hooks, race entry, exit 0 and restored profile. At ticks 518 and 596, four successful calls for the target at `(5.482646, -1.539214, 0)` yielded the same four points that appear in the corresponding r115 attached-effect entries. The probe's historical participant-index field used the wrong base and is invalid in this capture; the target association here uses the captured car position. The probe base was corrected after this run. `FUN_0040a680` (RVA `0xa680`) computes a quadratic from the transformed segment and model radius at `0x40a947..0x40aa5b`, then publishes a local planar contact and relative height at `0x40aa5f..0x40aace`. The portable collision predicate now optionally returns that point and `FunFrontProjectileWorld::Hit` retains it. All 12 float32 coordinates from the four captured calls match bit-for-bit; the comparison uses an upright approximation for the boolean gate, so it verifies the point output on these inputs, not tilted-car collision parity. A headless regression retains one upright sample. Full quadratic edge cases, moving targets, effect allocation, animation lifetime and native sprite integration remain open.
+
+Reproduce from the ignored captures and local canonical DAT resource:
+
+```sh
+c++ -std=c++20 -I include analysis/qa_harness/fun_hit_effect_pixels_verify.cpp build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-hit-effect-pixels-verify
+/tmp/mcr-hit-effect-pixels-verify analysis/raw/qa-harness/mcr13-r129-hit-effect-draw/qa-io/fun_hit_effect_pixels.bin analysis/raw/qa-harness/mcr13-r101-sprite-pixels/dat357.bin analysis/raw/qa-harness/mcr13-r129-hit-effect-draw/qa-io/fun_hit_effect_visibility.bin
+c++ -std=c++20 -I include analysis/qa_harness/fun_contact_point_verify.cpp -o /tmp/mcr-contact-point-verify
+/tmp/mcr-contact-point-verify analysis/raw/qa-harness/mcr13-r130-contact-point/qa-io/fun_contact_points.bin
+ctest --preset dev -R '^fun-projectile-owner$' --output-on-failure
+```
+
+The r129 original command is the round-117 command with run name `mcr13-r129-hit-effect-draw`, `--end-tick 640`, `FUN_HIT_EFFECT_PIXELS=1` instead of `FUN_FIREBALL_PIXELS=1`, and capture ticks 596, 600, 605 and 629. The r130 command uses that prepared encounter with run name `mcr13-r130-contact-point`, `--end-tick 620`, `--contact-probe`, no pixel flags and capture tick 600. The original draws, extracted local DAT and point traces remain ignored.

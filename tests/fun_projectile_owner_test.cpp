@@ -10,6 +10,7 @@
 #include "mcr/simulation/original_physics.hpp"
 
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -63,6 +64,26 @@ int main() {
     const auto check = [&](bool ok, const char* label) {
         if (!ok) { std::cerr << label << "\n"; ++failures; }
     };
+    // Original r130 tick 596, first Laser contact: local point is produced
+    // by the same accepted collision predicate used for damage.
+    {
+        OriginalVehicleState car{};
+        car.car_active = true;
+        car.pos_x = 5.482646; car.pos_y = -1.539214; car.pos_z = 0.0;
+        car.forward_x = -2.0510342851735343e-10; car.forward_y = 1.0;
+        OriginalVehicleParameters captured{};
+        captured.bounding_radius = 0.0452568382024765F;
+        captured.aspect_scale = 0.5072847604751587F;
+        mcr::formats::AsphaltDuellCoursePoint previous{5.452646255493164F, -1.6500003337860107F, 0.04F};
+        mcr::formats::AsphaltDuellCoursePoint current{5.452646255493164F, -1.6000003814697266F, 0.04F};
+        mcr::formats::AsphaltDuellCoursePoint point{};
+        check(original_projectile_vehicle_contact(car, captured, previous, current, &point),
+              "captured Laser segment intersects target");
+        check(std::bit_cast<std::uint32_t>(point.x) == std::bit_cast<std::uint32_t>(-0.06863360106945038F) &&
+              std::bit_cast<std::uint32_t>(point.y) == std::bit_cast<std::uint32_t>(0.029999732971191406F) &&
+              std::bit_cast<std::uint32_t>(point.z) == std::bit_cast<std::uint32_t>(0.03999999910593033F),
+              "captured Laser local impact coordinates match");
+    }
     const auto params = contact_params();
 
     // Owner 1 hits participant 0 and the hit is attributed to 1.
