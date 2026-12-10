@@ -141,7 +141,11 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     first_laser_tick = int(env.get("MCR_QA_FUN_FIRST_FIRE_TICK", "400"))
     if controlled_participants and not 390 <= first_laser_tick <= 460:
         raise ValueError("MCR_QA_FUN_FIRST_FIRE_TICK must be between 390 and 460")
+    # MCR-13 visual match: the Original clustermine run (rear 0x80 mapped to 0x200, left 0x04,
+    # up 0x01), offset by the 102-tick Original-to-native index difference.
+    cluster_match = bool(cluster_fixture and env.get("MCR_QA_FUN_CLUSTER_MATCH"))
     script.write_text(f"{first_laser_tick} {first_laser_tick + 10} 64\n480 490 64\n" if controlled_participants else
+                      "398 404 517\n405 443 5\n" if cluster_match else
                       "400 700 1\n500 510 1024\n" if upgraded_motion_fixture else
                       "360 600 0\n" if timed_finish_fixture and not fixture_active else
                       "400 410 1024\n420 430 1024\n600 610 1024\n" if jumpjet_fixture or nitro_motion_fixture else
@@ -259,7 +263,8 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 for _ in range(4):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if cluster_fixture or nitro_fixture:
-                for _ in range(3):
+                # Model 6 is the Original clustermine run's car; the default is model 3.
+                for _ in range(6 if cluster_match else 3):
                     checkpoint("click", "vehicle_selector", x=530, y=372)
             if glue_fixture:
                 checkpoint("click", "vehicle_selector", x=530, y=372)

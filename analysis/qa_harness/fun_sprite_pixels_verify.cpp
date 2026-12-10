@@ -35,15 +35,17 @@ static std::int16_t i16(std::span<const std::byte> data, std::size_t offset) {
 }
 int main(int argc, char** argv) {
     const bool plasma = argc > 1 && std::string_view(argv[1]) == "--plasma";
-    if (plasma) { ++argv; --argc; }
-    if (argc != 3 && argc != 4 && argc != 7) { std::cerr << "usage: verifier [--plasma] sprite-pixels.bin dat357.bin [visibility.bin [course.bin telemetry.bin shots.bin]]\n"; return 2; }
+    const bool fragment = argc > 1 && std::string_view(argv[1]) == "--fragment";
+    if (plasma || fragment) { ++argv; --argc; }
+    if (argc != 3 && argc != 4 && argc != 7) { std::cerr << "usage: verifier [--plasma|--fragment] sprite-pixels.bin dat357.bin [visibility.bin [course.bin telemetry.bin shots.bin]]\n"; return 2; }
     try {
         const auto capture = read(argv[1]), resource = read(argv[2]);
-        const std::size_t bank_offset = plasma ? 52048U : 55695U;
+        // Bank 1 (52048) is Plasma; bank 2 (55067, one 8x7 frame) is the cluster fragment (weapon 9).
+        const std::size_t bank_offset = plasma ? 52048U : fragment ? 55067U : 55695U;
         if (resource.size() <= bank_offset) throw std::runtime_error("short DAT 357 resource");
         const auto parsed = mcr::formats::parse_bm15_sprite_bank(std::span{resource}.subspan(bank_offset));
         const auto* bank = std::get_if<mcr::formats::Bm15SpriteBank>(&parsed);
-        if (!bank || bank->frames.size() != (plasma ? 1U : 6U)) throw std::runtime_error("projectile bank unavailable");
+        if (!bank || bank->frames.size() != (plasma || fragment ? 1U : 6U)) throw std::runtime_error("projectile bank unavailable");
         constexpr std::size_t area = 640U * 220U, recsize = 16U + 128U + area * 4U;
         if (capture.empty() || capture.size() % recsize) throw std::runtime_error("capture size mismatch");
         constexpr std::size_t vis_size = 12U + 256U * 200U;

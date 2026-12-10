@@ -178,6 +178,9 @@ typedef char* LPSTR;
 #define TARGET_FLAT_FACE     0x004148E0U
 /* FUN_00401120: type-1 run-coded sprite blitter. */
 #define TARGET_SPRITE_BLIT   0x00401120U
+/* Machine-gun subtype-3 tracer: course-run routine FUN_00437750 (call site 0x424400). */
+#define TARGET_LINE_RUN      0x00437750U
+#define TARGET_LINE_DDA      0x004377A0U
 #define TARGET_AUDIO_ENQUEUE 0x00443E10U
 #ifndef FILE_APPEND_DATA
 #define FILE_APPEND_DATA     0x0004U
@@ -479,6 +482,8 @@ static uint32_t g_fun_swarmer_order_trace = 0U;
 static uint32_t g_fun_swarmer_shadow_pixels = 0U;
 static uint32_t g_fun_swarmer_smoke_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
+/* FUN_LINE_PIXELS=1: record the machine-gun line object and before/after raster (research). */
+static uint32_t g_fun_line_pixels = 0U;
 static uint32_t g_fun_fireball_pixels = 0U;
 static uint32_t g_fun_car_effect_pixels = 0U;
 static uint32_t g_fun_hit_effect_pixels = 0U;
@@ -1010,6 +1015,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_fireball_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SPRITE_PIXELS")) {
         g_fun_sprite_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_LINE_PIXELS")) {
+        g_fun_line_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SPRITE_VISIBILITY")) {
         g_fun_sprite_visibility = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_BONUS_TRACE")) {
@@ -1325,6 +1332,8 @@ static uint32_t __cdecl hook_msg_pump(void);
 static void __fastcall hook_input_poll(void* driver_mgr);
 static void __fastcall hook_scene_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels);
 static void __fastcall hook_hud_unlock(void* ddraw_mgr, uint32_t unused_edx, uint16_t** pp_pixels);
+static void __fastcall hook_line_run(void* object, uint32_t unused_edx);
+static void __fastcall hook_line_dda(void* object, uint32_t unused_edx);
 static void __fastcall hook_face_sort(void* object, uint32_t unused_edx, int count);
 static int __fastcall hook_face_prepare(void* object, uint32_t unused_edx);
 
@@ -1569,6 +1578,125 @@ static void dump_sprite_region(uint32_t tick, uint32_t obj_addr,
     CloseHandle(bf);
 }
 
+/* FUN_LINE_PIXELS=1 (research only). The machine-gun subtype-3 tracer call
+ * (0x424400 -> FUN_00437750) is recorded for the first LINE_PIXEL_CALLS calls
+ * inside captured frames. Each record: six u32 header words {tick, call index,
+ * pitch (pixels), width, height, framebuffer}; the 0x100-byte line object at
+ * scene+0x1085c; height rows of {u32 run-table pointer, 128 bytes at that
+ * pointer} for the visibility table at object+0x5c; the RGB565 raster before
+ * the call; and the same raster after it. The real routine always runs. */
+#define LINE_PIXEL_CALLS 8U
+#define LINE_PIXEL_RUN_BYTES 128U
+typedef void (__fastcall *line_run_fn)(void* object, uint32_t unused_edx);
+static uint32_t g_line_pixel_calls = 0U;
+static HANDLE g_line_pixel_file = INVALID_HANDLE_VALUE;
+static HANDLE g_line_dda_file = INVALID_HANDLE_VALUE;
+static int g_line_recording = 0;
+static uint32_t g_line_call_index = 0U;
+
+static uint32_t g_line_diag_calls = 0U;
+static void __fastcall hook_line_run(void* object, uint32_t unused_edx) {
+    uint32_t framebuffer = 0U, pitch = 0U, width = 0U, height = 0U;
+    /* Bounded diagnostic: every reached call, recorded or not, so an empty raster
+     * dump can be told apart from a routine that never ran. */
+    if (g_fun_line_pixels && g_line_diag_calls < 32U) {
+        char msg[128];
+        char* q = append_str(msg, "INFO line_run call=");
+        q = append_u32(q, g_line_diag_calls++);
+        q = append_str(q, " pending_tick=");
+        q = append_hex32(q, g_pending_frame_sim_tick);
+        q = append_str(q, " object=");
+        q = append_hex32(q, (uint32_t)(uintptr_t)object);
+        *q = '\0';
+        write_log_line(msg);
+    }
+    int record = g_fun_line_pixels && object && g_pending_frame_sim_tick != 0xFFFFFFFFU &&
+                 g_line_pixel_calls < LINE_PIXEL_CALLS;
+    if (record) {
+        framebuffer = rd_u32(object, 0x54U);
+        pitch = rd_u32(object, 0x14U);
+        width = rd_u32(object, 0x04U);
+        height = rd_u32(object, 0x08U);
+        if (framebuffer < 0x10000U || framebuffer >= 0x7fff0000U || pitch < width || pitch > 1024U ||
+            width == 0U || width > 1024U || height == 0U || height > 480U) {
+            record = 0;
+        }
+    }
+    if (record && g_line_pixel_file == INVALID_HANDLE_VALUE) {
+        g_line_pixel_file = CreateFileA(QA_IO_DIR "\\fun_line_pixels.bin", GENERIC_WRITE,
+                                        FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    }
+    if (record && g_line_pixel_file != INVALID_HANDLE_VALUE) {
+        const uint32_t call = g_line_pixel_calls++;
+        g_line_call_index = call;
+        g_line_recording = 1;
+        const uint32_t head[] = {g_pending_frame_sim_tick, call, pitch, width, height, framebuffer};
+        const uint32_t byte_count = pitch * height * 2U;
+        DWORD written = 0U;
+        WriteFile(g_line_pixel_file, head, sizeof(head), &written, 0);
+        WriteFile(g_line_pixel_file, object, 0x100U, &written, 0);
+        const uint32_t table = rd_u32(object, 0x5cU);
+        for (uint32_t row = 0U; row < height; ++row) {
+            uint8_t run[LINE_PIXEL_RUN_BYTES];
+            uint32_t run_address = 0U;
+            memset(run, 0, sizeof(run));
+            if (table >= 0x10000U && table < 0x7fff0000U) {
+                const uint32_t entry = rd_u32((const uint8_t*)(uintptr_t)table, row * 4U);
+                if (entry >= 0x10000U && entry < 0x7fff0000U) {
+                    run_address = entry;
+                    memcpy(run, (const void*)(uintptr_t)entry, sizeof(run));
+                }
+            }
+            WriteFile(g_line_pixel_file, &run_address, sizeof(run_address), &written, 0);
+            WriteFile(g_line_pixel_file, run, sizeof(run), &written, 0);
+        }
+        WriteFile(g_line_pixel_file, (const void*)(uintptr_t)framebuffer, byte_count, &written, 0);
+        ((line_run_fn)(uintptr_t)TARGET_LINE_RUN)(object, unused_edx);
+        g_line_recording = 0;
+        WriteFile(g_line_pixel_file, (const void*)(uintptr_t)framebuffer, byte_count, &written, 0);
+        FlushFileBuffers(g_line_pixel_file);
+        return;
+    }
+    ((line_run_fn)(uintptr_t)TARGET_LINE_RUN)(object, unused_edx);
+}
+
+/* DDA entry (call 0x437794 -> FUN_004377a0) of a recorded call: the object after the
+ * course-run routine has written its clipped bounds and run-table pointer. Each record:
+ * {tick, call index, pitch, width, height, 0}, the 0x100-byte object, then the rows as
+ * {u32 pointer, 128 bytes} for the table at object+0x5c. */
+static void __fastcall hook_line_dda(void* object, uint32_t unused_edx) {
+    if (g_line_recording && object && g_line_dda_file == INVALID_HANDLE_VALUE) {
+        g_line_dda_file = CreateFileA(QA_IO_DIR "\\fun_line_dda.bin", GENERIC_WRITE,
+                                      FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    }
+    if (g_line_recording && object && g_line_dda_file != INVALID_HANDLE_VALUE) {
+        const uint32_t height = rd_u32(object, 0x08U);
+        const uint32_t width = rd_u32(object, 0x04U);
+        const uint32_t pitch = rd_u32(object, 0x14U);
+        const uint32_t table = rd_u32(object, 0x5cU);
+        const uint32_t head[] = {g_pending_frame_sim_tick, g_line_call_index, pitch, width, height, 0U};
+        DWORD written = 0U;
+        WriteFile(g_line_dda_file, head, sizeof(head), &written, 0);
+        WriteFile(g_line_dda_file, object, 0x100U, &written, 0);
+        for (uint32_t row = 0U; row < height && row < 480U; ++row) {
+            uint8_t run[LINE_PIXEL_RUN_BYTES];
+            uint32_t run_address = 0U;
+            memset(run, 0, sizeof(run));
+            if (table >= 0x10000U && table < 0x7fff0000U) {
+                const uint32_t entry = rd_u32((const uint8_t*)(uintptr_t)table, row * 4U);
+                if (entry >= 0x10000U && entry < 0x7fff0000U) {
+                    run_address = entry;
+                    memcpy(run, (const void*)(uintptr_t)entry, sizeof(run));
+                }
+            }
+            WriteFile(g_line_dda_file, &run_address, sizeof(run_address), &written, 0);
+            WriteFile(g_line_dda_file, run, sizeof(run), &written, 0);
+        }
+        FlushFileBuffers(g_line_dda_file);
+    }
+    ((line_run_fn)(uintptr_t)TARGET_LINE_DDA)(object, unused_edx);
+}
+
 static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                                         int* buffer, uint32_t* counts,
                                         int flag) {
@@ -1752,7 +1880,7 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
             }
         }
         if (hit_effect || car_effect || fireball || (!g_fun_hit_effect_pixels && !g_fun_car_effect_pixels && !g_fun_fireball_pixels && g_fun_sprite_pixels && g_scene_dump &&
-            rd_u32(scene, 0x1aa6cU + (g_fun_sprite_pixels == 2U ? 1U : 3U) * 4U) == (uint32_t)(uintptr_t)object)) {
+            rd_u32(scene, 0x1aa6cU + (g_fun_sprite_pixels == 2U ? 1U : g_fun_sprite_pixels == 3U ? 2U : 3U) * 4U) == (uint32_t)(uintptr_t)object)) {
             framebuffer = rd_u32(object, 0U);
             pitch = rd_u32(object, 0x14U);
             if (framebuffer < 0x10000U || framebuffer >= 0x7fff0000U || pitch != 640U)
@@ -2914,6 +3042,8 @@ static const HookSite g_hook_sites[] = {
     { "clk_fps",    0x0041F331U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
     { "scn_unlk",   0x004218C8U, TARGET_SCENE_UNLOCK, (void*)hook_scene_unlock },
     { "hud_unlk",   0x0043D45EU, TARGET_HUD_UNLOCK,   (void*)hook_hud_unlock },
+    { "line_run",   0x00424400U, TARGET_LINE_RUN,     (void*)hook_line_run },
+    { "line_dda",   0x00437794U, TARGET_LINE_DDA,     (void*)hook_line_dda },
     { "mesh_face",  0x00413DFCU, TARGET_FACE_PREP,   (void*)hook_face_prepare },
     { "face_sort",  0x00413E06U, TARGET_FACE_SORT,    (void*)hook_face_sort },
     { "flat_face",  0x00413E2BU, TARGET_FLAT_FACE,    (void*)hook_flat_face },
@@ -4987,6 +5117,19 @@ static char __fastcall hook_loop_step(void* coord) {
                 DWORD written = 0U;
                 WriteFile(pool_file, &rec_sim_tick, sizeof(rec_sim_tick), &written, 0);
                 WriteFile(pool_file, cptr + 0x3405cU, 0x62d8U, &written, 0);
+            }
+        }
+        /* FUN_LINE_PIXELS: the single machine-gun line object (scene+0x1085c = coord+0x18c98)
+         * per tick, so the active flag and endpoints are visible without a line draw. */
+        if (g_fun_line_pixels && coord && rec_sim_tick >= 495U && rec_sim_tick <= 560U) {
+            static HANDLE line_object_file = INVALID_HANDLE_VALUE;
+            if (line_object_file == INVALID_HANDLE_VALUE)
+                line_object_file = CreateFileA(QA_IO_DIR "\\fun_line_object.bin", GENERIC_WRITE,
+                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (line_object_file != INVALID_HANDLE_VALUE) {
+                DWORD written = 0U;
+                WriteFile(line_object_file, &rec_sim_tick, sizeof(rec_sim_tick), &written, 0);
+                WriteFile(line_object_file, cptr + 0x843cU + 0x1085cU, 0x100U, &written, 0);
             }
         }
         if (should_capture_sim_tick(rec_sim_tick) ||

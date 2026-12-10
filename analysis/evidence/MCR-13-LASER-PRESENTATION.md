@@ -1414,3 +1414,22 @@ dump fixes the format fields and the colour expression, and the frame supplies t
   (`mcr13-r117-fireball-draw`) contains fireball-sprite evidence only.
 - **Collision spark.** Effect 110 is the bank the viewer draws for collision sparks (`spark_sprite_bank`,
   `find_bm15_spark_bank`); `MCR-11-2-COLLISION-SPARK.md` names the same entry.
+
+### Pass V3: original fragment draws and the machine-gun capture attempt
+
+Observed (headless run `mcr13-visual-cluster-sprite`, pinned EXE):
+`fun_sprite_pixels_verify --fragment` replayed 32 original fragment draw records
+with the native compositor: 762 changed pixel instances, 0 mismatches. The text
+sidecars list 12 draws over 3 objects while the binary dump holds 18 distinct
+placements, so 32 is a count of verified records, not of fragments. This is a
+sprite-level result. Full-frame parity is not shown: camera, paint and the
+second car differ between the two builds' frames.
+
+Observed (`mcr13-visual-mg-diag` and related runs): the purchased machine gun
+fired and damaged the second car, but the hook on the line routine logged no
+calls and the line object at scene `+0x1085c` was not written in ticks 495 to
+560. The static decode above is therefore not confirmed as the path that draws
+the tracer. Unverified explanations: a different draw-list case, or a wrong
+scene base in the hook. `fun_line_pixels_verify` and the portable
+`fun_tracer_line` module have only synthetic-test coverage and are not used by
+the viewer, which still draws the 3x3 marker.

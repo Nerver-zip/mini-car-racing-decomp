@@ -78,6 +78,7 @@ add_library(mcr_vehicle_render_data STATIC
   src/render/native_projection.cpp
   src/render/native_drive_scene.cpp
   src/render/fun_projectile_visual.cpp
+  src/render/fun_tracer_line.cpp
   src/render/native_visibility_runs.cpp
   src/render/free_camera.cpp
   src/render/course_map_projection.cpp
@@ -406,6 +407,15 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_fun_projectile_expiry_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
     add_test(NAME fun-projectile-expiry COMMAND mcr_fun_projectile_expiry_tests)
+
+    add_executable(mcr_fun_tracer_line_tests tests/fun_tracer_line_test.cpp)
+    target_link_libraries(mcr_fun_tracer_line_tests PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_fun_tracer_line_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_tracer_line_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME fun-tracer-line COMMAND mcr_fun_tracer_line_tests)
 
     add_executable(mcr_fun_qa_stationary_participant_tests tests/fun_qa_stationary_participant_test.cpp)
     target_link_libraries(mcr_fun_qa_stationary_participant_tests PRIVATE mcr_vehicle_simulation)
