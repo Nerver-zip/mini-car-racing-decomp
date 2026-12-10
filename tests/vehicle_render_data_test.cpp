@@ -211,6 +211,15 @@ int main() {
                         pixels, 16, 16, vertices, invalid_faces, matrix, matrix, {0, 0, 0}, {6, 6}),
                     "flat mode-1 weapon mesh rejects invalid face indices");
     }
+    {
+        const std::array<std::int32_t, 12> matrix{{256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0}};
+        const auto shadow = mcr::render::project_original_weapon_shadow_mode1(
+            {-256, -128, 256, 128}, 0, matrix, -1, {10, 10});
+        ok &= check(shadow[0].x_16_16 == 10 * 65536 - 65536 - 2560 &&
+                    shadow[0].y == 10 && shadow[2].x_16_16 == 10 * 65536 + 65536 - 2560 &&
+                    shadow[2].y == 9,
+                    "projectile shadow projects source bounds and height correction");
+    }
     auto wheel_region = make_wheel_material_region();
     const auto wheel_texture_result =
         mcr::render::decode_pinned_wheel_texture_region(wheel_region);

@@ -3187,6 +3187,65 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     throw std::runtime_error(
                         "skid raster records could not be composited into the course image");
                 }
+                // Type-0 projectile ground shadows are drawn in the original
+                // shadow pass before vehicle and projectile models (r139).
+                if (swarmer_mesh && sample_rows == 1 && course.visibility) {
+                    for (const auto& projectile : fun_projectile_shots) {
+                        if (projectile.weapon_id != 5) continue;
+                        const auto angles = render::original_weapon_mesh_angles(
+                            projectile.motion.direction, projectile.follows_ground,
+                            projectile.visual_ground_correction);
+                        const auto origin = render::project_original_race_world_point(
+                            {projectile.motion.position.x, projectile.motion.position.y, projectile.motion.position.z},
+                            original_camera_matrix, course_camera_offsets());
+                        if (!angles || !origin) continue;
+                        auto basis = captured_a1_main_matrix();
+                        for (std::size_t row = 0; row < 3; ++row)
+                            for (std::size_t col = 0; col < 3; ++col)
+                                basis[row * 4 + col] = static_cast<float>(
+                                    static_cast<double>(basis[row * 4 + col]) * 0.9F);
+                        const auto posed = render::destruction_mesh_instance_matrix(basis, 1.0, *angles);
+                        std::array<std::int32_t, 12U> transform{};
+                        for (std::size_t j = 0; j < 12U; ++j)
+                            transform[j] = render::native_projection_coefficient_to_8_8(
+                                static_cast<float>(posed[j]) * (j < 4U ? 0.5F : 1.0F));
+                        auto min_x = std::numeric_limits<std::int32_t>::max();
+                        auto min_y = min_x;
+                        auto max_x = std::numeric_limits<std::int32_t>::min();
+                        auto max_y = max_x;
+                        for (const auto& v : swarmer_mesh->vertices) {
+                            min_x = std::min(min_x, v[0]); min_y = std::min(min_y, v[1]);
+                            max_x = std::max(max_x, v[0]); max_y = std::max(max_y, v[1]);
+                        }
+                        const auto h = std::max(0.0F, projectile.motion.position.z - projectile.ground_height);
+                        const auto v118 = static_cast<std::int32_t>(std::trunc(-static_cast<double>(h) * 2560.0 + 0.5));
+                        const auto polygon = render::project_original_weapon_shadow_mode1(
+                            {min_x, min_y, max_x, max_y}, 0, transform, v118,
+                            {(*origin)[0] - course.camera[0], (*origin)[1] - course.camera[1]});
+                        auto left = std::numeric_limits<std::int32_t>::max();
+                        auto top = left;
+                        auto right = std::numeric_limits<std::int32_t>::min();
+                        auto bottom = right;
+                        for (const auto& v : polygon) {
+                            left = std::min(left, v.x_16_16 >> 16); right = std::max(right, (v.x_16_16 >> 16) + 1);
+                            top = std::min(top, static_cast<std::int32_t>(v.y)); bottom = std::max(bottom, static_cast<std::int32_t>(v.y) + 1);
+                        }
+                        left = std::clamp(left, 0, static_cast<int>(course.raster.width));
+                        right = std::clamp(right, left, static_cast<int>(course.raster.width));
+                        top = std::clamp(top, 0, static_cast<int>(course.raster.height) - 1);
+                        bottom = std::clamp(bottom, top, static_cast<int>(course.raster.height));
+                        const auto built = render::build_native_visibility_runs(
+                            course.visibility->grid(), {left, top, right, bottom}, course.camera[0], course.camera[1]);
+                        if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) {
+                            const auto color = options.sandbox_course && !options.realistic_car_shadow
+                                ? std::optional{render::original_flat_ground_shadow_rgb565(course.payload.metadata_words[39U])}
+                                : std::nullopt;
+                            (void)render::apply_native_ground_shadow_rgb565(composited_raster_pixels,
+                                static_cast<std::int32_t>(course.raster.width), static_cast<std::int32_t>(course.raster.height),
+                                polygon, *runs, top, projectile.layer == 0 ? 7U : 5U, color);
+                        }
+                    }
+                }
                 // HUD sprites and minimap decode once per race.
                 if ((hud_active || (options.sandbox_course && options.frontend_session)) &&
                     !hud_sprites_tried) {

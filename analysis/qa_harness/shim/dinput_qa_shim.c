@@ -473,6 +473,7 @@ static uint32_t g_fun_weapon_visual_visibility = 0U;
 static uint32_t g_fun_scene_order_trace = 0U;
 static uint32_t g_fun_shadow_pixels = 0U;
 static uint32_t g_fun_swarmer_mesh_pixels = 0U;
+static uint32_t g_fun_swarmer_shadow_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
 static uint32_t g_fun_fireball_pixels = 0U;
 static uint32_t g_fun_car_effect_pixels = 0U;
@@ -979,6 +980,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_weapon_visual_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SWARMER_MESH_PIXELS")) {
         g_fun_swarmer_mesh_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_SWARMER_SHADOW_PIXELS")) {
+        g_fun_swarmer_shadow_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SHADOW_PIXELS")) {
         g_fun_shadow_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SCENE_ORDER_TRACE")) {
@@ -1832,7 +1835,9 @@ static void __fastcall hook_fun_shadow(void* object, uint32_t unused_edx,
                                        void* pixels, void* visibility, int flag) {
     static HANDLE file = INVALID_HANDLE_VALUE;
     static uint32_t rows = 0U;
-    uint32_t framebuffer = 0U, pitch = 0U;
+    static HANDLE swarmer_file = INVALID_HANDLE_VALUE;
+    static uint32_t swarmer_rows = 0U;
+    uint32_t framebuffer = 0U, pitch = 0U, swarmer_framebuffer = 0U;
     const uint32_t tick = g_pending_frame_sim_tick;
     if (g_fun_shadow_pixels && object && tick == 504U && rows < 8U) {
         framebuffer = rd_u32(object, 0x104U);
@@ -1850,12 +1855,38 @@ static void __fastcall hook_fun_shadow(void* object, uint32_t unused_edx,
             WriteFile(file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
         } else framebuffer = 0U;
     }
+    if (g_fun_swarmer_shadow_pixels && g_race_coord && object && swarmer_rows < 24U &&
+        (tick == 504U || tick == 510U)) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        if (rd_u32(scene, 0x1a9a4U + 5U * 4U) == (uint32_t)(uintptr_t)object) {
+            swarmer_framebuffer = rd_u32(object, 0x104U);
+            if (swarmer_framebuffer < 0x10000U || swarmer_framebuffer >= 0x7fff0000U ||
+                rd_u32(object, 0x108U) != 640U) swarmer_framebuffer = 0U;
+            if (swarmer_framebuffer && swarmer_file == INVALID_HANDLE_VALUE)
+                swarmer_file = CreateFileA(QA_IO_DIR "\\fun_swarmer_shadow_pixels.bin", GENERIC_WRITE,
+                    FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (swarmer_framebuffer && swarmer_file != INVALID_HANDLE_VALUE) {
+                const uint32_t header[] = {tick, 640U, 220U, (uint32_t)flag};
+                DWORD written = 0U;
+                WriteFile(swarmer_file, header, sizeof(header), &written, 0);
+                WriteFile(swarmer_file, object, 0x2b0U, &written, 0);
+                WriteFile(swarmer_file, (const void*)(uintptr_t)swarmer_framebuffer,
+                    640U * 220U * 2U, &written, 0);
+            } else swarmer_framebuffer = 0U;
+        }
+    }
     typedef void (__fastcall *shadow_fn)(void*, uint32_t, void*, void*, int);
     ((shadow_fn)(uintptr_t)0x00413a10U)(object, unused_edx, pixels, visibility, flag);
     if (framebuffer) {
         DWORD written = 0U;
         WriteFile(file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
         ++rows;
+    }
+    if (swarmer_framebuffer) {
+        DWORD written = 0U;
+        WriteFile(swarmer_file, (const void*)(uintptr_t)swarmer_framebuffer,
+            640U * 220U * 2U, &written, 0);
+        ++swarmer_rows;
     }
 }
 
@@ -2737,7 +2768,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
-        if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels) continue;
+        if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels && !g_fun_swarmer_shadow_pixels) continue;
         if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
@@ -2785,7 +2816,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
-        if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels) continue;
+        if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels && !g_fun_swarmer_shadow_pixels) continue;
         if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;

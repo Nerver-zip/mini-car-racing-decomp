@@ -82,3 +82,20 @@ The PR embeds the real gameplay view and an enlarged nearest-neighbor crop, both
 MCR_QA_FUN_SWARMER_MATCH=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410,412,414 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --swarmer-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r138-swarmer-matched --timeout 180
 python3 analysis/qa_harness/fun_swarmer_gameplay_compare.py analysis/raw/qa-harness/mcr13-r135-swarmer-draw/qa-io analysis/raw/qa-harness/mcr13-r138-swarmer-matched --output analysis/raw/qa-harness/mcr13-r138-swarmer-comparison
 ```
+
+## Swarmer ground shadows (round 139)
+
+The canonical executable (`75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`) sets the subtype-0 record shadow fields in `FUN_00411e10` at `0x411f73..0x411f9a`. The type-0 shadow traversal at `0x423dc2..0x423eb5` calls `FUN_00416f50` (RVA `0x16f50`), `FUN_004138d0` (RVA `0x138d0`) and `FUN_00413a10` (RVA `0x13a10`) before the model pass. For this captured local mesh, source bounds are `(-89,-23)..(118,24)`, its shadow-plane offset is zero, and the course flat shadow RGB565 word is `0x2924`.
+
+The isolated `mcr13-r139-swarmer-shadow` Original run repeats the r135 prepared-pose setup and uses a read-only, call-through probe limited to slot 5 and ticks 504/510. Its manifest reports verified hooks, race entry, exit 0 and profile restoration. It recorded 24 shadow calls across two views and two ticks. The six top-view calls changed 17 pixels at tick 504 and 10 at tick 510; 13 and 10 respectively survive into the corresponding r135 gameplay frames and were missing from the r138 native frames. With the captured Original transforms, positions and pre-draw backgrounds, the native projection matches all 96 recorded corners and the flat shadow raster matches all 24 buffers (54 changed-pixel instances, 0 mismatches). This draw-level test supplies fully visible runs; other terrain visibility and lighting configurations remain unverified.
+
+The native mode-1 viewer now draws the six Swarmer ground shadows before vehicle/projectile bodies, with course visibility and the configured shadow mode. In the same prepared gameplay comparison, the 60×40 region differences decrease from 24 to 11 pixels at Original/native 504/400 and from 41 to 31 at 510/406. The 26 Original mesh pixels still match at the first pair; 4 of 34 still differ in the second. The full 640×220 view differs at 3,349 and 3,369 pixels respectively, including layout/participant differences. This confirms the missing dark marks in these two bounded views; it does not explain the remaining bright mark or establish general visual parity. Mode 2 and other weapon shadow models remain open.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r139-swarmer-shadow --drivers 2 --buy weapon:7 --model 4 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2439214,0,3141593,-1000000,0 --pose-tick 499 --end-tick 520 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim SCENE_DUMP=1 --shim FUN_SWARMER_SHADOW_PIXELS=1 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=510 --keep-frames --iso /mnt/asphalt
+c++ -std=c++20 -O2 -I include analysis/qa_harness/fun_swarmer_shadow_verify.cpp build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-swarmer-shadow-verify
+/tmp/mcr-swarmer-shadow-verify analysis/raw/qa-harness/mcr13-r139-swarmer-shadow/qa-io/fun_swarmer_shadow_pixels.bin
+MCR_QA_FUN_SWARMER_MATCH=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410,412,414 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --swarmer-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r139-swarmer-native --timeout 180
+python3 analysis/qa_harness/fun_swarmer_gameplay_compare.py analysis/raw/qa-harness/mcr13-r135-swarmer-draw/qa-io analysis/raw/qa-harness/mcr13-r139-swarmer-native --output analysis/raw/qa-harness/mcr13-r139-swarmer-comparison
+```

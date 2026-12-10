@@ -59,6 +59,15 @@ struct OriginalWeaponMeshFace {
     const NativeVisibilityRuns* visibility = nullptr, std::int32_t visibility_top = 0,
     std::uint16_t visibility_mask = 0U);
 
+// FUN_004138d0 shadow quad after the mode-0 sun displacement. The caller
+// supplies source XY bounds, shadow-plane Z, the mode-1 8.8 matrix (row 0
+// already halved), the original 2560-scaled height correction, and screen origin.
+[[nodiscard]] std::array<NativeProjectedVertex, 4U>
+project_original_weapon_shadow_mode1(
+    std::array<std::int32_t, 4U> xy_bounds, std::int32_t z,
+    std::span<const std::int32_t, 12U> transform, std::int32_t height_correction,
+    std::array<std::int32_t, 2U> screen_origin) noexcept;
+
 // Composite a captured type-1 weapon sprite with optional course visibility.
 // Layer 0xff bypasses the original layer mask; absent runs leave it unmasked.
 [[nodiscard]] bool composite_original_weapon_sprite(

@@ -2044,7 +2044,8 @@
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -2059,7 +2060,8 @@
      "analysis/evidence/MCR-08-RACE-SCENE.md",
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-C21-DISAPPEARANCE.md",
-     "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -2376,7 +2378,8 @@
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
-     "analysis/evidence/MCR-10-START-GRID-DATA.md"
+     "analysis/evidence/MCR-10-START-GRID-DATA.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -8829,7 +8832,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for canonical A1 mask (`0x74a67a716043d250`); visually aligned across 44 start-grid pairs; airborne placement frame-verified on the dense course-4 jump (the diff panels no longer show an isolated shadow blob; apex 5248 -> 55 px)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Submits `project_native_race_ground_shadow` polygons with layer code `0x7` (ground layer 0) vs `0x5` (elevated layer > 0) and viewport-clamped bounds. Sloped/moving-turn shadow edges and same-call target attribution remain open.",
+     "limitations": "Submits `project_native_race_ground_shadow` polygons with layer code `0x7` (ground layer 0) vs `0x5` (elevated layer > 0) and viewport-clamped bounds. The native Swarmer shadow matches 24 isolated original draws with captured inputs and reduces differences in two state-aligned gameplay regions ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#swarmer-ground-shadows-round-139)); other projectile types and visibility cases remain open. Sloped/moving-turn shadow edges and same-call target attribution remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp",

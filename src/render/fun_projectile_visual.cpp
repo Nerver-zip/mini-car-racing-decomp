@@ -169,6 +169,33 @@ bool rasterize_original_flat_weapon_mesh_mode1(
     return resolve_native_2x1_rgb16(pairs, width, height, pixels, width, 0U, 0U, format);
 }
 
+std::array<NativeProjectedVertex, 4U> project_original_weapon_shadow_mode1(
+    std::array<std::int32_t, 4U> xy_bounds, std::int32_t z,
+    std::span<const std::int32_t, 12U> transform, std::int32_t height_correction,
+    std::array<std::int32_t, 2U> screen_origin) noexcept {
+    const auto [min_x, min_y, max_x, max_y] = xy_bounds;
+    const std::array<std::array<std::int32_t, 3U>, 4U> corners{{
+        {{min_x, min_y, z}}, {{min_x, max_y, z}},
+        {{max_x, max_y, z}}, {{max_x, min_y, z}}}};
+    std::array<NativeProjectedVertex, 4U> result{};
+    const auto shift = static_cast<std::uint32_t>(height_correction) * 2560U;
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        std::array<std::uint32_t, 2U> xy{};
+        for (std::size_t row = 0; row < 2; ++row) {
+            auto value = (static_cast<std::uint32_t>(transform[row * 4 + 3]) << 8U) + shift;
+            for (std::size_t column = 0; column < 3; ++column)
+                value += static_cast<std::uint32_t>(transform[row * 4 + column]) *
+                         static_cast<std::uint32_t>(corners[i][column]);
+            xy[row] = value;
+        }
+        const auto x = (static_cast<std::uint32_t>(screen_origin[0]) << 16U) + xy[0];
+        const auto y = (static_cast<std::uint32_t>(screen_origin[1]) << 16U) - xy[1];
+        result[i] = {std::bit_cast<std::int32_t>(x),
+            std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(y >> 16U)), 0, 0};
+    }
+    return result;
+}
+
 bool composite_original_weapon_sprite(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     const formats::Bm15SpriteFrame& frame, std::span<const std::uint16_t> palette,
