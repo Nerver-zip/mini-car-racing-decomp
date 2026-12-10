@@ -123,6 +123,11 @@ public:
         bool blocked{};         // damage was requested and blocked by protection
         std::size_t object_slot{};  // pool slot, in original dispatch order
     };
+    enum class ContactCueKind : std::uint8_t { armor, ammo, shield, impact, oil, glue };
+    struct ContactCue {
+        ContactCueKind kind;
+        std::array<float, 2U> position;
+    };
     struct Update {
         bool charge_consumed{};
         bool mine_created{};
@@ -141,6 +146,8 @@ public:
         std::size_t other_contacts{};
         std::size_t other_hits{};
         std::vector<Contact> contacts;
+        bool ordered_contact_pass{};
+        std::vector<ContactCue> ordered_contact_cues;
         // Positional shield requests from the object pass, in contact order.
         std::vector<std::array<float, 2U>> shield_positions;
         std::vector<std::array<float, 2U>> impact_positions;
@@ -216,6 +223,7 @@ public:
     void contact_pass(std::span<RearContactTarget> targets, Update& result,
                       FunRefillWorld* pickups = nullptr,
                       FunRefillWorld::Collected* collected = nullptr) {
+        result.ordered_contact_pass = true;
         // FUN_0040f900 walks buckets in ascending order, then each bucket's
         // head-linked records newest first. The vector retains creation order;
         // reverse it before a stable bucket sort to reconstruct those chains.
@@ -253,7 +261,11 @@ public:
                     if (!pickup_consumed[entry.pickup]) {
                         FunRefillWorld::Target pickup_target{target.participant, target.car, target.params,
                                                             target.equipment, target.latch};
+                        const auto& item = pickups->objects()[entry.pickup];
                         pickup_consumed[entry.pickup] = pickups->collect_item(entry.pickup, pickup_target, *collected);
+                        if (pickup_consumed[entry.pickup])
+                            result.ordered_contact_cues.push_back({item.definition == 9U ? ContactCueKind::armor : ContactCueKind::ammo,
+                                {item.placement.position.x, item.placement.position.y}});
                     }
                     continue;
                 }
@@ -264,7 +276,19 @@ public:
                     target.car, target.params, mine->x, mine->y, mine->z, contact_radius(mine->definition));
                 if (self && !contact) mine->owner_separated = true;
                 if (!contact || (self && !mine->owner_separated)) continue;
+                const auto shields = result.shield_positions.size();
+                const auto impacts = result.impact_positions.size();
+                const auto oils = result.oil_contact_positions.size();
+                const auto glues = result.glue_contact_positions.size();
                 if (dispatch(*mine, target, recovery_before, result)) removed[mine->slot] = true;
+                if (result.shield_positions.size() != shields)
+                    result.ordered_contact_cues.push_back({ContactCueKind::shield, result.shield_positions.back()});
+                if (result.impact_positions.size() != impacts)
+                    result.ordered_contact_cues.push_back({ContactCueKind::impact, result.impact_positions.back()});
+                if (result.oil_contact_positions.size() != oils)
+                    result.ordered_contact_cues.push_back({ContactCueKind::oil, result.oil_contact_positions.back()});
+                if (result.glue_contact_positions.size() != glues)
+                    result.ordered_contact_cues.push_back({ContactCueKind::glue, result.glue_contact_positions.back()});
             }
         }
         if (pickups && collected) pickups->remove_collected(pickup_consumed);

@@ -42,16 +42,32 @@ void emit_rear_cues(CombatCueLog* log, const FunRearMineWorld::Update& update,
                                                                : audio::CombatCue::rear_drop_glue;
         append(log, cue, definition, tick, true, car_position);
     }
-    for (const auto& position : update.shield_positions)
-        append(log, audio::CombatCue::shield_block, -1, tick, true, position);
-    for (const auto& position : update.impact_positions)
-        append(log, audio::CombatCue::rear_explode, -1, tick, true, position);
-    for (const auto& position : update.cluster_expirations)
-        append(log, audio::CombatCue::rear_explode, -1, tick, true, {position[0], position[1]});
-    for (const auto& position : update.oil_contact_positions)
-        append(log, audio::CombatCue::rear_contact_oil, -1, tick, true, position);
-    for (const auto& position : update.glue_contact_positions)
-        append(log, audio::CombatCue::rear_contact_glue, -1, tick, true, position);
+    if (update.ordered_contact_pass) {
+        for (const auto& contact : update.ordered_contact_cues) {
+            using Kind = FunRearMineWorld::ContactCueKind;
+            const auto cue = contact.kind == Kind::armor ? audio::CombatCue::armor_pickup
+                : contact.kind == Kind::ammo ? audio::CombatCue::ammo_pickup
+                : contact.kind == Kind::shield ? audio::CombatCue::shield_block
+                : contact.kind == Kind::impact ? audio::CombatCue::rear_explode
+                : contact.kind == Kind::oil ? audio::CombatCue::rear_contact_oil
+                                           : audio::CombatCue::rear_contact_glue;
+            append(log, cue, -1, tick, true, contact.position);
+        }
+    } else {
+        for (const auto& position : update.shield_positions)
+            append(log, audio::CombatCue::shield_block, -1, tick, true, position);
+        for (const auto& position : update.impact_positions)
+            append(log, audio::CombatCue::rear_explode, -1, tick, true, position);
+        for (const auto& position : update.cluster_expirations)
+            append(log, audio::CombatCue::rear_explode, -1, tick, true, {position[0], position[1]});
+        for (const auto& position : update.oil_contact_positions)
+            append(log, audio::CombatCue::rear_contact_oil, -1, tick, true, position);
+        for (const auto& position : update.glue_contact_positions)
+            append(log, audio::CombatCue::rear_contact_glue, -1, tick, true, position);
+    }
+    if (update.ordered_contact_pass)
+        for (const auto& position : update.cluster_expirations)
+            append(log, audio::CombatCue::rear_explode, -1, tick, true, {position[0], position[1]});
 }
 
 void emit_projectile_hit_cues(CombatCueLog* log,

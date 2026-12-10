@@ -3,6 +3,7 @@
 // pickup branch 0x410034..0x410081. Deterministic.
 
 #include "mcr/simulation/fun_low_health_latch.hpp"
+#include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_course_object_rng.hpp"
 #include "mcr/simulation/fun_low_health_particle_position.hpp"
 
@@ -388,6 +389,30 @@ void test_mixed_pickup_mine_order() {
         rear.contact_pass(std::span<RearContactTarget>(&target, 1U), update, &pickups, &collected);
         check(update.contacts.size() == 1U && collected.armor == 1U,
               "mixed object pass consumes the mine and pickup once");
+        // Ignore the placement cue; verify the two contact cues follow the
+        // actual combined object order (Original r77: Armor Up then mine).
+        update.mine_created = false;
+        CombatCueLog cues;
+        emit_rear_cues(&cues, update, std::nullopt, {}, 520U);
+        using mcr::audio::CombatCue;
+        check(cues.events().size() == 2U &&
+                  cues.events()[0].cue == (pickup_is_newer ? CombatCue::armor_pickup : CombatCue::rear_explode) &&
+                  cues.events()[1].cue == (pickup_is_newer ? CombatCue::rear_explode : CombatCue::armor_pickup),
+              "mixed pickup and mine audio follows contact dispatch order");
+        // Replacement is emitted by the later refill callback, not replayed
+        // as a second collection cue.
+        const auto replacement = collected.contacts[0].placement;
+        emit_refill_cues(&cues, {}, std::span<const FunRefillPlacement>(&replacement, 1U), 520U);
+        if (pickup_is_newer && cues.events().size() == 3U) {
+            const auto* first = mcr::audio::find_combat_cue(cues.events()[0].cue);
+            const auto* second = mcr::audio::find_combat_cue(cues.events()[1].cue);
+            const auto* third = mcr::audio::find_combat_cue(cues.events()[2].cue);
+            check(first && second && third && first->sound_id == 420U &&
+                      second->sound_id == 409U && third->sound_id == 423U,
+                  "mixed contact and replacement cue keys match captured r77 order");
+        } else if (pickup_is_newer) {
+            check(false, "mixed contact and replacement emit exactly three cues");
+        }
         return victim.current_health;
     };
     check(run(true) == 30, "newer armor pickup resolves before the mine, matching round 77");

@@ -5581,7 +5581,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 if (fun_banners.armor_up_ticks > 0) --fun_banners.armor_up_ticks;
                 if (fun_banners.ammo_up_ticks > 0) --fun_banners.ammo_up_ticks;
                 simulation::CombatCueLog pickup_cues;
-                simulation::emit_refill_cues(&pickup_cues, collected.contacts, spawned, fun_audio_tick);
+                // Contacts are emitted in shared object-dispatch order by on_fun_rear_mines.
+                simulation::emit_refill_cues(&pickup_cues, {}, spawned, fun_audio_tick);
                 play_cues(pickup_cues.events());
                 for (std::size_t i = 0; i < collected.contacts.size(); ++i) {
                     if (i < collected.participants.size() && collected.participants[i] != 0U) continue;
