@@ -5024,6 +5024,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         fun_armor_banner, fun_ammo_banner, hud_small_digits};
                     render::hud_draw_fun_banners(
                         full_frame_pixels, 640U, 480U, banner_sprites, fun_banners);
+                    if (std::getenv("MCR_QA_CAPTURE_PRE_HUD") != nullptr) {
+                        // Restore the pre-HUD race canvas for differential capture.
+                        std::fill(full_frame_pixels.begin(), full_frame_pixels.end(), 0U);
+                        std::copy(composited_raster_pixels.begin(),
+                                  composited_raster_pixels.end(), full_frame_pixels.begin());
+                    }
                     upload_height = 480U;
                     upload_pixels = &full_frame_pixels;
                 }
@@ -5468,7 +5474,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         static_cast<int>(course.raster.height));
                 hud_arrow_visible =
                     hud_arrow_alpha > 0 && draw_anchor_visible;
-                if (hud_arrow_visible) {
+                if (hud_arrow_visible && std::getenv("MCR_QA_CAPTURE_PRE_HUD") == nullptr) {
                     const std::size_t overlay_width = course.raster.width;
                     const std::size_t overlay_height =
                         hud_active && course.raster.width == 640U

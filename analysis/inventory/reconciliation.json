@@ -2058,6 +2058,7 @@
      "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
      "analysis/evidence/MCR-10-C21-DISAPPEARANCE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
      "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
@@ -8791,7 +8792,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE` against full frames",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses.",
+     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses. A captured EMP target draw changes one pixel that remains different in a registered pre-HUD overlap; its precise cause remains unresolved ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#pre-hud-full-overlap-comparison-and-last-pixel-rounds-181183)).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
