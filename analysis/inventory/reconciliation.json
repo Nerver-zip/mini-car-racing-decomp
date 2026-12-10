@@ -2075,7 +2075,8 @@
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
-     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md"
+     "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
    {
@@ -8866,7 +8867,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for mode-1 body/wheel rotation across 15 original `0x424278` captures (`compare_mcr10_body_captures.py`: `bounds=eq`, `dy=[0,0]`, `max_abs_dx <= 0.013px`); canonical A1 `mode=0` ground-shadow quad/539-pixel mask (`0x74a67a716043d250`); and the airborne `2560*v118` sun translation against the original course-4 jump frames (body anchor 0 px at all sampled airborne ticks; focused height-step pins in the asset test)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Reproduces mode-2 picker (per-group matrices, `project_native_picker_vehicle`; 16 selector captures, MCR-06 evidence), mode-1 race vehicle, and `mode=0` ground-shadow branches; flag-0 and alternate viewport modes remain unverified.",
+     "limitations": "A separate mode-1 mesh helper reproduces all 2,376 captured Swarmer vertex coordinates and 24 draw bounds with Original-supplied matrices ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md#mode-1-mesh-projection-round-136)); native matrix composition and resulting imagery remain open. Reproduces mode-2 picker (per-group matrices, `project_native_picker_vehicle`; 16 selector captures, MCR-06 evidence), mode-1 race vehicle, and `mode=0` ground-shadow branches; flag-0 and alternate viewport modes remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/native_projection.hpp",

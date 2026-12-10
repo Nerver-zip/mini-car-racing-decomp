@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <vector>
 
 namespace mcr::render {
 
@@ -25,6 +26,17 @@ namespace mcr::render {
 [[nodiscard]] std::optional<std::array<std::int16_t, 3U>>
 original_weapon_mesh_angles(formats::AsphaltDuellCoursePoint direction,
                             bool follows_ground, float vertical_correction) noexcept;
+
+// FUN_00413a60 mode-1 mesh projection, before face preparation. The caller
+// supplies the already-composed 8.8 transform and integer source vertices.
+struct OriginalWeaponMeshProjection {
+    std::array<std::int32_t, 2U> bounds_origin{};
+    std::vector<std::array<std::int32_t, 3U>> vertices;
+};
+[[nodiscard]] std::optional<OriginalWeaponMeshProjection>
+project_original_weapon_mesh_mode1(
+    std::span<const std::array<std::int32_t, 3U>> vertices,
+    std::span<const std::int32_t, 12U> transform);
 
 // Composite a captured type-1 weapon sprite with optional course visibility.
 // Layer 0xff bypasses the original layer mask; absent runs leave it unmasked.

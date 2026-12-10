@@ -42,3 +42,16 @@ c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r135-projectile analysis/qa_harness/fun
 ```
 
 For the correction comparison, provide `fun_proj_compare.py` with a run directory containing a `qa-io` symlink to the r134 capture and a `manifest.json` containing `{"world":41,"weapon_id":5,"pose_tick":499,"fire_tick":500,"fire_hold_until":506,"end_tick":528}`; run it with `--native-bin /tmp/mcr-r135-projectile`, then pass the captured `fun_proj_state.bin` and generated `native_replay.csv` to `analysis/qa_harness/fun_swarmer_ground_slope_verify.py`.
+
+## Mode-1 mesh projection (round 136)
+
+For the same SHA-pinned executable, `FUN_00413a60` (RVA `0x13a60`) multiplies source XYZ by the prepared signed 8.8 matrix with 32-bit wrapping (`0x413b70..0x413bec`), finds minimum projected X and maximum projected Y, aligns the mode-1 left bound to an even sample, and normalizes each vertex relative to those bounds (`0x413ceb..0x413d7b`). The draw-local matrix is taken from the captured Original object, so this check does not verify native matrix composition or camera placement independently.
+
+**Observed:** applying this operation in the new portable helper to the 24 r135 draw records reproduces all 792 prepared XYZ vertices exactly (2,376 coordinate words), and reproduces each draw's captured viewport bounds. The capture includes both render passes for each of six projectiles at each of two ticks. The headless regression also exercises a negative, odd left bound and an empty model. Face preparation, light, rasterization, draw ordering, and full Original/native images are still unverified for this mesh; the native viewer still shows its placeholder.
+
+```sh
+cmake --build --preset dev --target mcr_vehicle_render_data
+c++ -std=c++20 -I include analysis/qa_harness/fun_swarmer_mesh_projection_verify.cpp build/dev/libmcr_vehicle_render_data.a build/dev/libmcr_core.a -o /tmp/mcr-swarmer-projection-verify
+/tmp/mcr-swarmer-projection-verify analysis/raw/qa-harness/mcr13-r135-swarmer-draw/qa-io
+ctest --preset dev -R '^vehicle-render-data$' --output-on-failure
+```

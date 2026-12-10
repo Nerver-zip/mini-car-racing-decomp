@@ -40,6 +40,44 @@ std::optional<std::array<std::int16_t, 3U>> original_weapon_mesh_angles(
         word(-static_cast<double>(pitch) * angle_units)};
 }
 
+std::optional<OriginalWeaponMeshProjection> project_original_weapon_mesh_mode1(
+    std::span<const std::array<std::int32_t, 3U>> vertices,
+    std::span<const std::int32_t, 12U> transform) {
+    if (vertices.empty()) return std::nullopt;
+    OriginalWeaponMeshProjection result;
+    result.vertices.reserve(vertices.size());
+    for (const auto& v : vertices) {
+        std::array<std::int32_t, 3U> projected{};
+        for (std::size_t row = 0; row < 3; ++row) {
+            auto sum = static_cast<std::uint32_t>(transform[row * 4 + 3]) << 8U;
+            for (std::size_t column = 0; column < 3; ++column)
+                sum += static_cast<std::uint32_t>(transform[row * 4 + column]) *
+                       static_cast<std::uint32_t>(v[column]);
+            projected[row] = std::bit_cast<std::int32_t>(sum);
+        }
+        result.vertices.push_back(projected);
+    }
+    auto min_x = result.vertices[0][0];
+    auto max_y = result.vertices[0][1];
+    for (const auto& v : result.vertices) {
+        min_x = std::min(min_x, v[0]);
+        max_y = std::max(max_y, v[1]);
+    }
+    // Arithmetic flooring and alignment follow 0x413ceb..0x413d2d.
+    auto left = static_cast<std::uint32_t>(min_x) & 0xffff0000U;
+    if ((left & 0x10000U) != 0U) left -= 0x10000U;
+    auto top = static_cast<std::uint32_t>(max_y) & 0xffff0000U;
+    if ((static_cast<std::uint32_t>(max_y) & 0xffffU) != 0U) top += 0x10000U;
+    const auto left_signed = std::bit_cast<std::int32_t>(left);
+    const auto top_signed = std::bit_cast<std::int32_t>(top);
+    result.bounds_origin = {left_signed >> 16, -(top_signed >> 16)};
+    for (auto& v : result.vertices) {
+        v[0] = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(v[0]) - left);
+        v[1] = std::bit_cast<std::int32_t>(top - static_cast<std::uint32_t>(v[1]));
+    }
+    return result;
+}
+
 bool composite_original_weapon_sprite(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     const formats::Bm15SpriteFrame& frame, std::span<const std::uint16_t> palette,

@@ -180,6 +180,19 @@ int main() {
                     airborne && *airborne == *flat,
                     "captured Swarmer angle words include ground-following correction");
     }
+    {
+        const std::array<std::array<std::int32_t, 3>, 2> vertices{{
+            {{-256, -128, 3}}, {{256, 256, -2}}}};
+        const std::array<std::int32_t, 12> matrix{{
+            256, 0, 0, 0, 0, 256, 0, 0, 0, 0, 256, 0}};
+        const auto projected = mcr::render::project_original_weapon_mesh_mode1(vertices, matrix);
+        ok &= check(projected && projected->bounds_origin == std::array<std::int32_t, 2>{-2, -1} &&
+                    projected->vertices[0] == std::array<std::int32_t, 3>{65536, 98304, 768} &&
+                    projected->vertices[1] == std::array<std::int32_t, 3>{196608, 0, -512},
+                    "mode-1 mesh projects and aligns negative bounds");
+        ok &= check(!mcr::render::project_original_weapon_mesh_mode1({}, matrix),
+                    "mode-1 mesh rejects empty vertex lists");
+    }
     auto wheel_region = make_wheel_material_region();
     const auto wheel_texture_result =
         mcr::render::decode_pinned_wheel_texture_region(wheel_region);
