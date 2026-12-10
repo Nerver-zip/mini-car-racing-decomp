@@ -1726,19 +1726,23 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
         /* A captured target-attached impact entry points to its transformed
          * XYZ at slot+0x0c. Resolve the live sprite object from the queue. */
         int hit_effect = 0;
-        if (g_fun_hit_effect_pixels && (tick == 596U || tick == 600U ||
-                                        tick == 605U || tick == 629U)) {
+        if ((g_fun_hit_effect_pixels == 1U && (tick == 596U || tick == 600U ||
+                                               tick == 605U || tick == 629U)) ||
+            (g_fun_hit_effect_pixels == 2U && (tick == 529U || tick == 530U ||
+                                               tick == 538U || tick == 545U))) {
             const uint8_t* manager = g_race_coord + 0x3a334U;
             const uint32_t count = rd_u32(manager, 0x13b0U);
             const uint32_t scene_count = rd_u32(scene, 0xdee0U);
             if (count <= 140U && scene_count <= 1000U) {
                 for (uint32_t i = 0U; i < count && !hit_effect; ++i) {
                     const uint8_t* slot = manager + i * 36U;
-                    if ((rd_u32(slot, 0x18U) & 0xffffU) != 16U ||
-                        rd_u8(slot, 0x1fU) != 1U) continue;
+                    const uint32_t id = rd_u32(slot, 0x18U) & 0xffffU;
+                    const int attached = rd_u8(slot, 0x1fU) != 0xffU;
+                    if (g_fun_hit_effect_pixels == 1U && (id != 16U || rd_u8(slot, 0x1fU) != 1U)) continue;
+                    if (g_fun_hit_effect_pixels == 2U && id != 15U && id != 18U) continue;
                     for (uint32_t j = 0U; j < scene_count; ++j) {
                         const uint8_t* rec = scene + 0x1b84U + j * 28U;
-                        if (rd_u32(rec, 0U) == (uint32_t)(uintptr_t)(slot + 12U) &&
+                        if (rd_u32(rec, 0U) == (uint32_t)(uintptr_t)(slot + (attached ? 12U : 0U)) &&
                             rd_u32(rec, 0x14U) == (uint32_t)(uintptr_t)object) {
                             hit_effect = 1; break;
                         }

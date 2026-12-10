@@ -68,9 +68,9 @@
    "implementation": {
     "implemented": 36,
     "not_applicable": 0,
-    "not_implemented": 367,
+    "not_implemented": 366,
     "outside_scope": 0,
-    "partial": 173,
+    "partial": 174,
     "replaced": 0
    },
    "understanding": {
@@ -219,9 +219,9 @@
    "implementation": {
     "implemented": 36,
     "not_applicable": 0,
-    "not_implemented": 412,
+    "not_implemented": 411,
     "outside_scope": 0,
-    "partial": 180,
+    "partial": 181,
     "replaced": 10
    }
   },
@@ -245,9 +245,9 @@
    "implementation": {
     "implemented": 36,
     "not_applicable": 0,
-    "not_implemented": 40,
+    "not_implemented": 39,
     "outside_scope": 0,
-    "partial": 179,
+    "partial": 180,
     "replaced": 4
    }
   },
@@ -271,9 +271,9 @@
    "implementation": {
     "implemented": 9,
     "not_applicable": 0,
-    "not_implemented": 14,
+    "not_implemented": 13,
     "outside_scope": 0,
-    "partial": 37,
+    "partial": 38,
     "replaced": 1
    }
   },
@@ -297,9 +297,9 @@
    "implementation": {
     "implemented": 36,
     "not_applicable": 570,
-    "not_implemented": 562,
+    "not_implemented": 561,
     "outside_scope": 0,
-    "partial": 181,
+    "partial": 182,
     "replaced": 10
    },
    "primary_category": {
@@ -362,8 +362,8 @@
     }
    },
    "implemented_any": {
-    "count": 226,
-    "percent": 35.4
+    "count": 227,
+    "percent": 35.6
    },
    "investigated": {
     "count": 268,
@@ -400,8 +400,8 @@
     }
    },
    "implemented_any": {
-    "count": 209,
-    "percent": 36.3
+    "count": 210,
+    "percent": 36.5
    },
    "investigated": {
     "count": 246,
@@ -438,8 +438,8 @@
     }
    },
    "implemented_any": {
-    "count": 227,
-    "percent": 18.0
+    "count": 228,
+    "percent": 18.1
    },
    "investigated": {
     "count": 269,
@@ -476,8 +476,8 @@
     }
    },
    "implemented_any": {
-    "count": 219,
-    "percent": 84.6
+    "count": 220,
+    "percent": 84.9
    },
    "investigated": {
     "count": 259,
@@ -514,8 +514,8 @@
     }
    },
    "implemented_any": {
-    "count": 47,
-    "percent": 77.0
+    "count": 48,
+    "percent": 78.7
    },
    "investigated": {
     "count": 61,
@@ -552,8 +552,8 @@
     }
    },
    "implemented_any": {
-    "count": 227,
-    "percent": 16.7
+    "count": 228,
+    "percent": 16.8
    },
    "investigated": {
     "count": 269,
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "73b11ca8f1d821354d6dc035c2fcbcd260060f642adf21660a0c0f416eac7487",
-    "manual_review": "1345675a8e85587aae2f1d13f1acbe8b1d0c9e7a25417fdec7650680ae87d161"
+    "function_map": "021e60075bb4a73e27a4e68d3a40a7e8e3e5da770587d6f8b216817fcbeb0e9e",
+    "manual_review": "d5b4d9ae24d7783fb5458c483f921ce664230cf7aca07883a21c5379895c651d"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

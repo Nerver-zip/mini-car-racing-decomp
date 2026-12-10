@@ -30,9 +30,9 @@ tags:
 | `compiler_runtime` | 464 | 1 | 1 | 0 | 0 | 0 | 1 |
 | `platform_integration` | 62 | 17 | 3 | 0 | 0 | 0 | 3 |
 | `third_party_library` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `game_logic` | 576 | 209 | 138 | 7 | 0 | 3 | 145 |
+| `game_logic` | 576 | 210 | 138 | 7 | 0 | 3 | 145 |
 | `unclassified` | 150 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **1359** | **227** | **142** | **7** | **0** | **3** | **149** |
+| **Total** | **1359** | **228** | **142** | **7** | **0** | **3** | **149** |
 
 ## Fidelity evidence bands
 
@@ -53,7 +53,7 @@ tags:
 
 **binary_understanding**: `uninvestigated` 520, `identified` 1, `analyzed` 268, `unresolved` 0, `not_applicable` 570
 
-**implementation**: `not_implemented` 562, `partial` 181, `implemented` 36, `replaced` 10, `outside_scope` 0, `not_applicable` 570
+**implementation**: `not_implemented` 561, `partial` 182, `implemented` 36, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
 **fidelity**: `not_compared` 637, `verified_bounded` 128, `verified_indirect` 7, `strong_equivalence` 0, `runtime_observational` 14, `known_divergence` 3, `not_applicable` 570
 
@@ -61,12 +61,12 @@ tags:
 
 | Scope | Functions | Investigated | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 269 (19.8%) | 227 (16.7%) | 142 (10.4%) | 7 (0.5%) | 0 (0.0%) | 3 (0.2%) | 149 (11.0%) |
-| `internal_functions` | 1259 | 269 (21.4%) | 227 (18.0%) | 142 (11.3%) | 7 (0.6%) | 0 (0.0%) | 3 (0.2%) | 149 (11.8%) |
-| `application_functions` | 638 | 268 (42.0%) | 226 (35.4%) | 141 (22.1%) | 7 (1.1%) | 0 (0.0%) | 3 (0.5%) | 148 (23.2%) |
-| `game_logic_functions` | 576 | 246 (42.7%) | 209 (36.3%) | 138 (24.0%) | 7 (1.2%) | 0 (0.0%) | 3 (0.5%) | 145 (25.2%) |
-| `mapped_functions` | 259 | 259 (100.0%) | 219 (84.6%) | 141 (54.4%) | 6 (2.3%) | 0 (0.0%) | 3 (1.2%) | 147 (56.8%) |
-| `race_path_functions` | 61 | 61 (100.0%) | 47 (77.0%) | 37 (60.7%) | 2 (3.3%) | 0 (0.0%) | 2 (3.3%) | 39 (63.9%) |
+| `whole_executable` | 1359 | 269 (19.8%) | 228 (16.8%) | 142 (10.4%) | 7 (0.5%) | 0 (0.0%) | 3 (0.2%) | 149 (11.0%) |
+| `internal_functions` | 1259 | 269 (21.4%) | 228 (18.1%) | 142 (11.3%) | 7 (0.6%) | 0 (0.0%) | 3 (0.2%) | 149 (11.8%) |
+| `application_functions` | 638 | 268 (42.0%) | 227 (35.6%) | 141 (22.1%) | 7 (1.1%) | 0 (0.0%) | 3 (0.5%) | 148 (23.2%) |
+| `game_logic_functions` | 576 | 246 (42.7%) | 210 (36.5%) | 138 (24.0%) | 7 (1.2%) | 0 (0.0%) | 3 (0.5%) | 145 (25.2%) |
+| `mapped_functions` | 259 | 259 (100.0%) | 220 (84.9%) | 141 (54.4%) | 6 (2.3%) | 0 (0.0%) | 3 (1.2%) | 147 (56.8%) |
+| `race_path_functions` | 61 | 61 (100.0%) | 48 (78.7%) | 37 (60.7%) | 2 (3.3%) | 0 (0.0%) | 2 (3.3%) | 39 (63.9%) |
 
 ## Reconciliation
 
@@ -115,7 +115,7 @@ tags:
 | 9 | `FUN_0040c100` (0x0040c100) | `game_logic` | `partial` | 11 | FUNCTION_MAP row is partially implemented; adjacent to a verified routine; on the mapped single-player race path |
 | 10 | `FUN_0044bd80` (0x0044bd80) | `game_logic` | `partial` | 11 | FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain; adjacent to a verified routine; large body (>=500 bytes); documented fidelity divergence; on the mapped single-player race path |
 | 11 | `FUN_00412ad0` (0x00412ad0) | `game_logic` | `partial` | 11 | FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain; adjacent to a verified routine; large body (>=500 bytes); documented fidelity divergence; on the mapped single-player race path |
-| 12 | `FUN_004142e0` (0x004142e0) | `game_logic` | `partial` | 10 | FUNCTION_MAP row is partially implemented; adjacent to a verified routine; large body (>=500 bytes); documented fidelity divergence |
-| 13 | `FUN_00422290` (0x00422290) | `game_logic` | `partial` | 10 | FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain; adjacent to a verified routine; 1 unresolved indirect call site(s); large body (>=500 bytes); on the mapped single-player race path |
-| 14 | `FUN_00423c50` (0x00423c50) | `game_logic` | `partial` | 10 | FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain; adjacent to a verified routine; 1 unresolved indirect call site(s); large body (>=500 bytes); on the mapped single-player race path |
-| 15 | `FUN_0042c5f0` (0x0042c5f0) | `game_logic` | `partial` | 10 | FUNCTION_MAP row is partially implemented; large body (>=500 bytes); on the mapped single-player race path |
+| 12 | `FUN_00424610` (0x00424610) | `game_logic` | `partial` | 11 | FUNCTION_MAP row is partially implemented; 1 unresolved indirect call site(s); large body (>=500 bytes); on the mapped single-player race path |
+| 13 | `FUN_004142e0` (0x004142e0) | `game_logic` | `partial` | 10 | FUNCTION_MAP row is partially implemented; adjacent to a verified routine; large body (>=500 bytes); documented fidelity divergence |
+| 14 | `FUN_00422290` (0x00422290) | `game_logic` | `partial` | 10 | FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain; adjacent to a verified routine; 1 unresolved indirect call site(s); large body (>=500 bytes); on the mapped single-player race path |
+| 15 | `FUN_00423c50` (0x00423c50) | `game_logic` | `partial` | 10 | FUNCTION_MAP row is partially implemented but has bounded verification; untested branches remain; adjacent to a verified routine; 1 unresolved indirect call site(s); large body (>=500 bytes); on the mapped single-player race path |

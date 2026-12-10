@@ -3252,7 +3252,8 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
-     "analysis/evidence/MCR-08-RACE-SCENE.md"
+     "analysis/evidence/MCR-08-RACE-SCENE.md",
+     "analysis/evidence/MCR-13-MISSILE-VISUAL.md"
     ]
    },
    {
@@ -3309,6 +3310,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
+     "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
      "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
     ]
    },
@@ -10726,11 +10728,14 @@
       "analysis/evidence/MCR-07-COURSE-WORLD.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
-     "implementation_status": "ANALYZED",
-     "limitations": "Runs `20261106T075234Z-2854122` and `20261106T123741Z-2892438` captured four type-2/group-0 nodes in `+0x1ac08`. In run `20261106T153326Z-2975014`, the queue head's pointer and `renderer_field=3` matched runtime slot 3; its draw path changed one target word. This is a dynamic owner-table record, not a direct course-face pointer. Its exact visual subject and asset/material dependency remain unknown. The clean trace `20261106T081422Z-2860383` had a null `+0x1ac08` head.",
+     "fidelity_text": "`NONE` for the complete routine",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "Six captured vehicle-hit queues and native effect/car depth partitioning are documented in [EMP evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); complete queue ordering is not reconstructed. Runs `20261106T075234Z-2854122` and `20261106T123741Z-2892438` captured four type-2/group-0 nodes in `+0x1ac08`. In run `20261106T153326Z-2975014`, the queue head's pointer and `renderer_field=3` matched runtime slot 3; its draw path changed one target word. This is a dynamic owner-table record, not a direct course-face pointer. Its exact visual subject and asset/material dependency remain unknown. The clean trace `20261106T081422Z-2860383` had a null `+0x1ac08` head.",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/native_race_viewer.cpp",
+      "src/render/native_renderer.cpp"
+     ],
      "responsibility": "Routes eligible type-2 records to list `+0x1ac08`, other eligible records to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`.",
      "row_index": 168,
      "section": "MCR-07 scene submission and course-face consumers"
@@ -14407,6 +14412,7 @@
    "fn_00422290",
    "fn_00423590",
    "fn_00423c50",
+   "fn_00424610",
    "fn_00424a70",
    "fn_0043e4c0"
   ],
@@ -14471,7 +14477,8 @@
    "fn_00413df0",
    "fn_00413e40",
    "fn_00414140",
-   "fn_00423c50"
+   "fn_00423c50",
+   "fn_00424610"
   ],
   "src/render/native_visibility_runs.cpp": [
    "fn_0040b460",
@@ -14806,6 +14813,7 @@
    "fn_00422290",
    "fn_00423590",
    "fn_00423c50",
+   "fn_00424610",
    "fn_00424a70",
    "fn_0043e4c0"
   ],
@@ -14906,7 +14914,8 @@
    "fn_00413df0",
    "fn_00413e40",
    "fn_00414140",
-   "fn_00423c50"
+   "fn_00423c50",
+   "fn_00424610"
   ],
   "src/render/native_scanline.cpp": [
    "fn_004142e0"
@@ -15172,7 +15181,7 @@
   "src/app/frontend_navigation.cpp": 1,
   "src/app/native_frontend.cpp": 2,
   "src/app/native_original_drive_loop.cpp": 2,
-  "src/app/native_race_viewer.cpp": 24,
+  "src/app/native_race_viewer.cpp": 25,
   "src/app/native_track_viewer.cpp": 1,
   "src/app/native_vehicle_preview.cpp": 1,
   "src/audio/combat_cues.cpp": 1,
@@ -15192,7 +15201,7 @@
   "src/render/material_diagnostic.cpp": 1,
   "src/render/native_drive_scene.cpp": 3,
   "src/render/native_projection.cpp": 9,
-  "src/render/native_renderer.cpp": 4,
+  "src/render/native_renderer.cpp": 5,
   "src/render/native_scanline.cpp": 1,
   "src/render/native_visibility_runs.cpp": 12,
   "src/render/orbit_camera.cpp": 1,

@@ -1181,6 +1181,10 @@
   }
  },
  "understanding_overrides": {
+  "fn_00424610": {
+   "binary_understanding": "analyzed",
+   "rationale": "Pinned signed key comparisons and six captured EMP vehicle-hit queues establish one effect/car ordering. The native viewer partitions effects around the two rendered vehicles; the complete scene queue, ties and other objects remain incomplete. See MCR-13-MISSILE-VISUAL.md."
+  },
   "fn_00407a70": {
    "binary_understanding": "analyzed",
    "rationale": "Pinned x86 and prepared Laser elimination snapshots identify an unattached type-1 fireball source and animation frames; the creator receives the destroyed car render position. Native stationary-target fireball bounds match at two sampled ages; isolated original fire-bank draws of unconfirmed source match native sprite compositing on four captured backgrounds, while full-scene pixels and general effect behavior remain unverified; see MCR-13-LASER-PRESENTATION.md."

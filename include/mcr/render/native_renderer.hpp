@@ -91,14 +91,17 @@ struct NativeRaceWeaponMesh {
     std::int32_t scene_depth{};
 };
 
-// Effect sprites deferred until after vehicle rasterization. Their global
-// depth ordering with other scene records is not yet reconstructed.
+// Effect sprites split around the two rendered cars. Ordering with other
+// scene records remains incomplete.
 struct NativeRaceEffectSprite {
     formats::Bm15SpriteFrame frame;
     std::vector<std::uint16_t> palette;
     std::optional<NativeVisibilityRuns> visibility;
     std::int32_t left{}, top{};
     std::uint8_t layer{};
+    std::int32_t scene_depth{};
+    std::uint8_t vehicle_phase{};
+    std::uint8_t effect_id{};
 };
 
 struct NativeSortedSmoke {

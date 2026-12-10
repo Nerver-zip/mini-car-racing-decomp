@@ -1175,6 +1175,17 @@ struct NativeRenderer::Impl {
             }
         };
         if (race_projection_enabled) draw_sorted_scene(false);
+        const auto draw_effect_phase = [&](std::uint8_t phase) {
+            for (const auto& sprite : race_effect_sprites) {
+                if (sprite.vehicle_phase != phase) continue;
+                if (!composite_original_weapon_sprite(
+                        resolved_pixels, surface_width, surface_height, sprite.frame,
+                        sprite.palette, sprite.left, sprite.top, sprite.layer,
+                        sprite.visibility ? &*sprite.visibility : nullptr))
+                    throw std::runtime_error("race effect sprite rejected its frame buffer");
+            }
+        };
+        if (race_projection_enabled) draw_effect_phase(0U);
         scanline_geometry_pixels = 0U;
         scanline_visible_geometry_spans = 0U;
 
@@ -1482,6 +1493,8 @@ struct NativeRenderer::Impl {
         };
         const bool ghost_enabled = race_projection_enabled && race_ghost.has_value();
         if (ghost_enabled && !race_ghost->over_player) draw_ghost();
+        if (race_projection_enabled && (!ghost_enabled || !race_ghost->over_player))
+            draw_effect_phase(1U);
         raster_car(native_projection ? &*native_projection : nullptr,
                    race_visibility ? &*race_visibility : nullptr,
                    race_visibility_top, race_visibility_mask, true);
@@ -1542,16 +1555,13 @@ struct NativeRenderer::Impl {
         std::vector<std::uint8_t> player_covered;
         if (ghost_enabled && race_ghost->over_player) {
             player_covered = covered;
+            draw_effect_phase(1U);
             draw_ghost();
             covered.swap(player_covered);
         }
         if (race_projection_enabled) {
             draw_sorted_scene(true);
-            for (const auto& sprite : race_effect_sprites)
-                (void)composite_original_weapon_sprite(
-                    resolved_pixels, surface_width, surface_height, sprite.frame,
-                    sprite.palette, sprite.left, sprite.top, sprite.layer,
-                    sprite.visibility ? &*sprite.visibility : nullptr);
+            draw_effect_phase(2U);
             for (const auto& quad : race_weapon_quads) {
                 if (quad.width != surface_width || quad.height > surface_height ||
                     !rasterize_original_weapon_visual_unoccluded(

@@ -4300,12 +4300,14 @@
    "entry_rva": "0x00024610",
    "entry_va": "0x00424610",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "src/app/native_race_viewer.cpp",
+    "src/render/native_renderer.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Routes eligible type-2 records to list `+0x1ac08`, other eligible records to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`.",
    "id": "fn_00424610",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00424610",

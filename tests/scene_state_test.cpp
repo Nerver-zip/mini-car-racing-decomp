@@ -171,6 +171,20 @@ int test_a1_observed_projection_replay() {
 } // namespace
 
 int main() {
+    using mcr::render::effect_vehicle_draw_phase;
+    if (mcr::render::effect_biased_scene_depth(125480) != 135480 ||
+        mcr::render::effect_biased_scene_depth(std::numeric_limits<std::int32_t>::max()) != -2147473649)
+        return fail("flagged type-1 depth must use the original wrapping bias");
+    // r161 tick 529: target, active EMP, world burst, contact burst, owner.
+    if (effect_vehicle_draw_phase(136300, 139993, 129010) != 1 ||
+        effect_vehicle_draw_phase(136498, 139993, 129010) != 1 ||
+        effect_vehicle_draw_phase(137559, 139993, 129010) != 1 ||
+        effect_vehicle_draw_phase(128000, 139993, 129010) != 0 ||
+        effect_vehicle_draw_phase(140000, 139993, 129010) != 2 ||
+        effect_vehicle_draw_phase(136300, 129010, 139993) != 1 ||
+        effect_vehicle_draw_phase(128000, 139993) != 0 ||
+        effect_vehicle_draw_phase(140000, 139993) != 2)
+        return fail("EMP effects must be split around observed vehicle depths");
     if (test_laser_scene_depths() != 0) return 1;
     if (test_bounded_affine_projection() != 0) return 1;
     if (test_a1_observed_projection_replay() != 0) return 1;

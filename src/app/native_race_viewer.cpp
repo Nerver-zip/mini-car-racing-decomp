@@ -3095,6 +3095,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // fixture, not original multiplayer rendering or destruction effects.
         std::vector<simulation::FunLaserImpactVisual> laser_impact_visuals;
         std::vector<simulation::FunEmpImpactVisual> emp_impact_visuals;
+        std::vector<std::array<std::int32_t, 3U>> emp_depth_trace;
         std::optional<simulation::OriginalVehicleState> qa_target_view;
         std::optional<simulation::FunLowHealthLatch> qa_target_low_health;
         std::optional<simulation::OriginalVehicleState> local_low_health_state;
@@ -4501,6 +4502,27 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             laser_impact_sprite_bank->palette, left, top, effect.layer, cover ? &*cover : nullptr);
                     }
                     std::vector<render::NativeRaceEffectSprite> emp_sprites;
+                    const auto emp_offsets = course_camera_offsets();
+                    const render::AffineQueueProjection emp_projection{
+                        {original_camera_matrix[0], original_camera_matrix[1], original_camera_matrix[2]},
+                        original_camera_matrix[3],
+                        {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
+                        original_camera_matrix[7], emp_offsets[0], emp_offsets[1]};
+                    const auto car_queue_depth = [&](const simulation::OriginalVehicleState& car) {
+                        const auto component = [&](double position, double forward) {
+                            return static_cast<float>(static_cast<double>(static_cast<float>(position)) -
+                                static_cast<double>(static_cast<float>(forward)) * original_camera_center);
+                        };
+                        return render::project_affine_queue_point_bounded(emp_projection,
+                            {component(car.pos_x, car.forward_x), component(car.pos_y, car.forward_y),
+                             component(car.pos_z, car.forward_z)});
+                    };
+                    const auto emp_owner_depth = car_queue_depth(active_state);
+                    std::optional<std::int32_t> emp_target_depth;
+                    if (qa_target_view && qa_target_view->car_active) {
+                        const auto target = car_queue_depth(*qa_target_view);
+                        if (target) emp_target_depth = target.point.depth;
+                    }
                     for (const auto& effect : emp_impact_visuals) {
                         const auto& bank = effect.effect_id == 18U ? emp_active_sprite_bank : emp_hit_sprite_bank;
                         if (!bank || effect.frame >= bank->frames.size()) continue;
@@ -4518,8 +4540,28 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 course.camera[0], course.camera[1]);
                             if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
                         }
-                        emp_sprites.push_back({sprite, bank->palette, std::move(cover), left, top, effect.layer});
+                        const auto depth = render::project_affine_queue_point_bounded(emp_projection,
+                            {effect.position[0], effect.position[1], effect.position[2]});
+                        // FUN_00407a70 copies the EMP entries' flag bit 0 to
+                        // type-1 +0x19; FUN_00423a20 then adds 10000 to the key.
+                        const auto key = depth ? render::effect_biased_scene_depth(depth.point.depth) : 0;
+                        const auto phase = depth && emp_owner_depth
+                            ? render::effect_vehicle_draw_phase(key, emp_owner_depth.point.depth,
+                                                                emp_target_depth)
+                            : 2U;
+                        emp_sprites.push_back({sprite, bank->palette, std::move(cover), left, top, effect.layer,
+                                               key, static_cast<std::uint8_t>(phase),
+                                               effect.effect_id});
                     }
+                    // The original merge takes the right run first at equal depth.
+                    std::reverse(emp_sprites.begin(), emp_sprites.end());
+                    std::stable_sort(emp_sprites.begin(), emp_sprites.end(), [](const auto& a, const auto& b) {
+                        return a.scene_depth < b.scene_depth;
+                    });
+                    emp_depth_trace.clear();
+                    if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr)
+                        for (const auto& sprite : emp_sprites)
+                            emp_depth_trace.push_back({sprite.effect_id, sprite.scene_depth, sprite.vehicle_phase});
                     renderer.replace_race_effect_sprites(std::move(emp_sprites));
                     // FUN_004201b0 passes the destroyed car's +0xb68 render
                     // position into the fireball effect. The stationary QA
@@ -5898,6 +5940,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 }
                             }
                             if (std::getenv("MCR_QA_FUN_CAPTURE_STATE") != nullptr) {
+                                for (const auto& effect : emp_depth_trace)
+                                    trace << "emp_draw=" << effect[0] << " depth=" << effect[1]
+                                          << " vehicle_phase=" << effect[2] << '\n';
                                 for (const auto& effect : emp_impact_visuals)
                                     trace << "emp_effect=" << unsigned(effect.effect_id)
                                           << " frame=" << unsigned(effect.frame)
