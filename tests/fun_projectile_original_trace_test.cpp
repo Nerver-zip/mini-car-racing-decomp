@@ -593,6 +593,39 @@ int main(int argc, char** argv) {
                 check(projectiles.shots().empty() && car.current_health == -20,
                       "reflected Quantumtorpedo returns to its owner at original tick");
         }
+        // r204: oblique Plasma on the world-47 bank. The original car slides;
+        // retaining its recorded firing pose here tests the projectile after launch.
+        projectiles.reset({2, -1, -1});
+        equipment.front[0] = {1U, 1U, 1U};
+        car = car_state();
+        car.pos_x = 4.999898715901362; car.pos_y = 3.1998422719468915;
+        car.pos_z = car.ground_z = 0.2552908658981323;
+        car.yaw = 0.9999637262335206; car.pitch = 0.0908764973282814;
+        car.roll = -0.14097008109092712;
+        car.forward_x = 0.5381031843986549; car.forward_y = 0.8379791970188377;
+        car.forward_z = 0.09075146447133088;
+        for (std::uint32_t tick = 0; tick <= 571U; ++tick) {
+            projectiles.update(car, *model0, original_half_extent, equipment,
+                               {tick >= 504U, false, false}, {tick == 504U, false, false});
+            if (tick == 507U || tick == 508U || tick == 570U || tick == 571U) {
+                check(projectiles.shots().size() == 1U, "oblique banked Plasma remains live");
+                if (projectiles.shots().size() == 1U) {
+                    const auto& shot = projectiles.shots()[0];
+                    const bool first = tick < 550U;
+                    const bool reflected = tick == 508U || tick == 571U;
+                    const float expected_y = tick == 507U ? 3.4003112316F :
+                        tick == 508U ? 3.3688869476F : tick == 570U ? 1.4205836058F : 1.4520077705F;
+                    const float expected_ground = tick == 507U ? 0.2759600282F :
+                        tick == 508U ? 0.2793772817F : tick == 570U ? 0.4880119860F : 0.4901477993F;
+                    const float expected_dy = (first != reflected ? 1.0F : -1.0F) * 0.8379791975F;
+                    check(std::fabs(shot.motion.position.y - expected_y) < 2e-5F &&
+                              std::fabs(shot.motion.direction.x - 0.5381032228F) < 2e-5F &&
+                              std::fabs(shot.motion.direction.y - expected_dy) < 2e-5F &&
+                              std::fabs(shot.ground_height - expected_ground) < 2e-5F,
+                          "oblique Plasma reflections and bank height match original samples");
+                }
+            }
+        }
     }
 
     if (failures != 0) {

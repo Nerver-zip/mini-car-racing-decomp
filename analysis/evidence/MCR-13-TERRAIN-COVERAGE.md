@@ -905,3 +905,20 @@ c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r189-projectile analysis/qa_harness/fun
 python3 analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-r189-w43-missile-ascent --native-bin /tmp/mcr-r189-projectile
 ctest --preset dev -R '^fun-projectile-original-trace-local-asset$' --output-on-failure
 ```
+
+## Round 204: oblique Plasma reflections on a bank
+
+The isolated `mcr13-r204-w47-plasma-oblique-bank` capture used the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. A native-only direction survey selected an oblique shot; the Original run prepared model-0 position `(5, 3.2, 0.255308)`, yaw `1.0` and Plasma, then let the original trigger and projectile routines run. This is prepared state, not a natural driving launch. The runner verified hooks and race entry, applied the pose and exited 0.
+
+**Observed:** at tick 507 the projectile is at `(5.1219492, 3.4003112, 0.3164397)`, with direction `(0.5381032, 0.8379792, 0.0907515)` and stored ground `0.2759600`. At tick 508 its Y direction reverses to `-0.8379792` while X and Z direction remain unchanged; the edge call leaves the shot live. It travels away from the owner and reflects a second time at tick 571, changing Y direction back to `0.8379792` at `(6.4133921, 1.4520078, 0.5342436)` with stored ground `0.4901478`. At tick 800 it remains live. The captured edge call reports candidate counts and the post-call state, not the selected edge identity; the reversal observed across these ticks is consistent with reflection at the boundaries but does not identify their face flags. Static x86 in `FUN_00412ad0` (RVA `0x12ad0`, `0x412cd2..0x412cf1`) compares projectile Z minus stored ground with the `0.05` height threshold before its edge response.
+
+**Differential:** using each Original car telemetry row, native matches all 302 recorded ticks at tolerance `2e-5`, including 297 owner-immunity rows and both direction changes. Maximum absolute XYZ errors are `4.95e-8`, `4.93e-9` and `4.99e-9`; maximum direction error is `5.92e-8`, ground-height error `8.94e-8`, with no count, field or immunity mismatch. The asset-gated regression freezes the recorded firing pose and checks four Original samples bracketing both bounces; it does not claim that the sliding car itself matches. Other headings, selected edge identities, layered terrain and natural firing remain open.
+
+```sh
+python3 analysis/qa_harness/fun_prepared_pose_run.py --world 47 --weapon 2 --name mcr13-r204-w47-plasma-oblique-bank --pose-um=5000000,3200000,255308,1000000,540302,841471 --face-trace --end-tick 800 --capture-tick 504 --capture-tick 506 --capture-tick 508 --capture-tick 510 --capture-tick 512 --capture-tick 514 --timeout 600 --iso /mnt/asphalt
+c++ -std=c++20 -O1 -Iinclude -o /tmp/mcr-r204-projectile analysis/qa_harness/fun_proj_native_replay.cpp build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+python3 analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-r204-w47-plasma-oblique-bank --native-bin /tmp/mcr-r204-projectile
+ctest --preset dev -R '^fun-projectile-original-trace-local-asset$' --output-on-failure
+```
+
+Ignored trace SHA-256: projectile state `80ef767bc50dd273b909fc6f5148c78f7ebdef035303d60b7d2224986eff5894`, edge calls `c90cc75042590a221ee5a8ae7e0f8af3eb9208ae31483b46564177d81abbc38a`, comparison summary `797357fe949166e53711a27655a2362649ed236f3a8c7d65a6cfbb4b96932da0`.
