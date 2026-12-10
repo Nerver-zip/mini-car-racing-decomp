@@ -333,6 +333,9 @@ python3 analysis/scripts/mcr13_upgrade_vectors.py > /tmp/mcr13-golden.txt
   show the stored loadout 2/2/0. Not covered: models 4 and 6 at purchased levels,
   Time Trial with purchased levels (no garage), other worlds, the
   Ram-Booster/Jumpjet ladders, and any trajectory beyond tick 504.
+  Trajectory coverage for model 0 (engines 0, 3, 5; tires 0, 2, 4, 5; armor 5 at
+  barrier contact) is in `MCR-13-UPGRADE-DRIVE-PARITY.md` (round 19); the parameter
+  table above is unchanged by it.
 - The stack imbalance at the second call site (item 2) remains open. The fourth
   argument stored at `+0xac0` reads `1` in every run (see Runtime parity above).
 - The caller-to-garage mapping (item 3) is confirmed at runtime for distinct

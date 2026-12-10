@@ -1124,6 +1124,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME fun-upgrade-runtime-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_upgrade_runtime.py")
+      add_test(NAME fun-drive-compare-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_drive_compare.py")
       add_test(NAME inventory-audit-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/test_mcr_preservation_audit.py")

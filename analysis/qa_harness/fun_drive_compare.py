@@ -82,6 +82,41 @@ def read_ground_contact(path: Path) -> dict[int, int]:
     return {row[0]: row[28] for row in struct.iter_unpack("<29I", data)}
 
 
+DUMP_BIN = ROOT / "analysis/raw/qa-harness/bin/upgrade_native_dump"
+
+
+def observed_levels(observed: dict, model: int, dump_bin: Path = DUMP_BIN,
+                    runner=subprocess.run) -> list[tuple[int, int]]:
+    """(engine, tire) pairs whose native top speed and acceleration equal the Original snapshot.
+
+    MCR-13 round 19: a purchase that registers fewer garage clicks than requested gives a
+    different car. The tick-504 snapshot (fun_upgrade_car.bin, decoded in the manifest) carries
+    the purchased top speed (+0x848, engine only) and acceleration (+0x868, engine and tire),
+    so the levels are read back from it rather than trusted from the requested arguments.
+    """
+    top = f"{struct.unpack('<Q', struct.pack('<d', float(observed['top_speed_848'])))[0]:016x}"
+    accel = f"{int(observed['accel_868_bits']) & 0xFFFFFFFF:08x}"
+    found = []
+    for engine in range(6):
+        for tire in range(6):
+            out = runner([str(dump_bin)], input=f"{model} {engine} {tire} 0\n", text=True,
+                         capture_output=True, check=True).stdout.split()
+            if out[4] == top and out[5] == accel:
+                found.append((engine, tire))
+    return found
+
+
+def check_purchased_levels(observed: dict, model: int, engine: int, tire: int,
+                           dump_bin: Path = DUMP_BIN, runner=subprocess.run) -> list[tuple[int, int]]:
+    """Return the observed (engine, tire) pairs; raise SystemExit unless (engine, tire) is one of them."""
+    found = observed_levels(observed, model, dump_bin, runner)
+    if (engine, tire) not in found:
+        raise SystemExit(
+            f"purchased engine/tire levels {found or 'none'} (tick-504 snapshot) differ from the "
+            f"requested {engine},{tire}; compare with the observed levels or pass --skip-level-check")
+    return found
+
+
 def parse_p0_keys(manifest: dict) -> str:
     spans = []
     for spec in manifest.get("p0_keys", []):
@@ -107,6 +142,8 @@ def main() -> int:
     ap.add_argument("--pose-um", default="", metavar="X,Y,Z,YAW,FX,FY",
                     help="P0 prepared pose (micro-units) applied at the manifest's pose tick; default: "
                          "the manifest's prepared_pose if any, else the tick-0 telemetry pose (MCR-13 round 17)")
+    ap.add_argument("--skip-level-check", action="store_true",
+                    help="do not require --levels to match the purchased levels in the snapshot")
     args = ap.parse_args()
 
     run = Path(args.run_dir)
@@ -164,6 +201,10 @@ def main() -> int:
         env.pop(name, None)
     # Round 15: the native car model is the run's model (Nitro ran on model 7 in round 14).
     model0 = int(manifest.get("requested", {}).get("model") or manifest.get("p0_model") or 0)
+    observed_pairs = None
+    if manifest.get("observed") and not args.skip_level_check:
+        engine_arg, tire_arg = (int(v) for v in args.levels.split(",")[:2])
+        observed_pairs = check_purchased_levels(manifest["observed"], model0, engine_arg, tire_arg)
     cmd = [args.native_bin, str(DAT), str(args.world), str(model0), "-1", "0", *pose0_args,
            "0", *pose1_args, str(key_start), str(key_start), str(end_tick),
            str(fbits(first.half_extent))]
@@ -264,6 +305,7 @@ def main() -> int:
     result = {
         "run": run.name,
         "levels": args.levels,
+        "observed_levels": observed_pairs,
         "extra_id": extra_id,
         "extra_charge": charge_diff,
         "ground_contact": contact_diff,
