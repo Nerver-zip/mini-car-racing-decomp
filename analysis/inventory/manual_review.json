@@ -1207,7 +1207,7 @@
   },
   "fn_00401120": {
    "binary_understanding": "analyzed",
-   "rationale": "Pinned x86 establishes type-1 layer masks; 15 unoccluded original Quantumtorpedo draws match native sprite output with captured backgrounds and positions. Two prepared occluded Quantumtorpedo draws match native projection, course runs and output with captured camera and background; three timing-aligned gameplay projectile regions match in RGB565, while full scenes and broader cases remain open; see MCR-13-LASER-PRESENTATION.md."
+   "rationale": "Pinned x86 establishes type-1 layer masks; 15 unoccluded original Quantumtorpedo draws match native sprite output with captured backgrounds and positions. Two prepared occluded Quantumtorpedo draws match native projection, course runs and output with captured camera and background; three timing-aligned gameplay projectile regions match in RGB565. Twelve Plasma draws also match with captured backgrounds and spans and two aligned 60×40 gameplay regions match; Plasma occlusion, full scenes and broader cases remain open; see MCR-13-LASER-PRESENTATION.md."
   },
   "fn_0040eb50": {
    "binary_understanding": "analyzed",

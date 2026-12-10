@@ -931,7 +931,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             // Prepared world-43 Missile ascent, matching the Original car at
             // its tick 503; projectile updates remain on the normal path.
             if (fun_session && !qa_script.empty() && qa_script_tick == 400U &&
-                std::getenv("MCR_QA_FUN_STEEP_MISSILE") != nullptr) {
+                (std::getenv("MCR_QA_FUN_STEEP_MISSILE") != nullptr ||
+                 std::getenv("MCR_QA_FUN_STEEP_PLASMA") != nullptr)) {
                 state.pos_x = -3.37;
                 state.pos_y = 3.2;
                 state.pos_z = 0.0;

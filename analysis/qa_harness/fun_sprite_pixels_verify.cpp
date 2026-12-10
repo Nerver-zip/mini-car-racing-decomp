@@ -1,10 +1,11 @@
-// Compare captured original type-1 Quantumtorpedo draws with the native sprite
+// Compare captured original type-1 weapon sprite draws with the native sprite
 // compositor using original backgrounds, origin, frame and local DAT resource.
 #include "mcr/render/fun_projectile_visual.hpp"
 #include "mcr/render/native_drive_scene.hpp"
 #include "mcr/formats/asphalt_duell_course.hpp"
 #include <bit>
 #include <cstring>
+#include <string_view>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -33,13 +34,16 @@ static std::int16_t i16(std::span<const std::byte> data, std::size_t offset) {
     return static_cast<std::int16_t>(value);
 }
 int main(int argc, char** argv) {
-    if (argc != 3 && argc != 4 && argc != 7) { std::cerr << "usage: verifier sprite-pixels.bin dat357.bin [visibility.bin [course.bin telemetry.bin shots.bin]]\n"; return 2; }
+    const bool plasma = argc > 1 && std::string_view(argv[1]) == "--plasma";
+    if (plasma) { ++argv; --argc; }
+    if (argc != 3 && argc != 4 && argc != 7) { std::cerr << "usage: verifier [--plasma] sprite-pixels.bin dat357.bin [visibility.bin [course.bin telemetry.bin shots.bin]]\n"; return 2; }
     try {
         const auto capture = read(argv[1]), resource = read(argv[2]);
-        if (resource.size() <= 55695U) throw std::runtime_error("short DAT 357 resource");
-        const auto parsed = mcr::formats::parse_bm15_sprite_bank(std::span{resource}.subspan(55695U));
+        const std::size_t bank_offset = plasma ? 52048U : 55695U;
+        if (resource.size() <= bank_offset) throw std::runtime_error("short DAT 357 resource");
+        const auto parsed = mcr::formats::parse_bm15_sprite_bank(std::span{resource}.subspan(bank_offset));
         const auto* bank = std::get_if<mcr::formats::Bm15SpriteBank>(&parsed);
-        if (!bank || bank->frames.size() != 6U) throw std::runtime_error("quantum bank unavailable");
+        if (!bank || bank->frames.size() != (plasma ? 1U : 6U)) throw std::runtime_error("projectile bank unavailable");
         constexpr std::size_t area = 640U * 220U, recsize = 16U + 128U + area * 4U;
         if (capture.empty() || capture.size() % recsize) throw std::runtime_error("capture size mismatch");
         constexpr std::size_t vis_size = 12U + 256U * 200U;

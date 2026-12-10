@@ -1752,7 +1752,7 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
             }
         }
         if (hit_effect || car_effect || fireball || (!g_fun_hit_effect_pixels && !g_fun_car_effect_pixels && !g_fun_fireball_pixels && g_fun_sprite_pixels && g_scene_dump &&
-            rd_u32(scene, 0x1aa6cU + 3U * 4U) == (uint32_t)(uintptr_t)object)) {
+            rd_u32(scene, 0x1aa6cU + (g_fun_sprite_pixels == 2U ? 1U : 3U) * 4U) == (uint32_t)(uintptr_t)object)) {
             framebuffer = rd_u32(object, 0U);
             pitch = rd_u32(object, 0x14U);
             if (framebuffer < 0x10000U || framebuffer >= 0x7fff0000U || pitch != 640U)
