@@ -15,6 +15,7 @@ struct FunInitialPickup {
     FunRefillPlacement placement;
     std::uint8_t definition{}; // 9 = repair, 10 = ammunition
     std::uint64_t creation_order{};
+    std::size_t pool_slot{600U};
 };
 
 // FUN_00421920 creates definition 9 before 10 in Deathmatch/CTF; Keep

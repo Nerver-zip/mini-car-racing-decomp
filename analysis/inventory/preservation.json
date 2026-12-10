@@ -1831,7 +1831,7 @@
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Prepared rear-object allocation, eviction and seeded animation cases; three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured. Other courses, pool saturation during setup and broader scene parity remain open.",
+   "fidelity_scope": "Prepared rear-object allocation, eviction and seeded animation cases; a saturated Original clone and native shared pickup/rear fixture match four mixed-kind evictions. Flags and static course objects remain outside the native shared pool. Three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured; other courses, setup saturation and broader scene parity remain open.",
    "id": "fn_0040f630",
    "implementation": "partial",
    "known_divergences": [],

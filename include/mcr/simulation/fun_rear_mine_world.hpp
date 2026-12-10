@@ -49,7 +49,7 @@ private:
 // bytes. Slot choice follows FunRearObjectPool (MCR-13-REAR-POOL-LIMITS.md):
 // first free slot in index order, else evict the first oil/glue, else the first
 // object that is not kind 11, else refuse. Native rear kinds are 0..4, so only
-// a kind 11 object can make a refusal; none is created here (see section 8).
+// kind 11 objects are not yet registered by the native flag path (section 8).
 inline constexpr std::size_t kFunRearPoolCapacity = FunRearObjectPool::capacity;
 
 // FUN_0040f839..0x40f85a: the 15-bit draw is scaled by the ten-frame
@@ -85,8 +85,8 @@ struct RearContactTarget {
 //   eight fragments only on natural expiry (lifetime reaching -1 at 0x4101c0);
 //   a cluster consumed by a hit creates none.
 //
-// Slot allocation and full-pool eviction follow FUN_0040f630 through
-// FunRearObjectPool (index-order scans; bucket lists are membership only, so
+// Slot allocation and full-pool eviction follow FUN_0040f630 through the shared
+// FunObjectClock pool (index-order scans; bucket lists are membership only, so
 // bucket order cannot change the chosen slot). The candidate window uses the
 // transformed wheel-anchor bounds and the original maximum object radius.
 // Not modelled: the
@@ -159,10 +159,13 @@ public:
     };
 
     void reset() noexcept {
+        for (const auto& mine : mines_) clock_->release(mine.slot, mine.creation_order);
         mines_.clear();
-        pool_.clear();
     }
-    [[nodiscard]] const std::vector<Mine>& mines() const noexcept { return mines_; }
+    [[nodiscard]] const std::vector<Mine>& mines() const noexcept {
+        prune_evicted();
+        return mines_;
+    }
 
     // Placement (FUN_0040aef0 -> FUN_0040f630). A pressed use requires an
     // active, grounded, unjammed deployer with a rear charge. The charge is
@@ -176,6 +179,7 @@ public:
     Update deploy(const OriginalVehicleState& owner, FunRefillState& equipment,
                   std::uint8_t deployer, std::int32_t rear_id, bool pressed,
                   bool object_slot_available = true) {
+        prune_evicted();
         Update result{};
         if (pressed && owner.car_active && owner.emp.mask == 0U &&
             owner.contact_state != GroundContactState::airborne &&
@@ -194,14 +198,14 @@ public:
                     // FUN_0040f630 adds the descriptor's vertical offset.
                     mine.z += 0.01F;
                 }
-                const auto allocation = pool_.allocate(FunRearObjectPool::Placement{
+                const auto allocation = clock_->allocate(FunRearObjectPool::Placement{
                     static_cast<std::uint16_t>(rear_id), mine.x, mine.y, mine.z, mine.lifetime});
                 if (!allocation) {
                     result.pool_refused = true;
                     return result;
                 }
                 if (allocation->evicted) {
-                    erase_slot(*allocation->evicted);
+                    erase_slot(allocation->slot);
                     result.object_evicted = true;
                 }
                 if (rear_id == 1 || rear_id == 2) {
@@ -209,7 +213,7 @@ public:
                     mine.animation_frame = fun_rear_random_frame(next_fun_cosmetic_random(rng));
                 }
                 mine.slot = allocation->slot;
-                mine.creation_order = clock_->issue();
+                mine.creation_order = allocation->order;
                 mines_.push_back(mine);
                 result.mine_created = true;
             }
@@ -223,6 +227,7 @@ public:
     void contact_pass(std::span<RearContactTarget> targets, Update& result,
                       FunRefillWorld* pickups = nullptr,
                       FunRefillWorld::Collected* collected = nullptr) {
+        prune_evicted();
         result.ordered_contact_pass = true;
         // FUN_0040f900 walks buckets in ascending order, then each bucket's
         // head-linked records newest first. The vector retains creation order;
@@ -331,7 +336,7 @@ private:
     // Consumed or expired object: free its pool slot (unlink and timer -1 in the
     // original) and remove it from the creation-ordered list.
     std::vector<Mine>::iterator erase_mine(std::vector<Mine>::iterator it) {
-        pool_.release(it->slot);
+        clock_->release(it->slot, it->creation_order);
         return mines_.erase(it);
     }
 
@@ -416,8 +421,12 @@ private:
         }
     }
 
-    std::vector<Mine> mines_;  // creation order; slots are in pool_
-    FunRearObjectPool pool_;
+    void prune_evicted() const noexcept {
+        std::erase_if(mines_, [this](const Mine& mine) {
+            return !clock_->owns(mine.slot, mine.creation_order);
+        });
+    }
+    mutable std::vector<Mine> mines_;  // creation order; slots are shared with pickups
     float world_half_extent_;
     std::uint32_t* cosmetic_rng_{};
     std::uint32_t local_cosmetic_rng_{};

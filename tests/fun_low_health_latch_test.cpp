@@ -440,6 +440,44 @@ void test_mixed_pickup_mine_order() {
           "lower pickup bucket precedes the newer mine in the adjacent bucket");
 }
 
+void test_mixed_pickup_rear_shared_pool() {
+    using namespace mcr::simulation;
+    ArmorFixture fx;
+    FunObjectClock clock;
+    FunRearMineWorld rear(fx.course.world_half_extent(), nullptr, &clock);
+    FunRefillWorld pickups(fx.course, &clock);
+    pickups.probe_set_objects({{{{0.0F, 0.0F, 0.0F}, 0U, 0}, 9U},
+                               {{{0.0F, 0.0F, 0.0F}, 0U, 0}, 10U}});
+    OriginalVehicleState owner{};
+    owner.car_active = true;
+    FunRefillState equipment{};
+    equipment.rear_remaining = 700U;
+    // r207: original allocator fills slots 0/1 with pickups and slot 5 with oil.
+    for (std::size_t slot = 2U; slot < 600U; ++slot) {
+        const auto update = rear.deploy(owner, equipment, 0U, slot == 5U ? 1 : 0, true);
+        check(update.mine_created && rear.mines().back().slot == slot, "mixed pool fills sequential slots");
+    }
+    auto update = rear.deploy(owner, equipment, 0U, 0, true);
+    check(update.object_evicted && rear.mines().back().slot == 5U && pickups.objects().size() == 2U,
+          "full mixed pool evicts oil before pickups");
+    update = rear.deploy(owner, equipment, 0U, 0, true);
+    check(update.object_evicted && rear.mines().back().slot == 0U && pickups.objects().size() == 1U &&
+              pickups.objects()[0].definition == 10U,
+          "full mixed pool evicts first Armor Up when no oil or glue remains");
+    std::uint32_t rng = 7U;
+    FunRefillWorld::Collected ammo{}; ammo.ammo = 1U;
+    check(pickups.replace(owner, ammo, rng).size() == 1U && pickups.objects().size() == 2U &&
+              pickups.objects().back().pool_slot == 0U && clock.pool.active_count() == 600U,
+          "Ammo Up allocation evicts the new mine in slot zero");
+    FunRefillWorld::Collected armor{}; armor.armor = 1U;
+    check(pickups.replace(owner, armor, rng).size() == 1U && pickups.objects().size() == 2U &&
+              pickups.objects().back().pool_slot == 0U && pickups.objects().back().definition == 9U,
+          "Armor Up allocation evicts Ammo Up in slot zero");
+    // A stale rear entry must never release the replacement occupant.
+    rear.reset();
+    check(pickups.objects().size() == 2U, "rear reset preserves replacement pickups");
+}
+
 } // namespace
 
 int main() {
@@ -460,6 +498,7 @@ int main() {
     test_multiple_participants_collect();
     test_pickup_bucket_order();
     test_mixed_pickup_mine_order();
+    test_mixed_pickup_rear_shared_pool();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

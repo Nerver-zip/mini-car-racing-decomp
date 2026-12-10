@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/fun_rear_pool.hpp"
 
 #include <algorithm>
 #include <array>
@@ -10,11 +11,34 @@
 
 namespace mcr::simulation {
 
-// Shared creation chronology for the native object collections. This models
-// bucket-head insertion order, not the original pool's allocation slots.
+// Shared allocation and creation chronology for pickup and rear objects.
+// Course objects and flags are not yet registered in this native pool.
 struct FunObjectClock {
+    struct Handle {
+        std::size_t slot;
+        std::uint64_t order;
+        bool evicted;
+    };
     std::uint64_t next{};
+    FunRearObjectPool pool;
+    std::array<std::uint64_t, FunRearObjectPool::capacity> generations{};
     [[nodiscard]] std::uint64_t issue() noexcept { return next++; }
+    [[nodiscard]] std::optional<Handle> allocate(const FunRearObjectPool::Placement& placement) noexcept {
+        const auto result = pool.allocate(placement);
+        if (!result) return std::nullopt;
+        const auto order = issue();
+        generations[result->slot] = order + 1U;
+        return Handle{result->slot, order, result->evicted.has_value()};
+    }
+    [[nodiscard]] bool owns(std::size_t slot, std::uint64_t order) const noexcept {
+        return slot < generations.size() && pool.is_active(slot) && generations[slot] == order + 1U;
+    }
+    void release(std::size_t slot, std::uint64_t order) noexcept {
+        if (owns(slot, order)) {
+            pool.release(slot);
+            generations[slot] = 0U;
+        }
+    }
 };
 
 // FUN_0040f630 inserts at the head of this spatial bucket. Native fixtures

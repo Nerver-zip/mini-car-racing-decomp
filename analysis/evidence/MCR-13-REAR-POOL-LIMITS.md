@@ -111,8 +111,7 @@ Called from `0x4204ec` (the caller's loop was not traced, so the call rate is un
 | 11 (0xb) | type-11 flag | same |
 
 Kinds 9 and 10 (repair and ammunition pickups) are handled by the same
-contact dispatcher `FUN_0040fcd0`. Whether they occupy this 600-slot pool was
-not traced. The native `initial_fun_pickups` keeps them in a separate vector.
+contact dispatcher `FUN_0040fcd0`. The round-77 capture and round-207 allocator probe establish that they occupy this same 600-slot pool. Native retains separate vectors but now shares slots with rear items (section 19).
 
 Callers (observed, `0x42010d..0x42017d`): one unconditional call with def 6,
 then calls with def 7, 8 and 12 that are conditional on the kind word of the
@@ -420,7 +419,7 @@ Ignored SHA-256: dispatch trace `880f875eb9042bbfe1303767d0c37add9636c67e75dd7bf
 
 The live loop now gives pickup and rear collections a shared monotonic creation clock and merges their candidate entries for each participant by ascending bucket and descending creation order. It runs the existing pickup and rear dispatch operations in that order. The `fun-rear-pair-local-asset` regression prepares the original round-77 object coordinates, creation order and victim health and now matches the observed final health 30 and both consumptions. `fun-low-health-latch` also tests the reverse creation order (mine first, final health 60) and an older pickup in a lower adjacent bucket (pickup first, final health 30). The synthetic diagnostic above now reports `health=30 mine_contacts=1 pickups=1`.
 
-This fixes the captured gameplay outcome, not the complete original shared-object manager. Native flags still use a separate pass; pickup and rear capacity and eviction still use separate collections; at this stage callbacks still emitted rear and pickup cues in separate groups; section 18 fixes the captured mixed cue ordering. The creation clock is a native approximation of bucket-head chronology rather than the original 600-slot linked pool, and original natural mixed contacts and live window playback remain unverified.
+This fixes the captured gameplay outcome, not the complete original shared-object manager. Native flags still use a separate pass; at this stage pickup and rear capacity and eviction used separate collections (section 19 changes this); callbacks still emitted rear and pickup cues in separate groups; section 18 fixes the captured mixed cue ordering. The creation clock is a native approximation of bucket-head chronology rather than the original 600-slot linked pool, and original natural mixed contacts and live window playback remain unverified.
 
 ## 18. Mixed pickup and rear-contact sound order (round 206)
 
@@ -434,3 +433,21 @@ ctest --preset core -R '^(fun-low-health-latch|combat-cues)$' --output-on-failur
 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --repair-fixture --track-count 1 --timeout 180
 rg 'tick=520 ' analysis/raw/qa-harness/mcr13-r77-armor-mine-order-a/qa-io/audio_events.txt
 ```
+
+## 19. Shared pickup and rear allocation (round 207)
+
+**Original observation:** the isolated `mcr13-r207-mixed-pool` run used the pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and the existing read-only media. A QA-only probe copied the initialized object manager into private memory, cleared its records and bucket heads, and used the unmodified `FUN_0040f630` allocator (RVA `0xf630`) to create 600 linked records: Armor Up in slot 0, Ammo Up in slot 1, oil in slot 5, and mines elsewhere. Four further allocations—mine, mine, Ammo Up, Armor Up—each succeeded in slots **5, 0, 0, 0** respectively; active count remained 600. The probe restores the shared cosmetic RNG after calling the allocator and does not modify the live manager. The runner reported verified hooks, race entry, exit 0 and restored profile. This is a prepared saturated clone, not naturally accumulated gameplay.
+
+**Native change:** pickup and rear worlds using the same `FunObjectClock` now allocate through one 600-slot `FunRearObjectPool`, retaining the observed first-free, oil/glue-first and non-flag eviction rules. Each allocation has a generation and creation order; each world removes evicted entries and only releases a slot it still owns. This prevents a stale mine or pickup from deleting the object that replaced it. The live frontend republishes the rear-object list when a replacement pickup evicts one. A headless regression fills the mixed pool and checks the four Original slot outcomes, cross-kind eviction, and stale-owner reset. Existing contact and native frontend tests remain relevant. Flags and static course objects still do not occupy this pool; therefore complete race capacity, allocation slot identity in ordinary sessions, flag protection and natural saturation are **unverified**. Pickup placement overlap and failed-allocation details also remain open. The world-41 native Capture repair, Ammo Up and mine frontend scenarios pass after this change; they do not cover a saturated race.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r207-mixed-pool --buy none --model 0 --world 41 --shim FUN_REAR_POOL_PROBE=2 --end-tick 520 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 420 --iso /mnt/asphalt
+python3 -c 'import struct; from pathlib import Path; p=Path("analysis/raw/qa-harness/mcr13-r207-mixed-pool/qa-io/fun_mixed_pool_probe.bin"); print(struct.unpack("<12I", p.read_bytes()))'
+ctest --preset core -R '^(fun-low-health-latch|fun-rear-contact|fun-rear-pair-local-asset)$' --output-on-failure
+xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --repair-fixture --track-count 1 --timeout 180
+xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --mine-fixture --track-count 1 --timeout 180
+xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --ammo-pickup-fixture --track-count 1 --timeout 180
+```
+
+Probe words: magic `0x37305052`, failed fills 0, active fills 600, four success/slot pairs `(1,5), (1,0), (1,0), (1,0)`, final active count 600. Probe SHA-256 `b1a32673d66756c130fcf531539f408e03962a9788dd11198d837b98355a7ffa`; shim SHA-256 `93bb1055d6ce82da0c2e62e3fdb8d52f05398a57c023fa524e4a98418b9b1525`.

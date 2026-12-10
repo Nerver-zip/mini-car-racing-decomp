@@ -1553,6 +1553,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (fun_refill && fun_equipment) {
                     const auto positions = refill_car_positions();
                     const auto spawned_pickups = fun_refill->replace(positions, collected_pickups, fun_rng.state());
+                    // A replacement can evict a rear object from the shared pool.
+                    // Publish its pruned list without replaying the contact cues.
+                    if (!spawned_pickups.empty() && fun_rear_mines && callbacks.on_fun_rear_mines)
+                        callbacks.on_fun_rear_mines(*fun_rear_mines, {}, state);
                     if (callbacks.on_fun_refill)
                         callbacks.on_fun_refill(*fun_refill, *fun_equipment, collected_pickups,
                                                 spawned_pickups);
