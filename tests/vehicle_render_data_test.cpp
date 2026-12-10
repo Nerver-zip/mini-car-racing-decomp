@@ -168,6 +168,18 @@ bool finite_matrix(const std::array<float, 16>& matrix) {
 
 int main() {
     bool ok = true;
+    {
+        const auto flat = mcr::render::original_weapon_mesh_angles(
+            {-0.9950371980667114F, -0.09950371086597443F, 0.0F}, true, 0.0F);
+        const auto ground_following = mcr::render::original_weapon_mesh_angles(
+            {-0.9950371980667114F, -0.09950371086597443F, 0.0F}, true, -0.4F);
+        const auto airborne = mcr::render::original_weapon_mesh_angles(
+            {-0.9950371980667114F, -0.09950371086597443F, 0.0F}, false, -0.4F);
+        ok &= check(flat && *flat == std::array<std::int16_t, 3>{-31728, 0, 0} &&
+                    ground_following && *ground_following == std::array<std::int16_t, 3>{-31728, 0, 3968} &&
+                    airborne && *airborne == *flat,
+                    "captured Swarmer angle words include ground-following correction");
+    }
     auto wheel_region = make_wheel_material_region();
     const auto wheel_texture_result =
         mcr::render::decode_pinned_wheel_texture_region(wheel_region);

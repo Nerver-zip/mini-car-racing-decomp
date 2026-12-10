@@ -235,7 +235,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    std::printf("tick,count,slot,x,y,z,dx,dy,dz,speed,ground,id,layer,lifetime,immunity\n");
+    std::printf("tick,count,slot,x,y,z,dx,dy,dz,speed,ground,id,layer,lifetime,immunity,visual_ground_correction\n");
     // Ticks before the pose run with no shot in flight. They let the trigger's
     // cadence counter (FunWeaponTrigger::elapsed) accumulate as in the original,
     // which had already passed a 24-update cadence when the MG key first fired.
@@ -310,7 +310,7 @@ int main(int argc, char** argv) {
         const std::size_t live = shots.size() < 8U ? shots.size() : 8U;
         for (std::size_t i = 0; i < live; ++i) {
             const auto& s = shots[i];
-            std::printf("%u,%zu,%zu,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%d\n",
+            std::printf("%u,%zu,%zu,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%d,%.9g\n",
                         tick, shots.size(), i,
                         static_cast<double>(s.motion.position.x),
                         static_cast<double>(s.motion.position.y),
@@ -321,7 +321,8 @@ int main(int argc, char** argv) {
                         static_cast<double>(s.motion.speed),
                         static_cast<double>(s.ground_height),
                         static_cast<int>(s.weapon_id), static_cast<int>(s.layer),
-                        static_cast<int>(s.lifetime), static_cast<int>(s.owner_immunity));
+                        static_cast<int>(s.lifetime), static_cast<int>(s.owner_immunity),
+                        static_cast<double>(s.visual_ground_correction));
         }
         if (live == 0U) std::printf("%u,0,-1,,,,,,,,,,,,\n", tick);
     }

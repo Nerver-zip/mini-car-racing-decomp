@@ -21,6 +21,25 @@ std::optional<std::size_t> original_quantum_sprite_frame(std::int16_t lifetime) 
     return static_cast<std::size_t>((lifetime / 6) % 6);
 }
 
+std::optional<std::array<std::int16_t, 3U>> original_weapon_mesh_angles(
+    formats::AsphaltDuellCoursePoint direction, bool follows_ground,
+    float vertical_correction) noexcept {
+    if (!std::isfinite(direction.x) || !std::isfinite(direction.y) ||
+        !std::isfinite(direction.z) || (follows_ground && !std::isfinite(vertical_correction)))
+        return std::nullopt;
+    const double x = direction.x, y = direction.y;
+    const double z = static_cast<double>(direction.z) + (follows_ground ? vertical_correction : 0.0);
+    constexpr float angle_units = 10430.3623046875F;
+    const float yaw = static_cast<float>(std::atan2(y, x));
+    const float pitch = static_cast<float>(std::atan2(z, std::sqrt(x * x + y * y)));
+    const auto word = [](double value) noexcept {
+        const auto whole = static_cast<std::int32_t>(value);
+        return std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(whole));
+    };
+    return std::array<std::int16_t, 3U>{word(static_cast<double>(yaw) * angle_units), 0,
+        word(-static_cast<double>(pitch) * angle_units)};
+}
+
 bool composite_original_weapon_sprite(
     std::span<std::uint16_t> pixels, std::int32_t width, std::int32_t height,
     const formats::Bm15SpriteFrame& frame, std::span<const std::uint16_t> palette,

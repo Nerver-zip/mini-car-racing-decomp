@@ -19,6 +19,13 @@ namespace mcr::render {
 // Quantumtorpedo uses six sprite frames, selected from its remaining lifetime.
 [[nodiscard]] std::optional<std::size_t> original_quantum_sprite_frame(std::int16_t lifetime) noexcept;
 
+// FUN_00411e10 subtype-0 scene record: direction-derived signed angle
+// words. The optional ground-following correction is the Original shot+0x20.
+// Non-finite values are outside the bounded reconstruction.
+[[nodiscard]] std::optional<std::array<std::int16_t, 3U>>
+original_weapon_mesh_angles(formats::AsphaltDuellCoursePoint direction,
+                            bool follows_ground, float vertical_correction) noexcept;
+
 // Composite a captured type-1 weapon sprite with optional course visibility.
 // Layer 0xff bypasses the original layer mask; absent runs leave it unmasked.
 [[nodiscard]] bool composite_original_weapon_sprite(

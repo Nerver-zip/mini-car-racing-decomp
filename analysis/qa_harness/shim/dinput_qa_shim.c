@@ -472,6 +472,7 @@ static uint32_t g_fun_weapon_visual_pixels = 0U;
 static uint32_t g_fun_weapon_visual_visibility = 0U;
 static uint32_t g_fun_scene_order_trace = 0U;
 static uint32_t g_fun_shadow_pixels = 0U;
+static uint32_t g_fun_swarmer_mesh_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
 static uint32_t g_fun_fireball_pixels = 0U;
 static uint32_t g_fun_car_effect_pixels = 0U;
@@ -976,6 +977,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_weapon_visual_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_WEAPON_VISUAL_PIXELS")) {
         g_fun_weapon_visual_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_SWARMER_MESH_PIXELS")) {
+        g_fun_swarmer_mesh_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SHADOW_PIXELS")) {
         g_fun_shadow_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SCENE_ORDER_TRACE")) {
@@ -1383,8 +1386,9 @@ static void dump_fireball_faces(const void* object, int count) {
 /* Research-only post-FUN_00413e40 snapshot. At this call site the original
  * has transformed object vertices and prepared face depth/light/UV fields,
  * but FUN_00414140 has not yet reordered the visible-face pointer list. The
- * selected scene objects are the seven debris meshes (7..13). Binary output
- * stays in the ignored QA_IO_DIR and has a nine-dword header followed by the
+ * selected scene objects are debris meshes (7..13), plus projectile slot 5
+ * when the Swarmer draw probe is enabled. Binary output stays in QA_IO_DIR
+ * and has a nine-dword header followed by the
  * 0x1c-byte vertex array, 0x34-byte face array and per-face flag bytes. */
 static void dump_destruction_geometry_call(const void* object,
                                           uint32_t object_index,
@@ -1396,8 +1400,9 @@ static void dump_destruction_geometry_call(const void* object,
         last_tick = tick;
         call_index = 0U;
     }
-    if (!object || tick == 0xFFFFFFFFU || object_index < 7U ||
-        object_index > 13U) return;
+    if (!object || tick == 0xFFFFFFFFU ||
+        !((object_index >= 7U && object_index <= 13U) ||
+          (g_fun_swarmer_mesh_pixels && object_index == 5U))) return;
 
     const uint8_t* obj = (const uint8_t*)object;
     const uint32_t faces = rd_u32(obj, 0x3cU);
@@ -1462,7 +1467,8 @@ static int __fastcall hook_face_prepare(void* object, uint32_t unused_edx) {
         const uint8_t* scene = g_race_coord + 0x843cU;
         uint32_t count = rd_u32(scene, 0x1abfcU);
         if (count > 0x32U) count = 0x32U;
-        for (uint32_t i = 7U; i <= 13U && i < count; ++i) {
+        for (uint32_t i = g_fun_swarmer_mesh_pixels ? 5U : 7U; i <= 13U && i < count; ++i) {
+            if (i == 6U) continue;
             if (rd_u32(scene, 0x1a9a4U + i * 4U) ==
                 (uint32_t)(uintptr_t)object) {
                 dump_destruction_geometry_call(
@@ -1779,6 +1785,44 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
         DWORD written = 0U;
         WriteFile(pixel_file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
         ++pixel_rows;
+    }
+}
+
+/* Read-only original type-0 projectile draw. Identity is resolved from the
+ * scene's live object slot, not a process-specific allocation address. */
+static void __fastcall hook_swarmer_mesh_draw(void* object, uint32_t unused,
+                                               void* spans, void* counts,
+                                               int layer, int flags) {
+    static HANDLE file = INVALID_HANDLE_VALUE;
+    static uint32_t rows = 0U;
+    uint32_t framebuffer = 0U;
+    const uint32_t tick = g_pending_frame_sim_tick;
+    if (g_fun_swarmer_mesh_pixels && g_race_coord && object && rows < 24U &&
+        (tick == 504U || tick == 510U)) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        if (rd_u32(scene, 0x1a9a4U + 5U * 4U) == (uint32_t)(uintptr_t)object) {
+            framebuffer = rd_u32(object, 0U);
+            const uint32_t pitch = rd_u32(object, 0x14U);
+            if (framebuffer < 0x10000U || framebuffer >= 0x7fff0000U || pitch != 640U)
+                framebuffer = 0U;
+            if (framebuffer && file == INVALID_HANDLE_VALUE)
+                file = CreateFileA(QA_IO_DIR "\\fun_swarmer_mesh_pixels.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (framebuffer && file != INVALID_HANDLE_VALUE) {
+                const uint32_t head[] = {tick, pitch, 220U, (uint32_t)layer, (uint32_t)flags};
+                DWORD written = 0U;
+                WriteFile(file, head, sizeof(head), &written, 0);
+                WriteFile(file, object, 0x2e8U, &written, 0);
+                WriteFile(file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
+            } else framebuffer = 0U;
+        }
+    }
+    typedef void (__fastcall *mesh_draw_fn)(void*, uint32_t, void*, void*, int, int);
+    ((mesh_draw_fn)(uintptr_t)0x004137a0U)(object, unused, spans, counts, layer, flags);
+    if (framebuffer) {
+        DWORD written = 0U;
+        WriteFile(file, (const void*)(uintptr_t)framebuffer, 640U * 220U * 2U, &written, 0);
+        ++rows;
     }
 }
 
@@ -2672,6 +2716,7 @@ static const HookSite g_hook_sites[] = {
     { "flat_face",  0x00413E2BU, TARGET_FLAT_FACE,    (void*)hook_flat_face },
     { "sprite_blit0", 0x00423F66U, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
     { "sprite_blit1", 0x004241ABU, TARGET_SPRITE_BLIT, (void*)hook_sprite_blit },
+    { "swarmer_mesh", 0x004242C8U, 0x004137A0U, (void*)hook_swarmer_mesh_draw },
     { "fun_shadow", 0x00423EB5U, 0x00413A10U, (void*)hook_fun_shadow },
     { "weapon_visual", 0x004244CEU, 0x00437E70U, (void*)hook_weapon_visual },
     { "smoke_quad", 0x00439F25U, 0x0043A090U, (void*)hook_smoke_quad },
@@ -2693,6 +2738,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels) continue;
+        if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
@@ -2740,6 +2786,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
         if (s->hook_fn == (void*)hook_smoke_quad && !g_smoke_dump) continue;
         if (s->hook_fn == (void*)hook_fun_shadow && !g_fun_shadow_pixels) continue;
+        if (s->hook_fn == (void*)hook_swarmer_mesh_draw && !g_fun_swarmer_mesh_pixels) continue;
         if (s->hook_fn == (void*)hook_weapon_visual && !g_fun_weapon_visual_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_edges && !g_fun_trace) continue;
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;

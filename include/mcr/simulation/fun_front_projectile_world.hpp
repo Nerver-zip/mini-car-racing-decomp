@@ -366,8 +366,21 @@ public:
                     const float desired = ground.height + 0.03F - p.z;
                     const float limit = (0.4F / fun_projectile_manager_rate) * shot.motion.speed;
                     const float adjustment = std::clamp(desired, -limit, limit);
-                    if (adjustment >= 0.0F || shot.owner_immunity == 0U)
+                    if (adjustment >= 0.0F || shot.owner_immunity == 0U) {
+                        // FUN_00412190 stores the applied vertical step as a
+                        // speed-normalized slope for the type-0 scene rotation.
+                        const double desired_x87 = static_cast<double>(ground.height) - p.z +
+                            static_cast<double>(0.03F);
+                        const double limit_x87 = static_cast<double>(0.4F) /
+                            fun_projectile_manager_rate * shot.motion.speed;
+                        double applied = desired_x87;
+                        if (std::abs(applied) > limit_x87)
+                            applied = std::copysign(static_cast<double>(static_cast<float>(limit_x87)), applied);
+                        if (shot.motion.speed > 0.0F)
+                            shot.visual_ground_correction = static_cast<float>(
+                                applied * fun_projectile_manager_rate / shot.motion.speed);
                         shot.motion.position.z += adjustment;
+                    }
                     shot.motion.position.z = std::max(shot.motion.position.z, ground.height + 0.03F);
                 }
                 if (shot.motion.position.z < ground.height) {
@@ -509,6 +522,7 @@ public:
         std::uint8_t owner;
         bool follows_ground;
         bool homing;
+        float visual_ground_correction{};
     };
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }
