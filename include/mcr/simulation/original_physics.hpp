@@ -203,6 +203,8 @@ struct OriginalVehicleParameters {
     // Filled from the selected DAT model in the active native drive path.
     // Isolated physics tests may leave it empty and use the retained fallback.
     std::optional<OriginalVehicleContactAnchors> model_contact_anchors;
+    // Model-derived local plume emitter (+0x5ec..+0x5f4); absent without model data.
+    std::optional<std::array<float, 3U>> low_health_emitter_local;
 
     [[nodiscard]] static OriginalVehicleParameters from_model_index(
         std::size_t model_index,
@@ -385,6 +387,10 @@ struct OriginalVehicleState {
     double pitch{};
     double roll{};
     double ground_z{};
+    // Original plume source sampled after movement, before ground/contact correction.
+    std::optional<std::array<float, 3U>> low_health_emitter_source;
+    std::array<std::array<float, 3U>, 24U> low_health_emitter_history{};
+    std::uint8_t low_health_emitter_history_size{};
 
     // Visual & control state
     float visual_steer_angle{};
@@ -554,6 +560,11 @@ make_original_race_start_state(
 transform_original_vehicle_contact_anchors(
     const OriginalVehicleState& state,
     const OriginalVehicleContactAnchors& anchors) noexcept;
+
+// FUN_00408590 0x4094c3..0x409508: transformed plume history source.
+// state is the pose at the movement boundary, before subsequent contact.
+[[nodiscard]] std::array<float, 3U> original_low_health_emitter_source(
+    const OriginalVehicleState& state, const std::array<float, 3U>& local) noexcept;
 
 // FUN_0040b9c0 (0x40b9d2..0x40bad9): visual body roll offset from signed
 // lateral acceleration (+0xb88), clamped to [-0.3, +0.3] rad and zeroed

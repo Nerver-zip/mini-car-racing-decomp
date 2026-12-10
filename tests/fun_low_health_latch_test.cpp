@@ -25,6 +25,39 @@ void check(bool ok, const char* what) {
     }
 }
 
+void test_emitter_history_advances_with_physics() {
+    const auto world = mcr::simulation::CourseCollisionWorld::from_triangles({}, {});
+    mcr::simulation::OriginalVehicleState state;
+    mcr::simulation::OriginalVehicleParameters params;
+    params.low_health_emitter_local = std::array<float, 3>{-0.06F, 0.0F, 0.05F};
+    check(mcr::simulation::step_original_vehicle(state, {}, params, world), "first emitter physics step");
+    check(state.low_health_emitter_source.has_value() && state.low_health_emitter_history_size == 1,
+          "movement publishes the first emitter source");
+    const auto first = state.low_health_emitter_history[0];
+    state.pos_x += 0.5;
+    check(mcr::simulation::step_original_vehicle(state, {}, params, world), "second emitter physics step");
+    check(state.low_health_emitter_history_size == 2 && state.low_health_emitter_history[1] == first &&
+          state.low_health_emitter_history[0] == *state.low_health_emitter_source,
+          "emitter history retains the prior movement source");
+}
+
+void test_captured_emitter_source() {
+    // r121 tick 518, before the contact pass changes the vehicle's Z.
+    mcr::simulation::OriginalVehicleState state;
+    state.pos_x = std::bit_cast<double>(0x4015ee3ac0c62e4dULL);
+    state.pos_y = std::bit_cast<double>(0xbff8a09edbf8b9bbULL);
+    state.pos_z = std::bit_cast<double>(0xbf6eb852da740db4ULL);
+    state.yaw = std::bit_cast<double>(0x3ff921fb54524550ULL);
+    state.pitch = std::bit_cast<double>(0x3fb319d368000000ULL);
+    state.roll = std::bit_cast<double>(0x8000000000000000ULL);
+    const auto result = mcr::simulation::original_low_health_emitter_source(state,
+        {std::bit_cast<float>(0xbd7fcb44U), 0.0F, 0.05F});
+    check(std::bit_cast<std::uint32_t>(result[0]) == 0x40af71d6U &&
+          std::bit_cast<std::uint32_t>(result[1]) == 0xbfcd77c1U &&
+          std::bit_cast<std::uint32_t>(result[2]) == 0x3d29cd69U,
+          "captured pre-contact original emitter source");
+}
+
 void test_captured_particle_positions() {
     // Original r119: frames 520, 560 and 600; adjacent history entries,
     // particle velocities and outputs retained as exact float32 bit patterns.
@@ -349,6 +382,8 @@ void test_mixed_pickup_mine_order() {
 } // namespace
 
 int main() {
+    test_emitter_history_advances_with_physics();
+    test_captured_emitter_source();
     test_captured_particle_positions();
     test_set_below_thirty_only();
     test_presentation_only_while_alive_and_latched();

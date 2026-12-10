@@ -225,6 +225,15 @@ int run_asset_checks(const std::filesystem::path& path) {
                              std::to_string(variant) + ")");
 
             const auto params = OriginalVehicleParameters::from_model_index(model, row->engine, row->tire, row->armor);
+            if (model == 0U && variant == 8) {
+                auto emitter_params = params;
+                check(apply_original_model_collision_ellipse(emitter_params, *payload) &&
+                      emitter_params.low_health_emitter_local.has_value() &&
+                      bits_of((*emitter_params.low_health_emitter_local)[0]) == 0xbd7fcb44U &&
+                      bits_of((*emitter_params.low_health_emitter_local)[1]) == 0U &&
+                      bits_of((*emitter_params.low_health_emitter_local)[2]) == 0x3d4ccccdU,
+                      "model-0 plume emitter matches original r121 capture");
+            }
             const auto inputs = original_vehicle_collision_inputs(*payload, params);
             check(inputs.has_value() && inputs->valid(), "pass inputs from payload and parameters");
             if (inputs && variant == 8) {

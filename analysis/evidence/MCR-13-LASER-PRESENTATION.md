@@ -1175,3 +1175,19 @@ ctest --preset dev -R '^fun-low-health-latch$' --output-on-failure
 ```
 
 The original source history is written at `0x409491..0x409508` using the vehicle's rotation matrix and model-derived emitter offset. At initialization `0x408214..0x408220` derives the offset's x component from model field `+0x808` times the float32 constant `0.7`; the other two captured components are 0 and 0.05. Recovering and validating its native production and publication is required before drawing a trustworthy plume. A preliminary calculation using the post-step position, stored rotation matrix and emitter offset matched 193 of 258 coordinate values from the 86 alive r119 snapshots; 65 differed by more than `1e-7` (maximum absolute error 0.003750004; the diagnostic uses double rather than x87 extended intermediates). At tick 518, for example, post-step z is 0 while the history reflects an earlier z. This indicates that post-step inputs alone do not reliably describe the history-write moment; capture the actual calling context before using them as a source. Reproduce with `python3 analysis/qa_harness/fun_car_effect_history_compare.py analysis/raw/qa-harness/mcr13-r119-car-effect-state/qa-io/fun_car_effect_step_state.bin`.
+
+## Pre-contact emitter history (round 121)
+
+The r121 isolated original run instruments the verified call from `0x408534` to `FUN_00408230`, immediately after `FUN_00408590` (RVA `0x8590`) returns and before the coordinator's ground/contact pass. The hook records P1 state, calls the original anchor routine, and does not prepare the emitter. Its manifest reports verified hooks, race entry, exit 0 and profile restoration. Executable SHA-256 is `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
+
+**Observed:** `original_low_health_emitter_source` reproduces all 261 float32 coordinates in 87 captured pre-contact movement snapshots exactly using each snapshot's pose and local emitter offset. Across consecutive snapshots, all 1,978 captured older history entries shift by one position. This resolves the r120 discrepancy: final post-contact position is not always the position used to write history. For example at tick 518 the movement-boundary z is approximately −0.00375, while the post-contact z is 0. The model-0 offset is `(-0.0624497086, 0, 0.05)` in that capture.
+
+Native physics now publishes the model-derived source and shifts a 24-entry history at its corresponding pre-contact point when model data is available. It derives local x from `float32(+0x808 * 0.7f)` at `0x408214..0x408220`. The headless regression covers source arithmetic and history advancement; a model-0 canonical DAT asset test checks the captured emitter offset. No claim is made that native vehicle physics, other models, controlled non-physics targets, respawn history, sprite ordering or complete rendered frames match this capture. The plume ring and history are not yet connected to the renderer.
+
+Reproduce the original run with the round-119 command, run name `mcr13-r121-emitter-movement` and `FUN_COSMETIC_RNG_TRACE` omitted. It additionally writes `fun_car_effect_movement_state.bin`. Validate locally:
+
+```sh
+c++ -std=c++20 -I include analysis/qa_harness/fun_car_effect_emitter_verify.cpp build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a -o /tmp/mcr-car-emitter-verify
+/tmp/mcr-car-emitter-verify analysis/raw/qa-harness/mcr13-r121-emitter-movement/qa-io/fun_car_effect_movement_state.bin
+ctest --preset dev -R '^(fun-low-health-latch|vehicle-collision-extents-local-asset)$' --output-on-failure
+```

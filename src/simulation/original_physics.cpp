@@ -937,6 +937,11 @@ bool apply_original_model_collision_ellipse(
     params.bounding_radius = radius;
     params.aspect_scale = aspect;
     params.wheel_radius = wheel_radius;
+    const auto extents = original_vehicle_collision_extents(model);
+    params.low_health_emitter_local = extents
+        ? std::optional<std::array<float, 3U>>{{
+            store_x87_float(static_cast<long double>((*extents)[2U]) * 0.7F), 0.0F, 0.05F}}
+        : std::nullopt;
     return true;
 }
 
@@ -1057,10 +1062,8 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
     return result;
 }
 
-std::array<std::array<double, 3U>, 4U>
-transform_original_vehicle_contact_anchors(
-    const OriginalVehicleState& state,
-    const OriginalVehicleContactAnchors& anchors) noexcept {
+static std::array<std::array<float, 4U>, 3U> original_vehicle_rotation_matrix(
+    const OriginalVehicleState& state) noexcept {
     // FUN_004250e0 initializes a row-major 3x4 identity transform. The three
     // FUN_004252c0 calls left-multiply X(roll), Y(-pitch), then Z(yaw), with
     // each x87 result stored back to float before the next rotation.
@@ -1095,6 +1098,31 @@ transform_original_vehicle_contact_anchors(
     rotate(0U, static_cast<float>(state.roll));
     rotate(1U, -static_cast<float>(state.pitch));
     rotate(2U, static_cast<float>(state.yaw));
+
+    return matrix;
+}
+
+std::array<float, 3U> original_low_health_emitter_source(
+    const OriginalVehicleState& state, const std::array<float, 3U>& local) noexcept {
+    const auto matrix = original_vehicle_rotation_matrix(state);
+    const std::array<float, 3U> origin{static_cast<float>(state.pos_x),
+        static_cast<float>(state.pos_y), static_cast<float>(state.pos_z)};
+    std::array<float, 3U> source{};
+    for (std::size_t axis = 0; axis < 3U; ++axis) {
+        long double value = static_cast<long double>(matrix[axis][2U]) * local[2U] +
+                            static_cast<long double>(matrix[axis][1U]) * local[1U];
+        value += static_cast<long double>(matrix[axis][0U]) * local[0U];
+        value += static_cast<long double>(matrix[axis][3U]);
+        source[axis] = store_x87_float(value + origin[axis]);
+    }
+    return source;
+}
+
+std::array<std::array<double, 3U>, 4U>
+transform_original_vehicle_contact_anchors(
+    const OriginalVehicleState& state,
+    const OriginalVehicleContactAnchors& anchors) noexcept {
+    auto matrix = original_vehicle_rotation_matrix(state);
 
     constexpr float uniform_scale = 0.7F;
     for (auto& row : matrix) {
@@ -1962,6 +1990,19 @@ bool step_original_vehicle(
         state.push_vec = {static_cast<float>(amplitude * hazard.dx * kInvDiv),
                           static_cast<float>(amplitude * hazard.dy * kInvDiv),
                           static_cast<float>(amplitude * hazard.dz * kInvDiv)};
+    }
+
+    // FUN_00408590 publishes the plume history head before the subsequent
+    // ground/contact pass; exposing this snapshot preserves that call order.
+    state.low_health_emitter_source = params.low_health_emitter_local
+        ? std::optional{original_low_health_emitter_source(state, *params.low_health_emitter_local)}
+        : std::nullopt;
+    if (state.low_health_emitter_source) {
+        for (std::size_t i = state.low_health_emitter_history.size() - 1U; i > 0U; --i)
+            state.low_health_emitter_history[i] = state.low_health_emitter_history[i - 1U];
+        state.low_health_emitter_history[0] = *state.low_health_emitter_source;
+        if (state.low_health_emitter_history_size < state.low_health_emitter_history.size())
+            ++state.low_health_emitter_history_size;
     }
 
     // 2. FUN_00408230 produces four transformed anchors; FUN_004083f0 reduces

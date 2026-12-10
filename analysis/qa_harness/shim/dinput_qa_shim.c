@@ -2496,6 +2496,29 @@ static void __fastcall hook_rear_dispatch(void* manager, uint32_t unused,
     ((fn_rear_dispatch_t)(uintptr_t)0x0040FCD0U)(manager, object, victim);
 }
 
+/* Snapshot after the original movement routine writes its emitter history,
+ * before the subsequent anchor update and coordinator contact pass. */
+static void __fastcall hook_car_effect_after_movement(void* car, uint32_t unused) {
+    (void)unused;
+    if (g_fun_car_effect_state && g_in_race && g_race_coord &&
+        rd_u32(g_race_coord, OFF_COORD_PARTICIPANTS) >= 2U &&
+        car == g_race_coord + OFF_COORD_CAR0 + 0xbb8U) {
+        const uint32_t tick = rd_u32(g_race_coord, OFF_COORD_TICK);
+        if (tick >= 510U && tick <= 630U) {
+            static HANDLE file = INVALID_HANDLE_VALUE;
+            if (file == INVALID_HANDLE_VALUE)
+                file = CreateFileA(QA_IO_DIR "\\fun_car_effect_movement_state.bin", GENERIC_WRITE,
+                                   FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (file != INVALID_HANDLE_VALUE) {
+                DWORD written = 0U;
+                WriteFile(file, &tick, sizeof(tick), &written, 0);
+                WriteFile(file, car, 0xbb8U, &written, 0);
+            }
+        }
+    }
+    ((void (__thiscall *)(void*))(uintptr_t)0x00408230U)(car);
+}
+
 typedef struct HookSite {
     const char* name;
     uint32_t    call_va;
@@ -2504,6 +2527,7 @@ typedef struct HookSite {
 } HookSite;
 
 static const HookSite g_hook_sites[] = {
+    { "car_effect_after_movement", 0x00408534U, 0x00408230U, (void*)hook_car_effect_after_movement },
     { "rear_bounds", 0x0040F92CU, 0x004083F0U, (void*)hook_rear_bounds },
     { "rear_dispatch", 0x0040FA12U, 0x0040FCD0U, (void*)hook_rear_dispatch },
     { "cosmetic_low_health", 0x0040B770U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
@@ -2605,6 +2629,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 1: fail-closed verification of every 5-byte call rel32 signature. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if (s->hook_fn == (void*)hook_car_effect_after_movement && !g_fun_car_effect_state) continue;
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
@@ -2650,6 +2675,7 @@ static int install_hooks_fail_closed(void) {
     /* Pass 2: atomic per-site rel32 redirect. */
     for (unsigned int i = 0; i < count; ++i) {
         const HookSite* s = &g_hook_sites[i];
+        if (s->hook_fn == (void*)hook_car_effect_after_movement && !g_fun_car_effect_state) continue;
         if (s->hook_fn == (void*)hook_rear_bounds && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_rear_dispatch && !g_fun_rear_order_trace) continue;
         if (s->hook_fn == (void*)hook_audio_enqueue && !g_audio_trace && !g_frontend_audio_trace) continue;
