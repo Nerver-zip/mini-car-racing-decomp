@@ -162,3 +162,23 @@ MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_EMP_SAME_MODEL
 python3 analysis/qa_harness/fun_emp_target_motion_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r176-emp-sorted-smoke-native
 python3 analysis/qa_harness/fun_emp_gameplay_frame_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/frames analysis/raw/qa-harness/mcr13-r176-emp-sorted-smoke-native
 ```
+
+
+## Victim body lean and two-car smoke ordering (rounds 177–180)
+
+**Original observation:** the isolated r177 `mcr13-r177-emp-target-mesh` run captured the target's call-through mesh draws at ticks 529 and 538 in both viewports. Hooks, race entry, exit and profile restoration succeeded. Its independently captured target crops are RGB565-identical to r161. At tick 538, 373 of the prior 378 differing pixels overlap the Original body draw; 229 retain that body's drawn value in the final Original frame. The target scene record changes from angles `(0, 0, 0)` at tick 529 to `(0, 0, -88)` at tick 538. This bounds the car-draw attribution; it does not prove the cause of all 378 pixels.
+
+**Static and native analysis:** the pinned executable (SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`) computes the lateral-acceleration body lean in `FUN_0040b9c0` (RVA `0xb9c0`, `0x40b9d2..0x40bad9`, `0x40bb5d..0x40bb82`); its shadow roll omits it at `0x40bc33`. Native already used this rule for the local car, but the controlled target body did not. At native tick 434, the measured physical roll is zero and drift lean is `-0.0084950579`; its quantized scene roll is `-88`. Applying this lean to the target body reduces the tick 538 crop from 378 to 78 differences without changing the target shadow's roll. This is a prepared initially stationary target, not general impact-pose verification.
+
+The r161 Original queue puts the type-2 projectile smoke after both cars at ticks 529 and 530, but between the effects and shooter at ticks 534, 538 and 545. The native path previously partitioned smoke only around the shooter, which put it ahead of the target at those later ticks. Native now partitions it around both cars and sorts it with effects within the between-car phase. Other scene phases, equal-depth ties and general multi-object ordering remain unverified.
+
+In the independently background-registered 105×85 target crops, r180 differs in **0, 0, 0, 0, 1, 0, 0** RGB565 pixels at Original ticks 529, 530, 534, 538, 545, 560 and 579. The one remaining mismatch at tick 545 is at Original pixel `(368,97)` (`0x0800` versus native `0x1000`); the r162 upper-view sprite captures show that value is already present before the three EMP sprite draws and is unchanged by them. Its precise source is unverified. Background registration still differs by 398–557/27,075 pixels across these frames; this is not full-viewport parity or a claim for other encounters. The target-motion/effect verifier still passes eight pose samples and 21 effect records.
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r177-emp-target-mesh --drivers 2 --buy weapon:6 --model 4 --model1 4 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2486243,0,3141593,-1000000,0 --pose-tick 499 --end-tick 550 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim SCENE_DUMP=1 --shim FUN_CAR_MESH_PIXELS=2 --shim FUN_CAPTURE=529 --shim FUN_CAPTURE=538 --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_emp_target_lean_verify.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r177-emp-target-mesh/qa-io analysis/raw/qa-harness/mcr13-r176-emp-sorted-smoke-native
+MCR_QA_FUN_EMP_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_EMP_SAME_MODEL=1 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=424,425,426,430,434,441,456,475 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r180-emp-two-car-smoke --timeout 180
+python3 analysis/qa_harness/fun_emp_target_motion_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io analysis/raw/qa-harness/mcr13-r180-emp-two-car-smoke
+python3 analysis/qa_harness/fun_emp_gameplay_frame_compare.py analysis/raw/qa-harness/mcr13-r161-emp-impact-same-model/qa-io/frames analysis/raw/qa-harness/mcr13-r180-emp-two-car-smoke --max-target-differences 0 0 0 0 1 0 0
+```

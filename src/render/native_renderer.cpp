@@ -1161,7 +1161,7 @@ struct NativeRenderer::Impl {
                 if (race_weapon_meshes[i].after_car == after_car)
                     entries.push_back({race_weapon_meshes[i].scene_depth, false, i});
             for (std::size_t i = 0; i < race_sorted_smoke.size(); ++i)
-                if (race_sorted_smoke[i].after_car == after_car)
+                if (race_sorted_smoke[i].vehicle_phase == (after_car ? 2U : 0U))
                     entries.push_back({race_sorted_smoke[i].scene_depth, true, i});
             std::stable_sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
                 return a.depth == b.depth ? a.smoke > b.smoke : a.depth < b.depth;
@@ -1191,6 +1191,32 @@ struct NativeRenderer::Impl {
                         sprite.palette, sprite.left, sprite.top, sprite.layer,
                         sprite.visibility ? &*sprite.visibility : nullptr))
                     throw std::runtime_error("race effect sprite rejected its frame buffer");
+            }
+        };
+        const auto draw_between_cars = [&] {
+            struct Entry { std::int32_t depth; bool smoke; std::size_t index; };
+            std::vector<Entry> entries;
+            for (std::size_t i = 0; i < race_effect_sprites.size(); ++i)
+                if (race_effect_sprites[i].vehicle_phase == 1U)
+                    entries.push_back({race_effect_sprites[i].scene_depth, false, i});
+            for (std::size_t i = 0; i < race_sorted_smoke.size(); ++i)
+                if (race_sorted_smoke[i].vehicle_phase == 1U)
+                    entries.push_back({race_sorted_smoke[i].scene_depth, true, i});
+            std::stable_sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) {
+                return a.depth < b.depth;
+            });
+            for (const auto& entry : entries) {
+                if (entry.smoke) {
+                    if (!composite_native_smoke_ribbons_rgb565(resolved_pixels, surface_width,
+                            surface_height, race_sorted_smoke[entry.index].quads, race_smoke_noise_table))
+                        throw std::runtime_error("sorted race smoke rejected its frame buffer");
+                } else {
+                    const auto& sprite = race_effect_sprites[entry.index];
+                    if (!composite_original_weapon_sprite(resolved_pixels, surface_width, surface_height,
+                            sprite.frame, sprite.palette, sprite.left, sprite.top, sprite.layer,
+                            sprite.visibility ? &*sprite.visibility : nullptr))
+                        throw std::runtime_error("race effect sprite rejected its frame buffer");
+                }
             }
         };
         if (race_projection_enabled) draw_effect_phase(0U);
@@ -1503,7 +1529,7 @@ struct NativeRenderer::Impl {
         const bool ghost_enabled = race_projection_enabled && race_ghost.has_value();
         if (ghost_enabled && !race_ghost->over_player) draw_ghost();
         if (race_projection_enabled && (!ghost_enabled || !race_ghost->over_player))
-            draw_effect_phase(1U);
+            draw_between_cars();
         raster_car(scene.get(), native_projection ? &*native_projection : nullptr,
                    race_visibility ? &*race_visibility : nullptr,
                    race_visibility_top, race_visibility_mask, true);
@@ -1564,7 +1590,7 @@ struct NativeRenderer::Impl {
         std::vector<std::uint8_t> player_covered;
         if (ghost_enabled && race_ghost->over_player) {
             player_covered = covered;
-            draw_effect_phase(1U);
+            draw_between_cars();
             draw_ghost();
             covered.swap(player_covered);
         }

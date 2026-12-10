@@ -3119,7 +3119,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                  static_cast<float>(car.pos_y - car.forward_y * original_camera_center),
                                  static_cast<float>(car.pos_z - car.forward_z * original_camera_center)};
                 pose.yaw = static_cast<float>(car.yaw - std::numbers::pi / 2.0);
-                pose.pitch = static_cast<float>(car.pitch); pose.roll = static_cast<float>(car.roll);
+                pose.pitch = static_cast<float>(car.pitch);
+                // FUN_0040b9c0 adds lateral-acceleration lean to the body,
+                // including controlled participants; the shadow omits it.
+                pose.roll = static_cast<float>(car.roll +
+                    static_cast<double>(simulation::original_vehicle_visual_drift_roll(car)));
                 pose.steer = car.visual_steer_angle; pose.spin = car.wheel_spin;
                 pose.layer = static_cast<std::uint8_t>(car.surface_material) & 0x7fU;
                 sample = pose;
@@ -3143,7 +3147,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 ghost_vehicle.prepared_race_body_source->z_alignment_reference,
                 sample->yaw, sample->steer, sample->spin,
                 captured_a1_face_orientation_matrix(), captured_a1_light,
-                sample->pitch, sample->roll, sample_rows);
+                qa_target ? render::original_render_angle(sample->pitch) : sample->pitch,
+                qa_target ? render::original_render_angle(sample->roll) : sample->roll, sample_rows);
             const auto* pose = std::get_if<render::NativePickerProjection>(&pose_result);
             if (!pose) return;
             render::NativeRaceGhost ghost;
@@ -5276,6 +5281,15 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 {body_coordinate(active_state.pos_x, active_state.forward_x),
                  body_coordinate(active_state.pos_y, active_state.forward_y),
                  body_coordinate(active_state.pos_z, active_state.forward_z)});
+            std::optional<std::int32_t> smoke_target_depth;
+            if (qa_target_view && qa_target_view->car_active) {
+                const auto& target = *qa_target_view;
+                const auto depth = render::project_affine_queue_point_bounded(smoke_queue_projection,
+                    {body_coordinate(target.pos_x, target.forward_x),
+                     body_coordinate(target.pos_y, target.forward_y),
+                     body_coordinate(target.pos_z, target.forward_z)});
+                if (depth) smoke_target_depth = depth.point.depth;
+            }
             const auto smoke_positions = active_smoke_pool.scene_sort_positions();
             const std::optional<render::NativeVisibilityGrid> smoke_visibility_grid =
                 course.visibility ? std::optional<render::NativeVisibilityGrid>(
@@ -5308,7 +5322,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         // FUN_00423a20 adds 10000 to every projected type-2 key.
                         const auto key = render::original_biased_scene_depth(depth.point.depth);
                         sorted_smoke.push_back({std::move(wheel_quads), key,
-                                                key > body_depth.point.depth});
+                            render::effect_vehicle_draw_phase(key, body_depth.point.depth,
+                                                              smoke_target_depth)});
                         continue;
                     }
                 }
@@ -6002,6 +6017,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                       << " forward=" << target.forward_x << ',' << target.forward_y
                                       << " health=" << target.current_health << " active=" << target.car_active
                                       << " respawn=" << target.respawn_timer << '\n';
+                                trace << "target_orientation=" << target.yaw << ',' << target.pitch << ','
+                                      << target.roll << " drift_roll="
+                                      << simulation::original_vehicle_visual_drift_roll(target)
+                                      << " steer=" << target.visual_steer_angle
+                                      << " spin=" << target.wheel_spin << '\n';
                                 if (qa_target_low_health) {
                                     trace << "plume_history_size=" << unsigned(target.low_health_emitter_history_size)
                                           << " cursor=" << qa_target_low_health->particle_cursor() << '\n';

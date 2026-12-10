@@ -1903,9 +1903,11 @@ static void __fastcall hook_swarmer_mesh_draw(void* object, uint32_t unused,
         }
     }
     if (g_fun_car_mesh_pixels && g_race_coord && object && car_rows < 4U &&
-        (tick == 504U || tick == 510U)) {
+        ((g_fun_car_mesh_pixels == 1U && (tick == 504U || tick == 510U)) ||
+         (g_fun_car_mesh_pixels == 2U && (tick == 529U || tick == 538U)))) {
         const uint8_t* scene = g_race_coord + 0x843cU;
-        if (rd_u32(scene, 0x1a9a4U) == (uint32_t)(uintptr_t)object) {
+        const uint32_t car_slot = g_fun_car_mesh_pixels == 2U ? 1U : 0U;
+        if (rd_u32(scene, 0x1a9a4U + car_slot * 4U) == (uint32_t)(uintptr_t)object) {
             car_framebuffer = rd_u32(object, 0U);
             if (car_framebuffer < 0x10000U || car_framebuffer >= 0x7fff0000U ||
                 rd_u32(object, 0x14U) != 640U) car_framebuffer = 0U;

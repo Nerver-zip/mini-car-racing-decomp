@@ -12,6 +12,7 @@ from PIL import Image
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('original', type=Path, help='Original frames directory')
 parser.add_argument('native', type=Path, help='native capture output directory')
+parser.add_argument('--max-target-differences', type=int, nargs=7, help='per-frame regression limits')
 args = parser.parse_args()
 mask = np.ones((180, 200), dtype=bool)
 mask[40:125, 65:170] = False  # exclude the impact target from registration
@@ -19,8 +20,8 @@ def rgb565(rgb):
     value = rgb.astype(np.uint16)
     return ((value[:, :, 0] >> 3) << 11) | ((value[:, :, 1] >> 2) << 5) | (value[:, :, 2] >> 3)
 
-for original_tick, native_tick in ((529, 425), (530, 426), (534, 430), (538, 434),
-                                   (545, 441), (560, 456), (579, 475)):
+for index, (original_tick, native_tick) in enumerate(((529, 425), (530, 426), (534, 430), (538, 434),
+                                   (545, 441), (560, 456), (579, 475))):
     original = np.asarray(Image.open(args.original / f'frame_{original_tick:06}.ppm').convert('RGB'))
     native = np.asarray(Image.open(args.native / f'deathmatch-track-0-tick-{native_tick}.png').convert('RGB'))
     if original.shape != (460, 640, 3) or native.shape != (480, 640, 3):
@@ -41,3 +42,6 @@ for original_tick, native_tick in ((529, 425), (530, 426), (534, 430), (538, 434
     print(f'Original={original_tick} native={native_tick} offset={dx},{dy} '
           f'background_different={background_diff}/{int(mask.sum())} '
           f'target_different={int(differences.sum())}/{differences.size}')
+
+    if args.max_target_differences is not None and int(differences.sum()) > args.max_target_differences[index]:
+        raise SystemExit(f'frame {original_tick}: target difference exceeds regression limit')

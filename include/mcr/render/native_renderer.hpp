@@ -116,7 +116,7 @@ struct NativeRaceEffectSprite {
 struct NativeSortedSmoke {
     std::vector<NativeSmokeRibbonQuad> quads;
     std::int32_t scene_depth{};
-    bool after_car{};
+    std::uint8_t vehicle_phase{};
 };
 
 struct NativeRenderProfile {

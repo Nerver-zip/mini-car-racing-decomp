@@ -1191,7 +1191,7 @@
   },
   "fn_00424610": {
    "binary_understanding": "analyzed",
-   "rationale": "Pinned signed key comparisons, six captured EMP vehicle-hit queues and one smoke draw establish bounded effect/car/smoke ordering. The native viewer applies the type-2 depth bias and partitions effects and dynamic smoke around rendered vehicles; the complete scene queue, ties and other objects remain incomplete. See MCR-13-MISSILE-VISUAL.md."
+   "rationale": "Pinned signed key comparisons, six captured EMP vehicle-hit queues and one smoke draw establish bounded effect/car/smoke ordering. Smoke moves between the two cars in later samples; the native viewer applies the type-2 depth bias, partitions smoke and effects around both rendered vehicles and depth-sorts them in the between-car phase; the complete scene queue, ties and other objects remain incomplete. See MCR-13-MISSILE-VISUAL.md."
   },
   "fn_00407a70": {
    "binary_understanding": "analyzed",
