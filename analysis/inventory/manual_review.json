@@ -981,7 +981,7 @@
   },
   "fn_00408110": {
    "fidelity": "verified_bounded",
-   "scope": "35-course start-grid matrix matches corrected extent/camera-center arithmetic.",
+   "scope": "35-course start-grid matrix matches corrected extent/centre arithmetic. Round 23: +0x7dc is the per-model centre (s*(P2+P3)/2) that FUN_0040b9c0 subtracts for the render anchor; model 0 matches the Original slot-14 implied centre exactly, models 1 to 7 are asset-pinned native values.",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md"
    ]
@@ -1102,7 +1102,7 @@
   },
   "fn_00410460": {
    "fidelity": "verified_bounded",
-   "scope": "Round 22 (2026-12-11): the integrated destruction burst (FUN_00410460 at 0x420548, after FUN_0040c840 and FUN_0040d380) uses the shared cosmetic LCG. Seeded replays with the prepared pose reproduce the Original's cosmetic end states at tick 499 (62 draws) and tick 584 (hit draw plus 68 draws), and the seed-zero A1 capture matches RNG end state and nine particle velocities to binary32 precision. Open: the cluster fragment draw (697) is not replayed; particle ring positions and object assignments for Fun are not drawn; pre-race tick -1 draws are seeded, not reproduced.",
+   "scope": "Round 22 (2026-12-11): the integrated destruction burst (FUN_00410460 at 0x420548, after FUN_0040c840 and FUN_0040d380) uses the shared cosmetic LCG. Seeded replays with the prepared pose reproduce the Original's cosmetic end states at tick 499 (62 draws) and tick 584 (hit draw plus 68 draws), and the seed-zero A1 capture matches RNG end state and nine particle velocities to binary32 precision. Round 23: the cluster fragment draw at 697 replays with the seed (3539360597 to 159719620); the drive loop, QA fixtures and hosted cars run the burst through run_fun_destroyed_pass (unit-tested, not captured). Open: particle ring positions and object assignments for Fun are not drawn; pre-race tick -1 draws are seeded, not reproduced.",
    "evidence": [
     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"

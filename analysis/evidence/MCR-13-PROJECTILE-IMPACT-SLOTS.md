@@ -290,19 +290,75 @@ Replays use `analysis/qa_harness/fun_pair_replay.cpp` compiled against `build/de
 
 Pickup replacement (`FunRefillWorld::replace`) takes the objective stream (`FunGameplayRng`, FUN_0044ec20, `0x46f1ec`), not the cosmetic LCG (`0x470c4c`). The burst and the vehicle-hit draw use only the cosmetic stream, so the two cannot reorder each other. `ctest --preset dev` (132 tests, one asset-gated skip) and `ctest --preset core` (125 tests) pass after the change.
 
-### Open after round 22
+### Open after round 22 (items 1, 2, 4 and 5 closed in round 23 below)
 
-1. Slot 14 y offset (0.0144) and the model used for the Original's P0 anchor.
-2. Cluster fragment draw at 697 (`mcr13-x2-cluster-frag-pix-a`) not replayed with the seed.
+1. Slot 14 y offset (0.0144) and the model used for the Original's P0 anchor. Closed (round 23): the Original's P0 is model 0.
+2. Cluster fragment draw at 697 (`mcr13-x2-cluster-frag-pix-a`) not replayed with the seed. Closed (round 23).
 3. The Original's pre-race draws at tick -1 are not reproduced natively; the replays seed the state directly.
 4. The render anchor is the previous tick's pose (matches the two captures). The Original publishes the anchor in the render path, so its cadence may differ on the drive loop; the drive loop uses the current pose.
 5. Other participants in the drive loop (QA fixtures and hosted cars) do not run the destroyed-pass hook.
 6. The 14 particle ring positions and object assignments of the Fun burst are not drawn; debris rendering remains open.
 
+## Model centre, slot 14 y, drive-loop anchor and seeded cluster draw (MCR-13 round 23, 2026-12-11)
+
+Pinned build SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+(`/mnt/asphalt/AsphaltDuell.exe`, checked with `sha256sum`). Disassembly: `analysis/raw/mcr13-combat/text.dis`.
+
+### Model centre and render anchor (observed in x86)
+
+- `FUN_00408110` (`0x408110..0x4081f9`) takes a bounds pointer P and an offset pointer Q, and the scale argument 17.6f pushed by its callers at `0x41fd78` and `0x4228e2`. The scale is `s = 17.6f / 25.6f * 0.88f` (`0x408110..0x408120`). It writes `+0x7cc = s*Q0`, `+0x7d0 = s*Q1`, `+0x7d4 = s*P0`, `+0x7d8 = s*P1` and `+0x7dc = s*(P2+P3)/2` (`0x408168..0x408178`). The contact local points subtract `+0x7dc` at `0x4081c4..0x4081dd` and in `FUN_00408230` (`0x4082ea`, `0x408305`).
+- `FUN_00417950` (`0x417950..0x4179bf`) fills P from four integer fields of the model object (`+0x5c`, `+0x94`, `+0x60`, `+0x7c`) times `1/2560` (`0x45c628`), and Q from the header floats `+0x2b8` and `+0x2b4` times `0.1` (`0x45c60c`).
+- The model object comes from table `0x22de0`, indexed by the car model index at `+0x23ca4` (`0x4228b4..0x4228b9`; the `0x41fd..` caller uses the same field). The two `FUN_00408110` calls write the car-0 record at `0x234b8`. Car records are `0xbb8` apart (`lea 0x234b8(%esi,%eax,8)` at `0x421631`, `0x4217fd`). The producer of the four integer bounds (`+0x5c..+0x7c` in the model object) is not located in `0x417ae0..0x428200`, so the per-model derivation is inferred from the native formula (see the table).
+- `FUN_0040b9c0` writes the render anchor `+0xb68` at `0x40bada..0x40bb17`: `anchor_k = float(float(pos_k) - float(forward_k) * (+0x7dc))`, with the pairs `(+0x6f8+8k, +0x750+8k)` loaded at `0x40baed..0x40bb02`. The `fstps` of pos and forward before the multiply make the rounding explicit. The pairing (position at `+0x6f8` and forward at `+0x750`) is inferred from the readers and the nitro header.
+- Other `+0x7dc` readers that recompute the same anchor: `0x40e993..0x40e9cf` and the per-car loops at `0x421638..0x42165d` and `0x421804..0x421829`.
+- Consumers that do not use the centre: the plume source (`0x4094c3..0x409508`, `0x40b0ff..0x40b3ee`) and the Nitro block (`0x40bebd..0x40c0f8`) read position `+0x6f8` and matrix columns 0 to 2 at `+0x56c..+0x574`. `FUN_004250e0` (`0x4250e0`) zeroes the matrix translation column (`+0x578`, `+0x588`, `+0x598` are 0; nothing later writes them). The Nitro origin is the position, not the anchor. The `fun_nitro_flame_emitter.hpp` note that column 3 is the render origin offset is wrong and is corrected in this round.
+- Native consumers of `field_7dc`: `fun_render_anchor` (destroyed-car burst and explosion), `original_attached_effect_position` (effects attached to a car, the same formula with the current pose), `original_race_shadow_pose` (shadow height), and the contact local points (`transform_original_vehicle_contact_anchors`). The attached-effect and shadow timing against the Original's stored anchor is not verified.
+
+### Per-model centre (native, asset-pinned)
+
+`original_model_contact_anchors` on the canonical DAT. The variant changes only the colour resource; both variants give the same bits (`tests/fun_model_centre_asset_test.cpp`, ctest `fun-model-centre-local-asset`, skips with status 77 without the DAT).
+
+| Model | Variant 8 resource | `field_7dc` bits | Value |
+| ---: | ---: | --- | ---: |
+| 0 | 274 | `0x3d3e3646` | 0.0464384779 |
+| 1 | 287 | `0x3d4c3f7e` | 0.0498652384 |
+| 2 | 261 | `0x3d2cc9bb` | 0.0421845727 |
+| 3 | 300 | `0x3d3c46a8` | 0.0459658206 |
+| 4 | 313 | `0x3d794290` | 0.0608544946 |
+| 5 | 352 | `0x3d421581` | 0.0473837890 |
+| 6 | 326 | `0x3d701064` | 0.0586093813 |
+| 7 | 339 | `0x3d864f5d` | 0.0655810609 |
+
+### Slot 14 y offset: closed by the replay's model setup (observed)
+
+- The Original's P0 in the standoff runs is the default car, model 0. `fun_standoff_run.py` has no model option, and the seed's second field per driver is the emblem (`seeded_profile`), not a car. The round 22 replay used `--model0 4`.
+- The implied Original centre is `pos y - anchor y = -2.4392135 - (-2.4856520) = 0.046438`, equal to the model-0 value above. The model-4 value (0.0608545) produced the 0.0144 difference.
+- Re-run, `mcr13-x2-slot14-pix-a`: `fun_pair_compare.py ... --model0 0 --weapon 0 --rounds 1 --model1 0 --fire-tick 504 --hold-until 510 --end-tick 549 --pose-at` with `FUN_PAIR_PROJECTILE_RNG=3539360597`. Slot 14: 5 of 5 snapshot records match exactly (positions included, max difference 0.0). `COSMETIC,499,3539360597,3566475267` matches the Original. Projectile and P0/P1 compares: max difference 0.0.
+- Same model correction for the other seeded replays: `mcr13-x2-quantum-kill-pix-a` (`--model0 0 --weapon 7 --end-tick 620`) now matches slot 24 and slot 20 (8 of 8 records exact, slot 24 included in the compare); its projectile `z` mismatch at tick 511 (0.01 with model 4) is gone (max difference 4.9e-9). `mcr13-x2-mg-hit-pix-a` (`--model0 0`) is unchanged (`COSMETIC,528,3539360597,159719620`, 4 of 4 records exact).
+- The cluster owner in `mcr13-x1-cluster-frag-a` is model 6 (the route steps P0's selector), so that replay keeps `--model0 6`.
+
+### Cluster-fragment hit draw at 697 (replayed with the seed)
+
+`fun_pair_compare.py analysis/raw/qa-harness/mcr13-x1-cluster-frag-a --model0 6 --weapon -1 --rounds 0 --model1 0 --fire-tick 504 --hold-until 504 --end-tick 760 --collision`, with `FUN_PAIR_PROJECTILE_RNG=3539360597`. Native: `COSMETIC,697,3539360597,159719620`, the Original's state transition (value 2437, the vehicle-hit draw at `0x412691`). All 15 impact records match (9 slot-12 records at 612 to 702 and 6 slot-13 records at 697 to 705), the projectile compare maximum difference is 4.995e-9. The `--collision` form starts both cars at their pre-call poses; the earlier invocations without it drew at 679 or 688 (start pose, not the draw, was wrong).
+
+### Drive loop, QA and hosted destroyed passes (implemented; build and unit tests only)
+
+- `run_fun_destroyed_pass` (`include/mcr/simulation/fun_destruction_effects.hpp`) is the one destroyed pass for the local car (`src/app/native_original_drive_loop.cpp`), `FunQaStationaryParticipants::post_step` and `FunExtraFrontHost::post_step`. It runs after each car's lifecycle `post_step`, uses the anchor stored at the end of the previous update, and stores the current anchor. The drive loop passes `state.tick - 1` as the coordinator tick. Burst and explosion run only when the cosmetic state and effect pool are given.
+- The local latch now runs after the QA and hosted destroyed passes (`0x420653` follows the destroyed loop). Consequence: the QA and hosted low-health latches of the same update precede the local latch. The Original's order between separate cars' latches is not verified.
+- Anchor rounding follows the x86 order: `float(pos)` and `float(forward)` before the multiply, as in `original_attached_effect_position`.
+- Not captured: no headless run destroys a QA fixture or hosted car, because the drive loop needs an SDL window (build-checked and unit-tested only, `tests/fun_destruction_effects_test.cpp`).
+
+### Open after round 23
+
+1. Centre for models other than 0 against the Original: no capture uses a non-default P0. The producer of the model object's bounds fields (`+0x5c..+0x7c`) is not located, and the car-record centres other than car 0 (stride `0xbb8`) are not decoded.
+2. Attached-effect and shadow timing: native uses the current pose, the Original reads the stored `+0xb68` anchor.
+3. The drive-loop destroyed pass for QA and hosted cars is not captured.
+4. The pre-race tick -1 draws remain seeded; particle ring positions and object assignments for Fun are not drawn.
+
 ## Not verified and remaining
 
 1. Pixels: the terrain expiries and the ID 9 fragment hits on a moving car are not pixel-compared. The round-21 blits cover the mine, EMP, cluster, MG and kill records listed above.
-2. RNG: the native vehicle-hit and destruction-burst draws are missing (D-42). The cosmetic cue draws are covered in `MCR-13-COMBAT-PRESENTATION.md`.
+2. RNG: the seeded replays cover the vehicle-hit draws (including the cluster fragment at 697, round 23) and the destruction bursts (D-42). The drive-loop QA and hosted destroyed passes are not captured. The cosmetic cue draws are covered in `MCR-13-COMBAT-PRESENTATION.md`.
 3. The native game's own fire-to-spawn latency (the pair replays were calibrated to the Original's spawn tick 504).
 4. ID 9 (Original capture) and ID 6 lifetime expiry (Original capture).
 5. Attached-effect motion for a moving victim, and pool saturation at 140 entries.

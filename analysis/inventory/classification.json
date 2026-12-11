@@ -1370,8 +1370,10 @@
    "region": "game_code",
    "subsystem_tags": [
     "camera",
+    "collision",
     "input",
     "physics",
+    "rendering",
     "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
@@ -1674,6 +1676,7 @@
    "subsystem_tags": [
     "hud",
     "physics",
+    "race_lifecycle",
     "rendering",
     "vehicle_data"
    ],
@@ -28068,7 +28071,7 @@
  "subsystem_tag_counts": {
   "audio": 42,
   "camera": 11,
-  "collision": 34,
+  "collision": 35,
   "hud": 37,
   "input": 15,
   "menus": 30,
@@ -28076,8 +28079,8 @@
   "particles": 16,
   "persistence": 46,
   "physics": 35,
-  "race_lifecycle": 20,
-  "rendering": 113,
+  "race_lifecycle": 21,
+  "rendering": 114,
   "resources": 50,
   "startup": 56,
   "timing": 6,

@@ -620,10 +620,10 @@
    "verified": 7
   },
   "collision": {
-   "functions": 34,
-   "game_logic": 34,
-   "implemented": 32,
-   "verified": 26
+   "functions": 35,
+   "game_logic": 35,
+   "implemented": 33,
+   "verified": 27
   },
   "hud": {
    "functions": 37,
@@ -668,16 +668,16 @@
    "verified": 28
   },
   "race_lifecycle": {
-   "functions": 20,
-   "game_logic": 20,
-   "implemented": 18,
+   "functions": 21,
+   "game_logic": 21,
+   "implemented": 19,
    "verified": 16
   },
   "rendering": {
-   "functions": 113,
-   "game_logic": 99,
-   "implemented": 101,
-   "verified": 67
+   "functions": 114,
+   "game_logic": 100,
+   "implemented": 102,
+   "verified": 68
   },
   "resources": {
    "functions": 50,
@@ -722,8 +722,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "708b0e13240e6504109900a26a0ca1c53b27b76c40d4dbcb308c541f64ef2272",
-    "manual_review": "34a8f2cce317f7a46517ffe84fd334a7393374679a78e306c2b224208e07dedb"
+    "function_map": "82eabe2e366e4fecc694adac332ed50a05846963f7843804fbbc11237e8022a0",
+    "manual_review": "1bd0f03303d077965167eed0b6501aa5844eee633b06be0de28c1d6f390ea901"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",
