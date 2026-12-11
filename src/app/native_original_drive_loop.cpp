@@ -1414,6 +1414,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     laser_impacts.add(fun_front->world().hits());
                     emp_impacts.add(fun_front->world().hits());
                     projectile_impacts.add(fun_front->world().hits());
+                    projectile_impacts.add_terrain(fun_front->world().expired());
                     if (qa_fun_telemetry && qa_participants)
                         for (const auto& hit : fun_front->world().hits())
                             if (hit.victim > 0U)
@@ -1460,13 +1461,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         extra_front->step(hosted_external);
                         for (std::size_t i = 0; i < extra_front->size(); ++i) {
                             const auto hosted_hits = extra_front->hits(i);
-                            if (hosted_hits.empty()) continue;
-                            // Hosted hits credit the same attribution as the owner's shots.
-                            fun_combat->observe(hosted_hits);
-                            laser_impacts.add(hosted_hits);
-                            emp_impacts.add(hosted_hits);
-                            projectile_impacts.add(hosted_hits);
-                            if (callbacks.on_extra_front_hits) callbacks.on_extra_front_hits(i, hosted_hits);
+                            if (!hosted_hits.empty()) {
+                                // Hosted hits credit the same attribution as the owner's shots.
+                                fun_combat->observe(hosted_hits);
+                                laser_impacts.add(hosted_hits);
+                                emp_impacts.add(hosted_hits);
+                                projectile_impacts.add(hosted_hits);
+                                if (callbacks.on_extra_front_hits) callbacks.on_extra_front_hits(i, hosted_hits);
+                            }
+                            projectile_impacts.add_terrain(extra_front->expired(i));
                         }
                         {
                             // Each hosted projectile manager preserves its own impact/sweep order.

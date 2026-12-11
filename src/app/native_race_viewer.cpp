@@ -2114,7 +2114,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> laser_impact_sprite_bank;
     std::optional<formats::Bm15SpriteBank> emp_hit_sprite_bank;
     std::optional<formats::Bm15SpriteBank> emp_active_sprite_bank;
-    // Accepted-hit impact banks of FUN_00412650 (slots 13, 19 and 20; see fun_projectile_impact_effects.hpp).
+    // Accepted-hit and terrain impact banks of FUN_00412650 and FUN_004128f0 (slots 11, 13, 19 and 20; see fun_projectile_impact_effects.hpp).
+    std::optional<formats::Bm15SpriteBank> impact_slot11_sprite_bank;
     std::optional<formats::Bm15SpriteBank> impact_slot13_sprite_bank;
     std::optional<formats::Bm15SpriteBank> impact_slot19_sprite_bank;
     std::optional<formats::Bm15SpriteBank> impact_slot20_sprite_bank;
@@ -2147,6 +2148,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         for (const auto [offset, frames, bank] : {
                  std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(459151U, 9U, &emp_hit_sprite_bank),
                  std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(501246U, 30U, &emp_active_sprite_bank),
+                 std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(130138U, 10U, &impact_slot11_sprite_bank),
                  std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(178661U, 19U, &impact_slot13_sprite_bank),
                  std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(565031U, 9U, &impact_slot19_sprite_bank),
                  std::tuple<std::size_t, std::size_t, std::optional<formats::Bm15SpriteBank>*>(575374U, 29U, &impact_slot20_sprite_bank)}) {
@@ -4653,6 +4655,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         // Slot k is the k-th BM15 bank of DAT 357 (sprite-object index).
                         const std::optional<formats::Bm15SpriteBank>* bank_slot = nullptr;
                         switch (effect.effect_id) {
+                            case 11U: bank_slot = &impact_slot11_sprite_bank; break;
                             case 13U: bank_slot = &impact_slot13_sprite_bank; break;
                             case 15U: bank_slot = &emp_hit_sprite_bank; break;
                             case 18U: bank_slot = &emp_active_sprite_bank; break;

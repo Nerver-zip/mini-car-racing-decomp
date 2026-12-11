@@ -259,4 +259,8 @@ std::span<const FunFrontProjectileWorld::Hit> FunExtraFrontHost::hits(std::size_
     return hosted_.at(index).front.world().hits();
 }
 
+std::span<const FunProjectileExpiryEvent> FunExtraFrontHost::expired(std::size_t index) const {
+    return hosted_.at(index).front.world().expired();
+}
+
 } // namespace mcr::simulation

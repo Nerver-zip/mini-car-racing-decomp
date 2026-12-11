@@ -209,6 +209,7 @@ public:
     [[nodiscard]] const FunRefillState& equipment(std::size_t index) const;
     [[nodiscard]] const FunParticipantFrontCombat& front(std::size_t index) const;
     [[nodiscard]] std::span<const FunFrontProjectileWorld::Hit> hits(std::size_t index) const;
+    [[nodiscard]] std::span<const FunProjectileExpiryEvent> expired(std::size_t index) const;
 
 private:
     struct Hosted {

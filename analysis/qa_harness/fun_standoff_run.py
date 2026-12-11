@@ -97,6 +97,8 @@ def main() -> int:
     ap.add_argument("--end-tick", type=int, default=900)
     ap.add_argument("--p1-key", action="append", default=[],
                     help="P1 scripted span START:END:0xMASK (batch P1KEY); none = parked")
+    ap.add_argument("--capture-tick", type=int, action="append", default=[],
+                    help="FUN_CAPTURE tick (repeatable); with any tick, SCENE_DUMP=1 writes the effect pool")
     ap.add_argument("--iso", default="/mnt/asphalt")
     ap.add_argument("--timeout", type=int, default=600)
     args = ap.parse_args()
@@ -134,6 +136,10 @@ def main() -> int:
         f"FUN_PROJ_STATE_TRACE={args.end_tick}",
     ]
     lines += [f"P1KEY={s}:{e}:0x{m:02x}" for s, e, m in p1_spans]
+    if any(tick < 0 or tick > args.end_tick for tick in args.capture_tick):
+        raise SystemExit("capture ticks must fall within the run")
+    if args.capture_tick:
+        lines += ["SCENE_DUMP=1"] + [f"FUN_CAPTURE={tick}" for tick in args.capture_tick]
     config = session / "config.txt"
     config.write_text("\n".join(lines) + "\n", encoding="ascii")
 
@@ -196,12 +202,14 @@ def main() -> int:
         manifest["shim_prepare_lines"] = [ln for ln in text.splitlines() if "FUN_PREPARE" in ln][:20]
         manifest["outputs"] = {}
         for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_collision_calls.bin",
-                     "fun_proj_state.bin", "fun_proj_edge_calls.bin", "telemetry.bin", "fun_state.bin"):
+                     "fun_proj_state.bin", "fun_proj_edge_calls.bin", "fun_proj_ground_calls.bin",
+                     "telemetry.bin", "fun_state.bin"):
             path = qa_io / name
             if path.is_file():
                 manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}
         for sub in ("frames", "frames_full"):
             shutil.rmtree(qa_io / sub, ignore_errors=True)
+        manifest["capture_ticks"] = args.capture_tick
         manifest["race_entered"] = "hook_init_step race entered" in text
         if manifest["status"] == "running":
             if manifest.get("runner_exit") != 0:

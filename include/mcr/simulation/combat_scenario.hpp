@@ -32,6 +32,7 @@
 #include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
 #include "mcr/simulation/fun_participant_combat.hpp"
+#include "mcr/simulation/fun_projectile_impact_effects.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
@@ -329,6 +330,9 @@ public:
     [[nodiscard]] std::span<const FunFrontProjectileWorld::Shot> shots(std::uint8_t id) const;
     // Per-update projectile impact and sweep requests, before sound-key routing.
     [[nodiscard]] std::span<const FunProjectileCueRequest> projectile_cue_requests(std::uint8_t id) const;
+    // Accepted-hit and terrain impact effects of all participants (one shared list, as in
+    // the Original effect pool; see fun_projectile_impact_effects.hpp).
+    [[nodiscard]] std::span<const FunProjectileImpactEffect> projectile_impact_effects() const noexcept;
     // Live rear objects deployed by `id` (the pool is shared by all participants).
     [[nodiscard]] std::vector<FunRearMineWorld::Mine> rear_objects(std::uint8_t id) const;
     // Every live rear object in the shared pool, any deployer.
@@ -375,6 +379,7 @@ private:
     std::vector<Participant> participants_;
     FunRearMineWorld rear_;
     FunCombatAttribution combat_;
+    FunProjectileImpactEffects impact_effects_;
     FunModeSession session_;
     bool keep_telemetry_;
     bool vehicle_collisions_;

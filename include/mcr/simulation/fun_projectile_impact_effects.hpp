@@ -20,16 +20,35 @@ namespace mcr::simulation {
 //   ID 2 (0x41276e): attached to the struck car at the contact point, slot 15.
 //   ID 8 (0x41285d): attached to the struck car at the contact point, slot 19.
 //
-// Slots are sprite-object indices (the Nth BM15 bank of DAT 357). Gate bytes
-// read by the dispatch are all 1 in the captured block. ID 0 (machine gun,
-// slot 11) is gated by an argument this list does not reconstruct and is not
-// included. The shared 140-entry effect pool is not modelled.
+//   ID 0 (0x412738): attached to the struck car at the contact point, slot 11,
+//       only when the victim is still alive after the hit (arg4 = the negated
+//       health-below-zero test of FUN_0040c840, captured as destroyed_after_hit).
+//
+// Terrain expiries use FUN_004128f0 (RVA 0x128f0, jump table 0x412aa4) and
+// add_terrain below. Slots are sprite-object indices (the Nth BM15 bank of
+// DAT 357). Gate bytes read by the dispatch are all 1 in the captured block.
+// The shared 140-entry effect pool is not modelled.
 struct FunImpactSlotDefinition {
     std::uint8_t slot;
     std::int16_t countdown;  // sprite object +0x74: ticks per frame
     std::uint8_t frames;     // sprite object +0x6a: frame count
     bool loops;              // sprite object +0x70 bit 1 (bit 0 ends the effect)
 };
+
+// Terrain slot by weapon ID (FUN_004128f0 field reads: +0x1ada0 -> 11 for IDs 0, 5
+// and 9; +0x1ada4 -> 13 for 1 and 3; +0x1ada8 -> 15 for 2 and 6; +0x1adaa -> 16 for 4;
+// +0x1adb2 -> 20 for 7; +0x1adb0 -> 19 for 8). Other IDs return nothing.
+[[nodiscard]] constexpr std::optional<std::uint8_t> fun_terrain_impact_slot(std::int32_t weapon_id) noexcept {
+    switch (weapon_id) {
+        case 0: case 5: case 9: return std::uint8_t{11};
+        case 1: case 3: return std::uint8_t{13};
+        case 2: case 6: return std::uint8_t{15};
+        case 4: return std::uint8_t{16};
+        case 7: return std::uint8_t{20};
+        case 8: return std::uint8_t{19};
+        default: return std::nullopt;
+    }
+}
 
 inline constexpr std::array<FunImpactSlotDefinition, 7> fun_impact_slot_definitions{{
     {11, 6, 10, false},
@@ -58,6 +77,9 @@ struct FunProjectileImpactEffect {
     bool loops{};
 };
 
+// Victim index of a world effect (the dispatch passes -1 as arg5).
+inline constexpr std::uint8_t kWorldVictim = 0xFFU;
+
 class FunProjectileImpactEffects {
 public:
     void clear() noexcept { effects_.clear(); }
@@ -65,9 +87,11 @@ public:
     void add(std::span<const FunFrontProjectileWorld::Hit> hits) {
         for (const auto& hit : hits) {
             if (hit.blocked) continue;  // blocked hits skip FUN_00412650 entirely
+            if (hit.weapon_id == 0 && hit.destroyed_after_hit) continue;  // ID 0 arg4 gate
             std::uint8_t slot = 0U;
             bool attached = false;
             switch (hit.weapon_id) {
+                case 0: slot = 11U; attached = true; break;
                 case 1: case 3: case 5: case 9: slot = 13U; break;
                 case 2: slot = 15U; attached = true; break;
                 case 7: slot = 20U; break;
@@ -81,8 +105,27 @@ public:
             const formats::AsphaltDuellCoursePoint point = attached
                 ? hit.local_impact
                 : formats::AsphaltDuellCoursePoint{hit.position[0], hit.position[1], hit.impact_z};
-            effects_.push_back({point, hit.victim, hit.layer, slot, 0U, definition->countdown,
-                                attached, definition->loops});
+            // Victim field as the dispatch's arg5: the struck car when attached, -1 for world effects.
+            effects_.push_back({point, attached ? hit.victim : kWorldVictim, hit.layer, slot, 0U,
+                                definition->countdown, attached, definition->loops});
+        }
+    }
+
+    // Terrain expiries of the last world update (FUN_004128f0 callers): ground and edge
+    // for every ID, and lifetime for ID 6 only. Each spawns one world effect at the
+    // shot's expiry position with the shot's layer; victim -1 and flag 1 as captured.
+    void add_terrain(std::span<const FunProjectileExpiryEvent> expired) {
+        for (const auto& shot : expired) {
+            const bool terrain = shot.reason == FunProjectileExpiry::ground ||
+                                 shot.reason == FunProjectileExpiry::edge ||
+                                 (shot.reason == FunProjectileExpiry::lifetime && shot.weapon_id == 6);
+            if (!terrain) continue;
+            const auto slot = fun_terrain_impact_slot(shot.weapon_id);
+            if (!slot) continue;
+            const auto definition = find_fun_impact_slot(*slot);
+            if (!definition || effects_.size() >= 140U) continue;
+            effects_.push_back({shot.position, kWorldVictim, static_cast<std::uint8_t>(shot.layer), *slot,
+                                0U, definition->countdown, false, definition->loops});
         }
     }
 

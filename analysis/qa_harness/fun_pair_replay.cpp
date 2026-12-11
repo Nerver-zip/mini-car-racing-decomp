@@ -64,6 +64,7 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/combat_scenario.hpp"
+#include "mcr/simulation/fun_projectile_impact_effects.hpp"
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -571,6 +572,20 @@ int main(int argc, char** argv) {
         world_cues.clear();
         projectile_sounds.clear();
         const auto& record = scenario.step();
+        if (std::getenv("FUN_PAIR_PRINT_IMPACTS")) {
+            // IMPACT,tick,index,slot,frame,countdown,x,y,z,layer,victim,attached (stderr; see fun_proj_compare).
+            std::size_t index = 0;
+            for (const auto& effect : scenario.projectile_impact_effects()) {
+                std::fprintf(stderr, "IMPACT,%llu,%zu,%u,%u,%d,%.9g,%.9g,%.9g,%d,%d,%d\n",
+                             static_cast<unsigned long long>(record.tick), index++,
+                             static_cast<unsigned>(effect.slot), static_cast<unsigned>(effect.frame),
+                             static_cast<int>(effect.countdown),
+                             static_cast<double>(effect.position.x), static_cast<double>(effect.position.y),
+                             static_cast<double>(effect.position.z), static_cast<int>(static_cast<std::int8_t>(effect.layer)),
+                             effect.victim == mcr::simulation::kWorldVictim ? -1 : static_cast<int>(effect.victim),
+                             effect.attached ? 1 : 0);
+            }
+        }
         if (std::getenv("FUN_PAIR_PRINT_WORLD_CUES")) {
             for (const auto& cue : world_cues.events()) {
                 const auto sound = sound_for_cue_event(cue);

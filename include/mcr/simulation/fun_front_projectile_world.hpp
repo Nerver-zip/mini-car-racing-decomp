@@ -74,6 +74,9 @@ struct FunProjectileExpiryEvent {
     std::int32_t weapon_id{-1};
     formats::AsphaltDuellCoursePoint position{};
     FunProjectileExpiry reason{FunProjectileExpiry::other};
+    // Course layer of the shot at expiry (projectile record +0x323, the terrain
+    // impact's layer argument of FUN_004128f0).
+    std::int8_t layer{};
 };
 
 // Presentation requests in original manager order: per-slot terrain/vehicle/shield cues,
@@ -108,6 +111,9 @@ public:
         std::uint8_t layer{};
         float impact_z{};
         bool emp_started{};
+        // Victim health below zero after this accepted hit (FUN_0040c840 on +0x908 after
+        // FUN_0040ef00). The machine-gun (ID 0) impact gate is its negation (arg4).
+        bool destroyed_after_hit{};
     };
 
     explicit FunFrontProjectileWorld(const CourseCollisionWorld& course) : course_(course) {}
@@ -304,7 +310,7 @@ public:
                 std::abs(p.y) > course_.world_half_extent()) {
                 shot.lifetime = -1;
                 expired_.push_back({static_cast<std::uint32_t>(slot), shot.weapon_id,
-                                    shot.motion.position, FunProjectileExpiry::other});
+                                    shot.motion.position, FunProjectileExpiry::other, shot.layer});
                 continue;
             }
             // The edge routine takes the segment from the advanced point along the
@@ -445,7 +451,8 @@ public:
                 hits_.push_back({shot.owner, target.participant, !applied,
                     applied && before >= 0 && target.car->current_health < 0,
                     shot.weapon_id, {p.x, p.y}, local_impact,
-                    static_cast<std::uint8_t>(shot.layer), p.z, emp_started});
+                    static_cast<std::uint8_t>(shot.layer), p.z, emp_started,
+                    applied && target.car->current_health < 0});
                 // FUN_004117c0 records one hit per participant in the shot's
                 // mask. Definition byte +0x07 decides whether a vehicle hit
                 // also expires the projectile; ID 8 clears that flag.
@@ -478,7 +485,7 @@ public:
                 cause = FunProjectileExpiry::lifetime;
             if (cause)
                 expired_.push_back({static_cast<std::uint32_t>(slot), shot.weapon_id,
-                                    shot.motion.position, *cause});
+                                    shot.motion.position, *cause, shot.layer});
             if (cause == FunProjectileExpiry::ground || cause == FunProjectileExpiry::edge) {
                 cue_requests_.push_back({*cause == FunProjectileExpiry::ground
                                              ? FunProjectileCueKind::ground : FunProjectileCueKind::edge,

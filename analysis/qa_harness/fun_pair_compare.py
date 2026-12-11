@@ -473,6 +473,10 @@ def main() -> int:
     qa = args.run_dir / "qa-io"
     manifest = json.loads((args.run_dir / "manifest.json").read_text(encoding="utf-8"))
     prepared = manifest.get("prepared_pose")
+    if prepared is None and "p0_pose_um_x_y_z_yaw_fx_fy" in manifest and manifest.get("pose_tick") is not None:
+        # Standoff runs (fun_standoff_run.py) record the same prepared P0 pose at top level.
+        prepared = {"tick": manifest["pose_tick"],
+                    "p0_pose_um_x_y_z_yaw_fx_fy": manifest["p0_pose_um_x_y_z_yaw_fx_fy"]}
     # Without a prepared P0 pose (round 10: unprepared grid runs, e.g. the three-driver steering
     # pilot) every car starts at its traced tick-0 pose and the compare window starts at tick 0.
     pose_tick = prepared["tick"] if prepared else 0
@@ -636,10 +640,12 @@ def main() -> int:
         env["FUN_PAIR_VEHICLE_COLLISIONS"] = "1"
         env["FUN_PAIR_COLLISION_FIRST_TICK"] = str(pose_tick)
         env.update(collision_env(qa, pose_tick))
+    env["FUN_PAIR_PRINT_IMPACTS"] = "1"  # IMPACT lines on stderr (terrain and vehicle-hit effects)
     native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
     if native.returncode != 0:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")
     (args.run_dir / "native_pair_replay.csv").write_text(native.stdout, encoding="utf-8")
+    (args.run_dir / "native_pair_replay.stderr").write_text(native.stderr, encoding="utf-8")
     nat_players, nat_shots = read_native(native.stdout)
     nat_rear = read_native_rear(native.stdout)
 
@@ -684,6 +690,8 @@ def main() -> int:
         # --p1-weapon is set; the round-15 EMP trace starts at P1's muzzle).
         shooter = 1 if args.p1_weapon is not None else 0
         summary["projectiles"] = compare_shots(orig_proj, nat_shots, ticks, args.tolerance, shooter)
+    from fun_proj_compare import compare_impact_effects  # noqa: E402
+    summary["impact_effects"] = compare_impact_effects(qa, native.stderr, args.end_tick)
     (args.run_dir / "pair_compare.json").write_text(json.dumps(summary, indent=2) + "\n",
                                                     encoding="utf-8")
     print(json.dumps(summary, indent=1))

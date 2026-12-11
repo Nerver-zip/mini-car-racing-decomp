@@ -39,6 +39,7 @@
 #include "mcr/formats/asphalt_duell_vehicle_resource_map.hpp"
 #include "mcr/formats/datfile_index.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
+#include "mcr/simulation/fun_projectile_impact_effects.hpp"
 #include "mcr/simulation/fun_refill.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -197,6 +198,7 @@ int main(int argc, char** argv) {
     equipment.front[0] = {1U, 1U, 1U};
 
     FunFrontProjectileWorld projectiles(world_course);
+    FunProjectileImpactEffects impacts;  // terrain effects (FUN_004128f0) of the expiries
     projectiles.reset({weapon, -1, -1});
 
     // Fixtures of the original homing probe (ticks 504..510): participants 1..3 at
@@ -305,6 +307,19 @@ int main(int argc, char** argv) {
                                                 fixture_targets)
                                           : std::span<const FunFrontProjectileWorld::Target>{});
         if (tick == cluster_tick) projectiles.spawn_cluster(cluster_position, 0U);
+        // Terrain expiries of this update, then the effect update (FUN_00407950), as in the drive loop.
+        impacts.add_terrain(projectiles.expired());
+        impacts.step();
+        for (std::size_t i = 0; i < impacts.effects().size(); ++i) {
+            const auto& effect = impacts.effects()[i];
+            std::fprintf(stderr, "IMPACT,%u,%zu,%u,%u,%d,%.9g,%.9g,%.9g,%d,%d,%d\n", tick, i,
+                         static_cast<unsigned>(effect.slot), static_cast<unsigned>(effect.frame),
+                         static_cast<int>(effect.countdown),
+                         static_cast<double>(effect.position.x), static_cast<double>(effect.position.y),
+                         static_cast<double>(effect.position.z), static_cast<int>(static_cast<std::int8_t>(effect.layer)),
+                         effect.victim == mcr::simulation::kWorldVictim ? -1 : static_cast<int>(effect.victim),
+                         effect.attached ? 1 : 0);
+        }
         if (tick < pose_tick) continue;
         const auto shots = projectiles.shots();
         const std::size_t live = shots.size() < 8U ? shots.size() : 8U;

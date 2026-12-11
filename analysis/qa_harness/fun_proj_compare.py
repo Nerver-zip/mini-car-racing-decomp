@@ -309,6 +309,120 @@ def compare(original: dict[int, dict], native: dict[int, dict], pose_tick: int, 
     }
 
 
+def parse_scene_effects(data: bytes) -> list[dict]:
+    """Records of one scene_effects_<tick>.bin snapshot (36-byte pool records, count at 0x13b0)."""
+    count, = struct.unpack_from("<I", data, 0x13B0)
+    out = []
+    for i in range(min(count, 140)):
+        x, y, z = struct.unpack_from("<3f", data, 36 * i)
+        slot, countdown, frame, layer, _zero, victim, flag = struct.unpack_from(
+            "<HhBBBbB", data, 36 * i + 24)
+        out.append({"x": x, "y": y, "z": z, "slot": slot, "countdown": countdown,
+                    "frame": frame, "layer": layer, "victim": victim, "flag": flag})
+    return out
+
+
+def parse_native_impacts(text: str) -> dict[int, list[dict]]:
+    """IMPACT,tick,index,slot,frame,countdown,x,y,z,layer,victim,attached lines (native replay stderr)."""
+    out: dict[int, list[dict]] = {}
+    for line in text.splitlines():
+        if not line.startswith("IMPACT,"):
+            continue
+        _, tick, _index, slot, frame, countdown, x, y, z, layer, victim, attached = line.split(",")
+        out.setdefault(int(tick), []).append({
+            "slot": int(slot), "frame": int(frame), "countdown": int(countdown),
+            "x": float(x), "y": float(y), "z": float(z), "layer": int(layer) & 0xFF,
+            "victim": int(victim) & 0xFF, "attached": bool(int(attached))})
+    return out
+
+
+# Sprite slots of the accepted-hit, terrain and EMP/Laser impact effects (fun_impact_slot_definitions).
+IMPACT_SLOTS = frozenset({11, 13, 15, 16, 18, 19, 20})
+
+
+def _f32(value: float) -> float:
+    return struct.unpack("<f", struct.pack("<f", value))[0]
+
+
+def compare_impact_effects(qa_io: Path, native_stderr: str, end_tick: int,
+                           position_tolerance: float = 1e-6) -> dict:
+    """Compare every captured Original effect-pool snapshot with the native effect list.
+
+    Per captured tick (up to the replay end tick) the records are sorted and compared on
+    slot, frame, countdown, layer and victim (-1 for world effects), exactly. Positions are
+    compared as float32 and reported as exact bits or the largest absolute difference; a
+    difference above position_tolerance fails. `all_match` uses the unshifted ticks.
+    `best_offset` is the native-minus-Original tick shift in [-12, 12] that matches the most
+    snapshots (reported only; a nonzero shift is a timing divergence to explain, not a pass).
+    The native list is the impact spawns of this replay (terrain expiries; vehicle hits when
+    the pair replay supplies the targets).
+    """
+    native = parse_native_impacts(native_stderr)
+    originals: dict[int, list[dict]] = {}
+    beyond = 0
+    other_slot_records = 0
+    for path in sorted(qa_io.glob("scene_effects_*.bin")):
+        tick = int(path.stem.split("_")[-1])
+        if tick > end_tick:
+            beyond += 1
+            continue
+        records = parse_scene_effects(path.read_bytes())
+        # Slots outside the impact table (e.g. 24, the destruction sprite) are not modelled here.
+        other_slot_records += sum(1 for r in records if r["slot"] not in IMPACT_SLOTS)
+        originals[tick] = [r for r in records if r["slot"] in IMPACT_SLOTS]
+
+    def ordered(records: list[dict]) -> list[dict]:
+        return sorted(records, key=lambda r: (r["slot"], r["frame"], r["countdown"], r["x"], r["y"], r["z"]))
+
+    def discrete(o: list[dict], n: list[dict]) -> bool:
+        return len(o) == len(n) and all(
+            (a["slot"], a["frame"], a["countdown"], a["layer"], a["victim"] & 0xFF) ==
+            (b["slot"], b["frame"], b["countdown"], b["layer"], b["victim"] & 0xFF)
+            for a, b in zip(ordered(o), ordered(n)))
+
+    def max_position(o: list[dict], n: list[dict]) -> float:
+        return max((abs(a[k] - _f32(b[k])) for a, b in zip(ordered(o), ordered(n)) for k in ("x", "y", "z")),
+                   default=0.0)
+
+    report: dict = {"snapshots": len(originals), "beyond_replay_end": beyond,
+                    "other_slot_records_excluded": other_slot_records,
+                    "original_records": sum(len(v) for v in originals.values()),
+                    "native_records": sum(len(native.get(t, [])) for t in originals),
+                    "discrete_mismatch_ticks": [], "exact_position_records": 0,
+                    "max_position_abs_diff": 0.0, "position_tolerance": position_tolerance}
+    for tick, original in originals.items():
+        mine = native.get(tick, [])
+        if not discrete(original, mine):
+            report["discrete_mismatch_ticks"].append({"tick": tick, "original": len(original),
+                                                      "native": len(mine)})
+            continue
+        for a, b in zip(ordered(original), ordered(mine)):
+            if all(_f32(b[k]) == a[k] for k in ("x", "y", "z")):
+                report["exact_position_records"] += 1
+        report["max_position_abs_diff"] = max(report["max_position_abs_diff"], max_position(original, mine))
+    report["discrete_mismatch_ticks"] = report["discrete_mismatch_ticks"][:20]
+    report["all_match"] = (report["snapshots"] > 0 and not report["discrete_mismatch_ticks"] and
+                           report["max_position_abs_diff"] <= position_tolerance)
+    best = (-1, 0)
+    for offset in range(-12, 13):
+        matched = sum(1 for tick, original in originals.items()
+                      if discrete(original, native.get(tick + offset, [])))
+        if matched > best[0] or (matched == best[0] and abs(offset) < abs(best[1])):
+            best = (matched, offset)
+    report["best_offset"] = best[1]
+    report["best_offset_matched_snapshots"] = best[0]
+    shifted = {"exact_position_records": 0, "max_position_abs_diff": 0.0}
+    for tick, original in originals.items():
+        mine = native.get(tick + best[1], [])
+        if not discrete(original, mine):
+            continue
+        for a, b in zip(ordered(original), ordered(mine)):
+            shifted["exact_position_records"] += all(_f32(b[k]) == a[k] for k in ("x", "y", "z"))
+        shifted["max_position_abs_diff"] = max(shifted["max_position_abs_diff"], max_position(original, mine))
+    report["at_best_offset"] = shifted
+    return report
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir", type=Path)
@@ -380,7 +494,9 @@ def main() -> int:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")
     native_rows = parse_native_csv(native.stdout)
     (args.run_dir / "native_replay.csv").write_text(native.stdout, encoding="utf-8")
+    (args.run_dir / "native_replay.stderr").write_text(native.stderr, encoding="utf-8")
     summary = compare(original, native_rows, manifest["pose_tick"], manifest["end_tick"], args.tolerance)
+    summary["impact_effects"] = compare_impact_effects(qa_io, native.stderr, int(manifest["end_tick"]))
     edge = qa_io / "fun_proj_edge_calls.bin"
     edge_rows = parse_edge_calls(edge.read_bytes()) if edge.is_file() else []
     ground = qa_io / "fun_proj_ground_calls.bin"

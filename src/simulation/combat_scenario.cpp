@@ -301,6 +301,9 @@ std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_
 std::span<const FunProjectileCueRequest> CombatScenario::projectile_cue_requests(std::uint8_t id) const {
     return at(id).front.world().cue_requests();
 }
+std::span<const FunProjectileImpactEffect> CombatScenario::projectile_impact_effects() const noexcept {
+    return impact_effects_.effects();
+}
 std::vector<FunRearMineWorld::Mine> CombatScenario::rear_objects(std::uint8_t id) const {
     (void)at(id);
     std::vector<FunRearMineWorld::Mine> owned;
@@ -439,6 +442,9 @@ const CombatTickRecord& CombatScenario::step() {
 
         const auto hits = p.front.world().hits();
         combat_.observe(hits);
+        // Impact effects of this update: vehicle hits, then terrain expiries (FUN_004128f0).
+        impact_effects_.add(hits);
+        impact_effects_.add_terrain(p.front.world().expired());
         std::size_t vehicle_hit_removals = 0U;
         for (const auto& hit : hits) {
             if (removes_on_vehicle_hit(hit.weapon_id)) ++vehicle_hit_removals;
@@ -574,6 +580,8 @@ const CombatTickRecord& CombatScenario::step() {
             record.projectiles.push_back(sample_projectile(i, shots[i]));
     }
 
+    // Effect update (FUN_00407950) after every participant's spawns of this tick.
+    impact_effects_.step();
     ++tick_;
     last_ = std::move(record);
     if (keep_telemetry_) telemetry_.push_back(last_);
