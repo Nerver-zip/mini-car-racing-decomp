@@ -403,15 +403,15 @@ neighbour.
 | 0 | Standard MG | no | no | O [s] | O [a] | U | U | O [r] | U | U | O [f] | O [n] | O [o] | O [p] | U |
 | 1 | Homing | yes | no | O [s] | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 2 | Plasma | no | yes | O [b] | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [i] | O [n] | O [o] | O [p] | O [j] |
-| 3 | Missile | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
-| 4 | Laser | no | no | U | O [a] | U | U | O [k] | U | U | O [q] | O [n] | O [o] | O [p] | U |
-| 5 | Swarmer | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
-| 6 | EMP-Missile | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
-| 7 | Quantumtorpedo | yes | yes | U | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 8 | Disruptor | no | no | U | O [a] | U | U | O [r] | U | U | O [q] | O [n] | O [o] | O [p] | U |
-| 9 | Cluster fragments | yes | yes | U | O [a] | U | U | O [l] | U | U | U | U | U | U | U |
+| 3 | Missile | yes | no | O [t]  | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 4 | Laser | no | no | O [t]  | O [a] | U | U | O [k] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 5 | Swarmer | yes | no | O [t]  | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 6 | EMP-Missile | yes | no | O [t]  | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 7 | Quantumtorpedo | yes | yes | O [t]  | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | U |
+| 8 | Disruptor | no | no | O [t]  | O [a] | U | U | O [r] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 9 | Cluster fragments | yes | yes | O [t] | O [a] | U | U | O [l] | U | U | U | U | U | U | U |
 
-Counts: 66 of 120 cells observed; the rest untested (54). This count includes the four cells added on
+Counts: 73 of 120 cells observed; the rest untested (47). The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
 2026-12-11: flat ground for IDs 0 and 1 (section 9, citation [s]) and the edge cells for IDs 0 and 8 (citation [r]). The 2026-12-11 slope-firing pass
 ([MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)) added 34 cells (Down, Up and Corner for IDs 0-8, and
 Airborne for IDs 1 and 3-8). The follow and reflect columns are static
@@ -466,12 +466,17 @@ Citations (O cells):
   routine removes it at tick 515; the Homing shot (no fixture target) flies 50 ticks and is removed by the
   edge routine at tick 554. Both match the native replay (602 ticks compared).
 
-Not run in these passes: the overpass (world 40, blocked), the flat cells except IDs 0, 1 and 2 (section 9), the crest and bank cells not listed
+- [t] Flat ground, 2026-12-11, world 41, IDs 3 to 9 (section 9): all seven runs match the native replay for 602
+  ticks with no field or count mismatch; edge-routine removal at tick 541 (Missile, EMP), 520 (Laser), 551 to 554
+  (Swarmer), 541 and 542 (Disruptor); the Quantumtorpedo reflects and stays alive to tick 1100; the ID-9 cell is
+  the rear mine (clustermine expiry 612, fragments live to 972).
+
+Not run in these passes: the overpass (world 40, blocked), the crest and bank cells not listed
 above, and the cluster fragments (ID 9) in the Down, Up, Corner and Airborne columns. The triangle
 vertex at zero distance is not run; the asset-free containment test on a course-10 hypotenuse point
 (`MCR-13-LAYERED-TERRAIN.md` section 2) remains its only evidence.
 
-## 9. Flat-ground pass, world 41 (2026-12-11, partial)
+## 9. Flat-ground pass, world 41 (2026-12-11)
 
 - Setup: the prepared pose of `mcr13-t-w41-plasma-bounce-a`, `-4158753,5352000,0,3356126,-977076,-212891`
   (z 0, yaw 3.356 rad, forward (-0.977, -0.213)), run with `fun_prepared_pose_run.py --world 41 --weapon ID
@@ -488,8 +493,16 @@ vertex at zero distance is not run; the asset-free containment test on a course-
 | `mcr13-w41-flat-w0-a` | 0 Standard MG | none | 4.9e-9 / 5.9e-12 | edge routine removes the shot at 515 (last live row 514, x -5.05, y 5.16) |
 | `mcr13-w41-flat-w1-a` | 1 Homing (no fixture) | none | 4.9e-9 / 3.5e-11 | edge routine removes the shot at 554 (last live row 553, x -5.04, y 5.16) |
 
-- Not run in this pass: IDs 3 to 8 and the clustermine fragments (ID 9) on flat ground, and the layered
-  course-10 cells. The batch was started in the background but was not completed in this session's budget,
-  so no result is recorded for them.
+| `mcr13-w41-flat-w3-a` | 3 Missile | none | 5.0e-9 / 4.7e-11 | edge routine removes the shot at 541 (z 0.030, last x -5.024, y 5.163) |
+| `mcr13-w41-flat-w4-a` | 4 Laser | none | 5.0e-9 / 5.9e-12 | two slots, edge routine removes both at 520 (z 0.040) |
+| `mcr13-w41-flat-w5-a` | 5 Swarmer | none | 4.8e-7 / 2.9e-11 | six slots; edge routine removes them at 551 (slot 5), 552 (3, 4), 553 (1, 2), 554 (0) |
+| `mcr13-w41-flat-w6-a` | 6 EMP-Missile | none | 5.0e-9 / 4.7e-11 | edge routine removes the shot at 541 |
+| `mcr13-w41-flat-w7-a` | 7 Quantumtorpedo | none | 5.0e-9 / 2.9e-11 | reflections at 552, 638, 716, 785, 855 and more; no expiry, live to 1100 (lifetime 123) |
+| `mcr13-w41-flat-w8-a` | 8 Disruptor | none | 5.0e-9 / 5.9e-12 | two slots, edge routine removes them at 541 and 542 |
+| `mcr13-w41-flat-w9-rear-a` | 9 clustermine fragments (rear mine) | none | 5.0e-9 / 2.9e-11 | mine expires at 612 (position -4.1588, 5.3520, 0.010); eight fragments tracked 612 to 972 (lifetime 0 at the end), no reflection |
+
+- All seven runs: 602 ticks compared from tick 504, shim prefix `84219285`, headless isolated runner, one run at
+  a time. No divergence was found, so no cell was stopped. The Swarmer 4.8e-7 is within the 2e-5 tolerance.
+  The flat cells for IDs 3 to 9 are now observed; the layered course-10 cells and moving targets are still not run.
 - Limits: one flat lane and one approach, prepared shots, no moving targets. The MG and Homing shots both
   reach the same wall within 50 ticks, so this is a flat-ground flight to an edge, not a long free flight.
