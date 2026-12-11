@@ -485,3 +485,7 @@ ctest --preset core -R '^fun-rear-pair-local-asset$' --output-on-failure
 ```
 
 Ignored SHA-256: special trace `7ff619bb08775dc8ba262a816d9f2885d8255b45623808dd2390c5986418eea3`; object dispatch `96796887227857454eb0412ed0c122ca3f04e9a133ab6de427ccbc2254582401`; projectile trace `7c150077ddd20f6d2f20a3f5a7278a93b4835a118817532c591020fa551e7eb7`; audio requests `0cc0ada3d7f734d79d82847b1b319880c1fd5fd9733f90b9123a9488c537cb88`.
+
+## Round 221: natural owner return to own Standard mine (`mcr13-r221-natural-own-mine-a`)
+
+In `mcr13-r221-natural-own-mine-a`, P0 (model 4) purchased a Standard mine (`defense:1`), dropped it at tick 504 at `(5.482646, -2.139214)`, drove forward (`507:555:0x01`), separated, and reversed (`556:700:0x02`) naturally back into its own mine at tick 651 (`100 -> 70`, source 0). `fun_pair_compare.py --pose-at --rear-id 0 --collision` matches across all 222 rows (`first_diff_tick: null`, P0 max X `2.87e-12`, VX `1.46e-11`, `rear_items` max `1.54e-9`).

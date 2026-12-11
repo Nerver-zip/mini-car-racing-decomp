@@ -153,11 +153,11 @@ collision recovery; armor absorption beyond the recorded health changes, whose s
 
 ## Not verified
 
-- Driving top speed, uphill and downhill (world 47 ramp), collision
-  recovery with upgraded armor, and the armor effect beyond the recorded health changes.
+- Driving top speed, collision recovery with upgraded armor, and the armor effect beyond the recorded health changes.
+- **Slope high-speed brake and reverse (observed, 2026-12-11):** `mcr13-r222-slope-reverse-a` (model 0 at levels 3/3/0 on world-47 ramp, throttle `500:750:0x01` up to `vx = +2.2131`, then brake/reverse `751:1000:0x02` through zero to `vx = -2.3586`). Native `fun_pair_replay` (`FUN_PAIR_LEVELS=3,3,0`) matches all 500 ticks (500–999): `max_x = 1.29e-9`, `max_y = 0.0`, `max_z = 1.49e-8`, `max_vx = 2.07e-9`, `max_vy = 0.0`, `max_h = 0.0`.
 - **Course oil with upgraded tires (observed, 2026-12-11):** `mcr13-c49-oil-t5-a` (`fun_upgrade_runtime.py --model 0 --motor 0 --tires 5 --armor 0`, `FUN_COURSE_RESOURCE=49`, prepared pose `-269413,-6122852,0,0,1000000,0` at tick 499, `--p0-key 500:700:0x01`). Observed `accel_868 = 25.33775` (Tire level 5) and world-49 course oil contact at tick 539 (`recovery_timer = 180`). Native `fun_pair_replay` (`FUN_PAIR_LEVELS=0,5,0`) matches across all 201 ticks (500–700): `max_x = 4.45e-9`, `max_y = 0.0`, `max_vx = 1.73e-8`, `max_vy = 0.0`.
 - **Glue with upgraded tires (observed, 2026-12-11):** `mcr13-r214-glue-t5-a` (`fun_upgrade_runtime.py --model 4 --motor 0 --tires 5 --armor 0`, `FUN_PREPARE_REAR=3`, drop at 500:506, forward 507:540, reverse 541:700). Native `fun_drive_compare.py` with `FUN_PAIR_REAR_ID=2` (`--levels 0,5,0`) matches all 700 ticks bit-exact (`x: 0.0`, `y: 0.0`, `vx: 1.88e-21`, `vy: 0.0`, `first_diff_tick: null`).
-- Models 1 to 7 are driven at levels 5/5/5 only (round 20, above). Model 0 at 5/5/5 is now also verified (`mcr13-r216-m0-555-a`, 1200 ticks including barrier impacts at 616 and 640, `first_diff_tick: null`, max XY `1.60e-6`, max V `2.64e-6`, health `0.0`). Other levels on models 1 to 7, and Nitro and Jumpjets on other models and levels, were not run.
+- Models 1 to 7 are driven at levels 5/5/5 only (round 20, above). Model 0 at 5/5/5 is now also verified (`mcr13-r216-m0-555-a`, 1200 ticks including barrier impacts at 616 and 640, `first_diff_tick: null`, max XY `1.60e-6`, max V `2.64e-6`, health `0.0`), and on the world-47 ramp (`mcr13-r218-ramp-555-a`, 500 ticks 500–999, max X `3.81e-8`, Y `6.21e-8`, Z `5.96e-8`, VX `1.22e-7`, VY `2.19e-7`, including barrier impact `160 -> 150`; health differs only at tick 930 where Original drove over a world-47 Armor Up). Other levels on models 1 to 7, and Nitro and Jumpjets on other models and levels, were not run.
 
 ## Reproduce
 
