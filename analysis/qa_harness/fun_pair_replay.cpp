@@ -571,7 +571,13 @@ int main(int argc, char** argv) {
         }
         world_cues.clear();
         projectile_sounds.clear();
+        const std::uint32_t cosmetic_before = projectile_rng ? *projectile_rng : 0U;
         const auto& record = scenario.step();
+        if (projectile_rng && *projectile_rng != cosmetic_before && std::getenv("FUN_PAIR_PRINT_COSMETIC"))
+            // COSMETIC,tick,state before,state after: the projectile cosmetic LCG draws of this tick
+            // (cue rows and low-health draws), compared with fun_cosmetic_full_calls.bin.
+            std::fprintf(stderr, "COSMETIC,%llu,%u,%u\n", static_cast<unsigned long long>(t),
+                         cosmetic_before, *projectile_rng);
         if (std::getenv("FUN_PAIR_PRINT_IMPACTS")) {
             // IMPACT,tick,index,slot,frame,countdown,x,y,z,layer,victim,attached (stderr; see fun_proj_compare).
             std::size_t index = 0;

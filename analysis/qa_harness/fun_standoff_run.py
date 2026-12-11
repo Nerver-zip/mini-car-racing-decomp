@@ -99,6 +99,8 @@ def main() -> int:
                     help="P1 scripted span START:END:0xMASK (batch P1KEY); none = parked")
     ap.add_argument("--capture-tick", type=int, action="append", default=[],
                     help="FUN_CAPTURE tick (repeatable); with any tick, SCENE_DUMP=1 writes the effect pool")
+    ap.add_argument("--shim", action="append", default=[], metavar="KEY=VALUE",
+                    help="extra read-only shim config line (research keys such as FUN_IMPACT_SPRITE_PIXELS=1)")
     ap.add_argument("--iso", default="/mnt/asphalt")
     ap.add_argument("--timeout", type=int, default=600)
     args = ap.parse_args()
@@ -140,6 +142,10 @@ def main() -> int:
         raise SystemExit("capture ticks must fall within the run")
     if args.capture_tick:
         lines += ["SCENE_DUMP=1"] + [f"FUN_CAPTURE={tick}" for tick in args.capture_tick]
+    for item in args.shim:
+        if "=" not in item or any(c in item for c in "\r\n"):
+            raise SystemExit(f"invalid --shim value: {item!r}")
+        lines.append(item)
     config = session / "config.txt"
     config.write_text("\n".join(lines) + "\n", encoding="ascii")
 
@@ -210,6 +216,7 @@ def main() -> int:
         for sub in ("frames", "frames_full"):
             shutil.rmtree(qa_io / sub, ignore_errors=True)
         manifest["capture_ticks"] = args.capture_tick
+        manifest["extra_shim_lines"] = list(args.shim)
         manifest["race_entered"] = "hook_init_step race entered" in text
         if manifest["status"] == "running":
             if manifest.get("runner_exit") != 0:

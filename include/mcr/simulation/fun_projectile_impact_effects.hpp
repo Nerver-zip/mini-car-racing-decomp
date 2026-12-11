@@ -50,8 +50,9 @@ struct FunImpactSlotDefinition {
     }
 }
 
-inline constexpr std::array<FunImpactSlotDefinition, 7> fun_impact_slot_definitions{{
+inline constexpr std::array<FunImpactSlotDefinition, 8> fun_impact_slot_definitions{{
     {11, 6, 10, false},
+    {12, 4, 23, false},
     {13, 3, 19, false},
     {15, 8, 9, false},
     {16, 6, 9, false},
@@ -127,6 +128,27 @@ public:
             effects_.push_back({shot.position, kWorldVictim, static_cast<std::uint8_t>(shot.layer), *slot,
                                 0U, definition->countdown, false, definition->loops});
         }
+    }
+
+    // World effect of the object pass (rear contact or cluster expiry, FUN_00407850
+    // with victim -1 and flag 1). Slot 12 (EMP-mine contact, cluster expiry) and
+    // slot 13 (standard and cluster mine contact) are the captured slots.
+    void add_world(std::uint8_t slot, const std::array<float, 3U>& position, std::uint8_t layer) {
+        const auto definition = find_fun_impact_slot(slot);
+        if (!definition || effects_.size() >= 140U) return;
+        effects_.push_back({formats::AsphaltDuellCoursePoint{position[0], position[1], position[2]},
+                            kWorldVictim, layer, slot, 0U, definition->countdown, false,
+                            definition->loops});
+    }
+
+    // Attached slot-18 effect of an EMP-mine contact whose activation started (the
+    // pose offset (0, 0, 0.04) and the victim are captured). The drive loop keeps this
+    // entry in FunEmpImpactEffects instead, so it is drawn once there.
+    void add_emp_attachment(std::uint8_t victim, std::uint8_t layer) {
+        const auto definition = find_fun_impact_slot(18U);
+        if (!definition || effects_.size() >= 140U) return;
+        effects_.push_back({formats::AsphaltDuellCoursePoint{0.0F, 0.0F, 0.04F}, victim, layer, 18U, 0U,
+                            definition->countdown, true, definition->loops});
     }
 
     // One update, as in FUN_00407950: decrement the countdown, advance the

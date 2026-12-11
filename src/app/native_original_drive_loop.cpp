@@ -1563,6 +1563,12 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " emp=" << state.emp.mask << std::endl;
                     if (callbacks.on_fun_rear_mines)
                         callbacks.on_fun_rear_mines(*fun_rear_mines, rear_update, state);
+                    // Object-pass effects: contact effects (slots 12, 13) and the cluster
+                    // expiry, then the EMP-mine attachment (slot 18).
+                    for (const auto& spawn : rear_update.impact_spawns)
+                        projectile_impacts.add_world(spawn.slot, spawn.position, spawn.layer);
+                    for (const auto& attachment : rear_update.emp_attachments)
+                        emp_impacts.add_mine_start(attachment.victim, attachment.layer);
                     for (std::size_t i = 0; i < rear_update.cluster_expirations.size(); ++i) {
                         const auto deployer = rear_update.cluster_deployers[i];
                         const auto& position = rear_update.cluster_expirations[i];

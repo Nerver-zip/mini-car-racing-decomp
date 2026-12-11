@@ -337,7 +337,7 @@ def parse_native_impacts(text: str) -> dict[int, list[dict]]:
 
 
 # Sprite slots of the accepted-hit, terrain and EMP/Laser impact effects (fun_impact_slot_definitions).
-IMPACT_SLOTS = frozenset({11, 13, 15, 16, 18, 19, 20})
+IMPACT_SLOTS = frozenset({11, 12, 13, 15, 16, 18, 19, 20})
 
 
 def _f32(value: float) -> float:

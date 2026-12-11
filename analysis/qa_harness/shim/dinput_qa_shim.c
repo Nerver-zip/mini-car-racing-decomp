@@ -501,6 +501,14 @@ static uint32_t g_fun_rear_sprite_pixels = 0U;
 static HANDLE g_rear_sprite_file = INVALID_HANDLE_VALUE;
 static HANDLE g_rear_sprite_vis_file = INVALID_HANDLE_VALUE;
 static uint32_t g_rear_sprite_rows = 0U;
+/* FUN_IMPACT_SPRITE_PIXELS=1 (research, needs SCENE_DUMP=1): the FUN_REAR_SPRITE_PIXELS record for every
+ * type-1 blit whose sprite object is scene slot 11..25 (accepted-hit, mine and cluster effects, slots 14
+ * and 24 included), written to fun_impact_sprite_pixels.bin and, with FUN_SPRITE_VISIBILITY=1,
+ * fun_impact_sprite_visibility.bin. */
+static uint32_t g_fun_impact_sprite_pixels = 0U;
+static HANDLE g_impact_sprite_file = INVALID_HANDLE_VALUE;
+static HANDLE g_impact_sprite_vis_file = INVALID_HANDLE_VALUE;
+static uint32_t g_impact_sprite_rows = 0U;
 static uint32_t g_fun_bonus_trace = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
@@ -1047,6 +1055,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_sprite_visibility = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_REAR_SPRITE_PIXELS")) {
         g_fun_rear_sprite_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_IMPACT_SPRITE_PIXELS")) {
+        g_fun_impact_sprite_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_BONUS_TRACE")) {
         g_fun_bonus_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
@@ -1941,6 +1951,42 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
             }
         }
     }
+    /* FUN_IMPACT_SPRITE_PIXELS: impact and mine effect blits (scene slots 11..25), pre-blit half. */
+    uint32_t impact_slot = 0xffffffffU, impact_framebuffer = 0U;
+    if (g_fun_impact_sprite_pixels && g_scene_dump && g_race_coord && object &&
+        g_pending_frame_sim_tick != 0xFFFFFFFFU && g_impact_sprite_rows < 96U) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        for (uint32_t k = 11U; k <= 25U && impact_slot == 0xffffffffU; ++k)
+            if (rd_u32(scene, 0x1aa6cU + k * 4U) == (uint32_t)(uintptr_t)object) impact_slot = k;
+        if (impact_slot != 0xffffffffU) {
+            impact_framebuffer = rd_u32(object, 0U);
+            if (impact_framebuffer < 0x10000U || impact_framebuffer >= 0x7fff0000U ||
+                rd_u32(object, 0x14U) != 640U)
+                impact_framebuffer = 0U;
+        }
+        if (impact_framebuffer) {
+            if (g_impact_sprite_file == INVALID_HANDLE_VALUE)
+                g_impact_sprite_file = CreateFileA(QA_IO_DIR "\\fun_impact_sprite_pixels.bin", GENERIC_WRITE,
+                                                   FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (g_impact_sprite_file != INVALID_HANDLE_VALUE) {
+                const uint32_t head[] = {g_pending_frame_sim_tick, 640U, 220U, (uint32_t)flag,
+                                         impact_slot, (uint32_t)(uintptr_t)object, 0U, 0U};
+                DWORD written = 0U;
+                WriteFile(g_impact_sprite_file, head, sizeof(head), &written, 0);
+                WriteFile(g_impact_sprite_file, object, 0x80U, &written, 0);
+                WriteFile(g_impact_sprite_file, (const void*)(uintptr_t)impact_framebuffer,
+                          640U * 220U * 2U, &written, 0);
+            }
+            if (g_fun_sprite_visibility) {
+                if (g_impact_sprite_vis_file == INVALID_HANDLE_VALUE)
+                    g_impact_sprite_vis_file = CreateFileA(QA_IO_DIR "\\fun_impact_sprite_visibility.bin", GENERIC_WRITE,
+                                                           FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+                if (g_impact_sprite_vis_file != INVALID_HANDLE_VALUE)
+                    write_rear_sprite_visibility(g_impact_sprite_vis_file, object, buffer, counts,
+                                                 g_pending_frame_sim_tick, flag);
+            }
+        }
+    }
     static HANDLE pixel_file = INVALID_HANDLE_VALUE;
     static uint32_t pixel_rows = 0U;
     uint32_t framebuffer = 0U, pitch = 0U;
@@ -2067,6 +2113,12 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
         WriteFile(g_rear_sprite_file, (const void*)(uintptr_t)rear_framebuffer,
                   640U * 220U * 2U, &written, 0);
         ++g_rear_sprite_rows;
+    }
+    if (impact_framebuffer && g_impact_sprite_file != INVALID_HANDLE_VALUE) {
+        DWORD written = 0U;
+        WriteFile(g_impact_sprite_file, (const void*)(uintptr_t)impact_framebuffer,
+                  640U * 220U * 2U, &written, 0);
+        ++g_impact_sprite_rows;
     }
     if (framebuffer) {
         DWORD written = 0U;

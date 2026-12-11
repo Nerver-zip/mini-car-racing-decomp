@@ -503,6 +503,12 @@ const CombatTickRecord& CombatScenario::step() {
     // Object contacts and cluster expiry follow the projectile manager (0x4204e1..0x4204ec).
     FunRearMineWorld::Update rear_update{};
     rear_.contact_pass(rear_targets, rear_update);
+    // Contact effects and the cluster expiry are world effects of this pass (after the
+    // projectile hits of this tick, which were added above).
+    for (const auto& spawn : rear_update.impact_spawns)
+        impact_effects_.add_world(spawn.slot, spawn.position, spawn.layer);
+    for (const auto& attachment : rear_update.emp_attachments)
+        impact_effects_.add_emp_attachment(attachment.victim, attachment.layer);
     emit_rear_cues(cue_sink_, rear_update, std::nullopt, {}, tick_);
     for (const auto& contact : rear_update.contacts) {
         if (contact.damage_applied) {

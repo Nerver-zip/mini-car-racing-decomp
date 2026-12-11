@@ -1,7 +1,8 @@
-// Compare captured original rear-object blits (rear banks at scene slots 4..8) with the
-// native sprite compositor on the captured original backgrounds (MCR-13 visual pass V6).
+// Compare captured original rear-object blits (rear banks at scene slots 4..8) and impact or mine
+// effect blits (scene slots 11..24, MCR-13 round 21) with the native sprite compositor on the
+// captured original backgrounds (MCR-13 visual pass V6).
 //
-// Input (written by the FUN_REAR_SPRITE_PIXELS shim key):
+// Input (written by the FUN_REAR_SPRITE_PIXELS or FUN_IMPACT_SPRITE_PIXELS shim keys):
 //   fun_rear_sprite_pixels.bin      32-byte head {tick, pitch, height, flag, slot, object, 0, 0},
 //                                   the 0x80-byte sprite object, pre-blit and post-blit rasters
 //                                   (640x220 RGB565 each).
@@ -26,6 +27,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -48,6 +50,15 @@ struct RearBank {
 constexpr RearBank kRearBanks[] = {
     {4U, 73313U, "mine"}, {5U, 79005U, "emp-mine"}, {6U, 84697U, "cluster"},
     {7U, 85703U, "oil"}, {8U, 94356U, "glue"},
+};
+// Impact, mine-contact, cluster-expiry and pickup banks (scene slots 11..24). Offsets are the
+// k-th BM15 header of DAT 357 (MCR-13-LASER-PRESENTATION.md, "Bank order"). Names follow the
+// captured use; slot 23 is the one-frame refill bank (FUN-MODE-RULE-STATIC.md, effect 122).
+constexpr RearBank kImpactBanks[] = {
+    {11U, 130138U, "impact-11"}, {12U, 142829U, "cluster-expiry-12"}, {13U, 178661U, "impact-13"},
+    {14U, 222645U, "slot-14"}, {15U, 459151U, "emp-hit-15"}, {16U, 474534U, "laser-16"},
+    {18U, 501246U, "emp-active-18"}, {19U, 565031U, "impact-19"}, {20U, 575374U, "impact-20"},
+    {22U, 703254U, "slot-22"}, {23U, 704428U, "slot-23"}, {24U, 705602U, "slot-24"},
 };
 
 std::vector<std::byte> read_file(const std::filesystem::path& path) {
@@ -117,15 +128,20 @@ int main(int argc, char** argv) {
         if (args.size() == 3U && visibility.size() != records * kVisRecord)
             throw std::runtime_error("visibility capture size mismatch");
 
-        // Parse each rear bank once.
-        std::vector<mcr::formats::Bm15SpriteBank> banks;
-        for (const auto& spec : kRearBanks) {
-            if (resource.size() <= spec.offset) throw std::runtime_error("short DAT 357 resource");
-            const auto parsed = mcr::formats::parse_bm15_sprite_bank(std::span{resource}.subspan(spec.offset));
+        // Banks are parsed once per slot, on first use.
+        std::map<std::uint32_t, std::pair<RearBank, mcr::formats::Bm15SpriteBank>> banks;
+        const auto bank_for = [&](std::uint32_t slot) -> const std::pair<RearBank, mcr::formats::Bm15SpriteBank>& {
+            if (const auto found = banks.find(slot); found != banks.end()) return found->second;
+            const RearBank* spec = nullptr;
+            for (const auto& candidate : kRearBanks) if (candidate.slot == slot) spec = &candidate;
+            for (const auto& candidate : kImpactBanks) if (candidate.slot == slot) spec = &candidate;
+            if (!spec) throw std::runtime_error("record is not a rear or impact bank slot");
+            if (resource.size() <= spec->offset) throw std::runtime_error("short DAT 357 resource");
+            const auto parsed = mcr::formats::parse_bm15_sprite_bank(std::span{resource}.subspan(spec->offset));
             const auto* bank = std::get_if<mcr::formats::Bm15SpriteBank>(&parsed);
-            if (!bank || bank->frames.empty()) throw std::runtime_error(std::string("bank unavailable: ") + spec.name);
-            banks.push_back(*bank);
-        }
+            if (!bank || bank->frames.empty()) throw std::runtime_error(std::string("bank unavailable: ") + spec->name);
+            return banks.emplace(slot, std::pair{*spec, *bank}).first->second;
+        };
         if (!out_dir.empty()) std::filesystem::create_directories(out_dir);
 
         std::size_t changed_total = 0, masked_total = 0, unmasked_total = 0, measured = 0;
@@ -134,13 +150,7 @@ int main(int argc, char** argv) {
             const auto tick = u32(capture, p), pitch = u32(capture, p + 4U), height = u32(capture, p + 8U);
             const auto flag = u32(capture, p + 12U), slot = u32(capture, p + 16U);
             if (pitch != kWidth || height != kHeight) throw std::runtime_error("unexpected viewport");
-            std::size_t bank_index = 0U;
-            bool found = false;
-            for (std::size_t b = 0; b < std::size(kRearBanks); ++b)
-                if (kRearBanks[b].slot == slot) { bank_index = b; found = true; }
-            if (!found) throw std::runtime_error("record is not a rear bank slot");
-            const auto& spec = kRearBanks[bank_index];
-            const auto& bank = banks[bank_index];
+            const auto& [spec, bank] = bank_for(slot);
             const std::size_t object = p + kHead;
             const auto layer = static_cast<std::uint8_t>(flag & 0xffU);
             const auto frame_index = std::to_integer<std::size_t>(capture[object + 0x68U]);

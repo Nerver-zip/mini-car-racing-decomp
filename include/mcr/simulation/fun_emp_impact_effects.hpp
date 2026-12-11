@@ -42,6 +42,12 @@ public:
                                     hit.victim, hit.layer, 15U, 0U, 8, false});
         }
     }
+    // Attached slot-18 effect of an EMP-mine contact whose activation started
+    // (FUN_00407850 call at 0x40ffbf; the pose offset (0, 0, 0.04) is captured).
+    void add_mine_start(std::uint8_t victim, std::uint8_t layer) {
+        if (effects_.size() < 140U)
+            effects_.push_back({{0.0F, 0.0F, 0.04F}, victim, layer, 18U, 0U, 2, true});
+    }
     void step() {
         for (auto& effect : effects_) {
             if (--effect.countdown < 1) {

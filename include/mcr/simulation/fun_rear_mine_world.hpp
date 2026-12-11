@@ -110,6 +110,10 @@ public:
         std::int32_t definition{};
         // Deploying participant (+0x14). Owner-only callers keep the default 0.
         std::uint8_t deployer{};
+        // Course layer of the object (+0x15 in the Original, read by the effect
+        // spawns). Inferred from the deployer's layer at deployment; the captured
+        // runs were all on layer 0.
+        std::uint8_t layer{};
         // Pool slot (record index 0..599) of this object.
         std::size_t slot{};
         std::uint64_t creation_order{};
@@ -131,6 +135,18 @@ public:
         std::array<float, 2U> position;
         // The flag cue (key 421) is enqueued without a position (FUN_0040fcd0 at 0x4100f5).
         bool has_position{true};
+    };
+    // One world effect spawned by the object pass: the slot of the sprite object,
+    // the object position (float32 copies of its x, y, z) and its layer.
+    struct ImpactSpawn {
+        std::uint8_t slot{};
+        std::array<float, 3U> position{};
+        std::uint8_t layer{};
+    };
+    // Attached EMP effect (slot 18) on the victim, spawned by an EMP-mine contact.
+    struct EmpAttachment {
+        std::uint8_t victim{};
+        std::uint8_t layer{};
     };
     struct Update {
         bool charge_consumed{};
@@ -160,6 +176,14 @@ public:
         std::vector<std::array<float, 3U>> cluster_expirations;
         // Deployer of each entry of cluster_expirations (same index).
         std::vector<std::uint8_t> cluster_deployers;
+        // World effect-pool spawns of this pass (FUN_00407850 with victim -1), in
+        // Original order: contact effects of applied hits (slot 13 for the standard
+        // and cluster mines, slot 12 for the EMP mine) and the cluster expiry (slot
+        // 12, FUN_004101c0 before its fragments).
+        std::vector<ImpactSpawn> impact_spawns;
+        // EMP-mine contacts whose electronics activation started (the Original's
+        // FUN_0040e5a0 returns true): the attached slot-18 effect on the victim.
+        std::vector<EmpAttachment> emp_attachments;
     };
 
     void reset() noexcept {
@@ -197,6 +221,7 @@ public:
                 mine.z = static_cast<float>(owner.pos_z);
                 mine.definition = rear_id;
                 mine.deployer = deployer;
+                mine.layer = static_cast<std::uint8_t>(owner.current_layer);
                 if (rear_id == 4) {
                     mine.lifetime = 108;
                     // FUN_0040f630 adds the descriptor's vertical offset.
@@ -342,6 +367,8 @@ public:
             --mine->lifetime;
             if (mine->lifetime < 0) {
                 if (mine->definition == 4) {
+                    // FUN_004101c0: the slot-12 effect precedes the eight fragments.
+                    result.impact_spawns.push_back({12U, {mine->x, mine->y, mine->z}, mine->layer});
                     result.cluster_expirations.push_back({mine->x, mine->y, mine->z});
                     result.cluster_deployers.push_back(mine->deployer);
                 }
@@ -427,12 +454,17 @@ private:
             if (apply_fun_projectile_damage(car, target.equipment, 10)) {
                 note(result, target, mine, true, false);
                 record_fun_damage_penalty(car, mine.deployer, target.participant);
+                // FUN_0040fcd0 0x40fef2: slot 12 at the object, flag 0 (captured).
+                result.impact_spawns.push_back({12U, {mine.x, mine.y, mine.z}, mine.layer});
                 if (target.equipment.special_remaining != 0U) {
                     target.equipment.special_remaining = 0U;
                     result.shield_positions.push_back({
                         static_cast<float>(car.pos_x), static_cast<float>(car.pos_y)});
                 } else if (const auto effect = fun_emp_effect_index(car.forward_x, car.vel_y)) {
-                    (void)car.emp.activate(*effect, 360);
+                    // FUN_0040e5a0 returns true when the activation started (the
+                    // mask was clear); only then is the slot-18 effect spawned.
+                    if (car.emp.activate(*effect, 360))
+                        result.emp_attachments.push_back({target.participant, mine.layer});
                 }
             } else {
                 note(result, target, mine, false, true);
@@ -443,6 +475,8 @@ private:
                                             false)) {
                 note(result, target, mine, true, false);
                 result.impact_positions.push_back({mine.x, mine.y});
+                // FUN_0040fcd0 0x40fcff / 0x40fe2c: slot 13 at the object, flag 1 (captured).
+                result.impact_spawns.push_back({13U, {mine.x, mine.y, mine.z}, mine.layer});
                 record_fun_damage_penalty(car, mine.deployer, target.participant);
                 const float sine = static_cast<float>(std::sin(car.pitch));
                 const float forward_speed = static_cast<float>(

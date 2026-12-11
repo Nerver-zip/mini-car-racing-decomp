@@ -4,6 +4,7 @@
 // timelines are pinned to scene_effects snapshots of the QA runs named beside them
 // (analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md, section "Captured impact records").
 
+#include "mcr/simulation/fun_emp_impact_effects.hpp"
 #include "mcr/simulation/fun_projectile_impact_effects.hpp"
 
 #include <array>
@@ -251,6 +252,71 @@ int main() {
         advance_to(19);  // 559
         check(effects.effects()[0].frame == 3 && effects.effects()[0].countdown == 6,
               "Plasma ground terrain at 559: frame 3, countdown 6 (captured)");
+    }
+
+    // Object-pass effects (MCR-13 round 21). Timelines are the Original scene_effects
+    // snapshots of mcr13-x1-emp-mine-contact-a (slot 12 at 600 and slot 18 at 600),
+    // mcr13-x1-mine-contact-a and mcr13-x1-cluster-contact-a (slot 13 at 600 and 601) and
+    // mcr13-x1-cluster-frag-a (slot 12 expiry at 612, slot 13 fragment hit at 697).
+    {
+        FunProjectileImpactEffects effects;
+        effects.add_world(12, {4.8526458F, -1.1997917F, 0.0F}, 0);  // EMP mine contact at 600
+        effects.step();
+        check(effects.effects().size() == 1 && effects.effects()[0].slot == 12 &&
+              effects.effects()[0].victim == kWorldVictim && effects.effects()[0].countdown == 3 &&
+              effects.effects()[0].frame == 0, "EMP-mine slot 12 at 600: world, countdown 3 (captured)");
+        const auto advance_to = [&](int ticks) { for (int i = 0; i < ticks; ++i) effects.step(); };
+        advance_to(3);  // 603
+        check(effects.effects()[0].frame == 1 && effects.effects()[0].countdown == 4,
+              "EMP-mine slot 12 at 603: frame 1, countdown 4 (captured)");
+        advance_to(7);  // 610
+        check(effects.effects()[0].frame == 2 && effects.effects()[0].countdown == 1,
+              "EMP-mine slot 12 at 610: frame 2, countdown 1 (captured)");
+        advance_to(39);  // 649
+        check(effects.effects()[0].frame == 12 && effects.effects()[0].countdown == 2,
+              "EMP-mine slot 12 at 649: frame 12, countdown 2 (captured)");
+    }
+    {
+        FunProjectileImpactEffects effects;
+        effects.add_world(12, {4.8526458F, -2.2237458F, 0.01F}, 0);  // cluster expiry at 612
+        effects.step();
+        const auto advance_to = [&](int ticks) { for (int i = 0; i < ticks; ++i) effects.step(); };
+        advance_to(84);  // 696
+        check(effects.effects().size() == 1 && effects.effects()[0].frame == 21 &&
+              effects.effects()[0].countdown == 3, "cluster expiry slot 12 at 696: frame 21, countdown 3");
+        advance_to(3);  // 699
+        check(effects.effects()[0].frame == 22 && effects.effects()[0].countdown == 4,
+              "cluster expiry slot 12 at 699: frame 22, countdown 4 (captured)");
+        advance_to(4);  // 703: the 23rd frame ends the one-shot record
+        check(effects.effects().empty(), "cluster expiry slot 12 is removed at 703 (captured)");
+    }
+    {
+        FunProjectileImpactEffects effects;
+        effects.add_world(13, {4.8526458F, -1.1997917F, 0.0F}, 0);  // mine contact at 600
+        effects.step();
+        check(effects.effects().size() == 1 && effects.effects()[0].slot == 13 &&
+              effects.effects()[0].countdown == 2, "standard mine slot 13 at 600: countdown 2 (captured)");
+        effects.add_emp_attachment(1, 0);  // EMP-mine attachment, the same tick
+        effects.step();
+        check(effects.effects().size() == 2 && effects.effects()[1].slot == 18 &&
+              effects.effects()[1].attached && effects.effects()[1].victim == 1 &&
+              effects.effects()[1].position.z == 0.04F, "EMP-mine slot 18 is attached to the victim");
+    }
+    {
+        FunProjectileImpactEffects effects;
+        const auto fragment = make_hit(9);  // cluster fragment vehicle hit at 697
+        effects.add(std::span<const FunFrontProjectileWorld::Hit>(&fragment, 1));
+        effects.step();
+        check(effects.effects().size() == 1 && effects.effects()[0].slot == 13 &&
+              effects.effects()[0].victim == kWorldVictim && effects.effects()[0].countdown == 2,
+              "cluster fragment hit at 697: slot 13 world, countdown 2 (captured)");
+    }
+    {
+        FunEmpImpactEffects emp;
+        emp.add_mine_start(1, 0);
+        emp.step();
+        check(emp.effects().size() == 1 && emp.effects()[0].effect_id == 18 && emp.effects()[0].countdown == 1 &&
+              emp.effects()[0].attached, "EMP-mine start: slot 18 attached, countdown 1 at 600");
     }
 
     if (failures != 0) {
