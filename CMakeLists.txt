@@ -1227,6 +1227,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME inventory-tool
         COMMAND "${Python3_EXECUTABLE}" -m unittest discover
                 -s "${CMAKE_CURRENT_SOURCE_DIR}/tests" -p "test_inventory.py")
+      add_test(NAME fun-smoke-controlled-input
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_smoke_controlled_input.py")
       add_test(NAME vehicle-resource-map-verifier
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_vehicle_resource_verifier.py")

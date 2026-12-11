@@ -42,6 +42,29 @@ def last_session(output):
     return output[starts[-1].start():] if starts else ""
 
 
+# Controlled machine-gun fixture (MCR-13 round 2 and 3). The Original held KEY 500:560 (mask 0x40)
+# and fired at 504, 528 and 552 (fun_proj_state.bin of mcr13-v4-mg-line-c); native tick = Original - 104.
+CONTROLLED_MACHINEGUN_FIRES = ((400, 9), (424, 8), (448, 7))
+
+
+def controlled_input_script(first_laser_tick, machinegun):
+    """Key spans (start end mask) for --controlled-participants.
+
+    The machine gun needs the key held across its 24-update cadence; the Laser pulls
+    (two spans) would fire only at 400 and 480.
+    """
+    if machinegun:
+        return "400 456 64\n"
+    return f"{first_laser_tick} {first_laser_tick + 10} 64\n480 490 64\n"
+
+
+def check_controlled_machinegun_fire(session_output):
+    missing = [(tick, ammo) for tick, ammo in CONTROLLED_MACHINEGUN_FIRES
+               if f"fun_qa_fire tick={tick} ammo={ammo} " not in session_output]
+    if missing:
+        raise RuntimeError(f"machine-gun fixture fire cadence differs from the Original: missing {missing}")
+
+
 def check_controlled_combat(session_output):
     """QA fixture: two Laser pulls (ticks 400, 480) destroy participant 1,
     which is credited to the owner and respawns 120 updates later."""
@@ -144,7 +167,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
     # MCR-13 visual match: the Original clustermine run (rear 0x80 mapped to 0x200, left 0x04,
     # up 0x01), offset by the 102-tick Original-to-native index difference.
     cluster_match = bool(cluster_fixture and env.get("MCR_QA_FUN_CLUSTER_MATCH"))
-    script.write_text(f"{first_laser_tick} {first_laser_tick + 10} 64\n480 490 64\n" if controlled_participants else
+    script.write_text(controlled_input_script(first_laser_tick, machinegun_fixture) if controlled_participants else
                       "398 404 517\n405 443 5\n" if cluster_match else
                       "400 700 1\n500 510 1024\n" if upgraded_motion_fixture else
                       "360 600 0\n" if timed_finish_fixture and not fixture_active else
@@ -405,6 +428,10 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 if not sessions or int(sessions[-1].group(1)) != expected_mode or int(sessions[-1].group(4)) != expected_participants:
                     raise RuntimeError(f"{name} track {track}: incorrect mode or participant count")
                 session_output = output[sessions[-1].start():]
+                if capture_output is not None:
+                    # Keep the native session log with the captures (the temporary directory is removed).
+                    capture_output.mkdir(parents=True, exist_ok=True)
+                    (capture_output / f"{name}-track{track}-session.log").write_text(session_output)
                 if steep_visual and (
                         not (missile_fixture or plasma_fixture) or "fun_qa_fixture=steep_missile_pose tick=399" not in session_output):
                     raise RuntimeError("steep Missile pose fixture did not run")
@@ -437,6 +464,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     elif env.get("MCR_QA_FUN_MG_POSE"):
                         if not re.search(r"fun_qa_participant_hit tick=\d+", session_output):
                             raise RuntimeError("machine-gun fixture did not hit the target")
+                        check_controlled_machinegun_fire(session_output)
                     else:
                         check_controlled_combat(session_output)
                     for event in re.findall(r"fun_qa_participant_(?:hit|destroyed|respawn) tick=\d+[^\n]*", session_output):

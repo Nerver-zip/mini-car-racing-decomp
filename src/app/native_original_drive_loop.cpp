@@ -1410,6 +1410,13 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         std::cout << "fun_qa_fire tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->front[0].remaining
                                   << " projectiles=" << fun_front->world().shots().size() << std::endl;
+                    if (qa_fun_telemetry)
+                        for (const auto& event : fun_front->world().expired())
+                            std::cout << "fun_qa_expired tick=" << fun_session->ticks()
+                                      << " slot=" << event.slot << " weapon=" << event.weapon_id
+                                      << " reason=" << static_cast<int>(event.reason)
+                                      << " position=" << event.position.x << ',' << event.position.y << ','
+                                      << event.position.z << std::endl;
                     if (callbacks.on_fun_combat_cues) {
                         // Read-only: one fire cue per unit of front ammunition removed this tick.
                         simulation::CombatCueLog fire_cues;
