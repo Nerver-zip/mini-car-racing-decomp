@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/simulation/fun_combat_attribution.hpp"
+#include "mcr/simulation/fun_destruction_effects.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
@@ -11,10 +12,12 @@
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <vector>
@@ -49,6 +52,8 @@ public:
         FunLowHealthLatch low_health{};
         // The opt-in physics motion ran in this update's pre_step (contact_step follows).
         bool motion_ran{};
+        // Render anchor stored at the end of the previous post_step (see run_fun_destroyed_pass).
+        std::optional<std::array<double, 3U>> render_anchor{};
     };
 
     // Places `count` stationary targets along the owner's heading. Target i sits
@@ -149,6 +154,7 @@ public:
             entry.equipment = {};
             entry.lifecycle.reset();
             entry.low_health = {};
+            entry.render_anchor.reset();
         }
         rebuild_targets();
     }
@@ -200,13 +206,19 @@ public:
     }
 
     // Runs after the owner's hits were observed. Returns the number of
-    // participants destroyed by this update.
+    // participants destroyed by this update. `impact_effects` with `cosmetic_rng` enables the
+    // destroyed burst and explosion of each fixture (FUN_004201b0 destroyed pass); `coordinator_tick`
+    // is the tick index of the coordinator (state.tick - 1 in the Fun drive loop).
     std::size_t post_step(FunModeSession& session, FunCombatAttribution& combat,
-                          std::uint32_t* cosmetic_rng = nullptr) {
+                          std::uint32_t* cosmetic_rng = nullptr,
+                          std::uint64_t coordinator_tick = 0U,
+                          FunProjectileImpactEffects* impact_effects = nullptr) {
         std::size_t destroyed = 0U;
         for (auto& entry : entries_) {
             const bool was_active = entry.car.car_active;
             entry.lifecycle.post_step(entry.car, &entry.equipment.special_remaining);
+            run_fun_destroyed_pass(was_active, entry.car, entry.params, entry.render_anchor,
+                                   coordinator_tick, cosmetic_rng, impact_effects);
             if (was_active && !entry.car.car_active) {
                 // Attribution decides whether a credit exists; the finish lock
                 // is the only destruction guard that applies to these targets.

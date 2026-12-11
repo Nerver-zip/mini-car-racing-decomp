@@ -222,11 +222,15 @@ void FunExtraFrontHost::step(std::span<const FunFrontProjectileWorld::Target> ex
 }
 
 std::size_t FunExtraFrontHost::post_step(FunModeSession& session, FunCombatAttribution& combat,
-                                        std::uint32_t* cosmetic_rng) {
+                                        std::uint32_t* cosmetic_rng,
+                                        std::uint64_t coordinator_tick,
+                                        FunProjectileImpactEffects* impact_effects) {
     std::size_t destroyed = 0U;
     for (auto& hosted : hosted_) {
         const bool was_active = hosted.car.car_active;
         hosted.lifecycle.post_step(hosted.car, &hosted.equipment.special_remaining);
+        run_fun_destroyed_pass(was_active, hosted.car, hosted.spec.params, hosted.render_anchor,
+                               coordinator_tick, cosmetic_rng, impact_effects);
         if (was_active && !hosted.car.car_active) {
             // Same guard as the owner's FunCombatAttribution::destroyed call in
             // CombatScenario: only the finish lock blocks the credit.

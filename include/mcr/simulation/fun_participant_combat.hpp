@@ -21,6 +21,7 @@
 // The caller sequences the calls in drive-loop order (see step()).
 
 #include "mcr/simulation/fun_combat_attribution.hpp"
+#include "mcr/simulation/fun_destruction_effects.hpp"
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
@@ -200,9 +201,13 @@ public:
     void step(std::span<const FunFrontProjectileWorld::Target> external_targets = {});
 
     // Destruction after the hits of this update were observed, as the owner's
-    // lifecycle post_step and destroyed pass. Returns the number destroyed.
+    // lifecycle post_step and destroyed pass. Returns the number destroyed. With
+    // `cosmetic_rng` and `impact_effects` each destroyed hosted car runs the burst and
+    // explosion (run_fun_destroyed_pass); `coordinator_tick` is the coordinator tick index.
     std::size_t post_step(FunModeSession& session, FunCombatAttribution& combat,
-                          std::uint32_t* cosmetic_rng = nullptr);
+                          std::uint32_t* cosmetic_rng = nullptr,
+                          std::uint64_t coordinator_tick = 0U,
+                          FunProjectileImpactEffects* impact_effects = nullptr);
 
     [[nodiscard]] const FunExtraFrontSpec& spec(std::size_t index) const;
     [[nodiscard]] const OriginalVehicleState& car(std::size_t index) const;
@@ -222,6 +227,8 @@ private:
         FunParticipantFrontCombat front;
         FunRearActionSampler rear_sampler;
         std::vector<std::array<float, 3U>> pending_clusters;
+        // Render anchor stored at the end of the previous post_step (run_fun_destroyed_pass).
+        std::optional<std::array<double, 3U>> render_anchor{};
         std::array<bool, 3U> live_held{};
         // What step_vehicle_motion() did this update, for step_vehicle_contact().
         enum class VehiclePhase : std::uint8_t { none, stepped, inactive };

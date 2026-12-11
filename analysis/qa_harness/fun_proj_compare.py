@@ -336,8 +336,9 @@ def parse_native_impacts(text: str) -> dict[int, list[dict]]:
     return out
 
 
-# Sprite slots of the accepted-hit, terrain and EMP/Laser impact effects (fun_impact_slot_definitions).
-IMPACT_SLOTS = frozenset({11, 12, 13, 15, 16, 18, 19, 20})
+# Sprite slots of the accepted-hit, terrain and EMP/Laser impact effects (fun_impact_slot_definitions),
+# plus the destroyed-driver explosions 14 (odd coordinator ticks) and 24 (even ticks), MCR-13 round 22.
+IMPACT_SLOTS = frozenset({11, 12, 13, 14, 15, 16, 18, 19, 20, 24})
 
 
 def _f32(value: float) -> float:
@@ -367,7 +368,7 @@ def compare_impact_effects(qa_io: Path, native_stderr: str, end_tick: int,
             beyond += 1
             continue
         records = parse_scene_effects(path.read_bytes())
-        # Slots outside the impact table (e.g. 24, the destruction sprite) are not modelled here.
+        # Slots outside the impact table are not modelled here.
         other_slot_records += sum(1 for r in records if r["slot"] not in IMPACT_SLOTS)
         originals[tick] = [r for r in records if r["slot"] in IMPACT_SLOTS]
 

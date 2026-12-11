@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <iostream>
+#include <optional>
 
 namespace {
 int failures = 0;
@@ -84,6 +85,71 @@ int main() {
         CHECK(rng == 3013470472U);
         CHECK(active_count(particles) == 9U);
         CHECK(effects.effects().size() == 1U && effects.effects()[0].slot == 24U);
+    }
+
+    // Render anchor: pos - forward * field_7dc. A model-free car has centre zero.
+    {
+        OriginalVehicleState car;
+        car.pos_x = 5.0; car.pos_y = -2.0; car.pos_z = 0.25;
+        car.forward_x = 0.0; car.forward_y = 1.0; car.forward_z = 0.0;
+        OriginalVehicleParameters params;
+        CHECK(fun_render_anchor(car, params) == (std::array<double, 3U>{5.0, -2.0, 0.25}));
+        // The operands are float32 before the multiply (FUN_0040b9c0 fstps): 0.1 is stored as
+        // float(0.1) and the anchor is float32 as well.
+        OriginalVehicleState rounded = car;
+        rounded.pos_x = 0.1;
+        CHECK(fun_render_anchor(rounded, params)[0] == static_cast<double>(0.1F));
+        OriginalVehicleContactAnchors anchors;
+        anchors.center_offset = 0.5F;
+        params.model_contact_anchors = anchors;
+        const auto anchor = fun_render_anchor(car, params);
+        CHECK(anchor[0] == 5.0 && anchor[1] == -2.5 && anchor[2] == 0.25);
+    }
+
+    // Destroyed pass (run_fun_destroyed_pass): the previous tick's anchor is used for the
+    // burst and the explosion, and every call stores the current anchor. The start-pose
+    // kill's draws (62, 3539360597 -> 3566475267) follow the anchor, not the current pose.
+    {
+        OriginalVehicleState car;
+        car.pos_x = 9.0; car.pos_y = 9.0; car.pos_z = 0.0;
+        car.forward_y = 1.0;
+        car.car_active = false;
+        car.current_layer = 0U;
+        OriginalVehicleParameters params;
+        std::optional<std::array<double, 3U>> anchor{std::array<double, 3U>{
+            4.852646350860596, -2.485651969909668, 0.0}};
+        std::uint32_t rng = 3539360597U;
+        FunProjectileImpactEffects effects;
+        run_fun_destroyed_pass(true, car, params, anchor, 499U, &rng, &effects);
+        CHECK(rng == 3566475267U);
+        CHECK(effects.effects().size() == 1U && effects.effects()[0].slot == 14U);
+        if (effects.effects().size() == 1U) {
+            CHECK(effects.effects()[0].position.x == static_cast<float>(4.852646350860596));
+            CHECK(effects.effects()[0].position.y == static_cast<float>(-2.485651969909668));
+        }
+        CHECK(anchor && (*anchor)[0] == 9.0 && (*anchor)[1] == 9.0);
+    }
+    // No previous anchor: the current pose is the fallback. A survivor draws nothing.
+    {
+        OriginalVehicleState car;
+        car.pos_x = 1.0; car.pos_y = 2.0; car.car_active = true;
+        OriginalVehicleParameters params;
+        std::optional<std::array<double, 3U>> anchor;
+        std::uint32_t rng = 42U;
+        FunProjectileImpactEffects effects;
+        run_fun_destroyed_pass(true, car, params, anchor, 500U, &rng, &effects);
+        CHECK(rng == 42U && effects.effects().empty());
+        CHECK(anchor && (*anchor)[0] == 1.0 && (*anchor)[1] == 2.0);
+    }
+    // Destroyed without the cosmetic state or the effect pool: no draws, anchor still stored.
+    {
+        OriginalVehicleState car;
+        car.pos_x = 3.0; car.car_active = false;
+        OriginalVehicleParameters params;
+        std::optional<std::array<double, 3U>> anchor;
+        std::uint32_t rng = 7U;
+        run_fun_destroyed_pass(true, car, params, anchor, 499U, nullptr, nullptr);
+        CHECK(rng == 7U && anchor && (*anchor)[0] == 3.0);
     }
 
     if (failures != 0) {

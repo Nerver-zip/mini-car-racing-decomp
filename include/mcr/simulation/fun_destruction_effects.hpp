@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 
 namespace mcr::simulation {
 
@@ -38,12 +39,19 @@ struct FunDestructionPose {
 // the physics position, to the explosion effect. The captured runs show it one tick old
 // (pre-teleport), so callers store it at the end of each tick (MCR-13 round 22).
 // `params.model_contact_anchors` supplies field_7dc; without a model the centre is zero.
+// Each axis is float(float(pos) - float(forward) * centre) (FUN_0040b9c0 0x40baf6..0x40bb15: the
+// pos and forward operands are stored as float32 before the multiply, the result as float32).
 [[nodiscard]] inline std::array<double, 3U> fun_render_anchor(
     const OriginalVehicleState& car, const OriginalVehicleParameters& params) noexcept {
-    const double centre = params.model_contact_anchors
-        ? static_cast<double>(params.model_contact_anchors->center_offset) : 0.0;
-    return {car.pos_x - car.forward_x * centre, car.pos_y - car.forward_y * centre,
-            car.pos_z - car.forward_z * centre};
+    const float centre = params.model_contact_anchors
+        ? params.model_contact_anchors->center_offset : 0.0F;
+    const auto axis = [centre](double pos, double forward) noexcept {
+        return static_cast<double>(static_cast<float>(
+            static_cast<long double>(static_cast<float>(pos)) -
+            static_cast<long double>(static_cast<float>(forward)) * static_cast<long double>(centre)));
+    };
+    return {axis(car.pos_x, car.forward_x), axis(car.pos_y, car.forward_y),
+            axis(car.pos_z, car.forward_z)};
 }
 
 [[nodiscard]] constexpr std::uint8_t fun_destruction_effect_slot(std::uint64_t coordinator_tick) noexcept {
@@ -66,6 +74,29 @@ inline std::array<render::DestructionParticle, 14U> spawn_fun_destruction(
                                             static_cast<float>(pose.z)},
                       pose.layer);
     return particles;
+}
+
+// One driver's destroyed pass in a coordinator loop, then the end-of-tick anchor store. This is
+// the single path for the local car, the QA fixtures and the hosted cars. `render_anchor` holds
+// the anchor stored at the end of the previous tick (empty before the first update). A car that
+// was active and is now destroyed uses that anchor for the burst and the explosion; the current
+// pose is the fallback only when no previous anchor exists. Every call stores this tick's anchor.
+// Without the shared cosmetic state and the effect pool (null pointers) no destroyed visuals run
+// and nothing is drawn, but the anchor is still stored.
+inline void run_fun_destroyed_pass(bool was_active, const OriginalVehicleState& car,
+                                   const OriginalVehicleParameters& params,
+                                   std::optional<std::array<double, 3U>>& render_anchor,
+                                   std::uint64_t coordinator_tick, std::uint32_t* cosmetic_rng,
+                                   FunProjectileImpactEffects* impact_effects) {
+    if (was_active && !car.car_active && cosmetic_rng != nullptr && impact_effects != nullptr) {
+        const auto anchor = render_anchor ? *render_anchor : fun_render_anchor(car, params);
+        spawn_fun_destruction(*cosmetic_rng, coordinator_tick,
+                              FunDestructionPose{anchor[0], anchor[1], anchor[2], car.vel_x,
+                                                 car.vel_y, car.vel_z,
+                                                 static_cast<std::uint8_t>(car.current_layer)},
+                              *impact_effects);
+    }
+    render_anchor = fun_render_anchor(car, params);
 }
 
 } // namespace mcr::simulation

@@ -28,8 +28,9 @@ inline constexpr std::size_t kNitroFlameNozzles = 2U;
 inline constexpr std::int32_t kNitroFlameMaxCount = 10;
 
 struct FunNitroFlameInputs {
-    // car +0x56c: row-major 3x4 orientation matrix. Column 3 is the render origin
-    // offset (FUN_00408590 rebuilds it each tick).
+    // car +0x56c: row-major 3x4 orientation matrix. Columns 0 to 2 are the rotation. Column 3
+    // is the zero translation of the identity init (FUN_004250e0); the flame reads columns 0
+    // to 2 only, and the origin is `position` (round 23, not the render anchor).
     std::array<std::array<float, 4>, 3> matrix{};
     // car +0x6f8, +0x700, +0x708: world position as doubles.
     std::array<double, 3> position{};

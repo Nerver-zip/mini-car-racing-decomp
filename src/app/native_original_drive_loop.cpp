@@ -360,6 +360,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     simulation::FunLaserImpactEffects laser_impacts;
     simulation::FunEmpImpactEffects emp_impacts;
     simulation::FunProjectileImpactEffects projectile_impacts;
+    // Render anchor of the local car at the end of the previous tick (run_fun_destroyed_pass).
+    std::optional<std::array<double, 3U>> local_render_anchor;
     std::optional<simulation::FunParticipantFrontCombat> fun_front;
     if (fun_session && options.fun_equipment) {
         fun_front.emplace(context.collision_world);
@@ -632,6 +634,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         laser_impacts.clear();
         emp_impacts.clear();
         projectile_impacts.clear();
+        local_render_anchor.reset();
         if (fun_rear_mines) fun_rear_mines->reset();
         if (fun_front)
             fun_front->reset(options.fun_front_weapon_ids, kLocalParticipant);
@@ -1595,28 +1598,16 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const auto vehicles = flag_vehicles();
                     options.fun_world->stage_update(*fun_session, vehicles);
                 }
+                // The tick index follows the cue convention below (state.tick is one ahead).
+                const std::uint64_t coordinator_tick = state.tick ? state.tick - 1U : 0U;
                 const bool was_active = state.car_active;
                 fun_lifecycle->post_step(
                     state, fun_equipment ? &fun_equipment->special_remaining : nullptr);
-                if (was_active && !state.car_active) {
-                    // FUN_004201b0 destroyed pass (0x420528..0x42059d), before the latch
-                    // (0x420653): the burst on the shared cosmetic LCG, then the explosion effect.
-                    // The tick index follows the cue convention below (state.tick is one ahead).
-                    // The anchor is the current pose (approximation: the captured runs use the
-                    // previous tick's anchor, which this loop does not store yet).
-                    const auto anchor = simulation::fun_render_anchor(state, context.parameters);
-                    simulation::spawn_fun_destruction(
-                        cosmetic_rng.state(), state.tick ? state.tick - 1U : 0U,
-                        simulation::FunDestructionPose{anchor[0], anchor[1], anchor[2],
-                                                       state.vel_x, state.vel_y, state.vel_z,
-                                                       static_cast<std::uint8_t>(state.current_layer)},
-                        projectile_impacts);
-                }
-                // Latch evaluated after destruction. The original evaluates it in
-                // FUN_0040b460; the exact position in the tick is unverified. A
-                // destroyed car is latched again in the same evaluation (see the latch header).
-                if (fun_low_health)
-                    fun_low_health->tick(state.current_health, state.car_active, &cosmetic_rng.state(), static_cast<std::uint8_t>(state.current_layer));
+                // FUN_004201b0 destroyed pass (0x420528..0x42059d): the burst on the shared
+                // cosmetic LCG, then the explosion effect, at the previous tick's anchor.
+                simulation::run_fun_destroyed_pass(was_active, state, context.parameters,
+                                                   local_render_anchor, coordinator_tick,
+                                                   &cosmetic_rng.state(), &projectile_impacts);
                 if (was_active && !state.car_active) {
                     if (state.fun_self_damage_penalty) {
                         fun_session->flagged_destruction_penalty(kLocalParticipant);
@@ -1643,13 +1634,21 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 if (qa_participants) {
                     const auto destroyed = qa_participants->post_step(
-                        *fun_session, *fun_combat, &cosmetic_rng.state());
+                        *fun_session, *fun_combat, &cosmetic_rng.state(), coordinator_tick,
+                        &projectile_impacts);
                     if (destroyed && qa_fun_telemetry)
                         std::cout << "fun_qa_participant_destroyed tick=" << fun_session->ticks()
                                   << " owner_score=" << fun_session->score(0)
                                   << " combat_0_1=" << fun_session->combat_result(0, 1) << std::endl;
                 }
-                if (extra_front) extra_front->post_step(*fun_session, *fun_combat, &cosmetic_rng.state());
+                if (extra_front)
+                    extra_front->post_step(*fun_session, *fun_combat, &cosmetic_rng.state(),
+                                           coordinator_tick, &projectile_impacts);
+                // Latch evaluated after every destroyed pass of this update (0x420653 follows the
+                // destroyed loop in FUN_004201b0). The exact position in the tick is unverified. A
+                // destroyed car is latched again in the same evaluation (see the latch header).
+                if (fun_low_health)
+                    fun_low_health->tick(state.current_health, state.car_active, &cosmetic_rng.state(), static_cast<std::uint8_t>(state.current_layer));
                 if (fun_refill && fun_equipment) {
                     const auto positions = refill_car_positions();
                     const auto spawned_pickups = fun_refill->replace(positions, collected_pickups, fun_rng.state());
