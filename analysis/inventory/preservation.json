@@ -8303,12 +8303,13 @@
    "entry_rva": "0x00037660",
    "entry_va": "0x00437660",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "src/app/native_race_viewer.cpp"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Line-record setup for subtype-3 scene records: stores the head, tail and layer fields and the layer-derived run mask at object `+0x64`, calls the bounds check `0x4376f0` and visibility gate `0x4378f0`, and returns their combined result. The type-3 handler `0x4243ce` calls the course-run routine `0x437750` only when this result is nonzero (`0x4243f2..0x424400`).",
    "id": "fn_00437660",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00437660",
@@ -8343,30 +8344,36 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00037750",
    "entry_va": "0x00437750",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "src/render/fun_tracer_line.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Subtype-3 course-run routine (thiscall, no arguments, `ret`): called from the type-3 handler `0x4243ce` at `0x424400` when `FUN_00437660` returns nonzero; calls the DDA `0x4377a0`.",
    "id": "fn_00437750",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00437750",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000377a0",
    "entry_va": "0x004377a0",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "src/render/fun_tracer_line.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "DDA over the subtype-3 line object: samples between the endpoints and calls the pixel blend `0x4379a0` for each sample.",
    "id": "fn_004377a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004377a0",
    "primary_category": "game_logic"
   },
@@ -8403,12 +8410,13 @@
    "entry_rva": "0x000379a0",
    "entry_va": "0x004379a0",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "analysis/evidence/MCR-07-COURSE-WORLD.md",
+    "src/render/fun_tracer_line.cpp"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Per-pixel masked blend for the subtype-3 line tracer, called from `0x4377a0` (`0x43783f`, `0x4378cc`): finds the run for the pixel, skips it when the run flags AND the object mask at `+0x64` are nonzero, computes the weight `tri(T)/2` from the intensity argument, and blends each channel toward the colour words `+0x7c/+0x80/+0x84` using the masks at `+0x1c/+0x1e/+0x20`.",
    "id": "fn_004379a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_004379a0",
