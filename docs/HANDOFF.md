@@ -117,13 +117,13 @@ reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
 (`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key masks per tick before
 applying opposing directions.
 
-Verification (2026-12-11, round 4 tree, uncommitted): `ctest --preset dev` 135 tests passed with
+Verification (2026-12-11, rounds 212–223): `ctest --preset dev` 134 tests passed with
 one asset-gated skip (`native-race-projection-local-capture`, fixture absent); `ctest --preset core` 128 tests passed with
-the same skip and the preset-disabled `msd-local-asset`, including `fun-fullframe-emp-missile-local-capture` and `fun-smoke-controlled-input` (round 4);
-Python discovery (earlier tree, not rerun) 245 tests with three skips; `check_docs.py` and the preservation audit
+the same skip and the preset-disabled `msd-local-asset`;
+`python3 -m unittest discover -s tests -p 'test_*.py'` 248 passed with 3 skips; `check_docs.py` and the preservation audit
 `--check` passed. The 33-session Fun frontend
-smoke matrix (`mcr-fun-frontend-smoke.py --mode all`, worlds 41-51) passed under Xvfb. These
-checks do not establish behavioral parity. Details:
+smoke matrix (`mcr-fun-frontend-smoke.py --mode all`, worlds 41-51) passed (33/33) under Xvfb.
+Rounds 212–223 closed: terrain matrix to 100/120 (crest Homing, grounded bank rear-mine, course-43 cluster down/up/corner), purchased Active Armor vs Standard mine and Ram-Booster collision, purchased Ram-Booster `c > 0` separating contact, Homing vs two moving targets + post-kill retargeting, Disruptor vs two moving targets, wall-reflected cluster fragment vs moving target, natural owner return to own Standard mine, Ammo Up rear/Nitro/EMP-disabled refill and destroyed-car refusal, Tire-5 course oil and glue, Nitro on world-47 ramp, model 0 at 5/5/5 (completing all 8 models 0–7), world-47 high-speed slope brake/reverse, and world-47 steady-state terminal speed. Details:
 [MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) and
 [MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
 
