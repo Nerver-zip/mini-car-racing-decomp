@@ -123,6 +123,13 @@ Charges: the initial count and the refill are static-verified for every rear ite
 (one charge per garage level; `MCR-13-EQUIPMENT-CAPACITY.md` section 1.3). The purchase of
 one mine, oil, glue, EMP mine and cluster charge is observed in the purchased runs above.
 
+Visual status of the ground items (pass V6, `MCR-13-LASER-PRESENTATION.md`): each of the five items has
+eight captured original blits, and the native compositor on the captured original backgrounds, origins,
+frames and spans reproduces every pixel with 0 RGB565 mismatches (10,486 changed pixels in total). The
+native rear path uses these banks and the course runs for layer 0. Still open: frame-level native
+placement (no camera in purchase runs), draw order against car and effect sprites, occluded and
+non-zero-layer draws. The rear visual row is therefore bounded, not fully verified.
+
 ## 3. Specials (4)
 
 Native: `include/mcr/simulation/fun_extra.hpp` (Nitro, Jumpjets),

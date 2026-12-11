@@ -24,7 +24,7 @@
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 210,
+     "row_index": 211,
      "section": "Vehicle input and update (MCR-09)",
      "status": "PARTIALLY_IMPLEMENTED"
     }
@@ -52,13 +52,13 @@
    "rows": [
     {
      "fidelity": "NONE",
-     "row_index": 174,
+     "row_index": 175,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 218,
+     "row_index": 219,
      "section": "Vehicle input and update (MCR-09)",
      "status": "IMPLEMENTED"
     }
@@ -86,13 +86,13 @@
    "rows": [
     {
      "fidelity": "NONE",
-     "row_index": 98,
+     "row_index": 99,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     },
     {
      "fidelity": "NONE",
-     "row_index": 175,
+     "row_index": 176,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     }
@@ -126,7 +126,7 @@
     },
     {
      "fidelity": "NONE",
-     "row_index": 154,
+     "row_index": 155,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     }
@@ -149,7 +149,7 @@
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 210,
+     "row_index": 211,
      "section": "Vehicle input and update (MCR-09)",
      "status": "PARTIALLY_IMPLEMENTED"
     }
@@ -161,13 +161,13 @@
    "occurrences": [
     {
      "fidelity": "NONE",
-     "row_index": 174,
+     "row_index": 175,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 218,
+     "row_index": 219,
      "section": "Vehicle input and update (MCR-09)",
      "status": "IMPLEMENTED"
     }
@@ -179,13 +179,13 @@
    "occurrences": [
     {
      "fidelity": "NONE",
-     "row_index": 98,
+     "row_index": 99,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     },
     {
      "fidelity": "NONE",
-     "row_index": 175,
+     "row_index": 176,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     }
@@ -221,7 +221,7 @@
     },
     {
      "fidelity": "NONE",
-     "row_index": 123,
+     "row_index": 124,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "ANALYZED"
     }
@@ -239,7 +239,7 @@
     },
     {
      "fidelity": "NONE",
-     "row_index": 154,
+     "row_index": 155,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     }
@@ -1612,6 +1612,7 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
@@ -5903,10 +5904,36 @@
    "role": "Largest code gap with a function-like prologue; candidate undiscovered function, unverified"
   }
  ],
- "function_map_rows": 247,
- "function_map_unique_addresses": 267,
+ "function_map_rows": 248,
+ "function_map_unique_addresses": 268,
  "generated_by": "mcr_preservation_audit.py",
  "linked_functions": [
+  {
+   "entry_rva": "0x00001050",
+   "entry_va": "0x00401050",
+   "function_id": "fn_00401050",
+   "name": "FUN_00401050",
+   "primary_category": "game_logic",
+   "row_count": 1,
+   "rows": [
+    {
+     "address": "0x00401050",
+     "evidence_codes": [
+      "V6"
+     ],
+     "evidence_docs": [],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` only for the captured rear draws (frame and origin are the captured object fields, which the verifier reads); the native projection of rear positions is unmeasured",
+     "implementation_status": "IMPLEMENTED",
+     "limitations": "Static decode of the routine is complete; the native origin for rear objects is not compared with a capture (no camera in purchase runs).|[pass V6](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#static-draw-path-observed-in-analysisrawmcr13-combattextdis)",
+     "mapping": "one_to_one",
+     "native_paths": [],
+     "responsibility": "Type-1 sprite placement: stores the frame index (argument byte, node `+0x18`) to the sprite object `+0x68`, the origin `+0x50/+0x54` (node position plus the frame descriptor offsets), the clip rows `+0x58..+0x64` and returns whether the sprite is on screen.",
+     "row_index": 98,
+     "section": "Vehicle rendering (MCR-05/06)"
+    }
+   ]
+  },
   {
    "entry_rva": "0x00001120",
    "entry_va": "0x00401120",
@@ -6388,7 +6415,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Initializes the default tile-helper palette swizzle and several helper defaults; called by `FUN_0041d9a0` for owner `+0x44c0` helper `+0x27dc`.",
-     "row_index": 140,
+     "row_index": 141,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6421,7 +6448,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Decodes a pattern prefix and 24 groups: signed 10-bit seed, 4-bit run count, then signed residual values selected by a 2-bit prefix.",
-     "row_index": 141,
+     "row_index": 142,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6453,7 +6480,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Generates the 128 KiB pattern lookup with x87 trigonometric calculations and 256-row loops.",
-     "row_index": 145,
+     "row_index": 146,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6485,7 +6512,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Expands decoded groups through lookup tables into an intermediate working-color buffer and applies optional pattern remapping.",
-     "row_index": 142,
+     "row_index": 143,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6517,7 +6544,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Builds a 16-entry palette remap from helper data and the course parameter before pattern-table generation.",
-     "row_index": 144,
+     "row_index": 145,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6551,7 +6578,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Full and clipped tile wrappers. Both decode a pattern and prepare working colors before invoking their respective tile draw helpers.",
-     "row_index": 138,
+     "row_index": 139,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6585,7 +6612,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Full and clipped tile wrappers. Both decode a pattern and prepare working colors before invoking their respective tile draw helpers.",
-     "row_index": 138,
+     "row_index": 139,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6617,7 +6644,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Initializes tile helper storage, sets the pattern group count to 24, and builds/reuses lookup state.",
-     "row_index": 139,
+     "row_index": 140,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6648,7 +6675,7 @@
       "src/render/asphalt_duell_tile_renderer.cpp"
      ],
      "responsibility": "Lookup initialization wrapper called by the course loader with the short field at object `+0x37f8` (captured value 64).",
-     "row_index": 146,
+     "row_index": 147,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6679,7 +6706,7 @@
       "src/render/asphalt_duell_tile_renderer.cpp"
      ],
      "responsibility": "Fills the 1 MiB pixel-format lookup and initializes dimensions and auxiliary metadata.",
-     "row_index": 147,
+     "row_index": 148,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6712,7 +6739,7 @@
       "src/render/asphalt_duell_course_tile_map_renderer.cpp"
      ],
      "responsibility": "Draws a full course tile into the RGB565 target using helper buffers and lookup state.",
-     "row_index": 143,
+     "row_index": 144,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6744,7 +6771,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Draws a clipped course tile through the helper and lookup state. Tests row and column bounds, then writes selected RGB565 pixels.",
-     "row_index": 150,
+     "row_index": 151,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6776,7 +6803,7 @@
       "tests/course_tile_renderer_test.cpp"
      ],
      "responsibility": "Resolves each channel mask to its first set-bit position and contiguous bit width; rejects masks with separated set-bit runs.",
-     "row_index": 148,
+     "row_index": 149,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -6836,7 +6863,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Emits type-1 scene records from the temporary effect manager; unattached effects reference their stored world positions and animation frames.",
-     "row_index": 169,
+     "row_index": 170,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -6866,7 +6893,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes driver integration divisor `[ecx+0x8b8] = 120` (passed from `FUN_0041fc50` at VA `0x41fc6e`).",
-     "row_index": 207,
+     "row_index": 208,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6922,7 +6949,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Initializes model attributes and reset state, including `+0x795` from the driver-row index, `+0x90c/+0xaf8/+0xb0a=0`, and planar velocity `+0x738=1.0/+0x740=0.0`; also initializes axle offsets and grip flags. Static recovery: Its reset at `0x407f60..0x407fb6` sets equipment records to -1/0 and clears `+0xa14` (`0x407d83`, `0x407ee7`, `0x4080ae`); containment of those writes in this routine was not checked.",
-     "row_index": 210,
+     "row_index": 211,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -6990,7 +7017,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Builds four local vehicle anchors from `[+0x7cc..+0x7dc]` (`FUN_00417950` uses `.rdata 0x45c61c = 0.00390625f = 1/256` recenter scale), applies X(roll), Y(-pitch), Z(yaw), `0.7` scale, and driver XYZ translation; `FUN_004083f0` queries course faces and `FUN_0040b460` emits skids/smoke/dust at them.",
-     "row_index": 225,
+     "row_index": 226,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7022,7 +7049,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Per-driver activation gate called from `FUN_004201b0`; for zero `+0x795`, counts down `+0x90c`, then calls `FUN_0040ab00` when `+0xb0a` permits activation. A nonzero `+0x795` proceeds to `FUN_00408590` and `FUN_00408230`, then the type-3/4 booster loop (`0x408539..0x408576`): `FUN_0040cf60` hit test (radius 0.1f, mode -1/+1 from the record type) and `FUN_0040e480` with the record direction at `+0xc`; the push counter `+0xa54` and vector `+0xa48..+0xa50` follow.",
-     "row_index": 203,
+     "row_index": 204,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7062,7 +7089,7 @@
       "tests/original_differential_test.cpp"
      ],
      "responsibility": "Updates driver movement state: cubic drag + rolling resistance, speed-blended steering, `+0x8b4` grip/slide branching (1 = grip, 0 = slide; Branch B `0x4092ef..0x4092f9` writes signed `lat_accel = signed_slip / 4.0` while keeping unsigned `+0xa00`), bicycle yaw (`field_7d0 - field_7cc` wheelbase; `CombatScenario` binds it from the model's contact anchors since MCR-13, with the 0.4 m axle fallback only for hand-built ellipses), neutral-steer 1/32-turn snap (`0x408982..0x408a50`), wheel spin `+0x790`, and `+0x8b8=120` integration. Theme-9 off-road block `0x408883..0x40897c`: while `+0x7c8 != 0` and theme `+0xa10 == 9`, a velocity-derived byte `u = int32((+0x738 + +0x740) * 65536) & 0xff` arms timer `+0x890 = 120*(u+0x40)/800`, applies `FUN_0040ef00(2)` (-2 health) and `FUN_0040d190` (lava vertical velocity), and every tick adds `+0x88c = (u-0x80)/2000` to smoothed steering `+0x894`.",
-     "row_index": 224,
+     "row_index": 225,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7095,7 +7122,7 @@
       "tests/original_physics_test.cpp"
      ],
      "responsibility": "Barrier collision response: transforms vehicle coordinates into an oriented bounding ellipse (1.5 longitudinal stretch), projects candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).",
-     "row_index": 226,
+     "row_index": 227,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7125,7 +7152,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Ground-triangle height at a query point: for each directed edge whose closed Y range spans the query Y, interpolates the crossing X/Z with the a-to-b parameter in both winding branches, then with two crossings lerps Z at the query X; other crossing counts average the Z samples (0x40a05e..0x40a0a3).",
-     "row_index": 213,
+     "row_index": 214,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7161,7 +7188,7 @@
       "include/mcr/simulation/fun_front_projectile_world.hpp"
      ],
      "responsibility": "Owner-contact predicate called by `FUN_004117c0` (`0x4118f8`). True when the shot is in the vertical band `0 <= dot(shot - car, up) <= 0.05` and the previous-to-current segment comes within the car's ellipse in mapped planar coordinates (forward scaled by the aspect; the previous point's lateral term divided by 1.3 and the current point's left undivided, `0x40a78f..0x40a7a7` vs `0x40a7f3..0x40a805`). A true result leaves the owner immunity byte unchanged; a false result decrements it while it is above zero.",
-     "row_index": 189,
+     "row_index": 190,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7193,7 +7220,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`. Static recovery: Also clears the low-health latch `+0xa14` at `0x40ab56`.",
-     "row_index": 182,
+     "row_index": 183,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7223,7 +7250,7 @@
       "include/mcr/simulation/fun_front_projectile_world.hpp"
      ],
      "responsibility": "Produces per-vehicle action records; the firing record includes the magnitude of planar-velocity doubles at `+0x738/+0x740`, consumed as projectile-constructor `param_4`. The first participant row is passed from `FUN_004201b0` at `0x4203c9`.",
-     "row_index": 187,
+     "row_index": 188,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7259,7 +7286,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Post-collision driver finalization when grounded (`+0x7a5 != 0`): on off-road contact (`+0xa15 & 1`), arms the 72-tick (`120 * 3 / 5`, `ebp = 72`) dust cooldown (`+0xa08`) and resets `+0xb30`; while `+0xa08 > 0`, emits 4 off-road dust puffs of kind `{2,4,2,2,2,2,2,2,2,5}` via `+0xa10` and `FUN_00413060` with `life_pct = (cooldown * 100) / 72` and skips drift smoke/skid marks. Otherwise on slide (`+0x8b4 == 0`), emits kind-1 drift smoke (`+0xa00 > 30`) and seeds/extends 4-wheel skid marks (`+0xa00 > 50`, `!spin`). Static recovery: Also the low-health latch: set when `health < 30` (`0x40b7f8`), cleared when dead (`0x40b7d7`, then re-set if health < 30). The latched branch at `0x40b6a5` drives the `+0x2f0`/`+0x2ec` presentation only (`FunLowHealthLatch`). Twelve car-local sprite calls per view were captured in the prepared Laser encounter; their frame indices and distinct changed-pixel union are recorded, while full-scene attribution and renderer integration remain open (round 118). The native latch also maintains the 26-slot plume ring and its shared cosmetic draws; its state matches 120 captured ticks for the 120-Hz, 13-frame Laser encounter ([round 120](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-plume-ring-state-round-120)). Source history and bounded local/controlled-target plume rendering are now connected; global ordering and full-frame parity remain open ([round 123](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#in-game-plume-rendering-round-123)).",
-     "row_index": 212,
+     "row_index": 213,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7291,7 +7318,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Computes the unit planar velocity direction (`+0x738/+0x740` over the planar hypot) and a perpendicular vector from the full velocity triple for the drift-smoke puff orientation.",
-     "row_index": 214,
+     "row_index": 215,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7321,7 +7348,7 @@
       "include/mcr/simulation/fun_low_health_particle_position.hpp"
      ],
      "responsibility": "Publishes the vehicle body's visual pose, speed-scaled spin angle (`+0x790`), front-steer angle (`+0x778`), and additive visual body roll `clamp(lat_accel / -300.0f, -0.3f, 0.3f)` (`0x40b9d2..0x40bad9`, zeroed while spinning `+0x888`, added only to body roll `[+0x1c]` and not ground-shadow roll `[+0x26]`).",
-     "row_index": 215,
+     "row_index": 216,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7386,7 +7413,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
-     "row_index": 211,
+     "row_index": 212,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7419,7 +7446,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Initializes persistent vehicle audio records (`370` engine, `365` skid, `380` Nitro, `415` EMP, `417` extra); updates active loop gains/frequencies from driver state.",
-     "row_index": 211,
+     "row_index": 212,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7449,7 +7476,7 @@
       "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Builds two probe points from local `(+0x80c,0,0)` and `(+0x808,0,0)` using the `FUN_00408230` matrix; keeps previous and current XY.",
-     "row_index": 242,
+     "row_index": 243,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7479,7 +7506,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Swept probe-vs-checkpoint segment test; kind 2 sets `+0xad1`, advances laps `+0xac4`; kind 1 advances `+0xad4` in order; stores last segment `+0xaf8/+0xafc`.",
-     "row_index": 240,
+     "row_index": 241,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7516,7 +7543,7 @@
       "tests/fun_flag_world_test.cpp"
      ],
      "responsibility": "Active-object contact test: checks the vehicle/object vertical separation against `[-0.02, +0.02]`, transforms longitudinal/lateral XY offsets using the model aspect, and compares against the summed radius with a strict `<`.",
-     "row_index": 230,
+     "row_index": 231,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7540,7 +7567,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Stores vertical velocity from float-rounded forward velocity, pitch sine and a float argument. Jumpjets call it with `0.88F`.",
-     "row_index": 188,
+     "row_index": 189,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7570,7 +7597,7 @@
       "include/mcr/simulation/fun_damage.hpp"
      ],
      "responsibility": "Applies a normalized projectile-to-vehicle displacement impulse and clears grip.",
-     "row_index": 183,
+     "row_index": 184,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7600,7 +7627,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Latch called every six race ticks from `FUN_00447f50`: stores the steering TARGET `+0x8a8` and throttle target `+0xb78` unconditionally (`0x40d2c2/0x40d2c8`, before the `+0x7a5` airborne test), then \u2014 only when not airborne \u2014 writes the smoothed steering `+0x894` directly or blends it via recovery alpha `+0x880` while the recovery timer `+0x878 > 0`; the throttle `+0x898/+0x89c/+0xb84` follows the same recovery split.",
-     "row_index": 206,
+     "row_index": 207,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7634,7 +7661,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, electronics mask and protection, and raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
-     "row_index": 236,
+     "row_index": 237,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7699,7 +7726,7 @@
       "src/simulation/vehicle_collision.cpp"
      ],
      "responsibility": "Collision helper: recomputes the four corners `+0x810..+0x82c` from the pose `+0x6f8/+0x700` (double, stored as float), the cos/sin heading `+0x750/+0x758` and the extents `+0x800..+0x80c`, and the AABB `+0x830..+0x83c`; clears the dirty latch `+0x840`.",
-     "row_index": 184,
+     "row_index": 185,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7732,7 +7759,7 @@
       "src/simulation/vehicle_collision.cpp"
      ],
      "responsibility": "Pairwise car-to-car collision called once per unordered pair (`j < i`, `this` = car `i`) from `FUN_004201b0` at `0x4202bd` (loop `0x4202a0..0x4202e2`); both cars move by half the impulse vector in each call. Gates on alive flags, dirty geometry, AABB overlap, a crossing edge pair (`s,t` in [0,1]) and `abs(dz) < 0.05`. Splits the depth vector, replaces the victims' velocities, adds a spin term to yaw, clears grip, and calls `FUN_0040ef00(trunc(10*J+0.5), other +0xaa4)` on each victim. The other car's source flag `+0xb08` triples the clamped impulse and skips the `-0.3` offset.",
-     "row_index": 185,
+     "row_index": 186,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -7758,7 +7785,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Type-2 hazard handler (object kind 12): if `+0x7a8 == 0`, applies `FUN_0040ef00(20, self)` (result ignored) and arms `+0x7a8 = 24`; returns `+0x7ac == 0` for the sound gate.",
-     "row_index": 233,
+     "row_index": 234,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7784,7 +7811,7 @@
       "include/mcr/simulation/fun_emp_state.hpp"
      ],
      "responsibility": "EMP effect: index `ftol(low16(ftol((+0x750 * 687 + +0x740) * 65536)) / 65536 * 3.9999)` in 0..3 (inputs `+0x750`, `+0x740`); protection check first (blocks and consumes `+0xb8c`, sound 416), otherwise assigns the 360-tick timer and sets the mask bit, returning whether the mask was previously empty.",
-     "row_index": 234,
+     "row_index": 235,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7879,7 +7906,7 @@
       "include/mcr/render/time_trial_hud.hpp"
      ],
      "responsibility": "Updates per-driver event/bonus counters (`+0x980`, `+0x9a4`, `+0x9c8`) and scores (`+0xaf4`) for event 2 (queueing positional sound `0x1a6` = `422` at `0x40ebed`), event-1 Deathmatch elimination banner, and self-penalty paths.",
-     "row_index": 202,
+     "row_index": 203,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7910,7 +7937,7 @@
       "tests/fun_mode_session_test.cpp"
      ],
      "responsibility": "Reloads three front equipment records by 32-bit multiplication and restores the additional equipment fields at `+0x964`, `+0x978` and `+0xb8c`. Static recovery: Refill is absolute and idempotent: front `factor*multiplier`, rear `[960]*[95c]`, extra `[974]`, special `[b09]` (no RNG). See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` sections 1-2.",
-     "row_index": 228,
+     "row_index": 229,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7940,7 +7967,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Tests the carrier's two previous/current XY probe segments against the selected Capture line; the coordinator calls it before carrier-loss handling.",
-     "row_index": 241,
+     "row_index": 242,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -7974,7 +8001,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Protection blocks damage strictly between 15 and 1000, requests positional sound 416 and consumes one charge.",
-     "row_index": 235,
+     "row_index": 236,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8005,7 +8032,7 @@
       "tests/asphalt_duell_bm15_test.cpp"
      ],
      "responsibility": "Round 210: stores the type-5 course radius 0.14 in the definition-12 row `+0x10` (`0x40f436`) and zero for definitions 6, 7 and 8 (section 22). Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level. Round 209: the initializer also writes the per-definition dispatch keys read by `FUN_0040fcd0` (`0x40f4f8..0x40f5d5`): definition 0 to key 0, 1 to 10, 2 to 11, 6 to 10, 7 to 11, 8 to 12, 9 to 21, 10 to 22, 11 to 23 and 12 to 13 ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)).",
-     "row_index": 243,
+     "row_index": 244,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8077,7 +8104,7 @@
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
      "responsibility": "Iterates active world objects and vehicle participants, calls `FUN_0040cf60` at `0x40f9d0..0x40f9f4`, then dispatches a successful contact through `FUN_0040fcd0` at `0x40fa12`; coordinator call `0x4204ec` follows projectile update `0x4204e1` (round 75), with a prepared same-tick blocked Missile and damaging mine matching native (round 76). Static recovery: Lifetime: timers decrement per tick over 64 buckets; a negative timer unlinks the object (kind 4 calls `FUN_004101c0`). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` section 3. Round 210: course-record entries join this pass with owner -1 (section 22).",
-     "row_index": 229,
+     "row_index": 230,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8093,19 +8120,19 @@
     {
      "address": "0x0040fb10",
      "evidence_codes": [
-      "T"
+      "V6"
      ],
-     "evidence_docs": [
-      "analysis/evidence/MCR-07-COURSE-WORLD.md"
-     ],
-     "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
-     "implementation_status": "ANALYZED",
-     "limitations": "For initialized rear objects, `0x40fbd5` copies the per-object animation byte into the type-1 record; `0x423efb` passes it to the frame selector. Native uses the captured per-object counter for mine and EMP-mine sprites and the captured shared-RNG selection for two oil/glue frames ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#14-rear-object-animation-counters-and-fuse-flags-round-66)); pixel parity and other scene-record sources remain unverified.",
+     "evidence_docs": [],
+     "fidelity_status": "VERIFIED",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the sprite draws of the five rear items (standard mine, oil, glue, EMP mine, clustermine): 40 captured original blits reproduce exactly from the captured backgrounds, origins, frames and spans (0 RGB565 mismatches, 10,486 changed pixels in total; pass V6)",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The emitter's record fields are decoded (`+0xc` pool `+0x15`, `+0x18` pool `+0x17`). The native origin is not compared at frame level (no per-view camera in purchase runs), the draw order against car and effect sprites is unmeasured, occluded and non-zero-layer draws are unobserved, and the 3x3 marker remains only when DAT 357 is missing. Pixel parity of full frames remains open.|[pass V6](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#rear-items-on-the-ground-pass-v6); [round 66](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#14-rear-object-animation-counters-and-fuse-flags-round-66)",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/native_race_viewer.cpp"
+     ],
      "responsibility": "Traverses 64 linked-list heads and emits type-0 and type-1 scene records.",
-     "row_index": 168,
+     "row_index": 169,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8144,7 +8171,7 @@
       "include/mcr/simulation/fun_refill_world.hpp"
      ],
      "responsibility": "Dispatches object interactions, including type-0 mine damage and persistent type-1 oil/type-2 glue, type-3 EMP and type-4 cluster. The flag branch at `0x410083..0x4100ad` deactivates the ground object and publishes its position and vehicle index to manager `+0x58e4/+0x58e0`, then enqueues key 421 unpositioned at `0x4100f5` (round 16: the native `FunFlagWorld::flag_collected_by` drives the cue, static only; `analysis/evidence/MCR-13-ROUND16-NATIVE.md` section 2); kind 22 invokes event 5, reloads through `FUN_0040ed20`, consumes the object and increments manager `+0x58dc`. Round 210: definitions 6, 7, 8 and 12 (keys 10 to 13) dispatch through `FunRearMineWorld::dispatch_course_object` in the pass (section 22). Round 209: the switch key is the dword at `this + 32*def`, not the definition, so definitions 6, 7, 8 and 12 dispatch through keys 10, 11, 12 and 13 (cases 3 to 6; [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Static recovery: Armor Up branch `0x410034..0x410081`: clears `+0xa14`, sets `+0x908 = +0x904`, consumes the object, `+0x58d8++` (`fun_armor_up_pickup`; with the latch passed to `FunRefillWorld::collect`, tested in `fun-low-health-latch`). Ammo Up branch `0x410003` calls `FUN_0040ed20` with no full/empty check. See `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md` section 3.",
-     "row_index": 232,
+     "row_index": 233,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8174,7 +8201,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "On cluster-mine expiration, requests sound and creates eight radial ID-9 projectiles.",
-     "row_index": 231,
+     "row_index": 232,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8205,7 +8232,7 @@
       "tests/destruction_effect_test.cpp"
      ],
      "responsibility": "Integrates the destruction-particle ring: `pos += vel/[mgr+0x1a94]`, `vel_z -= [mgr+0x1a90]*[mgr+0x1a8c]/[mgr+0x1a94]`, angles += angular velocity.",
-     "row_index": 238,
+     "row_index": 239,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8236,7 +8263,7 @@
       "tests/destruction_effect_test.cpp"
      ],
      "responsibility": "Destruction burst spawn: sets the per-driver emit flag, emits `[mgr+0x1a60+driver*4]` (14) particles into the 26-slot ring at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
-     "row_index": 237,
+     "row_index": 238,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8266,7 +8293,7 @@
       "include/mcr/render/destruction_effect.hpp"
      ],
      "responsibility": "Particle ground kill: queries the terrain height at the particle XY (`FUN_0044cf80`), subtracts `0.1f` (`0x45c3a8`, the same constant as `kRespawnSegmentMin`) and clears the particle when its z is below that height.",
-     "row_index": 239,
+     "row_index": 240,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8298,7 +8325,7 @@
       "src/app/native_original_drive_loop.cpp"
      ],
      "responsibility": "Appends active destruction-particle objects to the type-0 scene-record array: for each of the 14 active slots it writes a `0x2c`-byte record at `scene+0xa54` (position pointer, layer, active byte, object pointer at `+0x14`, three angle words), selecting the object through `scene+0x1a9a4[particle.type]`.",
-     "row_index": 158,
+     "row_index": 159,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8329,7 +8356,7 @@
       "src/audio/combat_cues.cpp"
      ],
      "responsibility": "Initializes the front-projectile impact tables in the Fun manager: vehicle-hit rows at `manager+0x60e0` (16 bytes per weapon ID, 4 entries; counts at `manager[0x6180+4*ID]`) and terrain rows at `manager+0x61a8` (28 bytes, 7 entries; counts at `manager[0x62c0+4*ID]`), copied from stack words written with immediates. Static recovery: Also builds the 56-byte weapon-definition rows at `this+0x2dd4c`; capacity at `+0x20` is 10 for ID 0 and 1 for IDs 1..8 (`fun_front_capacity_per_level`, verified in `MCR-13-EQUIPMENT-CAPACITY.md`).",
-     "row_index": 191,
+     "row_index": 192,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8364,7 +8391,7 @@
       "include/mcr/simulation/fun_projectile.hpp"
      ],
      "responsibility": "Creates projectile records from the 56-byte weapon-definition row, including shot count/spread, launch speed, lifetime and per-shot flags; the race coordinator calls it on fire.",
-     "row_index": 190,
+     "row_index": 191,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8399,7 +8426,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Per-tick projectile-manager pass: moves active shots, checks indexed edges and ground, intersects participant vehicles, applies definition damage, maintains hit masks/lifetime and renders survivors.",
-     "row_index": 194,
+     "row_index": 195,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8436,7 +8463,7 @@
       "include/mcr/simulation/fun_front_projectile_world.hpp"
      ],
      "responsibility": "Steers eligible homing projectiles, applies definition acceleration up to the speed limit, advances XYZ by manager rate and expires shots outside world bounds.",
-     "row_index": 193,
+     "row_index": 194,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8464,7 +8491,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Routes active projectile records into scene arrays according to weapon presentation subtype values 0, 1, 3, and 4.",
-     "row_index": 163,
+     "row_index": 164,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8496,7 +8523,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Projectile ground query after the edge pass: selects a containing surface below the projectile, updates its height/layer, and expires it below the surface; falls back to `FUN_0044cf80` outside faces. Ground expiry (static, 2026-12-08): when the sampled height exceeds the projectile z word (`fcomps` at `0x412403`), it calls the terrain impact emitter `FUN_004128f0` at `0x412410`, then sets the countdown `+0x326` to -1.",
-     "row_index": 197,
+     "row_index": 198,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8522,7 +8549,7 @@
       "include/mcr/simulation/fun_front_projectile_world.hpp"
      ],
      "responsibility": "Decrements projectile lifetimes and compacts expired entries by copying the last active record into the vacant slot and rechecking it.",
-     "row_index": 196,
+     "row_index": 197,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8553,7 +8580,7 @@
       "include/mcr/audio/combat_cues.hpp"
      ],
      "responsibility": "Vehicle-hit impact for accepted projectile hits: reads the vehicle row of `FUN_00410860` at `0x4126d4` with the LCG-selected index and enqueues the impact key.",
-     "row_index": 192,
+     "row_index": 193,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8577,7 +8604,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Terrain impact emitter for a front shot: reads the slot's weapon id and position, draws one cosmetic LCG value for the row count, and enqueues the terrain row through `0x412960`. Its three callers are the ground, edge and lifetime expiries.",
-     "row_index": 195,
+     "row_index": 196,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8611,7 +8638,7 @@
       "include/mcr/simulation/fun_front_projectile_world.hpp"
      ],
      "responsibility": "Tests projectile motion against indexed face boundaries; weapon-definition byte `+0x04` selects removal/effect or XY reflection across the contacted edge. Edge expiry (static, 2026-12-08): the reflection block at `0x412de5..0x412e3a` calls the terrain impact emitter at `0x412e35`, then sets `+0x326` to -1.",
-     "row_index": 198,
+     "row_index": 199,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -8644,7 +8671,7 @@
       "tests/original_physics_test.cpp"
      ],
      "responsibility": "Drift/dust pool writer (`0x412f50` init sets `+0x62d4 = 2`): one `0x13c`-byte sub-object per wheel; advances ring cursor modulo 12 only when shared gate `+0x62d4 == 0` (every 3rd tick), storing XYZ, lifetime `(scale * 24) / 100` (with `kind_pct` or default `{100,50,70,50,70,70}`), layer, direction bytes, monotonic sequence, and kind.",
-     "row_index": 216,
+     "row_index": 217,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8676,7 +8703,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Per-tick pool aging (`0x420618`, before `FUN_0040b460` at `0x420653`): the shared gate cycles `2 -> 1 -> 0`; each active wheel sub-object decrements all 12 slot lifetimes, rises flagged slots by `0.3 / +0x62c8` (`bit 0x10`), and computes each emitter position using a running live-puff count shared across emitters.",
-     "row_index": 217,
+     "row_index": 218,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8704,7 +8731,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Walks one `0x13c`-byte runtime-table slot's 12 descriptor records in a slot-relative order and returns the nonnegative descriptor count.",
-     "row_index": 174,
+     "row_index": 175,
      "section": "MCR-07 scene submission and course-face consumers"
     },
     {
@@ -8727,7 +8754,7 @@
       "tests/original_physics_test.cpp"
      ],
      "responsibility": "Collects up to 12 alive slot pointers per active wheel sub-object, walking newest-to-oldest (backward from `ring_cursor`) and stopping at the first expired (`lifetime < 0`) slot.",
-     "row_index": 218,
+     "row_index": 219,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -8762,7 +8789,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Configures renderer directional light `(10498, 10498, 0)` and ground-shadow sun-ray offsets from the scene light record via `FUN_0041ed10` -> `FUN_004234f0` -> `FUN_004237c0`: quantizes `Rot_axis1(-pi/4)` (`FUN_004255d0`, `trunc(elem*256+0.5)`), then stores `[+0x10c] = (round(m00+m03)<<8 / round(m20+m23))*10 = 2560`, `[+0x110] = (round(m10+m13)<<8 / same)*10 = 0` and `[+0x114] = 0xa00 = 2560` (`0x413679..0x4136b1`).",
-     "row_index": 105,
+     "row_index": 106,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8801,7 +8828,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Transforms and clips the renderer's mesh through `FUN_00413a60` (`mode=1`) and `FUN_004156c0`, pinning the prepared model origin `(0, 0)` at viewport center `(320, 230)` and returning visibility.",
-     "row_index": 108,
+     "row_index": 109,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8837,7 +8864,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Submits projected vertices and face records to the visible-face path (`FUN_00413df0`). Evaluates layer code mask `surface_material == 0 ? 0x6 : 0x4` for vehicle visibility.",
-     "row_index": 109,
+     "row_index": 110,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8884,7 +8911,7 @@
       "tests/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Scans `[esi+0x48]` body + ring-local wheel XY min/max bounds with `z_corner = trunc(+0x2bc * 256 + 0.5)` (`FUN_00417830`, also feeding start bounds `FUN_00417950`); computes `v118 = trunc((-voff*0.1f - height_above_ground)*2560 + 0.5)` (`0x4138e9..0x413914`), calls `FUN_00413a60(..., 4, 0, 0)`, translates quad/bounds by `(screen_x, screen_y)`, and culls off-viewport shadows (`FUN_004138d0`).",
-     "row_index": 117,
+     "row_index": 118,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8923,7 +8950,7 @@
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Sets the group mask and submits the projected ground-shadow quad to the ground compositor. Evaluates shadow layer mask `surface_material == 0 ? 0x7 : 0x5`.",
-     "row_index": 119,
+     "row_index": 120,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8964,7 +8991,7 @@
       "tests/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Fixed-point projection of source vertices (`mode=0/1/2`). When `[edi+0x174] != 0`, scales matrix row 0 by `0.5f` before signed 8.8 quantization; in `mode=0` adds the sun displacement `x' += [edi+0x10c]*v118`, `y' += [edi+0x110]*v118`, `y' += [edi+0x114]*v118` (`0x413c8b..0x413cb0`); normalizes 16.16 X / signed 16-bit Y bounds. The body path (`FUN_00413700`) passes `'\\x01'` and receives no sun term.",
-     "row_index": 107,
+     "row_index": 108,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -8999,7 +9026,7 @@
       "src/render/native_renderer.cpp"
      ],
      "responsibility": "Visible-face dispatch. A zero prepared color word takes the textured path (`FUN_004142e0`); a nonzero word takes the flat-color path (`FUN_004148e0`).",
-     "row_index": 99,
+     "row_index": 100,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9035,7 +9062,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Per-face preparation before dispatch. Reads a signed group marker, selects its matrix, applies the signed normal dot and arithmetic shift, applies the high-nibble face exception, rejects backfaces, then prepares shading and color.",
-     "row_index": 100,
+     "row_index": 101,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9065,7 +9092,7 @@
       "src/render/native_renderer.cpp"
      ],
      "responsibility": "Sorts prepared visible faces by integer average projected depth for painter-style scanline rendering.",
-     "row_index": 101,
+     "row_index": 102,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9099,7 +9126,7 @@
       "src/render/vehicle_mesh.cpp"
      ],
      "responsibility": "Textured edge/span walker with packed U/V stepping and a per-texel indexed address expression.",
-     "row_index": 98,
+     "row_index": 99,
      "section": "Vehicle rendering (MCR-05/06)"
     },
     {
@@ -9117,7 +9144,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Textured software scanline rasterizer. Samples indexed texture and color-table data, then writes 16-bit output words into the per-view target.",
-     "row_index": 175,
+     "row_index": 176,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -9149,7 +9176,7 @@
       "include/mcr/render/material_diagnostic.hpp"
      ],
      "responsibility": "Resolve of the picker and mode-1 sample buffers: the 2\u00d72 averaging resolve for the picker and the one-axis packed-pair branch for mode 1 (object field `+0x174`).",
-     "row_index": 103,
+     "row_index": 104,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9219,7 +9246,7 @@
       "tests/asphalt_duell_destruction_mesh_test.cpp"
      ],
      "responsibility": "Builds the 32-level palette ramp: scales source bytes by `(level+5)/36`, then packs source high/middle/low bytes into red/green/blue masks.",
-     "row_index": 102,
+     "row_index": 103,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9250,7 +9277,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Face normal bytes: normalized cross product times 128.0 (VA `0x45c610`) plus 0.5, `__ftol` truncation, clamp to [-127, 127] (`0x41567a..0x4156a5`).",
-     "row_index": 106,
+     "row_index": 107,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9280,7 +9307,7 @@
       "include/mcr/render/native_projection.hpp"
      ],
      "responsibility": "Mode-2 viewport placement and clipping.",
-     "row_index": 110,
+     "row_index": 111,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9313,7 +9340,7 @@
       "src/render/pinned_wheel_texture.cpp"
      ],
      "responsibility": "Mode-1 wheel generation (64 vertices, 52 faces) and cap UV writing over the 64\u00d716 descriptor.",
-     "row_index": 113,
+     "row_index": 114,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9346,7 +9373,7 @@
       "src/render/pinned_wheel_texture.cpp"
      ],
      "responsibility": "Mode-1 wheel generation (64 vertices, 52 faces) and cap UV writing over the 64\u00d716 descriptor.",
-     "row_index": 113,
+     "row_index": 114,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9381,7 +9408,7 @@
       "src/render/vehicle_mesh.cpp"
      ],
      "responsibility": "Builds per-face/per-part matrices. Positive groups translate to/from the selected Z pivot (`+0x2c4/+0x2c8`), spin around X by the negative `+0x288` value, reflect odd groups across X, steer groups below 3 around Z by `+0x284`, apply static placement and compose the base orientation.",
-     "row_index": 111,
+     "row_index": 112,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9480,7 +9507,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Stores vehicle height above ground into renderer `+0x11c` (`0x416f99`) and configures the posed shadow transform (the same angle chain as the body's `FUN_00416e60`) before shadow projection (`0x423e49`, `0x423fc0`).",
-     "row_index": 116,
+     "row_index": 117,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9510,7 +9537,7 @@
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Rasterizes the projected quad with row masks, selecting a course-colored solid fill for mode 1 or RGB565 channel-halving in the compared alternate mode.",
-     "row_index": 120,
+     "row_index": 121,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9547,7 +9574,7 @@
       "src/app/native_vehicle_preview.cpp"
      ],
      "responsibility": "Re-centers body vertices around three-way header Y center and `-(min(body, wheel_rings=0) - ref)` in Z (`+0x2e0`), shifts wheel Y offsets (`+0x2b4/+0x2b8`), and updates wheel/shadow vertical offset `[esi+0x2bc] = header[4] - z_center * (1/256)`. The picker calls it with a zero flag (no extra Y correction); the minimum includes ring records either way.",
-     "row_index": 115,
+     "row_index": 116,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9594,7 +9621,7 @@
       "tests/native_race_projection_asset_test.cpp"
      ],
      "responsibility": "Scans `[esi+0x48]` body + ring-local wheel XY min/max bounds with `z_corner = trunc(+0x2bc * 256 + 0.5)` (`FUN_00417830`, also feeding start bounds `FUN_00417950`); computes `v118 = trunc((-voff*0.1f - height_above_ground)*2560 + 0.5)` (`0x4138e9..0x413914`), calls `FUN_00413a60(..., 4, 0, 0)`, translates quad/bounds by `(screen_x, screen_y)`, and culls off-viewport shadows (`FUN_004138d0`).",
-     "row_index": 117,
+     "row_index": 118,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -9626,7 +9653,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Converts post-recenter signed model XY bounds to four float32 values using `FILD` and scale `0.000390625f`; called during per-driver start setup at VA `0x41fd57`. Also returns `(+0x2c4 + +0x2c8) * 0.05f` for the wheel radius (`0x4179a7..0x4179bd`).",
-     "row_index": 118,
+     "row_index": 119,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10010,7 +10037,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Course-resource initialization path; calls `FUN_0044c6f0` at VA `0x41e689` with object `+0x44c0` and the selected resource buffer.",
-     "row_index": 123,
+     "row_index": 124,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10040,7 +10067,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
-     "row_index": 132,
+     "row_index": 133,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10073,7 +10100,7 @@
       "src/simulation/original_vehicle_replay.cpp"
      ],
      "responsibility": "Active race loop; computes the target update count as elapsed milliseconds \u00d7 120 / 1000, calls `FUN_004201b0`, and renders through `FUN_004215c0` when the clock allows.",
-     "row_index": 199,
+     "row_index": 200,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -10196,7 +10223,7 @@
       "src/simulation/fun_mode_session.cpp"
      ],
      "responsibility": "Per-update driver/mode coordinator; advances hidden-arrow alpha at `0x420b1d..0x420b4a`, assigns a flag carrier at `0x4207ae..0x4207ee`, awards the Keep pickup point and arms counter `+0x41458` at `0x4207f6..0x420820`, then awards/reset the periodic counter at `0x42091b..0x420983`.",
-     "row_index": 200,
+     "row_index": 201,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -10224,7 +10251,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Clears the five per-view scene-array counts, calls three object-record producers, and builds the type-2 array from active records in 80 runtime owner-table slots at stride `0x13c`.",
-     "row_index": 157,
+     "row_index": 158,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -10254,7 +10281,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Race countdown: stage thresholds {120,240,360,480,1200}; stage 3 is green; while stage <= 2 a driver with the start-line flag `+0xad1` that is alive takes 1,000,000 damage via `FUN_0040ef00`, its respawn timer is pinned to 120, and lap/total tick counters are zeroed.",
-     "row_index": 227,
+     "row_index": 228,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -10286,7 +10313,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`). The Fun time branch compares signed remaining time `+0x414bc` with zero and prepares the participant finish state when negative.",
-     "row_index": 201,
+     "row_index": 202,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -10324,7 +10351,7 @@
       "include/mcr/render/time_trial_hud.hpp"
      ],
      "responsibility": "Per-frame scene path: projects each participant and publishes raster origin/delta; reads the scene arrow gate at `0x421885`, writes the per-slot view flag, then calls `FUN_00438970` only for positive `+0x41460` alpha (`0x4218a1..0x4218b3`) before the HUD pass.",
-     "row_index": 131,
+     "row_index": 132,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10385,7 +10412,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "For each sample point, calls `FUN_0044c640`, tests candidates against all three indexed triangle edges, then calls `FUN_00409ee0` and compares its float result with the point's third coordinate. Copies the selected face byte at `+0x0c` into the sample record at `+0x1a`.",
-     "row_index": 130,
+     "row_index": 131,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10614,7 +10641,7 @@
       "src/render/native_drive_scene.cpp"
      ],
      "responsibility": "Copies the view configuration, initializes the view matrix with rotations `-pi/4`, `-70\u00b0`, and uniform scale `281.6f`, and returns `align_up(B+0x2e000,4)` for buffer base `B`.",
-     "row_index": 133,
+     "row_index": 134,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10646,7 +10673,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Reads course object floats `+0x3808/+0x380c` and stores them as view projection biases `+0x1ac90/+0x1ac94`.",
-     "row_index": 134,
+     "row_index": 135,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10678,7 +10705,7 @@
       "tests/scene_state_test.cpp"
      ],
      "responsibility": "Bounded affine projection of queue source XYZ through the per-view screen-X and vertical/depth rows; adds `0.5`, converts through `FUN_00451f30`, clamps screen X/Y to `[-32767,32767]`, and stores signed 16-bit X/Y plus signed 32-bit depth.",
-     "row_index": 170,
+     "row_index": 171,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -10710,7 +10737,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Projects five per-view object arrays (types 0\u20134) through `FUN_00423910`, then builds render-list heads with `FUN_00424610`.",
-     "row_index": 171,
+     "row_index": 172,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -10750,7 +10777,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Per-view generic scene submission and hidden-vehicle gate producer. Dispatches scene lists in order, clears `scene+0xded8` (`0x423c6e`), and sets it only when the vehicle `+0x2d0` span flag is clear and `FUN_004388e0` accepts its projected extent (`0x42433e..0x424370`). The draw-list loop (`0x424118`) switches on the record byte `+0xd` through table `0x4244e8`: 0 `0x4241b5`, 1 `0x42412c`, 2 `0x42437c`, 3 `0x4243ce` (machine-gun line tracer; [pass V4](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#pass-v4-render-gated-draw-path-and-the-missing-capture-no-wine-run), `+0xd` of its records unverified), 4 `0x42440a`. It is called only from the render function `FUN_004215c0` (call at `0x421880`).",
-     "row_index": 121,
+     "row_index": 122,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10781,7 +10808,7 @@
       "src/render/native_renderer.cpp"
      ],
      "responsibility": "Routes eligible type-2 records to list `+0x1ac08`, other eligible records to `+0x1ac0c`, and depth-sorts flagged records into `+0x1ac04`.",
-     "row_index": 172,
+     "row_index": 173,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -10814,7 +10841,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Copies vehicle component groups 1..3 into destruction objects 11..13, then recenters each mesh through `FUN_004179d0`.",
-     "row_index": 122,
+     "row_index": 123,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10846,7 +10873,7 @@
       "src/render/native_drive_scene.cpp"
      ],
      "responsibility": "Project the three-component float32 driver camera scratch through the view matrix/bias, add the observed rounding term, then convert by `FUN_00451f30`.",
-     "row_index": 135,
+     "row_index": 136,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10878,7 +10905,7 @@
       "src/render/native_drive_scene.cpp"
      ],
      "responsibility": "Project the three-component float32 driver camera scratch through the view matrix/bias, add the observed rounding term, then convert by `FUN_00451f30`.",
-     "row_index": 135,
+     "row_index": 136,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -10906,7 +10933,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selects descriptor pointers from the race-owner table using the queued record's slot index, then stores the selected pointer count in the per-view render context.",
-     "row_index": 173,
+     "row_index": 174,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -10969,7 +10996,7 @@
       "src/render/orbit_camera.cpp"
      ],
      "responsibility": "Converts float matrix coefficients to signed 8.8 (\u00d7256, +0.5, truncate toward zero via `FUN_00451f30`).",
-     "row_index": 112,
+     "row_index": 113,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -11128,7 +11155,7 @@
       "src/app/native_frontend.cpp"
      ],
      "responsibility": "Initialises the keyboard binding records of four player slots (inferred from the record layout: `{0, key, enabled}`, 12 bytes). The defaults at `0x42a000` set slot 0 only: arrow keys for the four directions, and LCtrl, LAlt, LShift, Z and X for the five action records. Slots 1-3 start unbound (key `0xfffff2fb`, flag 0).",
-     "row_index": 186,
+     "row_index": 187,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11156,7 +11183,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Creates the DirectInput interface and initializes the system keyboard device, format and cooperative level.",
-     "row_index": 221,
+     "row_index": 222,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -11185,7 +11212,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Dispatches one configured control slot by device type; its keyboard path checks the DirectInput state byte.",
-     "row_index": 223,
+     "row_index": 224,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -11213,7 +11240,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Reads the 0x100-byte keyboard state buffer consumed by configured keyboard slots.",
-     "row_index": 222,
+     "row_index": 223,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -11480,7 +11507,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Line-record setup for subtype-3 scene records: stores the head, tail and layer fields and the layer-derived run mask at object `+0x64`, calls the bounds check `0x4376f0` and visibility gate `0x4378f0`, and returns their combined result. The type-3 handler `0x4243ce` calls the course-run routine `0x437750` only when this result is nonzero (`0x4243f2..0x424400`).",
-     "row_index": 164,
+     "row_index": 165,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11510,7 +11537,7 @@
       "src/render/fun_tracer_line.cpp"
      ],
      "responsibility": "Subtype-3 course-run routine (thiscall, no arguments, `ret`): called from the type-3 handler `0x4243ce` at `0x424400` when `FUN_00437660` returns nonzero; calls the DDA `0x4377a0`.",
-     "row_index": 166,
+     "row_index": 167,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11540,7 +11567,7 @@
       "src/render/fun_tracer_line.cpp"
      ],
      "responsibility": "DDA over the subtype-3 line object: samples between the endpoints and calls the pixel blend `0x4379a0` for each sample.",
-     "row_index": 167,
+     "row_index": 168,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11570,7 +11597,7 @@
       "src/render/fun_tracer_line.cpp"
      ],
      "responsibility": "Per-pixel masked blend for the subtype-3 line tracer, called from `0x4377a0` (`0x43783f`, `0x4378cc`): finds the run for the pixel, skips it when the run flags AND the object mask at `+0x64` are nonzero, computes the weight `tri(T)/2` from the intensity argument, and blends each channel toward the colour words `+0x7c/+0x80/+0x84` using the masks at `+0x1c/+0x1e/+0x20`.",
-     "row_index": 165,
+     "row_index": 166,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11601,7 +11628,7 @@
       "src/render/pinned_wheel_texture.cpp"
      ],
      "responsibility": "Initializes subtype-4 visual matrices, quad, two color ramps and original lookup tables.",
-     "row_index": 159,
+     "row_index": 160,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11631,7 +11658,7 @@
       "src/render/fun_projectile_visual.cpp"
      ],
      "responsibility": "Projects subtype-4 quad vertices with the prepared fixed-point matrix and computes bounds.",
-     "row_index": 160,
+     "row_index": 161,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11661,7 +11688,7 @@
       "src/render/fun_projectile_visual.cpp"
      ],
      "responsibility": "Rasterizes the subtype-4 weapon quad using interpolated lookup indices, visibility runs, palette and RGB565 blending.",
-     "row_index": 162,
+     "row_index": 163,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11691,7 +11718,7 @@
       "src/render/fun_projectile_visual.cpp"
      ],
      "responsibility": "Builds subtype-4 angle-word rotation, composes it with the view basis, and prepares the fixed-point matrix.",
-     "row_index": 161,
+     "row_index": 162,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11722,7 +11749,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Initializes 11 strip quad slot bindings with UV corners `(1,5),(1,252),(31,252),(31,5)` and constructs the 256\u00d732 `[+0x7f8]` radial alpha LUT (`clamp((0x84 -|col*8 - 128|) << 2, 0, 255) * row >> 8`).",
-     "row_index": 178,
+     "row_index": 179,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11752,7 +11779,7 @@
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Initializes smoke/dust kind scales `{0.06, 0.03, 0.048, 0.012, 0.048, 0.048}` and 24-bit colors (`0xFFFFFF`, `0xC0C0FF`, `0xC8AA60`, `0xFFFFFF`, `0xB0C0FF`, `0x000000`), calling `FUN_0043aa10` for all 6 kinds.",
-     "row_index": 179,
+     "row_index": 180,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11782,7 +11809,7 @@
       "src/render/native_visibility_runs.cpp"
      ],
      "responsibility": "Transforms up to 24 ribbon vertices by the view matrix and integer camera/course offsets into `16.16` fixed-point screen coordinates and records strip screen bounds.",
-     "row_index": 180,
+     "row_index": 181,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11815,7 +11842,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Iterates up to 11 projected smoke/dust ribbon quads (`[+0x7f0]`), expands course visibility runs via `FUN_0044c0c0` with layer mask `layer == 0 ? 0x6 : 0x4`, and invokes `FUN_0043a090` for each quad.",
-     "row_index": 176,
+     "row_index": 177,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11849,7 +11876,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Smoke/dust ribbon RGB565 scanline rasterizer (`FUN_00423c50` `+0x1ac08`); steps edge `(x, u, v)` (both texture coordinates packed in one register along a span, `0x43a3f5..0x43a432`) (`u` across `1..31`, `v` along `5..252`), looks up the 256\u00d732 `.data` noise table at `VA 0x46484c` (`[seq_row*32 + u]`) and `[0x7f8]` alpha LUT (`[alpha_row*32 + u]`), computes `mix = (noise * alpha) >> 7`, selects lit or 1/3-shadowed RGB565 color from bit-0 of the span code, and stores blended 16-bit words into `[+0x2800]`.",
-     "row_index": 177,
+     "row_index": 178,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11882,7 +11909,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Builds up to 11 quad strips per active wheel trail: half-width `(24 - lifetime)/24 * scale[kind]` offset by `(-dir_y_i8/127, +dir_x_i8/127)`, vertex alpha `(lifetime * 255) / 24` with head/tail tapered to 0 (`0x43a9e3`), and noise row `(seq << 8) / 20`.",
-     "row_index": 219,
+     "row_index": 220,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -11913,7 +11940,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Precomputes lit RGB565 mask components and `rgb / 3` shadowed RGB565 mask components per smoke/dust kind into renderer `[+0x28c0..]`.",
-     "row_index": 181,
+     "row_index": 182,
      "section": "MCR-07 scene submission and course-face consumers"
     }
    ]
@@ -11963,7 +11990,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "HUD asset constructor: loads DAT 198..225/252 into the HUD object tables (`+0x22c` big digits, `+0x254` small digits, labels) and fixes up the run-coded row tables.",
-     "row_index": 154,
+     "row_index": 155,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -11991,7 +12018,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "HUD race-start/finish initializer: stores the raw selector at `hud+0x36c`, resolves the profile tick entry with `(selector / 10 + 0x20) * 5 + selector % 10`, rejects negative entries and converts with `ticks*100/120` into `hud+0x368`.",
-     "row_index": 155,
+     "row_index": 156,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -12021,7 +12048,7 @@
       "include/mcr/render/time_trial_hud.hpp"
      ],
      "responsibility": "Race-HUD renderer for the 640x480 surface: locks the back buffer, draws the lap/best/running labels and timers, minimap, false-start event banner and bottom status area, then unlocks. The hidden-vehicle marker is composited by `FUN_004215c0` at `0x4218b3` before this HUD pass.",
-     "row_index": 151,
+     "row_index": 152,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -12052,7 +12079,7 @@
       "tests/time_trial_hud_test.cpp"
      ],
      "responsibility": "Draws vertically stacked Fun event banners (`Attack Bonus!` `DAT 236` + combo `2..9` `x` `DAT 224`, `Armor up!` `DAT 239`, `Ammo up!` `DAT 234`) from `y=40` up to `y<=219` (`0xdb`).",
-     "row_index": 244,
+     "row_index": 245,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -12104,7 +12131,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Draws a `mm:ss:cc` time from a centisecond value using the small digit table and DAT 223 colon (digit advance 13, colon advance 8).",
-     "row_index": 153,
+     "row_index": 154,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -12135,7 +12162,7 @@
       "src/app/native_race_viewer.cpp"
      ],
      "responsibility": "Draws Fun `PTS:` label (`DAT 241`) and score digits, formatting Keep the Flag as `X.Y` with decimal dot `DAT 225` at `base_y + 14` (`0x43e5e3..0x43e6a2`).",
-     "row_index": 245,
+     "row_index": 246,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -12330,7 +12357,7 @@
       "include/mcr/render/time_trial_hud.hpp"
      ],
      "responsibility": "Run-coded HUD sprite blitter (the same coding and edge weights reproduce the DAT 155 frontend title, [post-race evidence](../analysis/evidence/FRONTEND-POSTRACE.md); that caller is not traced): per-row `(x, v)` pairs with `v = alpha<<5|(run-1)`, coverage `8-alpha`; coverage 8 is a solid source fill and coverage 1..7 use source weight `(8-coverage)/8`. The row count is header word 0 and the last row ends with the resource (2026-11-29, [race boxes](../analysis/evidence/FRONTEND-RACE-BOXES.md#phase-matched-pause-pixels)).",
-     "row_index": 152,
+     "row_index": 153,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -12450,7 +12477,7 @@
       "tests/time_trial_hud_test.cpp"
      ],
      "responsibility": "Interpolates 24-bit RGB banner tint from `0xffb000` (amber-orange) toward `0xffffff` (white) over the 180-tick banner timer.",
-     "row_index": 246,
+     "row_index": 247,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -12613,7 +12640,7 @@
       "include/mcr/render/material_diagnostic.hpp"
      ],
      "responsibility": "Extracts the DirectDraw RGB mask shifts and widths at runtime.",
-     "row_index": 104,
+     "row_index": 105,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -12641,7 +12668,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Surface lock (full back buffer with dimensions from the DirectDraw manager) and unlock; the HUD pass brackets its drawing with them.",
-     "row_index": 156,
+     "row_index": 157,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -12669,7 +12696,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Surface lock (full back buffer with dimensions from the DirectDraw manager) and unlock; the HUD pass brackets its drawing with them.",
-     "row_index": 156,
+     "row_index": 157,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -12701,7 +12728,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Computes two per-index coordinate deltas at `+0x3b8/+0x3c8` by subtracting saved values at `+0x3d8/+0x3e8`, clamps them to helper bounds, and updates the saved coordinates.",
-     "row_index": 136,
+     "row_index": 137,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13145,7 +13172,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Initializes the controller-dispatch bundle with driver-array pointer `+0`, participant count `+4`, participant-to-driver map `+8`, and per-driver flags pointer `+0xc`. Caller `FUN_0041efe0` supplies coordinator `+0x234b8`, `+0x41000`, `+0x2b0bc`, and `+0x2af9c` at `0x41efaa\u20130x41efba`.",
-     "row_index": 204,
+     "row_index": 205,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -13177,7 +13204,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Every six race ticks, loops participant entries, resolves `driver_index=map[i]`, skips when `flags[driver_index] & 2` is set, and otherwise sends normalized input to `FUN_0040d2b0` for driver record `base+3000*driver_index` (`0x44806c\u20130x4480c8`). The steer byte is `q(0) - q(2)` and the throttle byte `q(1) - q(3)`, each `q` a full-scale 100 or 0 from `FUN_0042aa70` (value stored at `0x429c32`); the coordinator calls the poll only when `tick % 6 == 0` (`0x41f160..0x41f17d`). No ramp. Round 8: DOWN (reverse from rest and brake through zero) observed for both drivers on world 41 and matched by the pair replay to 1e-15 (`mcr13-rev-both-a`, `-b`). ([MCR-13-PAIR-REPLAY-STEERING.md](../analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md))",
-     "row_index": 205,
+     "row_index": 206,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -13265,7 +13292,7 @@
       "tests/course_tile_map_renderer_test.cpp"
      ],
      "responsibility": "Resolves visible course map rows/cells and draws full or clipped tile patterns through `FUN_00406f10` and `FUN_00406f50`.",
-     "row_index": 137,
+     "row_index": 138,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13301,7 +13328,7 @@
       "tests/vehicle_render_data_test.cpp"
      ],
      "responsibility": "Expands the course visibility grid into row runs.",
-     "row_index": 114,
+     "row_index": 115,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13333,7 +13360,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Collects face candidates for a bounded grid rectangle (row-major, Y outer / X inner, cell = dim * y + x at 0x44c56c..0x44c5fb), deduplicates through a transient byte at face `+0x10`, writes candidate pointers at object `+0x3858`, and returns the count. Called from `FUN_004201b0` before `FUN_0040a0a0` and `FUN_00409650`, from the four transformed anchor XY bounds (`FUN_004083f0`).",
-     "row_index": 129,
+     "row_index": 130,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13366,7 +13393,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Spatial face-grid query: maps the first two coordinates to a bounded cell and expands its ordered 16-bit face references through the 28-byte face table. The original returns count zero if the cell contains more than 400 references.",
-     "row_index": 127,
+     "row_index": 128,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13407,7 +13434,7 @@
       "tests/course_payload_asset_test.cpp"
      ],
      "responsibility": "Loads course data and constructs the map, height, geometry, and face tables. Publishes the geometry base at course `+0x381c` and base+`0xc0` at `+0x3820`, exposing eight XYZ/yaw start records.",
-     "row_index": 125,
+     "row_index": 126,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13439,7 +13466,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Heightfield bilinear sample: callers round world X/Y to float32 (`FUN_0040a0a0` 0x40a5c3..0x40a5ea), map `(coord + c) * dim / (2c)` with one float32 rounding, convert through the chop-rounding `FUN_00451f30`, clamp each axis to `[0, dim-1)` returning 0.0 outside, take float32 bilinear remainders, and interpolate the row axis first (0x44d00c..0x44d056) then the column axis.",
-     "row_index": 126,
+     "row_index": 127,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13469,7 +13496,7 @@
       "src/simulation/original_physics.cpp"
      ],
      "responsibility": "Copies 6 `float` surface parameters into `[course+0x3830..+0x3844]` when called from `FUN_0044c6f0`.",
-     "row_index": 220,
+     "row_index": 221,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -13504,7 +13531,7 @@
       "tests/fun_objective_candidates_asset_test.cpp"
      ],
      "responsibility": "Builds a 64\u00d764 face lookup by querying `FUN_0044c640` at regular positions, testing candidates, and writing compact face/cell records. A negative fourth signed face word enables its three edge-side checks.",
-     "row_index": 128,
+     "row_index": 129,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13748,7 +13775,7 @@
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Selector-table getter. Reads 12-byte triples from the ordinary table at VA `0x46cbb8` for rows 0\u20137, or from VA `0x46cf78` for row `-1`; the first dword yields the candidate resource ID.",
-     "row_index": 124,
+     "row_index": 125,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -13843,7 +13870,7 @@
       "tests/vehicle_attributes_test.cpp"
      ],
      "responsibility": "Indexes the 8-entry \u00d7 28-byte static vehicle attribute table at VA `0x0046c8b0`.",
-     "row_index": 208,
+     "row_index": 209,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -14102,7 +14129,7 @@
       "tests/vehicle_attributes_test.cpp"
      ],
      "responsibility": "Returns one of 8 IEEE binary64 UI metric constants used for Traction and Acceleration bars in `FUN_00401a80`/`FUN_004029ae`.",
-     "row_index": 209,
+     "row_index": 210,
      "section": "Vehicle input and update (MCR-09)"
     }
    ]
@@ -14216,7 +14243,7 @@
       "src/render/asphalt_duell_tile_renderer.cpp"
      ],
      "responsibility": "Converts an x87 value to signed 64-bit integer with `FISTP` under temporary round-toward-zero control, then restores the saved control word.",
-     "row_index": 149,
+     "row_index": 150,
      "section": "Vehicle rendering (MCR-05/06)"
     }
    ]
@@ -14560,6 +14587,7 @@
    "fn_0040c280",
    "fn_0040e6c0",
    "fn_0040f060",
+   "fn_0040fb10",
    "fn_004106e0",
    "fn_00413450",
    "fn_00413700",
@@ -14971,6 +14999,7 @@
    "fn_0040c280",
    "fn_0040e6c0",
    "fn_0040f060",
+   "fn_0040fb10",
    "fn_004106e0",
    "fn_00413450",
    "fn_00413700",
@@ -15363,7 +15392,7 @@
   "src/app/frontend_navigation.cpp": 1,
   "src/app/native_frontend.cpp": 2,
   "src/app/native_original_drive_loop.cpp": 2,
-  "src/app/native_race_viewer.cpp": 27,
+  "src/app/native_race_viewer.cpp": 28,
   "src/app/native_track_viewer.cpp": 1,
   "src/app/native_vehicle_preview.cpp": 1,
   "src/audio/combat_cues.cpp": 1,
@@ -15545,8 +15574,8 @@
   "tests/vehicle_render_data_test.cpp": true,
   "tests/vehicle_resource_map_test.cpp": true
  },
- "recognized_addresses": 263,
- "recognized_function_links": 263,
+ "recognized_addresses": 264,
+ "recognized_function_links": 264,
  "status_adjudications": {
   "fn_00407ce0": {
    "address": "0x00407ce0",
@@ -15572,7 +15601,7 @@
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 210,
+     "row_index": 211,
      "section": "Vehicle input and update (MCR-09)",
      "status": "PARTIALLY_IMPLEMENTED"
     }
@@ -15600,13 +15629,13 @@
    "rows": [
     {
      "fidelity": "NONE",
-     "row_index": 174,
+     "row_index": 175,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     },
     {
      "fidelity": "VERIFIED",
-     "row_index": 218,
+     "row_index": 219,
      "section": "Vehicle input and update (MCR-09)",
      "status": "IMPLEMENTED"
     }
@@ -15634,13 +15663,13 @@
    "rows": [
     {
      "fidelity": "NONE",
-     "row_index": 98,
+     "row_index": 99,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     },
     {
      "fidelity": "NONE",
-     "row_index": 175,
+     "row_index": 176,
      "section": "MCR-07 scene submission and course-face consumers",
      "status": "ANALYZED"
     }
@@ -15674,7 +15703,7 @@
     },
     {
      "fidelity": "NONE",
-     "row_index": 154,
+     "row_index": 155,
      "section": "Vehicle rendering (MCR-05/06)",
      "status": "PARTIALLY_IMPLEMENTED"
     }

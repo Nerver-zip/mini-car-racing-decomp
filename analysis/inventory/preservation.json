@@ -29,16 +29,16 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00001050",
    "entry_va": "0x00401050",
    "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Type-1 sprite placement: stores the frame index (argument byte, node `+0x18`) to the sprite object `+0x68`, the origin `+0x50/+0x54` (node position plus the frame descriptor offsets), the clip rows `+0x58..+0x64` and returns whether the sprite is on screen.",
    "id": "fn_00401050",
-   "implementation": "not_implemented",
+   "implementation": "implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00401050",
    "primary_category": "game_logic"
   },
@@ -1868,12 +1868,12 @@
    "entry_rva": "0x0000fb10",
    "entry_va": "0x0040fb10",
    "evidence": [
-    "analysis/evidence/MCR-07-COURSE-WORLD.md"
+    "src/app/native_race_viewer.cpp"
    ],
-   "fidelity": "not_compared",
+   "fidelity": "verified_bounded",
    "fidelity_scope": "Traverses 64 linked-list heads and emits type-0 and type-1 scene records.",
    "id": "fn_0040fb10",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0040fb10",

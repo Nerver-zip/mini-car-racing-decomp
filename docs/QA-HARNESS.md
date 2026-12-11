@@ -1215,6 +1215,36 @@ loops on `/proc/loadavg`; it is not committed.
   covers the glue, fragment-hit and moving-Homing cases, with the purchase-profile levels
   0,0,0 (the default 2,2,0 is wrong for these purchases).
 
+## Rear-object sprite captures (MCR-13 pass V6)
+
+`FUN_REAR_SPRITE_PIXELS=1` (research; needs `SCENE_DUMP=1`) records every type-1 blit whose sprite object is
+scene slot 4..8 (the DAT 357 rear banks). It writes `qa-io/fun_rear_sprite_pixels.bin` (32-byte head
+`{tick, pitch, height, flag, slot, object, 0, 0}`, the 0x80-byte sprite object, pre-blit and post-blit
+640x220 rasters) and, with `FUN_SPRITE_VISIBILITY=1`, `qa-io/fun_rear_sprite_visibility.bin`. Render only the
+ticks you need with `FUN_CAPTURE`. The verifier replays each capture with the native sprite compositor:
+
+```sh
+python3 analysis/qa_harness/build_shim.py
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER \
+  python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-v1-mine-m4-a --buy defense:1 --model 4 \
+  --p0-key 500:506:0x80 --end-tick 580 --rear-trace --keep-frames --shim SCENE_DUMP=1 \
+  --shim FUN_REAR_SPRITE_PIXELS=1 --shim FUN_SPRITE_VISIBILITY=1 \
+  --shim FUN_CAPTURE=520 --shim FUN_CAPTURE=540 --shim FUN_CAPTURE=560 --timeout 500
+cmake --build --preset dev -j3 --target mcr_fun_rear_sprite_verify
+./build/dev/mcr_fun_rear_sprite_verify --out analysis/raw/pr-evidence/mcr13-visual/mine-a-rasters \
+  analysis/raw/qa-harness/mcr13-v1-mine-m4-a/qa-io/fun_rear_sprite_pixels.bin \
+  analysis/raw/qa-harness/mcr13-r201-plasma-draw/dat357.bin \
+  analysis/raw/qa-harness/mcr13-v1-mine-m4-a/qa-io/fun_rear_sprite_visibility.bin
+python3 analysis/qa_harness/fun_rear_sprite_sheet.py analysis/raw/pr-evidence/mcr13-visual/mine-a-rasters \
+  analysis/raw/pr-evidence/mcr13-visual/mcr13-v1-mine-m4-a-sheet.png --title "Standard mine"
+```
+
+Runs `mcr13-v1-{mine-m4-a, oil-m4-a, glue-m4-a, emp-m4-a, cluster-m6-a}` (oil, glue and EMP mine with
+`defense:2`, `3` and `4` at model 4; the clustermine with `defense:5` at model 6). The DAT 357 input is a local
+resource copy, and `ctest -R fun-rear-sprite` skips with status 77 when a capture or that copy is absent.
+Results and limits: [MCR-13 pass V6](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#rear-items-on-the-ground-pass-v6).
+The purchase runs write no `telemetry.bin`, so per-view cameras are unavailable for placement checks.
+
 ## Terrain projectile pilots, round 5 (MCR-13, 2026-12-07)
 
 Three new prepared-pose Original runs on world 43 (the budget for this round; one Wine session
