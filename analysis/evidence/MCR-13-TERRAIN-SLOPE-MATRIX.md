@@ -375,18 +375,21 @@ path produces, and it is the result recorded above.
 - D5: reflection and advance were changed together; a separate ablation is not done.
   Platform behaviour of `long double` is documented in 5.
 - D1: probe the edge-gate table entry directly (not done).
-- Plasma's wall bounce on a slope is not exercised (removed one tick before the world-43
-  wall, and before the world-42 wall). A pose that reaches the wall while the ground is
-  still at or below Z 0.04 is needed.
+- Resolved (2026-12-11, [MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)): Plasma's wall contact on
+  a slope is observed in three prepared course-43 runs. Under the open gate it reflects at the wall
+  (tick 521, margin 0.020, and tick 519 on the pitched ramp, margin 0.045). Under the closed gate
+  (the flat plateau shot, Z 0.79 over ground 0) it passes the wall without reflection.
 - Moving homing target: not run (only a stationary fixture is available through the probe).
 - The `+05` value for ID 2 is not re-read from `fun_weapon_defs.bin`.
-- Nothing in this note covers consecutive ricochets, impact impulse, damage attribution, or
-  airborne firing on a slope.
+- Nothing in this note covers consecutive ricochets, impact impulse or damage attribution.
+  Airborne firing on a slope is observed for IDs 1 and 3-8 in [MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md).
 - Bridges: course 10 (layer-1 deck over layer-0 roads) is observed in
   [MCR-13-LAYERED-TERRAIN.md](MCR-13-LAYERED-TERRAIN.md). World-40 overpasses are blocked: no
   menu route reaches them, and the 2026-12-11 attempt did not apply its pose (section 6 there).
-- Firing downward into a slope, upward from a slope, and near a corner or triangle vertex: not
-  captured in this pass (section 8 cells marked untested).
+- Resolved for IDs 0-8 (2026-12-11, [MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md), 48 runs,
+  all matched): firing down into a slope (pitched ramp), up from a slope, airborne on a slope, and
+  at the wall-end vertex. Still open: the exact-vertex hit (the shots reflect 0.005 and 0.024 beyond
+  the vertex), the contact edge identity (not logged by the Original), and cluster fragments (ID 9).
 
 ## 8. Consolidated weapon-by-terrain matrix (2026-12-11)
 
@@ -397,18 +400,20 @@ neighbour.
 
 | ID | Weapon | Follow (S) | Reflect (S) | Flat | Ramp | Crest | Bank | Edge contact | Layered (course 10) | Overpass (world 40) | Airborne | Down into slope | Up from slope | Corner or vertex | Near boundary |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Standard MG | no | no | U | O [a] | U | U | U | U | U | O [f] | U | U | U | U |
-| 1 | Homing | yes | no | U | O [a] | U | U | O [d] | U | U | U | U | U | U | U |
-| 2 | Plasma | no | yes | O [b] | O [a] | O [c] | O [e] | O [g] | O [h] | U | O [i] | U | U | U | O [j] |
-| 3 | Missile | yes | no | U | O [a] | U | U | O [d] | U | U | U | U | U | U | U |
-| 4 | Laser | no | no | U | O [a] | U | U | O [k] | U | U | U | U | U | U | U |
-| 5 | Swarmer | yes | no | U | O [a] | U | U | O [d] | U | U | U | U | U | U | U |
-| 6 | EMP-Missile | yes | no | U | O [a] | U | U | O [d] | U | U | U | U | U | U | U |
-| 7 | Quantumtorpedo | yes | yes | U | O [a] | O [c] | O [e] | O [g] | O [h] | U | U | U | U | U | U |
-| 8 | Disruptor | no | no | U | O [a] | U | U | U | U | U | U | U | U | U | U |
+| 0 | Standard MG | no | no | U | O [a] | U | U | U | U | U | O [f] | O [n] | O [o] | O [p] | U |
+| 1 | Homing | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 2 | Plasma | no | yes | O [b] | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [i] | O [n] | O [o] | O [p] | O [j] |
+| 3 | Missile | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 4 | Laser | no | no | U | O [a] | U | U | O [k] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 5 | Swarmer | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 6 | EMP-Missile | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 7 | Quantumtorpedo | yes | yes | U | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | U |
+| 8 | Disruptor | no | no | U | O [a] | U | U | U | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 9 | Cluster fragments | yes | yes | U | O [a] | U | U | O [l] | U | U | U | U | U | U | U |
 
-Counts: 28 of 120 cells observed; the rest untested. The follow and reflect columns are static
+Counts: 62 of 120 cells observed; the rest untested. The 2026-12-11 slope-firing pass
+([MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)) added 34 cells (Down, Up and Corner for IDs 0-8, and
+Airborne for IDs 1 and 3-8). The follow and reflect columns are static
 flags, not runtime outcomes; the runtime outcome of each flag is in the case columns.
 
 Citations (O cells):
@@ -434,8 +439,23 @@ Citations (O cells):
   removed by the ground routine at 537, no wall contact (section 4).
 - [k] Laser edge removal at world-41 ticks 545 and 547 (`docs/FUNCTION_MAP.md` row for `FUN_00412ad0`).
 - [l] Cluster fragments (see [d]).
+- [m] Plasma and Quantumtorpedo at a slope wall, 2026-12-11 (prepared course-43 runs, 48 matched
+  runs in [MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)): open gate (Plasma reflects at tick 521,
+  margin 0.020), closed gate (Plasma passes the flat wall, Z 0.79 over ground 0, alive to 900), the
+  Quantumtorpedo reflection at tick 620, and the pitched-ramp wall reflections (ticks 519 and 541).
+- [n] Down into slope, 2026-12-11: the pitched ramp (car dz -0.20), all nine IDs. Plasma descends,
+  reflects at tick 519 and expires by ground at 541; the level plateau shot over a falling slope is
+  also matched (SLOPE-FIRING sections 2 and 3).
+- [o] Up from slope, 2026-12-11: the pitched ramp (car dz +0.30), all nine IDs. Plasma keeps dz +0.3031
+  and climbs past the plateau edge; Quantumtorpedo reflects at tick 637 (SLOPE-FIRING section 3).
+- [p] Corner or vertex, 2026-12-11: the flat car aimed at the wall-end vertex (-2.8713, 4.0676), all nine
+  IDs. Plasma reflects at tick 533 (0.024 beyond the vertex); Quantumtorpedo at tick 562 (0.005 beyond).
+  The edge identity is inferred from the wall position (SLOPE-FIRING section 3).
+- [q] Airborne on a slope, 2026-12-11: the car 0.40 above the ramp, IDs 1 and 3-8 (IDs 0 and 2 are
+  already observed under [f] and [i]). Plasma reaches the plateau edge and expires by ground at 538
+  (SLOPE-FIRING section 3).
 
-Not run in this pass: firing downward into a slope, firing upward from a slope, corner and triangle
-vertex, overpass (world 40, blocked), and the flat, crest, bank and airborne cells of weapons without
-a citation above. The corner and vertex cases have only the static boundary test and the asset-free
-containment test on a course-10 hypotenuse point (`MCR-13-LAYERED-TERRAIN.md` section 2).
+Not run in these passes: the overpass (world 40, blocked), the flat, crest and bank cells not listed
+above, and the cluster fragments (ID 9) in the Down, Up, Corner and Airborne columns. The triangle
+vertex at zero distance is not run; the asset-free containment test on a course-10 hypotenuse point
+(`MCR-13-LAYERED-TERRAIN.md` section 2) remains its only evidence.
