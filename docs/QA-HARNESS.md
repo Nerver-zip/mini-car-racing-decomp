@@ -2466,3 +2466,15 @@ not applied; `runner_stdout.log` records Wine exit status 124. The manifest's `r
 disagrees with that log. Not retried. See [MCR-13-LAYERED-TERRAIN.md](../analysis/evidence/MCR-13-LAYERED-TERRAIN.md) section 6.
 
 - Nothing is committed.
+
+## Natural pickup drive-overs and flag onset (MCR-13, 2026-12-11)
+
+- `analysis/qa_harness/fun_pickup_route_driver.py` (new) drives world 41 with a Laser garage purchase and
+  targets equipment by nearest pickup: depleted Ammo Up, Armor Up, full Ammo Up, and retargeting after 900 ticks.
+  Its run names are `mcr13-pickup-route-d` and `mcr13-pickup-route-f`. Both use the canonical profile when the
+  fixture is absent and log `profile_source`.
+- `fun_ctf_route_driver.py` now copies the profile fixture only when the file exists (the missing fixture no longer
+  aborts the run) and accepts `--audio-trace`. Flag run: `mcr13-pickup-flag-audio-a` (flag key 421 at tick 2540).
+- Results and the replacement regression are in [MCR-13-PICKUP-REPLACEMENT.md](../analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md).
+- The driver's `pickup` event tick is its poll tick (2544 for the flag); the state and audio ticks are authoritative.
+- Runs are under the ignored `analysis/raw/qa-harness/`; nothing is committed.

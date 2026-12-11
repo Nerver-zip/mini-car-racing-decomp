@@ -1246,6 +1246,7 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
+     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
@@ -1344,7 +1345,8 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
+     "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md"
     ]
    },
    {
@@ -1501,7 +1503,8 @@
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
-     "analysis/evidence/MCR-13-PARITY-MATRIX.md"
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md"
     ]
    },
    {
@@ -3185,7 +3188,9 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md"
     ]
    },
    {
@@ -4466,7 +4471,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md"
     ]
    },
    {
@@ -7568,7 +7574,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF samples (tick 614 rejects, tick 615 accepts; a separate run rejects tick 730 and accepts tick 731), one target-guided natural Keep pickup and one prepared Keep contact",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The compared cases are flat one-human world-41 contacts. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered.",
+     "limitations": "The compared cases are flat one-human world-41 contacts. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered. A natural Armor Up contact (ticks 1776 and 1777) is pinned in `tests/fun_pickup_replacement_asset_test.cpp`. A natural flag onset at tick 2540 fits radius 0.05 (`src/simulation/fun_flag_world.cpp`), which is not reconciled with the 0.0892 cited in MCR-12.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_object_contact.cpp",
@@ -7960,7 +7966,7 @@
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact and natural drive-over `Ammo Up` (`mcr12-natural-ammo-up`, `weapon0_ammo: 0 -> 1` at tick `552`)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact and natural drive-over `Ammo Up` (`mcr12-natural-ammo-up`, `weapon0_ammo: 0 -> 1` at tick `552`); natural depleted refill `0 -> 1` at tick `1011` and full-ammo drive-over with ammo unchanged at `3178` (`mcr13-pickup-route-f`, `mcr13-pickup-route-d`)",
      "implementation_status": "IMPLEMENTED",
      "limitations": "Static assignments are reproduced; a purchased original Jumpjet charge is consumed and restored by prepared Ammo Up contact, and naturally equipped `weapon0_id=1` is consumed and restored by natural drive-over `Ammo Up` (`id=419`/`id=423`); a fresh purchased Laser fire and prepared refill match the native contact fixture (round 38); other additional fields remain unverified. See [Jumpjet refill evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration) and [natural Ammo Up evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-drive-over-ammo-up-collection-zero-state-injection). Weapon behavior is also in MCR-12 acceptance; this row covers reload only.",
      "mapping": "one_to_one",
@@ -8194,7 +8200,7 @@
       "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, round 4 (2026-12-07) one purchased glue contact on a scripted P1 (`mcr13-glue-m4-rear-b`: flag at 601, speed 0 at 602, native exact), one prepared EMP-mine hit, and one prepared cluster contact on world 41; round 3 (2026-12-07): one purchased EMP-mine contact on a scripted opponent (`mcr13-emp-mine-m4-rear-a`: 10 damage at tick 600, mask 8, counter 360, P1 velocity matched to 1e-8; the glue flag is not observed)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), natural depleted and full-ammo drive-overs with keys 419 and 423 (`mcr13-pickup-route-f`, `mcr13-pickup-route-d`), natural flag pickup with key 421 at tick 2540 (`mcr13-pickup-flag-audio-a`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, round 4 (2026-12-07) one purchased glue contact on a scripted P1 (`mcr13-glue-m4-rear-b`: flag at 601, speed 0 at 602, native exact), one prepared EMP-mine hit, and one prepared cluster contact on world 41; round 3 (2026-12-07): one purchased EMP-mine contact on a scripted opponent (`mcr13-emp-mine-m4-rear-a`: 10 damage at tick 600, mask 8, counter 360, P1 velocity matched to 1e-8; the glue flag is not observed)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the deployer and, from static R13R, for every other active participant (cause, attribution and the self-damage latch stay with the deployer); mine protection and impulse are static-derived; oil contact with other hazards and non-deployer runtime contact remain unverified. A garage-bought standard mine (model 4 P0, prepared pose) hit a second driver on 2026-12-07 at tick 600 (`mcr13-mine-m4-rear-b`); the earlier blocked attempts used a model that cannot mount it ([QA harness](QA-HARNESS.md#garage-purchase-contact-pilots-mcr-13-2026-12-07-the-mine-path-was-unblocked)). Natural runs verify flag and `Ammo Up` outcomes (`id=419`/`423`), while rear-hazard contacts use prepared runs. Prepared protected standard and EMP mine contacts route positional key-416 requests through the rear update; native cue regressions match their observed positions ([round 43](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-43-rear-and-collision-shield-request-routing)). A prepared P1 Armor Up contact restores 20 to 60 with P0 unchanged, matching the native two-participant contact fixture (round 73); a separate prepared original Armor Up contact restores 20 to 60 and clears the low-health latch, with a positional key-420 request; the native contact fixture and cue match (round 37, `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md`).",
      "mapping": "one_to_one",
@@ -10572,9 +10578,9 @@
       "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the world-42 CTF initial sequence: accepted positions, stored heights and shared RNG state match",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the world-42 CTF initial sequence: accepted positions, stored heights and shared RNG state match; seven captured natural and prepared key-423 replacements match in x and y float bits, RNG state and four draws ([pickup replacement](../analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md))",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "This one startup matches the captured seed, car pose, initial object order and 132-draw boundary. The live loop supplies every configured participant to replacement proximity checks (round 71, static); per-object retry boundaries, other modes/worlds and replacement positions remain open. Native replacement now requests sound 423 at each created position; the original effect-allocation failure guard and audio parity remain unverified.",
+     "limitations": "This one startup matches the captured seed, car pose, initial object order and 132-draw boundary. The live loop supplies every configured participant to replacement proximity checks (round 71, static); per-object retry boundaries (the double threshold at `0x45c578`), other modes/worlds and replacement Z remain open; no capture exercises the proximity retry. Native replacement now requests sound 423 at each created position; the original effect-allocation failure guard and audio parity remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_refill_placement.hpp",
