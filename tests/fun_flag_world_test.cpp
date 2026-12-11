@@ -2,6 +2,7 @@
 #include "mcr/simulation/fun_refill_world.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
+#include "mcr/simulation/original_object_contact.hpp"
 
 #include <array>
 #include <iostream>
@@ -541,5 +542,61 @@ int main() {
     car.car_active = true;
     keep_world.update(keep, vehicles);
     check(keep.carrier() == 0 && keep.score(0) == 1, "keep pickup uses same contact");
+
+    // Captured CTF onset (run mcr13-pickup-flag-audio-a, world 41, model 0; MCR-13 round 211).
+    // FUN_0040cf60 tests the flag with its definition radius 0.05 (dispatch row +0x10, static)
+    // and the car extent +0x7e0 (0.0452568382, aspect +0x7e4). The probe half-length +0x80c
+    // (0.0892138705) is not the contact extent: with it, tick 2534 would already touch the flag,
+    // which the capture refutes. Flag position (-0.9375, 5.15625, 0) is the placed flag.
+    const auto object_touch = [](double x, double y, double yaw, double fx, double fy,
+                                 float extent, float object_x, float object_y,
+                                 double radius) {
+        OriginalVehicleState car;
+        car.pos_x = x;
+        car.pos_y = y;
+        car.yaw = yaw;
+        car.forward_x = fx;
+        car.forward_y = fy;
+        car.car_active = true;
+        OriginalVehicleParameters params;
+        params.bounding_radius = extent;
+        params.aspect_scale = 0.5072847605F;
+        return original_object_contact(car, params, object_x, object_y, 0.0F, radius);
+    };
+    constexpr float flag_x = -0.9375F, flag_y = 5.15625F;
+    check(!object_touch(-0.8789589787398313, 5.412418466665926, 4.31968989925,
+                        -0.3826834318439899, -0.9238795327271334, 0.0452568382F,
+                        flag_x, flag_y, 0.05),
+          "captured tick 2534 is outside the flag contact");
+    check(object_touch(-0.8789589787398313, 5.412418466665926, 4.31968989925,
+                       -0.3826834318439899, -0.9238795327271334, 0.0892138705F,
+                       flag_x, flag_y, 0.05),
+          "the probe half-length would touch at tick 2534 (refuted by the capture)");
+    check(!object_touch(-0.913148845095545, 5.336315038864484, 4.3678303353925445,
+                        -0.33778129595811657, -0.9412246257407715, 0.0452568382F,
+                        flag_x, flag_y, 0.05),
+          "captured tick 2539 is outside the flag contact (margin +0.0025)");
+    check(object_touch(-0.9196221077591162, 5.321004401733947, 4.391905180721532,
+                       -0.31502576355967177, -0.9490831198022889, 0.0452568382F,
+                       flag_x, flag_y, 0.05),
+          "captured tick 2540 is inside the flag contact (margin -0.0060)");
+
+    // Captured course oil (run mcr13-c49-oil-a, world 49 type-0 record at (0.030587, -6.122852),
+    // definition 6, radius 0 from the dispatch row). Telemetry: recovery 0 -> 180 at tick 539,
+    // with the key 411 cue at the record position in the same tick. Full-health Armor Up
+    // (same run, object (0.61275, -6.12273)): contact at tick 576 with health 60 unchanged.
+    check(!object_touch(-0.06316318570523305, -6.122852, 0.0, 1.0, 0.0, 0.0452568382F,
+                        0.030587F, -6.122852F, 0.0),
+          "captured tick 538 is outside the course-oil contact");
+    check(object_touch(-0.051965369026879864, -6.122852, 0.0, 1.0, 0.0, 0.0452568382F,
+                       0.030587F, -6.122852F, 0.0),
+          "captured tick 539 is inside the course-oil contact (oil recovery 180)");
+    constexpr float armor_x = 0.6127499341964722F, armor_y = -6.122734069824219F;
+    check(!object_touch(0.42247898913115417, -6.122852, 0.0, 1.0, 0.0, 0.0452568382F,
+                        armor_x, armor_y, 0.05),
+          "captured tick 575 is outside the Armor Up contact");
+    check(object_touch(0.4355908480602027, -6.122852, 0.0, 1.0, 0.0, 0.0452568382F,
+                       armor_x, armor_y, 0.05),
+          "captured tick 576 is inside the Armor Up contact (health 60 at full)");
     return failures == 0 ? 0 : 1;
 }

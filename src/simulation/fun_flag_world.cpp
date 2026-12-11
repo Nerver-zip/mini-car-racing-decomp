@@ -48,6 +48,7 @@ bool FunFlagWorld::pass_contact(const FunModeSession& session, std::size_t parti
                                 const OriginalVehicleState& car, const OriginalVehicleParameters& params) {
     if (!pass_open(session) || participant >= session.participant_count()) return false;
     const auto& p = ground_flag_->position;
+    // 0.05F: definition 11 dispatch-row radius (FUN_0040f060 row +0x10; MCR-13 section 23).
     if (!original_object_contact(car, params, p.x, p.y, p.z, 0.05F)) return false;
     pending_contact_ = participant;
     pending_from_pass_ = true;
