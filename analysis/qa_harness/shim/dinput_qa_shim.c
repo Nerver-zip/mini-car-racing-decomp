@@ -1646,10 +1646,21 @@ static void __fastcall hook_line_run(void* object, uint32_t unused_edx) {
             uint32_t run_address = 0U;
             memset(run, 0, sizeof(run));
             if (table >= 0x10000U && table < 0x7fff0000U) {
-                const uint32_t entry = rd_u32((const uint8_t*)(uintptr_t)table, row * 4U);
-                if (entry >= 0x10000U && entry < 0x7fff0000U) {
-                    run_address = entry;
-                    memcpy(run, (const void*)(uintptr_t)entry, sizeof(run));
+                /* Guarded reads: rows outside the routine's clipped range can hold
+                 * unmapped table entries (a plain memcpy faulted at row 71 in run
+                 * mcr13-v4-mg-line-a). A failed read leaves the row zeroed. */
+                uint32_t entry = 0U;
+                DWORD got = 0U;
+                if (ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)(table + row * 4U),
+                                      &entry, 4U, &got) && got == 4U &&
+                    entry >= 0x10000U && entry < 0x7fff0000U) {
+                    got = 0U;
+                    if (ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)entry,
+                                          run, sizeof(run), &got) && got == sizeof(run)) {
+                        run_address = entry;
+                    } else {
+                        memset(run, 0, sizeof(run));
+                    }
                 }
             }
             WriteFile(g_line_pixel_file, &run_address, sizeof(run_address), &written, 0);
@@ -1688,10 +1699,21 @@ static void __fastcall hook_line_dda(void* object, uint32_t unused_edx) {
             uint32_t run_address = 0U;
             memset(run, 0, sizeof(run));
             if (table >= 0x10000U && table < 0x7fff0000U) {
-                const uint32_t entry = rd_u32((const uint8_t*)(uintptr_t)table, row * 4U);
-                if (entry >= 0x10000U && entry < 0x7fff0000U) {
-                    run_address = entry;
-                    memcpy(run, (const void*)(uintptr_t)entry, sizeof(run));
+                /* Guarded reads: rows outside the routine's clipped range can hold
+                 * unmapped table entries (a plain memcpy faulted at row 71 in run
+                 * mcr13-v4-mg-line-a). A failed read leaves the row zeroed. */
+                uint32_t entry = 0U;
+                DWORD got = 0U;
+                if (ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)(table + row * 4U),
+                                      &entry, 4U, &got) && got == 4U &&
+                    entry >= 0x10000U && entry < 0x7fff0000U) {
+                    got = 0U;
+                    if (ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)entry,
+                                          run, sizeof(run), &got) && got == sizeof(run)) {
+                        run_address = entry;
+                    } else {
+                        memset(run, 0, sizeof(run));
+                    }
                 }
             }
             WriteFile(g_line_dda_file, &run_address, sizeof(run_address), &written, 0);

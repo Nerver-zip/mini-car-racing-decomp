@@ -417,6 +417,20 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME fun-tracer-line COMMAND mcr_fun_tracer_line_tests)
 
+    # Replays the ignored local Original capture; skips (exit 77) when it is absent.
+    add_executable(mcr_fun_line_pixels_verify analysis/qa_harness/fun_line_pixels_verify.cpp)
+    target_link_libraries(mcr_fun_line_pixels_verify PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_fun_line_pixels_verify PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_line_pixels_verify PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    set(mcr_line_capture "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io")
+    add_test(NAME fun-tracer-line-capture
+      COMMAND mcr_fun_line_pixels_verify "${mcr_line_capture}/fun_line_pixels.bin"
+              "${mcr_line_capture}/fun_line_dda.bin")
+    set_tests_properties(fun-tracer-line-capture PROPERTIES SKIP_RETURN_CODE 77)
+
     add_executable(mcr_fun_qa_stationary_participant_tests tests/fun_qa_stationary_participant_test.cpp)
     target_link_libraries(mcr_fun_qa_stationary_participant_tests PRIVATE mcr_vehicle_simulation)
     if(MSVC)

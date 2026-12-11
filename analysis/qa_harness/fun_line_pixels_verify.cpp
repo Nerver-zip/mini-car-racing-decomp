@@ -78,6 +78,10 @@ int main(int argc, char** argv) {
         std::memcpy(out.data(), raw.data(), raw.size());
         return out;
     };
+    if (!std::ifstream(argv[1]) || !std::ifstream(argv[2])) {
+        std::cout << "SKIP: local Original capture not present\n";
+        return 77;
+    }
     const auto pixels = read(argv[1]);
     const auto dda = read(argv[2]);
 

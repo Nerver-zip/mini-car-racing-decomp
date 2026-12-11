@@ -24,6 +24,7 @@
 #include "mcr/render/catalog_selection.hpp"
 #include "mcr/render/native_drive_scene.hpp"
 #include "mcr/render/fun_projectile_visual.hpp"
+#include "mcr/render/fun_tracer_line.hpp"
 #include "mcr/render/destruction_effect.hpp"
 #include "mcr/render/material_diagnostic.hpp"
 #include "mcr/render/native_renderer.hpp"
@@ -4830,6 +4831,43 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                     composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
                                     static_cast<std::int32_t>(course.raster.height), shot.position, shot.direction,
                                     original_camera_matrix, course_camera_offsets(), course.camera);
+                                continue;
+                            }
+                        }
+                        // Machine gun (weapon 0): the original subtype-3 line draw
+                        // (FUN_00437750 -> FUN_004377a0/FUN_004379a0). The tail is
+                        // V = P - 0.025 D S (producer 0x41203c); both ends are projected
+                        // and taken relative to the course camera origin, as the marker is.
+                        if (rendered_shot.weapon_id == 0) {
+                            const auto head = render::project_original_race_world_point(
+                                {shot.position.x, shot.position.y, shot.position.z},
+                                original_camera_matrix, course_camera_offsets());
+                            const double lag = 0.025 * static_cast<double>(shot.speed);
+                            const auto tail = render::project_original_race_world_point(
+                                {shot.position.x - lag * shot.direction.x,
+                                 shot.position.y - lag * shot.direction.y,
+                                 shot.position.z - lag * shot.direction.z},
+                                original_camera_matrix, course_camera_offsets());
+                            if (head && tail) {
+                                // Endpoint order is the captured one: P1 is the head (object
+                                // +0x44/+0x48), P2 the tail (+0x3c/+0x40). Swapping them changes
+                                // 46 pixels per captured call (LASER evidence, pass V5).
+                                render::OriginalTracerLine line{};
+                                line.p1_x = (*head)[0] - course.camera[0];
+                                line.p1_y = (*head)[1] - course.camera[1];
+                                line.p2_x = (*tail)[0] - course.camera[0];
+                                line.p2_y = (*tail)[1] - course.camera[1];
+                                line.layer = static_cast<std::uint8_t>(rendered_shot.layer);
+                                // RGB565 channel masks of the Original's 565 tracer format.
+                                line.mask_r = 0xF800U;
+                                line.mask_g = 0x07E0U;
+                                line.mask_b = 0x001FU;
+                                line = render::make_original_tracer_format(
+                                    line, 0x00FFF080U, 5U, 11U, 6U, 5U, 5U, 0U);
+                                render::draw_original_tracer_line(
+                                    composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                                    static_cast<std::int32_t>(course.raster.width),
+                                    static_cast<std::int32_t>(course.raster.height), 0, line);
                                 continue;
                             }
                         }

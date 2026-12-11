@@ -88,7 +88,8 @@ an oriented, green streak using the original initializer's local coordinate
 constants and the existing race camera. Its conversion of those coordinates to
 world units, width tuning, opaque raster, color gradient and draw order are
 approximations; it does not port `FUN_00437e70` or implement original visibility
-and occlusion. Other weapons still use the temporary white 3-by-3 marker.
+and occlusion. Other weapons still use the temporary white 3-by-3 marker; machine gun
+(weapon 0) uses the subtype-3 line tracer module since pass V5.
 The headless `vehicle-render-data` test checks visible direction-dependent
 output and rejection of invalid inputs. The isolated native frontend Laser
 fixture captures ticks 400, 410, 420 and 440 with the command above, and the
@@ -1535,3 +1536,66 @@ rows at 505 and 530 change if `0x437660` runs; `shim.log` gains `line_run call=`
 
 **Native viewer.** Unchanged. The path is not conclusive: the subtype byte, the record fields,
 the line-object format and the pixel routine are unverified, so the 3x3 marker stays.
+
+### Pass V5: captured line pixels, endpoint order and the native tracer (machine gun)
+
+Runs (ignored local raw): Original `mcr13-v4-mg-line-b` and `mcr13-v4-mg-line-c` (executable SHA-256
+`75df2508...`, two drivers, `FUN_LINE_PIXELS=1`, `FUN_SCENE_BUCKETS=1`, `FUN_CAPTURE=505` and `530`);
+native `mcr13-v5-mg-native-e` (before the endpoint fix), `-f` and `-g` (after it, `-g` with
+`MCR_QA_EVIDENCE_TICKS=401,426`).
+
+**Shim fault (observed).** `mcr13-v4-mg-line-a` ended with exit 137 at DDA row 71. The run-table
+reads in `hook_line_run` and `hook_line_dda` were unguarded `memcpy` calls on entries that could be
+unmapped. Both now read the table and each entry with `ReadProcessMemory`, accept entries in
+`0x10000..0x7fff0000`, and zero the run on failure. The rebuilt DLL has SHA-256 `0c552bab...`. Runs
+`-b` and `-c` completed with `runner_exit 0`, hooks verified and the profile restored.
+
+**Subtype (observed).** In `-c`, the bucket-3 records at ticks 505 and 530 have `+0xd = 3`, are
+active and are in the draw chain. The store that writes `+0xd` is still not traced.
+
+**Original line pixels (observed).** `fun_line_pixels.bin` holds, per call, the 0x100 line object and
+the 640x220 RGB565 raster before and after the call. Each of the four calls changes 45 pixels.
+`fun-tracer-line-capture` runs that verifier on the ignored local capture and skips without it,
+so no Original pixels are tracked.
+
+| Call | Tick | P1 (`+0x44/+0x48`) to P2 (`+0x3c/+0x40`) | Changed pixels | Replay mismatches (full raster) |
+| --- | ---: | --- | ---: | ---: |
+| 0 | 505 | (263,80) to (308,95) | 45 | 0 |
+| 1 | 505 | (407,123) to (452,138) | 45 | 0 |
+| 2 | 530 | (248,75) to (293,90) | 45 | 0 |
+| 3 | 530 | (392,118) to (437,133) | 45 | 0 |
+
+- `fun_line_pixels_verify` on `-b` and `-c`: `calls=4 matched_dda=4 skipped=0
+  original_changed_pixels=180 mismatches=0`.
+- Side-by-side images (original before, original after, native replay with its mismatch count):
+  `analysis/raw/qa-harness/mcr13-v5-mg-line-sbs/call0-tick505-sbs.png`,
+  `call1-tick505-sbs.png`, `call2-tick530-sbs.png`, `call3-tick530-sbs.png`, with `summary.json`.
+  Each replay has 0 mismatches over 640x220.
+- Two adjacent rasters per tick: the framebuffer addresses differ by exactly one raster (281,600 bytes)
+  at tick 505 (`0x2d86420`, `0x2dcb020`).
+
+**Endpoint order (observed by replay).** Swapping P1 and P2 changes 46 pixels in each of the four
+calls. The captured order (P1 = `+0x44/+0x48`) is therefore required. The native branch had the order
+reversed (tail as P1); it is corrected below.
+
+**Native projection (observed, before the fix).** Probe in `-e` (camera `6269,2370`): shot 1 head
+relative `263,200` and tail relative `308,215`; shot 2 head relative `248,195`. The Original's
+relative endpoints are the same values shifted by 120 px in y (the two camera origins differ by that
+amount). The absolute positions match the Original raster base `6269,2490` from the frame analysis.
+The probe lines were removed from the viewer after this pass.
+
+**Native change.** The weapon-0 branch of `src/app/native_race_viewer.cpp` draws the tracer with
+`render::draw_original_tracer_line` (RGB565 masks `F800/07E0/001F`, colour `0x00FFF080`) instead of the
+3x3 marker. P1 is the head and P2 the tail, as captured. The first version had them reversed. A
+diff of the tick-401 frames of `-e` and `-g` changes 33 pixels, all inside `x 263..296, y 200..212`.
+The tracer is visible at tick 401 in `-g`. The final-state frame of `-f` (no tick capture, tick not
+recorded) shows no tracer.
+
+**Still unverified (not claimed).**
+1. Frame-level parity. The native smoke is single-driver, the Original capture is the two-driver
+   purchase layout, and the Original's tracer from call 0 does not appear in its final frame. The
+   frame composition is not understood, so no frame-level mismatch count exists.
+2. Visibility gate `FUN_004378f0`, bounds check `FUN_004376f0` and run-table skips are not applied
+   natively and were not exercised separately.
+3. Layers other than 0 (mask at `+0x64`), and the producer's write of `+0xd`.
+4. Visual parity is pixel-level for the four captured calls only.
