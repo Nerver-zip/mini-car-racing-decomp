@@ -153,8 +153,9 @@ collision recovery; armor absorption beyond the recorded health changes, whose s
 
 ## Not verified
 
-- Driving top speed, uphill and downhill (world 47 ramp), oil and glue contact with upgraded tires, collision
+- Driving top speed, uphill and downhill (world 47 ramp), glue contact with upgraded tires, collision
   recovery with upgraded armor, and the armor effect beyond the recorded health changes.
+- **Course oil with upgraded tires (observed, 2026-12-11):** `mcr13-c49-oil-t5-a` (`fun_upgrade_runtime.py --model 0 --motor 0 --tires 5 --armor 0`, `FUN_COURSE_RESOURCE=49`, prepared pose `-269413,-6122852,0,0,1000000,0` at tick 499, `--p0-key 500:700:0x01`). Observed `accel_868 = 25.33775` (Tire level 5) and world-49 course oil contact at tick 539 (`recovery_timer = 180`). Native `fun_pair_replay` (`FUN_PAIR_LEVELS=0,5,0`) matches across all 201 ticks (500–700): `max_x = 4.45e-9`, `max_y = 0.0`, `max_vx = 1.73e-8`, `max_vy = 0.0`.
 - Models 1 to 7 are driven at levels 5/5/5 only (round 20, above). Other levels on those models, and model 0
   at 5/5/5 with the round-20 script, are not run. Nitro and Jumpjets on other models and levels were not run.
 

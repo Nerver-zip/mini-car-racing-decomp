@@ -520,7 +520,26 @@ python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r
 
 Ignored trace SHA-256 values: `fun_duel_special.bin` `3f2e6455821941d636780f4ce80d3e9d3a2b04542fc16ab556330cf467e27a28`, `fun_duel_emp.bin` `b1df2882abfc197c8ce500fd7f978e9926775d8119c3e5eb57dc0b05846329d4`, `fun_proj_state.bin` `60f03638f0a6b4620851b5dc6c6dd7abe5d616fe3bc6527c3f9b040ed5888d8c`, `audio_events.txt` `4f07e6b6cfaa0df99b38ee03c904be796266b75283ada0a75cbc0eb7ab9d39fb`, `pair_compare.json` `9bbddb825a985a6778fdb0f802270c93ec264e30019b0d6a22319d3ff4a622c4`, and `audio_compare.json` `1366e3a6ed9dae8048977ffbf9f50e29e5a9f4c071477a03274480751f1a3795`.
 
+## Round 212: purchased P1 Active Armor against purchased mine and Ram-Booster
+
+Pinned `AsphaltDuell.exe` SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+
+### Purchased Active Armor against a purchased standard mine (`mcr13-p1-armor-mine-b`)
+
+P0 (model 4) bought a standard mine (`defense:1`) and dropped it at tick 504 (`id=408` at `0x40f8f0`); P1 (model 2) bought Active Armor (`special:2`, `armor_b09=1`, `protection_b8c=1` at tick 480) and drove forward (`500:680:0x01`).
+
+- **Observed:** at tick 647 P1's protection dropped `1 -> 0` while P1 health stayed `80`, and `FUN_0040ef00` requested shield key `416` at `0x40ef4c`.
+- **Native comparison (`fun_pair_compare.py --collision --rear-id 0`):** 211 rows compared (`first_diff_tick: null` on health, protection, X, Y, VX, VY for both cars; P0 max XY `1.43e-9`, P1 `0.0`; rear item position max `4.02e-9` over 142 ticks).
+
+### Purchased Active Armor against a purchased Ram-Booster (`mcr13-p1-armor-ram-a`)
+
+P0 (model 4) bought Ram-Booster (`special:1`, `ram_b08=1`) and drove into P1 (model 2, purchased Active Armor `special:2`, `protection_b8c=1` at tick 480).
+
+- **Observed:** at tick 590 (first contact), P0 health dropped `100 -> 99` (source 1), P1 protection dropped `1 -> 0` with health held at `80`, and the Original requested shield key `416` (`0x40ef4c`) followed by spark key `368` (`0x40e43e`). At tick 671 (second contact, unshielded), P1 health dropped `80 -> 77` (source 0) with spark key `368`.
+- **Native comparison (`fun_pair_compare.py --collision`):** 221 rows compared (`first_diff_tick: null` on health, protection, X, Y, VX, VY for both cars; max XY `2.81e-8`, max V `3.73e-8`).
+
 ## Round 46: purchased Missile against a moving target
+
 
 The isolated `mcr13-r46-moving-missile-a` run uses pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af` and DAT SHA-256 `0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`. P0 (model 4) bought a Missile; its pose was prepared at tick 499 and P1 (model 0) drove forward under scripted input. The original weapon, collision and damage handlers remained active. Hooks and race entry were verified, the runner exited 0 and the profile was restored. The front-slot snapshot shows ID 3 at tick 504; it corroborates the purchase route rather than proving the menu operation by itself.
 
