@@ -1,8 +1,55 @@
 #include "mcr/render/fun_tracer_line.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 namespace mcr::render {
+
+std::array<float, 3U> original_tracer_tail_point(
+    std::array<float, 3U> position, std::array<float, 3U> direction, float speed) noexcept {
+    // FUN_0041203c: fld D_i; fmul S; fmul [0x45c5f8] (0.025f); fsubr P_i; fstps V_i.
+    std::array<float, 3U> tail{};
+    for (std::size_t i = 0; i < tail.size(); ++i) {
+        const double lag = (static_cast<double>(direction[i]) * static_cast<double>(speed)) *
+                           static_cast<double>(0.025F);
+        tail[i] = static_cast<float>(static_cast<double>(position[i]) - lag);
+    }
+    return tail;
+}
+
+std::optional<std::array<std::int32_t, 2U>> original_tracer_screen_point(
+    std::array<float, 3U> point, std::span<const float, 16U> matrix,
+    std::array<float, 2U> offsets) noexcept {
+    // Every operand is a float widened exactly, and each step is one IEEE double operation.
+    const auto x = static_cast<double>(point[0]);
+    const auto y = static_cast<double>(point[1]);
+    const auto z = static_cast<double>(point[2]);
+    const auto m = [&](std::size_t i) { return static_cast<double>(matrix[i]); };
+
+    double projected_x = z * m(2);
+    projected_x = projected_x + y * m(1);
+    projected_x = projected_x + x * m(0);
+    projected_x = projected_x - static_cast<double>(offsets[0]);
+    projected_x = projected_x + m(3);
+    projected_x = projected_x + 0.5;
+
+    double sum_y = z * m(6);
+    sum_y = sum_y + y * m(5);
+    sum_y = sum_y + x * m(4);
+    sum_y = sum_y + m(7);
+    double projected_y = static_cast<double>(offsets[1]) - sum_y;
+    projected_y = projected_y + 0.5;
+
+    // fistp with RC = chop (0x451f30), then the int16 clamp at 0x423b5a..0x423b8b.
+    if (!std::isfinite(projected_x) || !std::isfinite(projected_y)) return std::nullopt;
+    constexpr double kLow = -32767.0;
+    constexpr double kHigh = 32767.0;
+    const auto clamp = [&](double value) {
+        return static_cast<std::int32_t>(std::clamp(std::trunc(value), kLow, kHigh));
+    };
+    return std::array<std::int32_t, 2U>{clamp(projected_x), clamp(projected_y)};
+}
 
 OriginalTracerLine make_original_tracer_format(
     OriginalTracerLine line, std::uint32_t rgb, std::uint8_t r_bits, std::uint8_t r_shift,

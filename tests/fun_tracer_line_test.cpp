@@ -4,6 +4,7 @@
 // 75df2508...). Original-capture replay tests are added separately once the QA dump exists.
 #include "mcr/render/fun_tracer_line.hpp"
 
+#include <array>
 #include <cstdint>
 #include <iostream>
 #include <vector>
@@ -131,6 +132,33 @@ int main() {
             [](std::int32_t x, std::int32_t) { return x != 2; });
         check(raster[at(pitch, 2, 2)] == 0xFFFFU, "hidden sample is not written");
         check(raster[at(pitch, 1, 2)] != 0xFFFFU, "visible neighbour is written");
+    }
+
+    // Producer FUN_0041203c: V = float32(P - (D * S) * 0.025f), one double step per x87 op.
+    {
+        const std::array<float, 3U> p{1.0F, -2.5F, 0.25F};
+        const std::array<float, 3U> d{0.6F, 0.8F, -0.1F};
+        const float speed = 37.0F;
+        const auto v = mcr::render::original_tracer_tail_point(p, d, speed);
+        for (std::size_t i = 0; i < 3; ++i) {
+            const double lag = (static_cast<double>(d[i]) * static_cast<double>(speed)) *
+                               static_cast<double>(0.025F);
+            check(v[i] == static_cast<float>(static_cast<double>(p[i]) - lag),
+                  "tail component is the float32 store of P - (D S) 0.025f");
+        }
+    }
+
+    // Projection FUN_00423910 / FUN_00423a20: truncation of x + 0.5 and the int16 clamp.
+    {
+        std::array<float, 16U> matrix{};
+        matrix[0] = 1.0F;  // X = x + 0.5 (bias0 = 0); Y = bias1 + 0.5
+        const std::array<float, 2U> offsets{0.0F, 20.0F};
+        const auto a = mcr::render::original_tracer_screen_point({3.25F, 0.0F, 0.0F}, matrix, offsets);
+        check(a && (*a)[0] == 3 && (*a)[1] == 20, "x + 0.5 truncates; Y uses bias1 minus the sum");
+        const auto b = mcr::render::original_tracer_screen_point({-3.75F, 0.0F, 0.0F}, matrix, offsets);
+        check(b && (*b)[0] == -3, "negative values truncate towards zero after + 0.5");
+        const auto c = mcr::render::original_tracer_screen_point({40000.0F, 0.0F, 0.0F}, matrix, offsets);
+        check(c && (*c)[0] == 32767, "X is clamped to the int16 maximum");
     }
 
     if (failures == 0) std::cout << "PASS: fun tracer line (DDA, T schedule, blend, bounds, visibility)\n";

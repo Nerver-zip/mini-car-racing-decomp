@@ -4949,19 +4949,20 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             }
                         }
                         // Machine gun (weapon 0): the original subtype-3 line draw
-                        // (FUN_00437750 -> FUN_004377a0/FUN_004379a0). The tail is
-                        // V = P - 0.025 D S (producer 0x41203c); both ends are projected
-                        // and taken relative to the course camera origin, as the marker is.
+                        // (FUN_00437750 -> FUN_004377a0/FUN_004379a0). The tail is the float32
+                        // V = P - 0.025 D S of producer 0x41203c; both ends use the Original's
+                        // projection operand order (FUN_00423910 / FUN_00423a20), relative to
+                        // the course camera origin, as the marker is.
                         if (rendered_shot.weapon_id == 0) {
-                            const auto head = render::project_original_race_world_point(
-                                {shot.position.x, shot.position.y, shot.position.z},
-                                original_camera_matrix, course_camera_offsets());
-                            const double lag = 0.025 * static_cast<double>(shot.speed);
-                            const auto tail = render::project_original_race_world_point(
-                                {shot.position.x - lag * shot.direction.x,
-                                 shot.position.y - lag * shot.direction.y,
-                                 shot.position.z - lag * shot.direction.z},
-                                original_camera_matrix, course_camera_offsets());
+                            const std::array<float, 3U> head_point{shot.position.x, shot.position.y,
+                                                                   shot.position.z};
+                            const auto tail_point = render::original_tracer_tail_point(
+                                head_point, {shot.direction.x, shot.direction.y, shot.direction.z},
+                                shot.speed);
+                            const auto head = render::original_tracer_screen_point(
+                                head_point, original_camera_matrix, course_camera_offsets());
+                            const auto tail = render::original_tracer_screen_point(
+                                tail_point, original_camera_matrix, course_camera_offsets());
                             if (head && tail) {
                                 // Endpoint order is the captured one: P1 is the head (object
                                 // +0x44/+0x48), P2 the tail (+0x3c/+0x40). Swapping them changes

@@ -9,8 +9,10 @@
 // object (FUN_00437930 and the 555/565 format fields). Evidence and the run-level
 // comparison live in analysis/evidence/MCR-13-LASER-PRESENTATION.md.
 
+#include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 
 namespace mcr::render {
@@ -31,6 +33,20 @@ struct OriginalTracerLine {
     std::uint16_t colour_g{};  // object +0x80
     std::uint16_t colour_b{};  // object +0x84
 };
+
+// Tail point of a machine-gun shot, V = P - 0.025 D S, as the producer FUN_0041203c stores it.
+// Per component the x87 sequence is (D * S) * 0.025f, then P - that, then fstps (round to
+// float32). The x87 control word is 53-bit (MCR-13 pass V4), so each step is an IEEE double.
+[[nodiscard]] std::array<float, 3U> original_tracer_tail_point(
+    std::array<float, 3U> position, std::array<float, 3U> direction, float speed) noexcept;
+
+// Screen point of a 3D point for the tracer, with the operand order of FUN_00423910 (head) and
+// FUN_00423a20 (tail): X = ((z*m2 + y*m1) + x*m0 - bias0 + m3) + 0.5, Y = (bias1 - (z*m6 + y*m5 +
+// x*m4 + m7)) + 0.5, each truncated towards zero and clamped to [-32767, 32767] (the int16 range).
+// `matrix` is the view matrix at scene +0x1ac10 and `offsets` the bias pair at +0x1ac90/+0x1ac94.
+[[nodiscard]] std::optional<std::array<std::int32_t, 2U>> original_tracer_screen_point(
+    std::array<float, 3U> point, std::span<const float, 16U> matrix,
+    std::array<float, 2U> offsets) noexcept;
 
 // Colour words as FUN_00437930 computes them: an 8-bit channel is shifted right by
 // (8 - bits) and left by the channel shift. The 0x00RRGGBB colour is pushed by
