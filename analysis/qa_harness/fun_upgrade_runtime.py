@@ -199,6 +199,8 @@ def decode_upgrade_car(data: bytes) -> dict:
         "health_908": at(0x908, "i"),
         "nominal_aa8_bits": at(0xAA8, "I"),
         "nominal_aa8": at(0xAA8, "f"),
+        # Reads 1 in every purchased snapshot (levels 0 to 5 alike), so it is not the armor level.
+        # The purchased armor shows in max_health_904 (model base + 20 per level).
         "armor_level_ac0": at(0xAC0, "i"),
     }
 

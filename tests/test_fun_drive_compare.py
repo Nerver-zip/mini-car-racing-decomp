@@ -11,7 +11,11 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis" / "qa_harness"))
-from fun_drive_compare import check_purchased_levels, observed_levels  # noqa: E402
+from fun_drive_compare import (  # noqa: E402
+    check_purchased_armor,
+    check_purchased_levels,
+    observed_levels,
+)
 
 TOP_E3 = "40200420faed03ec"  # model 0, engine 3 (native and Original, MCR-13-UPGRADE-FORMULAS.md)
 ACCEL = {  # model 0, engine 3, tire level -> +0x868 bits (tire 4 is the Original's purchase in the
@@ -33,6 +37,18 @@ class FakeDump:
         top = TOP_E3 if engine == 3 else f"{engine:016x}"
         accel = ACCEL.get((engine, tire), "00000000")
         line = f"{model} {engine} {tire} {armor} {top} {accel} 60 00000000 0000000000000000 0000000000000000"
+
+        class Result:
+            stdout = line + "\n"
+        return Result()
+
+
+class FakeArmorDump:
+    """Native dump stand-in: max health (field 6) is model base 60 plus 20 per armor level."""
+
+    def __call__(self, cmd, input, text, capture_output, check):
+        model, engine, tire, armor = (int(v) for v in input.split())
+        line = f"{model} {engine} {tire} {armor} 0 0 {60 + 20 * armor} 0 0 0"
 
         class Result:
             stdout = line + "\n"
@@ -63,6 +79,15 @@ class PurchasedLevelGuardTest(unittest.TestCase):
     def test_unknown_snapshot_matches_nothing(self):
         found = observed_levels(snapshot(0x12345678), 0, runner=FakeDump())
         self.assertEqual(found, [])
+
+    def test_armor_level_is_checked_against_max_health(self):
+        # Model 0 base health 60 plus 20 per armor level (native dump; snapshot +0x904 = 160 at armor 5).
+        self.assertEqual(check_purchased_armor({"max_health_904": 160}, 0, 5, runner=FakeArmorDump()), 160)
+
+    def test_mismatched_armor_fails_closed(self):
+        with self.assertRaises(SystemExit) as ctx:
+            check_purchased_armor({"max_health_904": 120}, 0, 5, runner=FakeArmorDump())
+        self.assertIn("gives max health 160", str(ctx.exception))
 
 
 if __name__ == "__main__":

@@ -117,6 +117,27 @@ def check_purchased_levels(observed: dict, model: int, engine: int, tire: int,
     return found
 
 
+def check_purchased_armor(observed: dict, model: int, armor: int,
+                          dump_bin: Path = DUMP_BIN, runner=subprocess.run) -> int:
+    """Check the purchased armor level against the snapshot's max health (+0x904).
+
+    MCR-13 round 19 follow-up: the field +0xac0 reads 1 in every purchased snapshot, whatever the
+    armor level, so it is not used. Native max health is model base plus 20 per armor level and
+    does not depend on engine or tire, so the requested armor must reproduce the observed value.
+    Returns the observed max health; raises SystemExit on a mismatch.
+    """
+    out = runner([str(dump_bin)], input=f"{model} 0 0 {armor}\n", text=True,
+                 capture_output=True, check=True).stdout.split()
+    native_max = int(out[6])
+    observed_max = int(observed["max_health_904"])
+    if native_max != observed_max:
+        raise SystemExit(
+            f"purchased armor level {armor} gives max health {native_max} natively, but the "
+            f"tick-504 snapshot has {observed_max} (+0x904); compare with the observed levels or "
+            "pass --skip-level-check")
+    return observed_max
+
+
 def parse_p0_keys(manifest: dict) -> str:
     spans = []
     for spec in manifest.get("p0_keys", []):
@@ -202,9 +223,11 @@ def main() -> int:
     # Round 15: the native car model is the run's model (Nitro ran on model 7 in round 14).
     model0 = int(manifest.get("requested", {}).get("model") or manifest.get("p0_model") or 0)
     observed_pairs = None
+    observed_max_health = None
     if manifest.get("observed") and not args.skip_level_check:
-        engine_arg, tire_arg = (int(v) for v in args.levels.split(",")[:2])
+        engine_arg, tire_arg, armor_arg = (int(v) for v in args.levels.split(",")[:3])
         observed_pairs = check_purchased_levels(manifest["observed"], model0, engine_arg, tire_arg)
+        observed_max_health = check_purchased_armor(manifest["observed"], model0, armor_arg)
     cmd = [args.native_bin, str(DAT), str(args.world), str(model0), "-1", "0", *pose0_args,
            "0", *pose1_args, str(key_start), str(key_start), str(end_tick),
            str(fbits(first.half_extent))]
@@ -306,6 +329,7 @@ def main() -> int:
         "run": run.name,
         "levels": args.levels,
         "observed_levels": observed_pairs,
+        "observed_max_health": observed_max_health,
         "extra_id": extra_id,
         "extra_charge": charge_diff,
         "ground_contact": contact_diff,
