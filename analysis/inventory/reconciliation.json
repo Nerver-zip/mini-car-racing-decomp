@@ -828,6 +828,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-PR-EVIDENCE.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
@@ -1003,6 +1004,7 @@
      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
@@ -1022,6 +1024,7 @@
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-SPECIAL-ACTIVATION.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
@@ -1078,7 +1081,8 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
-     "analysis/evidence/MCR-13-MISSILE-VISUAL.md"
+     "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -1115,7 +1119,8 @@
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -1140,7 +1145,8 @@
      "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
-     "analysis/evidence/MCR-13-ROUND17-NATIVE.md"
+     "analysis/evidence/MCR-13-ROUND17-NATIVE.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -1622,7 +1628,8 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
-     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -5136,7 +5143,8 @@
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PR-DESCRIPTION.md",
      "analysis/evidence/MCR-13-PR-EVIDENCE.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -7361,7 +7369,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for 93 captured low-health particle positions with original inputs (round 119), and on `c3_drift_lean` (`car_gt24` down 84%\u201392%, dark-body IoU 0.194 -> 0.740..0.985) and `c8_offroad_dust` (0 lean on flat off-road)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Low-health position helper now drives local and controlled-target plume rendering, with bounded in-game comparison; global ordering, visibility and other participant paths remain open (round 123). Visual roll and body-vs-shadow split reconstructed and verified; multi-participant / wheel-spoke phase sync with original frame tick remains open. 2026-11-30: shadow pitch/roll average car and ground angles, height uses the render position, angles are 16-bit turns (`original_race_shadow_pose`).",
+     "limitations": "Low-health position helper now drives local and controlled-target plume rendering, with bounded in-game comparison; global ordering, visibility and other participant paths remain open (round 123). Visual roll and body-vs-shadow split reconstructed and verified; multi-participant / wheel-spoke phase sync with original frame tick remains open. 2026-11-30: shadow pitch/roll average car and ground angles, height uses the render position, angles are 16-bit turns (`original_race_shadow_pose`). 2026-12-11 (MCR-13 special visuals): while boosting (`+0x874 > 0`, `+0x795 != 0`, `0x40be41..0x40c0f8`) it appends 20 type-1 flame sprite records per tick (DAT 357 BM15 @142829); observed in captures, not drawn natively, see D-39 and `analysis/evidence/MCR-13-SPECIAL-VISUAL.md`.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_low_health_particle_position.hpp"

@@ -303,6 +303,7 @@ Each item below stays open. The checklist in section 12 gives the bullet-by-bull
 **Special equipment**
 - Ram-Booster collision behavior: one purchased two-car contact matches; the opt-in Fun drive-loop pass is not captured live; the booster source on a separating contact and the spark are open. `c > 0` is observed at about 0.8 planar speed (rounds 16 and 17).
 - Active armor: the block window and an absorbed Missile are observed for purchased and prepared P1 armor (round 7, round 10); a prepared P1 armor charge also blocks one mine (round 39). Collision sources against armor, natural refill and the `+0xa14` presentation consumer are open.
+- Nitro visual (2026-12-11, `MCR-13-SPECIAL-VISUAL.md`): the Original draws an orange-red exhaust flame (20 scene sprite records per boosting tick, DAT 357 BM15 @142829). Native draws none (D-39); no RGB565 comparison exists. Jumpjets, Active armor visuals and the car-to-car spark were not started in that pass.
 - Nitro and Jumpjets: verified (bounded) by round-15 pilots `mcr13-r15-nitro-space-b` (model 7) and `mcr13-r15-jump-space-a`, and by the pass-V5 pilots `mcr13-v5-nitro-m4-e3-b` (model 4, level 3) and `mcr13-v5-jump-m3-e3-b` (model 3, level 3)
   (model 0, stationary), with flat-ground and prepared uphill launch-to-landing comparisons in rounds 33–35. Other models, upgrade levels and slope geometries remain unverified.
 - Interactions with damage, terrain and other equipment: partial.
