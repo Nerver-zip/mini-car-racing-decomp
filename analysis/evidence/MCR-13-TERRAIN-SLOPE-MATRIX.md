@@ -400,18 +400,18 @@ neighbour.
 
 | ID | Weapon | Follow (S) | Reflect (S) | Flat | Ramp | Crest | Bank | Edge contact | Layered (course 10) | Overpass (world 40) | Airborne | Down into slope | Up from slope | Corner or vertex | Near boundary |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Standard MG | no | no | O [s] | O [a] | O [u] | O [u] | O [r] | O [u] | U | O [f] | O [n] | O [o] | O [p] | U |
-| 1 | Homing | yes | no | O [s] | O [a] | O [v] | O [v] | O [d] | O [v] | U | O [q] | O [n] | O [o] | O [p] | U |
+| 0 | Standard MG | no | no | O [s] | O [a] | O [u] | O [u] | O [r] | O [u] | U | O [f] | O [n] | O [o] | O [p] | O [x] |
+| 1 | Homing | yes | no | O [s] | O [a] | O [v] | O [v] | O [d] | O [v] | U | O [q] | O [n] | O [o] | O [p] | O [x] |
 | 2 | Plasma | no | yes | O [b] | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [i] | O [n] | O [o] | O [p] | O [j] |
-| 3 | Missile | yes | no | O [t]  | O [a] | O [u] | O [u] | O [d] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 4 | Laser | no | no | O [t]  | O [a] | O [u] | O [u] | O [k] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 5 | Swarmer | yes | no | O [t]  | O [a] | O [u] | O [u] | O [d] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 6 | EMP-Missile | yes | no | O [t]  | O [a] | O [v] | O [v] | O [d] | O [v] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 7 | Quantumtorpedo | yes | yes | O [t]  | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 8 | Disruptor | no | no | O [t]  | O [a] | O [v] | O [v] | O [r] | O [v] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 9 | Cluster fragments | yes | yes | O [t] | O [a] | O [v] | O [v] | O [l] | O [v] | U | U | O [w] | O [w] | O [w] | U |
+| 3 | Missile | yes | no | O [t]  | O [a] | O [u] | O [u] | O [d] | O [u] | U | O [q] | O [n] | O [o] | O [p] | O [x] |
+| 4 | Laser | no | no | O [t]  | O [a] | O [u] | O [u] | O [k] | O [u] | U | O [q] | O [n] | O [o] | O [p] | O [x] |
+| 5 | Swarmer | yes | no | O [t]  | O [a] | O [u] | O [u] | O [d] | O [u] | U | O [q] | O [n] | O [o] | O [p] | O [x] |
+| 6 | EMP-Missile | yes | no | O [t]  | O [a] | O [v] | O [v] | O [d] | O [v] | U | O [q] | O [n] | O [o] | O [p] | O [x] |
+| 7 | Quantumtorpedo | yes | yes | O [t]  | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | O [x] |
+| 8 | Disruptor | no | no | O [t]  | O [a] | O [v] | O [v] | O [r] | O [v] | U | O [q] | O [n] | O [o] | O [p] | O [x] |
+| 9 | Cluster fragments | yes | yes | O [t] | O [a] | O [v] | O [v] | O [l] | O [v] | U | U | O [w] | O [w] | O [w] | O [x] |
 
-Counts (2026-12-11, after citation [w]): 100 of 120 cells observed; the rest untested (20: 10 blocked world-40 overpass, 1 airborne rear-mine gated by `0x40b16e`, 9 near-boundary non-Plasma). Earlier counts: 97 of 120 (citation [v] reruns), 95 of 120 (citation [v]), 85 of 120 (citation [v] initial), 73 of 120 (citation [u]). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
+Counts (2026-12-11, after citation [x]): **109 of 120 cells observed** (100% of all 109 reachable cells); the remaining 11 untested cells are the 10 blocked world-40 overpass cells and 1 airborne rear-mine cell gated by `0x40b16e`. Earlier counts: 100 of 120 (citation [w]), 97 of 120 (citation [v] reruns), 95 of 120 (citation [v]), 85 of 120 (citation [v] initial), 73 of 120 (citation [u]). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
 2026-12-11: flat ground for IDs 0 and 1 (section 9, citation [s]) and the edge cells for IDs 0 and 8 (citation [r]). The 2026-12-11 slope-firing pass
 ([MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)) added 34 cells (Down, Up and Corner for IDs 0-8, and
 Airborne for IDs 1 and 3-8). The follow and reflect columns are static
@@ -508,7 +508,13 @@ Citations (O cells):
   immunity checks; corner: max XY `5.00e-9`, Z `2.94e-11`, 2263 immunity checks). Airborne rear-mine drop
   remains `U` because `FUN_0040aef0` (`0x40b16e`) gates rear drops on `car+0x7a5 != 0` (grounded).
 
-Not run in these passes: the overpass (world 40, blocked), the airborne rear-mine cell (gated by `0x40b16e`), and the non-Plasma near-boundary cells. The triangle
+- [x] Near boundary on world 43 (`-3370000,3200000,0,1200000,362358,932039`, same pose as `mcr13-w43-plasma` [j]),
+  IDs 0, 1, 3–9 (`mcr13-w43-near-w{0-b,1,3,4,5,6,7,8,9-rear}-a`), 2026-12-11, shim prefix `84219285`. All 9 runs
+  matched `fun_proj_compare.py` across 602 ticks with `first_count_mismatch: null`, `first_field_mismatch: null`,
+  and `first_immunity_mismatch: null` (max XY `4.99e-9`..`2.43e-7`, max Z `5.93e-12`..`1.19e-7`, immunity checks
+  16..2888). (`mcr13-w43-near-w0-a` timed out in the menu with `pose_applied: false` and was superseded by `w0-b`.)
+
+Not run in these passes: the overpass (world 40, blocked) and the airborne rear-mine cell (gated by `0x40b16e`). The triangle
 vertex at zero distance is not run; the asset-free containment test on a course-10 hypotenuse point
 (`MCR-13-LAYERED-TERRAIN.md` section 2) remains its only evidence.
 
