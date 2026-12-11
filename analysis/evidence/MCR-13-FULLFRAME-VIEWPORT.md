@@ -284,8 +284,8 @@ Original and round-2 native runs were reused; one native machine-gun run was rep
   round-2 inference (tail one unit off) is **withdrawn**.
 - P0 scene counts after the change (round 2 in brackets): tick 505 0 (0), tick 530 45 (45),
   tick 569 170 (170). P1 was not re-run.
-- **Not established:** why the native shot ends at the hit while the Original keeps two shots
-  alive at 530 (fire cadence or shot lifetime in the fixture).
+- **Resolved in round 4:** the Original has one live shot at 530, not two, and the native
+  fixture's key script was the cause (see Round 4).
 
 ### Olive object: specific to the standard Missile run (observed; identity not established)
 
@@ -299,7 +299,7 @@ Original and round-2 native runs were reused; one native machine-gun run was rep
 - Its outline is vehicle-like and is not matched to any decoded sprite. The native viewer does
   not draw course records (`FunCourseObjectRegistry` is used only by the drive loop), but the
   object's absence from the other world-41 runs argues against a static course record.
-  **No change was made.**
+  **No change was made.** Round 4 narrowed the candidates; identity is still open.
 
 ### Laser elimination: pre-hit framing offset, candidate cause (observed; not fixed)
 
@@ -339,6 +339,75 @@ The round-2 classification stands. The target paint remains the inferred variant
   native fixture does not select it. Rear items were not attempted in rounds 1 or 2:
   the Original standard-mine run `mcr13-v1-mine-m4-a` is route-driven (its manifest lists
   the route steps) and no native fixture reproduces that route yet.
+
+## Round 4: machine-gun input script (fixed) and the olive object (open)
+
+### Machine gun ticks 530 and 569: the native QA input, not the projectile model (observed)
+
+- **Original shots (`fun_proj_state.bin`, `mcr13-v4-mg-line-c`, KEY 500:560).** The shot count is
+  one at every tick in 504 to 533 and 552 to 557. Spawns are at 504, 528 and 552 (24-tick
+  cadence). At 530 the single live shot is at x 5.168. The two tracer draws at 530
+  (`fun_line_pixels.bin` calls 2 and 3) are the P0 and P1 viewports of that one shot. The
+  round-3 phrase "two live shots" is corrected.
+- **Simulation (observed).** `fun_pair_compare.py` on the retained run (`--weapon 0 --rounds 10
+  --fire-tick 504 --hold-until 560 --end-tick 570 --pose-at`) reproduces the projectile slots
+  over ticks 480 to 560 with no count mismatch and a maximum field difference of 4.8e-9
+  (tolerance 2e-5). P0 and P1 health, position and velocity rows match exactly.
+- **Cause (observed).** `mcr-fun-frontend-smoke.py` wrote the Laser pull script (`400 410 64`,
+  `480 490 64`) for every controlled run, including the machine gun. Held for 11 ticks, the
+  trigger (`FunWeaponTrigger`, 24-update interval, counter reset on each fire) fired at 400 and
+  480 only. The live log shows `fun_qa_fire tick=400 ammo=9` and `tick=480 ammo=8`, and the
+  sidecars report `shots=0` at 424 to 427 and 448 to 449. The run still passed because its
+  machine-gun cadence check was under `not controlled_participants`.
+- **Fix.** `controlled_input_script()` holds 0x40 over native 400 to 456 for the controlled
+  machine gun (Original 500 to 560 minus 104). `check_controlled_machinegun_fire()` requires
+  fires at 400 (ammo 9), 424 (ammo 8) and 448 (ammo 7). The Laser and Missile scripts are
+  unchanged. Native now fires at those ticks, and the hits at 406, 430 and 454 match the
+  Original shot schedule under the 104 mapping. The sidecar at 426 reports `shots=1`.
+- **Full-viewport counts (RGB565 mismatches; P1 total, P0 scene excluding HUD boxes).**
+
+| Original | Native | P1 before | P1 after | P0 scene before | P0 scene after |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 505 | 401 | 0 | 0 | 0 | 0 |
+| 530 | 426 | 45 | 0 | 45 | 0 |
+| 569 | 465 | 177 | 0 | 170 | 0 |
+
+  The P0 HUD-box count is unchanged at 2,136 (HUD boxes are excluded from the scene count). The
+  round-2 tail and hit-schedule inferences are withdrawn: the residuals came from the input.
+- **Regression.** `tests/test_fun_smoke_controlled_input.py` (CTest `fun-smoke-controlled-input`,
+  headless, no asset) models the trigger rule over the script: the machine-gun script fires at
+  400, 424 and 448, and the Laser script at 400 and 480. It also checks the fire-cadence assertion.
+- **Tooling.** `src/app/native_original_drive_loop.cpp` prints `fun_qa_expired` lines under
+  `MCR_QA_FUN_TELEMETRY` (QA only). The smoke harness writes each session log to
+  `<capture>/<name>-track<k>-session.log`, because the temporary process log was discarded.
+
+### Olive object (Missile run, ticks 531 to 569): not identified (observed; open)
+
+- **Ruled out or not supported.**
+  - Effect slot: the captured Missile-run `scene_effects` snapshots hold one record, the slot-13
+    explosion (round 3 table).
+  - Scene object added at impact: the `scene_frame` dumps at 531, 536, 545, 560 and 569 contain the
+    same 18 object indices (0 to 17, four channels each). Nothing is added at 531.
+  - Colour: the olive flat word (RGB565 0xc625, face colour (25,51,6) at light level 31) appears in
+    objects 0 and 1 at 531 and 569, and in the machine-gun run's objects 0 and 1 at 505. Colour alone
+    does not isolate the object.
+- **Not established.**
+  - P1 frame differencing: the Missile and machine-gun P1 frames at 569 (`frames/`) differ in
+    9,787 pixels across the viewport, so the "absent from the machine-gun P1 frames" statement has
+    no same-camera basis.
+  - Timing: the retained Missile-run P1 frames start at 531, so "first seen at removal" reflects the
+    capture schedule.
+- **Next step.** Capture the Missile run with P1 frames at 528 to 531 and scene and effect dumps at
+  the same ticks. Compare the object list and the effect pool across 531. Only then assign the
+  object to a course object, pickup, debris or effect, and implement it. No native change was made.
+
+### Laser elimination post-kill framing
+
+Not attempted in round 4.
+
+### Verification (round 4)
+
+`ctest --preset dev`: 135 tests, all passed except one asset-gated skip (`native-race-projection-local-capture`, fixture absent). `ctest --preset core`: 128 run, all passed, with the same skip and the disabled `msd-local-asset`. `check_docs.py` and `mcr_preservation_audit.py --check` pass. The generated audit changes are limited to the `FUN_004377a0` limitations text.
 
 ## Limits
 
@@ -417,4 +486,22 @@ python3 analysis/qa_harness/fun_fullframe_compare.py \
 # Machine-gun line verifier on the Original dumps (zero mismatches expected)
 ./build/dev/mcr_fun_line_pixels_verify analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io/fun_line_pixels.bin \
   analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io/fun_line_dda.bin
+```
+
+## Round 4 reproduction
+
+```sh
+# Native machine-gun fixture after the input fix (P0; then the same with MCR_QA_FUN_CAMERA_SUBJECT=1 for P1)
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_MG_POSE=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=401,426,465 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --machinegun-fixture \
+  --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r4-mg-fix-p0 --timeout 180
+python3 analysis/qa_harness/fun_fullframe_compare.py --original analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io \
+  --native-p0 analysis/raw/qa-harness/mcr13-r4-mg-fix-p0 --native-p1 analysis/raw/qa-harness/mcr13-r4-mg-fix-p1-subject \
+  --pairs 505:401,530:426,569:465 --prefix mg- --out-dir analysis/raw/pr-evidence/mcr13-fullframe-r4
+# Simulation replay of the retained Original run (scratch binary, outside the repository)
+c++ -std=c++20 -O1 -Iinclude -o "$SCRATCH/fun_pair_replay" analysis/qa_harness/fun_pair_replay.cpp \
+  build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+python3 -I analysis/qa_harness/fun_pair_compare.py analysis/raw/qa-harness/mcr13-v4-mg-line-c \
+  --native-bin "$SCRATCH/fun_pair_replay" --model0 0 --model1 0 --weapon 0 --rounds 10 --fire-tick 504 \
+  --hold-until 560 --end-tick 570 --pose-at
 ```

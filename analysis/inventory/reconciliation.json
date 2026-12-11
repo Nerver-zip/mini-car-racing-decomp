@@ -4136,7 +4136,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md"
+     "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
+     "analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md"
     ]
    },
    {
@@ -11644,7 +11645,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Scope: the DDA sample sequence of the four captured calls (`fun_line_pixels_verify`, 4 of 4 matched, `fun_line_dda.bin`). Its run-table reads are guarded in the shim; a failed read zeroes the run. Evidence: [pass V5](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#pass-v5-captured-line-pixels-endpoint-order-and-the-native-tracer-machine-gun).",
+     "limitations": "Scope: the DDA sample sequence of the four captured calls (`fun_line_pixels_verify`, 4 of 4 matched, `fun_line_dda.bin`). Its run-table reads are guarded in the shim; a failed read zeroes the run. Round 4 frame check: the machine-gun encounter's P0 and P1 viewports match at ticks 505, 530 and 569 (`MCR-13-FULLFRAME-VIEWPORT.md`, round 4; one encounter). Evidence: [pass V5](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#pass-v5-captured-line-pixels-endpoint-order-and-the-native-tracer-machine-gun).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/render/fun_tracer_line.cpp"

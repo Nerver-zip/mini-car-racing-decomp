@@ -117,9 +117,9 @@ reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
 (`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key masks per tick before
 applying opposing directions.
 
-Verification (2026-12-11, full-viewport tree, uncommitted): `ctest --preset dev` 134 tests passed with
-one asset-gated skip (`native-race-projection-local-capture`, fixture absent); `ctest --preset core` 127 tests passed with
-the same skip and the preset-disabled `msd-local-asset`, including the new `fun-fullframe-emp-missile-local-capture`;
+Verification (2026-12-11, round 4 tree, uncommitted): `ctest --preset dev` 135 tests passed with
+one asset-gated skip (`native-race-projection-local-capture`, fixture absent); `ctest --preset core` 128 tests passed with
+the same skip and the preset-disabled `msd-local-asset`, including `fun-fullframe-emp-missile-local-capture` and `fun-smoke-controlled-input` (round 4);
 Python discovery (earlier tree, not rerun) 245 tests with three skips; `check_docs.py` and the preservation audit
 `--check` passed. The 33-session Fun frontend
 smoke matrix (`mcr-fun-frontend-smoke.py --mode all`, worlds 41-51) passed under Xvfb. These
