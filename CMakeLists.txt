@@ -431,6 +431,25 @@ if(MCR_BUILD_TESTS)
               "${mcr_line_capture}/fun_line_dda.bin")
     set_tests_properties(fun-tracer-line-capture PROPERTIES SKIP_RETURN_CODE 77)
 
+    # MCR-13 pass V6: original rear-object blits against the native sprite compositor. Each
+    # test reads an ignored local Original capture and a local DAT 357 copy; it skips (77) when
+    # either is absent.
+    add_executable(mcr_fun_rear_sprite_verify analysis/qa_harness/fun_rear_sprite_verify.cpp)
+    target_link_libraries(mcr_fun_rear_sprite_verify PRIVATE mcr_vehicle_render_data)
+    if(MSVC)
+      target_compile_options(mcr_fun_rear_sprite_verify PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_rear_sprite_verify PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    set(mcr_rear_sprite_dat357 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/mcr13-r201-plasma-draw/dat357.bin")
+    foreach(mcr_rear_run IN ITEMS mcr13-v1-mine-m4-a mcr13-v1-oil-m4-a mcr13-v1-glue-m4-a mcr13-v1-emp-m4-a mcr13-v1-cluster-m6-a)
+      set(mcr_rear_dir "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/qa-harness/${mcr_rear_run}/qa-io")
+      add_test(NAME fun-rear-sprite-${mcr_rear_run}
+        COMMAND mcr_fun_rear_sprite_verify "${mcr_rear_dir}/fun_rear_sprite_pixels.bin"
+                "${mcr_rear_sprite_dat357}" "${mcr_rear_dir}/fun_rear_sprite_visibility.bin")
+      set_tests_properties(fun-rear-sprite-${mcr_rear_run} PROPERTIES SKIP_RETURN_CODE 77)
+    endforeach()
+
     add_executable(mcr_fun_qa_stationary_participant_tests tests/fun_qa_stationary_participant_test.cpp)
     target_link_libraries(mcr_fun_qa_stationary_participant_tests PRIVATE mcr_vehicle_simulation)
     if(MSVC)

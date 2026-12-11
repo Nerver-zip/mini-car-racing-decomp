@@ -3823,11 +3823,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         for (const auto& tri : triangles) {
                             fill_triangle(tri);
                         }
-                        // The fitted fire/smoke layer is still required: the original
-                        // effect composites the flame sprite over the tumbling
-                        // debris meshes. Draw the debris first, then the fitted
-                        // flame so the fire remains in front.
-                        {
+                        // The original flame is the DAT 357 fire sprite, drawn after
+                        // all destruction modes (type-1 fireball block below), so the
+                        // fitted flame is only the fallback for a missing bank.
+                        if (!fire_sprite_bank) {
                             const auto here =
                                 render::project_original_race_world_point(
                                     {static_cast<float>(
@@ -4891,6 +4890,32 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     // Rear objects use the decoded DAT 357 BM15 banks when available
                     // (0=mine, 1=oil, 2=glue, 3=EMP mine, 4=cluster mine), falling
                     // back to a 3x3 marker only when DAT 357 is unavailable.
+                    // The original draws them as type-1 scene sprites through the
+                    // blitter whose layer mask applies the course visibility runs
+                    // (layer byte 0 gives mask 6, MCR-13 pass V6). Every captured
+                    // ground item carries layer 0 (pool +0x15), so the native path
+                    // uses the same runs as the Plasma and Quantumtorpedo sprites.
+                    const auto composite_rear_sprite = [&](const formats::Bm15SpriteBank& bank,
+                            std::size_t frame_index, float wx, float wy, float wz) {
+                        if (bank.frames.empty()) return;
+                        const auto& sprite = bank.frames[frame_index % bank.frames.size()];
+                        const auto projected = render::project_original_race_world_point(
+                            {wx, wy, wz}, original_camera_matrix, course_camera_offsets());
+                        if (!projected) return;
+                        const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                        const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                        std::optional<render::NativeVisibilityRuns> cover;
+                        if (course.visibility) {
+                            const auto built = render::build_native_visibility_runs(
+                                course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                course.camera[0], course.camera[1]);
+                            if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                        }
+                        (void)render::composite_original_weapon_sprite(
+                            composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                            static_cast<std::int32_t>(course.raster.height), sprite, bank.palette,
+                            left, top, 0U, cover ? &*cover : nullptr);
+                    };
                     for (std::size_t mine_idx = 0U; mine_idx < fun_rear_mines.size(); ++mine_idx) {
                         const auto& mine = fun_rear_mines[mine_idx];
                         if (mine.definition >= 0 &&
@@ -4898,7 +4923,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)]) {
                             const auto& bank = *rear_object_sprite_banks[static_cast<std::size_t>(mine.definition)];
                             const std::size_t frame = mine.animation_frame;
-                            composite_bm15_sprite(bank, frame, mine.x, mine.y, mine.z);
+                            composite_rear_sprite(bank, frame, mine.x, mine.y, mine.z);
                             continue;
                         }
                         const auto projected = render::project_original_race_world_point(

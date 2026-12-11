@@ -492,6 +492,15 @@ static uint32_t g_fun_car_effect_pixels = 0U;
 static uint32_t g_fun_hit_effect_pixels = 0U;
 static uint32_t g_fun_car_effect_state = 0U;
 static uint32_t g_fun_sprite_visibility = 0U;
+/* FUN_REAR_SPRITE_PIXELS=1 (research, needs SCENE_DUMP=1): capture every type-1 blit whose
+ * sprite object is a rear-object bank (scene slots 4..8: mine, oil, glue, EMP mine, cluster).
+ * fun_rear_sprite_pixels.bin: head {tick, pitch, 220, flag, slot, object, 0, 0}, the 0x80-byte
+ * object, pre-blit raster, post-blit raster. With FUN_SPRITE_VISIBILITY=1,
+ * fun_rear_sprite_visibility.bin holds the spans in the fun_sprite_visibility.bin layout. */
+static uint32_t g_fun_rear_sprite_pixels = 0U;
+static HANDLE g_rear_sprite_file = INVALID_HANDLE_VALUE;
+static HANDLE g_rear_sprite_vis_file = INVALID_HANDLE_VALUE;
+static uint32_t g_rear_sprite_rows = 0U;
 static uint32_t g_fun_bonus_trace = 0U;
 static uint32_t g_fun_trace = 0U;
 static uint32_t g_fun_candidate_trace = 0U;
@@ -1024,6 +1033,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_scene_buckets = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SPRITE_VISIBILITY")) {
         g_fun_sprite_visibility = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_REAR_SPRITE_PIXELS")) {
+        g_fun_rear_sprite_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_BONUS_TRACE")) {
         g_fun_bonus_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_RNG_TRACE")) {
@@ -1724,6 +1735,34 @@ static void __fastcall hook_line_dda(void* object, uint32_t unused_edx) {
     ((line_run_fn)(uintptr_t)TARGET_LINE_DDA)(object, unused_edx);
 }
 
+/* Span dump in the fun_sprite_visibility.bin layout: {tick, rows, flag}, then 256 row records
+ * of {count, received, 192 span bytes}. Read-only. */
+static void write_rear_sprite_visibility(HANDLE file, const void* object, int* buffer,
+                                         uint32_t* counts, uint32_t tick, int flag) {
+    const int32_t clip_top = rd_i32(object, 0x5cU);
+    const int32_t clip_bottom = rd_i32(object, 0x64U);
+    const uint32_t rows = clip_bottom >= clip_top && clip_bottom - clip_top <= 256
+        ? (uint32_t)(clip_bottom - clip_top) : 0U;
+    const uint32_t vh[] = {tick, rows, (uint32_t)flag};
+    DWORD written = 0U;
+    WriteFile(file, vh, sizeof(vh), &written, 0);
+    for (uint32_t row = 0U; row < 256U; ++row) {
+        uint8_t spans[192U]; uint32_t address = 0U, count = 0U;
+        DWORD received = 0U, tmp = 0U;
+        memset(spans, 0, sizeof(spans));
+        if (row < rows) {
+            ReadProcessMemory((HANDLE)(uintptr_t)-1, &buffer[row], &address, 4U, &tmp);
+            ReadProcessMemory((HANDLE)(uintptr_t)-1, &counts[row], &count, 4U, &tmp);
+            if (address >= 0x10000U && address < 0x7fff0000U)
+                ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)address,
+                                  spans, sizeof(spans), &received);
+        }
+        WriteFile(file, &count, sizeof(count), &written, 0);
+        WriteFile(file, &received, sizeof(received), &written, 0);
+        WriteFile(file, spans, sizeof(spans), &written, 0);
+    }
+}
+
 static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                                         int* buffer, uint32_t* counts,
                                         int flag) {
@@ -1844,6 +1883,42 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
             }
         }
     }
+    /* FUN_REAR_SPRITE_PIXELS: rear-object bank blits (scene slots 4..8), pre-blit half. */
+    uint32_t rear_slot = 0xffffffffU, rear_framebuffer = 0U;
+    if (g_fun_rear_sprite_pixels && g_scene_dump && g_race_coord && object &&
+        g_pending_frame_sim_tick != 0xFFFFFFFFU && g_rear_sprite_rows < 96U) {
+        const uint8_t* scene = g_race_coord + 0x843cU;
+        for (uint32_t k = 4U; k <= 8U && rear_slot == 0xffffffffU; ++k)
+            if (rd_u32(scene, 0x1aa6cU + k * 4U) == (uint32_t)(uintptr_t)object) rear_slot = k;
+        if (rear_slot != 0xffffffffU) {
+            rear_framebuffer = rd_u32(object, 0U);
+            if (rear_framebuffer < 0x10000U || rear_framebuffer >= 0x7fff0000U ||
+                rd_u32(object, 0x14U) != 640U)
+                rear_framebuffer = 0U;
+        }
+        if (rear_framebuffer) {
+            if (g_rear_sprite_file == INVALID_HANDLE_VALUE)
+                g_rear_sprite_file = CreateFileA(QA_IO_DIR "\\fun_rear_sprite_pixels.bin", GENERIC_WRITE,
+                                                 FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (g_rear_sprite_file != INVALID_HANDLE_VALUE) {
+                const uint32_t head[] = {g_pending_frame_sim_tick, 640U, 220U, (uint32_t)flag,
+                                         rear_slot, (uint32_t)(uintptr_t)object, 0U, 0U};
+                DWORD written = 0U;
+                WriteFile(g_rear_sprite_file, head, sizeof(head), &written, 0);
+                WriteFile(g_rear_sprite_file, object, 0x80U, &written, 0);
+                WriteFile(g_rear_sprite_file, (const void*)(uintptr_t)rear_framebuffer,
+                          640U * 220U * 2U, &written, 0);
+            }
+            if (g_fun_sprite_visibility) {
+                if (g_rear_sprite_vis_file == INVALID_HANDLE_VALUE)
+                    g_rear_sprite_vis_file = CreateFileA(QA_IO_DIR "\\fun_rear_sprite_visibility.bin", GENERIC_WRITE,
+                                                         FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+                if (g_rear_sprite_vis_file != INVALID_HANDLE_VALUE)
+                    write_rear_sprite_visibility(g_rear_sprite_vis_file, object, buffer, counts,
+                                                 g_pending_frame_sim_tick, flag);
+            }
+        }
+    }
     static HANDLE pixel_file = INVALID_HANDLE_VALUE;
     static uint32_t pixel_rows = 0U;
     uint32_t framebuffer = 0U, pitch = 0U;
@@ -1957,6 +2032,12 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                                               int);
     ((sprite_blit_fn)(uintptr_t)TARGET_SPRITE_BLIT)(object, unused_edx, buffer,
                                                     counts, flag);
+    if (rear_framebuffer && g_rear_sprite_file != INVALID_HANDLE_VALUE) {
+        DWORD written = 0U;
+        WriteFile(g_rear_sprite_file, (const void*)(uintptr_t)rear_framebuffer,
+                  640U * 220U * 2U, &written, 0);
+        ++g_rear_sprite_rows;
+    }
     if (framebuffer) {
         DWORD written = 0U;
         WriteFile(pixel_file, (const void*)(uintptr_t)framebuffer, pitch * 220U * 2U, &written, 0);
