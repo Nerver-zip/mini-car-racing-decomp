@@ -1383,7 +1383,7 @@
   },
   "fn_00412650": {
    "items": [
-    "D-41: a standard Missile accepted-hit explosion (observed in the unprotected control, tick 531, MCR-13-SPECIAL-VISUAL.md) has no native impact visual; native attached impacts cover Laser (ID 4) and EMP (ID 6) only. Absorbed hits draw nothing in either build."
+    "D-41 (closed for the vehicle-hit path): the Original spawns one impact effect per accepted hit by weapon ID. The native list covers IDs 1, 3, 5, 9 (slot 13 world), 7 (slot 20 world), 2 (slot 15 attached) and 8 (slot 19 attached). Missile (ID 3) is captured: record timing 8 of 8 sampled frames, float32 position identical, explosion pixels match where backgrounds match (MCR-13-PROJECTILE-IMPACT-SLOTS.md). IDs 1, 2, 5, 7, 8 and 9 are static ports without captures. ID 0 (slot 11, gated by arg4) and the terrain dispatch FUN_004128f0 are not implemented. Absorbed hits spawn nothing."
    ],
    "fidelity": "known_divergence"
   },

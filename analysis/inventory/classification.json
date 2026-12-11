@@ -1236,7 +1236,9 @@
    "qualified_name": "FUN_00407850",
    "region": "game_code",
    "subsystem_tags": [
-    "hud"
+    "collision",
+    "race_lifecycle",
+    "vehicle_data"
    ],
    "unresolved_indirect_sites": 0
   },
@@ -28066,20 +28068,20 @@
  "subsystem_tag_counts": {
   "audio": 42,
   "camera": 11,
-  "collision": 33,
-  "hud": 38,
+  "collision": 34,
+  "hud": 37,
   "input": 15,
   "menus": 30,
   "networking": 9,
   "particles": 16,
   "persistence": 46,
   "physics": 35,
-  "race_lifecycle": 19,
+  "race_lifecycle": 20,
   "rendering": 113,
   "resources": 50,
   "startup": 56,
   "timing": 6,
-  "vehicle_data": 31,
+  "vehicle_data": 32,
   "windowing": 23
  },
  "unclassified_count": 150,

@@ -895,10 +895,12 @@
    "entry_va": "0x00407850",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+    "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+    "include/mcr/simulation/fun_projectile_impact_effects.hpp",
+    "src/app/native_race_viewer.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Submits the objective's DAT 357 effect sprite at its selected world position.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Effect-pool spawner: appends a 36-byte record (position, slot `+0x18`, countdown `+0x1a`, layer, victim, flags) when arg3 = 1. Callers include the vehicle-hit and terrain dispatches, the mine emitters and the objective path.",
    "id": "fn_00407850",
    "implementation": "partial",
    "known_divergences": [],
@@ -2216,7 +2218,7 @@
    "id": "fn_00412650",
    "implementation": "not_implemented",
    "known_divergences": [
-    "D-41: a standard Missile accepted-hit explosion (observed in the unprotected control, tick 531, MCR-13-SPECIAL-VISUAL.md) has no native impact visual; native attached impacts cover Laser (ID 4) and EMP (ID 6) only. Absorbed hits draw nothing in either build."
+    "D-41 (closed for the vehicle-hit path): the Original spawns one impact effect per accepted hit by weapon ID. The native list covers IDs 1, 3, 5, 9 (slot 13 world), 7 (slot 20 world), 2 (slot 15 attached) and 8 (slot 19 attached). Missile (ID 3) is captured: record timing 8 of 8 sampled frames, float32 position identical, explosion pixels match where backgrounds match (MCR-13-PROJECTILE-IMPACT-SLOTS.md). IDs 1, 2, 5, 7, 8 and 9 are static ports without captures. ID 0 (slot 11, gated by arg4) and the terrain dispatch FUN_004128f0 are not implemented. Absorbed hits spawn nothing."
    ],
    "mapped_in_function_map": true,
    "name": "FUN_00412650",
