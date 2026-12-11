@@ -142,14 +142,30 @@ The asset-gated test `tests/fun_layered_terrain_asset_test.cpp` (ctest `fun-laye
 pins the course-10 census, the ground layer at the deck and the road, the layer switch point, and the
 edge gate at the deck wall. It passes with the DAT and exits 77 without it.
 
-## 6. World 40 overpass attempt (blocked)
+## 6. World 40 overpass attempt (blocked; crash diagnosed 2026-12-11)
 
 Run `mcr13-c40-plasma-overpass-a`: `FUN_COURSE_RESOURCE=40` was accepted (`previous=41 set=40`), and
 the pose `-6430000, -10960000, 0, 1900000, -323290, 946300` (inside the layer-1 footprint at Z 0)
-was prepared, but **the pose was not applied**: no state trace, no compare output. The runner's
-`runner_stdout.log` records "Wine entrypoint process exit status: 124" and "bounded run reached its
-timeout". The manifest's `runner_exit` field reads 0, which disagrees with the stdout; the stdout is
-taken as the run record. The run was not retried. World-40 layer-1 contact is **untested**.
+was prepared, but **the pose was not applied**: no state trace, no compare output, and the shim log
+has no `FUN_PREPARE` line (`pose_applied` false).
+
+Diagnosis (observed, evidence directory
+`analysis/raw/runtime-traces/mcr03/followup/20261211T044609Z-1804355`, ignored):
+
+- The Original crashed; it did not stall. `wine.log` records "Unhandled page fault on read access to
+  033FD80C at address 0044C75E (thread 00f0), starting debugger". `screen.png` shows the Original's
+  "Program Error" dialog with the Wine debugger attached.
+- The faulting instruction is inside `FUN_0044c6f0` (inventory body `0x44c6f0`-`0x44cc49`, 0x6E bytes
+  in). It runs after the loader call and after a menu blit sequence, so the crash is in the UI path, not
+  in the race.
+- The runner's "exit status 124" is the bounded timeout that ended the run with the crash dialog open.
+  The manifest's `runner_exit` 0 is the wrapper's status, not the Wine status; the wrapper does not
+  report a timeout as nonzero (a harness limitation, not changed here).
+
+Cause (inferred, not verified): resource 40 is not on any identified menu list and has no race
+metadata the menu expects, so the Original faults on it. The cause was not traced beyond the faulting
+routine. The run was not retried; a different entry path would be needed, and none is in the route set.
+World-40 layer-1 contact and the overpass rows of the matrix are therefore **untested**.
 
 ## 7. Limits
 

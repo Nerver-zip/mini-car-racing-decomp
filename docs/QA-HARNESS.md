@@ -2462,8 +2462,10 @@ python3 -I analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13
 
 World 40 (blocked, 2026-12-11): `mcr13-c40-plasma-overpass-a` used `--world 41 --course-resource 40
 --weapon 2 --pose-um -6430000,-10960000,0,1900000,-323290,946300`. The loader accepted 40, but the pose was
-not applied; `runner_stdout.log` records Wine exit status 124. The manifest's `runner_exit` field reads 0 and
-disagrees with that log. Not retried. See [MCR-13-LAYERED-TERRAIN.md](../analysis/evidence/MCR-13-LAYERED-TERRAIN.md) section 6.
+not applied. The Original crashed in `FUN_0044c6f0` ("Unhandled page fault", `wine.log`, and a Program Error
+dialog in `screen.png`); the runner then reported Wine status 124 at its timeout. The wrapper returns 0 on a
+timeout, so the manifest's `runner_exit` 0 is not a run success. Not retried. See
+[MCR-13-LAYERED-TERRAIN.md](../analysis/evidence/MCR-13-LAYERED-TERRAIN.md) section 6. See [MCR-13-LAYERED-TERRAIN.md](../analysis/evidence/MCR-13-LAYERED-TERRAIN.md) section 6.
 
 - Nothing is committed.
 

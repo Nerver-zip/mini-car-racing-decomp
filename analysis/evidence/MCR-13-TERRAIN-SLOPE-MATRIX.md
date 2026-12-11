@@ -400,18 +400,19 @@ neighbour.
 
 | ID | Weapon | Follow (S) | Reflect (S) | Flat | Ramp | Crest | Bank | Edge contact | Layered (course 10) | Overpass (world 40) | Airborne | Down into slope | Up from slope | Corner or vertex | Near boundary |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Standard MG | no | no | U | O [a] | U | U | U | U | U | O [f] | O [n] | O [o] | O [p] | U |
-| 1 | Homing | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 0 | Standard MG | no | no | O [s] | O [a] | U | U | O [r] | U | U | O [f] | O [n] | O [o] | O [p] | U |
+| 1 | Homing | yes | no | O [s] | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 2 | Plasma | no | yes | O [b] | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [i] | O [n] | O [o] | O [p] | O [j] |
 | 3 | Missile | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 4 | Laser | no | no | U | O [a] | U | U | O [k] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 5 | Swarmer | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 6 | EMP-Missile | yes | no | U | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 7 | Quantumtorpedo | yes | yes | U | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 8 | Disruptor | no | no | U | O [a] | U | U | U | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 8 | Disruptor | no | no | U | O [a] | U | U | O [r] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 9 | Cluster fragments | yes | yes | U | O [a] | U | U | O [l] | U | U | U | U | U | U | U |
 
-Counts: 62 of 120 cells observed; the rest untested. The 2026-12-11 slope-firing pass
+Counts: 66 of 120 cells observed; the rest untested (54). This count includes the four cells added on
+2026-12-11: flat ground for IDs 0 and 1 (section 9, citation [s]) and the edge cells for IDs 0 and 8 (citation [r]). The 2026-12-11 slope-firing pass
 ([MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)) added 34 cells (Down, Up and Corner for IDs 0-8, and
 Airborne for IDs 1 and 3-8). The follow and reflect columns are static
 flags, not runtime outcomes; the runtime outcome of each flag is in the case columns.
@@ -455,7 +456,40 @@ Citations (O cells):
   already observed under [f] and [i]). Plasma reaches the plateau edge and expires by ground at 538
   (SLOPE-FIRING section 3).
 
-Not run in these passes: the overpass (world 40, blocked), the flat, crest and bank cells not listed
+- [r] Edge removal from the vertex-aimed shot, existing 2026-12-11 course-43 runs `mcr13-t43-corner-w0-a`
+  and `mcr13-t43-corner-w8-a` (402 ticks matched, expiry attribution `edge`): the edge routine
+  (`FUN_00412ad0`) removes the MG at tick 518 and the Disruptor at tick 545. Neither logs a reflection. The
+  contact edge is inferred from the wall at the vertex (SLOPE-FIRING section 3). A plain edge hit away from
+  a vertex is not run for these two IDs.
+
+- [s] Flat ground, 2026-12-11, world 41 (section 9): the MG flies over flat ground for 11 ticks and the edge
+  routine removes it at tick 515; the Homing shot (no fixture target) flies 50 ticks and is removed by the
+  edge routine at tick 554. Both match the native replay (602 ticks compared).
+
+Not run in these passes: the overpass (world 40, blocked), the flat cells except IDs 0, 1 and 2 (section 9), the crest and bank cells not listed
 above, and the cluster fragments (ID 9) in the Down, Up, Corner and Airborne columns. The triangle
 vertex at zero distance is not run; the asset-free containment test on a course-10 hypotenuse point
 (`MCR-13-LAYERED-TERRAIN.md` section 2) remains its only evidence.
+
+## 9. Flat-ground pass, world 41 (2026-12-11, partial)
+
+- Setup: the prepared pose of `mcr13-t-w41-plasma-bounce-a`, `-4158753,5352000,0,3356126,-977076,-212891`
+  (z 0, yaw 3.356 rad, forward (-0.977, -0.213)), run with `fun_prepared_pose_run.py --world 41 --weapon ID
+  --end-tick 1100` and compared with `fun_proj_compare.py` (602 ticks from tick 504). World 41 is flat with
+  walls only (section 3). Each run is prepared (the shim writes the pose and the loadout).
+- Shim: the current `analysis/raw/qa-harness/bin/dinput.dll` (SHA-256 prefix `84219285`). The 2026-12-11
+  citations in sections 4 to 8 used the earlier shim (prefix `cae272d9`); the control below repeats the
+  Plasma flat case on the current shim.
+- Labels: **observed** (Original run matched by the native replay), **untested** (no run).
+
+| Run | ID | First mismatch | Max XY / Z | Original events (native = Original) |
+| --- | --- | --- | --- | --- |
+| `mcr13-w41-flat-w2-ctl` | 2 Plasma (control) | none | 5.0e-9 / 5.9e-12 | five reflections (ticks 526, 618, 740, 849, 959), live to 983 |
+| `mcr13-w41-flat-w0-a` | 0 Standard MG | none | 4.9e-9 / 5.9e-12 | edge routine removes the shot at 515 (last live row 514, x -5.05, y 5.16) |
+| `mcr13-w41-flat-w1-a` | 1 Homing (no fixture) | none | 4.9e-9 / 3.5e-11 | edge routine removes the shot at 554 (last live row 553, x -5.04, y 5.16) |
+
+- Not run in this pass: IDs 3 to 8 and the clustermine fragments (ID 9) on flat ground, and the layered
+  course-10 cells. The batch was started in the background but was not completed in this session's budget,
+  so no result is recorded for them.
+- Limits: one flat lane and one approach, prepared shots, no moving targets. The MG and Homing shots both
+  reach the same wall within 50 ticks, so this is a flat-ground flight to an edge, not a long free flight.
