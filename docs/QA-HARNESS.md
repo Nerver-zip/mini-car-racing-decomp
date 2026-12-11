@@ -2353,3 +2353,72 @@ Runs with a parked P1 or a slope route: no native change was needed for any of t
   same exclusions: 100 of 100 passed (`msd-local-asset` disabled by design), exit 0. `check_docs.py` passes.
   `mcr_preservation_audit.py` regenerated; `--check` passes.
 - Nothing is committed.
+
+## Upgrade drive for models 1 to 7, moving rear contacts and a natural contact, round 20 (MCR-13, 2026-12-10 and 2026-12-11)
+
+### Summary
+
+- **Upgrade drive, models 1 to 7 at levels 5/5/5.** Seven Original runs (`mcr13-upg-m<N>-555-drive`), 900 ticks each, with
+  throttle, steering both ways, braking and reverse. Each matches natively on x, y, planar vx and vy at 2e-5 with no first
+  mismatch (worst 8.0e-7). Results: [MCR-13-UPGRADE-DRIVE-PARITY.md, models 1 to 7](../analysis/evidence/MCR-13-UPGRADE-DRIVE-PARITY.md#models-1-to-7-at-levels-555-round-20).
+- **Rear items with a moving P1.** `mcr13-mine-moving-a`, `mcr13-oil-moving-a`, `mcr13-emp-mine-moving-a` (native exact over
+  142 rows each). Results: [MCR-13-MOVING-TARGET-PILOTS.md](../analysis/evidence/MCR-13-MOVING-TARGET-PILOTS.md).
+- **Natural contact (no prepared pose).** `mcr13-mine-natural-a`: a car-to-car contact at 584 matches; the replay diverges
+  from tick 628 (open, not fixed).
+- **Not run.** Oil and glue contact with upgraded tires: the purchase runner has no tire route for P1.
+
+### Runs and commands
+
+Drive runs (one per model; P0 keys are half-open spans):
+
+```bash
+python3 -I analysis/qa_harness/fun_upgrade_runtime.py --name mcr13-upg-m<N>-555-drive --model <N> \
+  --motor 5 --tires 5 --armor 5 --gap 4 --max-tick 900 --timeout 420 \
+  --p0-key 500:540:0x01 --p0-key 540:580:0x05 --p0-key 580:620:0x01 --p0-key 620:660:0x09 \
+  --p0-key 660:700:0x02 --p0-key 700:760:0x02 --p0-key 760:800:0x06 --p0-key 800:840:0x0a
+python3 -I analysis/qa_harness/fun_drive_compare.py analysis/raw/qa-harness/mcr13-upg-m<N>-555-drive \
+  --native-bin analysis/raw/qa-harness/bin/fun_pair_replay --levels 5,5,5
+```
+
+Moving-car runs (glue layout; `--buy defense:1|2|4` with `--model 4`, `--pose-um 4852646,-2100000,0,1570796,0,1000000`,
+`--p0-key 500:506:0x85 --p0-key 507:545:0x05 --p1-key 500:599:0x01 --end-tick 640`, gate refs
+`analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a`). Native compare:
+`fun_pair_compare.py RUN --native-bin ... --model0 4 --model1 0 --weapon 0 --rounds 0 --fire-tick 504 --hold-until 504 --end-tick 640 --rear-id N --pose-at --collision`
+with `N` = 0 mine, 1 oil, 3 EMP mine.
+
+The natural run has no `--pose-um` and no `--pose-at`: `--buy defense:1 --model 4 --p0-key 500:506:0x81 --p0-key 506:640:0x01
+--p1-key 500:580:0x09 --p1-key 580:640:0x01`. It is compared with `--rear-id 0 --collision`, and the car-to-car calls with
+`collision_compare.py RUN`.
+
+### Native and tool changes
+
+- `analysis/qa_harness/fun_drive_compare.py`: `check_purchased_armor` checks the requested armor against the snapshot's
+  max health (`+0x904`, the native `model base + 20 * armor`). The result includes `observed_max_health`. Engine and tire
+  checks are unchanged.
+- `analysis/qa_harness/fun_upgrade_runtime.py`: the decode comment records that `+0xac0` reads 1 at every purchased level,
+  so it is not the armor level.
+- `tests/test_fun_drive_compare.py`: two armor cases added (six in total).
+- `tests/fun_upgrade_drive_asset_test.cpp`: the table `model_drive_cases` pins the Original rows for models 1 to 7. The
+  case sets the armor-5 starting health explicitly, because `production_participant` reads the levels before the test sets
+  them. No `src/` or `apps/` path does this.
+
+### Blockers and open items
+
+- **Natural car-to-car sequence diverges at 628.** The car-to-car calls match (`collision_compare.py` on
+  `mcr13-mine-natural-a`: calls at 584, 616, 628, 629, 632 reproduce the Original's post-call velocities and damage). The
+  full replay differs from 628: the Original's P0 loses 9 at 628 and its velocity changes inside that tick without any
+  car-to-car impulse; native P0 loses 16 at 628. The source is suspected to be a course-boundary contact near (5.85, -1.28),
+  which this run does not trace. Next step: a boundary trace over ticks 620 to 632 of the same run.
+- **Oil and glue with upgraded tires:** not run (no tire purchase for P1 in `fun_purchase_contact_run.py`).
+- **Mine removal on a moving car:** not compared (no `--rear-trace`).
+
+### Validation (round 20)
+
+- `cmake --build --preset dev -j3` rc 0; `ctest --preset dev --output-on-failure`: 100% of 125 (`native-race-projection-local-capture`
+  skipped by design), exit 0, including `fun-upgrade-drive-local-asset` and `fun-drive-compare-unit`.
+- `cmake --build --preset core -j3` rc 0; `ctest --preset core --output-on-failure`: 100% of 118 (`msd-local-asset` disabled,
+  `native-race-projection-local-capture` skipped by design), exit 0.
+- `python3 analysis/scripts/check_docs.py`: passes. `mcr_preservation_audit.py --check`: generated artifacts are current.
+- Captures: the isolation smoke passed before the first run; each run used the pinned executable (SHA-256 `75df2508…`),
+  the read-only ISO at `/mnt/asphalt`, and the profile hash `4cf7647c` before and after.
+- Nothing is committed.

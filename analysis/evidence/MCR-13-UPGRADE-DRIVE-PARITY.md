@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 driving parity with purchased engine, tire and armor levels"
-summary: "Original-vs-native per-tick comparison of driving (position, planar velocity, health) for garage-bought engine, tire and armor levels on model 0, with the two earlier tick-504 and tire-5 divergences traced to control errors. Native physics was not changed."
+summary: "Original-vs-native per-tick comparison of driving (position, planar velocity, health) for garage-bought engine, tire and armor levels: model 0 (round 19) and models 1 to 7 at levels 5/5/5 with throttle, steering both ways, braking and reverse (round 20, worst error 8.0e-7). The earlier tick-504 and tire-5 divergences were control errors. Native physics was not changed; the level guard now checks armor too."
 category: evidence
 status: current
 tags:
@@ -79,6 +79,57 @@ Numbers from `fun_pair_replay` rebuilt on 2026-12-10 against the current
    Native `3,5,0` does differ from the Original (first mismatch tick 631, x
    0.035), so tire level does matter in the curve; it was the wrong input.
 
+## Models 1 to 7 at levels 5/5/5 (round 20)
+
+Runs: `analysis/raw/qa-harness/mcr13-upg-m<N>-555-drive` (ignored), N = 1 to 7. Capture:
+`fun_upgrade_runtime.py --model N --motor 5 --tires 5 --armor 5 --gap 4 --max-tick 900`
+with P0 keys (half-open spans, shim masks): `500:540:0x01`, `540:580:0x05`, `580:620:0x01`,
+`620:660:0x09`, `660:700:0x02` (brake), `700:760:0x02` (reverse), `760:800:0x06` (reverse with
+left), `800:840:0x0a` (reverse with right). Replay: `fun_drive_compare.py RUN --native-bin
+analysis/raw/qa-harness/bin/fun_pair_replay --levels 5,5,5` (default tolerance 2e-5), 900 ticks.
+
+Observed (Original telemetry; `drive_compare.json` in each run directory):
+
+| Model | Max health `+0x904` (base) | Top speed `+0x848` | Max abs error x / y / vx / vy | Health changes (Original, equal natively) | Min and max forward speed |
+| ---: | --- | ---: | --- | --- | --- |
+| 1 | 160 (60) | 4.319 | 8.0e-9 / 2.4e-8 / 4.8e-8 / 9.8e-8 | 150 at 823 | -2.36 (822) / 2.63 |
+| 2 | 180 (80) | 3.727 | 4.4e-8 / 6.5e-8 / 1.4e-7 / 2.2e-7 | 170 at 865, 167 at 867 | -2.37 (824) / 2.82 |
+| 3 | 200 (100) | 7.235 | 2.8e-8 / 3.1e-8 / 6.2e-8 / 8.3e-8 | 190 at 812 | -2.81 (762) / 2.78 |
+| 4 | 200 (100) | 6.577 | 1.7e-8 / 2.0e-8 / 9.0e-8 / 4.0e-8 | 193 at 850 | -2.95 (839) / 3.06 |
+| 5 | 180 (80) | 7.674 | 7.5e-8 / 3.7e-7 / 2.2e-7 / 8.0e-7 | 172 at 788 | -3.25 (766) / 3.37 |
+| 6 | 180 (80) | 7.893 | 3.3e-8 / 7.2e-8 / 1.3e-7 / 1.2e-7 | 170 at 786, 165 at 835 | -3.37 (766) / 3.60 |
+| 7 | 180 (80) | 8.331 | 3.4e-8 / 8.6e-8 / 1.5e-7 / 1.3e-7 | 170 at 811 | -3.57 (769) / 3.96 |
+
+- **Result (observed, bounded):** every model matches over 900 ticks with no first mismatch at 2e-5.
+  The worst error is 8.0e-7 (model 5, vy). At a 2e-7 tolerance model 5 first differs at tick 788, the
+  tick of its health change, so the error grows across a contact and is not a per-tick offset.
+  Reverse reaches -2.4 to -3.6 units/s on every model, so reverse, braking and steering in both
+  directions are exercised on each (telemetry: steer target -1 and +1 on the steered spans).
+- **Level check (observed):** the snapshot's engine and tire levels read back as 5 and 5 for every run
+  (`observed_levels`). Armor is checked by the new guard: the snapshot max health `+0x904` equals the native
+  `model base + 20 * armor` at armor 5 in every run; the bases above agree with the earlier armor runs.
+- **Armor field (observed):** `+0xac0` reads 1 in every purchased snapshot, at levels 0 to 5 alike. It is
+  not the armor level, and `fun_upgrade_runtime.py` now says so in its decode. The purchased armor is read
+  from `+0x904`.
+- **Guard change (native tooling, not physics):** `fun_drive_compare.py` now also refuses to compare when the
+  requested armor does not reproduce the snapshot max health (`check_purchased_armor`). Checked: armor 4
+  requested for a run bought at 5 fails closed with the max-health message. The older model-0 runs still
+  pass (`mcr13-t-m0-t5a5-straight` at `0,5,5`), and `mcr13-t-m0-m3t5-curve` still fails at `3,5,0`.
+  `tests/test_fun_drive_compare.py` has six cases and passes.
+- **Pinned regression:** `tests/fun_upgrade_drive_asset_test.cpp` (ctest `fun-upgrade-drive-local-asset`)
+  has the table `model_drive_cases`: the tick-0 pose of each run, the Original x, y, planar vx and vy at
+  ticks 540, 600, 660, 720, 780, 840 and 899, and the health at 899. It drives the production participant
+  with the same key script and checks every row within 2e-5. It passes on the canonical DAT and returns 77
+  without it (checked).
+- **Test-helper hazard (inferred, not a production path):** `production_participant` writes the starting
+  health from the levels it has when it is called. A caller that sets the levels afterwards keeps the
+  armor-0 start while the car's parameters are armor 5. The pinned test therefore recomputes the start from
+  `OriginalVehicleParameters::from_model_index(model, 5, 5, 5)`. No `src/` or `apps/` code sets levels after
+  this call (checked by grep), and `fun_pair_replay` sets them before building the car.
+
+Not in this section: model 0 at 5/5/5 with this key script; other levels per model; slopes; top speed;
+collision recovery; armor absorption beyond the recorded health changes, whose sources are not attributed.
+
 ## Prepared (test and tooling)
 
 - `tests/test_fun_drive_compare.py` (`fun-drive-compare-unit`): the level guard
@@ -102,11 +153,10 @@ Numbers from `fun_pair_replay` rebuilt on 2026-12-10 against the current
 
 ## Not verified
 
-- Driving top speed, uphill and downhill (world 47 ramp), oil and glue contact
-  with upgraded tires, collision recovery with upgraded armor, and the armor
-  effect beyond the recorded barrier contacts.
-- Models other than 0 in driving. Items 2 (moving-target weapons) and 3 (nitro,
-  jumpjets on other models and levels) were not run in this round.
+- Driving top speed, uphill and downhill (world 47 ramp), oil and glue contact with upgraded tires, collision
+  recovery with upgraded armor, and the armor effect beyond the recorded health changes.
+- Models 1 to 7 are driven at levels 5/5/5 only (round 20, above). Other levels on those models, and model 0
+  at 5/5/5 with the round-20 script, are not run. Nitro and Jumpjets on other models and levels were not run.
 
 ## Reproduce
 

@@ -1,6 +1,6 @@
 ---
-title: "MCR-13 moving-target pilots: EMP-Missile, Swarmer and Disruptor against a driven second car"
-summary: "Original (headless Wine, one capture per scenario) and native replays of front weapons fired at a second car that drives across the line of fire. EMP-Missile hits the moving P1 at tick 541 with the EMP flag, Swarmer hits it three times (536-538, kill), and a Disruptor hit at 536 is one penetration. Each native replay matches health, EMP state, positions and velocities exactly and projectile fields within 4.9e-7. The pre-screen step used the native replay only; each capture is a single run. The engine-level-3 drive on models 3 and 4 matches the Original over 900 ticks; the Nitro and Jumpjets boost is not verified because the Original's special purchase did not register."
+title: "MCR-13 moving-target pilots: front weapons and rear items against a driven second car"
+summary: "Original (headless Wine, one capture per scenario) and native replays of front weapons fired at a second car that drives across the line of fire. EMP-Missile hits the moving P1 at tick 541 with the EMP flag, Swarmer hits it three times (536-538, kill), and a Disruptor hit at 536 is one penetration. Each native replay matches health, EMP state, positions and velocities exactly and projectile fields within 4.9e-7. The pre-screen step used the native replay only; each capture is a single run. The engine-level-3 drive on models 3 and 4 matches the Original over 900 ticks, and the Nitro and Jumpjets boost on those models is verified (bounded, scenario 5). Round 20 adds mine, oil and EMP-mine contacts with a moving P1 (native exact, 142 rows each). A natural car-to-car contact matches through tick 627 and then diverges at 628 (open)."
 category: evidence
 status: current
 tags:
@@ -33,6 +33,11 @@ Labels: **observed** = Original capture replayed by `analysis/qa_harness/fun_pai
   from `mcr13-r11-calib-armor-a`). The isolation smoke passed before each launch; the profile hash
   `4cf7647c` was checked before and after each run and restored.
 
+Round 20 moving runs use the glue layout: P0 model 4 posed at `4852646,-2100000,0,1570796,0,1000000` (tick 499),
+P1 model 0 from its grid cell `(4.853, -2.439)` driving up `500:599:0x01`. Each is captured with
+`fun_purchase_contact_run.py --buy defense:N --model 4 --pose-um ...` (gated, `mcr13-r11-calib-armor-a`) and replayed with
+`fun_pair_compare.py --rear-id N-1 --pose-at --collision`. The natural run has no `--pose-um` and no `--pose-at`.
+
 ## Results
 
 | Run (raw, ignored) | Weapon, ID, model | P0 key span | Original P1 health | Native P1 health | Ticks compared | Max error | First mismatch |
@@ -43,6 +48,10 @@ Labels: **observed** = Original capture replayed by `analysis/qa_harness/fun_pai
 | `mcr13-disruptor-moving-a` | Disruptor 8, model 3 | `510:512:0x40` | 60 to 40 at 536 (one hit) | same | 397 | pos 0, vel 3.7e-21, projectile 4.9e-9 | none |
 | `mcr13-glue-moving-a` | defense:3 glue, P0 model 4, P1 model 0 driving up | P0 drop `500:506:0x85` | glue flag at 542, P1 speed 1.43 to 0.04 at 543 | same | 142 | pos 9e-10 (P0), 0 (P1), vel 3e-21 | none |
 | `mcr13-cluster-moving-a` | defense:5 cluster, P0 model 6, P1 model 0 driving up `640:680` | P0 drop `500:506:0x85` | 60 to 40 at 668 (speed 1.06), 40 to 20 at 687 | same | 302 | pos 1.1e-8 (P0), 0 (P1), projectile 5e-9 | none |
+| `mcr13-mine-moving-a` | defense:1 mine, P0 model 4, P1 model 0 driving up (round 20) | P0 drop `500:506:0x85`, prepared pose (4.853, -2.100) | 60 to 30 at 541 (P1 at 1.37 units/s before the hit) | same | 142 | pos 9.2e-10 (P0), 0 (P1 x); vel 1.2e-9 (P0), 2.8e-21 (P1 vx) | none |
+| `mcr13-oil-moving-a` | defense:2 oil, P0 model 4, P1 model 0 driving up (round 20) | same as the mine run | no damage; P1 speed 1.43 (542) to 1.13 (545) | same | 142 | pos 3.6e-9 (P0), 1.9e-8 (P1 y); vel 3.0e-8 | none |
+| `mcr13-emp-mine-moving-a` | defense:4 EMP mine, P0 model 4, P1 model 0 driving up (round 20) | same as the mine run | 60 to 50 at 541 at 1.40 units/s; EMP flag and counter 360 from 541 | same | 142 | pos 4.8e-9 (P0), 1.9e-8 (P1 y); vel 3.7e-8; EMP fields exact | none |
+| `mcr13-mine-natural-a` | defense:1 mine, P0 model 4, no prepared pose; P0 `500:506:0x81`, `506:640:0x01`; P1 `500:580:0x09`, `580:640:0x01` (round 20) | P1 and P0 meet at 584 (car to car, P1 60 to 55, P0 100 to 94); P1 never reaches the mine | exact through 627 (health, positions, velocities) | same | 143 | first mismatch at 628 (P0 health 85 Original, 78 native; P0 vx -1.09 Original, 0.49 native) | 628 |
 
 Tolerance on projectile fields 2e-5 (`fun_pair_compare.py`). Counts of shots and EMP fields match on every row.
 
@@ -69,6 +78,22 @@ Tolerance on projectile fields 2e-5 (`fun_pair_compare.py`). Counts of shots and
   and is hit at 668 at 1.06 units/s (60 to 40) and at 687 (40 to 20). The native replay adds
   `--collision` and finds no P0-P1 contact (closest approach 0.30 at the start). The first hit
   registers, and P1 keeps its speed (1.02 to 1.06 across the hit).
+
+- **Mine on a moving car (observed, native-exact, round 20):** P1 at 1.37 units/s hits the P0 mine at 541 (60 to 30)
+  and is at 0.40 units/s on the next row. The Original's rear-object state was not traced in this run (no `--rear-trace`),
+  so the mine's removal is not compared. The compare is `fun_pair_compare.py --rear-id 0 --pose-at --collision`.
+- **Oil on a moving car (observed, native-exact, round 20):** P1 takes no damage. Its planar speed falls from 1.43 (542)
+  to 1.13 (545) and stays between 1.1 and 1.4 to tick 620; the position and velocity rows match on all 142 ticks.
+- **EMP mine on a moving car (observed, native-exact, round 20):** P1 60 to 50 at 541 with the EMP flag and counter
+  360 from 541. The EMP fields match on every row (`--rear-id 3`).
+- **Natural contact, not a mine (observed; diverges at 628):** P1 and P0 meet first. A car-to-car contact at 584 (P1
+  60 to 55, P0 100 to 94) matches natively, including the post-call velocities (`collision_compare.py`, calls at 584,
+  616, 628, 629 and 632). P1 is deflected and never reaches the mine (about one unit away at 624). From tick 628 the
+  full-run replay differs. The Original's P0 loses 9 at 628 and 3 at 629, and its x velocity changes from 0.95 to -1.09
+  within tick 628. The car-to-car call at 628 has zero impulse, so the change is not from that routine. Native P0 loses
+  16 at 628 (velocity 0.49, 1.25), and native P1 loses 4 at 628, one tick before the Original's P1 loss at 629. The
+  native P0 pre-call position at 628 already differs by about 2e-3 in x. The most likely source is a course-boundary
+  contact near (5.85, -1.28); this is unverified because the run has no boundary trace. Open; not fixed.
 
 ## Scenario 5: engine level 3 drive, Nitro and Jumpjets (verified, bounded)
 
@@ -124,3 +149,5 @@ Original actually produced.
 
 - Nitro and Jumpjets boost, against the Original, on models other than 3 and 4 or at upgrade levels other than 3 (scenario 5).
 - Moving-target penetration of two moving cars, and glue or cluster contact on P0.
+- A natural mine contact: the natural attempt (round 20) met P0 first and diverges at 628 (see above).
+- Oil and glue contact with upgraded tires (GOAL section 11 item 3): not run. The purchase runner has no tire route for P1.
