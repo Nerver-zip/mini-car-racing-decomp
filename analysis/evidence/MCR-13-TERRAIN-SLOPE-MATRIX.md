@@ -400,18 +400,18 @@ neighbour.
 
 | ID | Weapon | Follow (S) | Reflect (S) | Flat | Ramp | Crest | Bank | Edge contact | Layered (course 10) | Overpass (world 40) | Airborne | Down into slope | Up from slope | Corner or vertex | Near boundary |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Standard MG | no | no | O [s] | O [a] | U | U | O [r] | U | U | O [f] | O [n] | O [o] | O [p] | U |
+| 0 | Standard MG | no | no | O [s] | O [a] | O [u] | O [u] | O [r] | O [u] | U | O [f] | O [n] | O [o] | O [p] | U |
 | 1 | Homing | yes | no | O [s] | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 2 | Plasma | no | yes | O [b] | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [i] | O [n] | O [o] | O [p] | O [j] |
-| 3 | Missile | yes | no | O [t]  | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
-| 4 | Laser | no | no | O [t]  | O [a] | U | U | O [k] | U | U | O [q] | O [n] | O [o] | O [p] | U |
-| 5 | Swarmer | yes | no | O [t]  | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 3 | Missile | yes | no | O [t]  | O [a] | O [u] | O [u] | O [d] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
+| 4 | Laser | no | no | O [t]  | O [a] | O [u] | O [u] | O [k] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
+| 5 | Swarmer | yes | no | O [t]  | O [a] | O [u] | O [u] | O [d] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
 | 6 | EMP-Missile | yes | no | O [t]  | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 7 | Quantumtorpedo | yes | yes | O [t]  | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | U |
 | 8 | Disruptor | no | no | O [t]  | O [a] | U | U | O [r] | U | U | O [q] | O [n] | O [o] | O [p] | U |
 | 9 | Cluster fragments | yes | yes | O [t] | O [a] | U | U | O [l] | U | U | U | U | U | U | U |
 
-Counts: 73 of 120 cells observed; the rest untested (47). The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
+Counts: 85 of 120 cells observed; the rest untested (35). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
 2026-12-11: flat ground for IDs 0 and 1 (section 9, citation [s]) and the edge cells for IDs 0 and 8 (citation [r]). The 2026-12-11 slope-firing pass
 ([MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)) added 34 cells (Down, Up and Corner for IDs 0-8, and
 Airborne for IDs 1 and 3-8). The follow and reflect columns are static
@@ -470,6 +470,17 @@ Citations (O cells):
   ticks with no field or count mismatch; edge-routine removal at tick 541 (Missile, EMP), 520 (Laser), 551 to 554
   (Swarmer), 541 and 542 (Disruptor); the Quantumtorpedo reflects and stays alive to tick 1100; the ID-9 cell is
   the rear mine (clustermine expiry 612, fragments live to 972).
+
+- [u] Crest (world 47, pose `0,2400000,0,0,1000000,0`), bank (world 47, pose `5000000,2200000,269231,1570796,0,1000000`)
+  and layered (course 10 via `--course-resource 10`, pose `500000,1750000,500000,0,1000000,0`), IDs 0, 3, 4, 5,
+  2026-12-11, shim prefix `84219285`, runs `mcr13-w47-crest-w{0,3,4,5}-a`, `mcr13-w47-bank-w{0,3,4,5}-a`,
+  `mcr13-c10-deck-w{0,3,4,5}-a` (12 prepared runs, all matched by `fun_proj_compare.py`, no field or count
+  mismatch, max XY 4.8e-7 (Swarmer, within 2e-5), max Z 1.5e-7). Observed expiries: crest MG ground at 552, Laser
+  ground at 576, Missile edge at 673, Swarmer edge 759 to 798; bank MG ground 545, Missile edge 549, Laser ground
+  563 and 565, Swarmer edge 563; course 10 MG edge 610, Missile edge 664, Laser edge 661 and 662, Swarmer edge
+  at 679 and 682 for two slots with one dy sign flip (slot 0, tick 682, a reflection in the layer-0 area) and the
+  rest alive at 700. Layer byte stayed 0 at the last row in all course-10 runs (start layer 1 to 0 switch not
+  separately tabulated). Limit: one lane per terrain, 402 or 202 ticks compared, no moving targets.
 
 Not run in these passes: the overpass (world 40, blocked), the crest and bank cells not listed
 above, and the cluster fragments (ID 9) in the Down, Up, Corner and Airborne columns. The triangle
