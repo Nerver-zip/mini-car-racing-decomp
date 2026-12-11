@@ -233,6 +233,10 @@ struct OriginalVehicleParameters {
     std::optional<OriginalVehicleContactAnchors> model_contact_anchors;
     // Model-derived local plume emitter (+0x5ec..+0x5f4); absent without model data.
     std::optional<std::array<float, 3U>> low_health_emitter_local;
+    // Nitro flame nozzle inputs: base at car +0x5f8 (x from the model extent, z 0.03f) and
+    // lateral offsets for nozzles 0 and 1 at +0x7d8 and +0x7d4. Absent without model data.
+    std::optional<std::array<float, 3U>> nitro_nozzle_base;
+    std::optional<std::array<float, 2U>> nitro_nozzle_lateral;
 
     [[nodiscard]] static OriginalVehicleParameters from_model_index(
         std::size_t model_index,
@@ -429,6 +433,9 @@ struct OriginalVehicleState {
     double ground_z{};
     // Original plume source sampled after movement, before ground/contact correction.
     std::optional<std::array<float, 3U>> low_health_emitter_source;
+    // Nitro flame nozzle inputs copied from the model parameters at each movement boundary.
+    std::optional<std::array<float, 3U>> nitro_nozzle_base;
+    std::optional<std::array<float, 2U>> nitro_nozzle_lateral;
     std::array<std::array<float, 3U>, 24U> low_health_emitter_history{};
     std::uint8_t low_health_emitter_history_size{};
 
@@ -600,6 +607,12 @@ make_original_race_start_state(
 transform_original_vehicle_contact_anchors(
     const OriginalVehicleState& state,
     const OriginalVehicleContactAnchors& anchors) noexcept;
+
+// Car orientation matrix (+0x56c, row-major 3x4): zero fill with 1.0f diagonal stores
+// (FUN_004250e0, inferred identity), then the roll, -pitch and yaw rotations. Column 3 is the
+// render origin offset, not the position.
+[[nodiscard]] std::array<std::array<float, 4U>, 3U> original_vehicle_rotation_matrix(
+    const OriginalVehicleState& state) noexcept;
 
 // FUN_00408590 0x4094c3..0x409508: transformed plume history source.
 // state is the pose at the movement boundary, before subsequent contact.

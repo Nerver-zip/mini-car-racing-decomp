@@ -37,6 +37,7 @@
 #include "mcr/simulation/combat_cues.hpp"
 #include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_low_health_particle_position.hpp"
+#include "mcr/simulation/fun_nitro_flame_emitter.hpp"
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
@@ -2109,6 +2110,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> fire_sprite_bank;
     std::optional<formats::Bm15SpriteBank> spark_sprite_bank;
     std::optional<formats::Bm15SpriteBank> low_health_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> nitro_flame_sprite_bank;
     std::optional<formats::Bm15SpriteBank> laser_impact_sprite_bank;
     std::optional<formats::Bm15SpriteBank> emp_hit_sprite_bank;
     std::optional<formats::Bm15SpriteBank> emp_active_sprite_bank;
@@ -2197,6 +2199,18 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 bank->frames[0].x_offset == -9 && bank->frames[0].y_offset == -8 &&
                 bank->frames[10].width == 40U && bank->frames[10].height == 29U)
                 low_health_sprite_bank = *bank;
+        }
+        // DAT 357 BM15 Nitro flame bank: 23 frames, frame 0 76x55 at (-38,-17). Observed
+        // in the Nitro capture (analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md).
+        constexpr std::size_t nitro_flame_bank_offset = 142829U;
+        if (fire_sprite_bank_data.size() > nitro_flame_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(nitro_flame_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 23U && bank->frames.size() == 23U &&
+                bank->frames[0].width == 76U && bank->frames[0].height == 55U &&
+                bank->frames[0].x_offset == -38 && bank->frames[0].y_offset == -17)
+                nitro_flame_sprite_bank = *bank;
         }
         // Original attached Laser vehicle-hit bank, observed in r129.
         constexpr std::size_t laser_impact_bank_offset = 474534U;
@@ -4538,6 +4552,50 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
                             static_cast<std::int32_t>(course.raster.height), sprite, low_health_sprite_bank->palette,
                             left, top, draw.layer, cover ? &*cover : nullptr);
+                    }
+                    // Nitro flame (FUN_0040b9c0 0x40be41..): one record per nozzle sample while
+                    // boosting, drawn from the DAT 357 bank through the original compositor. The
+                    // cosmetic stream is advanced once per drawn frame, as the capture shows.
+                    // Emission order only; global scene ordering against other effects is open.
+                    if (nitro_flame_sprite_bank && local_low_health_state &&
+                        local_low_health_state->nitro_nozzle_base &&
+                        local_low_health_state->nitro_nozzle_lateral) {
+                        const auto& car = *local_low_health_state;
+                        simulation::FunNitroFlameInputs nitro_inputs;
+                        nitro_inputs.matrix = simulation::original_vehicle_rotation_matrix(car);
+                        nitro_inputs.position = {car.pos_x, car.pos_y, car.pos_z};
+                        nitro_inputs.nozzle_base = *car.nitro_nozzle_base;
+                        nitro_inputs.nozzle_lateral = *car.nitro_nozzle_lateral;
+                        nitro_inputs.booster_timer = car.booster_timer;
+                        nitro_inputs.car_active = car.car_active;
+                        nitro_inputs.layer = 0U;
+                        auto& cosmetic = process_fun_cosmetic_rng();
+                        const auto flame = simulation::original_nitro_flame_records(
+                            nitro_inputs, [&cosmetic] {
+                                return simulation::next_fun_cosmetic_random(cosmetic.state());
+                            });
+                        for (const auto& record : flame) {
+                            if (record.frame >= nitro_flame_sprite_bank->frames.size()) continue;
+                            const auto& sprite = nitro_flame_sprite_bank->frames[record.frame];
+                            const auto projected = render::project_original_race_world_point(
+                                {record.position[0], record.position[1], record.position[2]},
+                                original_camera_matrix, course_camera_offsets());
+                            if (!projected) continue;
+                            const int left = (*projected)[0] - course.camera[0] + sprite.x_offset;
+                            const int top = (*projected)[1] - course.camera[1] + sprite.y_offset;
+                            std::optional<render::NativeVisibilityRuns> cover;
+                            if (course.visibility) {
+                                const auto built = render::build_native_visibility_runs(
+                                    course.visibility->grid(), {left, top, left + sprite.width, top + sprite.height},
+                                    course.camera[0], course.camera[1]);
+                                if (const auto* runs = std::get_if<render::NativeVisibilityRuns>(&built)) cover = *runs;
+                            }
+                            (void)render::composite_original_weapon_sprite(
+                                composited_raster_pixels, static_cast<std::int32_t>(course.raster.width),
+                                static_cast<std::int32_t>(course.raster.height), sprite,
+                                nitro_flame_sprite_bank->palette, left, top, record.layer,
+                                cover ? &*cover : nullptr);
+                        }
                     }
                     // The captured scene queues these impacts after the plume
                     // and before the target fireball. Global depth ordering is open.

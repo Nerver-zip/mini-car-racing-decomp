@@ -521,6 +521,15 @@ static uint32_t g_fun_prepare_rear = 0U;
 static uint32_t g_fun_prepare_extra = 0U;
 static uint32_t g_fun_extra_trace = 0U;
 static uint32_t g_fun_extra_trace_end = 850U;
+/* FUN_NITRO_CAR_TRACE=1 dumps participant 0's 0xbb8-byte car block and the cosmetic RNG
+ * word (0x470c4c) for ticks FUN_NITRO_TRACE_START..FUN_NITRO_TRACE_END (fun_nitro_car.bin).
+ * FUN_NITRO_PIXELS=1 captures each type-1 blit whose object is the car+0x300 flame sprite
+ * (fun_nitro_pixels.bin, pre-blit raster) in the same tick window. Research only. */
+static uint32_t g_fun_nitro_car_trace = 0U;
+static uint32_t g_fun_nitro_pixels = 0U;
+static uint32_t g_fun_nitro_trace_start = 520U;
+static uint32_t g_fun_nitro_trace_end = 560U;
+static HANDLE g_nitro_car_file = INVALID_HANDLE_VALUE;
 /* Extra-action key for driver 0 (KEY mask bit QA_KEY_EXTRA). Default X (0x2D). */
 #ifndef QA_KEY_EXTRA
 #define QA_KEY_EXTRA (1U << 8)
@@ -1099,6 +1108,14 @@ static void parse_config_line(const char* key, const char* val) {
     } else if (c_streq(key, "FUN_EXTRA_TRACE_END")) {
         const uint32_t end = parse_u32(val, 0);
         g_fun_extra_trace_end = end <= 10000U ? end : 10000U;
+    } else if (c_streq(key, "FUN_NITRO_CAR_TRACE")) {
+        g_fun_nitro_car_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_NITRO_PIXELS")) {
+        g_fun_nitro_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_NITRO_TRACE_START")) {
+        g_fun_nitro_trace_start = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_NITRO_TRACE_END")) {
+        g_fun_nitro_trace_end = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_EXTRA_DIK")) {
         /* MCR-13 round 14: DIK code the QA_KEY_EXTRA bit (0x100 in KEY spans) presses for
          * driver 0 (the Jumpjets / Nitro action). Default 0x2D (X), see the round-14 notes. */
@@ -1927,8 +1944,8 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
     static HANDLE pixel_file = INVALID_HANDLE_VALUE;
     static uint32_t pixel_rows = 0U;
     uint32_t framebuffer = 0U, pitch = 0U;
-    if (((g_fun_sprite_pixels && g_scene_dump) || g_fun_fireball_pixels || g_fun_car_effect_pixels || g_fun_hit_effect_pixels) && g_race_coord && object &&
-        g_pending_frame_sim_tick != 0xFFFFFFFFU && pixel_rows < 32U) {
+    if (((g_fun_sprite_pixels && g_scene_dump) || g_fun_fireball_pixels || g_fun_car_effect_pixels || g_fun_hit_effect_pixels || g_fun_nitro_pixels) && g_race_coord && object &&
+        g_pending_frame_sim_tick != 0xFFFFFFFFU && pixel_rows < 96U) {
         const uint8_t* scene = g_race_coord + 0x843cU;
         const uint32_t tick = g_pending_frame_sim_tick;
         const uint32_t frame = rd_u8(object, 0x68U);
@@ -1986,14 +2003,22 @@ static void __fastcall hook_sprite_blit(void* object, uint32_t unused_edx,
                 }
             }
         }
-        if (hit_effect || car_effect || fireball || (!g_fun_hit_effect_pixels && !g_fun_car_effect_pixels && !g_fun_fireball_pixels && g_fun_sprite_pixels && g_scene_dump &&
+        /* Flame blits: the sprite object selected by participant 0's car+0x300 index. */
+        int nitro_flame = 0;
+        if (g_fun_nitro_pixels && tick >= g_fun_nitro_trace_start && tick <= g_fun_nitro_trace_end) {
+            const uint32_t sprite_index = rd_u32(g_race_coord + OFF_COORD_CAR0, 0x300U);
+            if (sprite_index < 256U &&
+                rd_u32(scene, 0x1aa6cU + sprite_index * 4U) == (uint32_t)(uintptr_t)object)
+                nitro_flame = 1;
+        }
+        if (hit_effect || car_effect || nitro_flame || fireball || (!g_fun_hit_effect_pixels && !g_fun_car_effect_pixels && !g_fun_fireball_pixels && g_fun_sprite_pixels && g_scene_dump &&
             rd_u32(scene, 0x1aa6cU + (g_fun_sprite_pixels == 2U ? 1U : g_fun_sprite_pixels == 3U ? 2U : 3U) * 4U) == (uint32_t)(uintptr_t)object)) {
             framebuffer = rd_u32(object, 0U);
             pitch = rd_u32(object, 0x14U);
             if (framebuffer < 0x10000U || framebuffer >= 0x7fff0000U || pitch != 640U)
                 framebuffer = 0U;
             if (framebuffer && pixel_file == INVALID_HANDLE_VALUE)
-                pixel_file = CreateFileA(hit_effect ? QA_IO_DIR "\\fun_hit_effect_pixels.bin" : car_effect ? QA_IO_DIR "\\fun_car_effect_pixels.bin" : fireball ? QA_IO_DIR "\\fun_fireball_pixels.bin" : QA_IO_DIR "\\fun_sprite_pixels.bin", GENERIC_WRITE,
+                pixel_file = CreateFileA(nitro_flame ? QA_IO_DIR "\\fun_nitro_pixels.bin" : hit_effect ? QA_IO_DIR "\\fun_hit_effect_pixels.bin" : car_effect ? QA_IO_DIR "\\fun_car_effect_pixels.bin" : fireball ? QA_IO_DIR "\\fun_fireball_pixels.bin" : QA_IO_DIR "\\fun_sprite_pixels.bin", GENERIC_WRITE,
                                          FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
             if (framebuffer && pixel_file != INVALID_HANDLE_VALUE) {
                 const uint32_t head[] = {g_pending_frame_sim_tick, pitch, 220U, (uint32_t)flag};
@@ -4859,6 +4884,21 @@ static char __fastcall hook_loop_step(void* coord) {
         }
     }
 
+    /* FUN_NITRO_CAR_TRACE: participant-0 car block and the cosmetic RNG word per tick. */
+    if (g_fun_nitro_car_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) >= g_fun_nitro_trace_start &&
+        rd_u32(cptr, OFF_COORD_TICK) <= g_fun_nitro_trace_end) {
+        if (g_nitro_car_file == INVALID_HANDLE_VALUE)
+            g_nitro_car_file = CreateFileA(QA_IO_DIR "\\fun_nitro_car.bin", GENERIC_WRITE,
+                                           FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (g_nitro_car_file != INVALID_HANDLE_VALUE) {
+            const uint32_t rng_word = *(const uint32_t*)(uintptr_t)0x470c4cU;
+            const uint32_t head[] = {rd_u32(cptr, OFF_COORD_TICK), rng_word, 0xbb8U};
+            DWORD written = 0;
+            WriteFile(g_nitro_car_file, head, sizeof(head), &written, 0);
+            WriteFile(g_nitro_car_file, cptr + OFF_COORD_CAR0, 0xbb8U, &written, 0);
+        }
+    }
     /* Bounded raw action/boost state for prepared extra-equipment research. */
     if (g_fun_extra_trace && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= g_fun_extra_trace_end) {

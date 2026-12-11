@@ -1030,6 +1030,12 @@ bool apply_original_model_collision_ellipse(
         ? std::optional<std::array<float, 3U>>{{
             store_x87_float(static_cast<long double>((*extents)[2U]) * 0.7F), 0.0F, 0.05F}}
         : std::nullopt;
+    if (extents) {
+        // Nitro flame (FUN_0040b9c0 0x40be41..): base x is +0x808, base y 0, base z 0.03f
+        // (0x407e9e..0x407f2b); lateral 0 reads +0x7d8 (= +0x804) and 1 reads +0x7d4 (= +0x800).
+        params.nitro_nozzle_base = std::array<float, 3U>{(*extents)[2U], 0.0F, 0.03F};
+        params.nitro_nozzle_lateral = std::array<float, 2U>{(*extents)[1U], (*extents)[0U]};
+    }
     return true;
 }
 
@@ -1150,7 +1156,7 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
     return result;
 }
 
-static std::array<std::array<float, 4U>, 3U> original_vehicle_rotation_matrix(
+std::array<std::array<float, 4U>, 3U> original_vehicle_rotation_matrix(
     const OriginalVehicleState& state) noexcept {
     // FUN_004250e0 initializes a row-major 3x4 identity transform. The three
     // FUN_004252c0 calls left-multiply X(roll), Y(-pitch), then Z(yaw), with
@@ -1226,6 +1232,8 @@ std::array<float, 3U> original_attached_effect_position(
 
 void record_original_low_health_emitter(OriginalVehicleState& state,
                                         const OriginalVehicleParameters& params) noexcept {
+    state.nitro_nozzle_base = params.nitro_nozzle_base;
+    state.nitro_nozzle_lateral = params.nitro_nozzle_lateral;
     state.low_health_emitter_source = params.low_health_emitter_local
         ? std::optional{original_low_health_emitter_source(state, *params.low_health_emitter_local)}
         : std::nullopt;
