@@ -1,0 +1,134 @@
+---
+title: "MCR-13 Nitro flame emitter (FUN_0040b9c0): port, record and draw verification"
+summary: "Port of the boosted-car flame emitter in FUN_0040b9c0 (0x40be41..0x40c0f8) with x87 operation order, checked against two captured Original scenes (ticks 520 and 560): 0 record mismatches, and 80 captured flame blits reproduced exactly by the DAT 357 compositor. Native draws one of the two original blit groups. Jumpjet and Active armor static findings."
+category: evidence
+status: current
+tags:
+  - evidence
+  - fun-modes
+  - visuals
+  - nitro
+  - mcr-13
+---
+
+# MCR-13 Nitro flame emitter (FUN_0040b9c0)
+
+Pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`
+(`/mnt/asphalt`, read-only). Function `FUN_0040b9c0` is VA `0x40b9c0` (offset `0xb9c0`); the
+emitter body is `0x40be41..0x40c0f8` in `analysis/raw/mcr13-combat/text.dis`. Labels: **observed**
+(disassembly, car dump, captured records or blits), **inferred**, **unverified**.
+
+Port: `include/mcr/simulation/fun_nitro_flame_emitter.hpp` (header only, no SDL or filesystem).
+Tests: `tests/fun_nitro_flame_emitter_test.cpp` (synthetic values only; no original pixels).
+Reproduction: `python3 analysis/qa_harness/nitro_flame_verify.py <qa-io> /mnt/asphalt/datfile.dat build/dev`
+with the capture below. The driver sources are `analysis/qa_harness/nitro_flame_records_verify.cpp` and
+`analysis/qa_harness/nitro_flame_draw_verify.cpp`.
+
+## Status
+
+| Item | Status |
+| --- | --- |
+| Gate (`+0x874 > 0` and `+0x795 != 0`), count 1..10, records | Port matches the captured records at ticks 520 and 560. |
+| Record positions, frame byte, layer byte | 0 mismatches over 40 records (20 per tick). |
+| Cosmetic RNG (60 draws per emission) | Observed: LCG 60 steps from the tick-520 state equal the tick-521 dump. |
+| RGB565 flame draws (DAT 357, portable compositor on captured pre-rasters, no visibility cover) | 80 of 80 blits exact; 0 mismatches inside or outside the blit rectangles; 33,906 changed pixels on both sides. |
+| Native viewer draw | Compiles and is wired (one of two original blit groups, local car only). End-to-end native frame compare **not run**. |
+| Second original blit group (+120,+45 translated, second raster base) | Observed, **not drawn natively**. Target identity unresolved. |
+| Jumpjets | Inferred: no emission (see below). Unverified by capture. |
+| Active armor absorption | Static candidate only (see below). |
+| `count` (`+0x308`) and sprite index (`+0x300`) writers | Not located. Native uses count 10 for model 7. |
+
+## Inputs (observed in the car dump, `fun_nitro_car.bin`, ticks 520..560)
+
+- Orientation `+0x56c` (3x4, row-major, column 3 is the render origin offset), built by
+  `original_vehicle_rotation_matrix`. The start is a zero fill with `1.0f` stores (`0x4250e0`, diagonal
+  entries; inferred identity), then roll, `-pitch` and yaw.
+- Position doubles `+0x6f8`, `+0x700`, `+0x708`.
+- Nozzle base `+0x5f8..+0x600` = `(-0.134825, 0, 0.03f)`. Base x equals the model extent `+0x808`, which
+  `FUN_00408110` writes (`0x408202`); base z `0.03f` is set at `0x407e9e`.
+- Nozzle lateral: `+0x7d4 = -0.063336` equals extent `+0x800`; `+0x7d8 = 0.063809` equals extent `+0x804`.
+  The ±0.09 values in an earlier draft were wrong and are not used. The header default is now zero, and
+  callers must supply the model values.
+- Timer `+0x874` 152 at tick 520, 112 at tick 560. Active byte `+0x795 = 1`. Surface layer `+0x7b8 = 0`.
+- Count `+0x308 = 10` and sprite index `+0x300 = 12` are observed. Their writers are not located; the native
+  port takes count 10 as its default and does not use `+0x300`.
+
+## Record check (observed)
+
+`nitro_flame_verify.py` runs the port on the dumped car blocks and compares its output with the original
+`scene_sprite_sources_<tick>.bin` records (type 1, flame).
+
+| Tick | Original records | Port records | Position | Frame | Layer | Read failures |
+| --- | --- | --- | --- | --- | --- | --- |
+| 520 | 20 | 20 | 0 | 0 | 0 | 0 |
+| 560 | 20 | 20 | 0 | 0 | 0 | 0 |
+
+Frame bytes are `[0,1,2,3,4,5,6,6,8,8]` per nozzle for count 10. The frame byte is
+`trunc(float(count) * float(j / count))` in float rounding.
+
+## RNG timing (observed, with an inference)
+
+- In the dump, the cosmetic RNG word changes only from `d2f65b55` (tick 520) to `e9307581` (tick 521).
+  It stays `e9307581` through tick 560.
+- Sixty LCG steps (`s' = 214013*s + 2531011`) from `d2f65b55` give `e9307581`. This matches the 60 draws
+  of one emission (2 nozzles x 10 samples x 3 draws).
+- **Inferred:** the emitter (and other cosmetic consumers) runs per render call, not per simulation tick.
+  No render call took place between dumps 521 and 559 in this capture. **Unverified:** the render cadence
+  in normal play, and whether the native viewer renders on the same ticks.
+
+## Draw check (observed)
+
+- Each captured tick has 40 flame blits over two raster bases (`0x2d86420`, `0x2dcb020` at 520;
+  `0x2e36420`, `0x2e7b020` at 560), 20 per base.
+- Group 2 is the same 20 records (same frame sequence) at origin offset (+120,+45). The original therefore
+  draws the flame twice, the second time translated on another raster.
+- The compositor draws the DAT 357 BM15 bank (resource 357 at offset 142829; 23 frames; frame 0 76x55 at
+  (-38,-17)) with layer 0 and no cover, at the captured blit origin (object `+0x50/+0x54`). Each blit's
+  result equals its captured post-blit raster exactly.
+- **Limit:** this compares the portable compositor with captured rasters. It does not compare a native
+  frame.
+
+## Native viewer (`src/app/native_race_viewer.cpp`)
+
+- Draws record set for the local car (`local_low_health_state`, updated per sim tick) once per rendered
+  frame, after the plume loop. The bank is loaded from resource 357 at offset 142829 and validated.
+- The origin arithmetic (`projection - camera + frame offset`) matches the existing plume draw.
+- Cosmetic RNG is the shared `process_fun_cosmetic_rng()`, which the drive loop also uses (`fun_cosmetic_rng`).
+- Not drawn: group 2 and other participants. Draw order against other effects is not checked.
+
+## Jumpjets (static)
+
+- The emitter gate reads only `+0x874` and `+0x795`; `FUN_0040b9c0` reads no Jumpjet-specific field.
+- Writers of `+0x874` (`mov`/`movl` to `0x874(%esi)`): `0x40b3b2` stores a computed nonzero timer inside
+  `activate_fun_nitro` (`0x40b229..0x40b3b8`; `sar $2` with the sign correction). `0x408634` decrements.
+  `0x407fc2`, `0x408cf1`, `0x40adb6` and `0x40d3e0` store `%ebx`. The zero value is confirmed only for
+  `0x40d3e0` (`xor %ebx,%ebx` at `0x40d385`).
+- **Inferred:** Jumpjets do not run this emitter, because no Jumpjet path writes a nonzero `+0x874`.
+  **Unverified:** the Jumpjet activation function was not located in this pass, the three `%ebx` sites were
+  not traced, and no Jumpjet capture was run.
+
+## Active armor absorption (static candidate)
+
+- `FUN_0040ef00` (`0x40ef00`; its sound call is at `0x40ef4c` with `push $0x1a0`) reads `+0x6f8`, `+0x700`, `+0xa6c` and `+0xb8c`. HANDOFF records that
+  a purchased Active armor sets `+0xb8c`. Its only call is `0x443e10`, the positional sound routine.
+- **Inferred:** this routine draws nothing visual. **Unverified:** that it is the absorption routine, and
+  whether another visual routine runs in the hit path.
+
+## Not verified
+
+1. Native frame comparison with the Nitro capture (`mcr13-nitro-m7-press-c`), including depth order against
+   the car and the flame's position relative to the HUD.
+2. Group 2 (second raster, +120,+45): what the target is, and whether it is visible on screen.
+3. Writers of `count` (`+0x308`) and sprite index (`+0x300`). Count 10 is the model-7 default in the port.
+4. The per-render RNG cadence against the original, and the ordering of cosmetic draws with the low-health
+   latch (`fun_low_health->tick` also takes the cosmetic RNG).
+5. Models other than 7, boost durations, and Jumpjet captures.
+
+## Capture
+
+Raw data (ignored): `analysis/raw/qa-harness/mcr13-nitro-m7-press-c/qa-io/` (`fun_nitro_car.bin`,
+`fun_nitro_pixels.bin`, `scene_sprite_sources_000520.bin`, `scene_sprite_sources_000560.bin`, `manifest.json`).
+The run used the headless runner with the isolation smoke test passing, `profile_restored: true`, and
+`hooks_verified: true`. Shim keys: `FUN_NITRO_CAR_TRACE=1`, `FUN_NITRO_PIXELS=1`, `SCENE_DUMP=1`, and
+`FUN_SCENE_ORDER_TRACE=1`, `FUN_NITRO_TRACE_START=520` and `FUN_NITRO_TRACE_END=560`. The shim pixel row
+limit is 96 for this research capture.

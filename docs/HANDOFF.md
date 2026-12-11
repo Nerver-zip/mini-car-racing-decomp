@@ -669,6 +669,13 @@ approved-capture task.
 
 ## Current state
 
+- **MCR-13 Nitro flame (2026-12-11, branch `feat/combat-equipment-parity`):** the emitter
+  `FUN_0040b9c0` is ported (`fun_nitro_flame_emitter.hpp`, x87 order). It reproduces the 40
+  captured records at ticks 520 and 560 with 0 mismatches, and the DAT 357 compositor reproduces
+  80 of 80 captured flame blits exactly. The native viewer draws group 1 for the local car only.
+  Open: a native frame compare, the second blit group (+120,+45, second raster), the `count`
+  and sprite-index writers, and a Jumpjet capture. Evidence:
+  `analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md`; verify with `analysis/qa_harness/nitro_flame_verify.py`.
 - **MCR-11.1 Time Trial presentation (2026-11-20, in progress, Draft PR
   `mcr-11.1-time-trial-reconstruction`):** the QA shim now captures the complete
   post-HUD 640x480 original frame at the HUD unlock `0x43d45e`

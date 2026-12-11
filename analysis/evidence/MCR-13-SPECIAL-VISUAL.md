@@ -21,8 +21,8 @@ Pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f2518
 
 | Item | Status |
 | --- | --- |
-| Nitro exhaust flame | Original draws it (observed). Native does not draw it. Positions, frame selection and RNG are not reconstructed, so no RGB565 mismatch count exists. |
-| Jumpjets | Not started. |
+| Nitro exhaust flame | Original draws it (observed). Ported and verified on the 2026-12-11 capture (`MCR-13-NITRO-FLAME-EMITTER.md`): 0 record mismatches over 40 records at ticks 520 and 560; 80 of 80 captured flame blits exact through the DAT 357 compositor (portable, no native frame). The native viewer draws group 1 for the local car; group 2 (second raster, +120,+45) is not drawn. |
+| Jumpjets | Static: no emission by this routine (inferred). Not captured. |
 | Active armor and shield absorption | Not started. |
 | Car-to-car spark (`FUN_00443fc0`) | Not started. Static note: `FUN_00443fc0` only stores a volume byte in the audio record with that handle (`0x443fc0..0x444009`); the visual question remains open. |
 
@@ -97,13 +97,13 @@ These counts include car motion, so they cannot isolate the flame. No flame-only
 
 ## Not verified
 
-1. Flame record positions, frame selection per record (`+0x18`), RNG draw order and draw depth against the native car. The
-   node dump gives draw order but not the frame byte.
-2. Whether the flame persists for every boosting tick (only 520 and 560 were dumped) and the record count
-   for models other than 7.
-3. Native rendering. The native viewer draws no flame, so any native mismatch count would equal the
-   footprint of the flame, which has not been measured separately.
-4. Jumpjets, Active armor and the car-to-car spark are not analysed in this note.
+1. Draw depth of the flame against the native car and the native frame. Record positions, frame bytes and
+   layers now match the original (`MCR-13-NITRO-FLAME-EMITTER.md`); the native frame has not been compared.
+2. Whether the flame persists for every boosting tick (only 520 and 560 were dumped), the record count for
+   models other than 7, and the writers of `count` (`+0x308`) and sprite index (`+0x300`).
+3. Group 2 of the original draws (same records at +120,+45, second raster base): its target is not identified.
+4. Jumpjets (static: no emission; not captured), Active armor (`FUN_0040ef00`, sound-only static candidate)
+   and the car-to-car spark.
 
 ## Run incident (for the record)
 

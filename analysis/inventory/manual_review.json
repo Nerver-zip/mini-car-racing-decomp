@@ -1375,6 +1375,12 @@
   }
  },
  "known_divergences": {
+  "fn_0040b9c0": {
+   "items": [
+    "D-39: the Nitro flame emitter (0x40be41..0x40c0f8) is ported and matches 40 captured records and 80 captured blits, but the native viewer draws only blit group 1 for the local car. Group 2 (same records at +120,+45 on a second raster) is not drawn; the count (+0x308) and sprite index (+0x300) writers are not located."
+   ],
+   "fidelity": "known_divergence"
+  },
   "fn_0040e6c0": {
    "items": [
     "D-15: draw order against the player is inferred; record bytes 13 and 14 are omitted."
