@@ -1,6 +1,6 @@
 ---
-title: "MCR-13 full-viewport comparison: prepared EMP Missile hit"
-summary: "Both viewports of one prepared two-car EMP Missile encounter compared in full against the Original: the P1 pre-HUD viewport matches exactly (0 of 140,800 RGB565 pixels at seven ticks) under a QA camera-subject diagnostic, and the P0 post-HUD viewport matches exactly outside three HUD boxes. Nitro and rear-item frames were not measured."
+title: "MCR-13 full-viewport comparison: prepared two-car combat scenes"
+summary: "Both viewports of prepared two-car encounters compared in full against the Original. EMP Missile (round 1): P1 pre-HUD exact at seven ticks under a QA camera-subject diagnostic; P0 exact outside HUD boxes. Round 2 adds machine gun (tick 505 exact in both viewports; later ticks keep small residuals), standard Missile (P0 exact at tick 531, P1 and later ticks keep residuals) and Laser elimination (residuals on the target and its effects, and P1 framing off before the hit and after the kill). Every residual is localised below; none is claimed as a faithful match. Nitro and rear-item frames were not measured."
 category: evidence
 status: current
 tags:
@@ -116,6 +116,130 @@ r187.
   110. The x86 split-rectangle branches of `FUN_0041ed10` were not traced; the
   anchor and rectangle are pixel-level inferences from this one encounter.
 
+## Round 2: machine gun, standard Missile and Laser elimination
+
+Original references (retained, ignored local raw; executable SHA-256 as above):
+
+- Machine gun `mcr13-v4-mg-line-c`: two cars, P0 purchased Machine Gun (`weapon:2`),
+  P0 prepared at tick 499, key 0x40 at 500..560. Full frames at 505, 530 and 569.
+- Standard Missile `mcr13-v-missile-dump-a`: P0 purchased Missile (`weapon:3`, model
+  0), prepared at tick 499, key 0x40 at 500..506. Hit at 531 (P1 60 to 20). Full frames
+  at 531, 532, 533, 534, 536, 538, 545, 560 and 569.
+- Laser elimination `mcr13-r83-original-target`: P0 purchased Laser (`weapon:1`),
+  P1 target 0.9 m ahead. P1 health 60 to 20 at 518 and to -20 (inactive) at 596. Full
+  frames at 510, 514, 518, 590, 595, 600 and 605.
+- **Observed (`fun_duel_pose.bin`):** the P1 target is stationary at
+  (4.85264635, -2.43921354), yaw pi/2, in the machine-gun and Missile runs (the EMP
+  non-same-model prepared pose). In the Laser run P1 is at (5.4826, -1.5392) with z
+  settling 0.04 to 0, i.e. 0.9 m ahead of P0.
+- **Observed (colour):** the Original P1 is red in all three runs; the stationary QA
+  participant, which in the native code draws the owner's mesh and paint, was tan.
+
+### Native changes (QA-only, default off)
+
+- `src/app/native_original_drive_loop.cpp`: the `MCR_QA_FUN_MG_POSE` block also calls
+  `prepare_emp_impact_pose(false)`, placing participant 1 at the Original P1 pose.
+- `src/app/native_race_viewer.cpp`: when `MCR_QA_FUN_CONTROLLED_PARTICIPANT` is set and
+  one of `MCR_QA_FUN_MG_POSE`, `MCR_QA_FUN_TARGET_DISTANCE`, or `MCR_QA_FUN_MISSILE_MATCH`
+  with `MCR_QA_FUN_EMP_IMPACT` is set, the QA target loads variant 4 of the owner's model
+  (the Original P1 colour). Not x86-verified; see D-45.
+- `analysis/scripts/mcr-fun-frontend-smoke.py`: `--controlled-participants` is accepted
+  with `--machinegun-fixture` when `MCR_QA_FUN_MG_POSE` is set; the laser-only rows and
+  combat checks are skipped; the machine-gun path requires a participant hit.
+- `analysis/qa_harness/fun_fullframe_compare.py`: `--pairs` and `--prefix` options. The
+  default (EMP) output and `--check` behaviour are unchanged; the default check still
+  passes and the machine-gun P0 render was reproduced byte-identically.
+
+### Results
+
+Mismatch counts are RGB565 pixels at the nominal alignment (P1: native row = Original
+row + 120; P0: native row = Original row + 100). P0 scene excludes the three HUD boxes;
+the HUD count is shown separately. P1 has no HUD boxes, so its total is the scene count.
+Native ticks are event-paired (see the reproduction block).
+
+Machine gun (native = Original - 104):
+
+| Original | Native | P1 total | P0 scene | P0 in HUD boxes |
+| ---: | ---: | ---: | ---: | ---: |
+| 505 | 401 | 0 | 0 | 2,136 |
+| 530 | 426 | 45 | 45 | 2,136 |
+| 569 | 465 | 177 | 170 | 2,143 |
+
+Standard Missile (native = Original - 104):
+
+| Original | Native | P1 total | P0 scene | P0 in HUD boxes |
+| ---: | ---: | ---: | ---: | ---: |
+| 531 | 427 | 275 | 0 | 2,136 |
+| 532 | 428 | 426 | 151 | 2,136 |
+| 533 | 429 | 426 | 151 | 2,136 |
+| 534 | 430 | 428 | 153 | 2,136 |
+| 536 | 432 | 480 | 205 | 2,136 |
+| 538 | 434 | 483 | 208 | 2,136 |
+| 545 | 441 | 527 | 252 | 2,136 |
+| 560 | 456 | 547 | 272 | 2,136 |
+| 569 | 465 | 529 | 254 | 2,136 |
+
+Laser elimination (event-paired: hit 518 = native 414, kill 596 = native 494):
+
+| Original | Native | P1 total | P1 best shift (overlap mismatches) | P0 scene | P0 in HUD boxes |
+| ---: | ---: | ---: | --- | ---: | ---: |
+| 510 | 406 | 120,840 | (0,-6) (5,642) | 1,780 | 2,158 |
+| 514 | 410 | 112,838 | (0,-3) (3,495) | 1,554 | 2,157 |
+| 518 | 414 | 96,524 | (0,1) (2,017) | 1,356 | 2,157 |
+| 590 | 488 | 878 | (0,0) (878) | 857 | 2,157 |
+| 595 | 493 | 890 | (0,0) (890) | 869 | 2,157 |
+| 600 | 498 | 125,639 | (4,0) (125,097) | 2,881 | 2,072 |
+| 605 | 503 | 125,405 | (4,0) (124,809) | 2,887 | 2,072 |
+
+The Missile and machine-gun P1 totals are at their best shift. For the Laser P1 at
+510 to 518, the nominal total overstates the offset: the shift search over +/-40
+columns and +/-120 rows gives (0,-3) at tick 514 with 1,575 overlap mismatches.
+
+### Classification
+
+- **Machine gun, tick 505:** exact in both viewports (0 P1 pixels; P0 scene 0).
+- **Machine gun, tick 530 (45 px per viewport):** every mismatch lies on that viewport's
+  machine-gun tracer segment (P1 box x 393..437, y 118..133; P0 box x 249..293,
+  y 75..90), one pixel per column. `mcr_fun_line_pixels_verify` replays the four
+  captured Original calls (ticks 505 and 530, two viewports each) with zero mismatches
+  over 180 changed pixels, so the blend routine matches the Original on its own inputs.
+  **Inferred:** the native tail `V = P - 0.025 D S` differs by about one unit at this
+  tick (shot position or speed). Not established; not fixed.
+- **Machine gun, tick 569 (170 to 177 px):** the residual lies on the target body (P1 box
+  x 316..351, y 81..111). The Original has three target hits (health 60, 54, 48, 42 at
+  510, 540 and 560); the native run has one hit by tick 465 (native 406; the next is
+  native 486, i.e. Original 590). **Inferred:** a hit-effect or damage-state difference
+  from the hit schedule. The native fixture's shot timing (24-tick cadence, fewer hits)
+  is a combat-timing difference outside this presentation comparison.
+- **Missile, tick 531:** P0 is exact outside HUD boxes. The 275 P1 pixels lie at
+  x 404..431, y 0..14, where the Original shows a small olive course object that the
+  native view does not draw. Object placement was not established.
+- **Missile, ticks 532 to 569:** the P0 residual is on the red target (box
+  x 156..181, y 42..57 at 545 and 569). The P1 residual is on the target and its
+  explosion (x 300..440, y 2..102). In the Original the target is darker with a white
+  hot core on the fireball; the native target is brighter without it. The native target
+  has one Missile hit by tick 465 (native 427; the second is at 508). **Inferred:**
+  damage-state shading and explosion core; not established.
+- **Laser elimination, ticks 510 to 518:** the P0 residual is on the target and its
+  effects (box x 481..590, y 22..54). The P1 nominal alignment is off by about three
+  rows (best (0,-3) at 514). **Not explained.** Enabling `MCR_QA_FUN_TARGET_PHYSICS=1`
+  (`mcr13-fullframe-kill-tp-*`) changes counts by at most 3 pixels, so the target z
+  settling is not the cause.
+- **Laser elimination, ticks 590 and 595:** P0 residual 857 to 869 px on the target
+  (box x 482..590, y 8..40); P1 878 to 890 px in box x 302..410, y 69..101, aligned at
+  (0,0). The target and its effects remain the residual; the cause is not established.
+- **Laser elimination, ticks 600 and 605 (after the kill):** P0 2,881 to 2,887 px across
+  box x 242..590, y 4..37; the P1 view differs over the whole frame (best shift (4,0),
+  still about 125,000 mismatches). **Not explained.** The Original camera changes after
+  the kill; the native subject camera does not follow.
+
+### Evidence files
+
+`analysis/raw/pr-evidence/mcr13-fullframe/` (ignored local output): `mg-`, `missile-`,
+`kill-` and `kill-tp-` prefixed `original`, `native` and `diff` PNGs and
+`*-summary.json` files, plus the round-1 `p0-`/`p1-` set. Local only; not attached to a
+PR.
+
 ## Nitro and rear items (not measured)
 
 - **Observed (Original only):** in the Nitro run `mcr13-nitro-m7-press-a`, the P0
@@ -130,12 +254,16 @@ r187.
 - **Not done:** no native Nitro frame was compared. The native Nitro fixture
   presses the key at ticks 400..410 and 420..430 with mask `0x400`, whereas the
   Original pressed `0x100` at ticks 500..506. The Original P0 model is 7 and the
-  native fixture does not select it. Rear items were not attempted.
+  native fixture does not select it. Rear items were not attempted in rounds 1 or 2:
+  the Original standard-mine run `mcr13-v1-mine-m4-a` is route-driven (its manifest lists
+  the route steps) and no native fixture reproduces that route yet.
 
 ## Limits
 
-- One prepared, initially stationary two-car encounter at seven ticks; no moving
-  target, other course, other model or other weapon.
+- Round 1: one prepared, initially stationary two-car EMP encounter at seven ticks.
+  Round 2: one encounter each for machine gun, standard Missile and Laser, on world 41
+  with model 0 owners and the QA-only target paint and pose described above. No other
+  course, model or moving-target case was measured.
 - The P0 comparison uses post-HUD Original frames; scene pixels under the HUD boxes
   are not verified.
 - The P1 diagnostic is QA-only and default off. It is not a claim about the default
@@ -165,4 +293,46 @@ MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_CAMERA_SUBJECT=1 MCR_QA_FUN_EMP_MISSILE_MATC
   --capture-output analysis/raw/qa-harness/mcr13-fullframe-p1-subject --timeout 180
 # Compare both viewports, write PNGs and check (asset-gated CTest: fun-fullframe-emp-missile-local-capture):
 python3 analysis/qa_harness/fun_fullframe_compare.py --check
+```
+
+## Round 2 reproduction
+
+All native runs are headless (`xvfb-run -a`); the Original runs are retained and were not
+re-launched. The P1 subject view adds `MCR_QA_FUN_CAMERA_SUBJECT=1`.
+
+```sh
+# Machine gun (P0 pre-HUD; ticks 401, 426, 465 = Original 505, 530, 569 minus 104)
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_MG_POSE=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=401,426,465 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --machinegun-fixture \
+  --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-fullframe-mg-p0 --timeout 180
+# Machine gun P1: the same command with MCR_QA_FUN_CAMERA_SUBJECT=1, output mcr13-fullframe-mg-p1-subject
+# Standard Missile (ticks 427..465, Original 531..569 minus 104)
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_TARGET_PHYSICS=1 \
+  MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=427,428,429,430,432,434,441,456,465 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture \
+  --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-fullframe-missile-p0 --timeout 180
+# Laser elimination (ticks 406, 410, 414, 488, 493, 498, 503)
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_TARGET_DISTANCE=0.9 MCR_QA_FUN_CAPTURE_STATE=1 \
+  MCR_QA_EVIDENCE_TICKS=406,410,414,488,493,498,503 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --laser-fixture \
+  --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-fullframe-kill-p0 --timeout 180
+# Compare (Original directories are the retained qa-io folders)
+python3 analysis/qa_harness/fun_fullframe_compare.py \
+  --original analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io \
+  --native-p0 analysis/raw/qa-harness/mcr13-fullframe-mg-p0 \
+  --native-p1 analysis/raw/qa-harness/mcr13-fullframe-mg-p1-subject \
+  --pairs 505:401,530:426,569:465 --prefix mg-
+python3 analysis/qa_harness/fun_fullframe_compare.py \
+  --original analysis/raw/qa-harness/mcr13-v-missile-dump-a/qa-io \
+  --native-p0 analysis/raw/qa-harness/mcr13-fullframe-missile-p0 \
+  --native-p1 analysis/raw/qa-harness/mcr13-fullframe-missile-p1-subject \
+  --pairs 531:427,532:428,533:429,534:430,536:432,538:434,545:441,560:456,569:465 --prefix missile-
+python3 analysis/qa_harness/fun_fullframe_compare.py \
+  --original analysis/raw/qa-harness/mcr13-r83-original-target/qa-io \
+  --native-p0 analysis/raw/qa-harness/mcr13-fullframe-kill-p0 \
+  --native-p1 analysis/raw/qa-harness/mcr13-fullframe-kill-p1-subject \
+  --pairs 510:406,514:410,518:414,590:488,595:493,600:498,605:503 --prefix kill-
+# Machine-gun line verifier on the Original dumps (zero mismatches expected)
+./build/dev/mcr_fun_line_pixels_verify analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io/fun_line_pixels.bin \
+  analysis/raw/qa-harness/mcr13-v4-mg-line-c/qa-io/fun_line_dda.bin
 ```
