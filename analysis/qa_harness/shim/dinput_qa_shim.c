@@ -484,6 +484,9 @@ static uint32_t g_fun_swarmer_smoke_pixels = 0U;
 static uint32_t g_fun_sprite_pixels = 0U;
 /* FUN_LINE_PIXELS=1: record the machine-gun line object and before/after raster (research). */
 static uint32_t g_fun_line_pixels = 0U;
+/* FUN_SCENE_BUCKETS=1: after the render of each captured tick, dump the scene bucket records
+ * and the draw-list chain (research; read-only, see dump_scene_buckets). */
+static uint32_t g_fun_scene_buckets = 0U;
 static uint32_t g_fun_fireball_pixels = 0U;
 static uint32_t g_fun_car_effect_pixels = 0U;
 static uint32_t g_fun_hit_effect_pixels = 0U;
@@ -1017,6 +1020,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_sprite_pixels = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_LINE_PIXELS")) {
         g_fun_line_pixels = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_SCENE_BUCKETS")) {
+        g_fun_scene_buckets = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_SPRITE_VISIBILITY")) {
         g_fun_sprite_visibility = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_BONUS_TRACE")) {
@@ -5152,6 +5157,66 @@ static char __fastcall hook_loop_step(void* coord) {
     return ok;
 }
 
+/* FUN_SCENE_BUCKETS=1 (research only). Called after the render of a captured tick, while the
+ * bucket arrays and the draw-list chain built by FUN_00424610 still hold that frame. Appends one
+ * row to qa-io/fun_scene_buckets.bin. Row (little-endian u32 words unless noted): row_bytes (whole
+ * row), captured tick, game tick, counts at scene+0xdedc, 0xdee0, 0xdee4, 0xdee8, 0xdeec, overflow
+ * flag scene+0x1afdc, draw-list heads scene+0x1ac04, 0x1ac08, 0x1ac0c, chain length, bucket-3 count
+ * (scene+0xdee8, capped at 400). Then for each chain node (from +0x1ac04 along +0x10): u32 scene
+ * offset and the node's first 40 bytes. Then the bucket-3 records (40 bytes each, scene+0x91a4).
+ * Then the 0x100-byte line object at scene+0x1085c. Nothing is written back to the game. */
+static void dump_scene_buckets(const uint8_t* coord, uint32_t captured_tick) {
+    static HANDLE f = INVALID_HANDLE_VALUE;
+    const uint8_t* scene = coord + 0x843cU;
+    const uint32_t base = (uint32_t)(uintptr_t)scene;
+    uint32_t bucket3_n = rd_u32(scene, 0xdee8U);
+    uint32_t chain_n = 0U;
+    uint32_t node = rd_u32(scene, 0x1ac04U);
+    uint32_t hdr[14];
+    DWORD written = 0U;
+
+    if (bucket3_n > 400U) bucket3_n = 400U;
+    if (f == INVALID_HANDLE_VALUE)
+        f = CreateFileA(QA_IO_DIR "\\fun_scene_buckets.bin", GENERIC_WRITE,
+                        FILE_SHARE_READ, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (f == INVALID_HANDLE_VALUE) return;
+
+    /* First pass: chain length. Offsets outside the scene block end the walk. */
+    while (node && chain_n < 1024U) {
+        const uint32_t off = node - base;
+        if (off > 0xf000U) break;
+        ++chain_n;
+        node = rd_u32(scene, off + 0x10U);
+    }
+
+    hdr[0] = (uint32_t)(sizeof(hdr)) + chain_n * 44U + bucket3_n * 40U + 0x100U;
+    hdr[1] = captured_tick;
+    hdr[2] = rd_u32(coord, OFF_COORD_TICK);
+    hdr[3] = rd_u32(scene, 0xdedcU);
+    hdr[4] = rd_u32(scene, 0xdee0U);
+    hdr[5] = rd_u32(scene, 0xdee4U);
+    hdr[6] = rd_u32(scene, 0xdee8U);
+    hdr[7] = rd_u32(scene, 0xdeecU);
+    hdr[8] = rd_u32(scene, 0x1afdcU);
+    hdr[9] = rd_u32(scene, 0x1ac04U);
+    hdr[10] = rd_u32(scene, 0x1ac08U);
+    hdr[11] = rd_u32(scene, 0x1ac0cU);
+    hdr[12] = chain_n;
+    hdr[13] = bucket3_n;
+    WriteFile(f, hdr, (DWORD)sizeof(hdr), &written, 0);
+
+    /* Second pass: the same walk, writing each node's offset and its first 40 bytes. */
+    node = rd_u32(scene, 0x1ac04U);
+    for (uint32_t i = 0U; i < chain_n; ++i) {
+        const uint32_t off = node - base;
+        WriteFile(f, &off, (DWORD)sizeof(off), &written, 0);
+        WriteFile(f, scene + off, 40U, &written, 0);
+        node = rd_u32(scene, off + 0x10U);
+    }
+    WriteFile(f, scene + 0x91a4U, bucket3_n * 40U, &written, 0);
+    WriteFile(f, scene + 0x1085cU, 0x100U, &written, 0);
+}
+
 static char __fastcall hook_loop_render(void* coord) {
     int must_render = (g_render_stride <= 1U) || (g_pending_frame_sim_tick != 0xFFFFFFFFU);
     if (!must_render && g_step_rec_sim_tick != 0xFFFFFFFFU) {
@@ -5164,6 +5229,8 @@ static char __fastcall hook_loop_render(void* coord) {
     if (must_render) {
         fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_RENDER;
         ok = real_fn(coord);
+        if (g_fun_scene_buckets && coord && g_in_race && g_pending_frame_sim_tick != 0xFFFFFFFFU)
+            dump_scene_buckets((const uint8_t*)coord, g_pending_frame_sim_tick);
     }
     g_pending_frame_sim_tick = 0xFFFFFFFFU;
 

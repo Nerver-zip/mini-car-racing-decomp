@@ -1404,6 +1404,7 @@ claimed from this static reading.
 with a pre-HUD frame (`MCR_QA_CAPTURE_PRE_HUD=1`) at a tick where a shot is on screen, plus a read-only shim
 dump of the 0x100-byte line object at scene `+0x1085c` and the record arguments at entry to `0x437750`. That
 dump fixes the format fields and the colour expression, and the frame supplies the pixel comparison.
+Pass V4 gives the render schedule that the existing machine-gun runs lacked and the dump that now exists.
 
 ### Other visuals found in this pass (not changed)
 
@@ -1428,8 +1429,109 @@ second car differ between the two builds' frames.
 Observed (`mcr13-visual-mg-diag` and related runs): the purchased machine gun
 fired and damaged the second car, but the hook on the line routine logged no
 calls and the line object at scene `+0x1085c` was not written in ticks 495 to
-560. The static decode above is therefore not confirmed as the path that draws
-the tracer. Unverified explanations: a different draw-list case, or a wrong
-scene base in the hook. `fun_line_pixels_verify` and the portable
-`fun_tracer_line` module have only synthetic-test coverage and are not used by
-the viewer, which still draws the 3x3 marker.
+560. Pass V4 explains the null result: the subtype-3 draw runs only inside the
+render entry, and no captured tick with a live shot was rendered. The wrong
+scene base and wrong hook address explanations are excluded. `fun_line_pixels_verify`
+and the portable `fun_tracer_line` module have only synthetic-test coverage and are
+not used by the viewer, which still draws the 3x3 marker.
+
+### Pass V4: render-gated draw path and the missing capture (no Wine run)
+
+Pinned executable re-checked: SHA-256 `75df2508...` from `/mnt/asphalt`, read with
+`objdump` only; `analysis/raw/mcr13-combat/text.dis` agrees with the bytes below.
+
+**Clarifications (the task premise and the earlier decode)**
+
+- The projectile-update call is `FUN_00411e10` at `0x420eeb`, inside `FUN_00420e80`
+  (`0x420e80`). `0x41203c` is the subtype-3 case of that routine's switch (jump table
+  `0x41217c`: subtype 0 `0x411e56`, 1 `0x411fa3`, 2 and out-of-range `0x412158` (skip),
+  3 `0x41203c`, 4 `0x4120b0`), not a call site.
+- Projectile records start at manager `+0x2f8 + 48·i`. The dispatch pointer `esi` is
+  record `+0x20` (`0x318`), so the ID byte is record `+0x28` (manager `+0x320`) and the
+  subtype is `manager+0x234 + 20·ID`. The producer's shot pointer is `esi−0x20`. The
+  `fun_proj_state.bin` rows use this same base, so their field offsets are consistent.
+
+**Observed (static)**
+
+- Spawn `FUN_00411390` creates no record when the manager count is 500 (`0x1f4`, `0x41145b`).
+- Subtype-3 producer `0x41203c` skips when `scene+0xdee8` is 400 (`0x412048`) and sets
+  `scene+0x1afdc = 4`. Otherwise it writes a 40-byte record at `scene+0x91a4 + 40·count`
+  (`0x412068`): `+0` shot pointer, `+0xc` layer byte (shot `+0x2b`), `+0xe` = 1,
+  `+0x14..+0x1c` the components `P − 0.025·D·S`. It writes none of `+0x4`, `+0x6`, `+0x8`,
+  `+0xd`, `+0x20`, `+0x24`.
+- Scene base: `FUN_004215c0` sets `ebp = coord+0x843c` (`0x421843`) and passes it as `ecx`
+  to `FUN_00423c50` (`0x421880`). The shim's `g_race_coord + 0x843c` is the same `this`.
+  The shim's two relevant hook sites hold the expected targets: `0x424400` calls `0x437750`
+  and `0x437794` calls `0x4377a0`. The shim's fail-closed install check passes, so the hook
+  addresses are not the defect. The `0x437660` call at `0x4243ed` is not hooked.
+- Draw: `FUN_00423c50` walks `scene+0x1ac04` (`0x424118`) and dispatches on the byte at `+0xd`
+  (`cmp $4`, table `0x4244e8`: 0 `0x4241b5`, 1 `0x42412c`, 2 `0x42437c`, 3 `0x4243ce`,
+  4 `0x42440a`). Subtype 3 calls `0x437660` and calls `0x437750` only when that returns
+  nonzero (`0x4243f2..0x424400`).
+- The render entry `FUN_004215c0` calls `FUN_00420e80` (`0x4215de`) and `FUN_00423a20`
+  (`0x4215f5`) before the draw at `0x421880`. The draw therefore runs only in a rendered
+  frame. The race loop also has a step-only path (`0x41f4f3`, then `FUN_00420e80` and
+  `FUN_00423a20`); how often that path ran in these captures was not measured.
+
+**Measured in existing captures (read only)**
+
+- Every machine-gun run skipped non-captured renders. `RENDER_STRIDE=1000000000` is set in
+  `mcr13-visual-mg-diag`, `-obj`, `-orig`, `mcr13-r47-machinegun-audio-a`,
+  `mcr13-r48-machinegun-edge-a`, `mcr13-r53-w41-airborne-machinegun-a` and
+  `mcr13-t-mg-sustained-a`; `1000000` in `mcr13-w42-mg`. The shim calls the real render
+  only for captured ticks or when the stride matches (`hook_loop_render`). In `-obj` the
+  rendered frames are 510, 540 and 569.
+- `fun_proj_state.bin` (same count and ID pattern in `-diag`, `-obj`, `-orig`): one live projectile with ID 0
+  (subtype 3) at ticks 504–509 and 528–533, and none at 510 or 540. No live shot was rendered.
+- `fun_line_object.bin` (`-obj`, ticks 495–560, 66 rows): every row is byte-identical, with
+  50 nonzero bytes (the initial state). No `0x437660` write occurred on a rendered tick.
+- No `line_run` line appears in any `shim.log` of the 293 QA directories, and no
+  `fun_line_dda.bin` exists in any run.
+
+**Interpretation.** The null result follows from the capture schedule, not from the static
+decode in pass V2, which stands. No shim hook-address or scene-base bug was found.
+
+**Still unverified**
+
+1. The subtype byte `+0xd` of the 40-byte records. No byte store (immediate or register) to
+   `+0xd` in the producer, `FUN_00423a20`/`FUN_00423910` or `FUN_00424610` was found; the
+   search covered the whole dump for byte stores. If `+0xd` is not 3 at draw time, weapon 0
+   never reaches `0x4243ce`, and the route is different. This is the main open point.
+2. Whether `FUN_00423a20`/`FUN_00423910` write `+0x4`, `+0x6`, `+0x8`, `+0x20` and `+0x24`
+   (not traced in this pass).
+3. The line object's format and colour (pass V2) and the pixel output.
+
+**Shim change (not built into `analysis/raw/qa-harness/bin`)**
+
+`FUN_SCENE_BUCKETS=1` (`analysis/qa_harness/shim/dinput_qa_shim.c`, `dump_scene_buckets`)
+appends a row to `qa-io/fun_scene_buckets.bin` after the render of each captured tick. It is
+read-only. Row layout (little-endian `u32` unless noted): row bytes (whole row), captured tick,
+game tick, counts at `scene+0xdedc..0xdeec` (five words), overflow `scene+0x1afdc`, draw-list
+heads `+0x1ac04`, `+0x1ac08`, `+0x1ac0c`, chain length, bucket-3 count (capped at 400). Then,
+per chain node (from `+0x1ac04`, linked by `+0x10`), a `u32` scene offset and the node's first
+40 bytes. Then the bucket-3 records (40 bytes each, `scene+0x91a4`) and the 0x100-byte line
+object at `scene+0x1085c`. The file compiles and links with the `build_shim.py` flags into
+`build/agent-visual/shim-check/` (clang `-Werror`, `lld-link`). It was not run.
+
+**Next capture (not run; for the owner of the Wine runs)**
+
+Keep the pose-preparation, `FUN_PROJ_STATE_*` and `KEY` lines from
+`mcr13-visual-mg-diag/config.txt`, and set:
+
+```
+MAX_SIM_TICKS=560
+RENDER_STRIDE=1000000000
+FUN_TRACE=1
+FUN_LINE_PIXELS=1
+FUN_SCENE_BUCKETS=1
+FUN_CAPTURE=505
+FUN_CAPTURE=530
+```
+
+Use `MCR_QA_CAPTURE_PRE_HUD=1` for the pre-HUD frames. Expected results: `fun_line_object.bin`
+rows at 505 and 530 change if `0x437660` runs; `shim.log` gains `line_run call=` lines if
+`0x437750` runs; `fun_scene_buckets.bin` shows whether bucket-3 records carry `+0xd = 3`
+(question 1). Keep the runner's isolation, bounded execution and per-run cleanup.
+
+**Native viewer.** Unchanged. The path is not conclusive: the subtype byte, the record fields,
+the line-object format and the pixel routine are unverified, so the 3x3 marker stays.
