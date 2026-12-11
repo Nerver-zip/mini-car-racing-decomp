@@ -70,39 +70,46 @@ Tolerance on projectile fields 2e-5 (`fun_pair_compare.py`). Counts of shots and
   `--collision` and finds no P0-P1 contact (closest approach 0.30 at the start). The first hit
   registers, and P1 keeps its speed (1.02 to 1.06 across the hit).
 
-## Scenario 5: engine level 3 drive, Nitro and Jumpjets (partial, not verified)
+## Scenario 5: engine level 3 drive, Nitro and Jumpjets (verified, bounded)
 
 Captured with `analysis/qa_harness/fun_upgrade_runtime.py` (headless runner, gate refs
-`mcr13-r13-upg-refs-m3`, 4 s garage gap, 900 ticks, throttle 500 to 900). Both capture configs
-lack `FUN_EXTRA_TRACE=1` and `FUN_EXTRA_DIK=0x39`, which the earlier working special runs set
-(for example `mcr13-r15-jump-space-a`). The extra key in the QA mask was therefore most likely
-never delivered to the Original (inferred), and no extra state was traced. Whether the garage
-purchase itself registered is unknown: a missing `fun_extra.bin` and a zero `observed_special`
-(which records only Ram-Booster and Active armor) do not show it.
+`mcr13-r13-upg-refs-m3`, 4 s garage gap, 900 ticks, throttle 500 to 900, purchased extra on
+`--special`). The first two runs (`mcr13-nitro-m4-e3-a`, `mcr13-jump-m3-e3-a`) lacked
+`FUN_EXTRA_TRACE=1` and `FUN_EXTRA_DIK=0x39`. Without the DIK the extra key never reached the
+Original: there is no `fun_extra.bin` and the charge was not consumed. With both settings
+(`mcr13-v5-nitro-m4-e3-b`, `mcr13-v5-jump-m3-e3-b`, shim config `FUN_EXTRA_TRACE=1`,
+`FUN_EXTRA_DIK=0x39`) the press registers: the charge column of `fun_extra.bin` goes 1 to 0 at
+tick 504 in both runs. The divergence seen in the first pair was a capture-configuration error on
+the Original side; the native replay (which presses the extra) was correct for the motion the
+Original actually produced.
 
-| Run (raw, ignored) | Model, engine | Original (observed) | Native replay | Ticks | Max error | First mismatch |
+| Run (raw, ignored) | Model, engine, extra | Original (observed) | Native replay | Ticks | Max error | First mismatch |
 | --- | --- | --- | --- | ---: | --- | --- |
-| `mcr13-nitro-m4-e3-a` | Van (4), engine 3 | speed 1.727 at 550, 2.599 at 600; health 92 at 636, 90 at 681 | extra key removed | 900 | x 0, y 0, vx 1e-6, vy 0, health 0 | none |
-| `mcr13-nitro-m4-e3-a` | same | same | Nitro key pressed (`0x100` at 500:506, as captured) | 900 | x 0.633, y 0.673, vx 2.17, vy 1.65, health 10 | y at 505 |
-| `mcr13-jump-m3-e3-a` | Pickup (3), engine 3 | speed 1.830 at 550, 2.545 at 600; health 92 at 635, 89 at 676 | extra key removed | 900 | x 4.7e-7, y 2.4e-7, vx 6e-7, vy 4.2e-7, health 0 | none |
-| `mcr13-jump-m3-e3-a` | same | same | Jumpjets key pressed (`0x100`) | 900 | x 0.966, y 1.842, vx 1.695, vy 2.484, health 11 | y at 506 (z at 505) |
+| `mcr13-nitro-m4-e3-a` (no DIK) | Van (4), engine 3, Nitro | no press reached the Original; speed 1.727 at 550, 2.599 at 600 | Nitro key pressed | 900 | x 0.633, y 0.673, vx 2.17, vy 1.65, health 10 | y at 505 |
+| `mcr13-nitro-m4-e3-a` (no DIK) | same | same | extra key removed | 900 | x 0, y 0, vx 1e-6, vy 0, health 0 | none |
+| `mcr13-jump-m3-e3-a` (no DIK) | Pickup (3), engine 3, Jumpjets | no press reached the Original; speed 1.830 at 550, 2.545 at 600 | Jumpjets key pressed | 900 | x 0.966, y 1.842, vx 1.695, vy 2.484, health 11 | y at 506 |
+| `mcr13-jump-m3-e3-a` (no DIK) | same | same | extra key removed | 900 | x 4.7e-7, y 2.4e-7, vx 6e-7, vy 4.2e-7, health 0 | none |
+| `mcr13-v5-nitro-m4-e3-b` | Van (4), engine 3, Nitro (ID 1, charge 1) | charge 1 to 0 at 504; speed 2.786 at 550, 3.348 at 600 | Nitro ID 1, key 500 to 505 | 900 | x 5.9e-7, y 2.5e-7, vx 9.2e-7, vy 5.4e-7, health 0 | none |
+| `mcr13-v5-jump-m3-e3-b` | Pickup (3), engine 3, Jumpjets (ID 0, charge 1) | charge 1 to 0 at 504; launch `vz` 0.88; speed 0.088 at 550, 0.086 at 600 | Jumpjets ID 0, key 500 to 505 | 900 | x 2.5e-7, y 1.3e-7, vx 7.4e-7, vy 3.7e-7, z 1.7e-9, vz 1.0e-8, health 0 | none |
 
-- **Engine level 3 (observed, native-exact):** on model 4 and model 3 the drive without any extra key matches
-  the Original over all 900 ticks (worst 1e-6). Model 4 is pinned by `tests/fun_upgrade_drive_asset_test.cpp`
-  (speed and y at 550 and 600, health at 600 and 690). Model 3 is evidence only; it has no pinned test.
-- **Nitro and Jumpjets (not verified):** the divergence in the table comes from the replay, not the engine.
-  `fun_drive_compare.py` derives the extra from the manifest's requested special cell, even with
-  `--extra-id -1`, so it presses an extra the Original's motion shows no sign of. Removing the extra key
-  makes both runs exact. This is a capture-configuration error, not a native difference, so
-  `docs/DEVIATIONS.md` gets no entry. The stored round-15 Nitro run (`mcr13-r15-nitro-space-b`, model 7,
-  levels 0,0,0) replays exactly with the extra on and off, so it does not isolate the boost and adds no
-  Nitro evidence. A Nitro or Jumpjets check needs a capture with both config lines and a confirmed press.
+- **Engine level 3 (observed, native-exact):** the drive with no extra key matches the Original over
+  all 900 ticks (worst 1e-6) on model 4 and model 3.
+- **Nitro (observed, native-exact):** on model 4, level 3, the boosted drive matches over 900 ticks.
+  The boost is visible in the Original: planar speed 2.786 at 550 against 1.727 without the press.
+  `tests/fun_upgrade_drive_asset_test.cpp` pins the boosted speeds at 550 and 600.
+- **Jumpjets (observed, native-exact):** on model 3, level 3, the launch and the charge match over 900
+  ticks; the launch `vz` residual is 5e-9. The Original's planar speed drops to 0.088 at 550 with the
+  press (1.830 without it). The cause of that drop is not analysed here. The test
+  `tests/fun_upgrade_drive_asset_test.cpp` pins the speeds at 550 and 600.
+- Not covered: other models, upgrade levels other than 0 and 3, slopes, and the press timing other than
+  500 to 505. `docs/DEVIATIONS.md` gets no entry: no native difference was found.
 
 ## Test status
 
 - `tests/fun_rear_pair_asset_test.cpp`: the five new cases (EMP moving miss and hit, Swarmer, Disruptor, glue,
   cluster) pass on the canonical DAT (`fun-rear-pair-local-asset`).
-- `tests/fun_upgrade_drive_asset_test.cpp` (new, `fun-upgrade-drive-local-asset`): passes on the canonical DAT.
+- `tests/fun_upgrade_drive_asset_test.cpp` (new, `fun-upgrade-drive-local-asset`): passes on the canonical DAT,
+  including the Nitro (model 4) and Jumpjets (model 3) boosted speeds.
   Both targets are declared in `CMakeLists.txt` and skip cleanly (exit 77) without the DAT.
 
 ## Disclosures
@@ -115,5 +122,5 @@ purchase itself registered is unknown: a missing `fun_extra.bin` and a zero `obs
 
 ## Not done in this note
 
-- Nitro and Jumpjets boost, against the Original, on any model at an upgrade level above 0 (scenario 5).
+- Nitro and Jumpjets boost, against the Original, on models other than 3 and 4 or at upgrade levels other than 3 (scenario 5).
 - Moving-target penetration of two moving cars, and glue or cluster contact on P0.

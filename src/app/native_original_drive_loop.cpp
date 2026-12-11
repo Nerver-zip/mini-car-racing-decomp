@@ -939,6 +939,22 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 state.vel_x = state.vel_y = 0.0;
                 std::cout << "fun_qa_fixture=weapon_occlusion_pose tick=399" << std::endl;
             }
+            // QA-only counterpart of the prepared Original machine-gun pose
+            // (MCR-13 pass V5, FUN_PREPARE_POSE at race tick 499 for the run
+            // mcr13-v4-mg-line-c). Native tick 400 is Original tick 504, the first
+            // machine-gun fire; the car is static until then, as in the Original.
+            if (fun_session && !qa_script.empty() && qa_script_tick == 400U &&
+                std::getenv("MCR_QA_FUN_MG_POSE") != nullptr) {
+                state.pos_x = 5.482646;
+                state.pos_y = -2.439214;
+                state.pos_z = 0.0;
+                state.yaw = 3.141593;
+                state.forward_x = -1.0;
+                state.forward_y = 0.0;
+                state.forward_z = 0.0;
+                state.vel_x = state.vel_y = 0.0;
+                std::cout << "fun_qa_fixture=mg_pose tick=400" << std::endl;
+            }
             // Prepared world-43 Missile ascent, matching the Original car at
             // its tick 503; projectile updates remain on the normal path.
             if (fun_session && !qa_script.empty() && qa_script_tick == 400U &&

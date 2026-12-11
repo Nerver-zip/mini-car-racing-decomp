@@ -728,6 +728,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 keep_capture = name == "keep" and track == 0
                 if capture_output is not None and (track == track_count - 1 or keep_capture):
                     capture_output.mkdir(parents=True, exist_ok=True)
+                    if env.get("MCR_QA_SAVE_PROCESS_LOG") and process_log.is_file():
+                        # Opt-in: keep the viewer's stdout (QA probes) with the captures.
+                        shutil.copyfile(process_log, capture_output / f"{name}-track-{track}-process.log")
                     with Image.open(selected_frame) as image:
                         image.convert("RGB").save(
                             capture_output / f"{name}-track-{track}.png",
