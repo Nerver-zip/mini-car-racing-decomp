@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 projectile impact slots: accepted-hit visuals of FUN_00412650 and FUN_004128f0"
-summary: "Static decode and captures of the impact effects that the Original spawns on vehicle hits (FUN_00412650) and terrain hits (FUN_004128f0). The native viewer now draws the Missile (ID 3) accepted-hit explosion, slot 13, with captured frame timing, float32 position and a bounded pixel comparison. Other IDs are decoded, unit-tested and implemented as static ports, with no captured visual. Terrain impacts are not implemented."
+summary: "Static decode and captures of the impact effects of the vehicle-hit dispatch (FUN_00412650) and the terrain emitter (FUN_004128f0). Original records are captured for machine gun (ID 0), Homing (1), Plasma (2), Missile (3), Swarmer (5), Quantumtorpedo (7) and Disruptor (8) vehicle hits and for terrain expiries. The native list matches the captured slot, frame, countdown, victim and position fields. Pixels, mine/cluster visuals and RNG consumption remain open."
 category: evidence
 status: current
 tags:
@@ -21,14 +21,15 @@ Pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f2518
 
 | Item | Status |
 | --- | --- |
-| Missile (ID 3) accepted-hit explosion, slot 13, world effect at the projectile | **Implemented and compared.** Native record timing matches 8 of 8 sampled frame indices; float32 position identical; explosion pixels match wherever the background matches (see below). |
-| Vehicle-hit IDs 1, 5, 9 (default branch, slot 13 world) | **Implemented from the same static branch as ID 3.** No capture. |
-| Vehicle-hit ID 7 (slot 20 world) and ID 8 (slot 19 attached) | **Implemented from static decode and the captured sprite-object values.** No capture. |
-| Vehicle-hit ID 2 (slot 15 attached, contact point) | **Implemented from static decode.** Uses the EMP contact effect's bank. No capture. |
-| Vehicle-hit ID 0 (machine gun, slot 11 attached, gated by a fourth argument) | **Not implemented.** The gate argument's source is not decoded. |
-| Terrain impacts (`FUN_004128f0`, ground, edge and EMP lifetime) | **Static only; not implemented.** |
-| Mine, EMP mine and cluster visuals (the `0x40fcd5..0x410219` emitter family) | **Static only; not decoded by kind.** |
-| Shared 140-entry effect pool saturation | **Not reconstructed.** Each new list caps at 140. |
+| Missile (ID 3) accepted-hit explosion, slot 13 | Implemented and compared (see the Missile section). |
+| Vehicle-hit IDs 0, 1, 2, 5, 7 and 8 | Implemented. Record-compared in six prepared standoff pair replays, with every snapshot and every position bit-exact ([Native comparison (2026-12-11)](#native-comparison-2026-12-11)). Pixels not compared. ID 9 has no Original capture. |
+| ID 0 (machine gun) vehicle hit, slot 11 attached | Implemented. Gate decoded: arg4 is the victim's health not below zero after the hit (`FUN_0040c840` on `+0x908`). Captured in `mcr13-t3-mg-hit-b`. |
+| Terrain expiries (`FUN_004128f0`): ground and edge for every ID; lifetime for ID 6 only | Implemented: slot table, expiry filter, shot layer, expiry position, world victim -1. Compared in three runs (see the native comparison). Lifetime expiry for ID 6 is not captured. |
+| Mine, EMP mine and cluster visuals (`0x40fcd5..0x410219` emitter family) | Not captured. The mine and cluster runs had empty effect pools at the captured ticks. Open. |
+| Pool capacity | The native list caps at 140 entries. Original pool saturation is not compared. |
+| Slot 24 (destruction) and slot 14 (ambient) | Observed, not modelled by this list. Slot 24 appears with the Quantumtorpedo kill in `mcr13-t9-quantum-hit-a` (37 records, excluded from the comparison). Slot 14 appears in `mcr13-t2-mg-hit-a` before any hit. |
+| Viewer draw | Slot 11 bank (DAT 357 offset 130138, 10 frames) is loaded and drawn in `native_race_viewer.cpp`. No pixel comparison exists for any new slot. |
+| RGB565 pixels and RNG consumption | Not measured for these spawns. |
 
 ## Static decode (observed in `analysis/raw/mcr13-combat/text.dis`)
 
@@ -123,15 +124,38 @@ Native capture `analysis/raw/qa-harness/mcr13-m-missile-impact-native`, made wit
 - **Raw registered RGB565 (not explosion-only).** `analysis/qa_harness/fun_missile_impact_frame_compare.py mcr13-v-armor-ctrl-a/qa-io/frames mcr13-m-missile-impact-native` finds 0 of 27,075 background pixels different at every pair, with the target excluded. Crop (8,925 px) and box (952 px) mismatches, Original/native: 530/426 (pre-hit baseline) crop 1,033, box 570; 531/427 crop 806, box 343; 532/428 crop 794, box 340; 536/432 crop 589, box 175; 545/441 crop 646, box 250. These include car paint, and the baseline pair already differs, so they are not used as parity evidence.
 - **Not explained.** Native 426 to 427 changes 570 pixels outside the explosion box. Probably a native trail or smoke draw; unverified.
 
+## Native comparison (2026-12-11)
+
+Method (observed): `analysis/qa_harness/fun_pair_compare.py` runs `fun_pair_replay.cpp` with `FUN_PAIR_PRINT_IMPACTS=1` for each prepared standoff run (P0 pose at tick 499, weapon and fire script from the manifest, parked P1, world 41). Every captured Original `scene_effects` snapshot up to the replay end is compared on the impact slots (11, 13, 15, 16, 18, 19, 20): slot, frame, countdown, layer and victim exactly, and position as float32.
+
+**Replay fire tick 504.** Each Original run's `fun_proj_state.bin` first holds a projectile at tick 504 (weapon 0, 1, 2, 5, 7 and 8 all), although the scripted fire is at 500. The pair replay therefore uses `--fire-tick 504 --hold-until 510`. Earlier runs at fire tick 500 matched only at a constant native offset of -4 ticks. The projectile travel time from spawn to first hit is 24 ticks in both versions (MG: Original spawn 504, hit 528; native spawn 500, hit 524), so the offset is the spawn latency, not an effect timing difference.
+
+| Run | Weapon | Snapshots | Original records | Native records | Snapshots match | Positions bit-exact |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mcr13-t3-mg-hit-b` | 0 (MG) | 39 | 13 | 13 | 39 of 39 | 13 of 13 |
+| `mcr13-t6-homing-hit-d` | 1 (Homing) | 23 | 19 | 19 | 23 of 23 | 19 of 19 |
+| `mcr13-t7-plasma-hit-a` | 2 (Plasma) | 59 | 9 | 9 | 59 of 59 | 9 of 9 |
+| `mcr13-t8-swarmer-hit-a` | 5 (Swarmer) | 99 | 30 | 30 | 99 of 99 | 30 of 30 |
+| `mcr13-t9-quantum-hit-a` | 7 (Quantumtorpedo) | 119 | 37 impact (37 slot-24 excluded) | 37 | 119 of 119 | 37 of 37 |
+| `mcr13-t10-disruptor-hit-a` | 8 (Disruptor) | 119 | 125 | 125 | 119 of 119 | 125 of 125 |
+
+Terrain expiries (`analysis/qa_harness/fun_proj_compare.py`, native replay `fun_proj_native_replay.cpp`, which takes the expiries of the world projectile list):
+
+- `mcr13-t1-mg-wall-a`: 29 snapshots, 24 records, all matched, all positions bit-exact.
+- `mcr13-t11-missile-wall-a` (Missile edge and wall): 59 snapshots, 15 records, all matched. Maximum position difference 7.45e-9 (one float32 ULP, in z); no record is bit-exact in all three coordinates.
+- `mcr13-r202-w43-plasma-original` (Plasma ground): 7 snapshots, 2 records, all matched, bit-exact.
+
+Limits (observed and inferred): the replay fire tick is calibrated to the Original's observed spawn tick, so these matches do not measure the native game's own fire-to-spawn latency (unverified). The earlier fire-tick-500 result is preserved in this note only; the stored `pair_compare.json` files now hold the 504 results. The victim field of world effects was corrected to -1 during this session (the native list had stored the struck car index), which is why the terrain and vehicle comparisons above were rerun after the fix.
+
 ## Native implementation
 
-- `include/mcr/simulation/fun_projectile_impact_effects.hpp`: the slot definitions (countdown, frames, loop flag), the
-  vehicle-hit IDs above, the 140-entry list, the update of `FUN_00407950` and the one-shot end at the frame count.
-  Attached entries keep the contact-local point and the victim.
-- `src/app/native_original_drive_loop.cpp`: `projectile_impacts` beside the Laser and EMP lists (`add` at lines 1416 and 1468, `step` at 1673, publication loop at 1774). The EMP and Laser lists are unchanged.
-- `src/app/native_race_viewer.cpp`: loads DAT 357 banks 178661 (slot 13, 19 frames), 565031 (slot 19, 9 frames) and 575374 (slot 20, 29 frames) and selects the bank by slot (switch at line 4656). The draw path is the existing EMP compositor path.
-- `tests/fun_projectile_impact_test.cpp` (`fun-projectile-impact`): the captured Missile timeline (frames and
-  countdowns at 531 to 587), the attached and world ID sets, blocked hits and the table values.
+- `include/mcr/simulation/fun_projectile_impact_effects.hpp`: slot definitions (countdown, frames, loop flag); the vehicle-hit ID table (`add`, including the ID 0 gate `hit.weapon_id == 0 && hit.destroyed_after_hit`); `add_terrain` for expiries (`fun_terrain_impact_slot`: 0, 5, 9 to slot 11; 1, 3 to 13; 2, 6 to 15; 4 to 16; 7 to 20; 8 to 19; lifetime only for ID 6); the 140-entry list; `step`, the update of `FUN_00407950`. Attached entries keep the victim and the contact-local point; world entries store `kWorldVictim` (-1).
+- `include/mcr/simulation/fun_front_projectile_world.hpp`: `Hit::destroyed_after_hit`, and `FunProjectileExpiryEvent::layer`.
+- `include/mcr/simulation/combat_scenario.hpp`, `src/simulation/combat_scenario.cpp`, `include/mcr/simulation/fun_participant_combat.hpp`, `src/simulation/fun_participant_combat.cpp`: the list is fed per participant by `add(hits)` and `add_terrain(expired)` and advanced once per tick.
+- `src/app/native_original_drive_loop.cpp`: `projectile_impacts` beside the Laser and EMP lists. Fed by `add(hits)` and `add_terrain(world().expired())`; hosted front worlds feed `add_terrain(expired(i))`.
+- `src/app/native_race_viewer.cpp`: loads DAT 357 banks 130138 (slot 11, 10 frames), 178661 (slot 13, 19 frames), 565031 (slot 19, 9 frames) and 575374 (slot 20, 29 frames), selected by slot in the draw switch. The draw path is the existing EMP compositor path.
+- `tests/fun_projectile_impact_test.cpp` (`fun-projectile-impact`): captured timelines for Missile, MG, Homing, Plasma, Quantumtorpedo and Disruptor; the ID 0 gate; the terrain slot table; the terrain expiry filter; MG and Plasma ground terrain timelines.
+- `analysis/qa_harness/fun_proj_compare.py`: `compare_impact_effects` (slot-filtered, with the best constant tick offset reported); `fun_pair_compare.py` runs the same comparison for pair replays.
 - `analysis/scripts/mcr-fun-frontend-smoke.py`: the EMP impact hit check accepts weapon 3 when the Missile match flag is set.
 
 ## Shim research dumps
@@ -142,9 +166,11 @@ Native capture `analysis/raw/qa-harness/mcr13-m-missile-impact-native`, made wit
 
 ## Not verified and remaining
 
-1. Captures for IDs 1, 2, 5, 7, 8 and 9 (static implementation only).
-2. Attached-effect motion for a moving victim, and shared-pool saturation.
-3. Terrain impacts (`FUN_004128f0`) and the ID 0 gate argument, plus the mine, EMP mine and cluster emitters
-   (`0x40fcd5..0x410219`, `0x420341`, `0x423005`, `0x423065` callers).
-4. Explosion-difference pixels after Original 531 (only raw RGB565 counts exist for 532, 536 and 545), and native explosion frames 14 to 18.
-5. The 570-pixel native-only change at tick 427.
+1. Pixels (RGB565) of the new vehicle-hit and terrain effects: no explosion-difference comparison has been run for IDs 0, 1, 2, 5, 7, 8 or for terrain expiries.
+2. RNG consumption of the spawn path: not instrumented. The cosmetic cue draws are covered in `MCR-13-COMBAT-PRESENTATION.md`.
+3. The native game's own fire-to-spawn latency (the pair replays were calibrated to the Original's spawn tick 504).
+4. ID 9 (Original capture) and ID 6 lifetime expiry (Original capture).
+5. Attached-effect motion for a moving victim, and pool saturation at 140 entries.
+6. Mine, EMP mine and cluster emitters (`0x40fcd5..0x410219`, `0x420341`, `0x423005`, `0x423065` callers).
+7. Explosion-difference pixels after Original 531 (only raw RGB565 counts exist for 532, 536 and 545), and native explosion frames 14 to 18.
+8. The 570-pixel native-only change at tick 427 in the Missile fixture.

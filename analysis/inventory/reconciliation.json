@@ -1167,6 +1167,7 @@
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
@@ -1930,6 +1931,7 @@
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
@@ -1945,6 +1947,7 @@
      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
@@ -8627,7 +8630,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the key 399 logged twice on Laser hits and 409 on ID-9 hits; the table reads are proven statically",
      "implementation_status": "ANALYZED",
-     "limitations": "Blocked hits emit no impact. Impact visuals (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`): the dispatch spawns one effect per accepted hit by ID (slot 13 world for IDs 1, 3, 5, 9; slot 20 world for 7; slot 15 attached for 2; slot 19 attached for 8; Laser and EMP keep their lists). The Missile explosion is drawn natively (captured timing 8 of 8 frames, identical float32 position, explosion pixels match where backgrounds match; D-41 closed). ID 0 (slot 11, gated by arg4) is not implemented. IDs 1, 2, 5, 7, 8 and 9 are static ports without captures. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Native Laser hits now produce attached nine-frame effects with captured frame timing and bounded in-game improvement; shared-pool saturation, global depth order and moving-target presentation remain open ([round 132](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-attached-laser-impacts-round-132)). EMP ID-6 hit effects, sampled frame progression and one initially stationary victim recoil are documented in [rounds 156\u2013166](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); pixel parity and complete ordering remain open. Hazard D3 is not established.",
+     "limitations": "Blocked hits emit no impact. Impact visuals (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`): the dispatch spawns one effect per accepted hit by ID (slot 13 world for IDs 1, 3, 5, 9; slot 20 world for 7; slot 15 attached for 2; slot 19 attached for 8; Laser and EMP keep their lists). The Missile explosion is drawn natively (captured timing 8 of 8 frames, identical float32 position, explosion pixels match where backgrounds match; D-41 closed). ID 0 (slot 11 attached, gated by arg4: the victim's health is not below zero after the hit) is implemented and captured (`mcr13-t3-mg-hit-b`). IDs 0, 1, 2, 5, 7 and 8 match the Original's effect records in six prepared standoff pair replays (2026-12-11: every snapshot matches, positions bit-exact at fire tick 504; pixels not compared). ID 9 is a static port without a capture. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Native Laser hits now produce attached nine-frame effects with captured frame timing and bounded in-game improvement; shared-pool saturation, global depth order and moving-target presentation remain open ([round 132](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-attached-laser-impacts-round-132)). EMP ID-6 hit effects, sampled frame progression and one initially stationary victim recoil are documented in [rounds 156\u2013166](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); pixel parity and complete ordering remain open. Hazard D3 is not established.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/combat_cues.cpp",
@@ -8654,7 +8657,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded single-key terrain requests; ID-0 variant selection is static and native-tested",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The live path now consumes a separate cosmetic RNG draw for each eligible terrain request. One prepared ID-0 boundary expiry matches key 388 and position with captured RNG state ([round 48](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-48-machine-gun-boundary-impact-variant)); other variants and complete RNG interleaving remain unverified ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Its visual spawns through `FUN_00407850` (slots 11, 13, 15, 16, 19 and 20 by ID, `MCR-13-PROJECTILE-IMPACT-SLOTS.md`) are not implemented.",
+     "limitations": "The live path now consumes a separate cosmetic RNG draw for each eligible terrain request. One prepared ID-0 boundary expiry matches key 388 and position with captured RNG state ([round 48](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-48-machine-gun-boundary-impact-variant)); other variants and complete RNG interleaving remain unverified ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Its visual spawns through `FUN_00407850` are implemented for ground and edge expiries of every ID and the lifetime expiry of ID 6 (`fun_terrain_impact_slot`, `MCR-13-PROJECTILE-IMPACT-SLOTS.md`). Three captured runs match the Original records (MG terrain `mcr13-t1-mg-wall-a`, 24 records; Missile wall `mcr13-t11-missile-wall-a`, 15 records, z one float32 ULP off; Plasma ground `mcr13-r202-w43-plasma-original`, 2 records; 2026-12-11). Pixels, the ID-6 lifetime capture and RNG interleaving of the spawn remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Terrain impact emitter for a front shot: reads the slot's weapon id and position, draws one cosmetic LCG value for the row count, and enqueues the terrain row through `0x412960`. Its three callers are the ground, edge and lifetime expiries.",

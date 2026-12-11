@@ -1166,17 +1166,19 @@
   },
   "fn_00412650": {
    "fidelity": "verified_bounded",
-   "scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. EMP ID-6 effect creation, sampled frame progression and one initially stationary victim recoil are recorded in MCR-13-MISSILE-VISUAL.md; pixel parity, other RNG consumers and complete impact effects remain incomplete.",
+   "scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. EMP ID-6 effect creation, sampled frame progression and one initially stationary victim recoil are recorded in MCR-13-MISSILE-VISUAL.md. Impact effect records of IDs 0, 1, 2, 3, 5, 7 and 8 match the Original in prepared pair replays (MCR-13-PROJECTILE-IMPACT-SLOTS.md, 2026-12-11); pixel parity, other RNG consumers, the mine emitters and ID 9 remain incomplete.",
    "evidence": [
     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
-    "analysis/evidence/MCR-13-MISSILE-VISUAL.md"
+    "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
+    "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md"
    ]
   },
   "fn_004128f0": {
    "fidelity": "verified_bounded",
-   "scope": "One prepared machine-gun edge expiry matches original key, tick and position with the captured RNG state; bounded single-key terrain requests also match. Other terrain variants, unseeded gameplay and complete shared RNG interleaving remain unverified.",
+   "scope": "One prepared machine-gun edge expiry matches original key, tick and position with the captured RNG state; bounded single-key terrain requests also match. Terrain effect records (slot, frame, countdown, victim, position) match the Original for MG, Missile and Plasma expiries (MCR-13-PROJECTILE-IMPACT-SLOTS.md, 2026-12-11); the ID-6 lifetime expiry is implemented but not captured. Other terrain variants, unseeded gameplay and complete shared RNG interleaving remain unverified.",
    "evidence": [
-    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
+    "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+    "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md"
    ]
   }
  },
@@ -1383,7 +1385,7 @@
   },
   "fn_00412650": {
    "items": [
-    "D-41 (closed for the vehicle-hit path): the Original spawns one impact effect per accepted hit by weapon ID. The native list covers IDs 1, 3, 5, 9 (slot 13 world), 7 (slot 20 world), 2 (slot 15 attached) and 8 (slot 19 attached). Missile (ID 3) is captured: record timing 8 of 8 sampled frames, float32 position identical, explosion pixels match where backgrounds match (MCR-13-PROJECTILE-IMPACT-SLOTS.md). IDs 1, 2, 5, 7, 8 and 9 are static ports without captures. ID 0 (slot 11, gated by arg4) and the terrain dispatch FUN_004128f0 are not implemented. Absorbed hits spawn nothing."
+    "D-41 (closed for the vehicle-hit path): the Original spawns one impact effect per accepted hit by weapon ID. The native list covers IDs 1, 3, 5, 9 (slot 13 world), 7 (slot 20 world), 2 (slot 15 attached) and 8 (slot 19 attached). Missile (ID 3) is captured: record timing 8 of 8 sampled frames, float32 position identical, explosion pixels match where backgrounds match (MCR-13-PROJECTILE-IMPACT-SLOTS.md). IDs 0, 1, 2, 5, 7 and 8 are record-compared in six prepared standoff pair replays (2026-12-11, every snapshot matches, positions bit-exact at fire tick 504; pixels not compared). ID 0 (slot 11, gated by arg4) is implemented and captured. ID 9 is a static port without a capture. The terrain dispatch FUN_004128f0 is implemented for expiries (see its entry). Absorbed hits spawn nothing."
    ],
    "fidelity": "known_divergence"
   },

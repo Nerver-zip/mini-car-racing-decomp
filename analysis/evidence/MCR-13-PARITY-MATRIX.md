@@ -101,6 +101,24 @@ Native: `include/mcr/simulation/fun_front_projectile_world.hpp`,
 | 8 | Disruptor | Persists; per-shot hit mask (`FUN-DISRUPTOR-PERSISTENCE`) | Persists after a hit; one projectile carries hit bits for aligned targets | `combat-scenario` (aligned targets), `fun-projectile-owner` | direct observation: garage-bought hit on a parked Micro from a Pickup (`mcr13-disruptor-m3-a`, native exact over 402 rows, worst 0); penetration of two aligned parked cars (`mcr13-three-disruptor-diag-b`: P1 60 to 20 at 528, P2 60 to 20 at 548, P0 untouched; three-car native replay exact over 402 rows per car, worst 0) + prepared (`mcr13-w42-disruptor`, 8.8e-8) | verified (bounded: parked opponents, two-car and three-car, one launch; one moving opponent penetrated once, Pickup model 3) | Penetration of a moving second vehicle: `mcr13-disruptor-moving-a` (round 19): P1 driven across the shot is hit once at 536 (60 to 40), no second hit to tick 900, native exact (397 rows, projectile worst 4.9e-9). Two moving vehicles not captured. World 43 not run. A second three-car launch timed out in the menus (`mcr13-three-disruptor-a`). |
 | 9 | Cluster fragment | Eight shots, reflects (prepared owner hit, three reflections); spawn at mine expiry | Eight fragments on clustermine expiry; reflect; attributed to the deployer | `fun-rear-contact` (natural expiry reports the deployer; hit-consumed cluster makes none), `fun-projectile-owner`, `fun-rear-pair-local-asset`, `fun-rear-pool` | direct observation: purchased expiry at tick 612 with eight fragments (`mcr13-w42-clustermine`, 5.0e-9; `mcr13-cluster-m6-rear-a`, 7.7e-9 over 202 rows) + fragment hit on a parked P1 (`mcr13-cluster-m6-frag-b`: P1 60 to 40 at 739, native exact over 302 rows, worst 1.1e-8) | verified (bounded: natural expiry with eight fragments; fragment hit on a parked car) | Moving car: `mcr13-cluster-moving-a` (round 19) takes fragment hits at 668 (60 to 40, at 1.06 units/s) and 687 (40 to 20), native exact (302 rows; projectile worst 5e-9; the native pass adds no P0-P1 contact). Fragment reflection on a moving car is not captured. Full-pool eviction is compared in a prepared original allocator clone (round 65, `MCR-13-REAR-POOL-LIMITS.md`); full-pool fragment expiry remains unobserved. Visual: the native viewer draws DAT 357 effect 22 (8x7 BM15, one frame; [LASER evidence, pass V1](MCR-13-LASER-PRESENTATION.md#observed-in-existing-original-captures-pass-v1)) through the type-1 sprite compositor. No original fragment frame has been captured, so pixel parity is not claimed. |
 
+### Accepted-hit and terrain impact effects (2026-12-11)
+
+Scope: the sprite effect pool entries the Original spawns for accepted vehicle hits (`FUN_00412650`) and projectile terrain expiries (`FUN_004128f0`), in `MCR-13-PROJECTILE-IMPACT-SLOTS.md`.
+
+| Weapon | Effect records (Original vs native) | Evidence class | Status | Remaining |
+| --- | --- | --- | --- | --- |
+| 0 Machine gun | Vehicle hit, slot 11 attached (`mcr13-t3-mg-hit-b`, 13 vs 13 bit-exact); terrain expiries (`mcr13-t1-mg-wall-a`, 24 vs 24 bit-exact) | direct observation + prepared replay | verified (records only) | Pixels; RNG of the spawn; ID-0 visual in the native window |
+| 1 Homing | Vehicle hit, slot 13 world (`mcr13-t6-homing-hit-d`, 19 vs 19) | direct observation + prepared replay | verified (records only) | Pixels |
+| 2 Plasma | Vehicle hit, slot 15 attached (`mcr13-t7-plasma-hit-a`, 9 vs 9); ground expiry (`mcr13-r202-w43-plasma-original`, 2 vs 2) | direct observation + prepared replay | verified (records only) | Pixels |
+| 3 Missile | Vehicle hit slot 13 (earlier capture, timing and position exact); edge and wall expiry (`mcr13-t11-missile-wall-a`, 15 vs 15, z one float32 ULP off) | direct observation | verified (records only) | Pixels after 531; 570-pixel native change at 427 |
+| 5 Swarmer | Vehicle hit, slot 13 world (`mcr13-t8-swarmer-hit-a`, 30 vs 30) | direct observation + prepared replay | verified (records only) | Pixels |
+| 7 Quantumtorpedo | Vehicle hit, slot 20 world (`mcr13-t9-quantum-hit-a`, 37 vs 37 impact records; 37 slot-24 destruction records excluded) | direct observation + prepared replay | verified (records only) | Slot 24 not modelled here; pixels |
+| 8 Disruptor | Vehicle hit, slot 19 attached (`mcr13-t10-disruptor-hit-a`, 125 vs 125) | direct observation + prepared replay | verified (records only) | Pixels |
+| 9 Cluster fragment | No capture | static only | not verified | Capture needed |
+| Mines (EMP, standard) | No effect records captured at the tested contacts | none | not captured | Emitters `0x40fcd5..0x410219` |
+
+Prepared replays use fire tick 504, the Original's observed projectile spawn for a scripted fire at 500 (all six runs). The fire-to-spawn latency of the native game is not measured here.
+
 ## 2. Rear items (`FunRearMineWorld`, IDs 0-4)
 
 Native: `include/mcr/simulation/fun_rear_mine_world.hpp` (deploy and contact
