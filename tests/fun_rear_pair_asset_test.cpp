@@ -58,6 +58,7 @@ constexpr std::size_t course_world = 41U;
 constexpr std::size_t model_van = 4U;     // Van: mounts mine, oil, glue, EMP mine, Ram-Booster
 constexpr std::size_t model_cluster = 6U; // mounts all five defense items
 constexpr std::size_t model_micro = 0U;   // P1 in every run
+constexpr std::size_t model_pickup = 3U;  // Pickup: mounts the Disruptor (mcr13-disruptor-moving-a)
 constexpr std::uint64_t end_tick = 900U;  // longest pilot end (homing 900)
 constexpr std::int32_t rear_mine_emp = 3;   // rear IDs: 0 mine, 1 oil, 2 glue, 3 EMP mine, 4 cluster
 constexpr std::int32_t rear_cluster = 4;
@@ -121,6 +122,13 @@ constexpr Pose p0_machinegun_pose{0x4015ee3ac0c62e4dULL, 0xc0038382a12f9011ULL,
                                  0xbdfc306f72d00000ULL, 3.141593};
 constexpr std::int32_t front_homing = 1;   // ID 1 (Homing), bought as weapon:8 in the garage
 constexpr float homing_muzzle_half_extent = 0.13624316453933716F;  // float bits 1040941908 (Van)
+// Pickup muzzle half extent of the Disruptor pilot (float bits 1040926049).
+constexpr std::uint32_t pickup_half_extent_bits = 1040926049U;
+// MCR-13 moving-glue pilot (mcr13-glue-moving-a): P0 (Van) prepared at y = -2.1 (drops glue at 504);
+// P1 (Micro) is driven +Y over 500..598 and reaches the glue at tick 542 at about 1.40 units/s.
+constexpr Pose p0_glue_moving_pose{0x4013691c087442c8ULL, 0xc000cccccccccccdULL,
+                                   0x0000000000000000ULL, 0x3f1921f7cd9ef404ULL,
+                                   0x3feffffffd885918ULL, 1.570796};
 
 // Car-to-car bodies of the Ram-Booster run (original pre-call bytes at tick 598).
 constexpr std::array<float, 4> p1_extents{-0.04513867571949959F, 0.04537500441074371F,
@@ -352,11 +360,12 @@ int main(int argc, char** argv) {
         if (!view) return std::nullopt;
         return *view;
     };
-    std::vector<std::byte> storage_van, storage_cluster, storage_micro;
+    std::vector<std::byte> storage_van, storage_cluster, storage_micro, storage_pickup;
     const auto view_van = load_model(model_van, storage_van);
     const auto view_cluster = load_model(model_cluster, storage_cluster);
     const auto view_micro = load_model(model_micro, storage_micro);
-    if (!view_van || !view_cluster || !view_micro) {
+    const auto view_pickup = load_model(model_pickup, storage_pickup);
+    if (!view_van || !view_cluster || !view_micro || !view_pickup) {
         std::cerr << "FAIL: vehicle model payload\n";
         return 1;
     }
@@ -514,6 +523,75 @@ int main(int argc, char** argv) {
         check(r.p0_health[900] == 80, "fragment hit: the deployer P0 takes no damage");
         check(std::fabs(r.p1_y[499] - (-2.4392135366797447)) < 1e-12,
               "fragment hit: P1 is not displaced at tick 499 (no car-to-car overlap)");
+    }
+    // MCR-13 moving-target pilots (analysis/evidence/MCR-13-MOVING-TARGET-PILOTS.md). P1 (Micro)
+    // is driven +Y from its grid cell by the P1 throttle span [start, end); each case replays one
+    // Original capture. Expected rows are the observed Original health and flag ticks.
+    {
+        // EMP-Missile (ID 6, Van) fired at 516 at the standoff; P1 drives 500..560 (mcr13-emp-moving-b).
+        Setup setup{model_van, p0_homing_pose, -1, 0U, 0U, 0U, 0U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{500U, 560U},
+                    false, false, 6, 516U, 518U, homing_muzzle_half_extent, false, 1U, std::nullopt};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[540] == 60 && r.p1_health[541] == 50,
+              "EMP moving: P1 60 -> 50 at tick 541 (Original row, moving target)");
+        check(r.p1_emp_mask[540] == 0U && r.p1_emp_mask[541] != 0U,
+              "EMP moving: the EMP flag is set at tick 541");
+        check(std::fabs(r.p1_y[540] - (-2.2103316847026746)) < 1e-6,
+              "EMP moving: P1 y at tick 540 matches the Original-compared replay");
+    }
+    {
+        // Swarmer (ID 5, Van) fired at 504; P1 drives 500..560 (mcr13-swarmer-moving-a).
+        Setup setup{model_van, p0_homing_pose, -1, 0U, 0U, 0U, 0U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{500U, 560U},
+                    false, false, 5, 504U, 506U, homing_muzzle_half_extent, false, 1U, std::nullopt};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(r.p1_health[535] == 60 && r.p1_health[536] == 40 && r.p1_health[537] == 20 &&
+                  r.p1_health[538] == 0,
+              "Swarmer moving: P1 hit at 536, 537 and 538 (60 -> 40 -> 20 -> 0)");
+    }
+    {
+        // Disruptor (ID 8, Pickup) fired at 510 at the standoff; P1 drives 500..560
+        // (mcr13-disruptor-moving-a): one penetration of the moving car, no second hit.
+        float pickup_half_extent = 0.0F;
+        std::memcpy(&pickup_half_extent, &pickup_half_extent_bits, sizeof(pickup_half_extent));
+        Setup setup{model_pickup, p0_homing_pose, -1, 0U, 0U, 0U, 0U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{500U, 560U},
+                    false, false, 8, 510U, 512U, pickup_half_extent, false, 1U, std::nullopt};
+        const auto r = run_pair(course, *view_pickup, *view_micro, setup);
+        check(r.p1_health[535] == 60 && r.p1_health[536] == 40,
+              "Disruptor moving: P1 60 -> 40 at tick 536 (one penetration)");
+        check(r.p1_health[900] == 40, "Disruptor moving: no second hit on the moving car");
+    }
+    {
+        // Moving car into glue (mcr13-glue-moving-a): P0 (Van) drops glue at 504 at y -2.1; P1
+        // drives 500..598 and reaches the glue at 542 at about 1.40 units/s.
+        Setup setup{model_van, p0_glue_moving_pose, rear_glue, 500U, 506U, 0x85U, 545U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{500U, 599U},
+                    false, false};
+        const auto r = run_pair(course, *view_van, *view_micro, setup);
+        check(!r.p1_glue[541] && r.p1_glue[542], "glue moving: glue flag first set at tick 542");
+        check(std::fabs(r.p1_vy[541] - 1.3996903577958082) < 1e-6,
+              "glue moving: P1 vy at tick 541 matches the Original-compared replay (1.39969)");
+        check(std::fabs(r.p1_vy[543] - 0.041666666666666664) < 1e-6 &&
+                  std::fabs(r.p1_vx[543]) < 1e-9,
+              "glue moving: P1 speed falls to 0.0417 at tick 543");
+        check(r.p1_health[900] == 60, "glue moving: glue deals no damage to the moving P1");
+    }
+    {
+        // Moving car into cluster fragments (mcr13-cluster-moving-a): P0 (model 6) drops the
+        // cluster at 504; P1 drives 640..680 and is hit by fragments at 668 and 687.
+        Setup setup{model_cluster, p0_cluster_hit_pose, rear_cluster, 500U, 506U, 0x85U, 545U,
+                    std::nullopt, std::pair<std::uint64_t, std::uint64_t>{640U, 680U},
+                    false, false};
+        const auto r = run_pair(course, *view_cluster, *view_micro, setup);
+        check(r.p1_health[667] == 60 && r.p1_health[668] == 40,
+              "cluster moving: P1 60 -> 40 at tick 668 (fragment hit on a moving car)");
+        check(r.p1_health[686] == 40 && r.p1_health[687] == 20,
+              "cluster moving: second fragment hit at tick 687 (40 -> 20)");
+        check(std::fabs(r.p1_vy[667] - 1.0206978813822882) < 1e-6,
+              "cluster moving: P1 speed at tick 667 matches the Original-compared replay (1.0207)");
+        check(r.p0_health[900] == 80, "cluster moving: the deployer P0 takes no damage");
     }
     // Purchased machine gun and low-health draws: mcr13-r50-low-health-rng-a.
     {
