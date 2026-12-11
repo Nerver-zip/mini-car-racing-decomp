@@ -219,11 +219,15 @@ inline constexpr std::array<std::uint16_t, 9U>
     return static_cast<std::uint16_t>((state >> 16U) & 0x7fffU);
 }
 
-// FUN_00410460 at 0x41048e..0x4105ef. The active gate is one RNG draw per
-// slot, with the last three slots forced active if fewer than three remain.
-// An active slot consumes six further draws for direction and spin. Its
-// angular rates are already divided by the observed 120 Hz manager rate.
-inline std::size_t spawn_canonical_destruction_burst(
+// FUN_00410460 at 0x41048e..0x4105ef, for one driver. The active gate is one
+// RNG draw per slot, with the last three slots forced active if fewer than
+// three remain. An active slot consumes six further draws, in this order:
+// angle1 (0x4104c5), angle2 (0x4104dc), radius (0x4104f9), omega x (0x410583),
+// omega y (0x4105a5), omega z (0x4105c7). Angular rates are already divided by
+// the 120 Hz manager rate (`fidivl [mgr+0x1a94]`). Every spawned slot is
+// written; skipped slots stay inactive. The draws come from the shared cosmetic
+// LCG (0x470c4c) that the caller passes in.
+inline std::size_t spawn_fun_destruction_burst(
     std::array<DestructionParticle, 14U>& particles,
     std::uint32_t& random_state,
     DestructionSpawnState spawn) noexcept {
@@ -237,7 +241,9 @@ inline std::size_t spawn_canonical_destruction_burst(
     constexpr float omega_x_bias = 1.5F;
     constexpr float other_omega_bias = 0.1F;
     constexpr float updates_per_second = 120.0F;
-    constexpr float pi_over_two = 1.57079637050628662109375F;
+    // FUN_00410460 subtracts the constant at 0x45c5d8 (1.570796251296997), one
+    // binary32 ULP below the pi/2 constant at 0x45c5e8 used by FUN_004106e0.
+    constexpr float pi_over_two = 1.570796251296997F;
 
     particles = {};
     std::size_t active_count = 0U;
@@ -278,7 +284,7 @@ inline std::size_t spawn_canonical_destruction_burst(
                  omega_z_scale +
              other_omega_bias) /
             updates_per_second;
-        if (active_count < canonical_destruction_object_order.size()) {
+        {
             auto& particle = particles[slot];
             particle.x = spawn.x;
             particle.y = spawn.y;
@@ -289,14 +295,34 @@ inline std::size_t spawn_canonical_destruction_burst(
             particle.omega_x = omega_x;
             particle.omega_y = omega_y;
             particle.omega_z = omega_z;
-            particle.object_index =
-                canonical_destruction_object_order[active_count];
+            particle.object_index = 0U;
             particle.active = true;
             particle.layer = spawn.layer;
         }
         ++active_count;
     }
     return active_count;
+}
+
+// The captured A1 vehicle maps the first nine spawned slots to its mesh objects
+// (canonical_destruction_object_order); later spawns are not kept, as in the
+// seed-0 capture. The RNG draws are those of spawn_fun_destruction_burst.
+inline std::size_t spawn_canonical_destruction_burst(
+    std::array<DestructionParticle, 14U>& particles,
+    std::uint32_t& random_state,
+    DestructionSpawnState spawn) noexcept {
+    const auto spawned = spawn_fun_destruction_burst(particles, random_state, spawn);
+    std::size_t index = 0U;
+    for (auto& particle : particles) {
+        if (!particle.active) continue;
+        if (index < canonical_destruction_object_order.size()) {
+            particle.object_index = canonical_destruction_object_order[index];
+        } else {
+            particle = {};
+        }
+        ++index;
+    }
+    return spawned;
 }
 
 // FUN_004103a0 calls FUN_00410620 for each active slot. At 0x410642..0x410645

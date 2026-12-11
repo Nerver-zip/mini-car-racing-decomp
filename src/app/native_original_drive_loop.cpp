@@ -1,5 +1,6 @@
 #include "mcr/app/native_original_drive_loop.hpp"
 #include "mcr/audio/combat_cues.hpp"
+#include "mcr/simulation/fun_destruction_effects.hpp"
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_extra.hpp"
@@ -1597,6 +1598,20 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 const bool was_active = state.car_active;
                 fun_lifecycle->post_step(
                     state, fun_equipment ? &fun_equipment->special_remaining : nullptr);
+                if (was_active && !state.car_active) {
+                    // FUN_004201b0 destroyed pass (0x420528..0x42059d), before the latch
+                    // (0x420653): the burst on the shared cosmetic LCG, then the explosion effect.
+                    // The tick index follows the cue convention below (state.tick is one ahead).
+                    // The anchor is the current pose (approximation: the captured runs use the
+                    // previous tick's anchor, which this loop does not store yet).
+                    const auto anchor = simulation::fun_render_anchor(state, context.parameters);
+                    simulation::spawn_fun_destruction(
+                        cosmetic_rng.state(), state.tick ? state.tick - 1U : 0U,
+                        simulation::FunDestructionPose{anchor[0], anchor[1], anchor[2],
+                                                       state.vel_x, state.vel_y, state.vel_z,
+                                                       static_cast<std::uint8_t>(state.current_layer)},
+                        projectile_impacts);
+                }
                 // Latch evaluated after destruction. The original evaluates it in
                 // FUN_0040b460; the exact position in the tick is unverified. A
                 // destroyed car is latched again in the same evaluation (see the latch header).

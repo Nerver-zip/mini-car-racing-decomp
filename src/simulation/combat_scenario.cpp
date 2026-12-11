@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "mcr/simulation/combat_cues.hpp"
+#include "mcr/simulation/fun_destruction_effects.hpp"
 #include "mcr/simulation/fun_extra.hpp"
 
 namespace mcr::simulation {
@@ -565,6 +566,15 @@ const CombatTickRecord& CombatScenario::step() {
         const bool was_active = p.car.car_active;
         p.lifecycle.post_step(p.car, &p.equipment.special_remaining);
         if (was_active && !p.car.car_active) {
+            // FUN_004201b0 destroyed pass (0x420528..0x42059d): the burst draws on the
+            // shared cosmetic LCG, then the slot 14/24 explosion world effect.
+            auto& rng = cosmetic_rng_ ? *cosmetic_rng_ : local_cosmetic_rng_;
+            const auto anchor = p.render_anchor ? *p.render_anchor : fun_render_anchor(p.car, p.params);
+            spawn_fun_destruction(rng, tick_,
+                                  FunDestructionPose{anchor[0], anchor[1], anchor[2],
+                                                     p.car.vel_x, p.car.vel_y, p.car.vel_z,
+                                                     static_cast<std::uint8_t>(p.car.current_layer)},
+                                  impact_effects_);
             const auto source_index = combat_.source(p.spec.id);
             const bool eligible = !p.car.finish_lock;
             combat_.destroyed(p.spec.id, session_, eligible);
@@ -585,6 +595,9 @@ const CombatTickRecord& CombatScenario::step() {
         for (std::size_t i = 0; i < shots.size(); ++i)
             record.projectiles.push_back(sample_projectile(i, shots[i]));
     }
+
+    // Render anchors of this tick's end pose, read by the destroyed pass of the next tick.
+    for (auto& p : participants_) p.render_anchor = fun_render_anchor(p.car, p.params);
 
     // Effect update (FUN_00407950) after every participant's spawns of this tick.
     impact_effects_.step();

@@ -363,6 +363,8 @@ private:
         FunRearActionSampler extra_sampler;
         std::vector<CombatHitSample> hits_dealt;
         std::vector<CombatHitSample> hits_received;
+        // Render anchor published at the end of the last tick (see fun_render_anchor).
+        std::optional<std::array<double, 3U>> render_anchor;
     };
 
     static std::vector<Participant> build_participants(
@@ -387,6 +389,8 @@ private:
     std::uint64_t tick_{};
     CombatCueLog* cue_sink_{nullptr};
     std::uint32_t* cosmetic_rng_{nullptr};
+    // Used when no shared cosmetic state is set (the destruction burst still draws).
+    std::uint32_t local_cosmetic_rng_{};
     CombatCueLog* projectile_sound_sink_{nullptr};
     CombatTickRecord last_;
     std::vector<CombatTickRecord> telemetry_;

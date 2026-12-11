@@ -50,15 +50,17 @@ struct FunImpactSlotDefinition {
     }
 }
 
-inline constexpr std::array<FunImpactSlotDefinition, 8> fun_impact_slot_definitions{{
+inline constexpr std::array<FunImpactSlotDefinition, 10> fun_impact_slot_definitions{{
     {11, 6, 10, false},
     {12, 4, 23, false},
     {13, 3, 19, false},
+    {14, 4, 22, false},  // destroyed-driver explosion, odd coordinator ticks (MCR-13 round 22)
     {15, 8, 9, false},
     {16, 6, 9, false},
     {18, 2, 30, true},
     {19, 7, 9, false},
     {20, 2, 29, false},
+    {24, 4, 25, false},  // destroyed-driver explosion, even coordinator ticks (MCR-13 round 22)
 }};
 
 [[nodiscard]] constexpr std::optional<FunImpactSlotDefinition> find_fun_impact_slot(std::uint8_t slot) noexcept {
