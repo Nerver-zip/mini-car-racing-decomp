@@ -7,6 +7,7 @@
 
 #include "mcr/simulation/fun_qa_stationary_participants.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -211,6 +212,34 @@ int main() {
               "solo control: no fixture means no target hits or elimination");
         check(solo.standings.size() == 1U && solo.standings[0].rank == 1U,
               "solo control: standings keep one row");
+    }
+    {
+        // QA-only drop (MCR_QA_FUN_TARGET_DROP): the Original laser target is prepared at
+        // z = 0.04 m and falls under the vehicle physics (mcr13-r5-laser-original-a,
+        // fun_duel_pose.bin rows 499 to 517): z(n) = 0.04 - (0.04 / 192) * n(n+1) / 2.
+        // Touchdown (row 518) is not asserted here: the flat test world does not clamp
+        // at n = 20, while the course run reaches z = 0 at the laser hit.
+        const auto world = CourseCollisionWorld::from_triangles(
+            {{-5.0, -5.0, 0.0}, {5.0, -5.0, 0.0}, {5.0, 5.0, 0.0}, {-5.0, 5.0, 0.0}},
+            {{{0, 1, 2}, {-1, -1, 1}, 0, 0, 0, 0, 0},
+             {{0, 2, 3}, {0, -1, -1}, 0, 0, 0, 0, 0}});
+        const auto params = OriginalVehicleParameters::from_model_index(0U, 0U, 0U, 0U);
+        OriginalVehicleState owner{};
+        owner.car_active = true;
+        owner.max_health = owner.current_health = 60;
+        owner.forward_x = 0.0; owner.forward_y = 1.0; owner.face_id = 0;
+        owner.yaw = std::atan2(owner.forward_y, owner.forward_x);
+        FunQaStationaryParticipants fixture(world, owner, params, 1U, 0.9, true);
+        fixture.prepare_original_drop_height(0.04);
+        FunCombatAttribution attribution(2);
+        double worst = 0.0;
+        for (int n = 1; n <= 19; ++n) {
+            fixture.pre_step(attribution);
+            fixture.contact_step();
+            const double expected = 0.04 - (0.04 / 192.0) * n * (n + 1) / 2.0;
+            worst = std::max(worst, std::abs(fixture.car(0).pos_z - expected));
+        }
+        check(worst < 1e-6, "QA target drop follows the Original fall track over ticks 1 to 19");
     }
     if (failures != 0) {
         std::cerr << failures << " fun QA stationary participant check(s) failed\n";

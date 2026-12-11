@@ -3160,10 +3160,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         const bool camera_subject_target = std::getenv("MCR_QA_FUN_CAMERA_SUBJECT") != nullptr;
         // Returns {subject origin, local origin} while the subject view is active: the
         // target is the camera subject and the local car's shifted projection stays on the
-        // 640x460 frame. Outside that range the ordinary local-car camera is used.
+        // 640x460 frame. Outside that range the ordinary local-car camera is used. A
+        // destroyed target keeps its last position as the subject (observed in the Original
+        // P1 frames 600 and 605 of mcr13-r5-laser-original-a: the view stays on the
+        // explosion, not on the local car).
         const auto camera_subject_origins = [&](const simulation::OriginalVehicleState& local_state)
             -> std::optional<std::pair<std::array<std::int32_t, 2U>, std::array<std::int32_t, 2U>>> {
-            if (!camera_subject_target || !qa_target_view || !qa_target_view->car_active) {
+            if (!camera_subject_target || !qa_target_view) {
                 return std::nullopt;
             }
             const auto local = camera_origin_for_state(local_state);

@@ -116,6 +116,16 @@ public:
         car.wheel_positions_valid = false;
         rebuild_targets();
     }
+    // QA-only (MCR_QA_FUN_TARGET_DROP, opt-in physics): lifts participant 1 to the
+    // Original laser target's prepared height and clears its vertical speed. The
+    // opt-in vehicle physics then falls it to the ground, as the Original does.
+    void prepare_original_drop_height(double height) {
+        auto& car = entries_.at(0).car;
+        car.pos_z = height;
+        car.vel_z = 0.0;
+        car.wheel_positions_valid = false;
+        rebuild_targets();
+    }
     [[nodiscard]] const FunLowHealthLatch& low_health(std::size_t index) const { return entries_.at(index).low_health; }
     [[nodiscard]] const OriginalVehicleParameters& params(std::size_t index) const {
         return entries_.at(index).params;

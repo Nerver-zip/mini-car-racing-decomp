@@ -412,6 +412,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 qa_distance < 0.5 || qa_distance > 10.0)
                 throw std::invalid_argument("MCR_QA_FUN_TARGET_DISTANCE must be 0.5..10");
         }
+        if (std::getenv("MCR_QA_FUN_TARGET_DROP") && !std::getenv("MCR_QA_FUN_TARGET_PHYSICS"))
+            throw std::invalid_argument("MCR_QA_FUN_TARGET_DROP requires MCR_QA_FUN_TARGET_PHYSICS");
         qa_participants.emplace(context.collision_world, context.initial_state,
                                 context.parameters, qa_stationary_count, qa_distance,
                                 std::getenv("MCR_QA_FUN_TARGET_PHYSICS") != nullptr);
@@ -964,6 +966,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 // mcr13-v4-mg-line-c). That is the EMP non-same-model prepared pose.
                 if (qa_participants) qa_participants->prepare_emp_impact_pose(false);
                 std::cout << "fun_qa_fixture=mg_pose tick=400" << std::endl;
+            }
+            // QA-only counterpart of the Original laser target's prepared height
+            // (FUN_PREPARE_POSE z = 40000 um at race tick 499, run mcr13-r5-laser-original-a).
+            // The Original target then falls under the vehicle physics to the ground at
+            // tick 518 (fun_duel_pose.bin rows 499 to 518). With the drop applied here, the
+            // sidecar of native tick N matches Original tick N + 104 for z, forward y and
+            // the hit (max |dz| 3.1e-10 over native 394 to 420).
+            if (qa_participants && fun_session && !qa_script.empty() && qa_script_tick == 396U &&
+                std::getenv("MCR_QA_FUN_TARGET_DROP") != nullptr) {
+                qa_participants->prepare_original_drop_height(0.04);
+                std::cout << "fun_qa_fixture=target_drop tick=396" << std::endl;
             }
             // Prepared world-43 Missile ascent, matching the Original car at
             // its tick 503; projectile updates remain on the normal path.
