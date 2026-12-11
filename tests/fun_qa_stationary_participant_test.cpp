@@ -126,12 +126,16 @@ int main() {
               "reference fixture physics step succeeds");
         FunCombatAttribution attribution(2);
         fixture.pre_step(attribution);
+        // pre_step runs the motion only; the loop's contact_step follows the car-to-car pass.
+        check(fixture.car(0).tick + 1 == expected.tick,
+              "opt-in target's pre_step runs the motion half (the tick advances in the contact)");
+        fixture.contact_step();
         const auto& actual = fixture.car(0);
         check(actual.tick == expected.tick && actual.pos_x == expected.pos_x &&
               actual.pos_y == expected.pos_y && actual.pos_z == expected.pos_z &&
               actual.low_health_emitter_source == expected.low_health_emitter_source &&
               actual.low_health_emitter_history_size == 1,
-              "opt-in target runs the production physics and publishes the pre-contact source");
+              "opt-in target runs the production physics across pre_step and contact_step and publishes the pre-contact source");
     }
 
     {

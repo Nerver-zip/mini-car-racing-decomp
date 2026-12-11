@@ -112,7 +112,8 @@ struct FunExtraFrontSpec {
     std::vector<bool> rear_script{};
     // Scripted drive input per update (MCR-13). Empty keeps the car fixed-pose, as
     // before. Non-empty: the car runs the original vehicle physics with these inputs
-    // (neutral after the end of the script), through FunExtraFrontHost::step_vehicles.
+    // (neutral after the end of the script), through FunExtraFrontHost::step_vehicle_motion
+    // and step_vehicle_contact (the loop runs the car-to-car pass between them).
     std::vector<OriginalVehicleInput> drive_script{};
     // Collision body inputs for the car-to-car pass. Required when the drive loop
     // runs that pass; the pass rejects a member without them.
@@ -157,9 +158,15 @@ public:
     // number of hosted participants respawned by this call.
     std::size_t pre_step(FunCombatAttribution& combat);
 
-    // Vehicle physics for hosted cars that have a drive script, one update per call
-    // (the same step and barrier pass CombatScenario uses). Cars without a script
-    // are not stepped. Throws std::runtime_error when the physics rejects a step.
+    // Vehicle physics for hosted cars that have a drive script, one update per call,
+    // in two halves split around the car-to-car pass (the Original order, as in
+    // CombatScenario): step_vehicle_motion() for every scripted car, then the pair
+    // pass, then step_vehicle_contact() for the same cars (ground, barrier and object
+    // pass, or the inactive barrier pass for a scripted car that is down). Cars without
+    // a script are not stepped. Throws std::runtime_error when the physics rejects a step.
+    void step_vehicle_motion();
+    void step_vehicle_contact();
+    // Both halves with no pass in between (used when the car-to-car pass is off).
     void step_vehicles();
 
     // Appends a collision member for every hosted car (spec order). A car without
@@ -215,6 +222,9 @@ private:
         FunRearActionSampler rear_sampler;
         std::vector<std::array<float, 3U>> pending_clusters;
         std::array<bool, 3U> live_held{};
+        // What step_vehicle_motion() did this update, for step_vehicle_contact().
+        enum class VehiclePhase : std::uint8_t { none, stepped, inactive };
+        VehiclePhase vehicle_phase{VehiclePhase::none};
     };
 
     const CourseCollisionWorld& course_;

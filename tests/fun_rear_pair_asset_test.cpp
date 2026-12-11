@@ -90,6 +90,23 @@ void apply_span(std::vector<CombatScriptInput>& script, std::uint64_t start, std
     }
 }
 
+// The replay's key grammar (analysis/qa_harness/fun_pair_replay.cpp, apply_key_spans):
+// throttle = up - down and steering = right - left, so an opposite pair cancels.
+void apply_key_span(std::vector<CombatScriptInput>& script, std::uint64_t start, std::uint64_t last,
+                    std::uint32_t mask) {
+    for (auto t = start; t < last && t < script.size(); ++t) {
+        auto& input = script[t];
+        const bool up = (mask & 0x01U) != 0U;
+        const bool down = (mask & 0x02U) != 0U;
+        const bool left = (mask & 0x04U) != 0U;
+        const bool right = (mask & 0x08U) != 0U;
+        if (up || down) input.vehicle.throttle = (up ? 1.0F : 0.0F) - (down ? 1.0F : 0.0F);
+        if (left || right) input.vehicle.steering = (right ? 1.0F : 0.0F) - (left ? 1.0F : 0.0F);
+        if (mask & 0x40U) input.fire_held[0] = true;
+        if (mask & 0x80U) input.rear_held = true;
+    }
+}
+
 struct Pose {
     std::uint64_t x, y, z, fx, fy;  // exact double bit patterns
     double yaw;
@@ -837,6 +854,85 @@ int main(int argc, char** argv) {
                   std::fabs(counterfactual[0].motion.direction.y - 0.379234016F) < 2e-5F &&
                   std::fabs(counterfactual[0].motion.direction.y - 0.354515374F) > 0.02F,
               "removing P2 changes the native turn at the original transition");
+    }
+
+    {
+        // Natural two-car sequence (mcr13-mine-natural-a: no prepared pose, a mine bought for P0,
+        // P1 scripted to meet P0). Car-to-car contact at 584 (P0 100 to 94, P1 60 to 55). At 628
+        // P0 takes a course-boundary hit (94 to 85) that turns its velocity inside the tick, and P1
+        // follows at 629 (55 to 51). The Original runs every car's motion, then the car-to-car pass
+        // (FUN_0040d9b0 at 0x4202a0..0x4202e2), then each car's ground and barrier pass
+        // (0x420306..0x42038e). The 628 pair therefore sees the pre-barrier state and no impulse;
+        // a barrier applied before the pair gives native P0 16 damage at 628 instead of 9.
+        // Expected values are the Original's telemetry rows (qa-io/fun_duel_emp.bin, post-step).
+        // The poses are the replay's argv for this run (pair_compare.json native_command).
+        const double natural_yaw = from_bits(0x3ff921fb54524550ULL);
+        const Pose natural_p0{0x4015ee3ae0665008ULL, 0xc003e3d348000000ULL, 0xbf2b4e81c71c71c7ULL,
+                              0xbdec306f72d00000ULL, 0x3ff0000000000000ULL, natural_yaw};
+        const Pose natural_p1{0x4013691c2042fee5ULL, 0xc003838263000000ULL, 0xbf2b4e81c71c71c7ULL,
+                              0xbdec306f72d00000ULL, 0x3ff0000000000000ULL, natural_yaw};
+        CombatParticipantSpec p0 = make_spec(0, model_van, *view_van, natural_p0);
+        CombatParticipantSpec p1 = make_spec(1, model_micro, *view_micro, natural_p1);
+        // The same zero-upgrade profile as run_pair and the replay (native_levels 0,0,0).
+        for (CombatParticipantSpec* spec : {&p0, &p1}) {
+            spec->engine_upgrade_level = 0;
+            spec->tire_upgrade_level = 0;
+            spec->armor_upgrade_level = 0;
+            const auto params = OriginalVehicleParameters::from_model_index(spec->model_index, 0, 0, 0);
+            spec->initial.max_health = params.max_health;
+            spec->initial.current_health = params.max_health;
+        }
+        p0.rear_weapon_id = 0;  // mine: one charge bought in the garage
+        p0.equipment.rear_remaining = 1U;
+        p0.equipment.rear_factor = 1U;
+        p0.equipment.rear_multiplier = 1U;
+        apply_key_span(p0.script, 500U, 506U, 0x81U);
+        apply_key_span(p0.script, 506U, 640U, 0x01U);
+        apply_key_span(p1.script, 500U, 580U, 0x09U);
+        apply_key_span(p1.script, 580U, 640U, 0x01U);
+        p0.collision_extents = p0_extents;
+        p0.collision_mass = p0_mass;
+        p1.collision_extents = p1_extents;
+        p1.collision_mass = p1_mass;
+        CombatScenarioConfig config;
+        config.participants = {p0, p1};
+        config.vehicle_collisions = true;
+        CombatScenario scenario(course, config);
+        struct Sample {
+            std::int32_t h0{}, h1{};
+            double x0{}, y0{}, vx0{}, vy0{}, x1{}, y1{}, vx1{}, vy1{};
+        };
+        std::vector<Sample> samples;
+        for (std::uint64_t t = 0; t <= 640U; ++t) {
+            const auto& record = scenario.step();
+            const auto& a = record.participants[0];
+            const auto& b = record.participants[1];
+            samples.push_back({a.health, b.health, a.position[0], a.position[1], a.velocity[0],
+                               a.velocity[1], b.position[0], b.position[1], b.velocity[0],
+                               b.velocity[1]});
+        }
+        const auto near = [](double value, double expected) {
+            return std::fabs(value - expected) < 1e-6;
+        };
+        check(samples[583].h0 == 100 && samples[584].h0 == 94 && samples[583].h1 == 60 &&
+                  samples[584].h1 == 55,
+              "natural contact: car-to-car at 584 takes P0 100 to 94 and P1 60 to 55");
+        check(samples[627].h0 == 94 && samples[628].h0 == 85 && samples[628].h1 == 55,
+              "natural boundary hit: P0 takes 9 at 628 (not 16) and P1 is unhurt there");
+        check(samples[629].h0 == 75 && samples[629].h1 == 51 && samples[640].h0 == 75 &&
+                  samples[640].h1 == 51,
+              "natural contacts: P0 75 and P1 51 from 629 to 640");
+        check(near(samples[628].x0, 5.845337025446763) && near(samples[628].y0, -1.2810246893601966) &&
+                  near(samples[628].vx0, -1.094681978225708) &&
+                  near(samples[628].vy0, 0.7948752045631409),
+              "natural boundary hit: P0 position and velocity at 628 match the Original");
+        check(near(samples[629].x1, 5.680895712779938) && near(samples[629].y1, -1.3291626885900458) &&
+                  near(samples[629].vx1, -0.4098062142729759) &&
+                  near(samples[629].vy1, 0.7749346494674683),
+              "natural car-to-car at 629: P1 position and velocity match the Original");
+        check(near(samples[640].vx0, -0.20727453975390084) &&
+                  near(samples[640].vy0, 0.9700557989938435),
+              "natural sequence: P0 velocity at 640 matches the Original");
     }
 
     if (failures == 0) std::cout << "PASS: fun_rear_pair_asset\n";

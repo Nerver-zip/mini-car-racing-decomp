@@ -1091,11 +1091,20 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             // pre-death behavior only). A replay whose driver dies therefore
             // keeps integrating past the death tick; the c4-bounce compare
             // accepts divergence after tick 2801 for this reason.
+            // Fun sessions split the owner's step around the car-to-car pass below
+            // (the Original order: motion, pairs, then ground and barrier contact).
+            // Other sessions keep the single step, unchanged.
             if (run_physics) {
-                if (!simulation::step_original_vehicle(
-                        state, input, context.parameters, context.collision_world,
-                        &skidmarks, &smoke_pool, true,
-                        fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
+                if (fun_session) {
+                    if (!simulation::step_original_vehicle_motion(
+                            state, input, context.parameters, context.collision_world, true,
+                            fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
+                        throw std::runtime_error("original physics rejected a fixed step");
+                    }
+                } else if (!simulation::step_original_vehicle(
+                               state, input, context.parameters, context.collision_world,
+                               &skidmarks, &smoke_pool, true,
+                               fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
                     throw std::runtime_error("original physics rejected a fixed step");
                 }
             } else {
@@ -1106,12 +1115,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 state.collision_spark_this_tick = false;
                 state.barrier_sound_this_tick = false;
                 state.hazard_sound_count = 0U;
-                if (fun_lifecycle && !simulation::step_inactive_original_barriers(
-                        state, context.parameters, context.collision_world,
-                        fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
-                    throw std::runtime_error("inactive barrier pass rejected state");
-                }
-                ++state.tick;
+                // Fun: the barrier pass and the tick follow the car-to-car pass.
+                if (!fun_session) ++state.tick;
             }
             if (session) {
                 if (options.playback_replay) {
@@ -1183,13 +1188,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             if (fun_session) {
-                // Scripted hosted vehicles step after the owner's physics above. Then the
-                // opt-in car-to-car pass runs (CombatScenario order: physics, collisions,
-                // rear, front). Both are no-ops in a default session.
+                // Motion of every car first: the owner's (above), the QA fixtures' (pre_step)
+                // and the scripted hosted cars' here. Then the opt-in car-to-car pass, then
+                // the contact of every car (the order of CombatScenario and of the Original
+                // at 0x4202a0..0x4202e2 and 0x420306..0x42038e). Both passes are no-ops in a
+                // default session.
                 if (extra_front) {
                     // Hosted controls lock with the owner's after the finish, as for fire and rear.
                     extra_front->set_inputs_enabled(!fun_session->finished());
-                    extra_front->step_vehicles();
+                    extra_front->step_vehicle_motion();
                 }
                 if (options.fun_vehicle_collisions && fun_equipment) {
                     std::vector<simulation::FunCollisionMember> members;
@@ -1222,6 +1229,23 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                       << " amount=" << damage.amount
                                       << " blocked=" << (damage.blocked ? 1 : 0) << std::endl;
                 }
+                // Contact of every car after the pair pass: the owner (ground, barrier and
+                // object pass, or the inactive barrier pass and tick for a destroyed driver),
+                // then the QA fixtures and the hosted cars that moved this update.
+                if (run_physics) {
+                    simulation::step_original_vehicle_contact(
+                        state, context.parameters, context.collision_world, &skidmarks, &smoke_pool,
+                        fun_equipment ? &fun_equipment->special_remaining : nullptr);
+                } else {
+                    if (!simulation::step_inactive_original_barriers(
+                            state, context.parameters, context.collision_world,
+                            fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
+                        throw std::runtime_error("inactive barrier pass rejected state");
+                    }
+                    ++state.tick;
+                }
+                if (qa_participants) qa_participants->contact_step();
+                if (extra_front) extra_front->step_vehicle_contact();
                 simulation::FunRearMineWorld::Update rear_update{};
                 if (fun_equipment) {
                     // The QA traces below use std::setprecision(17); restore std::cout at block end.

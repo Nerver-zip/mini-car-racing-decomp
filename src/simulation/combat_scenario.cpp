@@ -341,30 +341,41 @@ const CombatTickRecord& CombatScenario::step() {
         }
     }
 
-    // 2. Vehicle physics from the scripted input. Inactive participants run only
-    //    the road-barrier pass, as the drive loop does.
+    // 2. Motion (FUN_004201b0 gate: FUN_00408590 dynamics) for every active car, from
+    //    the scripted input.
     for (auto& p : participants_) {
+        if (!p.car.car_active) continue;
         const auto& input = input_at(p.spec.script, tick_);
-        if (p.car.car_active) {
-            if (!step_original_vehicle(p.car, input.vehicle, p.params, course_, nullptr, nullptr,
-                                       true, &p.equipment.special_remaining))
-                throw std::runtime_error("combat scenario: original physics rejected a fixed step");
-        } else if (!step_inactive_original_barriers(p.car, p.params, course_,
-                                                    &p.equipment.special_remaining)) {
-            throw std::runtime_error("combat scenario: inactive barrier pass rejected state");
-        }
+        if (!step_original_vehicle_motion(p.car, input.vehicle, p.params, course_, true,
+                                          &p.equipment.special_remaining))
+            throw std::runtime_error("combat scenario: original physics rejected a fixed step");
     }
 
     // 2b. Car-to-car collision (opt-in). FUN_004201b0 calls FUN_0040d9b0 for each
-    //     unordered pair i = 1..N-1, j = 0..i-1 with this = car i, before the action
-    //     and object passes (0x4202bd, 0x4203c9, 0x4204ec).
+    //     unordered pair i = 1..N-1, j = 0..i-1 with this = car i, after every car's
+    //     motion (0x4202a0..0x4202e2) and before any car's ground and barrier pass
+    //     (0x420306..0x42038e). The barrier of a car hit in this tick therefore sees
+    //     the pair response, and the pair sees the pre-barrier state.
     if (vehicle_collisions_ && tick_ >= vehicle_collision_first_tick_) {
         for (std::size_t i = 1; i < participants_.size(); ++i) {
             for (std::size_t j = 0; j < i; ++j) resolve_vehicle_pair(i, j, record);
         }
     }
 
-    // 2c. Extra action (Jumpjets, Nitro). The drive loop samples the extra key after the
+    // 2c. Contact (FUN_004201b0 physics loop: FUN_0040a0a0 ground, FUN_00409650
+    //     barrier) for every car. Inactive participants run only the road-barrier
+    //     pass, as the drive loop does.
+    for (auto& p : participants_) {
+        if (p.car.car_active) {
+            step_original_vehicle_contact(p.car, p.params, course_, nullptr, nullptr,
+                                          &p.equipment.special_remaining);
+        } else if (!step_inactive_original_barriers(p.car, p.params, course_,
+                                                    &p.equipment.special_remaining)) {
+            throw std::runtime_error("combat scenario: inactive barrier pass rejected state");
+        }
+    }
+
+    // 2d. Extra action (Jumpjets, Nitro). The drive loop samples the extra key after the
     //     vehicle step and the car-to-car pass (native_original_drive_loop.cpp, the
     //     activate_fun_jumpjet / activate_fun_nitro pair), so the same order is kept here.
     for (auto& p : participants_) {

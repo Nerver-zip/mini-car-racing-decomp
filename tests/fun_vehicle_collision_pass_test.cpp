@@ -36,6 +36,25 @@ void check(bool condition, const char* what) {
     }
 }
 
+// Flat square whose x = -half_extent edge is a road barrier (neighbor -1, as in the course data).
+CourseCollisionWorld barrier_course(float half_extent) {
+    std::vector<mcr::formats::AsphaltDuellCoursePoint> verts{
+        {-half_extent, -half_extent, 0.0F},
+        {half_extent, -half_extent, 0.0F},
+        {half_extent, half_extent, 0.0F},
+        {-half_extent, half_extent, 0.0F},
+    };
+    CourseTriangleFace tri0{};
+    tri0.vertices = {0, 3, 2};
+    tri0.neighbors = {-1, 0, 1};
+    tri0.face_id = 0;
+    CourseTriangleFace tri1{};
+    tri1.vertices = {0, 2, 1};
+    tri1.neighbors = {0, 0, 0};
+    tri1.face_id = 1;
+    return CourseCollisionWorld::from_triangles(std::move(verts), {tri0, tri1}, half_extent);
+}
+
 CourseCollisionWorld ground_course(float half_extent) {
     std::vector<mcr::formats::AsphaltDuellCoursePoint> verts{
         {-half_extent, -half_extent, 0.0F},
@@ -428,7 +447,7 @@ void test_hosted_drive_script_moves_only_scripted_cars() {
 void test_loop_order_is_deterministic_with_collisions() {
     // One owner (fixed, collision member) and three hosted cars, two of them driven
     // head-on with scripts, one shooting. The order follows the drive loop:
-    // pre_step -> step_vehicles -> collision pass -> step (front) -> post_step.
+    // pre_step -> step_vehicle_motion -> collision pass -> step_vehicle_contact -> step (front).
     // Run twice: identical state and attribution, and collisions must occur.
     const auto course = ground_course(60.0F);
     auto build = [&](std::vector<FunExtraFrontSpec>& specs) {
@@ -469,11 +488,12 @@ void test_loop_order_is_deterministic_with_collisions() {
         std::size_t requests = 0U;
         for (std::size_t tick = 0; tick < 300U; ++tick) {
             host.pre_step(combat);
-            host.step_vehicles();
+            host.step_vehicle_motion();
             std::vector<FunCollisionMember> members;
             members.push_back({0U, &owner, &owner_eq, box_inputs()});
             host.append_collision_members(members);
             const auto report = resolve_fun_vehicle_collisions(members, combat);
+            host.step_vehicle_contact();
             contacts += report.contacts;
             requests += report.damage.size();
             std::vector<FunFrontProjectileWorld::Target> external{{&owner, &params, &owner_eq, 0U}};
@@ -493,6 +513,74 @@ void test_loop_order_is_deterministic_with_collisions() {
     bool same = first.pos_x == second.pos_x && first.health == second.health;
     for (std::size_t id = 0; id < 4U; ++id) same = same && first.source[id] == second.source[id];
     check(same, "two runs give identical positions, health and attribution");
+}
+
+void test_barrier_contact_follows_the_pair_pass() {
+    // The loop's order is motion, car-to-car pass, then contact (the Original's order).
+    // Hosted car 1 is driven left into the barrier at x = -40 and turned right by its
+    // contact. Parked car 2 sits 0.205 to its right (the boxes are apart at spawn; they
+    // overlap below 0.2). The pair pass runs before the contact, so it sees car 1 still
+    // moving away and finds no contact. Running the contact first would make the same
+    // pair an approach, so the test also checks that the order is observable.
+    const auto course = barrier_course(40.0F);
+    const auto specs = [] {
+        FunExtraFrontSpec driven;
+        driven.id = 1U;
+        driven.params = fixture_params();
+        driven.car = car_at(-39.9, 0.0, 3.14159265358979323846);
+        driven.car.vel_x = -1.0;
+        driven.equipment = ammo(0U);
+        driven.drive_script.assign(1U, OriginalVehicleInput{0.0F, 0.0F, 0U});
+        driven.collision = box_inputs();
+        FunExtraFrontSpec parked;
+        parked.id = 2U;
+        parked.params = fixture_params();
+        parked.car = car_at(-39.695, 0.0, 0.0);
+        parked.equipment = ammo(0U);
+        parked.collision = box_inputs();
+        return std::vector<FunExtraFrontSpec>{driven, parked};
+    };
+    check(specs()[1].car.pos_x - specs()[0].car.pos_x >= 0.2,
+          "the two cars start with their boxes apart (no overlap at spawn)");
+
+    // Loop order: motion, pair pass, contact.
+    FunExtraFrontHost loop_host(course, specs());
+    FunCombatAttribution loop_combat(3U);
+    loop_host.pre_step(loop_combat);
+    loop_host.step_vehicle_motion();
+    std::vector<FunCollisionMember> loop_members;
+    loop_host.append_collision_members(loop_members);
+    const auto loop_pairs = resolve_fun_vehicle_collisions(loop_members, loop_combat);
+    loop_host.step_vehicle_contact();
+
+    // Contact first: the same physics with the pair pass after the barrier.
+    FunExtraFrontHost late_host(course, specs());
+    FunCombatAttribution late_combat(3U);
+    late_host.pre_step(late_combat);
+    late_host.step_vehicles();
+    std::vector<FunCollisionMember> late_members;
+    late_host.append_collision_members(late_members);
+    const auto late_pairs = resolve_fun_vehicle_collisions(late_members, late_combat);
+
+    // Reference for the car alone: the production step (motion then contact) with no pair.
+    OriginalVehicleState reference = car_at(-39.9, 0.0, 3.14159265358979323846);
+    reference.vel_x = -1.0;
+    FunRefillState reference_eq = ammo(0U);
+    check(step_original_vehicle(reference, OriginalVehicleInput{0.0F, 0.0F, 0U}, fixture_params(), course,
+                                nullptr, nullptr, true, &reference_eq.special_remaining),
+          "the reference step is accepted");
+
+    check(loop_pairs.contacts == 0U,
+          "the loop order: the pair pass sees the car still moving away, so no contact");
+    check(late_pairs.contacts >= 1U,
+          "contact first would give a car-to-car contact (the order changes the outcome)");
+    check(loop_host.car(0U).vel_x > 0.0,
+          "the barrier turns the driven car to the right after the pair pass");
+    check(loop_host.car(0U).pos_x == reference.pos_x && loop_host.car(0U).vel_x == reference.vel_x &&
+              loop_host.car(0U).pos_y == reference.pos_y,
+          "with no pair in the tick, the split steps match the production step bit for bit");
+    check(loop_host.car(0U).current_health == 80 && loop_host.car(1U).current_health == 80,
+          "no collision damage in the boundary tick");
 }
 
 } // namespace
@@ -627,6 +715,7 @@ int main() {
     test_three_hosted_shooters_damage_each_other_and_owner();
     test_hosted_drive_script_moves_only_scripted_cars();
     test_loop_order_is_deterministic_with_collisions();
+    test_barrier_contact_follows_the_pair_pass();
     test_single_member_is_a_no_op();
     test_two_participants_match_combat_scenario_pair();
     test_viewer_default_policy();

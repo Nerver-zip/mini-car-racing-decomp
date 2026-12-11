@@ -630,7 +630,32 @@ bool step_inactive_original_barriers(
     OriginalVehicleState& state, const OriginalVehicleParameters& params,
     const CourseCollisionWorld& world, std::uint8_t* fun_protection = nullptr) noexcept;
 
-// Executes one 120 Hz tick following the FUN_004201b0 sequence:
+// Motion phase of one 120 Hz tick (FUN_00408470 gate with FUN_00408590 dynamics,
+// the booster arming pass and FUN_00408230 anchors). FUN_004201b0 runs this for
+// every car before the car-to-car pass, so a multi-car tick must call it for all
+// cars, then resolve the pairs, then call step_original_vehicle_contact for all cars.
+bool step_original_vehicle_motion(
+    OriginalVehicleState& state,
+    OriginalVehicleInput requested_input,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    bool latch_input_every_6_ticks = false,
+    std::uint8_t* fun_protection = nullptr) noexcept;
+
+// Contact phase of one tick (FUN_0040a0a0 3D ground contact, FUN_00409650
+// barrier/edge collision, FUN_0040b460 skid marks, and the object pass). Runs
+// after step_original_vehicle_motion and after the car-to-car pass of the same tick.
+void step_original_vehicle_contact(
+    OriginalVehicleState& state,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks = nullptr,
+    OriginalSmokePool* smoke_pool = nullptr,
+    std::uint8_t* fun_protection = nullptr) noexcept;
+
+// Executes one 120 Hz tick following the FUN_004201b0 sequence for a single car
+// (motion, then contact). Multi-car ticks must use the two phases above so the
+// car-to-car pass runs between them:
 // 1. FUN_00408590 dynamics (ICR full-grip vs 1.3x sliding, slope drive, drag, gravity)
 // 2. FUN_0040a0a0 3D ground contact, slope pitch/roll, takeoff & landing
 // 3. FUN_00409650 barrier/edge collision (neighbor < 0 on same layer)

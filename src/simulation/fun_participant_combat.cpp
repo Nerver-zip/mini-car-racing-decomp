@@ -77,22 +77,43 @@ std::size_t FunExtraFrontHost::pre_step(FunCombatAttribution& combat) {
     return respawned;
 }
 
-void FunExtraFrontHost::step_vehicles() {
+void FunExtraFrontHost::step_vehicle_motion() {
     const std::uint64_t index = vehicle_updates_++;
     for (auto& hosted : hosted_) {
+        hosted.vehicle_phase = Hosted::VehiclePhase::none;
         if (hosted.spec.drive_script.empty()) continue;
         OriginalVehicleInput input{};
         if (inputs_enabled_ && index < hosted.spec.drive_script.size())
             input = hosted.spec.drive_script[static_cast<std::size_t>(index)];
         if (hosted.car.car_active) {
-            if (!step_original_vehicle(hosted.car, input, hosted.spec.params, course_, nullptr, nullptr,
-                                       true, &hosted.equipment.special_remaining))
+            if (!step_original_vehicle_motion(hosted.car, input, hosted.spec.params, course_, true,
+                                              &hosted.equipment.special_remaining))
                 throw std::runtime_error("extra front host: original physics rejected a fixed step");
-        } else if (!step_inactive_original_barriers(hosted.car, hosted.spec.params, course_,
+            hosted.vehicle_phase = Hosted::VehiclePhase::stepped;
+        } else {
+            hosted.vehicle_phase = Hosted::VehiclePhase::inactive;
+        }
+    }
+}
+
+void FunExtraFrontHost::step_vehicle_contact() {
+    for (auto& hosted : hosted_) {
+        const auto phase = hosted.vehicle_phase;
+        hosted.vehicle_phase = Hosted::VehiclePhase::none;
+        if (phase == Hosted::VehiclePhase::stepped) {
+            step_original_vehicle_contact(hosted.car, hosted.spec.params, course_, nullptr, nullptr,
+                                          &hosted.equipment.special_remaining);
+        } else if (phase == Hosted::VehiclePhase::inactive &&
+                   !step_inactive_original_barriers(hosted.car, hosted.spec.params, course_,
                                                     &hosted.equipment.special_remaining)) {
             throw std::runtime_error("extra front host: inactive barrier pass rejected state");
         }
     }
+}
+
+void FunExtraFrontHost::step_vehicles() {
+    step_vehicle_motion();
+    step_vehicle_contact();
 }
 
 void FunExtraFrontHost::append_collision_members(std::vector<FunCollisionMember>& out) {

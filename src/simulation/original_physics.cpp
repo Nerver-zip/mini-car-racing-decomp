@@ -1316,6 +1316,26 @@ std::optional<OriginalVehicleState> make_original_race_start_state(
     return make_original_vehicle_start_state(*slot, model);
 }
 
+// FUN_0040ef00 with the car as its own source (`+0xaa4`): lava, the type-2 hazard
+// and Time Trial hazards, and the countdown damage. A protection charge blocks a
+// hit strictly between 15 and 1000 and latches the shield position; otherwise
+// health drops and the self-source latch is set. Used by the motion phase and by
+// the object pass of the contact phase.
+static void apply_fun_self_sourced_damage(OriginalVehicleState& state,
+                                          std::uint8_t* fun_protection,
+                                          std::int32_t amount) noexcept {
+    if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
+        *fun_protection = 0U;
+        state.fun_shield_block_position = std::array<float, 2U>{
+            static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
+        return;
+    }
+    state.current_health = std::bit_cast<std::int32_t>(
+        std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
+    record_fun_damage_penalty(state, state.fun_self_index, state.fun_self_index);
+    state.fun_self_source_this_tick = true;
+}
+
 // FUN_00409650 is called for inactive participants too; use the anchors
 // retained by the last active transform when building its candidate list.
 static void original_barrier_pass(
@@ -1547,13 +1567,11 @@ bool step_inactive_original_barriers(
     return true;
 }
 
-bool step_original_vehicle(
+bool step_original_vehicle_motion(
     OriginalVehicleState& state,
     OriginalVehicleInput requested_input,
     const OriginalVehicleParameters& params,
     const CourseCollisionWorld& world,
-    SkidMarkPool* skid_marks,
-    OriginalSmokePool* smoke_pool,
     bool latch_input_every_6_ticks,
     std::uint8_t* fun_protection) noexcept {
     if (!std::isfinite(state.pos_x) || !std::isfinite(state.pos_y) ||
@@ -1574,16 +1592,7 @@ bool step_original_vehicle(
     // A blocked hit leaves health and the self-damage latch untouched. Callers
     // here are self-sourced (lava, type-2 hazard, Time Trial hazards).
     const auto self_damage = [&](std::int32_t amount) {
-        if (fun_protection && *fun_protection && amount > 15 && amount < 1000) {
-            *fun_protection = 0U;
-            state.fun_shield_block_position = std::array<float, 2U>{
-                static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
-            return;
-        }
-        state.current_health = std::bit_cast<std::int32_t>(
-            std::bit_cast<std::uint32_t>(state.current_health) - static_cast<std::uint32_t>(amount));
-        record_fun_damage_penalty(state, state.fun_self_index, state.fun_self_index);
-        state.fun_self_source_this_tick = true;
+        apply_fun_self_sourced_damage(state, fun_protection, amount);
     };
 
     // 0. Control sampling (every 6 ticks in FUN_00447f50 -> FUN_0040d2b0).
@@ -2084,6 +2093,16 @@ bool step_original_vehicle(
     // Original movement writes the source before the ground/contact pass.
     record_original_low_health_emitter(state, params);
 
+    // End-of-dynamics bookkeeping (FUN_00408590 tail, 0x409554..0x409571 and
+    // 0x409542..0x409585): the type-2 cooldown `+0x7a8` counts down once per tick,
+    // and `+0x889 = +0x888`, then `+0x888 = 0`. Both run before the car-to-car
+    // pass and the contact phase; the object pass re-asserts the spin flag.
+    if (state.hazard_cooldown > 0) --state.hazard_cooldown;
+    state.spin_prev = state.spin_active;
+    state.spin_active = false;
+    state.glue_prev = state.glue_active;  // 0x409542 / 0x40955a, cleared at 0x4095c7
+    state.glue_active = false;
+
     // 2. FUN_00408230 produces four transformed anchors; FUN_004083f0 reduces
     // their XY coordinates to the exact ground-query candidate AABB.
     // This is the only write of the anchors in a tick (call at 0x408534):
@@ -2091,7 +2110,19 @@ bool step_original_vehicle(
     state.prev_wheel_positions = state.wheel_positions;
     update_wheel_positions(state, params);
     state.wheel_positions_valid = true;
+    return true;
+}
 
+// Contact phase of FUN_004201b0 (physics loop after the car-to-car pass):
+// candidate faces for the transformed anchors, FUN_0040a0a0 ground contact,
+// FUN_00409650 barrier, skid marks and the object pass.
+void step_original_vehicle_contact(
+    OriginalVehicleState& state,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks,
+    OriginalSmokePool* smoke_pool,
+    std::uint8_t* fun_protection) noexcept {
     std::vector<std::uint32_t> ground_candidates;
     if (!world.empty_geometry()) {
         // FUN_004201b0 (0x42055x..0x4205xx) collects ONE candidate list from
@@ -2259,20 +2290,14 @@ bool step_original_vehicle(
 
     original_barrier_pass(state, params, world, barrier_candidates, fun_protection);
 
-    // End-of-dynamics bookkeeping (0x409554..0x409571): the type-2 cooldown
-    // `+0x7a8` counts down once per tick.
+    const auto self_damage = [&](std::int32_t amount) {
+        apply_fun_self_sourced_damage(state, fun_protection, amount);
+    };
     // Object pass (FUN_0040f900 -> FUN_0040cf60 -> FUN_0040fcd0): a hazard
     // record touching the driver's ellipse and within 0.02 of its up axis acts.
     // Type 0 (kind 10): `+0x878 = 180` recovery; type 2 (kind 12, FUN_0040e550):
     // 20 damage when the cooldown is 0, then cooldown 24. Types 1 and 5 have
     // known stores (`+0x7a6`, spin) but unverified consumers and are skipped.
-    if (state.hazard_cooldown > 0) --state.hazard_cooldown;
-    // 0x409542..0x409585: `+0x889 = +0x888`, then `+0x888 = 0`; the object pass
-    // below re-asserts the spin flag for the next tick while overlapping.
-    state.spin_prev = state.spin_active;
-    state.spin_active = false;
-    state.glue_prev = state.glue_active;  // 0x409542 / 0x40955a, cleared at 0x4095c7
-    state.glue_active = false;
     const auto recovery_before_hazards = state.recovery_timer;
     const auto emit_hazard_sound = [&](audio::SoundId id) {
         if (state.hazard_sound_count < state.hazard_sounds_this_tick.size())
@@ -2420,6 +2445,22 @@ bool step_original_vehicle(
     // 0x409600..0x40963f ages active electronics counters after dynamics.
     state.emp.tick();
     ++state.tick;
+}
+
+bool step_original_vehicle(
+    OriginalVehicleState& state,
+    OriginalVehicleInput requested_input,
+    const OriginalVehicleParameters& params,
+    const CourseCollisionWorld& world,
+    SkidMarkPool* skid_marks,
+    OriginalSmokePool* smoke_pool,
+    bool latch_input_every_6_ticks,
+    std::uint8_t* fun_protection) noexcept {
+    if (!step_original_vehicle_motion(state, requested_input, params, world,
+                                      latch_input_every_6_ticks, fun_protection)) {
+        return false;
+    }
+    step_original_vehicle_contact(state, params, world, skid_marks, smoke_pool, fun_protection);
     return true;
 }
 

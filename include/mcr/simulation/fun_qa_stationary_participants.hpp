@@ -47,6 +47,8 @@ public:
         FunRefillState equipment;
         FunVehicleLifecycle lifecycle;
         FunLowHealthLatch low_health{};
+        // The opt-in physics motion ran in this update's pre_step (contact_step follows).
+        bool motion_ran{};
     };
 
     // Places `count` stationary targets along the owner's heading. Target i sits
@@ -153,7 +155,8 @@ public:
 
     // Same order as the owner: respawn runs before physics. A respawned
     // participant starts with a clean attribution record. Returns the number
-    // of participants respawned by this update.
+    // of participants respawned by this update. The opt-in physics runs its
+    // motion here and its contact in contact_step(), after the car-to-car pass.
     std::size_t pre_step(FunCombatAttribution& combat) {
         std::size_t respawned = 0U;
         for (auto& entry : entries_) {
@@ -165,13 +168,15 @@ public:
                 entry.car.wheel_positions_valid = false;
                 ++respawned;
             }
+            entry.motion_ran = false;
             // By default the fixture publishes its fixed pose. The opt-in QA
             // path runs normal vehicle physics, including its pre-contact source.
             if (entry.car.car_active) {
                 if (run_vehicle_physics_) {
-                    if (!step_original_vehicle(entry.car, {}, entry.params, course_, nullptr, nullptr,
-                                               true, &entry.equipment.special_remaining))
+                    if (!step_original_vehicle_motion(entry.car, {}, entry.params, course_, true,
+                                                      &entry.equipment.special_remaining))
                         throw std::runtime_error("QA participant physics rejected a fixed step");
+                    entry.motion_ran = true;
                 } else {
                     record_original_low_health_emitter(entry.car, entry.params);
                 }
@@ -179,6 +184,19 @@ public:
         }
         rebuild_targets();
         return respawned;
+    }
+
+    // Contact half of the opt-in physics, after the car-to-car pass (the owner's
+    // order). Only fixtures whose motion ran in pre_step take it. Refreshes the
+    // targets, which pre_step built before the contact moved the cars.
+    void contact_step() {
+        for (auto& entry : entries_) {
+            if (!entry.motion_ran) continue;
+            step_original_vehicle_contact(entry.car, entry.params, course_, nullptr, nullptr,
+                                          &entry.equipment.special_remaining);
+            entry.motion_ran = false;
+        }
+        rebuild_targets();
     }
 
     // Runs after the owner's hits were observed. Returns the number of
