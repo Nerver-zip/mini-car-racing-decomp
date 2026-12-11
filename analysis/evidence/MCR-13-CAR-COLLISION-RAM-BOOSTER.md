@@ -476,3 +476,9 @@ Source: the `fun_upgrade_car.bin` snapshots (`FUN_UPGRADE_TRACE`, car bytes
   not step car-to-car collision in solo play, and the two-driver runs use the P0
   Ram-Booster only as a prepared flag. Jumpjets and Nitro (extra slot) were not
   run on this path (budget); `fun_extra.bin` would show their state.
+
+## Purchased Ram-Booster separating contact (`mcr13-r213-ram-sep-a`, 2026-12-11)
+
+- **Run:** `mcr13-r213-ram-sep-a` (`fun_purchase_contact_run.py --buy special:1 --model 4 --world 41 --pose-tick 499 --pose-um 4852646,-2490000,0,1570796,0,1000000 --p1-key 480:600:0x01`, pinned exe SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`).
+- **Observed:** P0 (`+0xb08 = 1`, purchased) is posed behind P1 (moving `+y` from tick 480). At tick 500, P1 takes `60 -> 49` (11 damage, source 0; P0 unchanged at 100).
+- **Native comparison (`fun_pair_compare.py --collision`):** 211 rows compared (`first_diff_tick: null` on health, X, Y, VX, VY for both P0 and P1; P0 max XY `2.53e-8`, P1 max XY `2.50e-16`).

@@ -392,6 +392,12 @@ The ignored `fun_refill.bin` SHA-256 is
 `fun_rear_objects.bin` is `52e7bae6ef6035c669773483380bdce5ebad7ca07551632bd553324a47cc70c2`;
 `audio_events.txt` is `436482a72e6af54da15b44a939cec281e206af382cf42ae91665573fa3b30d92`.
 
+### Rear and Nitro Ammo Up replenishment (`mcr13-r214-ammo-rear-a`, `mcr13-r214-ammo-nitro-a`, 2026-12-11)
+
+- **Rear slot (`mcr13-r214-ammo-rear-a`):** model 4 purchased `defense:1` (Standard mine, `1*1`), dropped it at tick 504 (`rear_rem: 1 -> 0`, `id=408`), and contacted prepared Ammo Up at tick 650: `rear_rem` restored `0 -> 1` with `id=419` (`0x4100f5`) and replacement `id=423` (`0x423047`).
+- **Extra slot (`mcr13-r214-ammo-nitro-a`):** model 4 purchased `special:4` (Nitro, `cap=1`), activated it at tick 504 (`rem: 1 -> 0`, `timer=168`), and contacted prepared Ammo Up at tick 650: `rem` restored `0 -> 1` while active (`timer=22`) with `id=419` and replacement `id=423`.
+- Both match `refill_fun_equipment` (`state.rear_remaining = state.rear_factor * state.rear_multiplier`, `state.extra_remaining = state.extra_capacity`).
+
 ## Round 71: participant-aware pickup placement
 
 **Static observation:** on canonical executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, initial placement `FUN_00421920` (RVA `0x21920`) iterates the participant count at `0x421c90..0x421ccf`, passing each car to `FUN_0040d7c0` with radius 1.0. Replacement `FUN_00422e00` (RVA `0x22e00`) does the same at `0x422f6b..0x422fa8` with radius 0.4; `0x422faa..0x422fb0` retries if any participant was near. Neither loop filters active status, and the called predicate at `0x40d7c0..0x40d846` reads position without an active-state check. These instructions establish the participant set for the proximity checks; they are not a runtime capture of a multiplayer pickup.

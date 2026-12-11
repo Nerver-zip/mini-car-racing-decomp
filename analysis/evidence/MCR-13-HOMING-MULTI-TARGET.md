@@ -66,3 +66,10 @@ ctest --preset dev -R '^fun-rear-pair-local-asset$' --output-on-failure
 ```
 
 Ignored SHA-256: projectile trace `a6424bbadc4b3228b088df62d0b0967e996d114f52bdf05860616572684b72ab`; participant trace `bbe173e06705d87f30fd94eeaa93d110f9b66e083b030d79ca4a4c9846b2620e`; pair comparison `2ea2d2f59c2aa17248200e7712fd723f5640a8126a52971a6606098c282206c8`.
+
+## Round 213: two moving opponents (`mcr13-homing-two-moving-a`)
+
+In `mcr13-homing-two-moving-a`, P0 (model 4) purchased Homing (ID 1) and fired at tick 504, while both P1 and P2 drove `+y` (`500:580:0x01`) from `(4.852646,-2.49)` and `(4.20,-2.49)`.
+
+- **Observed:** Homing steered to and struck moving P1 at tick 538 (`60 -> 20`, source 0), leaving moving P2 at `60`.
+- **Native comparison (`fun_pair_compare.py --pose-at`):** projectile fields match within `4.99e-9` (no count or field mismatch), and all three participants match across 211 rows (`health` `0.0`, `x/y` `0.0`, P1 `vy` `4.44e-16`, P2 `vy` `6.66e-16`).

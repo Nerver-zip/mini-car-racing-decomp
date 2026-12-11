@@ -435,3 +435,9 @@ The ignored `telemetry.bin` SHA-256 is
 `e124aca085972eda2d813276b19878507562d7d3aa0791f001b3ea0661bf4b21`;
 `fun_extra.bin` is `e8d27f68f02ed6a834e3b8d211472f7074e973c1b4b9ba31f7e6444603a4d6a2`;
 `drive_compare.json` is `c14d7d8c4cd05fa11776e3a7aa0bc6115ae9b4bbd71d884f320005fb5d17186d`.
+
+## Round 215: purchased Nitro on the world-47 ramp (`mcr13-r215-nitro-slope-a`)
+
+In `mcr13-r215-nitro-slope-a`, P0 (model 4) purchased Nitro (`special:4`) and drove up the world-47 ramp from `(0, 2.4, 0)` at tick 500, activating Nitro (`0x101`) at ticks 798..804 while climbing (`2.281` at 800 to `3.509` at 900) and hitting the end barrier at tick 950 (`health 100 -> 90`).
+
+- **Native comparison (`fun_drive_compare.py --world 47 --extra-id 1 --levels 0,0,0 --end-tick 1000`):** all 502 ticks (499..1000) match (`first_diff_tick: null` on `x, y, vx, vy, health, z, vz`, `extra_charge`, and `ground_contact` 352 rows; max X `7.73e-9`, Y `1.10e-7`, Z `2.98e-8`, VX `3.58e-8`, VY `3.49e-7`, VZ `6.53e-8`).
