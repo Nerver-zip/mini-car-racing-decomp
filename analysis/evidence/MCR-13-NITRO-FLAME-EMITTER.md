@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 Nitro flame emitter (FUN_0040b9c0): port, record and draw verification"
-summary: "Port of the boosted-car flame emitter in FUN_0040b9c0 (0x40be41..0x40c0f8) with x87 operation order, checked against two captured Original scenes (ticks 520 and 560): 0 record mismatches, and 80 captured flame blits reproduced exactly by the DAT 357 compositor. Native draws one of the two original blit groups. Jumpjet and Active armor static findings."
+summary: "Port of the boosted-car flame emitter in FUN_0040b9c0 (0x40be41..0x40c0f8) with x87 operation order, checked against two captured Original scenes (ticks 520 and 560): 0 record mismatches, and 80 captured flame blits reproduced exactly by the DAT 357 compositor. Native draws one of the two original blit groups. Jumpjet and Active armor findings are in MCR-13-SPECIAL-VISUAL.md."
 category: evidence
 status: current
 tags:
@@ -33,9 +33,9 @@ with the capture below. The driver sources are `analysis/qa_harness/nitro_flame_
 | Cosmetic RNG (60 draws per emission) | Observed: LCG 60 steps from the tick-520 state equal the tick-521 dump. |
 | RGB565 flame draws (DAT 357, portable compositor on captured pre-rasters, no visibility cover) | 80 of 80 blits exact; 0 mismatches inside or outside the blit rectangles; 33,906 changed pixels on both sides. |
 | Native viewer draw | Compiles and is wired (one of two original blit groups, local car only). End-to-end native frame compare **not run**. |
-| Second original blit group (+120,+45 translated, second raster base) | Observed, **not drawn natively**. Target identity unresolved. |
-| Jumpjets | Inferred: no emission (see below). Unverified by capture. |
-| Active armor absorption | Static candidate only (see below). |
+| Second original blit group (+120,+45 translated, second raster base) | Identity (2026-12-11): the copy on raster `0x2dcb020` is the flame in the presented upper (P1) viewport (exact match with the pre-HUD frame at 520). Its offset from the other copy is `+120,+45` at tick 520 and `+197,+18` at 560. The other copy (raster `0x2d86420`, P0-centred by origin motion) is not in the pre-HUD frame. Native draws one copy through its P0 camera (inferred: the other copy); whether that matches the original is **unverified** (`MCR-13-SPECIAL-VISUAL.md`). |
+| Jumpjets | Observed 2026-12-11: no sprite or effect record emitted (press against control, `MCR-13-SPECIAL-VISUAL.md`). The static reasoning below still holds. |
+| Active armor absorption | Observed 2026-12-11: an absorbed hit draws nothing; the unprotected control draws the impact explosion that the absorb suppresses (`MCR-13-SPECIAL-VISUAL.md`). |
 | `count` (`+0x308`) and sprite index (`+0x300`) writers | Not located. Native uses count 10 for model 7. |
 
 ## Inputs (observed in the car dump, `fun_nitro_car.bin`, ticks 520..560)
@@ -80,8 +80,10 @@ Frame bytes are `[0,1,2,3,4,5,6,6,8,8]` per nozzle for count 10. The frame byte 
 
 - Each captured tick has 40 flame blits over two raster bases (`0x2d86420`, `0x2dcb020` at 520;
   `0x2e36420`, `0x2e7b020` at 560), 20 per base.
-- Group 2 is the same 20 records (same frame sequence) at origin offset (+120,+45). The original therefore
-  draws the flame twice, the second time translated on another raster.
+- Group 2 is the same 20 records (same frame sequence) at a constant origin offset per tick: (+120,+45) at 520 and
+  (+197,+18) at 560. The original therefore draws the flame twice, the second time translated on another raster. Identity (2026-12-11): raster
+  `0x2dcb020` (the `+120,+45` copy) is the presented upper viewport; raster `0x2d86420` matches no offset of the
+  pre-HUD frame (`MCR-13-SPECIAL-VISUAL.md`, Nitro flame: raster identity).
 - The compositor draws the DAT 357 BM15 bank (resource 357 at offset 142829; 23 frames; frame 0 76x55 at
   (-38,-17)) with layer 0 and no cover, at the captured blit origin (object `+0x50/+0x54`). Each blit's
   result equals its captured post-blit raster exactly.
@@ -94,7 +96,8 @@ Frame bytes are `[0,1,2,3,4,5,6,6,8,8]` per nozzle for count 10. The frame byte 
   frame, after the plume loop. The bank is loaded from resource 357 at offset 142829 and validated.
 - The origin arithmetic (`projection - camera + frame offset`) matches the existing plume draw.
 - Cosmetic RNG is the shared `process_fun_cosmetic_rng()`, which the drive loop also uses (`fun_cosmetic_rng`).
-- Not drawn: group 2 and other participants. Draw order against other effects is not checked.
+- One copy is drawn through the P0 camera (`camera_origin_for_state(orig_state)`). The other original copy,
+  other participants and other views are not drawn. Draw order against other effects is not checked.
 
 ## Jumpjets (static)
 
@@ -105,20 +108,22 @@ Frame bytes are `[0,1,2,3,4,5,6,6,8,8]` per nozzle for count 10. The frame byte 
   `0x40d3e0` (`xor %ebx,%ebx` at `0x40d385`).
 - **Inferred:** Jumpjets do not run this emitter, because no Jumpjet path writes a nonzero `+0x874`.
   **Unverified:** the Jumpjet activation function was not located in this pass, the three `%ebx` sites were
-  not traced, and no Jumpjet capture was run.
+  not traced, and the Jumpjet press and control capture of 2026-12-11 (`MCR-13-SPECIAL-VISUAL.md`) shows no emitted record.
 
-## Active armor absorption (static candidate)
+## Active armor absorption (observed visual, 2026-12-11)
 
 - `FUN_0040ef00` (`0x40ef00`; its sound call is at `0x40ef4c` with `push $0x1a0`) reads `+0x6f8`, `+0x700`, `+0xa6c` and `+0xb8c`. HANDOFF records that
   a purchased Active armor sets `+0xb8c`. Its only call is `0x443e10`, the positional sound routine.
-- **Inferred:** this routine draws nothing visual. **Unverified:** that it is the absorption routine, and
-  whether another visual routine runs in the hit path.
+- **Observed:** the protected branch draws nothing. The unprotected control shows the vehicle-hit impact at the
+  struck car at tick 531, which the absorbed hit does not show (`MCR-13-SPECIAL-VISUAL.md`). The sound call is audio only.
 
 ## Not verified
 
 1. Native frame comparison with the Nitro capture (`mcr13-nitro-m7-press-c`), including depth order against
    the car and the flame's position relative to the HUD.
-2. Group 2 (second raster, +120,+45): what the target is, and whether it is visible on screen.
+2. Which native copy matches the presented flame: the P1-view copy on raster `0x2dcb020` (presented, not drawn
+   natively) or the P0-view copy on raster `0x2d86420` (drawn natively through the P0 camera, not in the pre-HUD frame).
+   Needs a viewport-registered native compare (not run).
 3. Writers of `count` (`+0x308`) and sprite index (`+0x300`). Count 10 is the model-7 default in the port.
 4. The per-render RNG cadence against the original, and the ordering of cosmetic draws with the low-health
    latch (`fun_low_health->tick` also takes the cosmetic RNG).

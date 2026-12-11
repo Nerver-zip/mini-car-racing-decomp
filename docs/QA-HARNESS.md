@@ -2478,3 +2478,11 @@ disagrees with that log. Not retried. See [MCR-13-LAYERED-TERRAIN.md](../analysi
 - Results and the replacement regression are in [MCR-13-PICKUP-REPLACEMENT.md](../analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md).
 - The driver's `pickup` event tick is its poll tick (2544 for the flag); the state and audio ticks are authoritative.
 - Runs are under the ignored `analysis/raw/qa-harness/`; nothing is committed.
+
+## Active-armor absorb, Jumpjet press and control, Nitro raster identity (MCR-13, 2026-12-11)
+
+- Isolation smoke first (`env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt`): passed, evidence `analysis/raw/runtime-traces/mcr03/followup/20261211T100052Z-1983647`. One run at a time, each with `profile_restored: true` and profile hash `4cf7647c`.
+- Armor pair: `mcr13-v-armor-prot-a` (with `--shim FUN_PREPARE_ACTIVE_ARMOR=1`) and `mcr13-v-armor-ctrl-a` (without it). Both: `fun_purchase_contact_run.py --iso /mnt/asphalt --buy weapon:3 --model 0 --pose-um 5482646,-2439214,0,3141593,-1000000,0 --pose-tick 499 --p0-key 500:506:0x40 --p0-key 620:626:0x40 --shim FUN_PREPARE_FRONT_TICK=600 --shim FUN_PREPARE_FRONT_CAR=0 --shim FUN_PREPARE_FRONT_ID=3 --special-trace --end-tick 900 --keep-frames --shim FUN_CAPTURE=520 --shim FUN_CAPTURE=530 --shim FUN_CAPTURE=531 --shim FUN_CAPTURE=532 --shim FUN_CAPTURE=536 --shim FUN_CAPTURE=545 --timeout 540`.
+- Jumpjet pair: `mcr13-v-jump-press-a` (`--p0-key 500:506:0x100`) and `mcr13-v-jump-ctrl-a` (no key). Both: `--buy special:3 --model 7 --end-tick 700 --keep-frames --shim FUN_EXTRA_TRACE=1 --shim FUN_EXTRA_DIK=0x39 --shim SCENE_DUMP=1 --shim FUN_SCENE_ORDER_TRACE=1 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=520 --shim FUN_CAPTURE=540 --shim FUN_CAPTURE=560 --timeout 540`.
+- Analysis: `python3 analysis/qa_harness/mcr13_visual_frame_compare.py bands|crop|raster-match|blit-origins|scene-types|pose` (usage in the script docstring). Nitro raster identity uses `fun_nitro_pixels.bin` of `mcr13-nitro-m7-press-c` and the frames of `mcr13-nitro-m7-press-a`.
+- Limits: the control of the Jumpjet pair launched with a 1-minute load of 3.04 (the notes' gate is below 3); both runs captured. No native frame compare was run. Results: [MCR-13-SPECIAL-VISUAL.md](../analysis/evidence/MCR-13-SPECIAL-VISUAL.md).

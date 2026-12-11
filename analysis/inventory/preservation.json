@@ -1265,7 +1265,7 @@
    "id": "fn_0040b9c0",
    "implementation": "partial",
    "known_divergences": [
-    "D-39: the Nitro flame emitter (0x40be41..0x40c0f8) is ported and matches 40 captured records and 80 captured blits, but the native viewer draws only blit group 1 for the local car. Group 2 (same records at +120,+45 on a second raster) is not drawn; the count (+0x308) and sprite index (+0x300) writers are not located."
+    "D-39: the Nitro flame emitter (0x40be41..0x40c0f8) is ported and matches 40 captured records and 80 captured blits. The original presents the copy on raster 0x2dcb020 (the P1 upper viewport; offset +120,+45 at tick 520, +197,+18 at 560; identified 2026-12-11). The other copy (raster 0x2d86420, P0 view) is not in the pre-HUD frame. The native viewer draws one copy through its P0 camera; which original view it matches is unverified. The count (+0x308) and sprite index (+0x300) writers are not located."
    ],
    "mapped_in_function_map": true,
    "name": "FUN_0040b9c0",
@@ -2211,11 +2211,13 @@
     "include/mcr/audio/combat_cues.hpp",
     "src/simulation/combat_cues.cpp"
    ],
-   "fidelity": "verified_bounded",
+   "fidelity": "known_divergence",
    "fidelity_scope": "Six machine-gun vehicle-impact keys, ticks and positions match a native replay seeded with the original pre-impact RNG state. EMP ID-6 effect creation, sampled frame progression and one initially stationary victim recoil are recorded in MCR-13-MISSILE-VISUAL.md; pixel parity, other RNG consumers and complete impact effects remain incomplete.",
    "id": "fn_00412650",
    "implementation": "not_implemented",
-   "known_divergences": [],
+   "known_divergences": [
+    "D-41: a standard Missile accepted-hit explosion (observed in the unprotected control, tick 531, MCR-13-SPECIAL-VISUAL.md) has no native impact visual; native attached impacts cover Laser (ID 4) and EMP (ID 6) only. Absorbed hits draw nothing in either build."
+   ],
    "mapped_in_function_map": true,
    "name": "FUN_00412650",
    "primary_category": "game_logic"

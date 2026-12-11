@@ -810,6 +810,7 @@
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
     ]
    },
@@ -831,7 +832,6 @@
      "analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md",
      "analysis/evidence/MCR-13-PR-EVIDENCE.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
-     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
      "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
@@ -1007,7 +1007,6 @@
      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
-     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md"
     ]
    },
@@ -1166,7 +1165,8 @@
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -1208,7 +1208,8 @@
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -1316,7 +1317,8 @@
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+     "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -1427,7 +1429,8 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
-     "analysis/evidence/MCR-13-PARITY-MATRIX.md"
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -1506,7 +1509,8 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
-     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md"
+     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
    {
@@ -1637,8 +1641,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
-     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
-     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
    {
@@ -1825,6 +1828,7 @@
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
@@ -1924,6 +1928,7 @@
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
+     "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
     ]
    },
@@ -8036,7 +8041,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the theme-9 off-road `amount = 2` caller on course 27 (health trace matches 80\u219278\u219276\u219274 and later samples; `MCR-10-VOLCANIC-SURFACE.md`); one target-guided world-41 Keep route observes self source on damage, destruction and source reset on respawn, but the damage caller/amount sequence is not isolated",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Static decode complete (DH): armor window 15<d<1000, per-source callers, EMP-mine/EMP-missile damage always applied before the EMP armor check (DH). Shot-level and barrier attribution use `+0xa0c`/`+0xb0c` (40-tick window); the barrier and self-hazard latch now follow the source test (DH, D1). The countdown 1,000,000 self-damage sets the latch (DH, D2). Unmodelled: `+0xb90` (write-only) and type-2 hazard sound (DH, D3). The low-health latch, cosmetic draw schedule and bounded plume rendering are modelled; full-scene parity remains open (round 123). Round 7 runtime: Active armor on a prepared P1 absorbs a Missile hit (a blocked hit writes no `+0xa0c`/`+0xb0c`) and the second hit lands (`mcr13-t-armor-missile-a`, native exact on 402 ticks). Round 39: a prepared P1 charge blocks a purchased mine at tick 600 and is consumed, matching the native pair replay over 142 rows (`MCR-13-DAMAGE-HANDLING-EFFECTS.md`). Round 40: a purchased EMP mine deals 10 damage before the prepared P1 shield consumes its charge and blocks the EMP effect, matching 142 native replay rows.",
+     "limitations": "Static decode complete (DH): armor window 15<d<1000, per-source callers, EMP-mine/EMP-missile damage always applied before the EMP armor check (DH). Shot-level and barrier attribution use `+0xa0c`/`+0xb0c` (40-tick window); the barrier and self-hazard latch now follow the source test (DH, D1). The countdown 1,000,000 self-damage sets the latch (DH, D2). Unmodelled: `+0xb90` (write-only) and type-2 hazard sound (DH, D3). The low-health latch, cosmetic draw schedule and bounded plume rendering are modelled; full-scene parity remains open (round 123). Visual (2026-12-11, `mcr13-v-armor-prot-a` against `mcr13-v-armor-ctrl-a`): a protected hit draws nothing; its caller `FUN_004117c0` skips the vehicle-hit impact (`0x411984..0x4119af`), so the control's tick-531 explosion is absent (`MCR-13-SPECIAL-VISUAL.md`). Round 7 runtime: Active armor on a prepared P1 absorbs a Missile hit (a blocked hit writes no `+0xa0c`/`+0xb0c`) and the second hit lands (`mcr13-t-armor-missile-a`, native exact on 402 ticks). Round 39: a prepared P1 charge blocks a purchased mine at tick 600 and is consumed, matching the native pair replay over 142 rows (`MCR-13-DAMAGE-HANDLING-EFFECTS.md`). Round 40: a purchased EMP mine deals 10 damage before the prepared P1 shield consumes its charge and blocks the EMP effect, matching 142 native replay rows.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/time_trial_session.cpp",
@@ -8615,7 +8620,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the key 399 logged twice on Laser hits and 409 on ID-9 hits; the table reads are proven statically",
      "implementation_status": "ANALYZED",
-     "limitations": "Blocked hits emit no impact. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Native Laser hits now produce attached nine-frame effects with captured frame timing and bounded in-game improvement; shared-pool saturation, global depth order and moving-target presentation remain open ([round 132](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-attached-laser-impacts-round-132)). EMP ID-6 hit effects, sampled frame progression and one initially stationary victim recoil are documented in [rounds 156\u2013166](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); pixel parity and complete ordering remain open. Hazard D3 is not established.",
+     "limitations": "Blocked hits emit no impact. Visual gap (D-41): the standard Missile accepted-hit explosion, seen in the unprotected control at tick 531 (`MCR-13-SPECIAL-VISUAL.md`), has no native equivalent; native attached impacts cover Laser and EMP only. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Native Laser hits now produce attached nine-frame effects with captured frame timing and bounded in-game improvement; shared-pool saturation, global depth order and moving-target presentation remain open ([round 132](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-attached-laser-impacts-round-132)). EMP ID-6 hit effects, sampled frame progression and one initially stationary victim recoil are documented in [rounds 156\u2013166](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); pixel parity and complete ordering remain open. Hazard D3 is not established.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/combat_cues.cpp",

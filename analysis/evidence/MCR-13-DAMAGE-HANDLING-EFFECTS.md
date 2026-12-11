@@ -155,6 +155,11 @@ precedes it).
   damage, because `FUN_0040e550` ignores the return value of `FUN_0040ef00`
   (observed, `0x40e56b` onwards).
 
+- **Visual (observed, 2026-12-11):** a blocked hit draws nothing. The caller `FUN_004117c0` skips the vehicle-hit
+  impact (`0x411984: je 0x4119af`), and the protected and unprotected Missile captures differ by exactly that
+  explosion at tick 531 (`MCR-13-SPECIAL-VISUAL.md`, Active armor section). The protected branch of `FUN_0040ef00`
+  has no HUD or scene call.
+
 ### Runtime observation: Active armor absorbing a hit (MCR-13 round 7, 2026-12-08)
 
 Run `mcr13-t-armor-missile-a` (`fun_purchase_contact_run.py --buy weapon:3 --model 0`, standoff
