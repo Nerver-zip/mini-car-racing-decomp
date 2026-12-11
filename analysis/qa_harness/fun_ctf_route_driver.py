@@ -59,7 +59,7 @@ from analysis.qa_harness.telemetry import QaTelemetryRecord  # noqa: E402
 
 PROFILE = ROOT / "analysis/raw/wine-mcr03/drive_c/windows/AsphaltDuell.ini"
 FIXTURE = ROOT / "analysis/raw/qa-harness/fun-minute-natural-expiry-20261203T215143Z/profile-fixture.ini"
-PROFILE_SHA = "f3e2723dd2c24aef822917d66cbd1c6d00681f4d8e6ca0be746f7cef10bb324e"
+PROFILE_SHA = "4cf7647cbc820d0e0c9301e03ab2d4a4dffdc6d3a80745c02a2d981f31294c01"
 GRAPH_DIR = ROOT / "analysis/raw/qa-harness/course-graph"
 RUN_ROOT = ROOT / "analysis/raw/qa-harness"
 NO_CARRIER = 0xFFFFFFFF
@@ -291,6 +291,8 @@ def main() -> int:
     ap.add_argument("--timeout", default="900")
     ap.add_argument("--lane-hold", action="store_true",
                     help="lateral pulse-pair lane hold inside tight corridors (MCR-12 world 50)")
+    ap.add_argument("--audio-trace", action="store_true",
+                    help="shim AUDIO_TRACE=1: log every race sound enqueue to qa-io/audio_events.txt")
     args = ap.parse_args()
 
     graph_path = GRAPH_DIR / f"course{args.world}.txt"
@@ -312,6 +314,7 @@ def main() -> int:
     # frame pair per 6-tick step (observed); delete frames/ and frames_full/ after use.
     config.write_text(
         "MODE=interactive\nFUN_TRACE=1\nFUN_FINISH_TRACE=1\nALLOW_FALSE_START=1\n"
+        + ("AUDIO_TRACE=1\n" if args.audio_trace else "") +
         "CAPTURE_EVERY=0\nRENDER_STRIDE=1000000000\n"
         f"MAX_SIM_TICKS={args.max_tick + 1000}\nMAX_TOTAL_STEPS=9000\nEXIT_ON_DONE=1\nPAUSE_AT_START=1\n",
         encoding="ascii",
@@ -319,7 +322,10 @@ def main() -> int:
     backup = session / "profile-before.ini"
     assert hashlib.sha256(PROFILE.read_bytes()).hexdigest() == PROFILE_SHA, "profile not canonical before run"
     shutil.copy2(PROFILE, backup)
-    shutil.copy2(FIXTURE, PROFILE)
+    # The fixture is absent from some checkouts; then the canonical prefix profile
+    # (hash-checked above) is used unchanged and restored by hash afterwards.
+    if FIXTURE.is_file():
+        shutil.copy2(FIXTURE, PROFILE)
 
     clicks = route_clicks(args.world, args.mode)
     last_click = max(int(clicks[i + 1]) for i in range(0, len(clicks), 4))

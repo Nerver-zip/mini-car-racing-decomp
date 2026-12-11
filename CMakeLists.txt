@@ -861,6 +861,8 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_fun_course_objects_asset_tests PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_fun_objective_candidates_asset_tests tests/fun_objective_candidates_asset_test.cpp)
     target_link_libraries(mcr_fun_objective_candidates_asset_tests PRIVATE mcr_vehicle_simulation)
+    add_executable(mcr_fun_pickup_replacement_asset_tests tests/fun_pickup_replacement_asset_test.cpp)
+    target_link_libraries(mcr_fun_pickup_replacement_asset_tests PRIVATE mcr_vehicle_simulation)
 
     add_executable(mcr_fun_projectile_original_trace_tests tests/fun_projectile_original_trace_test.cpp)
     target_link_libraries(mcr_fun_projectile_original_trace_tests PRIVATE mcr_vehicle_simulation)
@@ -1108,6 +1110,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME fun-objective-candidates-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_objective_candidates_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME fun-pickup-replacement-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_fun_pickup_replacement_asset_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME fun-projectile-original-trace-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_projectile_original_trace_tests>" "${MCR_DAT_ASSET}")

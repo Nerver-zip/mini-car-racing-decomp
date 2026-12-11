@@ -2,6 +2,7 @@
 
 #include "mcr/simulation/fun_objective_candidates.hpp"
 
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <optional>
@@ -40,9 +41,35 @@ struct FunRefillPlacement {
     return static_cast<std::size_t>(count < 600.0F ? count : 600.0F);
 }
 
-// FUN_00422e00 samples a face and interpolates its vertices using three RNG
-// draws, retrying up to ten times when a participant is close. Float rounding
-// is a native approximation of the original x87 operations.
+// FUN_00422e00 samples a face and interpolates its vertices (x87 model, MCR-13).
+// Draws per attempt: face index, weight a, weight b, weight c (the same order as
+// the original calls at 0x422e56, 0x422e77, 0x422e94, 0x422eb1).
+// Rounding follows the x87 code exactly: a and b are stored as float32, c stays in an
+// 80-bit register, the edge interpolants P = v1*a + v0*(1-a) and Q = v2*b + v1*(1-b)
+// are stored as float32, and each output coordinate is stored as float32 after
+// (1-c)*P + c*Q. `long double` is the 80-bit x87 format on GCC and Clang for x86-64;
+// MSVC's long double is double, so the last bit can differ there (DEVIATIONS.md).
+// Evidence: analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md (static x86 and captured replacements).
+using FunRefillExtended = long double;
+
+// 0x45cf98 (1.8311106e-5) and 0x45c4ec (0.2f) in AsphaltDuell.exe, bit-exact.
+inline constexpr float kFunRefillWeightScale = std::bit_cast<float>(0x37999acdU);
+inline constexpr float kFunRefillWeightOffset = std::bit_cast<float>(0x3e4ccccdU);
+
+[[nodiscard]] inline FunRefillExtended fun_refill_weight_x87(std::uint32_t draw) noexcept {
+    // fild of the signed draw, fmul, fadd: all in 80-bit precision.
+    return static_cast<FunRefillExtended>(static_cast<std::int32_t>(draw)) * kFunRefillWeightScale +
+           kFunRefillWeightOffset;
+}
+
+[[nodiscard]] inline float fun_refill_edge(float first, float second, float weight) noexcept {
+    // fld first; fmul w; fld (1-w); fmul second; faddp; fstp DWORD
+    const auto w = static_cast<FunRefillExtended>(weight);
+    return static_cast<float>(static_cast<FunRefillExtended>(first) * w +
+                              static_cast<FunRefillExtended>(second) * (1.0L - w));
+}
+
+// FUN_00422e00 retries up to ten times when a participant is close (FUN_0040d7c0).
 [[nodiscard]] inline std::optional<FunRefillPlacement> place_fun_refill(
     const CourseCollisionWorld& world, std::span<const formats::AsphaltDuellCoursePoint> cars,
     std::uint32_t& rng) noexcept {
@@ -51,9 +78,9 @@ struct FunRefillPlacement {
     for (int attempt = 0; attempt < 10; ++attempt) {
         const auto index = fun_objective_candidate_index(
             next_fun_objective_random(rng), world.faces().size());
-        const float a = static_cast<float>(next_fun_objective_random(rng)) * 0.000018311106F + 0.2F;
-        const float b = static_cast<float>(next_fun_objective_random(rng)) * 0.000018311106F + 0.2F;
-        const float c = static_cast<float>(next_fun_objective_random(rng)) * 0.000018311106F + 0.2F;
+        const float a = static_cast<float>(fun_refill_weight_x87(next_fun_objective_random(rng)));
+        const float b = static_cast<float>(fun_refill_weight_x87(next_fun_objective_random(rng)));
+        const FunRefillExtended c = fun_refill_weight_x87(next_fun_objective_random(rng));
         // The original can select one past the face list at RNG value 32767.
         if (!index) continue;
         const auto& face = world.faces()[*index];
@@ -65,12 +92,14 @@ struct FunRefillPlacement {
         const auto& v0 = verts[face.vertices[0]];
         const auto& v1 = verts[face.vertices[1]];
         const auto& v2 = verts[face.vertices[2]];
-        const auto blend = [a, b, c](float x, float y, float z) {
-            return (x * (1.0F - a) + y * a) * (1.0F - c) +
-                   (y * (1.0F - b) + z * b) * c;
+        const auto point = [&](float x0, float x1, float x2) {
+            const float p = fun_refill_edge(x1, x0, a);  // P: v1*a + v0*(1-a)
+            const float q = fun_refill_edge(x2, x1, b);  // Q: v2*b + v1*(1-b)
+            return static_cast<float>((1.0L - c) * static_cast<FunRefillExtended>(p) +
+                                      c * static_cast<FunRefillExtended>(q));
         };
-        const formats::AsphaltDuellCoursePoint p{
-            blend(v0.x, v1.x, v2.x), blend(v0.y, v1.y, v2.y), blend(v0.z, v1.z, v2.z)};
+        const formats::AsphaltDuellCoursePoint p{point(v0.x, v1.x, v2.x), point(v0.y, v1.y, v2.y),
+                                                 point(v0.z, v1.z, v2.z)};
         result = FunRefillPlacement{p, static_cast<std::uint32_t>(*index), face.layer};
         bool near = false;
         for (const auto& car : cars) {
