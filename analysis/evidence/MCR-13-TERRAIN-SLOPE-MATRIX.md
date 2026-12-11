@@ -401,17 +401,17 @@ neighbour.
 | ID | Weapon | Follow (S) | Reflect (S) | Flat | Ramp | Crest | Bank | Edge contact | Layered (course 10) | Overpass (world 40) | Airborne | Down into slope | Up from slope | Corner or vertex | Near boundary |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Standard MG | no | no | O [s] | O [a] | O [u] | O [u] | O [r] | O [u] | U | O [f] | O [n] | O [o] | O [p] | U |
-| 1 | Homing | yes | no | O [s] | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 1 | Homing | yes | no | O [s] | O [a] | U [v] | O [v] | O [d] | O [v] | U | O [q] | O [n] | O [o] | O [p] | U |
 | 2 | Plasma | no | yes | O [b] | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [i] | O [n] | O [o] | O [p] | O [j] |
 | 3 | Missile | yes | no | O [t]  | O [a] | O [u] | O [u] | O [d] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
 | 4 | Laser | no | no | O [t]  | O [a] | O [u] | O [u] | O [k] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
 | 5 | Swarmer | yes | no | O [t]  | O [a] | O [u] | O [u] | O [d] | O [u] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 6 | EMP-Missile | yes | no | O [t]  | O [a] | U | U | O [d] | U | U | O [q] | O [n] | O [o] | O [p] | U |
+| 6 | EMP-Missile | yes | no | O [t]  | O [a] | O [v] | O [v] | O [d] | O [v] | U | O [q] | O [n] | O [o] | O [p] | U |
 | 7 | Quantumtorpedo | yes | yes | O [t]  | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 8 | Disruptor | no | no | O [t]  | O [a] | U | U | O [r] | U | U | O [q] | O [n] | O [o] | O [p] | U |
-| 9 | Cluster fragments | yes | yes | O [t] | O [a] | U | U | O [l] | U | U | U | U | U | U | U |
+| 8 | Disruptor | no | no | O [t]  | O [a] | O [v] | O [v] | O [r] | O [v] | U | O [q] | O [n] | O [o] | O [p] | U |
+| 9 | Cluster fragments | yes | yes | O [t] | O [a] | O [v] | U [v] | O [l] | O [v] | U | U | U | U | U | U |
 
-Counts: 85 of 120 cells observed; the rest untested (35). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
+Counts (2026-12-11, after citation [v]): 95 of 120 cells observed; the rest untested (25). Earlier count: 85 of 120 cells observed; the rest untested (35). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
 2026-12-11: flat ground for IDs 0 and 1 (section 9, citation [s]) and the edge cells for IDs 0 and 8 (citation [r]). The 2026-12-11 slope-firing pass
 ([MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)) added 34 cells (Down, Up and Corner for IDs 0-8, and
 Airborne for IDs 1 and 3-8). The follow and reflect columns are static
@@ -481,6 +481,24 @@ Citations (O cells):
   at 679 and 682 for two slots with one dy sign flip (slot 0, tick 682, a reflection in the layer-0 area) and the
   rest alive at 700. Layer byte stayed 0 at the last row in all course-10 runs (start layer 1 to 0 switch not
   separately tabulated). Limit: one lane per terrain, 402 or 202 ticks compared, no moving targets.
+
+- [v] Crest, bank and layered cells for IDs 1, 6, 8 and 9 (rear mine), 2026-12-11, shim prefix `84219285`,
+  same poses as [u], runs `mcr13-w47-crest-w{1,6,8,9-rear}-a`, `mcr13-w47-bank-w{1,6,8,9-rear}-a`,
+  `mcr13-c10-deck-w{1,6,8,9-rear}-a` (12 prepared Original runs, one at a time, headless runner). Ten cells
+  matched the native replay with no field or count mismatch (max XY 5.0e-9, max Z 8.9e-8). Observed: crest
+  EMP edge at 679, Disruptor ground at 595 (two slots), rear-mine expiry 612 with eight fragments to 900;
+  bank Homing edge at 565, EMP edge at 549, Disruptor ground at 586 and 587; course 10 Homing alive to 700,
+  EMP edge at 670, Disruptor edge at 664 and 665, rear-mine expiry 612 with eight fragments (layer byte 1) to
+  700. No reflection occurred in any of them (no sign flips). Two cells did not run to a comparison, both
+  launch gates observed in the Original with no projectile or mine:
+  - Crest, Homing (ID 1): the Original pool holds no projectile at any tick 499 to 900 (first_count_mismatch
+    tick 504, original 0, native 1). The native replay launches a shot that flies to tick 765. Not
+    investigated further; cause unknown (the same weapon launched on the bank, course 10 and flat world 41 poses).
+  - Bank, rear mine (ID 9): ammunition stays 2 and no clustermine object exists in `fun_rear_objects.bin`
+    from tick 498 to 640, so the compare tool finds no expiry. The same rear setup dropped a mine on the crest
+    and course-10 poses. Native was not compared.
+  Both are recorded as an unresolved launch difference (original did not fire or drop), not a simulation
+  divergence; the cells stay untested and no simulation code was changed. Limit: one lane per terrain.
 
 Not run in these passes: the overpass (world 40, blocked), the crest and bank cells not listed
 above, and the cluster fragments (ID 9) in the Down, Up, Corner and Airborne columns. The triangle
