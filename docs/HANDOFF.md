@@ -117,18 +117,14 @@ reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
 (`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key masks per tick before
 applying opposing directions.
 
-Verification (2026-12-08, working tree through round 26): the full dev suite ran under
-isolated Xvfb: 111 passed, one skipped (`native-race-projection-local-capture`, fixture
-absent). The core suite had 104 passed, the same skip and the preset-disabled
-`msd-local-asset`; its newly enabled armor-boundary test was rerun after the full suite.
-The canonical asset tests that had their fixtures passed. The 33-selection Fun frontend
-smoke matrix passed under Xvfb. Python discovery passed 225 tests with three skips;
-`check_docs.py`, the preservation audit `--check` and `git diff --check` passed. A full
-dev build completed with two jobs; a subsequent full rebuild lost its process handle, and
-the changed armor test was rebuilt separately before the dev suite. Ninja repeatedly warned
-about a premature end of file while recovering its build data. These checks do not establish
-full behavioral parity. Details: [MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md)
-and [MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
+Verification (2026-12-11, `bf9428d`): `ctest --preset dev` 124 passed and one skipped
+(`native-race-projection-local-capture`, fixture absent); `ctest --preset core` 118 passed with
+the same skip and the preset-disabled `msd-local-asset`; Python discovery 245 tests with three
+skips; `check_docs.py` and the preservation audit `--check` passed. The 33-session Fun frontend
+smoke matrix (`mcr-fun-frontend-smoke.py --mode all`, worlds 41-51) passed under Xvfb. These
+checks do not establish behavioral parity. Details:
+[MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) and
+[MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
 
 Next: continue the unresolved MCR-13 combat, equipment and terrain comparisons in the matrix.
 
