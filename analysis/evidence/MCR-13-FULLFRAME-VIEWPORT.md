@@ -240,6 +240,88 @@ columns and +/-120 rows gives (0,-3) at tick 514 with 1,575 overlap mismatches.
 `*-summary.json` files, plus the round-1 `p0-`/`p1-` set. Local only; not attached to a
 PR.
 
+## Round 3: x86 checks of the round-2 residuals
+
+This round rechecked each round-2 residual against the pinned executable (SHA-256
+`75df2508...`, read with `objdump` only). No original pixels were tracked. The retained
+Original and round-2 native runs were reused; one native machine-gun run was repeated
+(`mcr13-r2-fullframe-mg-p0`, same command as round 2, ignored local raw).
+
+### Machine gun: producer and projection (observed, x86)
+
+- **Producer `0x41203c`** (case 3 of the switch in `FUN_00411e10`). Per component the x87
+  sequence is `fld D_i; fmul S; fmul [0x45c5f8]; fsubr P_i; fstps V_i`, with `0x45c5f8` the
+  float32 `0.025`. So `V_i = float32(P_i - (D_i * S) * 0.025f)`; the `fstps` is the rounding
+  step. V is written at record `+0x14..+0x1c`.
+- **Subtype.** The type-3 loop of `FUN_00423a20` writes the record subtype byte `+0xd = 3`
+  (`0x423ad9..0x423aea`).
+- **Head.** `FUN_00423910`, called per record, projects the shot position P (float32 at the
+  shot pointer `+0/+4/+8`) and stores int16 X/Y at record `+4/+6`.
+- **Tail.** The type-3 loop of `FUN_00423a20` (`0x423ad9..0x423ba0`) projects V and stores
+  int16 X/Y at `+0x20/+0x24`.
+- **Both:** `X = trunc(((z*m2 + y*m1) + x*m0 - bias0 + m3) + 0.5)` and
+  `Y = trunc((bias1 - (z*m6 + y*m5 + x*m4 + m7)) + 0.5)`, clamped to `[-32767, 32767]`.
+  `trunc` is `FUN_00451f30` (`fistp` with RC = chop). The control word is 53-bit (see
+  `MCR-13-PROJECTILE-SLOT-STATE.md` section 8.1), so each step is an IEEE double.
+- **Native change.** `render::original_tracer_tail_point` and
+  `render::original_tracer_screen_point` (`src/render/fun_tracer_line.cpp`) implement these
+  steps; the weapon-0 branch of `src/app/native_race_viewer.cpp` uses them. The shared
+  `project_original_race_world_point` is unchanged. It uses `long double` and orders the Y
+  terms as `(bias1 - sum) - m7`, where the Original computes `bias1 - (sum + m7)`; this can
+  differ in the last bit and was not changed here. Unit test `fun-tracer-line` covers the tail
+  store, the projection order and the clamp.
+- **Effect on frames (observed).** The tick-401 and tick-465 native PNGs are byte-identical
+  before and after the change, and the tick-505 match is unchanged (P0 scene 0). The change
+  agrees with x86 but these frames do not show it altering any pixel.
+
+### Machine gun tick 530: a missing tracer, not an endpoint error (observed)
+
+- The native P0 frame at tick 426 (Original 530) draws no tracer. The Original draws two
+  shots (`fun_line_pixels.bin` calls 2 and 3, P0 box x 249..293, P1 box x 393..437). The
+  native trace at 426 reports `shots=0`. The only native shot (tick 401, screen `263,200`,
+  Original `263,80`) is gone before 426, after it reaches the target 0.4 m ahead.
+- The 45-pixel residual in each viewport is therefore the Original's tracer pixels. The
+  round-2 inference (tail one unit off) is **withdrawn**.
+- P0 scene counts after the change (round 2 in brackets): tick 505 0 (0), tick 530 45 (45),
+  tick 569 170 (170). P1 was not re-run.
+- **Not established:** why the native shot ends at the hit while the Original keeps two shots
+  alive at 530 (fire cadence or shot lifetime in the fixture).
+
+### Olive object: specific to the standard Missile run (observed; identity not established)
+
+- The olive object at P1 box `(404..431, 0..14)` appears in the Missile run
+  `mcr13-v-missile-dump-a` at every tick from 531 to 569 (169 olive-coloured pixels in that box
+  at 531..538 and 545..569). It is absent from the P1 frames of the machine-gun (505, 530, 569),
+  Laser elimination (510 to 605) and EMP runs (529 to 579).
+- The Original's standard Missile record (`fun_proj_state.bin`, weapon byte 3) is present
+  through tick 530 at `(4.906, -2.439, 0.03)` and absent from 531 (count 0). The object is
+  first seen on the tick that record is removed, and stays at the same place.
+- Its outline is vehicle-like and is not matched to any decoded sprite. The native viewer does
+  not draw course records (`FunCourseObjectRegistry` is used only by the drive loop), but the
+  object's absence from the other world-41 runs argues against a static course record.
+  **No change was made.**
+
+### Laser elimination: pre-hit framing offset, candidate cause (observed; not fixed)
+
+- `mcr13-r83-original-target/qa-io/fun_duel_pose.bin` (64-byte rows, participant 1) places the
+  Original target at `(5.482646, -1.539214)` at tick 499 with `z = 0.039792` and forward
+  `(9.6e-5, 1.0)`. It then settles: `z` 0.023750 (510), 0.011667 (514), 0.004375 (516), 0
+  (518); forward y 0.99907 (510) and 0.99727 (518), then 1.0 from 519.
+- The native QA target is fixed at `z = 0` and forward `(0, 1)` in every traced kill frame
+  (`kill-p1-subject` and `kill-tp-p1-subject`, ticks 406 to 503).
+- The native subject camera is `pos - forward * camera_centre`, projected through the view
+  matrix (`render::original_race_camera_anchor`), so z and forward do enter the framing. The
+  pre-hit offset (native 406..410 = Original 510..514) lies in the settle window and is absent
+  at 518 (`z = 0`), which is consistent with that cause.
+- **Not verified:** no pixel test with the settled state. The `MCR_QA_FUN_TARGET_PHYSICS` run
+  keeps `z = 0`, so it does not reproduce the settle. A cause-specific test needs the target's
+  initial lift and the vehicle settle; none was implemented. The framing after the kill (ticks
+  600 and 605) is still unexplained and unchanged.
+
+### Damage shading and fireball core (not investigated in round 3)
+
+The round-2 classification stands. The target paint remains the inferred variant 4 (D-45).
+
 ## Nitro and rear items (not measured)
 
 - **Observed (Original only):** in the Nitro run `mcr13-nitro-m7-press-a`, the P0

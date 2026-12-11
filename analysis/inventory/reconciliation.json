@@ -1877,6 +1877,7 @@
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
+     "analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
      "analysis/evidence/MCR-13-SWARMER-VISUAL.md"
@@ -3321,6 +3322,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
+     "analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
     ]
    },
@@ -3334,6 +3336,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-08-RACE-SCENE.md",
+     "analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-MISSILE-VISUAL.md"
     ]
@@ -5863,6 +5866,7 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md",
      "formats/ASPHALT-DUELL-COURSE-WORLD.md"
     ]
    },
@@ -8563,7 +8567,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "ANALYZED",
-     "limitations": "Reads manager count `+0x60b8` and per-shot weapon ID; captured Laser and Disruptor select subtype 4 and the `+0xd024` scene array. Native Laser and Disruptor use the recovered subtype-4 quad and respective palette banks; Laser has an approximate fallback and Plasma and Quantumtorpedo use captured effect-21 and effect-23 BM15 sprites, and Missile ID 3, Homing ID 1 and EMP-Missile ID 6 use their observed 33-vertex models, with isolated draw and two prepared gameplay region comparisons ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)); cluster fragment (ID 9) now draws DAT 357 effect 22 as a type-1 sprite (native only; no original fragment frame yet); machine gun (ID 0) still uses a 3-by-3 marker, while its subtype-3 record (producer case `0x41203c` inside this routine, which `FUN_00420e80` calls at `0x420eeb`) is a line tracer in the original (static decode in [pass V2](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#machine-gun-weapon-0-static-decode-of-the-subtype-3-tracer-pass-v2); the draw runs only in the render function `FUN_004215c0`, and the record's subtype byte is unverified, see [pass V4](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#pass-v4-render-gated-draw-path-and-the-missing-capture-no-wine-run)); other unimplemented front weapons use temporary markers; the subtype-4 draw path and comparison limits are in [Laser presentation evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md). The Disruptor draw matches 16 captured original buffers with original origins and visibility; five state-aligned gameplay shot regions and one larger first-frame car region also match in RGB565; one Plasma scene lookup identifies effect 21 and frame 0; nine Quantumtorpedo scene entries confirm all six lifetime-selected frames. Swarmer subtype 0 submits six direction-oriented instances of effect-entry 3; all 33 vertices and 46 faces of its local source mesh match the captured live object, and native angle conversion matches 90 captured angle words. The mode-1 viewer now draws the mesh; isolated native draws with Original scene inputs match 24 captured viewports, but live scene parity and mode 2 remain open ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md)). Other subtype behavior and full-scene pixels remain unverified. See [Disruptor evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#disruptor-subtype-4-rendering-round-98).",
+     "limitations": "Reads manager count `+0x60b8` and per-shot weapon ID; captured Laser and Disruptor select subtype 4 and the `+0xd024` scene array. Native Laser and Disruptor use the recovered subtype-4 quad and respective palette banks; Laser has an approximate fallback and Plasma and Quantumtorpedo use captured effect-21 and effect-23 BM15 sprites, and Missile ID 3, Homing ID 1 and EMP-Missile ID 6 use their observed 33-vertex models, with isolated draw and two prepared gameplay region comparisons ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)); cluster fragment (ID 9) now draws DAT 357 effect 22 as a type-1 sprite (native only; no original fragment frame yet); machine gun (ID 0) draws the subtype-3 line tracer natively (round 3: x86-exact producer and endpoint arithmetic; the tick-530 frame residual is a missing native shot, [evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md#round-3-x86-checks-of-the-round-2-residuals)), and its subtype-3 record (producer case `0x41203c` inside this routine, which `FUN_00420e80` calls at `0x420eeb`) is a line tracer in the original (static decode in [pass V2](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#machine-gun-weapon-0-static-decode-of-the-subtype-3-tracer-pass-v2); the draw runs only in the render function `FUN_004215c0`, and the record's subtype byte is unverified, see [pass V4](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#pass-v4-render-gated-draw-path-and-the-missing-capture-no-wine-run)); other unimplemented front weapons use temporary markers; the subtype-4 draw path and comparison limits are in [Laser presentation evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md). The Disruptor draw matches 16 captured original buffers with original origins and visibility; five state-aligned gameplay shot regions and one larger first-frame car region also match in RGB565; one Plasma scene lookup identifies effect 21 and frame 0; nine Quantumtorpedo scene entries confirm all six lifetime-selected frames. Swarmer subtype 0 submits six direction-oriented instances of effect-entry 3; all 33 vertices and 46 faces of its local source mesh match the captured live object, and native angle conversion matches 90 captured angle words. The mode-1 viewer now draws the mesh; isolated native draws with Original scene inputs match 24 captured viewports, but live scene parity and mode 2 remain open ([evidence](../analysis/evidence/MCR-13-SWARMER-VISUAL.md)). Other subtype behavior and full-scene pixels remain unverified. See [Disruptor evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#disruptor-subtype-4-rendering-round-98).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Routes active projectile records into scene arrays according to weapon presentation subtype values 0, 1, 3, and 4.",
@@ -10776,7 +10780,7 @@
      "fidelity_status": "NONE",
      "fidelity_text": "`NONE`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The helper models finite inputs whose biased X/Y/depth conversions fit signed 32-bit range on IEEE binary64, round-to-nearest hosts. Same-frame run `20261110T214638Z-76879` captured the A1 source XYZ, view matrix/offsets, and output `(5463,2155,43945)`; active-call x87 precision remains unsampled. The separate B1/B2 body run `20261110T223240Z-89518` does not establish the queue point as the body origin, and no original/native scene output is compared.",
+     "limitations": "The helper models finite inputs whose biased X/Y/depth conversions fit signed 32-bit range on IEEE binary64, round-to-nearest hosts. Same-frame run `20261110T214638Z-76879` captured the A1 source XYZ, view matrix/offsets, and output `(5463,2155,43945)`; active-call x87 precision remains unsampled. Round 3 (x86): the machine-gun head point is this routine applied to the shot position P (float32 at the shot pointer), storing int16 X/Y at record `+4/+6` and the depth dword at `+8`; the native tracer mirror is `original_tracer_screen_point` in `src/render/fun_tracer_line.cpp`, with the Original operand order ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md#round-3-x86-checks-of-the-round-2-residuals)). The separate B1/B2 body run `20261110T223240Z-89518` does not establish the queue point as the body origin, and no original/native scene output is compared.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/scene_state.hpp",
@@ -10810,7 +10814,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for captured EMP smoke ordering only",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Type-2 projected keys receive a wrapping 10000 bias at `0x423ab4`; a sampled Original smoke draw and native crop support its application in one EMP encounter ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#projectile-smoke-depth-at-emp-impact-rounds-173176)). Arrays at owner offsets `+0xa54`, `+0x1b84`, `+0x88e4`, `+0x91a4`, and `+0xd024`; their identification as course scenery is not established. The type-2 array is sourced from the runtime table described for `FUN_00420e80`. One A1 scene-boundary snapshot (run `20261107T202932Z-3354340`) found one type-0 renderer matching the selected vehicle and zero entries in types 1\u20134; this is one frame, not a scene census. Same-frame run `20261110T214638Z-76879` later captured type-0 source XYZ and the live view matrix/offsets. A separate B1/B2 run captured projected mesh output and renderer matrices; neither establishes that the queue source point is the body origin or links body and tile-camera state in one frame. See R8.",
+     "limitations": "Type-2 projected keys receive a wrapping 10000 bias at `0x423ab4`; a sampled Original smoke draw and native crop support its application in one EMP encounter ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#projectile-smoke-depth-at-emp-impact-rounds-173176)). Arrays at owner offsets `+0xa54`, `+0x1b84`, `+0x88e4`, `+0x91a4`, and `+0xd024`; their identification as course scenery is not established. The type-2 array is sourced from the runtime table described for `FUN_00420e80`. One A1 scene-boundary snapshot (run `20261107T202932Z-3354340`) found one type-0 renderer matching the selected vehicle and zero entries in types 1\u20134; this is one frame, not a scene census. Same-frame run `20261110T214638Z-76879` later captured type-0 source XYZ and the live view matrix/offsets. A separate B1/B2 run captured projected mesh output and renderer matrices; neither establishes that the queue source point is the body origin or links body and tile-camera state in one frame. Round 3 (x86): the type-3 loop at `0x423ad9..0x423ba0` writes the subtype byte `+0xd = 3`, projects the producer tail V (`+0x14..+0x1c`) into `+0x20/+0x24` with the same operand order as `FUN_00423910`, and the native tail is `original_tracer_tail_point` ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md#round-3-x86-checks-of-the-round-2-residuals)). See R8.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
