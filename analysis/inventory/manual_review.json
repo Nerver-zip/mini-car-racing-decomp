@@ -651,7 +651,7 @@
   },
   "fn_00410460": {
    "implementation": "partial",
-   "scope": "The seed-zero A1 burst spawn arithmetic is implemented and compared; other seeds and general particle object/type assignments remain unverified."
+   "scope": "The burst spawn arithmetic and draw order are implemented (round 22) for the Fun destroyed-driver pass on the shared cosmetic LCG, and the seed-zero A1 burst is compared; general particle object/type assignments and Fun debris rendering remain unverified."
   },
   "fn_004103a0": {
    "implementation": "partial",
@@ -1101,9 +1101,10 @@
    ]
   },
   "fn_00410460": {
-   "fidelity": "known_divergence",
-   "scope": "Seed-zero A1 destruction burst: RNG end state matches the original and all nine active particle velocities match the dense original dump to binary32 precision; other seeds and courses unmeasured. Round 21 (D-42, open): in the real flow the Original calls this burst per driver from FUN_004201b0 at 0x420548, drawing 62 values at tick 499 (start-pose run) and 68 at the Quantumtorpedo kill (584); the native kill replay draws none, so the integrated burst is a known divergence while the arithmetic stays verified.",
+   "fidelity": "verified_bounded",
+   "scope": "Round 22 (2026-12-11): the integrated destruction burst (FUN_00410460 at 0x420548, after FUN_0040c840 and FUN_0040d380) uses the shared cosmetic LCG. Seeded replays with the prepared pose reproduce the Original's cosmetic end states at tick 499 (62 draws) and tick 584 (hit draw plus 68 draws), and the seed-zero A1 capture matches RNG end state and nine particle velocities to binary32 precision. Open: the cluster fragment draw (697) is not replayed; particle ring positions and object assignments for Fun are not drawn; pre-race tick -1 draws are seeded, not reproduced.",
    "evidence": [
+    "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
    ]
   },
@@ -1385,7 +1386,7 @@
   },
   "fn_00412650": {
    "items": [
-    "D-42 (open): the Original draws one cosmetic LCG value at 0x412691 per observed accepted hit (MG at tick 528, cluster fragment at 697, Quantumtorpedo kill at 584). The native MG hit consumes the same state transition and value four ticks later (532); the native fragment and kill draws are absent (MCR-13-PROJECTILE-IMPACT-SLOTS.md, round 21).",
+    "D-42 (partly closed, round 22): the Original draws one cosmetic LCG value at 0x412691 per observed accepted hit and 62 or 68 burst values per destroyed driver. Seeded replays match the end states at tick 499 (62 draws), 584 (hit draw plus 68) and the MG hit at 528. The cluster fragment draw (697) is not replayed (MCR-13-PROJECTILE-IMPACT-SLOTS.md, rounds 21 and 22).",
     "D-41 (closed for the vehicle-hit path): the Original spawns one impact effect per accepted hit by weapon ID. The native list covers IDs 1, 3, 5, 9 (slot 13 world), 7 (slot 20 world), 2 (slot 15 attached) and 8 (slot 19 attached). Missile (ID 3) is captured: record timing 8 of 8 sampled frames, float32 position identical, explosion pixels match where backgrounds match (MCR-13-PROJECTILE-IMPACT-SLOTS.md). IDs 0, 1, 2, 5, 7 and 8 are record-compared in six prepared standoff pair replays (2026-12-11, every snapshot matches, positions bit-exact at fire tick 504; pixels not compared). ID 0 (slot 11, gated by arg4) is implemented and captured. ID 9 is a static port without a capture. The terrain dispatch FUN_004128f0 is implemented for expiries (see its entry). Absorbed hits spawn nothing."
    ],
    "fidelity": "known_divergence"

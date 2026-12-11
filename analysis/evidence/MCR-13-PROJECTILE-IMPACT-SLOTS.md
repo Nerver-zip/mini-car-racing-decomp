@@ -27,9 +27,9 @@ Pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f2518
 | Terrain expiries (`FUN_004128f0`): ground and edge for every ID; lifetime for ID 6 only | Implemented: slot table, expiry filter, shot layer, expiry position, world victim -1. Compared in three runs (see the native comparison). Lifetime expiry for ID 6 is not captured. |
 | Mine, EMP mine and cluster visuals (contact, expiry, fragment hit) | Captured, implemented and matched: slot 13 (mine contact and fragment hit), slot 12 plus slot 18 attached (EMP contact), slot 12 (cluster expiry). Four native pair replays match every record; 16 to 20 blits per run match in RGB565 ([Mine, EMP-mine, cluster and kill records](#mine-emp-mine-cluster-and-kill-records-mcr-13-round-21-2026-12-11)). |
 | Pool capacity | The native list caps at 140 entries. Original pool saturation is not compared. |
-| Slot 24 (kill) and slot 14 (pose ambient) | Observed and pixel-verified as Original blits (slot 24 in `mcr13-x2-quantum-kill-pix-a`, slot 14 in `mcr13-x2-slot14-pix-a`). Not spawned natively: the list has no producer for either slot (D-43). Slot 14 trigger unidentified. |
+| Slot 24 (kill) and slot 14 (destroyed-driver explosion) | Observed and pixel-verified as Original blits (round 21). Round 22: produced natively by the destroyed-driver pass (`fun_destruction_effects.hpp`). Slot 14 at tick 499 and slot 24 at tick 584 match the Original's frame and countdown in every captured snapshot; slot 24 position matches exactly, slot 14 y differs by 0.0144 (open, see round 22). The trigger is tick parity, not a race start (D-43, partly closed). |
 | Viewer draw | Slots 11, 12, 13, 14, 18, 20, 24 are drawn by `native_race_viewer.cpp` from their DAT 357 banks. Their RGB565 blits match the native compositor on the Original background (round 21, 0 mismatches in 86 blits). |
-| RGB565 pixels and RNG consumption | Pixels: measured for the blits above. RNG: the mine, EMP and cluster contact and expiry spawns draw nothing on either side. The vehicle-hit draw and the destruction-burst draws are not modelled natively (D-42). |
+| RGB565 pixels and RNG consumption | Pixels: measured for the blits above. RNG: the mine, EMP and cluster contact and expiry spawns draw nothing on either side. Round 22: the destruction burst (`FUN_00410460`) and the vehicle-hit draw at `0x412691` are on the shared cosmetic LCG, with the same end state as the Original at ticks 499 and 584 and the MG hit at 528 (D-42 partly closed; the cluster fragment draw at 697 is not re-run). |
 
 ## Static decode (observed in `analysis/raw/mcr13-combat/text.dis`)
 
@@ -245,6 +245,59 @@ Total: 86 blits, 0 mismatches. Sheets are in `analysis/raw/pr-evidence/mcr13-vis
 - Slot 14 trigger: the 62 `FUN_00410460` draws at tick 499 suggest a destruction-related effect caused by the start pose, not a race start (the earlier "race start" label is withdrawn). Unverified: no health trace for that run.
 - The start-pose replay (`x2-slot14-pair`) shows one native draw at tick 532 with no Original counterpart in the window (the Original has no MG or terrain draw there). The pose-run replay is therefore not a control for the slot-14 path; the cause is unverified.
 - Slots 15, 16 and 19 were not captured in this round.
+
+## Destroyed-driver burst and explosion slots 14 and 24 (MCR-13 round 22, 2026-12-11)
+
+Pinned build SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. Labels as above.
+
+### Static decode (observed in `analysis/raw/mcr13-combat/text.dis`)
+
+- Destroyed-driver loop of `FUN_004201b0`, `0x420501..0x4205f2`: per driver, `FUN_0040c840` (health below zero), then `FUN_0040d380` (`0x420537`), then `FUN_00410460` with `ecx = esi+0x2c2b0` and args (driver, car) at `0x420548`, then the explosion spawn at `0x42054d..0x42059d`.
+- Explosion spawn: `test $1, [esi+0x16d4]` (`0x42054d`). `[esi+0x16d4]` is the coordinator tick (`FUN-MODE` clock, see `MCR-10-VEHICLE-PHYSICS.md`). Odd ticks take the branch that passes slot `movswl 0x231e2(%esi)` with gate byte `0x23371`; even ticks take slot `0x231f6` with gate `0x2337b`. Both pass victim -1, flag 1, layer `[car+0x7b8]`, and countdown/frame from the slot definition. The gate byte must be 1 for `FUN_00407850` to add the record.
+- Position argument: `lea 0xa4(%ebx)` with `ebx = car+0xac4`, that is car `+0xb68`. This is the render anchor that `FUN_0040b9c0` writes at `0x40bada..0x40bb17` (see `MCR-13-LASER-PRESENTATION.md` and `MCR-10-ORIGINAL-CAMERA.md`): `anchor = pos - forward * field_7dc`. The physics position is not used.
+- Burst `FUN_00410460` (`0x410460..0x410616`): constants read from the pinned file (`.rdata` VAs `0x45c5e0`, `0x45c5dc`, `0x45c5d8`, `0x45c5d4`, `0x45c5d0`, `0x45c3cc`, `0x45c5cc`, `0x45c580`, `0x45c5c8`, `0x45c3a8`, `0x45c5c4`). `0x45c5d8` is 1.570796251296997 (one binary32 ULP below the pi/2 constant at `0x45c5e8`, which `FUN_004106e0` uses). The native burst now uses the `0x45c5d8` value in the burst. The seed-zero A1 test still passes.
+
+### Original RNG (observed; `fun_cosmetic_full_calls.bin`)
+
+| Run | Tick | Draws | Start to end state | Spawned slots |
+| --- | ---: | ---: | --- | ---: |
+| `mcr13-x2-slot14-pix-a` | 499 | 62 at `0x41048e..0x410583`, `0x4105c7` (14 gates + 8 x 6) | 3539360597 to 3566475267 | 8 |
+| `mcr13-x2-quantum-kill-pix-a` | 584 | 1 hit draw at `0x412691` (3539360597 to 159719620, value 2437), then 68 (14 + 9 x 6) | 3539360597 to 3013470472 | 9 |
+| `mcr13-x2-mg-hit-pix-a` | 528 | 1 hit draw at `0x412691` | 3539360597 to 159719620 | n/a |
+
+The three pre-race draws at tick -1 (`0x40f839`) take the stream from 0 to 3539360597 in every run.
+
+### Native comparison (observed in round 22 replays)
+
+Replays use `analysis/qa_harness/fun_pair_replay.cpp` compiled against `build/dev`, with the `native_command` saved in each run's `pair_compare.json`, `FUN_PAIR_LEVELS=0,0,0`, the prepared pose applied at tick 499 by `FUN_PAIR_POSE_AT=499:0:<manifest p0_pose_um>,0,0` (the compare script's `--pose-at` behaviour), `FUN_PAIR_PROJECTILE_RNG=3539360597` (the pre-race state) and `FUN_PAIR_PRINT_COSMETIC=1` / `FUN_PAIR_PRINT_IMPACTS=1`.
+
+- Start-pose kill (499): `COSMETIC,499,3539360597,3566475267`, equal to the Original's end state. Slot 14 records at 499 (countdown 3 after the spawn tick), 502 (frame 1, countdown 4), 505 (f1 c1), 510 (f3 c4) and 520/549 match the five `scene_effects` snapshots (frame and countdown, 5 of 5).
+- Quantumtorpedo kill (584): `COSMETIC,584,3539360597,3013470472`, equal to the Original's end state (hit draw and burst together). Slot 24 at 584, 585, 600 and 616 (frame and countdown) match the four snapshots inside the replay (end tick 620). The Original's snapshot at 669 is outside this replay. Slot 20 (the vehicle-hit record at 584) is unchanged.
+- Slot 24 position: native `(4.85264635, -2.48565197, 0)`, Original `(4.852646350860596, -2.485651969909668, 0)`. Exact to binary32.
+- Slot 14 position: native `(5.48264647, -2.50006795, 0)`, Original `(5.482646465301514, -2.485651969909668, 0)`. x matches; y differs by -0.01442 (open). The destroyed car in this replay is P0 with model 4 (the replay's `--model0 4`). The Original's anchor offset is 0.046438, the same as the model-0 car in the quantum run (P1). The native model-4 centre gives 0.060854. Either the Original's P0 uses a different model or the native centre for model 4 is wrong. Not resolved.
+- MG vehicle hit (528): with the same teleport the native hit and draw are at 528 with the Original's state transition (3539360597 to 159719620) and the slot 11 records start at 528. The earlier 4-tick offset (532) came from replaying without the prepared-pose teleport: the native car missed the MG hit and drew a ground record at 532 instead. The offset is a replay-setup artifact, not a cue delay.
+
+### Implementation (round 22)
+
+- `include/mcr/render/destruction_effect.hpp`: `spawn_fun_destruction_burst` (all spawned slots written, object index unassigned). `spawn_canonical_destruction_burst` keeps the A1 nine-object mapping as a wrapper with the same draws.
+- `include/mcr/simulation/fun_destruction_effects.hpp`: `fun_render_anchor` (pos minus forward times the model centre), `fun_destruction_effect_slot` (tick parity), and `spawn_fun_destruction` (burst, then the world effect).
+- `include/mcr/simulation/fun_projectile_impact_effects.hpp`: slot definitions for 14 (4 ticks per frame, 22 frames) and 24 (4, 25), both one-shot.
+- `CombatScenario` step 5: after `FunVehicleLifecycle::post_step` for a destroyed participant, the burst and the effect use the render anchor stored at the end of the previous tick (`Participant::render_anchor`). This reproduces the Original's pre-teleport anchor in both captures. Without a shared cosmetic state the burst uses a local LCG.
+- Fun drive loop: the same call sits right after `fun_lifecycle->post_step`, before the low-health latch (the Original evaluates the latch at `0x420653`, after the destroyed loop). It uses the current pose as the anchor (approximation, not verified). Tick index: `state.tick - 1`, the same convention as the destruction cue.
+- Tests: `tests/fun_destruction_effects_test.cpp` (ctest `fun-destruction-effects`, no asset data) pins the 499 and 584 end states, the 8 and 9 spawn counts, the tick-parity slot, the record fields and the countdown after one update.
+
+### Pickup stream and existing pins
+
+Pickup replacement (`FunRefillWorld::replace`) takes the objective stream (`FunGameplayRng`, FUN_0044ec20, `0x46f1ec`), not the cosmetic LCG (`0x470c4c`). The burst and the vehicle-hit draw use only the cosmetic stream, so the two cannot reorder each other. `ctest --preset dev` (132 tests, one asset-gated skip) and `ctest --preset core` (125 tests) pass after the change.
+
+### Open after round 22
+
+1. Slot 14 y offset (0.0144) and the model used for the Original's P0 anchor.
+2. Cluster fragment draw at 697 (`mcr13-x2-cluster-frag-pix-a`) not replayed with the seed.
+3. The Original's pre-race draws at tick -1 are not reproduced natively; the replays seed the state directly.
+4. The render anchor is the previous tick's pose (matches the two captures). The Original publishes the anchor in the render path, so its cadence may differ on the drive loop; the drive loop uses the current pose.
+5. Other participants in the drive loop (QA fixtures and hosted cars) do not run the destroyed-pass hook.
+6. The 14 particle ring positions and object assignments of the Fun burst are not drawn; debris rendering remains open.
 
 ## Not verified and remaining
 

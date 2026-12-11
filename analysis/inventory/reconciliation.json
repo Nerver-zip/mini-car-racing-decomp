@@ -1087,6 +1087,7 @@
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-MISSILE-VISUAL.md",
      "analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
@@ -1774,6 +1775,7 @@
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-07-COURSE-WORLD.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "formats/ASPHALT-DUELL-TEXTURE-BANK.md"
     ]
    },
@@ -5600,7 +5602,8 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
-     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md"
+     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md"
     ]
    },
    {
@@ -8320,13 +8323,15 @@
       "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the captured seed-zero A1 burst: RNG end state matches the original, and all nine active particle velocities match the dense original dump to binary32 precision",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the integrated RNG end state at tick 499 (62 draws) and tick 584 (68 draws after the hit draw), seeded replays with the prepared pose (round 22); and for the captured seed-zero A1 burst, where RNG end state and all nine active particle velocities match the dense original dump to binary32 precision",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The native helper covers the captured 14-slot burst shape; other seeds, courses and particle object/type assignments are unverified. Round 21: called per driver from `FUN_004201b0` at `0x420548`, after `FUN_0040c840` and `FUN_0040d380` (`0x420520..0x420548`). Observed draws: 62 at tick 499 (start-pose ambient, slot 14) and 68 at the Quantumtorpedo kill (584, slots 24 and 20). Native replays: the kill replay (`x2-quantum-pair`, 620 ticks) draws none, and the start-pose replay (`x2-slot14-pair`) draws one value at tick 532 on a non-burst path, so the burst draws are not reproduced (D-42). The slot-14 and slot-24 producers are not established natively (D-43).",
+     "limitations": "The native helper covers the captured 14-slot burst shape; other seeds, courses and particle object/type assignments are unverified. Round 22: called per driver from `FUN_004201b0` at `0x420548`, after `FUN_0040c840` and `FUN_0040d380`, on the shared cosmetic LCG (`0x470c4c`, not the pickup stream). The integrated draws match the Original's end states at 499 and 584 (round 21 draws: 62 and 68). The Fun drive loop and `CombatScenario` run the burst and the slot 14/24 explosion after the destroyed transition. Open: the seeded replays start at the pre-race state (the three tick -1 draws are not reproduced natively); particle ring positions and object assignments are not drawn for Fun; the drive loop's QA and hosted participants are not wired (D-42, D-43).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/destruction_effect.hpp",
-      "tests/destruction_effect_test.cpp"
+      "include/mcr/simulation/fun_destruction_effects.hpp",
+      "tests/destruction_effect_test.cpp",
+      "tests/fun_destruction_effects_test.cpp"
      ],
      "responsibility": "Destruction burst spawn: sets the per-driver emit flag, emits `[mgr+0x1a60+driver*4]` (14) particles into the 26-slot ring at `[mgr+0x1a40+driver*4]` (stride 56), with random cone velocity (`angle1 = rng*9.5877e-5`, `angle2 = rng*2.3969e-5 - pi/2`, radius `rng*1.068e-5 + 0.55`), `car velocity * 0.25 + direction`, random angular velocity divided by `[mgr+0x1a94]` (120), and the car layer `+0x7b8`.",
      "row_index": 238,
@@ -8639,7 +8644,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the key 399 logged twice on Laser hits and 409 on ID-9 hits; the table reads are proven statically",
      "implementation_status": "ANALYZED",
-     "limitations": "Blocked hits emit no impact. Impact visuals (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`): the dispatch spawns one effect per accepted hit by ID (slot 13 world for IDs 1, 3, 5, 9; slot 20 world for 7; slot 15 attached for 2; slot 19 attached for 8; Laser and EMP keep their lists). The Missile explosion is drawn natively (captured timing 8 of 8 frames, identical float32 position, explosion pixels match where backgrounds match; D-41 closed). ID 0 (slot 11 attached, gated by arg4: the victim's health is not below zero after the hit) is implemented and captured (`mcr13-t3-mg-hit-b`). IDs 0, 1, 2, 5, 7 and 8 match the Original's effect records in six prepared standoff pair replays (2026-12-11: every snapshot matches, positions bit-exact at fire tick 504; pixels not compared). ID 9 is a static port without a capture. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Native Laser hits now produce attached nine-frame effects with captured frame timing and bounded in-game improvement; shared-pool saturation, global depth order and moving-target presentation remain open ([round 132](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-attached-laser-impacts-round-132)). EMP ID-6 hit effects, sampled frame progression and one initially stationary victim recoil are documented in [rounds 156\u2013166](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); pixel parity and complete ordering remain open. Hazard D3 is not established. Round 21 (cosmetic stream): the Original draws one value at `0x412691` for each observed accepted hit: MG (tick 528, state 3539360597 to 159719620), cluster fragment (697) and the Quantumtorpedo kill (584). The native MG draw matches that state transition four ticks later (532); the native fragment and kill draws are absent (D-42).",
+     "limitations": "Blocked hits emit no impact. Impact visuals (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`): the dispatch spawns one effect per accepted hit by ID (slot 13 world for IDs 1, 3, 5, 9; slot 20 world for 7; slot 15 attached for 2; slot 19 attached for 8; Laser and EMP keep their lists). The Missile explosion is drawn natively (captured timing 8 of 8 frames, identical float32 position, explosion pixels match where backgrounds match; D-41 closed). ID 0 (slot 11 attached, gated by arg4: the victim's health is not below zero after the hit) is implemented and captured (`mcr13-t3-mg-hit-b`). IDs 0, 1, 2, 5, 7 and 8 match the Original's effect records in six prepared standoff pair replays (2026-12-11: every snapshot matches, positions bit-exact at fire tick 504; pixels not compared). ID 9 is a static port without a capture. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Native Laser hits now produce attached nine-frame effects with captured frame timing and bounded in-game improvement; shared-pool saturation, global depth order and moving-target presentation remain open ([round 132](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-attached-laser-impacts-round-132)). EMP ID-6 hit effects, sampled frame progression and one initially stationary victim recoil are documented in [rounds 156\u2013166](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); pixel parity and complete ordering remain open. Hazard D3 is not established. Round 21 (cosmetic stream): the Original draws one value at `0x412691` for each observed accepted hit: MG (tick 528, state 3539360597 to 159719620), cluster fragment (697) and the Quantumtorpedo kill (584). Round 22: with the prepared pose the native MG draw is at tick 528 with the Original's transition (the earlier 532 came from a replay without the pose teleport), and the seeded kill replay ends at the Original's state 3013470472 at tick 584. The cluster fragment draw (697) is not re-run (D-42).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/combat_cues.cpp",
@@ -10285,6 +10290,7 @@
      "limitations": "Capture score sound 422 is statically supported and tested natively only; audio playback parity is unverified. The broader update routine (freeze check, AI, movement, collision, contact and checkpoints) is not ported here. The natural loss trace observes a 120-update respawn in this one world; uninterrupted natural awards after the thirteenth, other loss causes/worlds, finish guards and pause remain unverified. The pair loop calls `FUN_0040d9b0` at `0x4202bd`. The opt-in native pass (`resolve_fun_vehicle_collisions`) follows the same pair order inside the Fun drive loop when `fun_vehicle_collisions` is set (default off) (R13C).",
      "mapping": "one_to_one",
      "native_paths": [
+      "include/mcr/simulation/fun_destruction_effects.hpp",
       "include/mcr/render/time_trial_hud.hpp",
       "src/simulation/fun_mode_session.cpp"
      ],
@@ -14593,6 +14599,10 @@
    "fn_0043f760",
    "fn_0043fdd0"
   ],
+  "include/mcr/simulation/fun_destruction_effects.hpp": [
+   "fn_00410460",
+   "fn_004201b0"
+  ],
   "include/mcr/simulation/fun_front_projectile_world.hpp": [
    "fn_0040a680",
    "fn_0040aef0",
@@ -14988,6 +14998,10 @@
   "include/mcr/simulation/fun_damage.hpp": [
    "fn_0040d1f0"
   ],
+  "include/mcr/simulation/fun_destruction_effects.hpp": [
+   "fn_00410460",
+   "fn_004201b0"
+  ],
   "include/mcr/simulation/fun_emp_state.hpp": [
    "fn_0040e5a0"
   ],
@@ -15356,6 +15370,9 @@
    "fn_004290c0",
    "fn_0042fda0"
   ],
+  "tests/fun_destruction_effects_test.cpp": [
+   "fn_00410460"
+  ],
   "tests/fun_flag_world_test.cpp": [
    "fn_0040cf60"
   ],
@@ -15450,6 +15467,7 @@
   "include/mcr/render/scene_state.hpp": 1,
   "include/mcr/render/time_trial_hud.hpp": 8,
   "include/mcr/simulation/fun_damage.hpp": 1,
+  "include/mcr/simulation/fun_destruction_effects.hpp": 2,
   "include/mcr/simulation/fun_emp_state.hpp": 1,
   "include/mcr/simulation/fun_front_projectile_world.hpp": 7,
   "include/mcr/simulation/fun_initial_pickups.hpp": 2,
@@ -15521,6 +15539,7 @@
   "tests/frontend_compose_test.cpp": 1,
   "tests/frontend_garage_test.cpp": 2,
   "tests/frontend_navigation_test.cpp": 4,
+  "tests/fun_destruction_effects_test.cpp": 1,
   "tests/fun_flag_world_test.cpp": 1,
   "tests/fun_mode_session_test.cpp": 1,
   "tests/fun_objective_candidates_asset_test.cpp": 1,
@@ -15564,6 +15583,7 @@
   "include/mcr/render/scene_state.hpp": true,
   "include/mcr/render/time_trial_hud.hpp": true,
   "include/mcr/simulation/fun_damage.hpp": true,
+  "include/mcr/simulation/fun_destruction_effects.hpp": true,
   "include/mcr/simulation/fun_emp_state.hpp": true,
   "include/mcr/simulation/fun_front_projectile_world.hpp": true,
   "include/mcr/simulation/fun_initial_pickups.hpp": true,
@@ -15635,6 +15655,7 @@
   "tests/frontend_compose_test.cpp": true,
   "tests/frontend_garage_test.cpp": true,
   "tests/frontend_navigation_test.cpp": true,
+  "tests/fun_destruction_effects_test.cpp": true,
   "tests/fun_flag_world_test.cpp": true,
   "tests/fun_mode_session_test.cpp": true,
   "tests/fun_objective_candidates_asset_test.cpp": true,
