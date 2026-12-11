@@ -1321,6 +1321,7 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
@@ -1433,6 +1434,7 @@
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
     ]
    },
@@ -1609,6 +1611,7 @@
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
      "analysis/evidence/MCR-13-ROUND16-NATIVE.md"
@@ -1701,6 +1704,7 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
@@ -1735,7 +1739,8 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md"
     ]
    },
    {
@@ -1802,6 +1807,7 @@
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md",
      "analysis/evidence/MCR-13-SWARMER-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-COVERAGE.md",
@@ -2998,6 +3004,7 @@
      "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
@@ -3204,7 +3211,8 @@
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
-     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md"
+     "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md"
     ]
    },
    {
@@ -3217,6 +3225,7 @@
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
+     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
      "analysis/evidence/MCR-13-ROUND16-NATIVE.md"
     ]
@@ -6880,7 +6889,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the Missile slot-13 records (nine Original snapshots) and the native timing of eight frames; other slots static",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The Missile explosion pixels match where the background matches (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`). ID-0, terrain and mine spawns and pool saturation are not implemented. The objective-billboard identification from an earlier pass is not checked against this spawn path.",
+     "limitations": "The Missile explosion pixels match where the background matches (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`). Mine, EMP-mine and cluster spawns (slots 12, 13 and 18) are implemented and matched in round 21 (records and RGB565 blits; `MCR-13-PROJECTILE-IMPACT-SLOTS.md`). Pool saturation is not implemented. Static: the spawn body makes no cosmetic LCG call, and the Original draws nothing around these spawns. The objective-billboard identification from an earlier pass is not checked against this spawn path.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_projectile_impact_effects.hpp",
@@ -8221,7 +8230,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), natural depleted and full-ammo drive-overs with keys 419 and 423 (`mcr13-pickup-route-f`, `mcr13-pickup-route-d`), natural flag pickup with key 421 at tick 2540 (`mcr13-pickup-flag-audio-a`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, round 4 (2026-12-07) one purchased glue contact on a scripted P1 (`mcr13-glue-m4-rear-b`: flag at 601, speed 0 at 602, native exact), one prepared EMP-mine hit, and one prepared cluster contact on world 41; round 3 (2026-12-07): one purchased EMP-mine contact on a scripted opponent (`mcr13-emp-mine-m4-rear-a`: 10 damage at tick 600, mask 8, counter 360, P1 velocity matched to 1e-8; the glue flag is not observed)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the deployer and, from static R13R, for every other active participant (cause, attribution and the self-damage latch stay with the deployer); mine protection and impulse are static-derived; oil contact with other hazards and non-deployer runtime contact remain unverified. A garage-bought standard mine (model 4 P0, prepared pose) hit a second driver on 2026-12-07 at tick 600 (`mcr13-mine-m4-rear-b`); the earlier blocked attempts used a model that cannot mount it ([QA harness](QA-HARNESS.md#garage-purchase-contact-pilots-mcr-13-2026-12-07-the-mine-path-was-unblocked)). Natural runs verify flag and `Ammo Up` outcomes (`id=419`/`423`), while rear-hazard contacts use prepared runs. Prepared protected standard and EMP mine contacts route positional key-416 requests through the rear update; native cue regressions match their observed positions ([round 43](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-43-rear-and-collision-shield-request-routing)). A prepared P1 Armor Up contact restores 20 to 60 with P0 unchanged, matching the native two-participant contact fixture (round 73); a separate prepared original Armor Up contact restores 20 to 60 and clears the low-health latch, with a positional key-420 request; the native contact fixture and cue match (round 37, `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md`).",
+     "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the deployer and, from static R13R, for every other active participant (cause, attribution and the self-damage latch stay with the deployer); mine protection and impulse are static-derived; oil contact with other hazards and non-deployer runtime contact remain unverified. Round 21: mine contact (slot 13), EMP contact (slot 12 with slot 18 attached) and cluster contact records match the Original in native pair replays, and their RGB565 blits are exact (`mcr13-x2-mine-contact-pix-a`, `mcr13-x2-emp-mine-pix-a`). The Original and the native path both draw no cosmetic value on these spawns. A garage-bought standard mine (model 4 P0, prepared pose) hit a second driver on 2026-12-07 at tick 600 (`mcr13-mine-m4-rear-b`); the earlier blocked attempts used a model that cannot mount it ([QA harness](QA-HARNESS.md#garage-purchase-contact-pilots-mcr-13-2026-12-07-the-mine-path-was-unblocked)). Natural runs verify flag and `Ammo Up` outcomes (`id=419`/`423`), while rear-hazard contacts use prepared runs. Prepared protected standard and EMP mine contacts route positional key-416 requests through the rear update; native cue regressions match their observed positions ([round 43](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-43-rear-and-collision-shield-request-routing)). A prepared P1 Armor Up contact restores 20 to 60 with P0 unchanged, matching the native two-participant contact fixture (round 73); a separate prepared original Armor Up contact restores 20 to 60 and clears the low-health latch, with a positional key-420 request; the native contact fixture and cue match (round 37, `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md`).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
@@ -8254,7 +8263,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one prepared expiry: all eight initial directions, speed and lifetime, and first-update XY/lifetime samples. Round 3: a purchased cluster (`mcr13-cluster-m6-rear-a`) expires at tick 612 and eight front shots match the native fragments on every tick through 700 (within 5e-9); the parked opponent is not hit",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A fragment hit on a parked car is observed (round 4, `mcr13-cluster-m6-frag-b`: tick 739, 20 damage, native exact); fragment impacts on a moving car, projectile bounce, x87 precision, shared-pool allocation and effect presentation remain unverified. Static R13R: fragments are created only on natural expiry (lifetime reaching -1 at `0x4101c0`) and are owned by the deployer (`+0x14`); a hit-consumed cluster creates none. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-cluster-mine-prepared-contact-and-timed-split).",
+     "limitations": "A fragment hit on a parked car is observed (round 4, `mcr13-cluster-m6-frag-b`: tick 739, 20 damage, native exact); fragment impacts on a moving car, projectile bounce, x87 precision, shared-pool allocation and effect presentation remain unverified. Static R13R: fragments are created only on natural expiry (lifetime reaching -1 at `0x4101c0`) and are owned by the deployer (`+0x14`); a hit-consumed cluster creates none. See [cluster evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#rear-cluster-mine-prepared-contact-and-timed-split). Round 21: the expiry slot-12 record and the fragment slot-13 records match the Original in native pair replays, and the 11 slot-12 and slot-13 RGB565 blits of `mcr13-x2-cluster-frag-pix-a` are exact. The Original draws nothing at expiry and one cosmetic value at the fragment hit (`0x412691`, tick 697) that the native fragment path does not draw (D-42).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "On cluster-mine expiration, requests sound and creates eight radial ID-9 projectiles.",
@@ -8313,7 +8322,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the captured seed-zero A1 burst: RNG end state matches the original, and all nine active particle velocities match the dense original dump to binary32 precision",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The native helper covers the captured 14-slot burst shape; other seeds, courses and particle object/type assignments are unverified.",
+     "limitations": "The native helper covers the captured 14-slot burst shape; other seeds, courses and particle object/type assignments are unverified. Round 21: called per driver from `FUN_004201b0` at `0x420548`, after `FUN_0040c840` and `FUN_0040d380` (`0x420520..0x420548`). Observed draws: 62 at tick 499 (start-pose ambient, slot 14) and 68 at the Quantumtorpedo kill (584, slots 24 and 20). Native replays: the kill replay (`x2-quantum-pair`, 620 ticks) draws none, and the start-pose replay (`x2-slot14-pair`) draws one value at tick 532 on a non-burst path, so the burst draws are not reproduced (D-42). The slot-14 and slot-24 producers are not established natively (D-43).",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/render/destruction_effect.hpp",
@@ -8630,7 +8639,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for the key 399 logged twice on Laser hits and 409 on ID-9 hits; the table reads are proven statically",
      "implementation_status": "ANALYZED",
-     "limitations": "Blocked hits emit no impact. Impact visuals (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`): the dispatch spawns one effect per accepted hit by ID (slot 13 world for IDs 1, 3, 5, 9; slot 20 world for 7; slot 15 attached for 2; slot 19 attached for 8; Laser and EMP keep their lists). The Missile explosion is drawn natively (captured timing 8 of 8 frames, identical float32 position, explosion pixels match where backgrounds match; D-41 closed). ID 0 (slot 11 attached, gated by arg4: the victim's health is not below zero after the hit) is implemented and captured (`mcr13-t3-mg-hit-b`). IDs 0, 1, 2, 5, 7 and 8 match the Original's effect records in six prepared standoff pair replays (2026-12-11: every snapshot matches, positions bit-exact at fire tick 504; pixels not compared). ID 9 is a static port without a capture. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Native Laser hits now produce attached nine-frame effects with captured frame timing and bounded in-game improvement; shared-pool saturation, global depth order and moving-target presentation remain open ([round 132](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-attached-laser-impacts-round-132)). EMP ID-6 hit effects, sampled frame progression and one initially stationary victim recoil are documented in [rounds 156\u2013166](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); pixel parity and complete ordering remain open. Hazard D3 is not established.",
+     "limitations": "Blocked hits emit no impact. Impact visuals (`MCR-13-PROJECTILE-IMPACT-SLOTS.md`): the dispatch spawns one effect per accepted hit by ID (slot 13 world for IDs 1, 3, 5, 9; slot 20 world for 7; slot 15 attached for 2; slot 19 attached for 8; Laser and EMP keep their lists). The Missile explosion is drawn natively (captured timing 8 of 8 frames, identical float32 position, explosion pixels match where backgrounds match; D-41 closed). ID 0 (slot 11 attached, gated by arg4: the victim's health is not below zero after the hit) is implemented and captured (`mcr13-t3-mg-hit-b`). IDs 0, 1, 2, 5, 7 and 8 match the Original's effect records in six prepared standoff pair replays (2026-12-11: every snapshot matches, positions bit-exact at fire tick 504; pixels not compared). ID 9 is a static port without a capture. The live projectile cue path consumes separate cosmetic RNG draws and selects ID-0 variants; six seeded original vehicle impacts match ([round 47](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-47-machine-gun-impact-variants-and-shared-draws)). Other original RNG callers and unseeded sequence remain incomplete. For Laser ID 4, the accepted-hit branch also requests a car-attached animated effect; two original entries per hit and sampled frame/countdown values are documented in [round 128](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#laser-vehicle-hit-effect-records-round-128). Native Laser hits now produce attached nine-frame effects with captured frame timing and bounded in-game improvement; shared-pool saturation, global depth order and moving-target presentation remain open ([round 132](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#native-attached-laser-impacts-round-132)). EMP ID-6 hit effects, sampled frame progression and one initially stationary victim recoil are documented in [rounds 156\u2013166](../analysis/evidence/MCR-13-MISSILE-VISUAL.md); pixel parity and complete ordering remain open. Hazard D3 is not established. Round 21 (cosmetic stream): the Original draws one value at `0x412691` for each observed accepted hit: MG (tick 528, state 3539360597 to 159719620), cluster fragment (697) and the Quantumtorpedo kill (584). The native MG draw matches that state transition four ticks later (532); the native fragment and kill draws are absent (D-42).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/combat_cues.cpp",

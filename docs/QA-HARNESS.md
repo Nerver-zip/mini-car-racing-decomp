@@ -2486,3 +2486,22 @@ disagrees with that log. Not retried. See [MCR-13-LAYERED-TERRAIN.md](../analysi
 - Jumpjet pair: `mcr13-v-jump-press-a` (`--p0-key 500:506:0x100`) and `mcr13-v-jump-ctrl-a` (no key). Both: `--buy special:3 --model 7 --end-tick 700 --keep-frames --shim FUN_EXTRA_TRACE=1 --shim FUN_EXTRA_DIK=0x39 --shim SCENE_DUMP=1 --shim FUN_SCENE_ORDER_TRACE=1 --shim FUN_CAPTURE=504 --shim FUN_CAPTURE=520 --shim FUN_CAPTURE=540 --shim FUN_CAPTURE=560 --timeout 540`.
 - Analysis: `python3 analysis/qa_harness/mcr13_visual_frame_compare.py bands|crop|raster-match|blit-origins|scene-types|pose` (usage in the script docstring). Nitro raster identity uses `fun_nitro_pixels.bin` of `mcr13-nitro-m7-press-c` and the frames of `mcr13-nitro-m7-press-a`.
 - Limits: the control of the Jumpjet pair launched with a 1-minute load of 3.04 (the notes' gate is below 3); both runs captured. No native frame compare was run. Results: [MCR-13-SPECIAL-VISUAL.md](../analysis/evidence/MCR-13-SPECIAL-VISUAL.md).
+
+## Mine, EMP-mine, cluster and kill impact blits and cosmetic trace (MCR-13 round 21, 2026-12-11)
+
+Runs are headless Wine runs under `analysis/raw/qa-harness/` (ignored). Each run uses the QA shim with `SCENE_DUMP=1`, `FUN_IMPACT_SPRITE_PIXELS=1` (pre- and post-blit RGB565 of every scene slot 11 to 25 object, plus `FUN_SPRITE_VISIBILITY=1`), and `FUN_COSMETIC_RNG_FULL=1` (every cosmetic LCG draw, 20-byte rows: tick, site, before, after, value).
+
+- Standard mine contact: `fun_purchase_contact_run.py --name mcr13-x2-mine-contact-pix-a --buy defense:1 --model 4 --pose-um 4852646,-1200000,0,1570796,0,1000000 --pose-tick 499 --p0-key 500:506:0x85 --p0-key 507:545:0x05 --p1-key 500:600:0x01 --end-tick 640 --rear-trace --keep-frames` plus the shim keys and `FUN_CAPTURE=600,602,606,620`.
+- EMP mine contact: the same with `--name mcr13-x2-emp-mine-pix-a --buy defense:4` and the same capture ticks.
+- Cluster expiry and fragment hit: `fun_purchase_contact_run.py --name mcr13-x2-cluster-frag-pix-a --buy defense:5 --model 6 --pose-um 4852646,-2239214,0,1570796,0,1000000 --pose-tick 499 --p0-key 500:506:0x85 --p0-key 507:545:0x05 --end-tick 720 --rear-trace` with captures 613, 650, 698, 705.
+- MG hit (slot 11): `fun_standoff_run.py --name mcr13-x2-mg-hit-pix-a --weapon 0 --pose-tick 499 --pose-um 4852646,-4439213,0,1570796,0,1000000 --fire-tick 500 --fire-hold-until 506 --end-tick 600` with captures 502, 505, 528, 529, 531, 535.
+- Quantumtorpedo kill (slots 20, 22, 24): `fun_standoff_run.py --name mcr13-x2-quantum-kill-pix-a --weapon 7` (same pose) with `--end-tick 660` and captures 584, 585, 600, 616.
+- Slot 14 (pose ambient): `fun_standoff_run.py --name mcr13-x2-slot14-pix-a --weapon 0 --pose-um 4852646,-8439213,0,1570796,0,1000000 --fire-tick 500 --fire-hold-until 506 --end-tick 540` with captures 502, 505, 510, 520.
+
+RGB565 comparison: `./build/dev/mcr_fun_rear_sprite_verify --out analysis/raw/pr-evidence/mcr13-visual/RUN-raster RUN/qa-io/fun_impact_sprite_pixels.bin analysis/raw/qa-harness/mcr13-r201-plasma-draw/dat357.bin RUN/qa-io/fun_impact_sprite_visibility.bin`. The impact bank table (slots 11 to 24) was added to the rear table; the rear path is unchanged. Sheets: `python3 -I analysis/qa_harness/fun_rear_sprite_sheet.py RASTER-DIR OUT.png --title TEXT`.
+
+Cosmetic trace: `fun_cosmetic_full_calls.bin` holds every draw of the run. `analysis/qa_harness/fun_cosmetic_rng_trace.py` reads only four sites, so the full file (18 sites) is decoded directly (see the round-21 evidence note).
+
+Native checks. `fun_pair_replay.cpp` gained `FUN_PAIR_PRINT_COSMETIC=1` (stderr `COSMETIC,tick,before,after` on each draw), read with `FUN_PAIR_PROJECTILE_RNG=<seed>`. Replays use the `native_command` saved in each `*-pair.txt`. The binary is built as `c++ -std=c++20 -O1 -Iinclude -o analysis/raw/qa-harness/bin/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a`. The previous binary is kept as `fun_pair_replay-pre-cos`.
+
+Results and limits: [MCR-13-PROJECTILE-IMPACT-SLOTS.md](../analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md#mine-emp-mine-cluster-and-kill-records-mcr-13-round-21-2026-12-11). The 86 blits match with 0 mismatches. The cosmetic draw differences (D-42) and the slot-14 and slot-24 producers (D-43) are open. The native mine, EMP and cluster replays draw nothing, as the Original does. The `--shim KEY=VALUE` pass-through of `fun_standoff_run.py` is described by its argparse help.

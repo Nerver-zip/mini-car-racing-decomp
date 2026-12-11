@@ -114,8 +114,8 @@ Scope: the sprite effect pool entries the Original spawns for accepted vehicle h
 | 5 Swarmer | Vehicle hit, slot 13 world (`mcr13-t8-swarmer-hit-a`, 30 vs 30) | direct observation + prepared replay | verified (records only) | Pixels |
 | 7 Quantumtorpedo | Vehicle hit, slot 20 world (`mcr13-t9-quantum-hit-a`, 37 vs 37 impact records; 37 slot-24 destruction records excluded) | direct observation + prepared replay | verified (records only) | Slot 24 not modelled here; pixels |
 | 8 Disruptor | Vehicle hit, slot 19 attached (`mcr13-t10-disruptor-hit-a`, 125 vs 125) | direct observation + prepared replay | verified (records only) | Pixels |
-| 9 Cluster fragment | No capture | static only | not verified | Capture needed |
-| Mines (EMP, standard) | No effect records captured at the tested contacts | none | not captured | Emitters `0x40fcd5..0x410219` |
+| 9 Cluster fragment | Parked-car hit captured (`mcr13-x2-cluster-frag-pix-a`: slot 13 at 698, 705, 729; native pair `mcr13-x1-cluster-frag-a`, all match); 11 RGB565 blits exact | direct observation + pair + pixel | verified for a parked car; the vehicle-hit cosmetic draw at 697 is not modelled natively (D-42) | Moving-car fragment hits; cosmetic draw (D-42) |
+| Mines (EMP, standard), cluster expiry | Contact and expiry records captured (`mcr13-x1-mine-contact-a`, `mcr13-x1-emp-mine-contact-a`, `mcr13-x1-cluster-contact-a`: slots 13, 12 and 18 matched in native pair replays); 35 RGB565 blits exact (`mcr13-x2-*-pix-a`) | direct observation + pair + pixel | verified for one contact per type; zero cosmetic draws on both sides | Mine layer captured only at layer 0; pool saturation (D-42, D-43 for slots 14 and 24) |
 
 Prepared replays use fire tick 504, the Original's observed projectile spawn for a scripted fire at 500 (all six runs). The fire-to-spawn latency of the native game is not measured here.
 

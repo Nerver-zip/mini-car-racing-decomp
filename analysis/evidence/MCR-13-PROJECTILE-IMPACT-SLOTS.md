@@ -25,11 +25,11 @@ Pinned executable SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f2518
 | Vehicle-hit IDs 0, 1, 2, 5, 7 and 8 | Implemented. Record-compared in six prepared standoff pair replays, with every snapshot and every position bit-exact ([Native comparison (2026-12-11)](#native-comparison-2026-12-11)). Pixels not compared. ID 9 has no Original capture. |
 | ID 0 (machine gun) vehicle hit, slot 11 attached | Implemented. Gate decoded: arg4 is the victim's health not below zero after the hit (`FUN_0040c840` on `+0x908`). Captured in `mcr13-t3-mg-hit-b`. |
 | Terrain expiries (`FUN_004128f0`): ground and edge for every ID; lifetime for ID 6 only | Implemented: slot table, expiry filter, shot layer, expiry position, world victim -1. Compared in three runs (see the native comparison). Lifetime expiry for ID 6 is not captured. |
-| Mine, EMP mine and cluster visuals (`0x40fcd5..0x410219` emitter family) | Not captured. The mine and cluster runs had empty effect pools at the captured ticks. Open. |
+| Mine, EMP mine and cluster visuals (contact, expiry, fragment hit) | Captured, implemented and matched: slot 13 (mine contact and fragment hit), slot 12 plus slot 18 attached (EMP contact), slot 12 (cluster expiry). Four native pair replays match every record; 16 to 20 blits per run match in RGB565 ([Mine, EMP-mine, cluster and kill records](#mine-emp-mine-cluster-and-kill-records-mcr-13-round-21-2026-12-11)). |
 | Pool capacity | The native list caps at 140 entries. Original pool saturation is not compared. |
-| Slot 24 (destruction) and slot 14 (ambient) | Observed, not modelled by this list. Slot 24 appears with the Quantumtorpedo kill in `mcr13-t9-quantum-hit-a` (37 records, excluded from the comparison). Slot 14 appears in `mcr13-t2-mg-hit-a` before any hit. |
-| Viewer draw | Slot 11 bank (DAT 357 offset 130138, 10 frames) is loaded and drawn in `native_race_viewer.cpp`. No pixel comparison exists for any new slot. |
-| RGB565 pixels and RNG consumption | Not measured for these spawns. |
+| Slot 24 (kill) and slot 14 (pose ambient) | Observed and pixel-verified as Original blits (slot 24 in `mcr13-x2-quantum-kill-pix-a`, slot 14 in `mcr13-x2-slot14-pix-a`). Not spawned natively: the list has no producer for either slot (D-43). Slot 14 trigger unidentified. |
+| Viewer draw | Slots 11, 12, 13, 14, 18, 20, 24 are drawn by `native_race_viewer.cpp` from their DAT 357 banks. Their RGB565 blits match the native compositor on the Original background (round 21, 0 mismatches in 86 blits). |
+| RGB565 pixels and RNG consumption | Pixels: measured for the blits above. RNG: the mine, EMP and cluster contact and expiry spawns draw nothing on either side. The vehicle-hit draw and the destruction-burst draws are not modelled natively (D-42). |
 
 ## Static decode (observed in `analysis/raw/mcr13-combat/text.dis`)
 
@@ -164,10 +164,92 @@ Limits (observed and inferred): the replay fire tick is calibrated to the Origin
 `scene_effects_*.bin`: `fun_impact_table_<tick>.bin` (a hypothesised block at the coordinate pointer plus `0x44c0 + 0x1ada0`; it was **not** the definition block and read all zeros); `fun_front_ptrs_<tick>.bin` (front-world pointer fields); `fun_impact_ptr_<tick>.bin`
 (the 0x1a0-byte block at the pointer `front+0x60d0` and that pointer); `fun_sprite_objects_<tick>.bin` (26 slots). The rebuilt shim DLL SHA-256 is `568c1fb887d5b1431520c271c6a2ba89c73e54ae48c2476abed00a7799f64741` (`shim_dll_sha256` in `mcr13-v-missile-dump-d/manifest.json`).
 
+## Mine, EMP-mine, cluster and kill records (MCR-13 round 21, 2026-12-11)
+
+Pinned build: Asphalt Duell, SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`. Run directories are local and ignored under `analysis/raw/qa-harness/`. Labels: **observed** (Original capture or native replay), **inferred** (static decode or pattern), **unverified**.
+
+### Original records (observed)
+
+| Event | Run (pixel run; native pair run) | Slots and ticks |
+| --- | --- | --- |
+| Standard mine contact (`defense:1`, model 4) | `mcr13-x2-mine-contact-pix-a`; `mcr13-x1-mine-contact-a` | Slot 13, two pool objects at 600, to 649 |
+| EMP mine contact (`defense:4`, model 4) | `mcr13-x2-emp-mine-pix-a`; `mcr13-x1-emp-mine-contact-a` | Slot 12 (flag 0) and slot 18 (attached, loop, countdown 2) at 600 |
+| Cluster mine expiry (`defense:5`, model 6) | `mcr13-x2-cluster-frag-pix-a`; `mcr13-x1-cluster-contact-a` | Slot 12 (flag 1) at 613 (frame 0) and 650 (frame 9) |
+| Cluster fragment hit, parked car | `mcr13-x2-cluster-frag-pix-a`; `mcr13-x1-cluster-frag-a` | Slot 13 at 698, 705 and 729 (hit at 697) |
+| MG hit, pose y -4439213 | `mcr13-x2-mg-hit-pix-a` | Slot 11 at 528 to 535 |
+| Quantumtorpedo kill, pose y -4439213 | `mcr13-x2-quantum-kill-pix-a` | Slot 24 (frames 0 to 21) and slot 20, from 584 to 669 |
+| Pose ambient, start pose y -8439213, fire 500 to 506 | `mcr13-x2-slot14-pix-a` (also `mcr13-t2-mg-hit-a`) | Slot 14 from 502 to at least 549 (frames 1 to 12) |
+
+Slots 22 and 23 also appear as persistent 28x15 single-frame objects in several runs. Bank 704428 is the refill bank of FUN-MODE-RULE-STATIC (effect 122), so slot 23 is a pickup, not an impact effect. Slot 22 (bank 703254) is not identified.
+
+### Native comparison (observed)
+
+- `x1-mine-pair`, `x1-emp-pair`, `x1-cluster-contact-pair` and `x1-cluster-frag-pair`: every IMPACT record matches in slot, frame, countdown, layer, victim and float32 position (`all_match`).
+- MG control `x2-mg-pair` (fire 504, hold 510, end 600): four slot-11 records match at offset 0.
+- Quantumtorpedo kill `x2-quantum-pair` (fire 504, hold 510, end 620): four slot-20 records match; slot 24 is excluded from the comparison and not produced natively (D-43).
+- Start-pose `x2-slot14-pair` (end 549): no slot-14 record is produced natively (five Original records excluded, D-43).
+
+### Native implementation (inferred from the static decode, now implemented)
+
+- Standard mine contact (`FunRearMineWorld::contact_pass`, default case): slot 13 at the mine position, with the deployer's layer (`Mine::layer`, set at deploy). Only layer 0 is captured.
+- EMP mine: slot 12 when the damage applies; slot 18 attached to the victim when `car.emp.activate` returns true (the `FUN_0040e5a0` mask-clear result).
+- Cluster expiry: slot 12 at the mine position, before the eight fragments. Fragment hits use the default slot-13 case.
+- `CombatScenario` and the drive loop (`native_original_drive_loop.cpp`) both feed the lists. The drive loop keeps slot 18 in the EMP list, so it is drawn once.
+- `native_race_viewer.cpp` loads the slot-12 bank (142829, 23 frames).
+- The native pool still caps at 140 entries without Original eviction.
+
+### Static decode (observed in `text.dis`; roles inferred)
+
+- `FUN_00407850` call at `0x40ffbf`: EMP slot-18 attach (cited in `fun_emp_impact_effects.hpp`).
+- `FUN_004101c0`: slot-12 spawn at `0x410219` (flag 1, countdown 4, victim -1), then eight `FUN_00411390` fragments.
+- `FUN_004201b0` loop `0x420501..0x420548`: per driver, a test through `FUN_0040c840`, then `FUN_0040d380` (destroyed-driver handler, FUNCTION_MAP), then `FUN_00410460` at `0x420548` (destruction burst, FUNCTION_MAP).
+- Slot 14 and slot 24 producers are not identified. Spawn sites `0x420372`, `0x42059d` and `0x420865` are in `FUN_004201b0`, and `0x423017` and `0x423198` are in `FUN_00422e00` and `FUN_00423060`. None of them was proven to be the producer.
+
+### Cosmetic stream (observed; `FUN_COSMETIC_RNG_FULL`, 20-byte rows)
+
+Every run starts with three draws at `FUN_0040f630` (`0x40f839`, rear frame) at tick -1, with states 0, 2531011, 505908858 and 3539360597.
+
+| Event (tick) | Original draws | Native replay |
+| --- | --- | --- |
+| Standard mine contact (600) | None | None (`x1-mine-pair`) |
+| EMP mine contact (600) | None | None (`x1-emp-pair`) |
+| Cluster expiry (612 to 613) | None | None (`x1-cluster-contact-pair`) |
+| Cluster fragment hit (697) | One draw at `FUN_00412650` (`0x412691`): 3539360597 to 159719620 (value 2437) | None over 760 ticks (`x1-cluster-frag-pair`) |
+| MG hit, ID 0 (528) | One draw at `FUN_00412650`: 3539360597 to 159719620 | Same state transition and value, at tick 532 (seeded with 3539360597) |
+| Pose ambient (499) | 62 draws at `FUN_00410460` (seven sites `0x41048e`, `0x4104c5`, `0x4104dc`, `0x4104f9`, `0x410583`, `0x4105a5`, `0x4105c7`) | One draw at 532 (state 0 to 2531011, seed 0) on a non-burst path, with no Original counterpart in the window (`x2-slot14-pair`; unexplained) |
+| Quantumtorpedo kill (584) | One `FUN_00412650` draw, then 68 `FUN_00410460` draws | None over 620 ticks (`x2-quantum-pair`) |
+
+Observed conclusions: the mine, EMP and cluster spawn paths draw nothing on either side. The vehicle hit draws once on the shared stream. The native MG replay consumes the same state transition but four ticks later (532 against 528, unverified cause). The native fragment hit and the native kill consume nothing, so the 62 and 68 burst draws and the fragment draw are not reproduced (D-42).
+
+### RGB565 blits (observed)
+
+`analysis/qa_harness/fun_rear_sprite_verify.cpp` now takes an impact bank table (slots 11 to 24) in addition to the rear table, which is unchanged. It composites each captured object with the native compositor over the captured Original background and compares the result with the Original's post-blit raster.
+
+| Slot | Blits | Changed pixels per blit | Masked and unmasked mismatches |
+| ---: | ---: | --- | --- |
+| 11 (MG hit) | 4 | 33 to 68 | 0 |
+| 12 (cluster expiry, EMP contact) | 15 | 12 to 879 | 0 |
+| 13 (mine contact, fragment hit) | 16 | 263 to 1559 | 0 |
+| 14 (pose ambient) | 5 | 4010 to 4907 | 0 |
+| 18 (EMP attached) | 10 | 179 to 591 | 0 |
+| 20 (Quantumtorpedo kill) | 4 | 804 to 1589 | 0 |
+| 24 (Quantumtorpedo kill) | 5 | 2944 to 7374 | 0 |
+| 22, 23 (persistent, not impact) | 27 | 39 to 275 | 0 |
+
+Total: 86 blits, 0 mismatches. Sheets are in `analysis/raw/pr-evidence/mcr13-visual/*-sheet.png` (local, ignored). Scope: this checks the compositor on the Original background using the Original's captured object fields. It does not test native placement or frame timing; the IMPACT record comparisons do that.
+
+### Not modelled and open (round 21)
+
+- Slot 24 (kill) and slot 14 (pose ambient) have no native producer. The native kill shows no 136x144 explosion (D-43).
+- The vehicle-hit draw on fragment hits and kills, and the `FUN_00410460` bursts, are not modelled natively (D-42).
+- Slot 14 trigger: the 62 `FUN_00410460` draws at tick 499 suggest a destruction-related effect caused by the start pose, not a race start (the earlier "race start" label is withdrawn). Unverified: no health trace for that run.
+- The start-pose replay (`x2-slot14-pair`) shows one native draw at tick 532 with no Original counterpart in the window (the Original has no MG or terrain draw there). The pose-run replay is therefore not a control for the slot-14 path; the cause is unverified.
+- Slots 15, 16 and 19 were not captured in this round.
+
 ## Not verified and remaining
 
-1. Pixels (RGB565) of the new vehicle-hit and terrain effects: no explosion-difference comparison has been run for IDs 0, 1, 2, 5, 7, 8 or for terrain expiries.
-2. RNG consumption of the spawn path: not instrumented. The cosmetic cue draws are covered in `MCR-13-COMBAT-PRESENTATION.md`.
+1. Pixels: the terrain expiries and the ID 9 fragment hits on a moving car are not pixel-compared. The round-21 blits cover the mine, EMP, cluster, MG and kill records listed above.
+2. RNG: the native vehicle-hit and destruction-burst draws are missing (D-42). The cosmetic cue draws are covered in `MCR-13-COMBAT-PRESENTATION.md`.
 3. The native game's own fire-to-spawn latency (the pair replays were calibrated to the Original's spawn tick 504).
 4. ID 9 (Original capture) and ID 6 lifetime expiry (Original capture).
 5. Attached-effect motion for a moving victim, and pool saturation at 140 entries.
