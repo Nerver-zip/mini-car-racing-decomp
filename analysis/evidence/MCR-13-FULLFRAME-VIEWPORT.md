@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 full-viewport comparison: prepared two-car combat scenes"
-summary: "Both viewports of prepared two-car encounters compared in full against the Original. EMP Missile (round 1): P1 pre-HUD exact at seven ticks under a QA camera-subject diagnostic; P0 exact outside HUD boxes. Round 2 adds machine gun (tick 505 exact in both viewports; later ticks keep small residuals), standard Missile (P0 exact at tick 531, P1 and later ticks keep residuals) and Laser elimination (residuals on the target and its effects, and P1 framing off before the hit and after the kill). Every residual is localised below; none is claimed as a faithful match. Nitro and rear-item frames were not measured."
+summary: "Both viewports of prepared two-car encounters compared in full against the Original. EMP Missile (round 1): P1 pre-HUD exact at seven ticks under a QA camera-subject diagnostic; P0 exact outside HUD boxes. Round 2 adds machine gun (tick 505 exact in both viewports; later ticks keep small residuals), standard Missile (P0 exact at tick 531, P1 and later ticks keep residuals) and Laser elimination (residuals on the target and its effects, and P1 framing off before the hit and after the kill). Round 5: the Original references were re-captured with the current QA shim build, which removes the olive Missile object (a build-dependent artefact, withdrawn); a QA-only target drop from the prepared height and a QA-only post-kill subject camera make the Laser P1 framing exact before the hit and after the kill. Target shading and the fireball core remain open. Every residual is localised below; none is claimed as a faithful match. Nitro and rear-item frames were not measured."
 category: evidence
 status: current
 tags:
@@ -287,7 +287,7 @@ Original and round-2 native runs were reused; one native machine-gun run was rep
 - **Resolved in round 4:** the Original has one live shot at 530, not two, and the native
   fixture's key script was the cause (see Round 4).
 
-### Olive object: specific to the standard Missile run (observed; identity not established)
+### Olive object: specific to the standard Missile run (observed; identity not established; superseded in round 5)
 
 - The olive object at P1 box `(404..431, 0..14)` appears in the Missile run
   `mcr13-v-missile-dump-a` at every tick from 531 to 569 (169 olive-coloured pixels in that box
@@ -301,7 +301,7 @@ Original and round-2 native runs were reused; one native machine-gun run was rep
   object's absence from the other world-41 runs argues against a static course record.
   **No change was made.** Round 4 narrowed the candidates; identity is still open.
 
-### Laser elimination: pre-hit framing offset, candidate cause (observed; not fixed)
+### Laser elimination: pre-hit framing offset, candidate cause (observed; fixed as QA-only in round 5)
 
 - `mcr13-r83-original-target/qa-io/fun_duel_pose.bin` (64-byte rows, participant 1) places the
   Original target at `(5.482646, -1.539214)` at tick 499 with `z = 0.039792` and forward
@@ -381,7 +381,7 @@ The round-2 classification stands. The target paint remains the inferred variant
   `MCR_QA_FUN_TELEMETRY` (QA only). The smoke harness writes each session log to
   `<capture>/<name>-track<k>-session.log`, because the temporary process log was discarded.
 
-### Olive object (Missile run, ticks 531 to 569): not identified (observed; open)
+### Olive object (Missile run, ticks 531 to 569): not identified (observed; superseded in round 5)
 
 - **Ruled out or not supported.**
   - Effect slot: the captured Missile-run `scene_effects` snapshots hold one record, the slot-13
@@ -409,8 +409,93 @@ Not attempted in round 4.
 
 `ctest --preset dev`: 135 tests, all passed except one asset-gated skip (`native-race-projection-local-capture`, fixture absent). `ctest --preset core`: 128 run, all passed, with the same skip and the disabled `msd-local-asset`. `check_docs.py` and `mcr_preservation_audit.py --check` pass. The generated audit changes are limited to the `FUN_004377a0` limitations text.
 
+## Round 5: reference build, olive object, Laser framing and post-kill camera
+
+This round supersedes the olive-object and Laser statements of rounds 3 and 4 and corrects the round-2 Missile and Laser reference numbers below.
+
+### References and shim build (observed)
+
+- The QA shim DLL changes the Original frames. The retained references were captured with older shim builds: `mcr13-v-missile-dump-a` (shim `e5079486...`) and `mcr13-r83-original-target` (shim `a5eccd01...`). The current captures use shim `84219285...`, executable `75df2508...` and `datfile.dat` `0ee5d9ef...` (the smoke test passed first, evidence `analysis/raw/runtime-traces/mcr03/followup/20261211T171030Z-2230711`):
+  - `mcr13-r5-missile-olive-a`: the standard Missile command with `FUN_CAPTURE` at 512, 520, 526, 528, 529, 530, 531 and 532 (route and keys unchanged; P1 frames 512 to 532 and 569).
+  - `mcr13-r5-missile-olive-ctrl`: the retained flags exactly (`--special-trace`, captures 531 to 560), current shim.
+  - `mcr13-r5-laser-original-a`: the `mcr13-r83-original-target` command re-run (gated start, `FUN_PREPARE_CAR=1`, captures 510 to 605).
+- Same flags, different frames: the retained and current Missile P1 frames differ in 275 pixels at 531, 532 and 569, all in the olive box. The retained and current Laser P1 frames differ in 275 pixels at every captured tick (box x 383..410, y 90..104). The Laser `fun_duel_pose.bin` files are byte-identical.
+
+### Olive object: not reproduced (observed; withdrawn, no native change)
+
+- The olive colours `(74,89,33)` and `(33,40,16)` occupy 153 pixels in the P1 box (x 405..431, y 1..13) at 531 in the retained run. The current captures contain none there: `mcr13-r5-missile-olive-a` at 512 to 532 and 569, and `mcr13-r5-missile-olive-ctrl` at 531 to 569.
+- Scene object tables match between the runs except for heap addresses (for example `0x02e7b020` against `0x02dcb020`), and the frame blobs of scene objects 2 and 3 differ at 531 and 532. The retained run's object therefore depends on the older shim's memory layout and is not reproduced by the current harness. Its identity is not established, and no native object is added.
+- Native P1 Missile subject view against the current Original (`fun_fullframe_compare.py`, pairs 531:427, 532:428, 569:465): P1 0 / 151 / 254 mismatches (round-2 retained reference: 275 / 426 / 529). P0 scene: 0 / 151 / 254, unchanged.
+
+### Laser pre-hit framing: target fall (observed; QA-only fix)
+
+- The Original P1 is prepared at tick 499 with z = 0.04 m (`FUN_PREPARE_POSE` z 40000 micro-units, `FUN_PREPARE_CAR=1`). Rows 499 to 517 of `fun_duel_pose.bin` (n = t - 498) fit `z(n) = 0.04 - (0.04/192) n(n+1)/2` to float precision (n = 1: 0.0397917; n = 19: 0.0004167). Row 518 (the laser hit, health 60 to 20) has z = 0. Forward y falls from 1.0 to 0.997218 by 518 and returns to 1.0 at 519. The post-hit rise (0.00109 at 519) and the touchdown clamp at 518 are not explained.
+- Native QA-only change (default off): `MCR_QA_FUN_TARGET_DROP=1`, which requires `MCR_QA_FUN_TARGET_PHYSICS=1`. It calls `FunQaStationaryParticipants::prepare_original_drop_height(0.04)` at native tick 396 (`src/app/native_original_drive_loop.cpp`), and the target then runs the production vehicle physics. The native target's z, forward y and hit match Original rows 499 to 524 with the offset native N = Original N + 104 (max |dz| 3.1e-10 over native 394 to 420; `target=` sidecar lines against `fun_duel_pose.bin`).
+- Regression: the new block in `tests/fun_qa_stationary_participant_test.cpp` (CTest `fun-qa-stationary-participant`) checks z(1..19) on a flat world against the formula to 1e-6. Touchdown is not asserted: the flat world does not clamp at n = 20 (z = -0.00375), so the course run's z = 0 at the hit is not isolated.
+
+### Laser post-kill camera (observed; QA-only fix)
+
+- In Original P1 frames 600 and 605 the view stays centred on the destroyed target's last position, and the explosion sits where the target stood. The native `camera_subject_origins` returned no subject for an inactive target, so the native P1 view fell back to the local car and centred on P0.
+- Native QA-only change (default off, `MCR_QA_FUN_CAMERA_SUBJECT`): a destroyed target keeps its last state as the subject (`src/app/native_race_viewer.cpp`). The Missile P1 subject view is unchanged (0 / 151 / 254). The camera rule is observed in two frames; the x86 path that selects the camera after death was not traced.
+
+### Laser counts (RGB565 mismatches; event-paired native ticks; before = HEAD behaviour, after = QA drop and subject camera)
+
+| Original (native) | P1 before | P1 after | P0 scene before | P0 scene after |
+| ---: | ---: | ---: | ---: | ---: |
+| 510 (406) | 120,772 | 0 | 1,526 | 0 |
+| 514 (410) | 112,748 | 0 | 1,300 | 0 |
+| 518 (414) | 96,421 | 151 | 1,102 | 151 |
+| 590 (488) | 603 | 603 | 603 | 603 |
+| 595 (493) | 600 | 600 | 600 | 600 |
+| 600 (498) | 125,605 | 293 | 2,627 | 2,627 |
+| 605 (503) | 125,371 | 290 | 2,624 | 2,624 |
+
+- The best P1 shifts before the change were (0,-6), (0,-3) and (0,1) at 510, 514 and 518; after the change every P1 tick is at (0,0), except 600 and 605 at (4,0) before the change.
+- At 600 and 605 every P0 residual pixel lies in rows 0 to 39 at x 242 to 511, which is the "Attack Bonus!" banner. It is HUD text outside the three HUD boxes, not a scene difference, so the P0 scene is otherwise exact there.
+
+### Missile (new reference; native code unchanged)
+
+| Original (native) | 531 (427) | 532 (428) | 569 (465) |
+| --- | ---: | ---: | ---: |
+| P1 before (retained reference, round 2) | 275 | 426 | 529 |
+| P1 after (current reference) | 0 | 151 | 254 |
+| P0 scene (current reference) | 0 | 151 | 254 |
+
+### Target shading and fireball core (open)
+
+- Residual pixels on the target fall into two classes (RGB565, Original against native). Body pixels are one palette step darker in the Original, for example (9,20,10) against (11,25,12) and (13,29,14) against (11,25,12), with the largest green difference of 22 at 569. Some pixels are Original white (31,62,31) where native shows red (28,0,0), most clearly at 569 and 590.
+- The residual depends on health. Laser P1 at 510 and 514 (health 60) is exact; the residual starts after the first hit (health 20): Laser 518, 590, 595 and 600, and Missile 532 and 569.
+- Not established: which Original routine or variable produces the darker and whiter values (candidates: the low-health latch `+0xa14` at health below 30, or the fireball mesh faces). No native change was made. The next step is a call-through probe of the P1 vehicle draws at health 20, similar to the round-2 probes.
+
+### Verification (round 5)
+
+- Smoke test: `analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt` passed (headless, environment unset as required).
+- `ctest --preset dev`: 135 of 135 passed; the one skip is `native-race-projection-local-capture` (asset absent).
+- `ctest --preset core`: 129 run, all passed; `msd-local-asset` disabled and the same skip.
+
+### Round 5 reproduction
+
+```sh
+# Current Original references (one run at a time, headless)
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r5-missile-olive-a --drivers 2 --buy weapon:3 --model 0 --world 41 --p0-key 500:506:0x40 --pose-um 5482646,-2439214,0,3141593,-1000000,0 --pose-tick 499 --end-tick 560 --timeout 480 --shim SCENE_DUMP=1 --shim FUN_CAPTURE=512 --shim FUN_CAPTURE=520 --shim FUN_CAPTURE=526 --shim FUN_CAPTURE=528 --shim FUN_CAPTURE=529 --shim FUN_CAPTURE=530 --shim FUN_CAPTURE=531 --shim FUN_CAPTURE=532 --keep-frames --iso /mnt/asphalt
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r5-laser-original-a --drivers 2 --buy weapon:1 --model 0 --world 41 --p0-key 500:506:0x40 --p0-key 578:584:0x40 --pose-um 5482646,-1539214,40000,1570796,0,1000000 --pose-tick 499 --end-tick 680 --timeout 480 --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --shim FUN_PREPARE_CAR=1 --shim FUN_PREPARE_FRONT_TICK=576 --shim FUN_PREPARE_FRONT_CAR=0 --shim FUN_PREPARE_FRONT_ID=4 --shim FUN_CAPTURE=510 --shim FUN_CAPTURE=514 --shim FUN_CAPTURE=518 --shim FUN_CAPTURE=590 --shim FUN_CAPTURE=595 --shim FUN_CAPTURE=600 --shim FUN_CAPTURE=605 --keep-frames --iso /mnt/asphalt
+# Native Laser (P1 subject view; drop the MCR_QA_FUN_TARGET_DROP and MCR_QA_FUN_CAMERA_SUBJECT terms for the before run; P0 runs omit MCR_QA_FUN_CAMERA_SUBJECT)
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_CAMERA_SUBJECT=1 MCR_QA_FUN_TARGET_DISTANCE=0.9 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_TARGET_DROP=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=406,410,414,488,493,498,503 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --laser-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r5-kill-p1-camera --timeout 180
+python3 analysis/qa_harness/fun_fullframe_compare.py --original analysis/raw/qa-harness/mcr13-r5-laser-original-a/qa-io \
+  --native-p0 analysis/raw/qa-harness/mcr13-r5-kill-p0-after --native-p1 analysis/raw/qa-harness/mcr13-r5-kill-p1-camera \
+  --pairs 510:406,514:410,518:414,590:488,595:493,600:498,605:503 --prefix kill- --out-dir analysis/raw/pr-evidence/mcr13-fullframe-r5-camera
+# Missile P1 subject regression (native 427..465; standard Missile flags, not the EMP ones)
+MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_CAMERA_SUBJECT=1 MCR_QA_FUN_MISSILE_MATCH=1 MCR_QA_FUN_EMP_IMPACT=1 MCR_QA_FUN_TARGET_PHYSICS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=427,428,429,430,432,434,441,456,465 \
+  xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode deathmatch --missile-fixture --controlled-participants 1 --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r5-missile-p1-regress --timeout 180
+python3 analysis/qa_harness/fun_fullframe_compare.py --original analysis/raw/qa-harness/mcr13-r5-missile-olive-a/qa-io \
+  --native-p0 analysis/raw/qa-harness/mcr13-fullframe-missile-p0 --native-p1 analysis/raw/qa-harness/mcr13-r5-missile-p1-regress \
+  --pairs 531:427,532:428,569:465 --prefix r5-missile- --out-dir analysis/raw/pr-evidence/mcr13-fullframe-r5-regress
+```
+
 ## Limits
 
+- Round 5: one encounter per fixture (world 41, model 0 owners, paint variant 4 as in D-45). The machine-gun reference was not re-captured with the current shim, so its round-4 numbers stay on the older build. The Laser fall is matched for one prepared height only; the touchdown clamp and the post-hit rise are not explained. The post-death camera rule is observed in two frames only.
 - Round 1: one prepared, initially stationary two-car EMP encounter at seven ticks.
   Round 2: one encounter each for machine gun, standard Missile and Laser, on world 41
   with model 0 owners and the QA-only target paint and pose described above. No other

@@ -10142,9 +10142,9 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`BOUNDED` (one prepared EMP encounter, seven pre-HUD ticks: P1 viewport 0 of 140,800 RGB565 mismatches)",
+     "fidelity_text": "`BOUNDED` (one prepared EMP encounter, seven pre-HUD ticks: P1 viewport 0 of 140,800 RGB565 mismatches; round 5: Laser P1 framing 0 pixels at 510 and 514 and 293 and 290 at 600 and 605 after the kill, QA-only)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The single-view branch uses rectangle `(0,0)..(639,459)`. The split rectangles, buffer-base provenance and race-start camera values are unresolved statically. The P1 view is framed with the target at native row 230 and Original row 110 by pixel alignment only ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)).",
+     "limitations": "The single-view branch uses rectangle `(0,0)..(639,459)`. The split rectangles, buffer-base provenance and race-start camera values are unresolved statically. The P1 view is framed with the target at native row 230 and Original row 110 by pixel alignment only. Round 5: the post-death subject rule (the view stays on a destroyed target) is observed in Laser frames 600 and 605 only; its x86 selection path is not traced ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
