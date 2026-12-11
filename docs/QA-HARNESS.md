@@ -2364,7 +2364,7 @@ Runs with a parked P1 or a slope route: no native change was needed for any of t
 - **Rear items with a moving P1.** `mcr13-mine-moving-a`, `mcr13-oil-moving-a`, `mcr13-emp-mine-moving-a` (native exact over
   142 rows each). Results: [MCR-13-MOVING-TARGET-PILOTS.md](../analysis/evidence/MCR-13-MOVING-TARGET-PILOTS.md).
 - **Natural contact (no prepared pose).** `mcr13-mine-natural-a`: a car-to-car contact at 584 matches; the replay diverges
-  from tick 628 (open, not fixed).
+  from tick 628 before round 21; the per-tick order fix (the car-to-car pass runs before each car's contact pass, as in the Original) matches all 143 rows (`MCR-13-NATURAL-CONTACT-ORDER.md`).
 - **Not run.** Oil and glue contact with upgraded tires: the purchase runner has no tire route for P1.
 
 ### Runs and commands
@@ -2408,7 +2408,7 @@ The natural run has no `--pose-um` and no `--pose-at`: `--buy defense:1 --model 
   `mcr13-mine-natural-a`: calls at 584, 616, 628, 629, 632 reproduce the Original's post-call velocities and damage). The
   full replay differs from 628: the Original's P0 loses 9 at 628 and its velocity changes inside that tick without any
   car-to-car impulse; native P0 loses 16 at 628. The source is suspected to be a course-boundary contact near (5.85, -1.28),
-  which this run does not trace. Next step: a boundary trace over ticks 620 to 632 of the same run.
+  which this run does not trace. Resolved in round 21 (`MCR-13-NATURAL-CONTACT-ORDER.md`): the boundary contact ran before the car-to-car pass; the per-tick order fix matches all 143 rows, with no new capture.
 - **Oil and glue with upgraded tires:** not run (no tire purchase for P1 in `fun_purchase_contact_run.py`).
 - **Mine removal on a moving car:** not compared (no `--rear-trace`).
 

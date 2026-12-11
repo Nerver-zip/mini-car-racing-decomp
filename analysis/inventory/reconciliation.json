@@ -438,7 +438,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md"
     ]
    },
    {
@@ -859,6 +860,7 @@
      "analysis/evidence/MCR-10-QA-MATRIX.md",
      "analysis/evidence/MCR-10-START-GRID-DATA.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
     ]
    },
@@ -879,6 +881,7 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md"
     ]
    },
@@ -929,6 +932,7 @@
      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md"
     ]
@@ -964,7 +968,8 @@
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
-     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md"
     ]
    },
    {
@@ -1359,6 +1364,7 @@
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
@@ -1596,6 +1602,7 @@
      "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
      "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
@@ -2951,6 +2958,7 @@
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
@@ -5367,6 +5375,7 @@
      "analysis/evidence/MCR-10-COURSE-CONTACT.md",
      "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
+     "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "formats/ASPHALT-DUELL-COURSE-WORLD.md"
     ]
    },
@@ -7750,7 +7759,7 @@
       "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "Runtime: one natural two-car contact pair (2 contacts, ticks 468 and 497) matches the original's damage amounts exactly and positions, yaw and grip to 2.2e-8; velocities match after the restitution fix `e = 0.95 + 0.5c` for `c < 0` (`fun-duel-contact-b`). Ram-Booster branch checked with a prepared `+0xb08` flag (damage 22 and 6, both matched). Round 3 (2026-12-07): a purchased Ram-Booster pair (`mcr13-ram-buy-m4-a`, control `mcr13-ram-control-m4-a`) matches the native routine at ticks 598 and 654: victim damage 31 and 8 with the flag, 7 and 0 without, the owner's own damage 1 in both, positions and yaw exact, velocities within 3e-8 (the victim is the car whose slot is `this`, and the source is the other car's flag). Round 5 (2026-12-07): the frag-a overlap (`mcr13-cluster-m6-frag-a`, one call per tick for the pair) matches on the pre-call bodies at tick 499 (depth 0.030436, each car moved 0.015218, damage 0); the earlier 0.0076 gap was a replay start-pose error (MCR-13 R13R round 5), and the integrated compare of frag-a, frag-b and both Ram-Booster runs now matches the original within 2e-5. Round 18 re-runs the equal- and unequal-model separating contacts (`mcr13-r16-sep-a`, `mcr13-r17-sep-m7-a`): health exact and positions/velocities within 6e-8 at about 0.8 planar speed; higher speeds and boosted separating contacts remained unverified ([round 18](../analysis/evidence/MCR-13-ROUND18-NATIVE.md)). The two-moving-car head-on capture `mcr13-moving-contact-b` is re-compared with collision enabled: health exact and position/velocity within 3e-8 over 202 rows ([round 18 addendum](../analysis/evidence/MCR-13-ROUND18-NATIVE.md#8-cached-moving-contact-replay)). Round 19 adds a separating contact at planar speed 1.95, with health exact and position/velocity within 7.6e-8 on 141 compared rows ([evidence](../analysis/evidence/MCR-13-ROUND19-CONTACT.md)); a prepared P0 Ram-Booster flag also matches for this separating contact and the next approach (round 20, same evidence). Other speeds and angles remain unverified. Spark unverified",
+     "fidelity_text": "Round 21 (2026-12-11, observed in existing telemetry, no new capture): the natural sequence `mcr13-mine-natural-a` (car-to-car contact at 584, boundary hit at 628) matches all 143 rows after the per-tick order fix: the pair pass runs after every car's motion and before any car's contact pass, as at `0x4202bd` and `0x420306..0x42038e` (`MCR-13-NATURAL-CONTACT-ORDER.md`). Runtime: one natural two-car contact pair (2 contacts, ticks 468 and 497) matches the original's damage amounts exactly and positions, yaw and grip to 2.2e-8; velocities match after the restitution fix `e = 0.95 + 0.5c` for `c < 0` (`fun-duel-contact-b`). Ram-Booster branch checked with a prepared `+0xb08` flag (damage 22 and 6, both matched). Round 3 (2026-12-07): a purchased Ram-Booster pair (`mcr13-ram-buy-m4-a`, control `mcr13-ram-control-m4-a`) matches the native routine at ticks 598 and 654: victim damage 31 and 8 with the flag, 7 and 0 without, the owner's own damage 1 in both, positions and yaw exact, velocities within 3e-8 (the victim is the car whose slot is `this`, and the source is the other car's flag). Round 5 (2026-12-07): the frag-a overlap (`mcr13-cluster-m6-frag-a`, one call per tick for the pair) matches on the pre-call bodies at tick 499 (depth 0.030436, each car moved 0.015218, damage 0); the earlier 0.0076 gap was a replay start-pose error (MCR-13 R13R round 5), and the integrated compare of frag-a, frag-b and both Ram-Booster runs now matches the original within 2e-5. Round 18 re-runs the equal- and unequal-model separating contacts (`mcr13-r16-sep-a`, `mcr13-r17-sep-m7-a`): health exact and positions/velocities within 6e-8 at about 0.8 planar speed; higher speeds and boosted separating contacts remained unverified ([round 18](../analysis/evidence/MCR-13-ROUND18-NATIVE.md)). The two-moving-car head-on capture `mcr13-moving-contact-b` is re-compared with collision enabled: health exact and position/velocity within 3e-8 over 202 rows ([round 18 addendum](../analysis/evidence/MCR-13-ROUND18-NATIVE.md#8-cached-moving-contact-replay)). Round 19 adds a separating contact at planar speed 1.95, with health exact and position/velocity within 7.6e-8 on 141 compared rows ([evidence](../analysis/evidence/MCR-13-ROUND19-CONTACT.md)); a prepared P0 Ram-Booster flag also matches for this separating contact and the next approach (round 20, same evidence). Other speeds and angles remain unverified. Spark unverified",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Wired into the opt-in Fun drive-loop pass (`NativeOriginalDriveLoopOptions::fun_vehicle_collisions`, default off, `resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step (R13R). Since round 17 the race viewer enables the pass in every Fun sandbox session with equipment, so the QA stationary fixture runs it live by default (not captured against the original); solo play has no second car and no pair. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and nominal speed `+0xaa8` are derived from the model and purchased levels in the Fun drive loop (D-30). x87 precision is approximated and results are not bit-exact. The Fun-race writer is `FUN_004229f0` at `0x422c72` (`+0xb08 = 1`) and `0x422c80` (`+0xb09 = 1`). It tests row `+0x1c` for 0 or 1; the static row initializers store 0 there, while the previously cited `-1` belongs to row `+0x18` (corrected in R13C). Time Trial (`FUN_00422290`) stores `+0xb08 = 1` unconditionally (`0x422492`, `0x42287e`). Protected collision shield requests now reach the live cue callback for any victim, with one prepared-protection collision matching the original shield and spark keys, order and positions ([round 44](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-44-protected-collision-with-a-purchased-ram-booster)); other collision audio remains unverified. The spark request (key 368, `push 0x170` at `0x40e439`, call `0x40e43e`, gated on a positive maximum impulse at `0x40e3fe`) is emitted as the `collision_barrier` cue in the Fun loop; the `FUN_00443fc0` intensity call is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",

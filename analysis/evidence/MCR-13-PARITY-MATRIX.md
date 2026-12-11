@@ -296,7 +296,7 @@ Each item below stays open. The checklist in section 12 gives the bullet-by-bull
 - Relevant original effects and feedback present: the fire keys (383, 379, 395, 401, 405, 398) and the single-variant impact and terrain keys are wired. Verified for the hazard loop 417 only (round 17: window and parameters against the Original loop log). Not verified: any other audible playback (the keys are static or log-based); the Standard MG vehicle and terrain impact variants (`static_table_variant`) are not played; the car-to-car spark (`FUN_00443fc0`) is not compared; projectile sprites for fire and impact are not recovered.
 
 **Rear equipment**
-- Moving-target interactions include Homing and the prepared shielded EMP-mine case (round 40); moving glue contact (round 19, one car) and fragment hits on a driven P1 (round 19) are captured; mine, oil and EMP-mine contacts with a moving P1 are captured in round 20 (`mcr13-mine-moving-a`, `mcr13-oil-moving-a`, `mcr13-emp-mine-moving-a`; native exact over 142 rows each). A natural car-to-car contact (`mcr13-mine-natural-a`) matches through tick 627 and diverges at 628 (open, round 20 addendum).
+- Moving-target interactions include Homing and the prepared shielded EMP-mine case (round 40); moving glue contact (round 19, one car) and fragment hits on a driven P1 (round 19) are captured; mine, oil and EMP-mine contacts with a moving P1 are captured in round 20 (`mcr13-mine-moving-a`, `mcr13-oil-moving-a`, `mcr13-emp-mine-moving-a`; native exact over 142 rows each). A natural car-to-car contact (`mcr13-mine-natural-a`) matches through tick 627 and diverged at 628 (round 20); the round-21 per-tick order fix matches all 143 rows (`MCR-13-NATURAL-CONTACT-ORDER.md`).
 - Clustermine fragmentation: natural expiry and the eight fragments observed and matched; a parked-car hit and two moving-car hits (round 19) matched; fragment reflection on a moving car is not captured.
 - Expiration and cleanup: prepared original full-pool allocator eviction and refusal agree with `fun-rear-pool` (round 65); full-pool expiry and natural saturation remain unobserved. Round 209: static course records now occupy the same pool ([section 21](MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)), but this is not a runtime capture. Round 210: their contacts run in the bucket-ordered pass with owner -1 and the 0.14 type-5 radius ([section 22](MCR-13-REAR-POOL-LIMITS.md#22-course-record-pass-contacts-owner--1-radius-mode-1-and-cue-tick-round-210)).
 
@@ -357,7 +357,7 @@ verified and the bullet is not satisfied. `open` means no bounded verification e
 | All five rear items are functional | Section 2 | one non-owner contact per item (`mcr13-*-m4-rear-*`, `mcr13-cluster-m6-rear-a`) | met (for the contacts observed) |
 | Placement and contact behavior match | Section 2 | placement and contact compares (exact, worst 1.2e-9 to 7.7e-9) | partial (one model per item; Micro cannot mount the mine) |
 | Persistent effects match | Section 2 rows 1-3 | oil recovery 180, glue flag, EMP counter 360 | partial (one window per item, 500-640) |
-| Moving-target interactions work | Section 2; Section 6 | Homing vs moving P1; round 19 moving P1 for EMP-Missile, Swarmer, Disruptor, glue and cluster fragments; round 20 moving P1 for mine, oil and EMP mine (`MCR-13-MOVING-TARGET-PILOTS.md`) | partial (one moving P1 per run; the natural car-to-car contact diverges at tick 628; moving P0 contacts open) |
+| Moving-target interactions work | Section 2; Section 6 | Homing vs moving P1; round 19 moving P1 for EMP-Missile, Swarmer, Disruptor, glue and cluster fragments; round 20 moving P1 for mine, oil and EMP mine (`MCR-13-MOVING-TARGET-PILOTS.md`) | partial (one moving P1 per run; the natural car-to-car contact matches all 143 rows since round 21; moving P0 contacts open) |
 | Clustermine fragmentation matches | Section 2 row 4; Section 1 row 9 | natural expiry, eight fragments, parked-car hit, moving-car hits (round 19) | partial (fragment reflection on a moving car and full-pool expiry open) |
 | Expiration and cleanup match | Section 2 | `fun-rear-pool`, `fun-course-objects`, `fun-course-objects-local-asset`; prepared original full-pool allocator sequence | partial (full-pool expiry and natural saturation unobserved; course records alone cannot saturate the pool) |
 | **Special equipment** | | | |
@@ -625,8 +625,8 @@ Native-only round; no Wine, Xvfb or original launch. Details and the partial-row
 - **Natural contact (section 6, vehicle collision and rear contact).** Without preparation, P1 meets P0 by car to car
   contact at 584 instead of the mine. The native pass matches that contact and the next calls in the Original. The full
   replay then diverges at 628 (P0 loses 9 at 628 in the Original and 16 natively; the Original's P0 x velocity changes
-  from 0.95 to -1.09 inside the tick, which no car-to-car call does). The cause is not isolated. Open. The next step is
-  a course-boundary trace over ticks 620 to 632 of `mcr13-mine-natural-a`.
+  from 0.95 to -1.09 inside the tick, which no car-to-car call does). Round 21: the cause is the per-tick order
+  (the boundary pass ran before the car-to-car pass). After the fix all 143 rows match (`MCR-13-NATURAL-CONTACT-ORDER.md`); the Fun drive loop uses the same order since round 21 (headless ordering test, not captured against the original).
 - **Not run:** oil and glue contact with upgraded tires (GOAL section 11). The purchase runner has no tire route for P1.
 - **Status changes:** none. The section 4 driving row stays verified (bounded) with a wider scope. The section 12
   moving-target row stays partial with a shorter open list. The vehicle-collision row keeps its verified (bounded)

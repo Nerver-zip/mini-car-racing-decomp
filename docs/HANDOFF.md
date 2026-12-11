@@ -41,9 +41,8 @@ poll (`0x447f50`, bindings `0x42a000`). Right steer is now compared on a capture
 (`mcr13-mine-buy-b`, P0 polls 546..623; the full-course replay agrees to 6e-8 over 546..700,
 and `combat-scenario` embeds the trace). Reverse and brake are captured on model 0 (curve runs) and on
 models 1 to 7 at levels 5/5/5 (round 20, `analysis/evidence/MCR-13-UPGRADE-DRIVE-PARITY.md`), and they match
-natively. See `analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md`. Open (round 20): a natural car-to-car
-sequence (`mcr13-mine-natural-a`) matches to tick 627 and diverges at 628, with a course-boundary contact
-suspected; oil and glue with upgraded tires are not run (see `analysis/evidence/MCR-13-MOVING-TARGET-PILOTS.md`).
+natively. See `analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md`. Round 21: the natural car-to-car
+sequence (`mcr13-mine-natural-a`) now matches all 143 rows after a per-tick order fix (the car-to-car pass runs after every car's motion and before its boundary contact, as in the Original; `analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md`). The Fun drive loop uses the same order (motion, pair pass, contact; headless test `fun-vehicle-collision-pass`, not captured against the original). Open: oil and glue with upgraded tires are not run (see `analysis/evidence/MCR-13-MOVING-TARGET-PILOTS.md`).
 
 The per-row status for every GOAL section 18 row is in the
 [MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md). No row is fully
