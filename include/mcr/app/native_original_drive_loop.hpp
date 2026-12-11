@@ -11,6 +11,7 @@
 #include "mcr/simulation/fun_front_projectile_world.hpp"
 #include "mcr/simulation/fun_laser_impact_effects.hpp"
 #include "mcr/simulation/fun_emp_impact_effects.hpp"
+#include "mcr/simulation/fun_projectile_impact_effects.hpp"
 #include "mcr/simulation/fun_participant_combat.hpp"
 #include "mcr/simulation/fun_rear_mine_world.hpp"
 

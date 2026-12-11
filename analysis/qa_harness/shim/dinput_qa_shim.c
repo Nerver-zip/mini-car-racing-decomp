@@ -5643,6 +5643,87 @@ static void dump_scene_objects(const uint8_t* coord, uint32_t sim_tick) {
             CloseHandle(tf);
         }
     }
+    /* Research-only: the impact-effect definition block (table base coord+0x44c0,
+     * ID fields at +0x1ada0.., gate bytes at +0x1af32..), read per scene dump tick. */
+    {
+        char tpath[96];
+        char* tp = tpath;
+        DWORD tw = 0;
+        tp = append_str(tp, QA_IO_DIR "\\fun_impact_table_");
+        tp = append_u32_pad6(tp, sim_tick);
+        tp = append_str(tp, ".bin");
+        *tp = '\0';
+        HANDLE tf = CreateFileA(tpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                                CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (tf != INVALID_HANDLE_VALUE) {
+            WriteFile(tf, coord + 0x44c0U + 0x1ada0U, 0x1a0U, &tw, 0);
+            CloseHandle(tf);
+        }
+        /* Front-world pointer fields (front = coord+0x2dd4c) and the block they point to. */
+        tp = tpath;
+        tp = append_str(tp, QA_IO_DIR "\\fun_front_ptrs_");
+        tp = append_u32_pad6(tp, sim_tick);
+        tp = append_str(tp, ".bin");
+        *tp = '\0';
+        tf = CreateFileA(tpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                         CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+        if (tf != INVALID_HANDLE_VALUE) {
+            WriteFile(tf, coord + 0x2dd4cU + 0x60c0U, 0x40U, &tw, 0);
+            CloseHandle(tf);
+        }
+        {
+            const uint32_t ptr = rd_u32(coord + 0x2dd4cU, 0x60d0U);
+            uint8_t block[0x1a0U] = {0};
+            DWORD received = 0U;
+            if (ptr >= 0x10000U && ptr < 0x7fff0000U)
+                ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)(ptr + 0x1ada0U),
+                                  block, sizeof(block), &received);
+            tp = tpath;
+            tp = append_str(tp, QA_IO_DIR "\\fun_impact_ptr_");
+            tp = append_u32_pad6(tp, sim_tick);
+            tp = append_str(tp, ".bin");
+            *tp = '\0';
+            tf = CreateFileA(tpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (tf != INVALID_HANDLE_VALUE) {
+                WriteFile(tf, block, sizeof(block), &tw, 0);
+                WriteFile(tf, &ptr, sizeof(ptr), &tw, 0);
+                CloseHandle(tf);
+            }
+        }
+        /* Research-only: the 26 DAT-357 sprite objects (scene table +0x1aa6c, scene = front +0x13cc),
+         * 0x80 bytes of each object (frame count +0x6a, countdown +0x74, flags +0x70). */
+        {
+            const uint32_t scene_ptr = rd_u32(coord + 0x3a334U, 0x13ccU);
+            uint8_t slot_bytes[26U * (4U + 0x80U)];
+            DWORD received = 0U;
+            for (uint32_t k = 0U; k < 26U; ++k) {
+                uint8_t* out = slot_bytes + k * (4U + 0x80U);
+                uint32_t obj = 0U;
+                for (uint32_t b = 0U; b < 0x80U; ++b) out[4U + b] = 0U;
+                if (scene_ptr >= 0x10000U && scene_ptr < 0x7fff0000U)
+                    ReadProcessMemory((HANDLE)(uintptr_t)-1,
+                                      (const void*)(uintptr_t)(scene_ptr + 0x1aa6cU + 4U * k),
+                                      &obj, sizeof(obj), &received);
+                if (obj >= 0x10000U && obj < 0x7fff0000U)
+                    ReadProcessMemory((HANDLE)(uintptr_t)-1, (const void*)(uintptr_t)obj,
+                                      out + 4U, 0x80U, &received);
+                out[0] = (uint8_t)obj; out[1] = (uint8_t)(obj >> 8);
+                out[2] = (uint8_t)(obj >> 16); out[3] = (uint8_t)(obj >> 24);
+            }
+            tp = tpath;
+            tp = append_str(tp, QA_IO_DIR "\\fun_sprite_objects_");
+            tp = append_u32_pad6(tp, sim_tick);
+            tp = append_str(tp, ".bin");
+            *tp = '\0';
+            tf = CreateFileA(tpath, GENERIC_WRITE, FILE_SHARE_READ, 0,
+                             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+            if (tf != INVALID_HANDLE_VALUE) {
+                WriteFile(tf, slot_bytes, sizeof(slot_bytes), &tw, 0);
+                CloseHandle(tf);
+            }
+        }
+    }
     static char line[512];
     char* q = line;
     q = append_str(q, "tick=");

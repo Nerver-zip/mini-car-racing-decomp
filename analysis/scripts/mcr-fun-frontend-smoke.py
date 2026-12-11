@@ -430,7 +430,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                     raise RuntimeError(f"{name} track {track}: Laser pose fixture did not run")
                 if controlled_participants:
                     if env.get("MCR_QA_FUN_EMP_IMPACT"):
-                        if not re.search(r"fun_qa_participant_hit tick=\d+[^\n]*weapon=6", session_output):
+                        # MCR_QA_FUN_MISSILE_MATCH without the EMP match buys the Missile (weapon 3).
+                        impact_weapon = 3 if env.get("MCR_QA_FUN_MISSILE_MATCH") and not env.get("MCR_QA_FUN_EMP_MISSILE_MATCH") else 6
+                        if not re.search(rf"fun_qa_participant_hit tick=\d+[^\n]*weapon={impact_weapon}", session_output):
                             raise RuntimeError("EMP impact fixture did not hit the target")
                     else:
                         check_controlled_combat(session_output)
