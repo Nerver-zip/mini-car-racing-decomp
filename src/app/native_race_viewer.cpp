@@ -3145,6 +3145,27 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::optional<simulation::FunLowHealthLatch> qa_target_low_health;
         std::optional<simulation::OriginalVehicleState> local_low_health_state;
         std::optional<simulation::FunLowHealthLatch> local_low_health;
+        // QA-only diagnostic (default off): frame the controlled target as the
+        // Original's P1 split view does, and place the local car at the camera
+        // difference. Observed in MCR-13-FULLFRAME-VIEWPORT.md; not x86-verified.
+        const bool camera_subject_target = std::getenv("MCR_QA_FUN_CAMERA_SUBJECT") != nullptr;
+        // Returns {subject origin, local origin} while the subject view is active: the
+        // target is the camera subject and the local car's shifted projection stays on the
+        // 640x460 frame. Outside that range the ordinary local-car camera is used.
+        const auto camera_subject_origins = [&](const simulation::OriginalVehicleState& local_state)
+            -> std::optional<std::pair<std::array<std::int32_t, 2U>, std::array<std::int32_t, 2U>>> {
+            if (!camera_subject_target || !qa_target_view || !qa_target_view->car_active) {
+                return std::nullopt;
+            }
+            const auto local = camera_origin_for_state(local_state);
+            const auto subject = camera_origin_for_state(*qa_target_view);
+            if (!local || !subject) return std::nullopt;
+            if (std::abs((*local)[0] - (*subject)[0]) > 320 ||
+                std::abs((*local)[1] - (*subject)[1]) > 230) {
+                return std::nullopt;
+            }
+            return std::pair{*subject, *local};
+        };
 
         const auto update_ghost_car = [&] {
             renderer.clear_race_ghost();
@@ -3275,7 +3296,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             renderer.replace_race_weapon_meshes({});
             renderer.replace_race_effect_sprites({});
             synchronize_skid_generation(active_skid_marks);
-            const auto next_camera = camera_origin_for_state(active_state);
+            auto next_camera = camera_origin_for_state(active_state);
+            if (const auto subject = camera_subject_origins(active_state)) {
+                next_camera = subject->first;
+            }
             if (!next_camera) {
                 throw std::runtime_error(
                     "vehicle state cannot be converted to a bounded raster camera");
@@ -5229,7 +5253,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             // body therefore keeps the pinned anchor exactly, and the earlier
             // * 119.0 upward anchor shift was an inference, not original
             // behavior (removed; see MCR-10-COURSE-4-AIRBORNE-RENDER.md).
-            const std::array<double, 2U>& airborne_anchor = captured_vehicle_anchor;
+            std::array<double, 2U> airborne_anchor = captured_vehicle_anchor;
+            if (const auto subject = camera_subject_origins(active_state)) {
+                // The camera follows the target, so the local car is offset by
+                // the difference between its own camera origin and the target's.
+                airborne_anchor[0] += static_cast<double>((*subject).second[0] - (*subject).first[0]);
+                airborne_anchor[1] += static_cast<double>((*subject).second[1] - (*subject).first[1]);
+            }
             const auto projection_start = std::chrono::steady_clock::now();
             // Original AsphaltDuell.exe FUN_0040bb80 (0x40bba3) -> 0x423fe5:
             // visual steer byte is quantized with kSlideYawMultiplier (1.3f) and pi,

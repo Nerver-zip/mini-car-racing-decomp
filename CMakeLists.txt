@@ -1197,6 +1197,13 @@ if(MCR_BUILD_TESTS)
         original-differential-local-asset
         destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)
+      # MCR-13 full-viewport EMP Missile hit: the pre-HUD P1 viewport and the post-HUD P0
+      # viewport (HUD boxes excluded) against retained local captures; skips (77) when absent.
+      add_test(NAME fun-fullframe-emp-missile-local-capture
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_fullframe_compare.py"
+                --check --no-images)
+      set_tests_properties(fun-fullframe-emp-missile-local-capture PROPERTIES SKIP_RETURN_CODE 77)
       # Decoding all 3,650 intro frames takes about a minute and exercises the
       # same mcr_core code in every preset; the core preset leaves it to dev.
       if(MCR_SKIP_FULL_INTRO_DECODE)
