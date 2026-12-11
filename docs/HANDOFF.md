@@ -49,7 +49,7 @@ The per-row status for every GOAL section 18 row is in the
 verified. Eight front weapons are verified within the matrix's stated bounds; Plasma is
 partial. D-32 is fixed for the compared Quantumtorpedo cases. Rear items are bounded
 verified for the listed contacts, with other interactions open. Nitro, Jumpjets, Ram-Booster
-and Active armor are bounded verified; pickup coverage remains partial. See the matrix for
+and Active armor are bounded verified; Ammo Up, Armor Up and the CTF/Keep flag are bounded verified (round 211 pins the flag contact boundary and observes a natural course oil and a full-health Armor Up); the replacement Z, destroyed-car refusal and the mixed cue order remain open. See the matrix for
 the precise scopes and remaining limits. Round 16 (native, no Wine): `fun_pair_replay` drives a P1 shooter, and the EMP-latched Nitro
 press of `mcr13-r15-emp-nitro-c2` matches the Original end to end (`analysis/evidence/MCR-13-ROUND16-NATIVE.md`). The matrix lists the unmet GOAL section 22 items.
 
@@ -95,7 +95,7 @@ Disruptor presentation: a purchased original shot and native model-2 shot now ma
 
 Deathmatch elimination banner: a prepared original Laser kill sets the attacker event-1 timer to 180 and combo to 1; native session state and HUD now show `Attack Bonus!` at the same four-tick elimination offset. Multi-kill and broader mode cases remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#deathmatch-elimination-banner-timing)).
 
-Rounds 77–78 expose and fix the prepared Armor Up/mine gameplay ordering: the shared pickup/rear pass now matches P1 health 30. Round 209 moves the flag and static course records into the shared pass and pool (see [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)); course-record contact order, the flag window and mixed cue order remain open under D-36 ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#17-shared-pickup-and-rear-contact-order-round-78)).
+Rounds 77–78 expose and fix the prepared Armor Up/mine gameplay ordering: the shared pickup/rear pass now matches P1 health 30. Round 209 moves the flag and static course records into the shared pass and pool (see [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)); the same-tick course and rear-mine cue order and the cue tick base remain open under D-36 (round 211: one natural course-oil contact matches the Original's tick and positions) ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#17-shared-pickup-and-rear-contact-order-round-78)).
 
 Round 75 corrects projectile-before-rear-contact ordering in the drive loop and `CombatScenario`; a prepared simultaneous protected Missile/mine case now matches the original health, protection and individual cue requests (round 76) ([evidence](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md#round-75-projectile-and-object-pass-ordering)).
 
@@ -112,14 +112,14 @@ broader Quantumtorpedo terrain coverage; audible Swarmer fire playback (D-25; ke
 D1 edge-height operand (static only); a live race with the car-to-car pass (on by default in the QA fixture since round 17, not captured); the spark and broader or naturally purchased boosted `c > 0`
 restitution contacts; reverse and brake against the original; the `+0xa14` latch presentation consumer;
 natural full-pool saturation and expiry for the rear pool (a prepared allocator-clone sequence matches native in round 65); raw output and tolerance comparisons for Ammo Up and
-Armor Up; a run that logs key 421 at a flag pickup; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24
+Armor Up; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24
 reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
 (`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key masks per tick before
 applying opposing directions.
 
-Verification (2026-12-11, `bf9428d`): `ctest --preset dev` 124 passed and one skipped
-(`native-race-projection-local-capture`, fixture absent); `ctest --preset core` 118 passed with
-the same skip and the preset-disabled `msd-local-asset`; Python discovery 245 tests with three
+Verification (2026-12-11, round 211 tree, uncommitted): `ctest --preset dev` 130 passed and one skipped
+(`native-race-projection-local-capture`, fixture absent); `ctest --preset core` 123 passed with
+the same skip and the preset-disabled `msd-local-asset`; Python discovery (earlier tree, not rerun) 245 tests with three
 skips; `check_docs.py` and the preservation audit `--check` passed. The 33-session Fun frontend
 smoke matrix (`mcr-fun-frontend-smoke.py --mode all`, worlds 41-51) passed under Xvfb. These
 checks do not establish behavioral parity. Details:

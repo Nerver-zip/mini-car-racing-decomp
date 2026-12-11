@@ -554,3 +554,58 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_
 ```sh
 env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER ctest --test-dir build/agent-pool -R '^(fun-object-pass|fun-course-objects|fun-course-objects-local-asset|original-physics|fun-rear-contact|fun-rear-pair-local-asset|original-differential-local-asset|fun-audio-compare-unit)$' --output-on-failure
 ```
+
+## 23. Course-hazard oil capture, flag and object contact formula (round 211)
+
+**Scope.** Three questions: which extents the flag and course-object contact test uses (task: the flag radius 0.05 against the 0.0892 cited in MCR-12); whether a course-hazard contact has the timing and cue order that the native pass implements; and what the cue tick fix can be checked against. Binary: `AsphaltDuell.exe`, SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, checked before every launch. Listing: `analysis/raw/mcr13-combat/text.dis` (scratch, ignored). Run: `analysis/raw/qa-harness/mcr13-c49-oil-a` (ignored; isolated headless runner, smoke test passed first).
+
+**Static contact test (observed in the listing).**
+
+- `FUN_0040cf60` (`0x40cf60`) takes `this` = car, arg1 = object position pointer, arg2 = object radius (float), arg3 = mode (`0x40cfe7`: `test` at `0x40cff7`, latch block skipped when zero), arg4 = owner byte. `ret $0x10`.
+- Gate: `car+0x795` must be nonzero (`0x40cf6e`, `0x40cfc4` path).
+- Vertical window: `|v| <= 0.02` with `v` the dot product of the offset with the car up vector at `car+0x798..0x7a0` (`0x40cf96` loop); the constants are `0x45c544 = +0.02f` and `0x45c548 = -0.02f` (`objdump` of `.rdata`).
+- Planar test: `dx`, `dy` (object minus `car+0x6f8/0x700`); `along = (fy*dy + fx*dx) * car+0x7e4`; `side = -fx*dy + fy*dx`; `rx = side*fy + along*fx`; `ry = -side*fx + along*fy` (forward at `car+0x750/0x758`).
+- Reach: `rx^2 + ry^2 < (car+0x7e0 + arg2)^2` (strict; `0x40d14e..0x40d169`). The extent is `car+0x7e0`, not `car+0x80c`.
+- Car extents (writer `FUN_00408110`, `0x408149..0x408208`): `+0x7e0 = s*(eax[1]-eax[0])/2` (lateral half-width, the native `bounding_radius`), `+0x7e4 = +0x7e0 / (+0x80c)` (the native `aspect_scale`), `+0x80c = s*(eax[3]-eax[2])/2` (half-length). `+0x80c` is copied to `+0x7f0` at `0x408208`, the value the probes use (`original_model_start_half_extent`). Numerically `0x7e0 / 0x7e4 = 0.0892138705 = 0x80c`.
+- Definition radius (dispatch row, `this + 32*def + 0x10`, built on the stack in `FUN_0040f060`): definition 11 (flag, key `0x17`) stores `0x3d4ccccd` = 0.05f at `0x40f3f9`; definition 9 and 10 also 0.05f (`0x40f371`, `0x40f3b5`); definition 12 0.14f (`0x40f436`); definitions 6, 7 and 8 store `eax = 0` (`0x40f229`, `0x40f265`, `0x40f2a1`).
+- The pass call `0x40f9f4` pushes the row radius (`[row+0x10]`) and the mode (`[row+0x1c]`, zero on the flag path: `eax` is zero from `0x40f06c` through the flag row build). Owner: the node byte at `+0x14`.
+- Window and bucket: `FUN_0040f900` calls the candidate-window helper `FUN_004083f0` per bucket (`0x40f92c`) before it tests the chain nodes (`0x40f9f4`). The flag is a pool node (`FUN_0040f630` allocation below), so the flag shares the window with mines and course records. The mine and course-record path is unchanged.
+- Flag owner: the flag allocation (`0x42314e`) pushes definition `0xb` and owner `0xffffffff` (`0x423138`, `0x42313f`). Verified (static); the owner-latch path of the contact pass is still the native model.
+
+**Native comparison (this round).**
+
+- `original_object_contact` (`src/simulation/original_object_contact.cpp`) implements the same formula: `reach = bounding_radius + object_radius` with `bounding_radius` from `(max-min)/2*scale` (the x86 `+0x7e0`) and `aspect_scale` (x86 `+0x7e4`). The flag pass passes 0.05 (`src/simulation/fun_flag_world.cpp`), matching the row. Native probes use `probe_half_extent` = the model half-length (`+0x80c`). The MCR-12 test already used 0.0452568382 for the contact and 0.0892138705 for the probe.
+- Flag onset (`mcr13-pickup-flag-audio-a`, flag at `(-0.9375, 5.15625, 0)`, model 0): tick 2534 is outside by `0.0433` with `+0x7e0`; with `+0x80c` (0.0892) the same tick is inside by `0.0006`. Tick 2539 is outside by `+0.0025` and 2540 inside by `-0.0060` with `+0x7e0`, matching the MCR-13 note. The captured onset therefore refutes the 0.0892 extent, which would have picked the flag up six ticks early.
+- The pinned test (`tests/fun_flag_world_test.cpp`, `fun-flag-world`, asset-free) asserts ticks 2534 (outside with `+0x7e0`, inside with `+0x80c`), 2539 and 2540 with the exact telemetry poses.
+- Float precision: the x86 rounds `dx`, `dy`, `along`, `side` and the rotated components to float32 at each store; the native uses double. The margins above are two to four orders of magnitude larger than that rounding, so this is a known bounded difference, not a fix target.
+
+**Course-hazard capture (observed, Original).** Run `mcr13-c49-oil-a`: world 49, one type-0 record (definition 6, oil) at `(0.030587, -6.122852)`; P0 placed at `(-0.269413, -6.122852)`, heading +x, key 0x01 for ticks 500 to 560; no mine and no weapon; `--audio-trace`; profile restored; race entered. Reproduce:
+
+```sh
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-c49-oil-a --buy none --world 49 \
+  --pose-um -269413,-6122852,0,0,1000000,0 --pose-tick 499 --p0-key 500:560:0x01 --end-tick 700 \
+  --audio-trace --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a --timeout 540
+```
+
+- Telemetry: recovery timer 0 at tick 538 and 180 at tick 539 (post-update); speed `1.31460` (538), `1.34374` (539), `1.34374` (540), `1.38298` (541); health 60 throughout.
+- Audio: tick 539, call `0x4100f5`, key 411, position `(0.03058, -6.12285)` (the record position). Tick 576: key 420 (Armor Up) and key 423 (replacement) at `(0.61275, -6.12273)` and `(-1.09132, -6.60773)`.
+- Native contact formula on the telemetry (radius 0, model-0 extent): tick 538 outside by `+0.00230`, tick 539 inside by `-0.00338`. The first contact tick is the Original's 539.
+- Native replay (`fun_pair_replay`, built from the dev libraries, `FUN_PAIR_LEVELS=0,0,0`, run through `fun_pair_compare.py`): P0 and P1 position and velocity match on all 202 rows (maximum |dx| 1.4e-17, all other fields 0). This includes the post-contact motion, so the oil effect (180 latch) and its tick match in the native object pass, which runs after `step_original_vehicle`.
+- Full-health Armor Up (same run, object `(0.61275, -6.12273)`, radius 0.05): contact at tick 576 (tick 575 outside by `+0.00126`, tick 576 inside by `-0.00539`, same margin formula as the flag), health 60 before and after, keys 420 and 423 in the same tick. The "full-health pickup" item of the static list is now observed for consumption and replacement with no health change.
+- Pinned in `fun-flag-world`: tick 538 outside, 539 inside (oil, radius 0), 575 outside, 576 inside (Armor Up, radius 0.05), with exact poses.
+
+**Type-2 hazard recheck.** `mcr13-r13-haz46-audio-a` (world 46 type-2 record, 20 damage at tick 539) rerun on a scratch copy with the current build: P0 health and positions match all 202 rows (health exact, position within 4e-16). The round-210 move of course contacts into the object pass does not change that run.
+
+**Cue tick and mixed order (not verified).**
+
+- The Original plays the oil cue (key 411) at tick 539, the contact tick. The native cue is emitted by `on_fun_rear_mines` in `src/app/native_race_viewer.cpp` with `fun_audio_tick = car.tick - 1` (round 210). That callback is in the SDL viewer; the headless replay has no course-cue output (`FUN_PAIR_PRINT_WORLD_CUES=1` printed no row for this contact). The cue-tick base is therefore not checked against the Original. It is the same base the flag cue uses, but that is still the inference the earlier note made.
+- Same-tick rear mine and course contact: not captured. The run has no mine. A combined run needs a second car to deploy a mine at the record, and was not attempted.
+
+**Reproduce (native test and tools):**
+
+```sh
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u SDL_VIDEODRIVER -u SDL_VIDEO_DRIVER ctest --preset dev -R '^fun-flag-world$' --output-on-failure
+c++ -std=c++20 -O1 -Iinclude -o <scratch>/fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp build/dev/libmcr_vehicle_simulation.a build/dev/libmcr_core.a
+python3 -I analysis/qa_harness/fun_pair_compare.py analysis/raw/qa-harness/mcr13-c49-oil-a --native-bin <scratch>/fun_pair_replay \
+  --model0 0 --weapon -1 --rounds 0 --model1 0 --fire-tick 504 --hold-until 504 --end-tick 700 --world 49
+```

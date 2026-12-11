@@ -60,7 +60,7 @@ Health is read from `fun_state.bin` word 17 at the tick before and at the pickup
 Notes:
 
 - A full-ammo Ammo Up drive-over (3178) still plays key 419 and places a replacement (423). Ammo does not change. Static reading agrees: `0x40ffd5` has no full check.
-- Every natural Armor Up above restores to 60 from 38, 50, 53, 55 or 57. No natural pickup at full health (60) was captured, so that case is static only (health is set to the maximum).
+- Every natural Armor Up above restores to 60 from 38, 50, 53, 55 or 57. A natural pickup at full health (60) was first captured in round 211 (`mcr13-c49-oil-a`, tick 576, world 49): health stays 60 and keys 420 and 423 play in the same tick. Health is set to the maximum by the static reading.
 - The flag pickup draws no RNG. Key 421 appears once, at tick 2540, unpositioned, in the same tick as the carrier change.
 - The pickup driver's own event log records the flag pickup at tick 2544 (its poll), while the state and the audio trace record tick 2540. The state and audio ticks are used.
 
@@ -86,7 +86,7 @@ The flag run's two other key 423 placements (2142, 3205) are observed but not na
 
 - Armor Up, `check_captured_armor_contact` in the same test: with the captured tick-1776 and tick-1777 poses and the object at its stored XY, `original_object_contact` returns no contact at 1776 and contact at 1777. Margins are 0.0075 outside and 0.0009 inside.
 - Ammo Up at tick 1011 lies within 5e-10 of the vertical window `|vertical| <= 0.02`. It is not pinned because float32 telemetry cannot settle it.
-- Flag: the captured onset at tick 2540 fits the native pickup radius 0.05 (`src/simulation/fun_flag_world.cpp`, lines 51 and 134). Tick 2539 is 0.0025 outside and tick 2540 is 0.006 inside. The MCR-12 flag test uses 0.0892 as a car-side dimension; this note does not change that claim, and the two values are not reconciled.
+- Flag: the captured onset at tick 2540 fits the native pickup radius 0.05 (`src/simulation/fun_flag_world.cpp`, lines 51 and 134). Tick 2539 is 0.0025 outside and tick 2540 is 0.006 inside. Reconciled in round 211 ([MCR-13-REAR-POOL-LIMITS.md section 23](MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211)): 0.05 is the flag's definition radius (dispatch row `+0x10`); the car extent is `+0x7e0` (0.0452568), and 0.0892 is the half-length `+0x80c`, which the capture-line probes use. With 0.0892 as the extent, the flag would be touched at tick 2534, six ticks before the observed onset.
 
 ## 5. Verification
 
@@ -111,7 +111,7 @@ python3 analysis/qa_harness/fun_ctf_route_driver.py --world 41 --captures 1 --ma
 ## 6. Open items
 
 - Destroyed or EMP-disabled pickup refusal: static only (the `+0x795` gate in `FUN_0040cf60`). No capture.
-- Armor Up at full health: consumption and replacement without a health change are static only.
+- Armor Up at full health: observed in round 211 (`mcr13-c49-oil-a`, tick 576: health 60 before and after, key 420 and replacement 423 in the same tick; contact margins in section 23). The health-maximum step is still static only.
 - Extra and rear refill slots: not observed. Only the front Laser refill is observed; the per-slot rules remain in [MCR-13-EQUIPMENT-CAPACITY.md](MCR-13-EQUIPMENT-CAPACITY.md).
 - Replacement Z: not compared (the audio trace has no Z). The live pool shows Ammo Up objects at Z 0.01 and Armor Up objects at Z 0 in the captured pool; the native Z for replacements is unverified.
 - Proximity retry (`FUN_0040d7c0`, threshold at `0x45c578`): no capture exercises it.

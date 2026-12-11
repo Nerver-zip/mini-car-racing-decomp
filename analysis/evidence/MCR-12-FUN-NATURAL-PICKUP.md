@@ -88,6 +88,9 @@ windows through the native `FunFlagWorld` and shared
 `original_object_contact()` implementation. It uses the original captured
 vehicle values `+0x7e0 = 0.0452568382`, `+0x7e4 = 0.5072847605`, and
 `+0x80c = 0.0892138705` for the contact and probe dimensions.
+Correction (round 211, [MCR-13-REAR-POOL-LIMITS.md section 23](MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211)):
+the contact reach uses `+0x7e0` (0.0452568) plus the object radius 0.05; `+0x80c` is the
+half-length used by the probes, not the contact extent. The test's values are unchanged.
 
 The test rejects the tick-614 pose, accepts tick 615 with score 0, keeps the
 carrier through tick 921, and on tick 922 checks score 1, carrier cleared, and

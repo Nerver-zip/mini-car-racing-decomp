@@ -307,6 +307,7 @@
   "R139": "analysis/evidence/RESOURCE-139.md",
   "R13C": "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
   "R13R": "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+  "R211": "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211",
   "R8": "analysis/evidence/MCR-08-RACE-SCENE.md",
   "R9": "analysis/evidence/MCR-09-VEHICLE-DYNAMICS.md",
   "RC": "analysis/evidence/RESOURCE-CONSUMERS.md",
@@ -829,6 +830,7 @@
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-NITRO-FLAME-EMITTER.md",
      "analysis/evidence/MCR-13-PR-EVIDENCE.md",
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
      "analysis/evidence/MCR-13-SPECIAL-VISUAL.md",
      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
      "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
@@ -7563,18 +7565,20 @@
       "FM",
       "FNP",
       "FNK",
-      "FKL"
+      "FKL",
+      "R211"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
-      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+      "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41 CTF samples (tick 614 rejects, tick 615 accepts; a separate run rejects tick 730 and accepts tick 731), one target-guided natural Keep pickup and one prepared Keep contact",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The compared cases are flat one-human world-41 contacts. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered. A natural Armor Up contact (ticks 1776 and 1777) is pinned in `tests/fun_pickup_replacement_asset_test.cpp`. A natural flag onset at tick 2540 fits radius 0.05 (`src/simulation/fun_flag_world.cpp`), which is not reconciled with the 0.0892 cited in MCR-12.",
+     "limitations": "The compared cases are flat one-human world-41 contacts. Sloped contact, inactive objects, other interaction radii, and other worlds are not covered. A natural Armor Up contact (ticks 1776 and 1777) is pinned in `tests/fun_pickup_replacement_asset_test.cpp`. Round 211 (static and observed, [MCR-13-REAR-POOL-LIMITS.md section 23](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211)): the reach is `+0x7e0` plus the definition radius (0.05 flag, 0 oil, 0.14 oil spin), with the aspect `+0x7e4` on the longitudinal term; the 0.0892 of MCR-12 is the probe half-length `+0x80c`, not the contact extent. Captured flag onset 2534/2539/2540, course oil 538/539 (world 49, `mcr13-c49-oil-a`) and Armor Up 575/576 are pinned in `fun-flag-world` (asset-free). The x86 rounds the intermediates to float32; the native uses double (bounded). The mode-nonzero latch block and sloped and inactive-object cases remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_object_contact.cpp",
@@ -8134,7 +8138,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for target-guided natural world-41/43 CTF and Keep pickups, natural world-41 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), and prepared Keep contact including same-update destruction",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "A purchased standard mine with prepared owner return matches native damage, removal and planar motion over 142 rows (`mcr13-r32-own-mine-a`, round 32 in `analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`); natural owner return, other object kinds, participant counts, and inactive-object edge cases remain unverified. The natural runs verify flag and `Ammo Up` dispatch outcomes; not all dispatch kinds are naturally captured. Non-deployer rear contact (any participant, cause = deployer): one prepared-pose standard mine hit (tick 600, 60 to 30, deployer P0) and one oil contact (recovery 180 from tick 601) are observed (`mcr13-mine-m4-rear-b`, `mcr13-oil-m4-rear-a`; `analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`); glue, EMP-mine and cluster are not. Rounds 54 and 57 directly trace same- and adjacent-bucket rear dispatch order and match the native order regression. Round 58 captures the candidate bounds and matches the previously divergent two-mine latch, health, motion and object set ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#11-rear-candidate-window-and-owner-latch-round-58)); Round 62 confirms a different candidate window and both owner contacts for model 4 in the same prepared setup ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#12-model-dependent-rear-candidate-window-round-62)); other models and boundary conditions remain open. A shared pickup/rear gameplay pass matches the prepared mixed Armor Up/mine health outcome; ordered contact cues now match the captured Armor Up \u2192 mine \u2192 replacement request order; the flag now enters the shared pass in native code (round 209, [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)) without an Original capture; course-record contacts still run in the vehicle pre-pass; broader cross-system audio order remains open (D-36; rounds 77\u201378 and 206; [evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#18-mixed-pickup-and-rear-contact-sound-order-round-206)).",
+     "limitations": "A purchased standard mine with prepared owner return matches native damage, removal and planar motion over 142 rows (`mcr13-r32-own-mine-a`, round 32 in `analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`); natural owner return, other object kinds, participant counts, and inactive-object edge cases remain unverified. The natural runs verify flag and `Ammo Up` dispatch outcomes; not all dispatch kinds are naturally captured. Non-deployer rear contact (any participant, cause = deployer): one prepared-pose standard mine hit (tick 600, 60 to 30, deployer P0) and one oil contact (recovery 180 from tick 601) are observed (`mcr13-mine-m4-rear-b`, `mcr13-oil-m4-rear-a`; `analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md`); glue, EMP-mine and cluster are not. Rounds 54 and 57 directly trace same- and adjacent-bucket rear dispatch order and match the native order regression. Round 58 captures the candidate bounds and matches the previously divergent two-mine latch, health, motion and object set ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#11-rear-candidate-window-and-owner-latch-round-58)); Round 62 confirms a different candidate window and both owner contacts for model 4 in the same prepared setup ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#12-model-dependent-rear-candidate-window-round-62)); other models and boundary conditions remain open. A shared pickup/rear gameplay pass matches the prepared mixed Armor Up/mine health outcome; ordered contact cues now match the captured Armor Up \u2192 mine \u2192 replacement request order; the flag now enters the shared pass in native code (round 209, [section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)) without an Original capture; course-record contacts in Fun sessions run in this pass since round 210 (non-Fun races keep the vehicle pre-pass); round 211 observes one natural course-oil contact at tick 539 with native positions exact over 202 rows (`R211`), while the same-tick mixed order and the cue tick base remain open; broader cross-system audio order remains open (D-36; rounds 77\u201378 and 206; [evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#18-mixed-pickup-and-rear-contact-sound-order-round-206)).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/fun_flag_world.cpp",
