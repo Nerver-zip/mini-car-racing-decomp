@@ -73,3 +73,9 @@ In `mcr13-homing-two-moving-a`, P0 (model 4) purchased Homing (ID 1) and fired a
 
 - **Observed:** Homing steered to and struck moving P1 at tick 538 (`60 -> 20`, source 0), leaving moving P2 at `60`.
 - **Native comparison (`fun_pair_compare.py --pose-at`):** projectile fields match within `4.99e-9` (no count or field mismatch), and all three participants match across 211 rows (`health` `0.0`, `x/y` `0.0`, P1 `vy` `4.44e-16`, P2 `vy` `6.66e-16`).
+
+## Round 219: Homing retargeting after P1 kill (`mcr13-r219-homing-retarget-a`)
+
+In `mcr13-r219-homing-retarget-a`, P0 (model 4) purchased Homing (ID 1) and fired at tick 514 toward parked P1 `(4.853, -2.439)`. P2 (model 4, purchased Swarmer) fired at tick 504 and destroyed P1 at tick 532 (`60 -> -60`, source 2).
+
+- **Observed (`fun_proj_state.bin`):** at tick 532 Homing is at `(5.068, -2.439)` with `dir = (-1.000, -0.000)`. On tick 533, immediately after P1's destruction, Homing retargets toward P2 `(4.853, -3.000)` (`dir = (-1.000, -0.010)` at 533, `(-0.997, -0.083)` at 540, `(-0.979, -0.204)` at 550) until P2 passes behind the forward-cone check (`dot < 0`). This confirms dynamic retargeting upon target destruction, matching `FunFrontProjectileWorld::update`.

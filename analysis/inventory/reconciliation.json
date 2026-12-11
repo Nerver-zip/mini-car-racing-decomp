@@ -4508,6 +4508,7 @@
     "mentions": [
      "analysis/evidence/FUN-MODE-RULE-STATIC.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PICKUP-REPLACEMENT.md"
     ]
    },
@@ -4719,7 +4720,8 @@
     "gap_start": null,
     "mapping": "one_to_one",
     "mentions": [
-     "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md"
     ]
    },
    {
@@ -5474,6 +5476,7 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-LAYERED-TERRAIN.md",
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "formats/ASPHALT-DUELL-COURSE-WORLD.md",
      "formats/ASPHALT-DUELL-VISIBILITY-MAP.md"
     ]
