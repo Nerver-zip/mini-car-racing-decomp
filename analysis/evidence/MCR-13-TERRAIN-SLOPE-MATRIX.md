@@ -65,7 +65,7 @@ at `0x4121bc..0x412249`). Without one, the heightfield helper `FUN_0044cf80`
 | `0x412b68..0x412b6d` | face word `+0x06 + 2k` (neighbor `k`), signed | Only boundary edges (`< 0`) are tested. |
 | `0x412cb3..0x412cc7` | row `+0x04` byte | Zero sends the hit to `0x412dbf` (non-reflecting branch). |
 | `0x412cc4..0x412ccd` | face `+0x0d`, bit `0x02` | Bit set: reflect without the height test. |
-| `0x412cd2..0x412cf1` | table entry `[48*index + 0x300 + manager]` minus slot `+0x314`, against double `ds:0x45c488` (0.05) | Bit clear: reflect only if the difference is below 0.05. The operand is **static** (same addressing as 1.1); the edge gate was not probed. |
+| `0x412cd2..0x412cf1` | table entry `[48*index + 0x300 + manager]` minus slot `+0x314`, against double `ds:0x45c488` (0.05) | Bit clear: reflect only if the difference is below 0.05. The operand is **static** (same addressing as 1.1); the gate value was not probed. The open branch is exercised on course 10 (stored ground 0.5, slot Z 0.54); the closed branch is observed at trajectory level only (round 52; [MCR-13-LAYERED-TERRAIN.md](MCR-13-LAYERED-TERRAIN.md) section 5). |
 | `0x412cf7..0x412db7` | slot `+0x2f8/+0x2fc` (XY), `+0x304/+0x308` (direction XY) | Reflection: the edge direction is normalised and the XY direction is reflected. Z and vertical direction are not changed here. |
 | `0x412dbf..0x412e3a` | non-reflecting path; `call 0x4128f0` at `0x412e35`; `mov WORD [slot+0x326], 0xffff` at `0x412e3a` | Lifetime `-1` on contact, subject to the same bit-2 and height gates. |
 
@@ -205,9 +205,13 @@ both geometries for the follow behaviour. Plasma's wall bounce on a slope is sti
 
 ## 5. Discrepancy candidates
 
-- **D1, height operand in the edge gate: open (static, not probed).** The edge gate
-  addresses the table entry as in 1.1. No edge-gate mismatch was observed in any
-  reflection run (world 42 Quantumtorpedo, world 43 Quantumtorpedo).
+- **D1, height operand in the edge gate: operand static, gate value not probed (status 2026-12-11).**
+  The edge gate addresses the table entry as in 1.1, and its operand is decoded statically (1.2).
+  No edge-gate mismatch was observed in any reflection run (world 42 and world 43 Quantumtorpedo,
+  course-10 Plasma). The open branch is exercised by the course-10 deck walls (stored ground 0.5,
+  slot Z 0.54, difference 0.04 below 0.05; reflections at ticks 524 to 605). The closed branch is
+  observed only at trajectory level (round 52, tick 526, z 0.554 over ground 0, shot live, direction
+  unchanged). A direct probe of the gate value is not done.
 - **D2, ground expiry: resolved as the same operand and order (observed).** The compare
   at `0x4123c0` reads the post-adjust table entry (slot Z) against the stored ground.
   Observed at tick 525 (Plasma, world 42): slot Z 0.04, stored ground before the routine
@@ -376,5 +380,62 @@ path produces, and it is the result recorded above.
   still at or below Z 0.04 is needed.
 - Moving homing target: not run (only a stationary fixture is available through the probe).
 - The `+05` value for ID 2 is not re-read from `fun_weapon_defs.bin`.
-- Nothing in this note covers consecutive ricochets, impact impulse, damage attribution,
-  bridges, overpasses or airborne firing on a slope.
+- Nothing in this note covers consecutive ricochets, impact impulse, damage attribution, or
+  airborne firing on a slope.
+- Bridges: course 10 (layer-1 deck over layer-0 roads) is observed in
+  [MCR-13-LAYERED-TERRAIN.md](MCR-13-LAYERED-TERRAIN.md). World-40 overpasses are blocked: no
+  menu route reaches them, and the 2026-12-11 attempt did not apply its pose (section 6 there).
+- Firing downward into a slope, upward from a slope, and near a corner or triangle vertex: not
+  captured in this pass (section 8 cells marked untested).
+
+## 8. Consolidated weapon-by-terrain matrix (2026-12-11)
+
+Labels per cell: **O** observed in an Original run or a cited observed trajectory (native match
+status as cited), **S** static only (the flag columns, from the row `+04` and `+05` bytes),
+**U** untested. Cells were filled only from the cited notes below; no cell was inferred from a
+neighbour.
+
+| ID | Weapon | Follow (S) | Reflect (S) | Flat | Ramp | Crest | Bank | Edge contact | Layered (course 10) | Overpass (world 40) | Airborne | Down into slope | Up from slope | Corner or vertex | Near boundary |
+| ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | Standard MG | no | no | U | O [a] | U | U | U | U | U | O [f] | U | U | U | U |
+| 1 | Homing | yes | no | U | O [a] | U | U | O [d] | U | U | U | U | U | U | U |
+| 2 | Plasma | no | yes | O [b] | O [a] | O [c] | O [e] | O [g] | O [h] | U | O [i] | U | U | U | O [j] |
+| 3 | Missile | yes | no | U | O [a] | U | U | O [d] | U | U | U | U | U | U | U |
+| 4 | Laser | no | no | U | O [a] | U | U | O [k] | U | U | U | U | U | U | U |
+| 5 | Swarmer | yes | no | U | O [a] | U | U | O [d] | U | U | U | U | U | U | U |
+| 6 | EMP-Missile | yes | no | U | O [a] | U | U | O [d] | U | U | U | U | U | U | U |
+| 7 | Quantumtorpedo | yes | yes | U | O [a] | O [c] | O [e] | O [g] | O [h] | U | U | U | U | U | U |
+| 8 | Disruptor | no | no | U | O [a] | U | U | U | U | U | U | U | U | U | U |
+| 9 | Cluster fragments | yes | yes | U | O [a] | U | U | O [l] | U | U | U | U | U | U | U |
+
+Counts: 28 of 120 cells observed; the rest untested. The follow and reflect columns are static
+flags, not runtime outcomes; the runtime outcome of each flag is in the case columns.
+
+Citations (O cells):
+- [a] Prepared world-42 and world-43 ramp runs (section 4 and 6.3 above, `mcr13-w42-*`, `mcr13-w43-*`).
+  Ramp expiry and matches as listed there; Missile climbing the world-43 ramp to tick 634 is round 189
+  ([MCR-13-TERRAIN-COVERAGE.md](MCR-13-TERRAIN-COVERAGE.md)).
+- [b] Plasma five bounces on flat ground, world 41 (`mcr13-t-w41-plasma-bounce-a`, parity matrix row 2).
+- [c] Crest: Quantumtorpedo ascent, plateau and descent on world 47 (round 45); Plasma expiry on rising
+  ground at tick 601 (round 51).
+- [d] Edge-routine removal or reflection, first session (section 4, expiry column; matched in 6.3).
+  For the cluster fragments, three ID-9 reflections in a prepared cluster position match native
+  XYZ, direction and lifetime through tick 719 (FUN_00412ad0 row in `docs/FUNCTION_MAP.md`).
+- [e] Bank: Plasma lateral bank on world 47, expiry at 586 (round 22); Quantumtorpedo direction reversal
+  at 563 (round 23); banked boundary reflections for both (rounds 63-64).
+- [f] Airborne machine-gun boundary crossing and ground expiry (round 53).
+- [g] Edge contact: Quantumtorpedo reflections on world 42 (559, 627) and the world-43 wall (569)
+  (section 4); course-10 Plasma deck-wall reflections (524-605; `MCR-13-LAYERED-TERRAIN.md` section 5);
+  banked boundary (rounds 63-64); oblique Plasma reflections (round 204).
+- [h] Course 10 layer switch 1 to 0 at tick 607 (`mcr13-c10-quantum-deck-a`, `mcr13-c10-plasma-deckwall-c`);
+  the layer-1 Quantumtorpedo is not reflected by the layer-0 roads it passes under.
+- [i] Airborne Plasma boundary crossing on world 41 (round 52).
+- [j] Near boundary: prepared world-43 Plasma reached x = -2.889, 0.018 short of the wall at tick 536,
+  removed by the ground routine at 537, no wall contact (section 4).
+- [k] Laser edge removal at world-41 ticks 545 and 547 (`docs/FUNCTION_MAP.md` row for `FUN_00412ad0`).
+- [l] Cluster fragments (see [d]).
+
+Not run in this pass: firing downward into a slope, firing upward from a slope, corner and triangle
+vertex, overpass (world 40, blocked), and the flat, crest, bank and airborne cells of weapons without
+a citation above. The corner and vertex cases have only the static boundary test and the asset-free
+containment test on a course-10 hypotenuse point (`MCR-13-LAYERED-TERRAIN.md` section 2).

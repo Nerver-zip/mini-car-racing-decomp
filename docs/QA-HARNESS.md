@@ -2422,3 +2422,47 @@ The natural run has no `--pose-um` and no `--pose-at`: `--buy defense:1 --model 
 - Captures: the isolation smoke passed before the first run; each run used the pinned executable (SHA-256 `75df2508…`),
   the read-only ISO at `/mnt/asphalt`, and the profile hash `4cf7647c` before and after.
 - Nothing is committed.
+
+## Layered course override, course-10 pilots (MCR-13, 2026-12-11)
+
+The shim's `FUN_COURSE_RESOURCE=N` setting makes the original load DAT resource `N` in place of the
+selected Fun track. It hooks the three loader call sites (`0x4220d6`, `0x4223ba`, `0x422b43`) and writes
+`N` into the course-ID word before the call; it is installed only when the setting is present. The media
+are not modified. The menu still selects a Fun track, so `--world` must stay in 41-51 (`route_clicks`).
+
+- Runner option: `fun_prepared_pose_run.py --course-resource N` (0-51). The config gets
+  `FUN_COURSE_RESOURCE=N`. The manifest records `world` (the loaded resource), `track_stage_world` (the
+  menu stage) and `course_resource_override`.
+- Shim: `analysis/raw/qa-harness/bin/dinput.dll`, SHA-256
+  `cae272d9246dd63e865351bc9b12f15ef8905525fa8a160c22a2ec952725670b`; the previous build is kept as
+  `analysis/raw/qa-harness/dinput-pre-course-override.dll`.
+- Observed: the loader log reads `previous=41 set=10` (course 10) and `previous=41 set=40` (world 40).
+
+Course-10 pilots (passed, 2026-12-11). The values below are the manifest fields (`pose_tick` 499,
+`fire_tick` 500, `fire_hold_until` 620, `end_tick` 700). The original invocation line was not retained,
+so reproducing a run with these values is inferred:
+
+```sh
+# Quantumtorpedo on the layer-1 deck (pilot A)
+python3 analysis/qa_harness/fun_prepared_pose_run.py --name mcr13-c10-quantum-deck-a \
+  --world 41 --course-resource 10 --weapon 7 --pose-tick 499 \
+  --pose-um 500000,1750000,500000,0,1000000,0 --fire-tick 500 --fire-hold-until 620 --end-tick 700
+# Plasma into the north deck wall (pilot B)
+python3 analysis/qa_harness/fun_prepared_pose_run.py --name mcr13-c10-plasma-deckwall-b \
+  --world 41 --course-resource 10 --weapon 2 --pose-tick 499 \
+  --pose-um 1000000,1450000,500000,1570796,0,1000000 --fire-tick 500 --fire-hold-until 620 --end-tick 700
+# Plasma with the deck-wall sequence (pilot C)
+python3 analysis/qa_harness/fun_prepared_pose_run.py --name mcr13-c10-plasma-deckwall-c \
+  --world 41 --course-resource 10 --weapon 2 --pose-tick 499 \
+  --pose-um 1000000,1450000,500000,1900000,-323290,946300 --fire-tick 500 --fire-hold-until 620 --end-tick 700
+# Compare (writes compare_summary.json and native_replay.csv into the run directory)
+python3 -I analysis/qa_harness/fun_proj_compare.py analysis/raw/qa-harness/mcr13-c10-plasma-deckwall-c \
+  --native-bin <BIN> --tolerance 2e-5
+```
+
+World 40 (blocked, 2026-12-11): `mcr13-c40-plasma-overpass-a` used `--world 41 --course-resource 40
+--weapon 2 --pose-um -6430000,-10960000,0,1900000,-323290,946300`. The loader accepted 40, but the pose was
+not applied; `runner_stdout.log` records Wine exit status 124. The manifest's `runner_exit` field reads 0 and
+disagrees with that log. Not retried. See [MCR-13-LAYERED-TERRAIN.md](../analysis/evidence/MCR-13-LAYERED-TERRAIN.md) section 6.
+
+- Nothing is committed.

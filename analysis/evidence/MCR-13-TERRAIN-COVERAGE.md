@@ -931,3 +931,24 @@ The native frontend capture `mcr13-r205-w47-plasma-native` uses world 47 and a Q
 MCR_QA_CAPTURE_PRE_HUD=1 MCR_QA_FUN_BANK_PLASMA=1 MCR_QA_MATCH_REALISTIC_SHADOWS=1 MCR_QA_FUN_CAPTURE_STATE=1 MCR_QA_EVIDENCE_TICKS=400,402,404,406,408,410 xvfb-run -a python3 analysis/scripts/mcr-fun-frontend-smoke.py --mode capture --plasma-fixture --track-count 1 --capture-output analysis/raw/qa-harness/mcr13-r205-w47-plasma-native --timeout 180
 python3 analysis/qa_harness/fun_bank_plasma_visual_compare.py analysis/raw/qa-harness/mcr13-r204-w47-plasma-oblique-bank/qa-io analysis/raw/qa-harness/mcr13-r205-w47-plasma-native analysis/raw/qa-harness/mcr13-r205-w47-plasma-native/pr-evidence --expect-matched-regions
 ```
+
+## Round 206: layered course-10 bridge deck, reflections and the layer switch
+
+Course 10 (a layer-1 deck over layer-0 roads, [layered terrain evidence](MCR-13-LAYERED-TERRAIN.md))
+loaded through the QA course-resource override (`FUN_COURSE_RESOURCE=10`, menu stage 41). Three prepared
+Original runs, each compared with the native replay (tolerance 2e-5; all maximum differences are about
+5e-9):
+
+- `mcr13-c10-quantum-deck-a` (Quantumtorpedo): 197 projectile rows and immunity exact; the layer changes
+  from 1 to 0 at tick 607 in both the original and the native; no direction sign change through tick 700.
+- `mcr13-c10-plasma-deckwall-b` (Plasma): reflects off the north deck wall at tick 523; 38 rows; the shot
+  ends at 541 (the removing routine is not recorded).
+- `mcr13-c10-plasma-deckwall-c` (Plasma): the layer-1 deck walls reflect at 524, 551, 578 and 605; the layer
+  changes from 1 to 0 at 607; the layer-0 walls reflect at 632, 659 and 686; 197 rows; zero layer mismatches
+  against the original's layer byte.
+
+The native replay and the three compares were rerun on 2026-12-11 after the triangle-containment precision
+change (D-38); the numbers did not change. Labels: the Original behaviour is **observed**; the native
+agreement is **observed** within the stated tolerance. Not observed: the world-40 overpass (unreachable by menu,
+[round 11](#round-11-addendum-world-40-reachability-and-the-terrain-rows-2026-12-08); blocked in the 2026-12-11 override attempt, [layered terrain evidence](MCR-13-LAYERED-TERRAIN.md) section 6), a layer-1 ramp-top transition,
+the closed-gate D1 branch at this geometry, and the original face identities behind each reflection.
