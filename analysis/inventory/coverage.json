@@ -68,9 +68,9 @@
    "implementation": {
     "implemented": 37,
     "not_applicable": 0,
-    "not_implemented": 359,
+    "not_implemented": 358,
     "outside_scope": 0,
-    "partial": 180,
+    "partial": 181,
     "replaced": 0
    },
    "understanding": {
@@ -219,9 +219,9 @@
    "implementation": {
     "implemented": 37,
     "not_applicable": 0,
-    "not_implemented": 404,
+    "not_implemented": 403,
     "outside_scope": 0,
-    "partial": 187,
+    "partial": 188,
     "replaced": 10
    }
   },
@@ -245,9 +245,9 @@
    "implementation": {
     "implemented": 37,
     "not_applicable": 0,
-    "not_implemented": 37,
+    "not_implemented": 36,
     "outside_scope": 0,
-    "partial": 186,
+    "partial": 187,
     "replaced": 4
    }
   },
@@ -271,9 +271,9 @@
    "implementation": {
     "implemented": 9,
     "not_applicable": 0,
-    "not_implemented": 12,
+    "not_implemented": 11,
     "outside_scope": 0,
-    "partial": 39,
+    "partial": 40,
     "replaced": 1
    }
   },
@@ -297,9 +297,9 @@
    "implementation": {
     "implemented": 37,
     "not_applicable": 570,
-    "not_implemented": 554,
+    "not_implemented": 553,
     "outside_scope": 0,
-    "partial": 188,
+    "partial": 189,
     "replaced": 10
    },
    "primary_category": {
@@ -362,8 +362,8 @@
     }
    },
    "implemented_any": {
-    "count": 234,
-    "percent": 36.7
+    "count": 235,
+    "percent": 36.8
    },
    "investigated": {
     "count": 273,
@@ -400,8 +400,8 @@
     }
    },
    "implemented_any": {
-    "count": 217,
-    "percent": 37.7
+    "count": 218,
+    "percent": 37.8
    },
    "investigated": {
     "count": 251,
@@ -438,7 +438,7 @@
     }
    },
    "implemented_any": {
-    "count": 235,
+    "count": 236,
     "percent": 18.7
    },
    "investigated": {
@@ -476,8 +476,8 @@
     }
    },
    "implemented_any": {
-    "count": 227,
-    "percent": 86.0
+    "count": 228,
+    "percent": 86.4
    },
    "investigated": {
     "count": 264,
@@ -514,8 +514,8 @@
     }
    },
    "implemented_any": {
-    "count": 49,
-    "percent": 80.3
+    "count": 50,
+    "percent": 82.0
    },
    "investigated": {
     "count": 61,
@@ -552,8 +552,8 @@
     }
    },
    "implemented_any": {
-    "count": 235,
-    "percent": 17.3
+    "count": 236,
+    "percent": 17.4
    },
    "investigated": {
     "count": 274,
@@ -610,13 +610,13 @@
   "audio": {
    "functions": 42,
    "game_logic": 33,
-   "implemented": 29,
+   "implemented": 30,
    "verified": 17
   },
   "camera": {
    "functions": 11,
    "game_logic": 11,
-   "implemented": 10,
+   "implemented": 11,
    "verified": 7
   },
   "collision": {
@@ -658,7 +658,7 @@
   "persistence": {
    "functions": 46,
    "game_logic": 45,
-   "implemented": 35,
+   "implemented": 36,
    "verified": 29
   },
   "physics": {
@@ -676,7 +676,7 @@
   "rendering": {
    "functions": 114,
    "game_logic": 100,
-   "implemented": 102,
+   "implemented": 103,
    "verified": 68
   },
   "resources": {
@@ -722,7 +722,7 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "82eabe2e366e4fecc694adac332ed50a05846963f7843804fbbc11237e8022a0",
+    "function_map": "4b9f2c7ea7e0dce35b1b4fef2e27005e0cbdedafe0834015124e00c1a84e0f82",
     "manual_review": "1bd0f03303d077965167eed0b6501aa5844eee633b06be0de28c1d6f390ea901"
    },
    "inventory": {

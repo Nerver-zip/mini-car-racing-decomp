@@ -676,3 +676,10 @@ Native-only round; no Wine, Xvfb or original launch. Details and the partial-row
 - **Type-2 hazard.** `mcr13-r13-haz46-audio-a` rerun on the current build: health and positions exact over 202 rows.
 - **Not verified.** The same-tick course oil and rear mine case (not captured). The cue tick base `car.tick - 1` for course and refill cues: it runs only in the SDL viewer and no headless path reproduces it. Destroyed-car refusal and audible key 421 playback remain as before.
 - **Verification.** Dev preset: 130 tests passed, one skipped (`native-race-projection-local-capture`, fixture absent). Core preset: 123 passed, the same skip, and `msd-local-asset` disabled. `fun-flag-world` includes the new pins. The preservation audit `--check` and `check_docs.py` were run after the edits.
+
+## Full-viewport addendum (2026-12-11)
+
+- **EMP Missile hit (sections 1 and 6, visual).** Both viewports of the prepared two-car encounter in `mcr13-r161-emp-impact-same-model` are compared at seven ticks (529 to 579). The P1 pre-HUD viewport matches exactly (0 of 140,800 RGB565 pixels) with the QA-only `MCR_QA_FUN_CAMERA_SUBJECT` diagnostic. The P0 post-HUD viewport matches outside three HUD boxes (`1ST`, `PTS`, target arrow; 2,136 pixels per tick, all inside them). The native pre-HUD capture omits HUD overlays. Status: bounded, one encounter, stationary target. See [MCR-13-FULLFRAME-VIEWPORT.md](MCR-13-FULLFRAME-VIEWPORT.md).
+- **Nitro (section 3).** Not measured against native frames. The Original P1 view shows the flame in the expected area (2,131 and 3,878 pixels at ticks 520 and 560). The P0 view changes broadly with the moving car, so its flame is unverified. A matched native replay is needed.
+- **Rear items (section 2).** Not attempted in this addendum.
+- **Verification.** `fun_fullframe_compare.py --check` (CTest `fun-fullframe-emp-missile-local-capture`) passes against the retained local captures; the dev preset passes.

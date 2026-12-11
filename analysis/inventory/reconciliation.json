@@ -2902,7 +2902,8 @@
      "analysis/evidence/MCR-10-COURSE-4-AIRBORNE-RENDER.md",
      "analysis/evidence/MCR-10-ORIGINAL-CAMERA.md",
      "analysis/evidence/MCR-10-START-GRID-QA.md",
-     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+     "analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md"
     ]
    },
    {
@@ -8931,9 +8932,9 @@
       "analysis/evidence/MCR-10-START-GRID-COMPARISON.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE` against full frames",
+     "fidelity_text": "`BOUNDED` (one prepared EMP encounter: P1 pre-HUD viewport 0 of 140,800 mismatches, P0 outside HUD boxes 0, seven ticks)",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses. A captured EMP target draw exposed one differing pixel; target wheel-byte quantization removed it in seven sampled registered pre-HUD overlaps ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#target-wheel-byte-quantization-rounds-184187)).",
+     "limitations": "Reconstructed layer code selection `0x6` (ground layer 0) vs `0x4` (elevated layer > 0) and aligned projection bounds to 640-pixel screen coordinates (`bounds.x_origin + bounds.width / 2` matching `course.camera[0]`). Decodes native visibility map across all 35 Liga courses. A captured EMP target draw exposed one differing pixel; target wheel-byte quantization removed it in seven sampled registered pre-HUD overlaps ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md#target-wheel-byte-quantization-rounds-184187)). The full-viewport comparison of the same seven ticks finds no scene mismatch outside the three HUD boxes in the P0 view and none in the P1 view ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)); one encounter only.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/app/native_race_viewer.cpp"
@@ -10136,11 +10137,13 @@
       "analysis/evidence/MCR-10-START-GRID-QA.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE`",
-     "implementation_status": "ANALYZED",
-     "limitations": "The single-view branch uses rectangle `(0,0)..(639,459)`. Buffer-base provenance and allocation extent, split-view selection, and fully initialized race-start camera values are unresolved.",
+     "fidelity_text": "`BOUNDED` (one prepared EMP encounter, seven pre-HUD ticks: P1 viewport 0 of 140,800 RGB565 mismatches)",
+     "implementation_status": "PARTIALLY_IMPLEMENTED",
+     "limitations": "The single-view branch uses rectangle `(0,0)..(639,459)`. The split rectangles, buffer-base provenance and race-start camera values are unresolved statically. The P1 view is framed with the target at native row 230 and Original row 110 by pixel alignment only ([evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)).",
      "mapping": "one_to_one",
-     "native_paths": [],
+     "native_paths": [
+      "src/app/native_race_viewer.cpp"
+     ],
      "responsibility": "Sets the active renderer viewport, prepares a 13-dword view configuration, and passes renderer buffer base coordinator `+0x16c0` to `FUN_004234f0`; stores its returned pointer at coordinator `+0x16c8`. Reads the car graphics and shadow settings, overriding them in the Time Trial ([car graphics](../analysis/evidence/FRONTEND-CAR-GRAPHICS.md)).",
      "row_index": 133,
      "section": "Vehicle rendering (MCR-05/06)"
@@ -14681,6 +14684,7 @@
    "fn_00416e60",
    "fn_00416f50",
    "fn_00417830",
+   "fn_0041ed10",
    "fn_004215c0",
    "fn_00422290",
    "fn_00423590",
@@ -15104,6 +15108,7 @@
    "fn_00416e60",
    "fn_00416f50",
    "fn_00417830",
+   "fn_0041ed10",
    "fn_004215c0",
    "fn_00422290",
    "fn_00423590",
@@ -15490,7 +15495,7 @@
   "src/app/frontend_navigation.cpp": 1,
   "src/app/native_frontend.cpp": 2,
   "src/app/native_original_drive_loop.cpp": 2,
-  "src/app/native_race_viewer.cpp": 29,
+  "src/app/native_race_viewer.cpp": 30,
   "src/app/native_track_viewer.cpp": 1,
   "src/app/native_vehicle_preview.cpp": 1,
   "src/audio/combat_cues.cpp": 1,
