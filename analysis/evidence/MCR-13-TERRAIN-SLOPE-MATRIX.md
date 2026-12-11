@@ -409,9 +409,9 @@ neighbour.
 | 6 | EMP-Missile | yes | no | O [t]  | O [a] | O [v] | O [v] | O [d] | O [v] | U | O [q] | O [n] | O [o] | O [p] | U |
 | 7 | Quantumtorpedo | yes | yes | O [t]  | O [a] | O [c] | O [e] | O [g, m] | O [h] | U | O [q] | O [n] | O [o] | O [p] | U |
 | 8 | Disruptor | no | no | O [t]  | O [a] | O [v] | O [v] | O [r] | O [v] | U | O [q] | O [n] | O [o] | O [p] | U |
-| 9 | Cluster fragments | yes | yes | O [t] | O [a] | O [v] | O [v] | O [l] | O [v] | U | U | U | U | U | U |
+| 9 | Cluster fragments | yes | yes | O [t] | O [a] | O [v] | O [v] | O [l] | O [v] | U | U | O [w] | O [w] | O [w] | U |
 
-Counts (2026-12-11, after citation [v] reruns): 97 of 120 cells observed; the rest untested (23). Earlier counts: 95 of 120 (before `crest-w1-b` and `bank-w9-rear-b`), 85 of 120 (before citation [v]). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
+Counts (2026-12-11, after citation [w]): 100 of 120 cells observed; the rest untested (20: 10 blocked world-40 overpass, 1 airborne rear-mine gated by `0x40b16e`, 9 near-boundary non-Plasma). Earlier counts: 97 of 120 (citation [v] reruns), 95 of 120 (citation [v]), 85 of 120 (citation [v] initial), 73 of 120 (citation [u]). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
 2026-12-11: flat ground for IDs 0 and 1 (section 9, citation [s]) and the edge cells for IDs 0 and 8 (citation [r]). The 2026-12-11 slope-firing pass
 ([MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)) added 34 cells (Down, Up and Corner for IDs 0-8, and
 Airborne for IDs 1 and 3-8). The follow and reflect columns are static
@@ -500,8 +500,15 @@ Citations (O cells):
     drops on `car+0x7a5 != 0`, matching native `FunRearMineWorld::deploy` (`contact_state != airborne`).
   Limit: one lane per terrain.
 
-Not run in these passes: the overpass (world 40, blocked), the crest and bank cells not listed
-above, and the cluster fragments (ID 9) in the Down, Up, Corner and Airborne columns. The triangle
+- [w] Cluster fragments (ID 9, rear clustermine) on course 43 Down (`mcr13-t43-down-w9-rear-a`), Up
+  (`mcr13-t43-up-w9-rear-a`) and Corner (`mcr13-t43-corner-w9-rear-a`), 2026-12-11, shim prefix `84219285`,
+  using the `MCR-13-SLOPE-FIRING.md` poses. All three matched the native replay across 402 ticks with
+  `first_count_mismatch: null`, `first_field_mismatch: null`, `first_immunity_mismatch: null`
+  (down: max XY `5.00e-9`, Z `1.19e-7`, 2312 immunity checks; up: max XY `5.00e-9`, Z `6.01e-8`, 2312
+  immunity checks; corner: max XY `5.00e-9`, Z `2.94e-11`, 2263 immunity checks). Airborne rear-mine drop
+  remains `U` because `FUN_0040aef0` (`0x40b16e`) gates rear drops on `car+0x7a5 != 0` (grounded).
+
+Not run in these passes: the overpass (world 40, blocked), the airborne rear-mine cell (gated by `0x40b16e`), and the non-Plasma near-boundary cells. The triangle
 vertex at zero distance is not run; the asset-free containment test on a course-10 hypotenuse point
 (`MCR-13-LAYERED-TERRAIN.md` section 2) remains its only evidence.
 
