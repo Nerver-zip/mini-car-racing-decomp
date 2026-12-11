@@ -399,6 +399,15 @@ if(MCR_BUILD_TESTS)
     endif()
     add_test(NAME fun-projectile-owner COMMAND mcr_fun_projectile_owner_tests)
 
+    add_executable(mcr_original_point_containment_tests tests/original_point_containment_test.cpp)
+    target_link_libraries(mcr_original_point_containment_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_original_point_containment_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_original_point_containment_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME original-point-containment COMMAND mcr_original_point_containment_tests)
+
     add_executable(mcr_fun_projectile_expiry_tests tests/fun_projectile_expiry_test.cpp)
     target_link_libraries(mcr_fun_projectile_expiry_tests PRIVATE mcr_vehicle_simulation)
     if(MSVC)
@@ -860,6 +869,14 @@ if(MCR_BUILD_TESTS)
       target_compile_options(mcr_fun_terrain_edge_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
     endif()
 
+    add_executable(mcr_fun_layered_terrain_asset_tests tests/fun_layered_terrain_asset_test.cpp)
+    target_link_libraries(mcr_fun_layered_terrain_asset_tests PRIVATE mcr_vehicle_simulation)
+    if(MSVC)
+      target_compile_options(mcr_fun_layered_terrain_asset_tests PRIVATE /W4)
+    else()
+      target_compile_options(mcr_fun_layered_terrain_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+
     add_executable(mcr_fun_emp_missile_pair_asset_tests tests/fun_emp_missile_pair_asset_test.cpp)
     target_link_libraries(mcr_fun_emp_missile_pair_asset_tests PRIVATE mcr_vehicle_simulation)
     if(MSVC)
@@ -1083,6 +1100,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME fun-terrain-edge-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_terrain_edge_asset_tests>" "${MCR_DAT_ASSET}")
+      add_test(NAME fun-layered-terrain-local-asset
+        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                "$<TARGET_FILE:mcr_fun_layered_terrain_asset_tests>" "${MCR_DAT_ASSET}")
       add_test(NAME fun-course-objects-local-asset
         COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
                 "$<TARGET_FILE:mcr_fun_course_objects_asset_tests>" "${MCR_DAT_ASSET}")

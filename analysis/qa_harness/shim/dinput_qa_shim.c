@@ -604,6 +604,9 @@ static uint32_t g_fun_homing_target_probe = 0U;
 /* MCR-13 D2 probe: records the face-table float base+0x300+48*face at the
  * containing-face height call (0x41225f -> FUN_00412430) inside FUN_00412190. */
 static uint32_t g_fun_face_trace = 0U;
+/* QA course-resource override (FUN_COURSE_RESOURCE=N): see hook_course_load. */
+static uint32_t g_fun_course_resource = 0U;
+static uint32_t g_fun_course_rows = 0U;
 static uint32_t g_fun_face_rows = 0U;
 static int      g_fun_face_in_window = 0;
 static uint32_t g_fun_face_index = 0U;
@@ -1152,6 +1155,8 @@ static void parse_config_line(const char* key, const char* val) {
         parse_homing_xy(val);
     } else if (c_streq(key, "FUN_FACE_TRACE")) {
         g_fun_face_trace = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_COURSE_RESOURCE")) {
+        g_fun_course_resource = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_COLLISION_TRACE")) {
         g_fun_collision_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_RAM_BOOSTER")) {
@@ -2831,6 +2836,36 @@ static float __fastcall hook_face_height(void* manager, uint32_t unused, void* a
     return height;
 }
 
+/* MCR-13 course-resource override (research only, FUN_COURSE_RESOURCE=N). Call-site
+ * hook at the three calls to the course loader FUN_0041dd00 (0x4220d6, 0x4223ba,
+ * 0x422b43). The loader reads the course resource id from coordinator+0x414b0 on
+ * entry; the menu paths write it from the selected track record (0x42207a and
+ * neighbours). The hook writes the configured id just before each loader call, so
+ * the original loads resource N from the unmodified read-only DAT. Fun track
+ * selection is unchanged (stage 0 is resource 41). Each applied override is logged
+ * with the previous id, and the run's COURSE_ID telemetry shows the loaded id. */
+typedef void (__fastcall *fn_course_load_t)(void*, uint32_t);
+
+static void __fastcall hook_course_load(void* coord, uint32_t unused) {
+    if (coord != 0 && g_fun_course_resource != 0U) {
+        const uint32_t previous = rd_u32((const uint8_t*)coord, OFF_COORD_COURSE_ID);
+        const uint32_t value = g_fun_course_resource;
+        memcpy((uint8_t*)coord + OFF_COORD_COURSE_ID, &value, sizeof(value));
+        if (g_fun_course_rows < 16U) {
+            char msg[128];
+            char* p = msg;
+            p = append_str(p, "INFO FUN_COURSE_RESOURCE loader call: previous=");
+            p = append_u32(p, previous);
+            p = append_str(p, " set=");
+            p = append_u32(p, value);
+            *p = '\0';
+            write_log_line(msg);
+            ++g_fun_course_rows;
+        }
+    }
+    ((fn_course_load_t)(uintptr_t)0x0041DD00U)(coord, unused);
+}
+
 /* MCR-13 collision probe (research only, FUN_COLLISION_TRACE=1). Call-through at
  * 0x4202bd, the call to the car-to-car routine FUN_0040d9b0 made by FUN_004201b0
  * for an ordered pair: `first` (car i) is in ECX and `second` (car j) is the stack
@@ -3091,6 +3126,9 @@ static const HookSite g_hook_sites[] = {
     { "vehicle_collision", 0x004202BDU, 0x0040D9B0U, (void*)hook_vehicle_collision },
     { "fun_ground", 0x004118C5U, 0x00412190U, (void*)hook_projectile_ground },
     { "fun_face_height", 0x0041225FU, 0x00412430U, (void*)hook_face_height },
+    { "course_load_4220d6", 0x004220D6U, 0x0041DD00U, (void*)hook_course_load },
+    { "course_load_4223ba", 0x004223BAU, 0x0041DD00U, (void*)hook_course_load },
+    { "course_load_422b43", 0x00422B43U, 0x0041DD00U, (void*)hook_course_load },
     { "fun_homing", 0x004117FFU, 0x00411B40U, (void*)hook_homing_probe },
     { "audio_409da7", 0x00409DA7U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_40b12e", 0x0040B12EU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
@@ -3188,6 +3226,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
         if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
+        if (s->hook_fn == (void*)hook_course_load && g_fun_course_resource == 0U) continue;
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
@@ -3237,6 +3276,7 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_projectile_ground && (!g_fun_trace || !g_fun_proj_state_end)) continue;
         if (s->hook_fn == (void*)hook_homing_probe && !g_fun_homing_target_probe) continue;
         if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
+        if (s->hook_fn == (void*)hook_course_load && g_fun_course_resource == 0U) continue;
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;

@@ -82,6 +82,10 @@ def main() -> int:
                     help="FUN_HOMING_TARGET_PROBE=1 (fixture targets during guidance, ticks 504-510)")
     ap.add_argument("--homing-xy", default="",
                     help="six micro-unit fixture XY values x1,y1,x2,y2,x3,y3 (with --homing-probe)")
+    ap.add_argument("--course-resource", type=int, default=0,
+                    help="FUN_COURSE_RESOURCE=N: the shim makes the original load DAT resource N "
+                         "instead of the selected Fun track (the menu stage still comes from --world). "
+                         "The media is not modified. 0 keeps the selected track.")
     ap.add_argument("--name", required=True)
     ap.add_argument("--pose-tick", type=int, default=499)
     ap.add_argument("--fire-tick", type=int, default=500)
@@ -107,6 +111,10 @@ def main() -> int:
         raise SystemExit("build the shim first: python3 analysis/qa_harness/build_shim.py")
     if not (args.fire_tick > args.pose_tick and args.end_tick > args.fire_tick):
         raise SystemExit("require pose_tick < fire_tick < end_tick")
+    if args.course_resource and not 0 <= args.course_resource <= 51:
+        raise SystemExit("--course-resource must be a DAT course resource 0..51")
+    # The loaded course: the override when given, otherwise the selected Fun track.
+    loaded_world = args.course_resource or args.world
 
     session = RUN_ROOT / args.name
     if session.exists():
@@ -153,6 +161,8 @@ def main() -> int:
         lines.append("FUN_D27_PROBE=1")
     if args.homing_probe:
         lines.append("FUN_HOMING_TARGET_PROBE=1")
+    if args.course_resource:
+        lines.append(f"FUN_COURSE_RESOURCE={args.course_resource}")
     if args.homing_xy:
         if len(args.homing_xy.split(",")) != 6:
             raise SystemExit("--homing-xy needs six micro-unit values")
@@ -176,7 +186,10 @@ def main() -> int:
         if (qa_io / "shim.log").is_file() else ""
     manifest = {
         "run": args.name,
-        "world": args.world,
+        # `world` is the DAT resource the original loads (the native compare replays it).
+        "world": loaded_world,
+        "track_stage_world": args.world,
+        "course_resource_override": args.course_resource,
         "weapon_id": args.weapon if args.weapon is not None else "rear-clustermine",
         "rear_mine": args.rear_mine,
         "face_trace": args.face_trace,

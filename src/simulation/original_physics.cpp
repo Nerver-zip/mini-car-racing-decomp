@@ -159,27 +159,6 @@ struct OriginalModelScaledBounds {
     return static_cast<float>(value);
 }
 
-[[nodiscard]] bool point_in_triangle_2d(
-    float px, float py,
-    const formats::AsphaltDuellCoursePoint& v0,
-    const formats::AsphaltDuellCoursePoint& v1,
-    const formats::AsphaltDuellCoursePoint& v2) noexcept {
-    // Matches FUN_0040a0a0 (0x40a14e..0x40a18d): all 3 edge cross products <= 0.0f.
-    const std::array<formats::AsphaltDuellCoursePoint, 3> verts{v0, v1, v2};
-    int inside_count = 0;
-    for (std::size_t i = 0; i < 3U; ++i) {
-        const auto& a = verts[i];
-        const auto& b = verts[(i + 1U) % 3U];
-        const float dx = b.x - a.x;
-        const float dy = b.y - a.y;
-        const float cross = (py - a.y) * dx - (px - a.x) * dy;
-        if (cross <= 0.0F) {
-            ++inside_count;
-        }
-    }
-    return inside_count == 3;
-}
-
 [[nodiscard]] float evaluate_triangle_height_00409ee0(
     float px, float py,
     const formats::AsphaltDuellCoursePoint& v0,
@@ -372,6 +351,57 @@ void build_face_grid_from_aabbs(
 }
 
 } // namespace
+
+bool original_projectile_point_in_triangle_2d(
+    float px, float py,
+    const formats::AsphaltDuellCoursePoint& v0,
+    const formats::AsphaltDuellCoursePoint& v1,
+    const formats::AsphaltDuellCoursePoint& v2) noexcept {
+    // FUN_00412190 (0x4121f7..0x41222a): nothing is stored between the x87 operations.
+    // Each difference, product and the cross product are 53-bit intermediates (D-28),
+    // so the edge test is evaluated in double from float operands, and the sign is
+    // tested against 0.0 at 0x41222c without a float store. All three edges must have
+    // cross <= 0. A point just outside an edge can still give cross == 0 in float.
+    const std::array<formats::AsphaltDuellCoursePoint, 3> verts{v0, v1, v2};
+    int inside_count = 0;
+    for (std::size_t i = 0; i < 3U; ++i) {
+        const auto& a = verts[i];
+        const auto& b = verts[(i + 1U) % 3U];
+        const double dx = static_cast<double>(b.x) - static_cast<double>(a.x);
+        const double dy = static_cast<double>(b.y) - static_cast<double>(a.y);
+        const double cross = (static_cast<double>(py) - static_cast<double>(a.y)) * dx -
+                             (static_cast<double>(px) - static_cast<double>(a.x)) * dy;
+        if (cross <= 0.0) {
+            ++inside_count;
+        }
+    }
+    return inside_count == 3;
+}
+
+bool original_car_point_in_triangle_2d(
+    float px, float py,
+    const formats::AsphaltDuellCoursePoint& v0,
+    const formats::AsphaltDuellCoursePoint& v1,
+    const formats::AsphaltDuellCoursePoint& v2) noexcept {
+    // FUN_0040a0a0 (0x40a14e..0x40a18d): the edge vector components are stored as float
+    // (fstp DWORD at 0x40a13f and 0x40a14a); the two products and their difference are
+    // 53-bit intermediates; the cross product is stored as float (fstp DWORD at 0x40a168)
+    // before the test against 0.0 at 0x40a170.
+    const std::array<formats::AsphaltDuellCoursePoint, 3> verts{v0, v1, v2};
+    int inside_count = 0;
+    for (std::size_t i = 0; i < 3U; ++i) {
+        const auto& a = verts[i];
+        const auto& b = verts[(i + 1U) % 3U];
+        const float dx = static_cast<float>(static_cast<double>(b.x) - static_cast<double>(a.x));
+        const float dy = static_cast<float>(static_cast<double>(b.y) - static_cast<double>(a.y));
+        const double cross = (static_cast<double>(py) - static_cast<double>(a.y)) * static_cast<double>(dx) -
+                             (static_cast<double>(px) - static_cast<double>(a.x)) * static_cast<double>(dy);
+        if (static_cast<float>(cross) <= 0.0F) {
+            ++inside_count;
+        }
+    }
+    return inside_count == 3;
+}
 
 double original_neutral_steer_yaw_snap(double yaw, double speed) noexcept {
     // 0x408982..0x408a50. max_steps = chop(speed * [0x45c470] / [+0x8b8]) with
@@ -590,7 +620,7 @@ OriginalProjectileGround original_projectile_ground(
         const auto& a = verts[face.vertices[0]];
         const auto& b = verts[face.vertices[1]];
         const auto& c = verts[face.vertices[2]];
-        if (!point_in_triangle_2d(current.x, current.y, a, b, c)) continue;
+        if (!original_projectile_point_in_triangle_2d(current.x, current.y, a, b, c)) continue;
         const float next = evaluate_triangle_height_00409ee0(current.x, current.y, a, b, c);
         // 0x412264..0x41229b keeps the first face, then replaces it for
         // each subsequent containing face strictly below the projectile.
@@ -2165,7 +2195,7 @@ void step_original_vehicle_contact(
         const auto& v0 = verts[static_cast<std::size_t>(f.vertices[0])];
         const auto& v1 = verts[static_cast<std::size_t>(f.vertices[1])];
         const auto& v2 = verts[static_cast<std::size_t>(f.vertices[2])];
-        if (point_in_triangle_2d(px, py, v0, v1, v2)) {
+        if (original_car_point_in_triangle_2d(px, py, v0, v1, v2)) {
             const float cand_z_f =
                 evaluate_triangle_height_00409ee0(px, py, v0, v1, v2);
             const double z = static_cast<double>(cand_z_f);

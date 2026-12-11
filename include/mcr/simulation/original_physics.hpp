@@ -186,6 +186,21 @@ struct OriginalProjectileGround {
     bool below_ground{};
 };
 
+// Triangle containment of the original's two ground queries, with the x87 precision
+// each routine uses (MCR-13-LAYERED-TERRAIN.md section 2, D-28). The projectile query
+// (FUN_00412190) evaluates its edge cross products in double; the car query
+// (FUN_0040a0a0) stores the edge components and the cross product as float.
+[[nodiscard]] bool original_projectile_point_in_triangle_2d(
+    float px, float py,
+    const formats::AsphaltDuellCoursePoint& v0,
+    const formats::AsphaltDuellCoursePoint& v1,
+    const formats::AsphaltDuellCoursePoint& v2) noexcept;
+[[nodiscard]] bool original_car_point_in_triangle_2d(
+    float px, float py,
+    const formats::AsphaltDuellCoursePoint& v0,
+    const formats::AsphaltDuellCoursePoint& v1,
+    const formats::AsphaltDuellCoursePoint& v2) noexcept;
+
 [[nodiscard]] OriginalProjectileGround original_projectile_ground(
     const CourseCollisionWorld& world,
     const formats::AsphaltDuellCoursePoint& previous,
