@@ -959,6 +959,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 state.forward_y = 0.0;
                 state.forward_z = 0.0;
                 state.vel_x = state.vel_y = 0.0;
+                // The Original v4 target (participant 1) is already stationary at
+                // (4.85264635, -2.43921354), yaw pi/2, at tick 400 (fun_duel_pose.bin of
+                // mcr13-v4-mg-line-c). That is the EMP non-same-model prepared pose.
+                if (qa_participants) qa_participants->prepare_emp_impact_pose(false);
                 std::cout << "fun_qa_fixture=mg_pose tick=400" << std::endl;
             }
             // Prepared world-43 Missile ascent, matching the Original car at

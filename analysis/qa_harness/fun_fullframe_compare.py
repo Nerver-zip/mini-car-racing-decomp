@@ -117,13 +117,14 @@ def save_images(out: Path, stem: str, view: str, orig_rgb: np.ndarray, nat_rgb: 
     Image.fromarray(panel).save(out / f"{stem}-diff.png")
 
 
-def run_view(view: str, original: Path, native: Path, out: Path | None, results: dict) -> int:
+def run_view(view: str, original: Path, native: Path, out: Path | None, results: dict,
+             ticks: tuple = TICKS, prefix: str = "") -> int:
     failures = 0
     hud = hud_mask()
     nominal = "Original row + 120" if view == "p1" else "Original row + 100 (post-HUD)"
     print(f"view={view} nominal native alignment: native row = {nominal}; both windows cropped")
     rows = []
-    for ot, nt in TICKS:
+    for ot, nt in ticks:
         orig_rgb = original_window(view, original, ot)
         nat_rgb = native_window(native, nt)
         orig565 = rgb565(orig_rgb)
@@ -147,7 +148,7 @@ def run_view(view: str, original: Path, native: Path, out: Path | None, results:
         if outside:
             failures += 1
         if out is not None:
-            save_images(out, f"{view}-tick-{ot}-native{nt}", view, orig_rgb, nat_rgb, diff, hud)
+            save_images(out, f"{prefix}{view}-tick-{ot}-native{nt}", view, orig_rgb, nat_rgb, diff, hud)
     results[view] = rows
     return failures
 
@@ -160,6 +161,9 @@ def main() -> int:
     parser.add_argument("--native-p1", type=Path, default=DEFAULT_NATIVE_P1)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--no-images", action="store_true", help="do not write PNG evidence")
+    parser.add_argument("--pairs", default="",
+                        help="Original:native tick pairs, e.g. 505:401,530:426 (default: EMP pairs)")
+    parser.add_argument("--prefix", default="", help="prefix for PNG and summary names (default: none)")
     parser.add_argument("--check", action="store_true",
                         help="exit non-zero when a scene mismatch remains (for CTest)")
     args = parser.parse_args()
@@ -175,15 +179,18 @@ def main() -> int:
         print("skipped: local capture missing: " + ", ".join(missing))
         return SKIP
 
+    ticks = TICKS
+    if args.pairs:
+        ticks = tuple(tuple(int(v) for v in pair.split(":")) for pair in args.pairs.split(","))
     out = None if args.no_images else args.out_dir
     results: dict = {}
     failures = 0
     for view in views:
         native = args.native_p0 if view == "p0" else args.native_p1
-        failures += run_view(view, args.original, native, out, results)
+        failures += run_view(view, args.original, native, out, results, ticks, args.prefix)
     if out is not None:
         out.mkdir(parents=True, exist_ok=True)
-        (out / "summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+        (out / f"{args.prefix}summary.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
     if args.check and failures:
         print(f"FAIL: scene mismatches remain in {failures} frame(s)")
         return 1

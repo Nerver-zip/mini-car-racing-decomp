@@ -434,6 +434,9 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                         impact_weapon = 3 if env.get("MCR_QA_FUN_MISSILE_MATCH") and not env.get("MCR_QA_FUN_EMP_MISSILE_MATCH") else 6
                         if not re.search(rf"fun_qa_participant_hit tick=\d+[^\n]*weapon={impact_weapon}", session_output):
                             raise RuntimeError("EMP impact fixture did not hit the target")
+                    elif env.get("MCR_QA_FUN_MG_POSE"):
+                        if not re.search(r"fun_qa_participant_hit tick=\d+", session_output):
+                            raise RuntimeError("machine-gun fixture did not hit the target")
                     else:
                         check_controlled_combat(session_output)
                     for event in re.findall(r"fun_qa_participant_(?:hit|destroyed|respawn) tick=\d+[^\n]*", session_output):
@@ -762,7 +765,7 @@ def run_mode(name, mode_y, exe, dat, font, env, directory, timeout,
                 results = re.findall(r"fun_qa_result score=(-?\d+) self_destructions=(-?\d+)", result_output)
                 if not results or (fixture_active and int(results[-1][0]) < 1):
                     raise RuntimeError(f"{name} track {track}: cancel lost its result score: {results[-1:]}")
-                if controlled_participants and not env.get("MCR_QA_FUN_EMP_IMPACT"):
+                if controlled_participants and not env.get("MCR_QA_FUN_EMP_IMPACT") and not env.get("MCR_QA_FUN_MG_POSE"):
                     check_controlled_rows(last_session(result_output))
                 checkpoint("click", "overall_rating", x=319, y=386)
                 checkpoint("click", "course_selector", x=319, y=386,
@@ -923,7 +926,7 @@ def main():
             raise RuntimeError("--timed-finish-fixture requires --mode capture without objective, or --mode keep")
         args.finish_fixture = True
     if args.controlled_participants:
-        if args.mode != "deathmatch" or (not args.laser_fixture and not (args.missile_fixture and os.environ.get("MCR_QA_FUN_EMP_IMPACT"))) or args.laser_physical:
+        if args.mode != "deathmatch" or (not args.laser_fixture and not (args.missile_fixture and os.environ.get("MCR_QA_FUN_EMP_IMPACT")) and not (args.machinegun_fixture and os.environ.get("MCR_QA_FUN_MG_POSE"))) or args.laser_physical:
             raise RuntimeError("--controlled-participants requires --mode deathmatch and --laser-fixture")
     if args.countdown_escape_fixture:
         if args.mode not in ("capture", "keep") or args.finish_fixture:

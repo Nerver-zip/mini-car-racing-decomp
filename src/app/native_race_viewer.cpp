@@ -2354,6 +2354,15 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<LoadedVehicle> qa_emp_target_vehicle;
     if (std::getenv("MCR_QA_FUN_EMP_SAME_MODEL") != nullptr && vehicle.model == 4U)
         qa_emp_target_vehicle = load_vehicle(dat_file, index, 4U, 4, wheel_texture);
+    // The machine-gun, Laser and standard Missile Originals' stationary P1 is drawn red
+    // with the owner's model (variant 4): mcr13-v4-mg-line-c (pass V5),
+    // mcr13-r83-original-target and mcr13-v-missile-dump-a. Only with the QA participant.
+    else if (std::getenv("MCR_QA_FUN_CONTROLLED_PARTICIPANT") != nullptr &&
+             (std::getenv("MCR_QA_FUN_MG_POSE") != nullptr ||
+              std::getenv("MCR_QA_FUN_TARGET_DISTANCE") != nullptr ||
+              (std::getenv("MCR_QA_FUN_MISSILE_MATCH") != nullptr &&
+               std::getenv("MCR_QA_FUN_EMP_IMPACT") != nullptr)))
+        qa_emp_target_vehicle = load_vehicle(dat_file, index, vehicle.model, 4, wheel_texture);
     std::optional<CanonicalDestructionGeometry> destruction_geometry;
     if (destruction_assets && vehicle.model == canonical_vehicle_model) {
         destruction_geometry = build_canonical_destruction_geometry(
