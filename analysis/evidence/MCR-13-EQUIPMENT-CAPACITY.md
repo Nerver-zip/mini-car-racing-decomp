@@ -396,6 +396,8 @@ The ignored `fun_refill.bin` SHA-256 is
 
 - **Rear slot (`mcr13-r214-ammo-rear-a`):** model 4 purchased `defense:1` (Standard mine, `1*1`), dropped it at tick 504 (`rear_rem: 1 -> 0`, `id=408`), and contacted prepared Ammo Up at tick 650: `rear_rem` restored `0 -> 1` with `id=419` (`0x4100f5`) and replacement `id=423` (`0x423047`).
 - **Extra slot (`mcr13-r214-ammo-nitro-a`):** model 4 purchased `special:4` (Nitro, `cap=1`), activated it at tick 504 (`rem: 1 -> 0`, `timer=168`), and contacted prepared Ammo Up at tick 650: `rem` restored `0 -> 1` while active (`timer=22`) with `id=419` and replacement `id=423`.
+- **EMP-disabled pickup (`mcr13-r216-emp-pickup-a`):** model 0 purchased `weapon:1` (Laser, `1 -> 0` at 504), was EMP-hit by P1 (`weapon:6`, `emp_counter=360` ticks 527..729), and contacted prepared Ammo Up at tick 650 while EMP-disabled: `rem` restored `0 -> 1` (`id=419`, `id=423`), confirming `FUN_0040cf60` (`0x40cf60`) does not block EMP-disabled cars, matching native `original_object_contact`.
+- **Destroyed-car pickup refusal (`mcr13-r217-destroyed-pickup-a`):** model 0 purchased `weapon:1` (`1 -> 0` at 504), was destroyed by P1 (`weapon:7` Swarmer, `20 -> -20` at tick 612), and was moved onto prepared Ammo Up at tick 650 while inactive: `rem` stayed `0` with zero `419`/`423` audio events, confirming `FUN_0040cf60` (`0x40cf60`) refuses inactive cars, matching `original_object_contact` (`require_active = true`).
 - Both match `refill_fun_equipment` (`state.rear_remaining = state.rear_factor * state.rear_multiplier`, `state.extra_remaining = state.extra_capacity`).
 
 ## Round 71: participant-aware pickup placement
