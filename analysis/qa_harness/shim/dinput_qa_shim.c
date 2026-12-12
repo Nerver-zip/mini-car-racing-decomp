@@ -519,6 +519,7 @@ static uint32_t g_fun_prepare_fatal_flag_contact = 0U;
 static uint32_t g_fun_prepare_refill = 0U;
 static uint32_t g_fun_prepare_refill_car = 0U;
 static uint32_t g_fun_prepare_armor_low_health = 0U;
+static uint32_t g_fun_prepare_deathmatch_point = 0U;
 static uint32_t g_fun_armor_pickup_trace = 0U;
 static uint32_t g_fun_prepare_projectile_hit = 0U;
 static uint32_t g_fun_prepare_cluster_hit = 0U;
@@ -1198,6 +1199,8 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_prepare_refill_car = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_ARMOR_LOW_HEALTH")) {
         g_fun_prepare_armor_low_health = parse_u32(val, 0);
+    } else if (c_streq(key, "FUN_PREPARE_DEATHMATCH_POINT")) {
+        g_fun_prepare_deathmatch_point = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_ARMOR_PICKUP_TRACE")) {
         g_fun_armor_pickup_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_PICKUP")) {
@@ -4528,7 +4531,20 @@ static char __fastcall hook_loop_step(void* coord) {
         g_fun_prepare_cluster_hit = 0U;
     }
 
-    /* Research-only low-health preparation before a later Armor Up contact. */
+    /* Opt-in starting score to distinguish a penalty from the zero floor.
+     * Leave damage, attribution, the latch and the object pool untouched. */
+    if (g_fun_prepare_deathmatch_point && g_fun_trace && g_in_race && coord &&
+        rd_u32(cptr, OFF_COORD_TICK) == 490U) {
+        if (rd_u32(cptr, 0x4143cU) == 0U && rd_u32(cptr, 0x41438U) > 1U) {
+            *(int32_t*)((uint8_t*)coord + OFF_COORD_CAR0 + 0xaf4U) = 1;
+            g_fun_penalty_trace = 2U;
+            write_log_line("INFO FUN_PREPARE_DEATHMATCH_POINT prepared score=1 at tick 490");
+        } else {
+            write_log_line("ERROR FUN_PREPARE_DEATHMATCH_POINT requires Deathmatch limit above 1");
+        }
+        g_fun_prepare_deathmatch_point = 0U;
+    }
+    /* Research-only low-health preparation before a pickup or damage. */
     if (g_fun_prepare_armor_low_health && g_fun_trace && g_in_race && coord &&
         rd_u32(cptr, OFF_COORD_TICK) == 490U) {
         uint8_t* car = (uint8_t*)coord + OFF_COORD_CAR0;
@@ -4798,11 +4814,11 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Opt-in two-participant EMP, health, damage-source, glue and velocity rows
      * (MCR-13 duel probe). One row per tick and participant, read after the step:
-     * tick, who, health, source, active, EMP mask, six EMP counters (+0xa20..+0xa34),
+     * tick, who, health, score, cause, EMP mask, six EMP counters (+0xa20..+0xa34),
      * glue flag (+0x7a6), alive (+0x795), planar velocity and position as raw doubles.
      * The shim changes no game state. */
     if (g_fun_duel_emp_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U &&
+        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 1U &&
         rd_u32(cptr, OFF_COORD_TICK) >= 480U && rd_u32(cptr, OFF_COORD_TICK) <= 4000U) {
         static HANDLE duel_emp_file = INVALID_HANDLE_VALUE;
         if (duel_emp_file == INVALID_HANDLE_VALUE)
@@ -4842,11 +4858,11 @@ static char __fastcall hook_loop_step(void* coord) {
     }
 
     /* FUN_DUEL_SPECIAL_TRACE (read-only): one row per tick and participant of the
-     * owner-hit state: tick, who, health, damage source (+0xaf4), last damage source
+     * owner-hit state: tick, who, health, score (+0xaf4), last damage source
      * (+0xa0c), Ram-Booster (+0xb08), Active armor (+0xb09), protection (+0xb8c) and the
      * recent-damage window (+0xb0c). Nine u32 per row. */
     if (g_fun_duel_special_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 2U &&
+        rd_u32(cptr, OFF_COORD_PARTICIPANTS) >= 1U &&
         rd_u32(cptr, OFF_COORD_TICK) >= 480U && rd_u32(cptr, OFF_COORD_TICK) <= 4000U) {
         static HANDLE duel_special_file = INVALID_HANDLE_VALUE;
         if (duel_special_file == INVALID_HANDLE_VALUE)
@@ -4884,7 +4900,8 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Read-only post-step state for the prepared Deathmatch penalty probe. */
     if (g_fun_penalty_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_TICK) >= 519U && rd_u32(cptr, OFF_COORD_TICK) <= 525U) {
+        rd_u32(cptr, OFF_COORD_TICK) >= (g_fun_penalty_trace == 2U ? 490U : 519U) &&
+        rd_u32(cptr, OFF_COORD_TICK) <= (g_fun_penalty_trace == 2U ? 900U : 525U)) {
         static HANDLE penalty_file = INVALID_HANDLE_VALUE;
         if (penalty_file == INVALID_HANDLE_VALUE)
             penalty_file = CreateFileA(QA_IO_DIR "\\fun_penalty.bin", GENERIC_WRITE,

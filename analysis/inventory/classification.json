@@ -1439,7 +1439,9 @@
    "primary_category": "game_logic",
    "qualified_name": "FUN_00408470",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "collision"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -28071,7 +28073,7 @@
  "subsystem_tag_counts": {
   "audio": 42,
   "camera": 11,
-  "collision": 35,
+  "collision": 36,
   "hud": 37,
   "input": 15,
   "menus": 30,

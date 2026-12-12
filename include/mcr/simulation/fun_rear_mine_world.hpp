@@ -100,6 +100,7 @@ public:
                               FunObjectClock* clock = nullptr) noexcept
         : world_half_extent_(world_half_extent), cosmetic_rng_(cosmetic_rng),
           clock_(clock ? clock : &local_clock_) {}
+    [[nodiscard]] FunObjectClock& object_clock() noexcept { return *clock_; }
     void set_cosmetic_rng(std::uint32_t* rng) noexcept { cosmetic_rng_ = rng; }
     struct Mine {
         float x{};
@@ -511,9 +512,10 @@ private:
             return;
         case 8:  // 20 damage on a cooldown, case 5 (0x40fdd5 -> FUN_0040e550)
             if (car.hazard_cooldown != 0) return;
-            // Source per FUN_00409650 (fun_barrier_damage_source), as the vehicle pre-pass uses.
+            // FUN_0040e550 pushes +0xaa4 at 0x40e55d..0x40e563 even
+            // during a recent hit by a different participant.
             if (apply_fun_projectile_damage(car, target.equipment, 20)) {
-                record_fun_damage_penalty(car, fun_barrier_damage_source(car), car.fun_self_index);
+                record_fun_damage_penalty(car, target.participant, target.participant);
                 car.fun_self_source_this_tick = true;
             }
             car.hazard_cooldown = static_cast<std::int32_t>(kOriginalIntegrationDivisor) / 5;

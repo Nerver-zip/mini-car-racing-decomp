@@ -303,6 +303,9 @@ public:
     bool probe_prepare_emp_sweep(std::uint8_t id);
     bool probe_prepare_mixed_impact(std::uint8_t id);
     bool probe_set_missile_position(std::uint8_t id, float x, float y, float z);
+    void probe_set_health(std::uint8_t id, std::int32_t health);
+    void probe_set_deathmatch_point(std::uint8_t id);
+    void probe_set_pickups(std::vector<FunInitialPickup> pickups);
     void probe_set_protection(std::uint8_t id, std::uint8_t remaining);
 
     // Opt-in sound sink (MCR-13). When set, each step appends the terrain impact events of
@@ -380,6 +383,7 @@ private:
     const CourseCollisionWorld& course_;
     std::vector<Participant> participants_;
     FunRearMineWorld rear_;
+    std::optional<FunRefillWorld> pickups_;
     FunCombatAttribution combat_;
     FunProjectileImpactEffects impact_effects_;
     FunModeSession session_;

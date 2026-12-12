@@ -30,9 +30,9 @@ tags:
 | `compiler_runtime` | 464 | 1 | 1 | 0 | 0 | 0 | 1 |
 | `platform_integration` | 62 | 17 | 3 | 0 | 0 | 0 | 3 |
 | `third_party_library` | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `game_logic` | 576 | 218 | 144 | 7 | 0 | 5 | 151 |
+| `game_logic` | 576 | 218 | 145 | 7 | 0 | 5 | 152 |
 | `unclassified` | 150 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **1359** | **236** | **148** | **7** | **0** | **5** | **155** |
+| **Total** | **1359** | **236** | **149** | **7** | **0** | **5** | **156** |
 
 ## Fidelity evidence bands
 
@@ -55,17 +55,17 @@ tags:
 
 **implementation**: `not_implemented` 553, `partial` 189, `implemented` 37, `replaced` 10, `outside_scope` 0, `not_applicable` 570
 
-**fidelity**: `not_compared` 629, `verified_bounded` 134, `verified_indirect` 7, `strong_equivalence` 0, `runtime_observational` 14, `known_divergence` 5, `not_applicable` 570
+**fidelity**: `not_compared` 628, `verified_bounded` 135, `verified_indirect` 7, `strong_equivalence` 0, `runtime_observational` 14, `known_divergence` 5, `not_applicable` 570
 
 ## Denominators and metrics
 
 | Scope | Functions | Investigated | Implemented (any) | Direct (bounded/runtime) | Indirect only | Strong eq. | Known divergence | Verified (any) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `whole_executable` | 1359 | 274 (20.2%) | 236 (17.4%) | 148 (10.9%) | 7 (0.5%) | 0 (0.0%) | 5 (0.4%) | 155 (11.4%) |
-| `internal_functions` | 1259 | 274 (21.8%) | 236 (18.7%) | 148 (11.8%) | 7 (0.6%) | 0 (0.0%) | 5 (0.4%) | 155 (12.3%) |
-| `application_functions` | 638 | 273 (42.8%) | 235 (36.8%) | 147 (23.0%) | 7 (1.1%) | 0 (0.0%) | 5 (0.8%) | 154 (24.1%) |
-| `game_logic_functions` | 576 | 251 (43.6%) | 218 (37.8%) | 144 (25.0%) | 7 (1.2%) | 0 (0.0%) | 5 (0.9%) | 151 (26.2%) |
-| `mapped_functions` | 264 | 264 (100.0%) | 228 (86.4%) | 147 (55.7%) | 6 (2.3%) | 0 (0.0%) | 5 (1.9%) | 153 (58.0%) |
+| `whole_executable` | 1359 | 274 (20.2%) | 236 (17.4%) | 149 (11.0%) | 7 (0.5%) | 0 (0.0%) | 5 (0.4%) | 156 (11.5%) |
+| `internal_functions` | 1259 | 274 (21.8%) | 236 (18.7%) | 149 (11.8%) | 7 (0.6%) | 0 (0.0%) | 5 (0.4%) | 156 (12.4%) |
+| `application_functions` | 638 | 273 (42.8%) | 235 (36.8%) | 148 (23.2%) | 7 (1.1%) | 0 (0.0%) | 5 (0.8%) | 155 (24.3%) |
+| `game_logic_functions` | 576 | 251 (43.6%) | 218 (37.8%) | 145 (25.2%) | 7 (1.2%) | 0 (0.0%) | 5 (0.9%) | 152 (26.4%) |
+| `mapped_functions` | 264 | 264 (100.0%) | 228 (86.4%) | 148 (56.1%) | 6 (2.3%) | 0 (0.0%) | 5 (1.9%) | 154 (58.3%) |
 | `race_path_functions` | 61 | 61 (100.0%) | 50 (82.0%) | 38 (62.3%) | 2 (3.3%) | 0 (0.0%) | 2 (3.3%) | 40 (65.6%) |
 
 ## Reconciliation

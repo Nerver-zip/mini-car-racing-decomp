@@ -41,6 +41,9 @@
 //       the 0x40 bit of FUN_PAIR_P1_KEYS (MCR-13 round 16, the P1-shooter EMP case). The muzzle
 //       half extent is the model's +0x80c (original_model_start_half_extent of P1's model), not the
 //       P0 argument, so P1 fires from its own car extent.
+//   FUN_PAIR_P2_WEAPON=ID:ROUNDS   same slot for the first extra participant.
+//   FUN_PAIR_AMMO_CONTACT=CAR:X,Y,Z   pose a car at the captured Ammo Up on tick 650.
+//   FUN_PAIR_LOW_HEALTH=1, FUN_PAIR_DEATHMATCH_POINT=1   P0 inputs at tick 490.
 //   FUN_PAIR_VEHICLE_COLLISIONS=1 with FUN_PAIR_COLLISION_P0/P1="ext0,ext1,ext2,ext3,mass[,ram]"
 //       enables the opt-in car-to-car step; the ram field sets that participant's Ram-Booster source flag.
 //   FUN_PAIR_COLLISION_FIRST_TICK=N   the car-to-car step runs for ticks >= N only (default 0).
@@ -140,7 +143,22 @@ CombatParticipantSpec make_participant(std::uint8_t id, std::size_t model_index,
     spec.initial.forward_x = pose.fx;
     spec.initial.forward_y = pose.fy;
     spec.initial.car_active = true;
+    // Unhit cars in the purchase captures have +0xb0c = -(tick + 2).
+    // Infer the pre-tick-0 baseline here, outside the production default.
+    spec.initial.fun_recent_damage_ticks = -1;
     return spec;
+}
+
+bool equip_front(CombatParticipantSpec& spec, const mcr::formats::AsphaltDuellMeshPayloadView& view,
+                 const char* text) {
+    int id = -1;
+    unsigned rounds = 0;
+    if (std::sscanf(text, "%d:%u", &id, &rounds) != 2 || id < 0 || id > 8 || rounds == 0U)
+        return false;
+    spec.front_weapon_ids = {id, -1, -1};
+    spec.equipment.front[0] = {1U, rounds, rounds};
+    spec.muzzle_half_extent = original_model_start_half_extent(view);
+    return true;
 }
 
 Pose read_pose(char** argv, int first) {
@@ -269,7 +287,7 @@ int main(int argc, char** argv) {
     }
     p0.front_weapon_ids = {weapon, -1, -1};
     p0.muzzle_half_extent = half_extent;
-    p0.equipment.front[0] = {1U, rounds, rounds};
+    if (weapon >= 0) p0.equipment.front[0] = {1U, rounds, rounds};
     p0.script.assign(end_tick + 1U, CombatScriptInput{});
     // Probe-only FUN_PAIR_FIRE_SPANS=a:b[,a:b...]: several front-hold windows (the second
     // round of a two-press pilot). Absent, the single argv window applies as before.
@@ -277,7 +295,7 @@ int main(int argc, char** argv) {
         unsigned long long a = 0, b = 0;
         const char* cursor = text;
         while (std::sscanf(cursor, "%llu:%llu", &a, &b) == 2) {
-            for (std::uint64_t t = a; t <= b && t <= end_tick; ++t) p0.script[t].fire_held[0] = true;
+            for (std::uint64_t t = a; t < b && t <= end_tick; ++t) p0.script[t].fire_held[0] = true;
             const char* comma = std::strchr(cursor, ',');
             if (!comma) break;
             cursor = comma + 1;
@@ -297,15 +315,10 @@ int main(int argc, char** argv) {
     // FUN_PAIR_P1_WEAPON=ID:ROUNDS: P1 front slot 0 (see the header). Rounds are the garage
     // purchase's single round unless the caller says otherwise; the EMP case fires once.
     if (const char* text = std::getenv("FUN_PAIR_P1_WEAPON")) {
-        int weapon_id = -1;
-        unsigned long rounds = 0;
-        if (std::sscanf(text, "%d:%lu", &weapon_id, &rounds) != 2 || weapon_id < 0 || rounds == 0) {
-            std::cerr << "FAIL: FUN_PAIR_P1_WEAPON needs ID:ROUNDS (ID >= 0, ROUNDS >= 1)\n";
+        if (!equip_front(p1, *view1, text)) {
+            std::cerr << "FAIL: FUN_PAIR_P1_WEAPON needs ID:ROUNDS\n";
             return 1;
         }
-        p1.front_weapon_ids = {weapon_id, -1, -1};
-        p1.equipment.front[0] = {1U, static_cast<std::uint32_t>(rounds), static_cast<std::uint32_t>(rounds)};
-        p1.muzzle_half_extent = original_model_start_half_extent(*view1);
     }
     // FUN_PAIR_P0_KEYS: the same grammar for participant 0 (throttle, steering, front 1 and
     // rear). FUN_PAIR_REAR_ID=<id> equips the rear item with FUN_PAIR_REAR_CHARGES (default 1).
@@ -383,6 +396,7 @@ int main(int argc, char** argv) {
     // original +0xb8c) before the first tick, as the shim's FUN_PREPARE_ACTIVE_ARMOR does.
     if (std::getenv("FUN_PAIR_P0_PROTECTION")) p0.equipment.special_remaining = 1U;
     if (std::getenv("FUN_PAIR_P1_PROTECTION")) p1.equipment.special_remaining = 1U;
+    if (std::getenv("FUN_PAIR_P1_ARMOR_INSTALLED")) p1.equipment.special_capacity = 1U;
     // FUN_PAIR_EXTRA_CARS="model,x,y,z,yaw,fx,fy[;model,...]" adds parked participants 2, 3, ...
     // (MCR-13 three-car runs). Each is a neutral-script car at its traced prepared pose, with
     // P0's upgrade levels, no equipment and the pose words of the two-car form.
@@ -419,6 +433,14 @@ int main(int argc, char** argv) {
                 return 1;
             }
             auto spec = make_participant(next_id, model, *view, pose);
+            if (next_id == 2U) {
+                if (const char* text = std::getenv("FUN_PAIR_P2_WEAPON")) {
+                    if (!equip_front(spec, *view, text)) {
+                        std::cerr << "FAIL: FUN_PAIR_P2_WEAPON needs ID:ROUNDS\n";
+                        return 1;
+                    }
+                }
+            }
             ++next_id;
             spec.engine_upgrade_level = levels[0];
             spec.tire_upgrade_level = levels[1];
@@ -532,10 +554,28 @@ int main(int argc, char** argv) {
     const auto mixed_tick = mixed_text ? std::strtoull(mixed_text, nullptr, 10) : ~0ULL;
     const char* sweep_text = std::getenv("FUN_PAIR_EMP_SWEEP_AT");
     const auto sweep_tick = sweep_text ? std::strtoull(sweep_text, nullptr, 10) : ~0ULL;
+    // Mirror the prepared inputs only. Collection is resolved by the shared
+    // contact pass and destruction by the normal lifecycle and score path.
+    const bool low_health = std::getenv("FUN_PAIR_LOW_HEALTH") != nullptr;
+    const bool initial_point = std::getenv("FUN_PAIR_DEATHMATCH_POINT") != nullptr;
+    const char* refill = std::getenv("FUN_PAIR_AMMO_CONTACT");
+    unsigned pickup_car = 0;
+    float x = 0, y = 0, z = 0;
+    if (refill && (std::sscanf(refill, "%u:%f,%f,%f", &pickup_car, &x, &y, &z) != 4 ||
+                   pickup_car >= participant_count)) {
+        std::cerr << "FAIL: FUN_PAIR_AMMO_CONTACT needs CAR:X,Y,Z\n";
+        return 1;
+    }
     const bool rear_owner_return = std::getenv("FUN_PAIR_REAR_OWNER_RETURN") != nullptr;
     const bool rear_order_shift = std::getenv("FUN_PAIR_REAR_ORDER_SHIFT") != nullptr;
     std::printf("kind,tick,id,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p\n");
     for (std::uint64_t t = 0; t <= end_tick; ++t) {
+        if (t == 490U && low_health) scenario.probe_set_health(0U, 20);
+        if (t == 490U && initial_point) scenario.probe_set_deathmatch_point(0U);
+        if (t == 650U && refill) {
+            scenario.probe_set_pickups({FunInitialPickup{{{x, y, z - 0.01F}}, 10U}});
+            scenario.probe_set_car_position(static_cast<std::uint8_t>(pickup_car), x, y, z);
+        }
         if (t == reload_tick) scenario.probe_set_front_remaining(0U, reload_slot, reload_remaining);
         if (t == mixed_tick && !scenario.probe_prepare_mixed_impact(0U)) {
             std::cerr << "FAIL: FUN_PAIR_MIXED_IMPACT_AT requires one live EMP projectile\n";
@@ -649,7 +689,8 @@ int main(int argc, char** argv) {
             // Columns 21-24 (MCR-13 round 14): height and vertical speed (+0x708, +0x748), the
             // extra charge (remaining, garage level) and the Nitro boost timer (booster_timer).
             // Column 25: the post-update ground-contact byte (+0x7a5).
-            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%u\n",
+            // Columns 26-29: +0xa0c, signed +0xb0c, +0xaf4 and +0x9ec.
+            std::printf("p,%llu,%u,%d,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%.17g,%.17g,%.17g,%.17g,%u,%d,%u,%d,%d,%d,%d\n",
                         static_cast<unsigned long long>(record.tick), sample.id,
                         sample.active ? 1 : 0, sample.health, sample.protection,
                         sample.emp_mask, remaining[0], remaining[1], remaining[2],
@@ -658,7 +699,9 @@ int main(int argc, char** argv) {
                         sample.velocity[1], scenario.equipment(sample.id).front[0].remaining,
                         car.glue_active ? 1 : 0, car.forward_x, car.forward_y,
                         car.pos_z, car.vel_z, scenario.equipment(sample.id).extra_remaining,
-                        car.booster_timer, static_cast<unsigned>(car.contact_state));
+                        car.booster_timer, static_cast<unsigned>(car.contact_state),
+                        car.fun_last_damage_source, car.fun_recent_damage_ticks,
+                        scenario.session().score(sample.id), car.fun_self_damage_penalty ? 1 : 0);
         }
         for (std::uint8_t id = 0; id < participant_count; ++id) {
             std::size_t slot = 0;

@@ -1,6 +1,6 @@
 ---
 title: "MCR-13 damage, Active armor, Armor Up, oil/glue and EMP static decode"
-summary: "Static x86 decode of the damage routine FUN_0040ef00, its callers, the Active-armor window, the EMP effect FUN_0040e5a0, the oil/glue/type-2 hazard handlers and their physics consumers, the Armor Up pickup and the low-health latch, with the native divergences found and their fix status. Pinned AsphaltDuell.exe; no runtime capture."
+summary: "Static x86 decode of the damage routine FUN_0040ef00, its callers, the Active-armor window, the EMP effect FUN_0040e5a0, the oil/glue/type-2 hazard handlers and their physics consumers, the Armor Up pickup and the low-health latch, with the native divergences found and their fix status. Includes prepared world-41 replays of last-hit attribution, respawn and Deathmatch penalties."
 category: evidence
 status: current
 tags:
@@ -102,13 +102,13 @@ value is `120/3 = 40`. The `+0xb0c` store is computed through the signed
 division-by-3 magic `0x55555556`; for the positive constant 120 the rounding
 term is zero.
 
-Readers and writers of the unmodelled fields (observed, complete over the
+Readers and writers of the damage fields (observed, complete over the
 pinned image; byte-scan of `[reg+off]` forms):
 
 | Field | Writers | Readers |
 | --- | --- | --- |
 | `+0xa0c` (last cause) | `0x40ef8d`, `0x40a62b` (fall-off-map kill, source = self), `0x40ab62` (respawn, `-1`), `0x407d8f` (init) | `0x409d05` (barrier source), `0x4048eb` (`FUN_004048d0`, kill-credit path of another car) |
-| `+0xb0c` (window) | `0x40ef93`, decremented every tick in `FUN_00408470` (`0x408491..0x408497`, before the alive branch), `0x40d74b` (reset) | `0x409cfb` (barrier only) |
+| `+0xb0c` (window) | `0x40ef93`, decremented every tick in `FUN_00408470` (`0x40847e..0x408497`, before the alive branch), `0x40d74b` (reset) | `0x409cfb` (barrier only) |
 | `+0xb90` | `0x40ef6a`, `0x4080cc` | none |
 
 ## Damage callers (observed, complete list of 11 `call FUN_0040ef00` sites)
@@ -348,9 +348,9 @@ Divergences found:
 - **D1 fixed.** `record_fun_damage_penalty` (`include/mcr/simulation/fun_damage.hpp`)
   now stores the hit source in `fun_last_damage_source` and opens the 40-tick
   window `fun_recent_damage_ticks` on every accepted hit, matching `+0xa0c` and
-  `+0xb0c`. The window decrements once per tick at the start of
-  `step_original_vehicle`, before the barrier pass (the order of
-  `FUN_00408470` and `FUN_00409650`). The barrier impact uses
+  `+0xb0c`. The signed clock advances once in `FunVehicleLifecycle::pre_step`
+  before the active check, including stationary and destroyed participants.
+  Standalone `step_original_vehicle` advances it before motion. The barrier impact uses
   `fun_barrier_damage_source` (last source inside the window, otherwise
   `fun_self_index`, the native `+0xaa4`). The latch is set only for self-source
   lethal damage. Self-sourced environmental hits (lava, type-2 hazard) call the
@@ -372,15 +372,14 @@ Divergences found:
 
 ## Limitations and unverified items
 
-- No runtime capture was made for any item above. Every "matches" entry is a
-  static comparison.
+- The initial decode table records static comparisons. The runtime tests below
+  cover only the listed encounters.
 - `FUN_00403df0` (1 damage, source -1) and `FUN_004480e0` (1,000,000, source
   -1) are not identified by name in the curated map.
 - The projectile table value at `0x41197f` is read from `[mgr+7*id*8+0xc]`;
   its initialiser is not traced.
-- The order of the per-tick decrement of `+0xb0c` (inside `FUN_00408470`) and
-  the barrier pass inside the physics step is taken from the linear flow; the
-  one-tick edge is **inferred**.
+- No barrier strike was captured exactly at the 40-tick cutoff. The signed
+  comparison and its timing follow the instructions and the sampled clock.
 - The native `+0xb90` (last damage amount) is not modelled. It has no reader in
   the pinned image.
 - `+0x444`, `+0xb30`, `+0x2ec` (low-health latch consumers) are presentation or
@@ -562,3 +561,101 @@ python3 analysis/qa_harness/fun_audio_compare.py analysis/raw/qa-harness/mcr13-r
 ```
 
 Ignored trace SHA-256: `fun_duel_pose.bin` `1f4fd072493a8f39d6b045c9cacd259062ba593961f394a3010b738f1081cc6b`, `fun_proj_state.bin` `4caabb22ca8a4e871a09a241cb39f28275f672950778fed838e0aaa20e17de72`, `audio_events.txt` `ca13efb1befc0fe3e8e55873c410ff67e8e4260aaca80dd34a4220dbf2f7718c`, `pair_compare.json` `82eeb413c57bc867ed86080995f02a5b17ebf8506a8fb9064ef2111838ac9045`, and `audio_compare.json` `16f4f43eef6d0d1eee1de8523426616fedf2d8f93866f31191fa2cb986d9e05e`.
+
+## Damage attribution through respawn and self-destruction (2026-12-11)
+
+**Reference.** The six world-41 and two world-46 runs use the pinned `AsphaltDuell.exe`
+(SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`,
+image base `0x400000`) and DAT
+`0ee5d9ef30701e87ba2524d8f347c5fdddba0812c6b640a3010d46efb8f55ca4`.
+The R227 and R228 shim DLL hash was
+`2601631c1384bb29c3bd5c528d0b0142f2f69219dcd607d5713a5e27d3737b0a`.
+Both isolated runs reported verified hooks, clean termination and restored profiles.
+
+**Observed in x86.** At RVA `0x8470` the read at `0x40847e`, 32-bit
+`dec edx` at `0x408484` and store at `0x408497` precede the active-byte test
+at `0x40849d`. The clock keeps counting through zero. Activation at RVA
+`0xab00` sets the cause to -1 at `0x40ab62` without resetting the clock.
+The barrier routine (RVA `0x9650`, `0x4099de` and signed `jle` at `0x409d03`)
+uses the prior cause only above zero. The type-2 course hazard instead pushes
+the victim ID from `+0xaa4` at `0x40e55d..0x40e563` before calling the damage
+routine at `0x40e566`. The off-mesh path loads the same ID at `0x40a61b`,
+stores it at `0x40a62b` and clears the penalty byte at `0x40a631`.
+The `jge` at `0x40c84a` excludes zero health from destruction. On a lethal
+self-hit, the writer at `0x40efaa` sets `+0x9ec` and the destruction pass
+at `0x40d40c..0x40d432` clears it and applies the Deathmatch point loss
+with a floor of zero. Post-step samples cannot show the transient set.
+
+**Observed in the prepared runs.** The EMP and special traces store the score
+at `+0xaf4` and the last accepted cause at `+0xa0c`. Older summaries called
+the score "source". The special trace also stores signed `+0xb0c`.
+
+| Run under `analysis/raw/qa-harness/` | Compared ticks inclusive | Result |
+| --- | --- | --- |
+| `mcr13-r13-haz46-parked-a` | 499–560 | After posing at tick 499, health falls to 40, 20 and 0 at 499, 523 and 547. P0 stays active. The older comparison started on the hazard too early. No special trace. |
+| `mcr13-r13-haz46-a` | 499–700 | The moving P0 takes 20 damage at 539 with cause 0. No special trace. |
+| `mcr13-v-armor-ctrl-a` | 499–900 | P1 destroyed at 652 by P0. Clock 40, 39, 0 and -79 at 652, 653, 692 and 771. P1 reactivates at 772 with health 60, cause -1 and clock -80. The old native result was cause 0 and clock 39. |
+| [`mcr13-r20-ram-sep-a`](MCR-13-ROUND19-CONTACT.md#round-20-prepared-ram-booster-source-on-the-separating-contact) | 560–700 | Prepared Ram-Booster. P1 takes 28 at 561 with cause 0. Its timer falls to -80 by 681. At 682 health falls from 32 to 22, source switches to self (1), timer returns to 40 and forward velocity reverses. |
+| `mcr13-r219-homing-retarget-a` | 504–700 | P2 fires ID 5 at 504, P0 fires ID 1 at 510. P1 dies at 532 with cause 2. ID 1 turns at 533. P1 reactivates at 652 with cause -1. No special trace. |
+| `mcr13-r225-self-mine-lethal-b` | 499–780 | P0 survives own contact at 615 with health 0. Rear rows end at 640, with 142 sampled and 140 unavailable. No special trace. |
+| `mcr13-r226-ammo-armor-b` | 499–700 | P1 blocks ID 3 at 529, charge 1 to 0. Prepared Ammo Up contact at 650 restores charge 1 with health 100. The replay uses the first live definition 10 from the pool and performs the shared contact pass. |
+| `mcr13-r227-cluster-penalty-a` | 499–800 | Control. No owner contact before expiry at 642. P0 retains its point and takes 9 damage at 699. |
+| `mcr13-r228-cluster-penalty-b` | 499–800 | P0 loses its one point and goes from 20 to -20 at 621 with cause 0. P0 reactivates at 741 with health 80, cause -1 and clock -80. The post-step penalty byte is zero throughout. |
+
+**Native comparison.** The nine replays match integer player fields exactly,
+including score, active state, cause and, where recorded, charge and clock.
+Planar position and velocity use tolerance `1e-6`. Projectile counts and
+weapon IDs agree by owner (slot bytes `+0x29` and `+0x28` respectively).
+The largest absolute error across the eight projectile float fields was
+`9.70e-8` or less at tolerance `2e-5`. R219 includes 98 P0 and 168 P2
+slot samples. Rear position differences stay below `4.1e-9` for R225,
+R227 and R228 over their recorded windows. Post-step scoring counts once
+in the local, hosted, stationary QA and scenario destruction paths.
+The signed clock before tick 0 is inferred as -1 for these replays from
+unhit values of -482 at tick 480. The production start value remains zero.
+
+**Limits.** R20 shows source replacement after expiry. A barrier impact is
+inferred from the native contact and the velocity reversal. It does not sample
+a hit at the exact 1-to-0 cutoff. The control demonstrates the attribution
+state available to a barrier. No barrier contact was observed in the previously incorrect interval
+772–810. The world-46 replays use the individual vehicle hazard path. The mixed opponent-hit then type-2 hazard case is instruction-backed
+and tested in `fun-object-pass`, without a matching mixed Original trace.
+The R226 pickup and car coordinates were prepared. Replacement placement,
+audio playback and the appearance of the impacts are outside this comparison.
+The runs exercise scripted participants. Natural tournament scoring, lap
+guards and every respawn pose remain unverified.
+
+**Reproduction.** With the canonical DAT and nine local capture directories,
+run the following from the repository root. The checker uses temporary output
+directories. Missing captures return 77. The asset-gated C++ regression uses
+recorded expectations and requires only the DAT.
+
+```sh
+cmake --preset core && cmake --build --preset core
+ctest --preset core --output-on-failure -R 'fun-(damage-effects|mode-session|participant-combat|object-pass|rear-pair-local-asset)|combat-scenario'
+mkdir -p analysis/raw/qa-harness/bin
+c++ -std=c++20 -O1 -Iinclude -o analysis/raw/qa-harness/bin/fun_pair_replay \
+  analysis/qa_harness/fun_pair_replay.cpp build/core/libmcr_vehicle_simulation.a build/core/libmcr_core.a
+python3 analysis/qa_harness/check_fun_damage_replays.py --native-bin analysis/raw/qa-harness/bin/fun_pair_replay
+```
+
+**R228 inputs.** R227 uses the same inputs except for throttle `537:562:0x01`
+and reverse `563:650:0x02`. Both prepare P0 health 20 and score 1 at 490,
+then the two poses at 499. The garage supplies the rear charge. Deployment,
+separation, contact, damage, point loss and respawn follow game logic.
+Use a fresh run name and the local calibrated gate references. The headless
+isolation smoke must pass before launching the reference.
+
+```sh
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt &&
+python3 analysis/qa_harness/build_shim.py &&
+python3 analysis/qa_harness/fun_purchase_contact_run.py --name mcr13-r228-repeat \
+  --model 6 --buy defense:5 --world 41 --model1 4 \
+  --pose-um 4852646,-2139214,0,3141593,-1000000,0 \
+  --shim FUN_PREPARE_POSE_CAR1=4852646,-3500000,0,1570796,0,1000000 \
+  --p0-key 530:536:0x80 --p0-key 537:570:0x01 --p0-key 570:650:0x02 \
+  --shim FUN_PREPARE_ARMOR_LOW_HEALTH=1 --shim FUN_PREPARE_DEATHMATCH_POINT=1 \
+  --rear-trace --special-trace --audio-trace --shim FUN_REAR_TRACE_END=800 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r11-calib-armor-a \
+  --end-tick 800 --timeout 460 --iso /mnt/asphalt
+```

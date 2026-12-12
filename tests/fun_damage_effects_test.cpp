@@ -6,6 +6,9 @@
 
 #include "mcr/simulation/fun_damage.hpp"
 #include "mcr/simulation/fun_emp_state.hpp"
+#include "mcr/simulation/fun_vehicle_lifecycle.hpp"
+
+#include <limits>
 
 #include <algorithm>
 #include <cmath>
@@ -92,13 +95,18 @@ void test_barrier_source_window() {
     check(fun_barrier_damage_source(car) == 3, "recent hit: barrier impact uses the hit source");
     check(kFunRecentDamageTicks == 40, "recent-hit window is 40 ticks");
 
-    // The physics step decrements the window once per tick before the barrier pass.
-    for (int tick = 0; tick < 39; ++tick) {
-        if (car.fun_recent_damage_ticks > 0) --car.fun_recent_damage_ticks;
-    }
+    CourseCollisionWorld world;
+    FunVehicleLifecycle lifecycle(car, world);
+    for (int tick = 0; tick < 39; ++tick) (void)lifecycle.pre_step(car);
     check(fun_barrier_damage_source(car) == 3, "window still open after 39 decrements");
-    if (car.fun_recent_damage_ticks > 0) --car.fun_recent_damage_ticks;
+    (void)lifecycle.pre_step(car);
     check(fun_barrier_damage_source(car) == 0, "window closed after 40 decrements");
+    (void)lifecycle.pre_step(car);
+    check(car.fun_recent_damage_ticks == -1, "counter continues below zero");
+    car.fun_recent_damage_ticks = std::numeric_limits<std::int32_t>::min();
+    (void)lifecycle.pre_step(car);
+    check(car.fun_recent_damage_ticks == std::numeric_limits<std::int32_t>::max(),
+          "the original 32-bit decrement wraps at INT_MIN");
 }
 
 // Barrier damage from another source sets no latch even when lethal.

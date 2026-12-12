@@ -486,7 +486,7 @@ struct OriginalVehicleState {
     bool fun_self_source_this_tick{};
     // Original `+0xaa4` (participant index) and the last accepted hit cause
     // `+0xa0c` with its 40-tick window `+0xb0c` (see fun_damage.hpp). The
-    // window is decremented once per tick at the start of the physics step.
+    // window advances before the active check, including the respawn tick.
     std::int32_t fun_self_index{};
     std::int32_t fun_last_damage_source{-1};
     std::int32_t fun_recent_damage_ticks{};

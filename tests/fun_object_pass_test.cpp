@@ -208,6 +208,8 @@ int main() {
         }
         // 20-damage record: one hit, then the 24-tick cooldown blocks a second hit in the same pass.
         {
+            s.victim.fun_self_index = 1;
+            record_fun_damage_source(s.victim, 0);
             s.victim.pos_x = -9.0;
             s.victim.pos_y = 0.0;
             s.victim.recovery_timer = 0;
@@ -220,6 +222,24 @@ int main() {
             s.rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass, nullptr, nullptr,
                                 nullptr, nullptr, entries);
             check(s.victim.current_health == 80, "the cooldown blocks a second 20-damage hit");
+            check(s.victim.fun_last_damage_source == 1 && s.victim.fun_recent_damage_ticks == 40,
+                  "type-2 hazard replaces the recent attacker with the victim's own ID");
+            s.victim.hazard_cooldown = 0;
+            s.victim.current_health = 10;
+            s.victim_equipment.special_remaining = 1;
+            record_fun_damage_source(s.victim, 0);
+            s.victim.fun_recent_damage_ticks = 5;
+            s.rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass, nullptr, nullptr,
+                                nullptr, nullptr, entries);
+            check(s.victim.current_health == 10 && s.victim_equipment.special_remaining == 0 &&
+                      s.victim.fun_last_damage_source == 0 && s.victim.fun_recent_damage_ticks == 5,
+                  "protected hazard leaves the earlier attacker and timer untouched");
+            s.victim.hazard_cooldown = 0;
+            s.rear.contact_pass(std::span<RearContactTarget>(&target, 1U), pass, nullptr, nullptr,
+                                nullptr, nullptr, entries);
+            check(s.victim.current_health == -10 && s.victim.fun_last_damage_source == 1 &&
+                      s.victim.fun_self_damage_penalty, "lethal type-2 hazard sets the self penalty");
+            s.victim.current_health = 80;
         }
         // Spin record (definition 12, radius 0.14): contact at 0.1 m from its centre sets the spin.
         {

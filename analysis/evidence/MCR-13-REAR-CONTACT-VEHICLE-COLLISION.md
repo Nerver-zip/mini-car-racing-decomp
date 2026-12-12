@@ -490,6 +490,17 @@ Ignored SHA-256: special trace `7ff619bb08775dc8ba262a816d9f2885d8255b45623808dd
 
 In `mcr13-r221-natural-own-mine-a`, P0 (model 4) purchased a Standard mine (`defense:1`), dropped it at tick 504 at `(5.482646, -2.139214)`, drove forward (`507:555:0x01`), separated, and reversed (`556:700:0x02`) naturally back into its own mine at tick 651 (`100 -> 70`, source 0). `fun_pair_compare.py --pose-at --rear-id 0 --collision` matches across all 222 rows (`first_diff_tick: null`, P0 max X `2.87e-12`, VX `1.46e-11`, `rear_items` max `1.54e-9`).
 
-## Round 225: lethal self-clustermine attribution (`mcr13-r225-self-mine-lethal-b`)
+## Round 225 and 228 owner contacts at zero and negative health
 
-In `mcr13-r225-self-mine-lethal-b`, P0 (model 6, 80 health) purchased Clustermine (`defense:5`) and P1 (model 4) purchased Homing (`weapon:8`). P1 fired Homing at tick 504, hitting P0 at tick 567 (`80 -> 40`, source 1, `id=381`). P0 dropped Clustermine at tick 534 (`id=408`), drove forward (`537:562:0x01`), and reversed (`563:650:0x02`) back into its own Clustermine at tick 615 (`40 -> 0`, `id=409`, `health_source_at_last: 0`), confirming lethal self-mine attribution.
+In `mcr13-r225-self-mine-lethal-b`, P0 (model 6) purchased Clustermine
+(`defense:5`) and P1 (model 4) purchased Homing (`weapon:8`). P1 fired at
+the first poll at 504 and hit P0 at 567 (80 to 40, cause 1). P0 deployed
+at 534 and drove forward and back into its own item at 615 (40 to 0,
+cause 0). P0 stayed active for all 175 recorded ticks from 615 through
+789. The run name predates the check of the strict negative-health test.
+
+In `mcr13-r228-cluster-penalty-b` the owner started the encounter with
+20 health and one prepared Deathmatch point. A longer forward input
+allowed separation and a return at 621. P0 lost 40 health and one point,
+then respawned at 741. [Damage evidence and reproduction](MCR-13-DAMAGE-HANDLING-EFFECTS.md)
+give the non-contact control, coverage windows and regression commands.

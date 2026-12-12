@@ -167,6 +167,7 @@ CombatScenario::Participant::Participant(const CombatParticipantSpec& source,
       front(course),
       rear_sampler(),
       extra_sampler() {
+    car.fun_self_index = spec.id;
     // build_participants has checked the ellipse. Replace the fallback circle
     // (0.135 radius, 1.5 stretch) with the participant's model ellipse.
     const auto& ellipse = *source.collision_ellipse;
@@ -292,6 +293,16 @@ bool CombatScenario::probe_prepare_mixed_impact(std::uint8_t id) {
 bool CombatScenario::probe_set_missile_position(std::uint8_t id, float x, float y, float z) {
     return at(id).front.world().probe_set_missile_position(x, y, z);
 }
+void CombatScenario::probe_set_health(std::uint8_t id, std::int32_t health) {
+    at(id).car.current_health = health;
+}
+void CombatScenario::probe_set_deathmatch_point(std::uint8_t id) {
+    session_.probe_set_deathmatch_point(id);
+}
+void CombatScenario::probe_set_pickups(std::vector<FunInitialPickup> pickups) {
+    if (!pickups_) pickups_.emplace(course_, &rear_.object_clock());
+    pickups_->probe_set_objects(std::move(pickups));
+}
 void CombatScenario::probe_set_protection(std::uint8_t id, std::uint8_t remaining) {
     at(id).equipment.special_remaining = remaining;
 }
@@ -336,9 +347,8 @@ const CombatTickRecord& CombatScenario::step() {
 
     // 1. Respawn before physics, as in the drive loop (FunVehicleLifecycle::pre_step).
     for (auto& p : participants_) {
-        if (!p.spec.respawns) continue;
         const bool was_active = p.car.car_active;
-        (void)p.lifecycle.pre_step(p.car);
+        (void)p.lifecycle.pre_step(p.car, p.spec.respawns);
         if (!was_active && p.car.car_active) {
             combat_.clear(p.spec.id);
             record.events.push_back({CombatEventKind::respawned, p.spec.id});
@@ -377,6 +387,7 @@ const CombatTickRecord& CombatScenario::step() {
                                                     &p.equipment.special_remaining)) {
             throw std::runtime_error("combat scenario: inactive barrier pass rejected state");
         }
+        combat_.observe_vehicle_self_damage(p.spec.id, p.car);
     }
 
     // 2d. Extra action (Jumpjets, Nitro). The drive loop samples the extra key after the
@@ -503,7 +514,9 @@ const CombatTickRecord& CombatScenario::step() {
 
     // Object contacts and cluster expiry follow the projectile manager (0x4204e1..0x4204ec).
     FunRearMineWorld::Update rear_update{};
-    rear_.contact_pass(rear_targets, rear_update);
+    FunRefillWorld::Collected collected;
+    rear_.contact_pass(rear_targets, rear_update, pickups_ ? &*pickups_ : nullptr,
+                       pickups_ ? &collected : nullptr);
     // Contact effects and the cluster expiry are world effects of this pass (after the
     // projectile hits of this tick, which were added above).
     for (const auto& spawn : rear_update.impact_spawns)
@@ -577,7 +590,7 @@ const CombatTickRecord& CombatScenario::step() {
                                   impact_effects_);
             const auto source_index = combat_.source(p.spec.id);
             const bool eligible = !p.car.finish_lock;
-            combat_.destroyed(p.spec.id, session_, eligible);
+            combat_.finalize_destruction(p.spec.id, p.car, session_, eligible);
             CombatEvent event{CombatEventKind::destroyed, p.spec.id};
             if (source_index) event.source = static_cast<std::uint8_t>(*source_index);
             event.credited = eligible && source_index.has_value();

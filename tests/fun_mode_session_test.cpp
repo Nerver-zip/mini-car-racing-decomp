@@ -1832,11 +1832,8 @@ int main() {
         car0.fun_self_damage_penalty = true;
         car0.current_health = -1;
         life0.post_step(car0);
-        if (car0.fun_self_damage_penalty) {
-            dm.flagged_destruction_penalty(0U);
-            car0.fun_self_damage_penalty = false;
-        }
-        attr.destroyed(0U, dm, attr.self_source_eligible(0U, false));
+        attr.finalize_destruction(0U, car0, dm, attr.self_source_eligible(0U, false));
+        check(!car0.fun_self_damage_penalty, "the destruction pass consumes the penalty latch");
         attr.clear(0U);
         dm.tick();
         check(dm.score(0) == 0 && dm.combat_result(0, 0) == 1 && dm.score(1) == 1,
@@ -1847,9 +1844,9 @@ int main() {
         attr.observe_self_source(0U);
         car0.current_health = -1;
         life0.post_step(car0);
-        attr.destroyed(0U, dm, attr.self_source_eligible(0U, false));
+        car0.fun_self_damage_penalty = true;
+        attr.finalize_destruction(0U, car0, dm, attr.self_source_eligible(0U, false));
         attr.clear(0U);
-        dm.flagged_destruction_penalty(0U);
         dm.tick();
         check(dm.score(0) == 0 && dm.combat_result(0, 0) == 2 && dm.score(1) == 1,
               "penalty floor keeps a zero score at zero");

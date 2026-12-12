@@ -232,7 +232,8 @@ public:
             if (was_active && !entry.car.car_active) {
                 // Attribution decides whether a credit exists; the finish lock
                 // is the only destruction guard that applies to these targets.
-                combat.destroyed(entry.id, session, !entry.car.finish_lock);
+                combat.observe_vehicle_self_damage(entry.id, entry.car);
+                combat.finalize_destruction(entry.id, entry.car, session, !entry.car.finish_lock);
                 ++destroyed;
             }
             if (session.finished()) entry.car.finish_lock = true;

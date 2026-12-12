@@ -22,6 +22,12 @@ public:
     void observe_self_source(std::size_t participant) {
         source_.at(participant) = participant;
     }
+    // A later accepted projectile or rear hit can overwrite a terrain
+    // cause in the same tick. Check the final +0xa0c before taking credit.
+    void observe_vehicle_self_damage(std::size_t victim, const OriginalVehicleState& car) {
+        if (car.fun_self_source_this_tick && car.fun_last_damage_source == static_cast<std::int32_t>(victim))
+            observe_self_source(victim);
+    }
     // One unblocked FUN_0040ef00 cause from `attacker` on `victim` (rear objects,
     // vehicle collisions). Callers pass only unblocked damage.
     void observe_attacker(std::size_t victim, std::size_t attacker) {
@@ -37,6 +43,17 @@ public:
             if (!hit.blocked && hit.victim < source_.size() && hit.attacker < source_.size())
                 source_[hit.victim] = hit.attacker;
         }
+    }
+
+    // FUN_0040d380 consumes +0x9ec before the coordinator records the
+    // destruction. The finish/lap guards on that record are separate.
+    void finalize_destruction(std::size_t victim, OriginalVehicleState& car,
+                              FunModeSession& session, bool eligible) {
+        if (car.fun_self_damage_penalty) {
+            session.flagged_destruction_penalty(victim);
+            car.fun_self_damage_penalty = false;
+        }
+        destroyed(victim, session, eligible);
     }
 
     void destroyed(std::size_t victim, FunModeSession& session, bool eligible) {

@@ -11,8 +11,15 @@ namespace mcr::simulation {
 
 // FUN_0040ef00 on every accepted (non-shield) hit: `+0xa0c = source` and
 // `+0xb0c = (+0x8b8 + sign) / 3 = 120 / 3 = 40`. FUN_00408470 decrements
-// `+0xb0c` once per tick (0x408491..0x408497), so the window is 40 ticks.
+// `+0xb0c` once per tick (0x408484, stored at 0x408497), so the window is 40 ticks.
 inline constexpr std::int32_t kFunRecentDamageTicks = 40;
+
+// DEC edx at 0x408484 wraps at INT32_MIN. Signed comparisons only apply
+// when a barrier selects the source, never when advancing the clock.
+inline void advance_fun_damage_clock(OriginalVehicleState& car) noexcept {
+    const auto ticks = std::bit_cast<std::uint32_t>(car.fun_recent_damage_ticks);
+    car.fun_recent_damage_ticks = std::bit_cast<std::int32_t>(ticks - 1U);
+}
 
 inline void record_fun_damage_source(OriginalVehicleState& car,
                                      std::int32_t source) noexcept {

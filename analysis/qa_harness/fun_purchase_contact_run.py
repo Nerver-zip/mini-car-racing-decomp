@@ -63,16 +63,16 @@ SHIM_DLL = RUN_ROOT / "bin/dinput.dll"
 EXE = ROOT / "original/asphalt-duell/AsphaltDuell.exe"
 DAT = ROOT / "extracted/asphalt-duell/datfile.dat"
 POSE_ROW = struct.Struct("<II5diiiI")
-EMP_ROW = struct.Struct("<14I4d")  # fun_duel_emp.bin: 14 u32 then 4 doubles per participant
-EMP_FIELDS = ("tick", "who", "health", "source", "a0c", "emp_mask", "emp_0", "emp_1",
+EMP_ROW = struct.Struct("<IIiii9I4d")  # fun_duel_emp.bin: 14 words then 4 doubles per participant
+EMP_FIELDS = ("tick", "who", "health", "score", "a0c", "emp_mask", "emp_0", "emp_1",
               "emp_2", "emp_3", "emp_4", "emp_5", "glue", "alive")
 QA_KEY_BITS = {"up": 0x01, "front1": 0x40, "rear": 0x80}
 REAR_ROW_HEAD = struct.Struct("<4I")  # tick, rear ID (car+0x958), ammo (+0x964), latch (+0xa38)
 REAR_POOL_BYTES = 600 * 32
 REAR_CONTACT_ROW = struct.Struct("<4I")  # tick, glue current, glue previous, recovery (P0 only)
 RECOVERY_ROW = struct.Struct("<4I")  # tick, who, recovery (+0x878), glue previous (+0x7a7)
-SPECIAL_ROW = struct.Struct("<9I")  # fun_duel_special.bin: tick, who, health, source, a0c, b08, b09, b8c, b0c
-SPECIAL_FIELDS = ("tick", "who", "health", "source", "a0c", "ram_b08", "armor_b09",
+SPECIAL_ROW = struct.Struct("<IIiiiIIIi")  # fun_duel_special.bin: tick, who, health, score, a0c, b08, b09, b8c, b0c
+SPECIAL_FIELDS = ("tick", "who", "health", "score", "a0c", "ram_b08", "armor_b09",
                   "protection_b8c", "recent_b0c")
 
 
@@ -118,15 +118,14 @@ def summarise_special(qa_io: Path, drivers: int = 2) -> dict:
     path = qa_io / "fun_duel_special.bin"
     if not path.is_file():
         return {}
-    rows = [dict(zip(SPECIAL_FIELDS, SPECIAL_ROW.unpack_from(path.read_bytes(), i)))
-            for i in range(0, path.stat().st_size - SPECIAL_ROW.size + 1, SPECIAL_ROW.size)]
+    rows = [dict(zip(SPECIAL_FIELDS, row)) for row in SPECIAL_ROW.iter_unpack(path.read_bytes())]
     out: dict = {}
     for who in range(drivers):
         mine = [r for r in rows if r["who"] == who]
         if not mine:
             continue
         changes = []
-        for key in ("health", "source", "a0c", "armor_b09", "protection_b8c", "recent_b0c"):
+        for key in ("health", "score", "a0c", "armor_b09", "protection_b8c", "recent_b0c"):
             prev = None
             for r in mine:
                 if prev is not None and r[key] != prev:
@@ -205,7 +204,7 @@ def summarise(qa_io: Path, drivers: int = 2) -> dict:
         if not rows:
             continue
         first_health = rows[0][7]
-        changes = [(r[0], r[7], r[9]) for r in rows if r[7] != first_health]
+        changes = [(r[0], r[7], r[9]) for prev, r in zip(rows, rows[1:]) if r[7] != prev[7]]
         out[f"p{who}"] = {
             "first_tick": rows[0][0], "initial_health": first_health,
             "start_pose": {"x": rows[0][2], "y": rows[0][3], "fx": rows[0][5], "fy": rows[0][6]},
@@ -226,7 +225,8 @@ def summarise(qa_io: Path, drivers: int = 2) -> dict:
                 "first_emp_tick": flagged[0]["tick"] if flagged else None,
                 "emp_counter_at_first": flagged[0]["emp_0"] if flagged else None,
                 "last_emp_tick": flagged[-1]["tick"] if flagged else None,
-                "health_source_at_last": mine[-1]["source"],
+                "health_source_at_last": mine[-1]["a0c"],
+                "score_at_last": mine[-1]["score"],
             }
     return out
 
@@ -451,7 +451,9 @@ def main() -> int:
         "capture_screens": args.capture_screens,
         "buy2": args.buy2,
         "model2": args.model2,
-        "label": ("garage purchase, scripted keys and prepared P0 pose only: no weapon round, "
+        "label": "garage purchase and scripted keys with additional shim settings (see shim_config_extra)"
+                 if args.shim else
+                 ("garage purchase, scripted keys and prepared P0 pose only: no weapon round, "
                   "health, score or projectile field is prepared or injected")
                  if pose_values else
                  ("garage purchase and scripted keys only: no pose, weapon round, health, score "

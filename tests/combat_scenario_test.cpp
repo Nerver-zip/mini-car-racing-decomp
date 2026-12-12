@@ -642,8 +642,11 @@ int main() {
               "respawn: participant re-enters 120 updates after destruction");
         check(sc.car(1U).car_active && sc.car(1U).current_health == sc.car(1U).max_health,
               "respawn: participant is active at full health");
-        check(!sc.attribution().source(1U).has_value(),
-              "respawn: attribution for the respawned participant is cleared");
+        check(!sc.attribution().source(1U).has_value() && sc.car(1U).fun_last_damage_source == -1,
+              "respawn clears both the coordinator credit and the vehicle cause");
+        check(sc.car(1U).fun_recent_damage_ticks == 40 - (199 - static_cast<int>(destroyed_tick)) &&
+                  fun_barrier_damage_source(sc.car(1U)) == 1,
+              "the recent-hit clock advances exactly once per update across respawn");
         check(!sc.hits_received(1U).empty() && sc.hits_received(1U)[0].crossed_death_threshold,
               "kill: lethal hit is flagged as crossing the death threshold");
     }
@@ -662,6 +665,9 @@ int main() {
         sc.run_until({}, 200U);
         check(!sc.car(1U).car_active && sc.session().combat_result(0U, 1U) == 1,
               "respawn disabled: destroyed participant stays inactive");
+        check(sc.car(1U).fun_recent_damage_ticks < 0 && sc.car(1U).fun_last_damage_source == 0 &&
+                  fun_barrier_damage_source(sc.car(1U)) == 1,
+              "disabling respawn still ages a parked victim's damage clock");
     }
     {
         // Two shooters crossing: A drives +x from x=-4 and B drives +y from y=-4,

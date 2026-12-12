@@ -205,6 +205,14 @@ def decode_upgrade_car(data: bytes) -> dict:
     }
 
 
+def delay_menu_clicks(named: list[tuple[int, int, int, str]],
+                      seconds: int) -> list[tuple[int, int, int, str]]:
+    """Leave the runner 120 s for racing before its 900 s upper bound."""
+    if seconds < 0 or named[-1][0] + seconds > 780:
+        raise ValueError("startup delay must be nonnegative and leave 120 s for the race")
+    return [(t + seconds, x, y, screen) for t, x, y, screen in named]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
@@ -215,6 +223,8 @@ def main() -> int:
     ap.add_argument("--max-tick", type=int, default=520)
     ap.add_argument("--iso", default="/mnt/asphalt")
     ap.add_argument("--timeout", type=int, default=420)
+    ap.add_argument("--startup-delay", type=int, default=0,
+                    help="delay all menu clicks in seconds and omit the fixed 60 s Return")
     ap.add_argument("--gap", type=int, default=3,
                     help="seconds between garage purchase clicks (default 3)")
     ap.add_argument("--time-trial", action="store_true",
@@ -274,6 +284,7 @@ def main() -> int:
     else:
         named = build_named_clicks(args.model, args.motor, args.tires, args.armor, args.gap,
                                    args.special)
+    named = delay_menu_clicks(named, args.startup_delay)
     clicks = [(sec, x, y) for sec, x, y, _ in named]
     screens = [name for *_, name in named]
     if args.capture_screens:
@@ -299,8 +310,13 @@ def main() -> int:
     before_hash = sha256(PROFILE) if PROFILE.is_file() else None
     if PROFILE.is_file():
         shutil.copy2(PROFILE, backup)
-    cmd = ["bash", str(RUNNER), "--skip-trailer-after", "60",
-           "--qa-shim-config", str(config), "--qa-io-dir", str(qa_io)]
+    # A delayed route already clicks the intro at its shifted time. A
+    # separate Return at 60 s can fail before the Wine window exists or
+    # advance the wrong menu. Keep that fallback on the original schedule.
+    cmd = ["bash", str(RUNNER)]
+    if args.startup_delay == 0:
+        cmd += ["--skip-trailer-after", "60"]
+    cmd += ["--qa-shim-config", str(config), "--qa-io-dir", str(qa_io)]
     gate_steps: list[dict] = []
     for index, ((sec, x, y), name) in enumerate(zip(clicks, screens)):
         ref = None
@@ -328,6 +344,7 @@ def main() -> int:
                       "special": SPECIAL_NAMES.get(args.special)},
         "max_tick": args.max_tick,
         "p0_keys": list(args.p0_key),
+        "startup_delay_s": args.startup_delay,
         "garage_click_gap_s": args.gap,
         "clicks": clicks,
         "screens": screens,

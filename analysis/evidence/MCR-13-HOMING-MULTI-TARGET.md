@@ -76,6 +76,13 @@ In `mcr13-homing-two-moving-a`, P0 (model 4) purchased Homing (ID 1) and fired a
 
 ## Round 219: Homing retargeting after P1 kill (`mcr13-r219-homing-retarget-a`)
 
-In `mcr13-r219-homing-retarget-a`, P0 (model 4) purchased Homing (ID 1) and fired at tick 514 toward parked P1 `(4.853, -2.439)`. P2 (model 4, purchased Swarmer) fired at tick 504 and destroyed P1 at tick 532 (`60 -> -60`, source 2).
+In `mcr13-r219-homing-retarget-a`, P0 (model 4) purchased Homing (ID 1) and fired at tick 510 toward parked P1 `(4.853, -2.439)`. P2 (model 4, purchased Swarmer) fired at tick 504 and destroyed P1 at tick 532 (`60 -> -60`, source 2).
 
 - **Observed (`fun_proj_state.bin`):** at tick 532 Homing is at `(5.068, -2.439)` with `dir = (-1.000, -0.000)`. On tick 533, immediately after P1's destruction, Homing retargets toward P2 `(4.853, -3.000)` (`dir = (-1.000, -0.010)` at 533, `(-0.997, -0.083)` at 540, `(-0.979, -0.204)` at 550) until P2 passes behind the forward-cone check (`dot < 0`). This confirms dynamic retargeting upon target destruction, matching `FunFrontProjectileWorld::update`.
+
+The replay now applies the P2 purchase and compares slots by owner.
+All three participants agree over ticks 504–700, with 98 Homing and 168
+Swarmer slot samples, maximum absolute projectile error below `9.70e-8`.
+P1 is active again at 652 with cause -1. The trajectory change is observed.
+The selected target is inferred from the geometry and steering routine.
+See the [damage regression](MCR-13-DAMAGE-HANDLING-EFFECTS.md).

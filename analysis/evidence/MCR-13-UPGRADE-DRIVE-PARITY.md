@@ -11,9 +11,9 @@ tags:
   - qa-harness
 ---
 
-# MCR-13 driving parity with purchased upgrades (round 19)
+# MCR-13 driving parity with purchased upgrades
 
-Date: 2026-12-10. Canonical Original: `AsphaltDuell.exe`, SHA-256
+Updated 2026-12-11. Canonical Original `AsphaltDuell.exe`, SHA-256
 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`, run on the
 isolated headless Wine runner (`analysis/scripts/run-mcr03-wine.sh`) with the
 QA shim. Runs are under the ignored `analysis/raw/qa-harness/<run>/`; none is
@@ -151,15 +151,89 @@ collision recovery; armor absorption beyond the recorded health changes, whose s
   trace: they span 1000 ticks with steering and braking and were not transcribed
   into `combat_scenario_test.cpp`.
 
-## Not verified
+## Additional driving observations and limits
 
-- Driving collision recovery with upgraded armor, and the armor effect beyond the recorded health changes.
+- Upgraded collision recovery remains open beyond the recorded health changes.
 - **Steady-state top speed (observed, 2026-12-11):** `mcr13-r223-topspeed-a` (model 0 at levels 0/0/0 on world 47 from `(-7, 2.4, 0.5)`, throttle `500:900:0x01`): reaches steady-state terminal speed (`peak_vx = 2.042714`, flat steady-state `2.0083` at tick 899), matching `fun_pair_replay` across all 450 ticks (500–949) within `9.86e-9` X, `1.19e-7` Z, `4.17e-8` VX, `0.0` health.
 - **Slope high-speed brake and reverse (observed, 2026-12-11):** `mcr13-r222-slope-reverse-a` (model 0 at levels 3/3/0 on world-47 ramp, throttle `500:750:0x01` up to `vx = +2.2131`, then brake/reverse `751:1000:0x02` through zero to `vx = -2.3586`). Native `fun_pair_replay` (`FUN_PAIR_LEVELS=3,3,0`) matches all 500 ticks (500–999): `max_x = 1.29e-9`, `max_y = 0.0`, `max_z = 1.49e-8`, `max_vx = 2.07e-9`, `max_vy = 0.0`, `max_h = 0.0`.
 - **Reverse into barrier (observed, 2026-12-11):** `mcr13-r224-rev-barrier-b` (model 0 at levels 3/3/0 on world 41, reverse `500:850:0x02` hitting the south barrier at ticks 769 `60 -> 55` and 811 `55 -> 54`). Native `fun_drive_compare.py` matches all 850 ticks (`first_diff_tick: null`, max X `9.87e-8`, Y `8.06e-8`, VX `1.15e-7`, VY `8.97e-8`, health `0.0`).
 - **Course oil with upgraded tires (observed, 2026-12-11):** `mcr13-c49-oil-t5-a` (`fun_upgrade_runtime.py --model 0 --motor 0 --tires 5 --armor 0`, `FUN_COURSE_RESOURCE=49`, prepared pose `-269413,-6122852,0,0,1000000,0` at tick 499, `--p0-key 500:700:0x01`). Observed `accel_868 = 25.33775` (Tire level 5) and world-49 course oil contact at tick 539 (`recovery_timer = 180`). Native `fun_pair_replay` (`FUN_PAIR_LEVELS=0,5,0`) matches across all 201 ticks (500–700): `max_x = 4.45e-9`, `max_y = 0.0`, `max_vx = 1.73e-8`, `max_vy = 0.0`.
 - **Glue with upgraded tires (observed, 2026-12-11):** `mcr13-r214-glue-t5-a` (`fun_upgrade_runtime.py --model 4 --motor 0 --tires 5 --armor 0`, `FUN_PREPARE_REAR=3`, drop at 500:506, forward 507:540, reverse 541:700). Native `fun_drive_compare.py` with `FUN_PAIR_REAR_ID=2` (`--levels 0,5,0`) matches all 700 ticks bit-exact (`x: 0.0`, `y: 0.0`, `vx: 1.88e-21`, `vy: 0.0`, `first_diff_tick: null`).
 - Models 1 to 7 are driven at levels 5/5/5 only (round 20, above). Model 0 at 5/5/5 is now also verified (`mcr13-r216-m0-555-a`, 1200 ticks including barrier impacts at 616 and 640, `first_diff_tick: null`, max XY `1.60e-6`, max V `2.64e-6`, health `0.0`), and on the world-47 ramp (`mcr13-r218-ramp-555-a`, 500 ticks 500–999, max X `3.81e-8`, Y `6.21e-8`, Z `5.96e-8`, VX `1.22e-7`, VY `2.19e-7`, including barrier impact `160 -> 150`; health differs only at tick 930 where Original drove over a world-47 Armor Up). Other levels on models 1 to 7, and Nitro and Jumpjets on other models and levels, were not run.
+
+## R229 purchased armor and respawn on world 46
+
+**Observed.** In `mcr13-r229-armor5-hazard-e` the canonical build identified
+above ran the solo Capture the Flag garage route with a model-0 Micro. Five armor purchases, no motor, tire or
+special purchase. The QA shim selected resource 46 and placed the car, facing
++X, at (1.03138, -0.99992, 0) at tick 499. No health, timer, cause or score
+was injected. The garage result is checked via `+0x904 = 160` at 504.
+The value at `+0xac0` remains 1, as it does at the other armor levels.
+The equipment slot at `+0xb09` is empty. This tests the armor upgrade,
+separately from the Active Armor special.
+
+| P0 tick | Health | Active | Source | Signed clock |
+| --- | ---: | --- | ---: | ---: |
+| 480 | 160 | yes | -1 | -482 |
+| 499 | 140 | yes | 0 | 40 |
+| 523, 547, 571, 595, 619, 643 | 120, 100, 80, 60, 40, 20 | yes | 0 | 40 |
+| 667 | 0 | yes | 0 | 40 |
+| 691 | -20 | no | 0 | 40 |
+| 810 | -20 | no | 0 | -79 |
+| 811 | 160 | yes | -1 | -80 |
+| 852, 876 | 140, 120 | yes | 0 | 40 |
+| 899 | 120 | yes | 0 | 17 |
+
+**Comparison.** `fun-upgrade-drive-local-asset` pins the R13 base-health
+control and the armor-5 transitions above, including each intervening
+inactive update. The replay starts with the observed grid position rounded to
+micro-units, infers a pre-tick-0 clock of -1 and applies the pose at 499.
+The two-car replay tool parks its unused second car, disables pair contact
+and compares only P0. Over 480–899 (420 ticks), all observed player integer
+fields, protection and signed clock agree. Planar position and velocity are
+within `1e-6`. This is one stationary world-46 hazard, one car model and
+one maximum-level upgrade. Other cause combinations and respawn locations are open.
+
+**Capture checks.** Attempts a and b missed the menus. The shim in c reached
+`STATE=DONE` with 900 updates, but a timed Return input ran before the window
+appeared, so the runner exited 1. The checker rejects that run. For a slow
+start the optional `--startup-delay` moves the whole click schedule together
+and omits that fixed Return. The default route is unchanged. Run e used the
+command below, with a delay of 225 s and 12 s between garage clicks. All
+readiness gates matched and the runner exited 0 with verified hooks and a
+restored profile hash. The files `fun_duel_emp.bin`, `fun_duel_special.bin`
+and `fun_upgrade_car.bin` were byte-identical in c and e. Only e counts as
+a successful armor-5 capture. Both d and e used shim SHA-256
+`4b2f939e622279a5cf1d49eee95531282ca9718271caafcebd2a2527004a519e`.
+
+**Lower-health control.** In `mcr13-r229-armor5-hazard-d` (delay 145 s, gap
+10 s) only the equivalent of one armor purchase took effect. Several timed
+clicks preceded garage readiness. The manifest requests level 5, but
+`+0x904` and initial health read 80, consistent with model 0 at level 1.
+The runner exited 0 and the profile hash was restored. The car reached 0 at
+571, -20 at 595, reactivated with 80 at 715 and was destroyed again at 852.
+All 420 player and clock samples agree at level 1. The checker rejects this
+capture as level 5. Add `--armor-run 1 analysis/raw/qa-harness/mcr13-r229-armor5-hazard-d`
+to include the control.
+
+**Reproduce.** Use a fresh name, the local gate references and the shim from
+the [damage replay instructions](MCR-13-DAMAGE-HANDLING-EFFECTS.md).
+The headless isolation smoke must succeed first.
+
+```sh
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt &&
+python3 analysis/qa_harness/build_shim.py &&
+python3 analysis/qa_harness/fun_upgrade_runtime.py --name mcr13-r229-repeat \
+  --model 0 --motor 0 --tires 0 --armor 5 --max-tick 900 \
+  --shim FUN_COURSE_RESOURCE=46 --shim FUN_PREPARE_POSE_TICK=499 \
+  --shim FUN_PREPARE_POSE=1031380,-999920,0,0,1000000,0 \
+  --shim FUN_DUEL_EMP_TRACE=1 --shim FUN_DUEL_SPECIAL_TRACE=1 \
+  --timeout 650 --iso /mnt/asphalt --gate-timeout 80 --gap 12 --startup-delay 225 \
+  --gate-refs analysis/raw/qa-harness/gate-refs/mcr13-r13-upg-refs-t3a3
+python3 analysis/qa_harness/check_fun_damage_replays.py \
+  --native-bin analysis/raw/qa-harness/bin/fun_pair_replay \
+  --armor-run 5 analysis/raw/qa-harness/mcr13-r229-repeat
+```
 
 ## Reproduce
 

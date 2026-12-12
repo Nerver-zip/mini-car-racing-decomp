@@ -695,11 +695,13 @@
   },
   "fn_00411b40": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser and machine-gun straight trajectories and one ID-3 world-41 speed/position sequence at ticks 504-510 are boundedly captured; native matches the seven ID-3 samples. Its tick-570 expiry is observed in the following FUN_00412ad0 edge call. Homing and broad bounds behavior remain unverified; ID-2 matches four original world-41 samples around launch and a direction change; broader trajectories remain open. One ID-8 stationary launch matches both native slots through tick 510.",
+   "scope": "Original Laser and machine-gun straight trajectories and one ID-3 world-41 speed/position sequence at ticks 504-510 are boundedly captured; native matches the seven ID-3 samples. Its tick-570 expiry is observed in the following FUN_00412ad0 edge call. Broad bounds behavior remains unverified; ID-2 matches four original world-41 samples around launch and a direction change; broader trajectories remain open. One ID-8 stationary launch matches both native slots through tick 510. R219 reproduces the Homing turn at tick 533 after a second shooter eliminates P1. The target identity is inferred from geometry.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md"
    ]
   },
   "fn_004117c0": {
@@ -756,11 +758,12 @@
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-    "docs/COMPARISON.md"
+    "docs/COMPARISON.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
    ]
   },
   "fn_0040f630": {
@@ -947,12 +950,13 @@
   },
   "fn_0040ef00": {
    "fidelity": "verified_bounded",
-   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified.",
+   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified. Own Clustermine contacts leave P0 active at zero in R225 and destroy P0 at -20 in R228. R226 matches a protected ID-3 hit.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
    ]
   },
   "fn_00420fb0": {
@@ -964,11 +968,12 @@
   },
   "fn_0040d380": {
    "fidelity": "verified_bounded",
-   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open.",
+   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open. R228 compares the prepared point loss at tick 621 and the 120-update interval to reactivation, including health, cause, clock and post-step penalty byte.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
-    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
    ]
   },
   "fn_0040c9f0": {
@@ -1070,11 +1075,13 @@
   },
   "fn_0040fcd0": {
    "fidelity": "verified_bounded",
-   "scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; a separate prepared Keep contact uses the original flag interaction and awards the first point. Definition-10 Ammo Up reload was separately prepared and compared.",
+   "scope": "Natural one-player world-41 CTF flag branch publishes carrier state on pickup; a separate prepared Keep contact uses the original flag interaction and awards the first point. Definition-10 Ammo Up reload was separately prepared and compared. R225 and R228 owner contacts match zero and negative health and R226 matches Ammo Up recharge of purchased protection.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
    ]
   },
   "fn_0040e480": {
@@ -1145,9 +1152,10 @@
   },
   "fn_0040ab00": {
    "fidelity": "verified_indirect",
-   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed.",
+   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation.",
    "evidence": [
-    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+    "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
    ]
   },
   "fn_0043dc50": {
@@ -1180,6 +1188,29 @@
    "evidence": [
     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md"
+   ]
+  },
+  "fn_00408470": {
+   "fidelity": "verified_bounded",
+   "scope": "The type-3 push scope is unchanged. The signed +0xb0c clock matches every sampled world-41 control and R228 update across 120 inactive updates and reactivation. Pre-tick-0 baseline inferred in QA. Other activation guards remain open.",
+   "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+   ]
+  },
+  "fn_0040e550": {
+   "fidelity": "verified_bounded",
+   "scope": "One prepared world-46 hazard contact matches 60 to 40 health at tick 539. Attribution after a prior opponent hit follows the push of +0xaa4 at 0x40e55d..0x40e563 and a native regression. The mixed case is unobserved.",
+   "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+   ]
+  },
+  "fn_0040ed20": {
+   "fidelity": "verified_bounded",
+   "scope": "World-41 R226 matches purchased Active Armor refill from 0 to 1 on a prepared Ammo Up contact after a Missile hit. This comparison omits replacement placement.",
+   "evidence": [
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
    ]
   }
  },

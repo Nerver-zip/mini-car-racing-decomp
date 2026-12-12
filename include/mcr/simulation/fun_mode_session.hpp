@@ -54,6 +54,9 @@ public:
     // An already-validated original destruction updates the matrix, including self.
     void record_combat_result(std::size_t attacker, std::size_t victim);
     [[nodiscard]] int combat_result(std::size_t attacker, std::size_t victim) const;
+    void probe_set_deathmatch_point(std::size_t participant) {
+        score_.probe_set_deathmatch_point(participant);
+    }
     void flagged_destruction_penalty(std::size_t participant);
     void flag_acquired(std::size_t participant);
     void flag_captured(std::size_t participant);

@@ -379,7 +379,7 @@ path produces, and it is the result recorded above.
   a slope is observed in three prepared course-43 runs. Under the open gate it reflects at the wall
   (tick 521, margin 0.020, and tick 519 on the pitched ramp, margin 0.045). Under the closed gate
   (the flat plateau shot, Z 0.79 over ground 0) it passes the wall without reflection.
-- Moving homing target: not run (only a stationary fixture is available through the probe).
+- Moving Homing targets were tested separately in the [multi-target runs](MCR-13-HOMING-MULTI-TARGET.md).
 - The `+05` value for ID 2 is not re-read from `fun_weapon_defs.bin`.
 - Nothing in this note covers consecutive ricochets, impact impulse or damage attribution.
   Airborne firing on a slope is observed for IDs 1 and 3-8 in [MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md).
@@ -411,7 +411,7 @@ neighbour.
 | 8 | Disruptor | no | no | O [t]  | O [a] | O [v] | O [v] | O [r] | O [v] | U | O [q] | O [n] | O [o] | O [p] | O [x] |
 | 9 | Cluster fragments | yes | yes | O [t] | O [a] | O [v] | O [v] | O [l] | O [v] | U | U | O [w] | O [w] | O [w] | O [x] |
 
-Counts (2026-12-11, after citation [x]): **109 of 120 cells observed** (100% of all 109 reachable cells); the remaining 11 untested cells are the 10 blocked world-40 overpass cells and 1 airborne rear-mine cell gated by `0x40b16e`. Earlier counts: 100 of 120 (citation [w]), 97 of 120 (citation [v] reruns), 95 of 120 (citation [v]), 85 of 120 (citation [v] initial), 73 of 120 (citation [u]). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
+Counts (2026-12-11, after citation [x]): **109 of 120 cells observed**. This counts observations only. The remaining 11 untested cells are the 10 blocked world-40 overpass cells and 1 airborne rear-mine cell gated by `0x40b16e`. Earlier counts: 100 of 120 (citation [w]), 97 of 120 (citation [v] reruns), 95 of 120 (citation [v]), 85 of 120 (citation [v] initial), 73 of 120 (citation [u]). The 12 cells added by citation [u] (crest, bank and layered for IDs 0, 3, 4, 5) are included. The flat column for IDs 3 to 9 was added later on 2026-12-11 (section 9, citation [t]); the earlier 66 figure below excludes it. This count includes the four cells added on
 2026-12-11: flat ground for IDs 0 and 1 (section 9, citation [s]) and the edge cells for IDs 0 and 8 (citation [r]). The 2026-12-11 slope-firing pass
 ([MCR-13-SLOPE-FIRING.md](MCR-13-SLOPE-FIRING.md)) added 34 cells (Down, Up and Corner for IDs 0-8, and
 Airborne for IDs 1 and 3-8). The follow and reflect columns are static
@@ -513,6 +513,15 @@ Citations (O cells):
   matched `fun_proj_compare.py` across 602 ticks with `first_count_mismatch: null`, `first_field_mismatch: null`,
   and `first_immunity_mismatch: null` (max XY `4.99e-9`..`2.43e-7`, max Z `5.93e-12`..`1.19e-7`, immunity checks
   16..2888). (`mcr13-w43-near-w0-a` timed out in the menu with `pose_applied: false` and was superseded by `w0-b`.)
+
+The 2026-12-11 native recheck used each run's `telemetry.bin` and
+`fun_proj_compare.py` at `2e-5` tolerance. The 48 runs in the
+[slope table](MCR-13-SLOPE-FIRING.md) and the nine [x] runs above total
+24,714 updates (48 × 402 plus 9 × 602) and 17,059 immunity checks.
+Counts, compared fields and immunity had no reported mismatch.
+Maximum absolute field error was `9.59e-7` or less. These replays take
+the shooter motion from telemetry. They test projectile behavior within
+those trajectories and do not independently validate the vehicle physics.
 
 Not run in these passes: the overpass (world 40, blocked) and the airborne rear-mine cell (gated by `0x40b16e`). The triangle
 vertex at zero distance is not run; the asset-free containment test on a course-10 hypotenuse point

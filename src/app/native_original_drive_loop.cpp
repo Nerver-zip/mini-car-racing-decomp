@@ -1335,8 +1335,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                   << " z=" << std::setprecision(17) << state.pos_z
                                   << " vel_z=" << state.vel_z << std::endl;
                 }
-                if (state.fun_self_source_this_tick)
-                    fun_combat->observe_self_source(kLocalParticipant);
+                fun_combat->observe_vehicle_self_damage(kLocalParticipant, state);
                 if (fun_rear_mines && fun_equipment) {
                     if (std::getenv("MCR_QA_FUN_REAR_CONTACT") && !fun_rear_mines->mines().empty() &&
                         (fun_session->ticks() == 425U || fun_session->ticks() == 440U)) {
@@ -1580,6 +1579,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         if (contact.damage_applied)
                             fun_combat->observe_attacker(contact.victim, contact.deployer);
                     }
+                    // The course-object pass can supply a later self cause (0x40e566).
+                    for (const auto& target : rear_targets)
+                        fun_combat->observe_vehicle_self_damage(target.participant, target.car);
                     if (qa_fun_telemetry && (rear_update.charge_consumed || rear_update.owner_contacts))
                         std::cout << "fun_qa_rear tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->rear_remaining
@@ -1633,10 +1635,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                                    local_render_anchor, coordinator_tick,
                                                    &cosmetic_rng.state(), &projectile_impacts);
                 if (was_active && !state.car_active) {
-                    if (state.fun_self_damage_penalty) {
-                        fun_session->flagged_destruction_penalty(kLocalParticipant);
-                        state.fun_self_damage_penalty = false;
-                    }
                     // Prepared original solo destructions before and after green
                     // had lap fields -1/0; broader lap guards remain open. A hosted
                     // attacker's kill is credited under the finish lock alone, as
@@ -1645,7 +1643,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const bool eligible = attacker && *attacker != kLocalParticipant
                         ? !state.finish_lock
                         : fun_combat->self_source_eligible(kLocalParticipant, state.finish_lock);
-                    fun_combat->destroyed(kLocalParticipant, *fun_session, eligible);
+                    fun_combat->finalize_destruction(kLocalParticipant, state, *fun_session, eligible);
                     if (callbacks.on_fun_combat_cues) {
                         // FUN_0040d380 enqueues key 364 with the driver position (MCR-13).
                         simulation::CombatCueLog death_cues;

@@ -74,6 +74,7 @@ def parse_proj_state(data: bytes) -> dict[int, dict]:
             slots.append({
                 **dict(zip(FIELDS, fx)),
                 "weapon_id": struct.unpack_from("<b", raw, 40)[0],
+                "owner": raw[0x29],
                 "layer": struct.unpack_from("<b", raw, 43)[0],
                 "lifetime": struct.unpack_from("<h", raw, 46)[0],
                 # Owner immunity byte (slot +0x2a; D-32 and FUN_004117c0 0x411901).

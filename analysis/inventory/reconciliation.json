@@ -273,6 +273,7 @@
   "DF": "formats/DATFILE.md",
   "DH": "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
   "DR": "analysis/evidence/DATFILE-READER.md",
+  "EC": "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
   "FE": "analysis/evidence/FRONTEND-INVESTIGATION.md",
   "FI": "analysis/evidence/FRONTEND-INTRO-DECODER.md",
   "FK": "analysis/evidence/FRONTEND-KEYBOARD.md",
@@ -290,6 +291,7 @@
   "FPL": "analysis/evidence/FUN-PLASMA-EDGE.md",
   "FT": "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
   "H": "docs/MCR-06-HANDOFF.md",
+  "HT": "analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md",
   "M5": "analysis/evidence/MCR-05-NATIVE-VEHICLE-RENDERER.md",
   "MT": "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
   "P": "formats/ASPHALT-DUELL-MESH-PAYLOAD.md",
@@ -1437,7 +1439,6 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
      "analysis/evidence/MCR-13-SPECIAL-VISUAL.md"
@@ -1612,7 +1613,6 @@
      "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
      "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
-     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
@@ -3200,7 +3200,6 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
-     "analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
@@ -5476,7 +5475,6 @@
      "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
      "analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md",
      "analysis/evidence/MCR-13-LAYERED-TERRAIN.md",
-     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "formats/ASPHALT-DUELL-COURSE-WORLD.md",
      "formats/ASPHALT-DUELL-VISIBILITY-MAP.md"
     ]
@@ -7116,21 +7114,23 @@
      "address": "0x00408470",
      "evidence_codes": [
       "R10Q",
-      "FKL"
+      "FKL",
+      "DH"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-START-GRID-QA.md",
-      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the type-3 push on the course-4 ramp jump (official `compare` MATCH with the `booster_push_ticks` channel exact over 1398 ticks) and courses 20/23 to 1e-5; original Fun respawn activation after 120 updates is observed in one natural world-41 Keep run",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the type-3 push on the course-4 ramp jump (official `compare` MATCH with the `booster_push_ticks` channel exact over 1398 ticks) and courses 20/23 to 1e-5; original Fun respawn activation after 120 updates is observed in one natural world-41 Keep run. The world-41 control and R228 match every sampled inactive decrement through respawn.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "The `+0xa10 == 5` arming variant (counter 120/3, doubled amplitude) is not modelled; no A-G course in the battery has that theme (course 4 is theme 4). The push's z-component `+0xa50` is written but never read anywhere in `.text` (byte-scan; only `+0xa48/+0xa4c` readers at `0x4086c1/0x4086d7`). Fresh standard setup resets row 0 `+0x795/+0x90c/+0xb0a` to zero, and inspected `FUN_0040d440` also clears `+0xb0a`; activation therefore precedes row 0 first physics call. The natural case covers one route and does not compare respawn pose; `+0xb64` at activation remains unobserved. See `MCR-10-COURSE-4-RAMP-JUMP.md` and `MCR-12-FUN-KEEP-CARRIER-LOSS.md`.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
      ],
-     "responsibility": "Per-driver activation gate called from `FUN_004201b0`; for zero `+0x795`, counts down `+0x90c`, then calls `FUN_0040ab00` when `+0xb0a` permits activation. A nonzero `+0x795` proceeds to `FUN_00408590` and `FUN_00408230`, then the type-3/4 booster loop (`0x408539..0x408576`): `FUN_0040cf60` hit test (radius 0.1f, mode -1/+1 from the record type) and `FUN_0040e480` with the record direction at `+0xc`; the push counter `+0xa54` and vector `+0xa48..+0xa50` follow.",
+     "responsibility": "Per-driver activation gate called from `FUN_004201b0`; for zero `+0x795`, counts down `+0x90c`, then calls `FUN_0040ab00` when `+0xb0a` permits activation. A nonzero `+0x795` proceeds to `FUN_00408590` and `FUN_00408230`, then the type-3/4 booster loop (`0x408539..0x408576`): `FUN_0040cf60` hit test (radius 0.1f, mode -1/+1 from the record type) and `FUN_0040e480` with the record direction at `+0xc`; the push counter `+0xa54` and vector `+0xa48..+0xa50` follow. The signed +0xb0c damage clock decrements before the active test (0x40847e..0x40849d).",
      "row_index": 204,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7195,7 +7195,7 @@
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for oriented ellipse projection, normal accumulation, sliding damping, and drift trigger against x86 instruction sequence",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for oriented ellipse projection, normal accumulation, sliding damping, and drift trigger against x86 instruction sequence. The attribution inputs match across the sampled respawn. A strike at the cutoff remains unobserved.",
      "implementation_status": "IMPLEMENTED",
      "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, then matches first post-activation XY/Z/yaw/pitch. Wheel anchors are approximated; the original edge and call were not recorded. The conditional billboard spawn is implemented with approximate RNG and draw order (D-13); event `0x170` at `0x409da2` is emitted by native and matches the captured course-0 ticks; see [collision investigation](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md). Barrier damage source now follows the 40-tick recent-hit window `+0xb0c`/`+0xa0c` (DH, D1); fidelity is still static only.",
      "mapping": "one_to_one",
@@ -7203,7 +7203,7 @@
       "src/simulation/original_physics.cpp",
       "tests/original_physics_test.cpp"
      ],
-     "responsibility": "Barrier collision response: transforms vehicle coordinates into an oriented bounding ellipse (1.5 longitudinal stretch), projects candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`).",
+     "responsibility": "Barrier collision response: transforms vehicle coordinates into an oriented bounding ellipse (1.5 longitudinal stretch), projects candidate barrier edges (`neighbor < 0`), accumulates inward unit normal vectors, restores world-space normal, performs composite penetration correction, evaluates speed-dependent restitution `0.99 + 0.5 * clamp(vn / speed, -1.0, 0.0)`, damps tangential velocity, and resets grip state to drift (`+0x8b4 = 0`, `+0x8b0 = 1`). The signed test at 0x409d03 selects self for +0xb0c <= 0.",
      "row_index": 227,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7288,20 +7288,22 @@
      "evidence_codes": [
       "R10Q",
       "FM",
-      "FKL"
+      "FKL",
+      "DH"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-START-GRID-QA.md",
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "NONE against original Fun respawn state",
+     "fidelity_text": "Bounded Fun reactivation in the world-41 control, R219 and R228. Health and cause match at ticks 772, 652 and 741 respectively. Both runs with a signed clock trace show -80 on reactivation.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Reset row 0 reaches this helper before its first `FUN_00408590` call on the inspected standard path. It rewrites XYZ only when its branch conditions hold; pre-update `+0xb64` and setup alias effects remain unknown. Native raises the car after 120 inactive ticks and uses the last valid face or initial-pose fallback; exact Fun-mode +0xb60, +0xaf8 and contact-state initialization are unknown; the single post-update comparison includes physics; full pose and other respawn branches remain open.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`. Static recovery: Also clears the low-health latch `+0xa14` at `0x40ab56`.",
+     "responsibility": "First-update activation helper reached from `FUN_00408470` when driver `+0x795` is zero and its activation timer expires. Sets `+0x795=1`, clears planar velocity and transient counters, then refreshes wheel/transform state; its XYZ face-average rewrite is conditional on `+0xaf8/+0xb64`. Static recovery: Also clears the low-health latch `+0xa14` at `0x40ab56`. The store at 0x40ab62 clears the +0xa0c cause to -1 and preserves +0xb0c.",
      "row_index": 183,
      "section": "MCR-07 scene submission and course-face consumers"
     }
@@ -7731,21 +7733,23 @@
       "R10L",
       "R111",
       "FM",
-      "FKL"
+      "FKL",
+      "DH"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
       "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
+      "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
+      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "One natural target-guided world-41 Keep trace observes active reset and full health after 120 updates; a prepared original destruction and native fixture both clear protection and the electronics mask, with a 120-update inactive interval",
+     "fidelity_text": "One natural target-guided world-41 Keep trace observes active reset and full health after 120 updates; a prepared original destruction and native fixture both clear protection and the electronics mask, with a 120-update inactive interval. R228 matches score 1 to 0 at tick 621, active state and reactivation at 741.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "The camera/car freeze uses the captured pose and velocity; sound `0x16c` matches the captured destruction tick; textured debris/material shading and lives counter `+0xaf4` remain unresolved. Fun uses a 120-update respawn and no Time Trial checkpoint pose; last-face placement is a bounded fallback. The prepared destruction sets health, source, mask, counter and protection synthetically; electronics-counter timing and general destruction/respawn state and pose remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [],
-     "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, electronics mask and protection, and raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`.",
+     "responsibility": "Destroyed-driver handler: clears `+0x795`, sets respawn timer `+0x90c = +0x8b8 (120)`, clears input latch, electronics mask and protection, and raises HUD event 7. The caller then spawns the 14-particle burst with `FUN_00410460`. Consumes +0x9ec before the coordinator credits the result (0x40d40c..0x40d432).",
      "row_index": 237,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7862,14 +7866,14 @@
      "evidence_codes": [],
      "evidence_docs": [],
      "fidelity_status": "NONE",
-     "fidelity_text": "`NONE` (static decode only)",
+     "fidelity_text": "A 20-point hit at 539 matches in mcr13-r13-haz46-a. Mixed attribution and shield cases are static plus native regression only.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Hazard sound not emitted natively (DH, D3). The 20-damage hit is armor-blockable and the cooldown is armed even when blocked, as native does.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
      ],
-     "responsibility": "Type-2 hazard handler (object kind 12): if `+0x7a8 == 0`, applies `FUN_0040ef00(20, self)` (result ignored) and arms `+0x7a8 = 24`; returns `+0x7ac == 0` for the sound gate.",
+     "responsibility": "Type-2 hazard handler (object kind 12): if `+0x7a8 == 0`, applies `FUN_0040ef00(20, self)` (result ignored) and arms `+0x7a8 = 24`; returns `+0x7ac == 0` for the sound gate. At 0x40e55d the source is always +0xaa4, even after a recent opponent hit.",
      "row_index": 234,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -8007,13 +8011,15 @@
     {
      "address": "0x0040ed20",
      "evidence_codes": [
-      "FM"
+      "FM",
+      "EC"
      ],
      "evidence_docs": [
-      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md"
+      "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact and natural drive-over `Ammo Up` (`mcr12-natural-ammo-up`, `weapon0_ammo: 0 -> 1` at tick `552`); natural depleted refill `0 -> 1` at tick `1011` and full-ammo drive-over with ammo unchanged at `3178` (`mcr13-pickup-route-f`, `mcr13-pickup-route-d`)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for a prepared original Ammo Up contact and natural drive-over `Ammo Up` (`mcr12-natural-ammo-up`, `weapon0_ammo: 0 -> 1` at tick `552`); natural depleted refill `0 -> 1` at tick `1011` and full-ammo drive-over with ammo unchanged at `3178` (`mcr13-pickup-route-f`, `mcr13-pickup-route-d`). R226 matches purchased protection 1 to 0 to 1 with a prepared Ammo Up at tick 650.",
      "implementation_status": "IMPLEMENTED",
      "limitations": "Static assignments are reproduced; a purchased original Jumpjet charge is consumed and restored by prepared Ammo Up contact, and naturally equipped `weapon0_id=1` is consumed and restored by natural drive-over `Ammo Up` (`id=419`/`id=423`); a fresh purchased Laser fire and prepared refill match the native contact fixture (round 38); other additional fields remain unverified. See [Jumpjet refill evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#purchased-jumpjet-ammo-up-restoration) and [natural Ammo Up evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-drive-over-ammo-up-collection-zero-state-injection). Weapon behavior is also in MCR-12 acceptance; this row covers reload only.",
      "mapping": "one_to_one",
@@ -8077,7 +8083,7 @@
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the theme-9 off-road `amount = 2` caller on course 27 (health trace matches 80\u219278\u219276\u219274 and later samples; `MCR-10-VOLCANIC-SURFACE.md`); one target-guided world-41 Keep route observes self source on damage, destruction and source reset on respawn, but the damage caller/amount sequence is not isolated",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the theme-9 off-road `amount = 2` caller on course 27 (health trace matches 80\u219278\u219276\u219274 and later samples; `MCR-10-VOLCANIC-SURFACE.md`); one target-guided world-41 Keep route observes self source on damage, destruction and source reset on respawn, but the damage caller/amount sequence is not isolated. R225 remains active at zero. R228 loses a point at -20.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Static decode complete (DH): armor window 15<d<1000, per-source callers, EMP-mine/EMP-missile damage always applied before the EMP armor check (DH). Shot-level and barrier attribution use `+0xa0c`/`+0xb0c` (40-tick window); the barrier and self-hazard latch now follow the source test (DH, D1). The countdown 1,000,000 self-damage sets the latch (DH, D2). Unmodelled: `+0xb90` (write-only) and type-2 hazard sound (DH, D3). The low-health latch, cosmetic draw schedule and bounded plume rendering are modelled; full-scene parity remains open (round 123). Visual (2026-12-11, `mcr13-v-armor-prot-a` against `mcr13-v-armor-ctrl-a`): a protected hit draws nothing; its caller `FUN_004117c0` skips the vehicle-hit impact (`0x411984..0x4119af`), so the control's tick-531 explosion is absent (`MCR-13-SPECIAL-VISUAL.md`). Round 7 runtime: Active armor on a prepared P1 absorbs a Missile hit (a blocked hit writes no `+0xa0c`/`+0xb0c`) and the second hit lands (`mcr13-t-armor-missile-a`, native exact on 402 ticks). Round 39: a prepared P1 charge blocks a purchased mine at tick 600 and is consumed, matching the native pair replay over 142 rows (`MCR-13-DAMAGE-HANDLING-EFFECTS.md`). Round 40: a purchased EMP mine deals 10 damage before the prepared P1 shield consumes its charge and blocks the EMP effect, matching 142 native replay rows.",
      "mapping": "one_to_one",
@@ -8085,7 +8091,7 @@
       "src/simulation/time_trial_session.cpp",
       "src/simulation/original_physics.cpp"
      ],
-     "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Protection blocks damage strictly between 15 and 1000, requests positional sound 416 and consumes one charge.",
+     "responsibility": "Applies damage: `+0x908 -= amount`, records cause `+0xa0c`, calls `FUN_0040c840` (health < 0). Protection blocks damage strictly between 15 and 1000, requests positional sound 416 and consumes one charge. Accepted hits set +0xb0c to 40. Only a self hit leaving health negative sets +0x9ec.",
      "row_index": 236,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -8237,17 +8243,19 @@
       "FNP",
       "FNK",
       "FKL",
-      "R13R"
+      "R13R",
+      "DH"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
       "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), natural depleted and full-ammo drive-overs with keys 419 and 423 (`mcr13-pickup-route-f`, `mcr13-pickup-route-d`), natural flag pickup with key 421 at tick 2540 (`mcr13-pickup-flag-audio-a`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, round 4 (2026-12-07) one purchased glue contact on a scripted P1 (`mcr13-glue-m4-rear-b`: flag at 601, speed 0 at 602, native exact), one prepared EMP-mine hit, and one prepared cluster contact on world 41; round 3 (2026-12-07): one purchased EMP-mine contact on a scripted opponent (`mcr13-emp-mine-m4-rear-a`: 10 damage at tick 600, mask 8, counter 360, P1 velocity matched to 1e-8; the glue flag is not observed)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for natural world-41/43 CTF and Keep pickup outcomes, natural world-41 definition-10 `Ammo Up` drive-over (`mcr12-natural-ammo-up`), natural depleted and full-ammo drive-overs with keys 419 and 423 (`mcr13-pickup-route-f`, `mcr13-pickup-route-d`), natural flag pickup with key 421 at tick 2540 (`mcr13-pickup-flag-audio-a`), one prepared Keep contact, one prepared owner mine hit, one prepared oil contact, one prepared glue contact, round 4 (2026-12-07) one purchased glue contact on a scripted P1 (`mcr13-glue-m4-rear-b`: flag at 601, speed 0 at 602, native exact), one prepared EMP-mine hit, and one prepared cluster contact on world 41; round 3 (2026-12-07): one purchased EMP-mine contact on a scripted opponent (`mcr13-emp-mine-m4-rear-a`: 10 damage at tick 600, mask 8, counter 360, P1 velocity matched to 1e-8; the glue flag is not observed). R225 and R228 match own Clustermine contact with 0 and -20 health respectively.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "The mine, oil, glue, EMP-mine and cluster-contact paths are integrated for the deployer and, from static R13R, for every other active participant (cause, attribution and the self-damage latch stay with the deployer); mine protection and impulse are static-derived; oil contact with other hazards and non-deployer runtime contact remain unverified. Round 21: mine contact (slot 13), EMP contact (slot 12 with slot 18 attached) and cluster contact records match the Original in native pair replays, and their RGB565 blits are exact (`mcr13-x2-mine-contact-pix-a`, `mcr13-x2-emp-mine-pix-a`). The Original and the native path both draw no cosmetic value on these spawns. A garage-bought standard mine (model 4 P0, prepared pose) hit a second driver on 2026-12-07 at tick 600 (`mcr13-mine-m4-rear-b`); the earlier blocked attempts used a model that cannot mount it ([QA harness](QA-HARNESS.md#garage-purchase-contact-pilots-mcr-13-2026-12-07-the-mine-path-was-unblocked)). Natural runs verify flag and `Ammo Up` outcomes (`id=419`/`423`), while rear-hazard contacts use prepared runs. Prepared protected standard and EMP mine contacts route positional key-416 requests through the rear update; native cue regressions match their observed positions ([round 43](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-43-rear-and-collision-shield-request-routing)). A prepared P1 Armor Up contact restores 20 to 60 with P0 unchanged, matching the native two-participant contact fixture (round 73); a separate prepared original Armor Up contact restores 20 to 60 and clears the low-health latch, with a positional key-420 request; the native contact fixture and cue match (round 37, `analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md`).",
      "mapping": "one_to_one",
@@ -8532,16 +8540,18 @@
       "FM",
       "FPL",
       "FMA",
-      "MT"
+      "MT",
+      "HT"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-PLASMA-EDGE.md",
       "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
-      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md"
+      "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
+      "analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser and machine-gun trajectories and one world-41 ID-3 speed/position sequence at ticks 504\u2013510; the x87 extended-precision advance (D5) matches prepared w42 Quantumtorpedo, Swarmer and w43 Quantumtorpedo over 602 ticks, XY within 5e-7",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser and machine-gun trajectories and one world-41 ID-3 speed/position sequence at ticks 504\u2013510; the x87 extended-precision advance (D5) matches prepared w42 Quantumtorpedo, Swarmer and w43 Quantumtorpedo over 602 ticks, XY within 5e-7. R219 matches an owner-0 Homing direction change one update after owner 2 destroys P1. Target identity is inferred.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Native supports a statically reconstructed ID-1 steering path and matches one original no-target launch and seven original samples with one injected three-target geometry; one moving-target pursuit is observed (round 4, `mcr13-homing-m4-mov-a`: P1 driven +Y, hit at tick 537, native exact); two prepared three-car pursuits with a moving and a parked opponent match native, including one moving-opponent hit; a target switch in the other run is inferred but not directly traced ([evidence](../analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md)). Natural multi-car pursuit and other target geometries remain unverified. Native advances straight IDs 0, 2, 3, 4, 5, 6, 7 and 8, including captured ID-3 acceleration and speed cap; ID-8's stationary launch and initial acceleration now match original samples through tick 510; its speed clamp remains native-only. ID-3 edge expiry is observed in the following `FUN_00412ad0` call; natural homing pursuit, broad bounds behavior and broader Plasma trajectories remain unverified. Four original ID-2 world-41 samples match native. See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md) and [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md).",
      "mapping": "one_to_one",

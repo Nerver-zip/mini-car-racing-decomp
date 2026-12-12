@@ -581,7 +581,19 @@ void test_local_shot_hits_hosted_and_credits_owner() {
     }
     check(respawned_at == 120U && host.car(0U).car_active && host.car(0U).current_health == 80,
           "hosted car respawns 120 updates after its destruction at full health");
-    check(!combat.source(1U).has_value(), "respawn clears the hosted car's attribution");
+    check(!combat.source(1U).has_value() && host.car(0U).fun_last_damage_source == -1 &&
+              host.car(0U).fun_recent_damage_ticks == -80 && host.car(0U).fun_self_index == 1,
+          "parked hosted car ages the damage clock and clears the source on respawn");
+    session.credited_elimination(1U, 0U);
+    std::vector<FunFrontProjectileWorld::Target> targets;
+    host.append_targets(targets);
+    auto& victim = *targets.front().car;
+    victim.current_health = -10;
+    record_fun_damage_penalty(victim, 1, 1);
+    victim.fun_self_source_this_tick = true;
+    check(host.post_step(session, combat) == 1 && !victim.fun_self_damage_penalty &&
+              session.combat_result(1U, 1U) == 1 && session.score(1U) == 0,
+          "a hosted self-destruction consumes the penalty and records one diagonal result");
 }
 
 // The hosted pipeline (host shots against the local car) reproduces the hits and

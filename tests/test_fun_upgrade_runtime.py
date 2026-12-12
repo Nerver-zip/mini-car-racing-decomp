@@ -18,6 +18,7 @@ from analysis.qa_harness.fun_upgrade_runtime import (  # noqa: E402
     build_clicks,
     build_named_clicks,
     decode_upgrade_car,
+    delay_menu_clicks,
 )
 
 MOTOR = (203, 193)
@@ -28,6 +29,15 @@ GARAGE_EXIT = (596, 456)
 
 
 class BuildClicksTest(unittest.TestCase):
+    def test_slow_startup_shifts_all_menu_steps_together(self) -> None:
+        route = build_named_clicks(0, 0, 0, 5, gap=5)
+        self.assertEqual(delay_menu_clicks(route, 0), route)
+        self.assertEqual(delay_menu_clicks(route, 200),
+                         [(t + 200, x, y, screen) for t, x, y, screen in route])
+        for invalid in (-1, 781 - route[-1][0]):
+            with self.assertRaises(ValueError):
+                delay_menu_clicks(route, invalid)
+
     def test_schedule_is_increasing_and_ends_with_start(self) -> None:
         clicks = build_clicks(2, 3, 2, 5)
         times = [t for t, _, _ in clicks]

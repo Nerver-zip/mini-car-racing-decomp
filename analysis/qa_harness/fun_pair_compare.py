@@ -2,11 +2,11 @@
 """Compare a two-car purchase or standoff pilot with the native two-car replay (MCR-13).
 
 Original rows (PE32 shim, read-only):
-  qa-io/fun_duel_emp.bin   88-byte rows per tick and participant: 14 u32 (tick, who,
-                           health, source, a0c, EMP mask, six EMP counters, glue, alive)
+  qa-io/fun_duel_emp.bin   88-byte rows per tick and participant: 14 words (tick, who,
+                           health, score, cause, EMP mask, six EMP counters, glue, alive)
                            then 4 float64 (planar vx, vy, position x, y).
   qa-io/fun_duel_pose.bin  64-byte rows: tick, who, pos x/y/z, forward x/y (float64),
-                           health, source, a0c, alive.
+                           health, score, cause, alive.
   qa-io/fun_proj_state.bin 472-byte rows (decoded by fun_proj_compare.parse_proj_state).
   qa-io/fun_refill.bin     60-byte rows; word 1 is P0 front slot 0 factor, word 3 its
                            remaining ammunition.
@@ -22,9 +22,8 @@ Usage:
       [--end-tick 900] [--dat extracted/asphalt-duell/datfile.dat] [--world 41]
       [--p1-weapon ID:ROUNDS] [--extra ID:LEVEL]
 
---p1-weapon makes participant 1 the shooter (FUN_PAIR_P1_WEAPON; its fire key is the 0x40 bit of
-the manifest p1_keys). The projectile trace then follows P1's front pool and is compared with the
-native P1 shots. --extra equips P0 with the garage extra (0 Jumpjets, 1 Nitro, charge = LEVEL) and
+The buy1 and buy2 purchases equip participants 1 and 2. --p1-weapon overrides rounds.
+The Original pool interleaves owners. Compare each owner's slots with its native pool. --extra equips P0 with the garage extra (0 Jumpjets, 1 Nitro, charge = LEVEL) and
 adds the charge and boost-timer comparison from fun_extra.bin (round 16).
 """
 
@@ -44,26 +43,60 @@ sys.path.insert(0, str(HERE))
 from fun_proj_compare import half_extent_bits, parse_proj_state  # noqa: E402
 
 ROOT = HERE.parents[1]
-EMP_ROW = struct.Struct("<14I4d")
+EMP_ROW = struct.Struct("<IIiii9I4d")
 POSE_ROW = struct.Struct("<II5diiiI")
 REFILL_ROW = struct.Struct("<15I")
-INT_FIELDS = ("health", "emp_mask", "emp0", "emp1", "emp2", "emp3", "emp4", "emp5", "glue")
+INT_FIELDS = ("health", "alive", "score", "cause", "emp_mask", "emp0", "emp1", "emp2", "emp3", "emp4", "emp5", "glue")
 DBL_FIELDS = ("vx", "vy", "x", "y")
 # Native CSV columns for 'p' rows (kind, tick, id, active, health, protection, emp_mask,
 # emp0..emp5, x, y, vx, vy, ammo) and 's' rows (kind, tick, id, slot, x, y, z, dx, dy,
 # dz, speed, ground, weapon, layer, lifetime, hit_mask).
-P_COLS = {"health": 4, "protection": 5, "emp_mask": 6, "emp0": 7, "emp1": 8, "emp2": 9,
+P_COLS = {"alive": 3, "health": 4, "protection": 5, "emp_mask": 6, "emp0": 7, "emp1": 8, "emp2": 9,
           "emp3": 10, "emp4": 11, "emp5": 12, "x": 13, "y": 14, "vx": 15, "vy": 16, "ammo": 17,
-          "glue": 18, "extra_remaining": 23, "booster_timer": 24}
-# fun_duel_special.bin (shim FUN_DUEL_SPECIAL_TRACE): 9 u32 per row and participant.
-SPECIAL_ROW = struct.Struct("<9I")
+          "glue": 18, "extra_remaining": 23, "booster_timer": 24, "cause": 26,
+          "recent_ticks": 27, "score": 28, "penalty": 29}
+# Signed health, score, cause and recent-hit clock in fun_duel_special.bin.
+SPECIAL_ROW = struct.Struct("<IIiiiIIIi")
 REAR_HEAD = struct.Struct("<4I")  # fun_rear_objects.bin row head (tick, rear ID, ammo, latch)
 REAR_POOL_BYTES = 600 * 32
 # Rear item kinds in the original pool and the native definition numbers (0 mine, 1 oil,
 # 2 glue, 3 EMP mine, 4 cluster). Pool kinds 9, 10 and 12 are world pickups.
 REAR_KINDS = range(5)
 FRONT_PURCHASE_IDS = {1: 4, 2: 0, 3: 3, 4: 2, 5: 8, 6: 6, 7: 5, 8: 1, 9: 7}
-S_COLS = {"x": 4, "y": 5, "z": 6, "dx": 7, "dy": 8, "dz": 9, "speed": 10, "ground": 11}
+S_COLS = {"weapon_id": 12, "x": 4, "y": 5, "z": 6, "dx": 7, "dy": 8, "dz": 9, "speed": 10, "ground": 11}
+
+
+def front_purchase(purchase):
+    """Resolve a single garage purchase using list order and level-one capacity."""
+    if not purchase or not purchase.startswith("weapon:"):
+        return None
+    cell = int(purchase.split(":")[1])
+    if cell not in FRONT_PURCHASE_IDS:
+        raise ValueError(f"unknown front purchase cell {cell}")
+    weapon = FRONT_PURCHASE_IDS[cell]
+    return f"{weapon}:{10 if weapon == 0 else 1}"
+
+
+def poll_spans(spans):
+    """Align only front fire to the first six-tick poll in a half-open span."""
+    for start, end, mask in spans:
+        if mask & ~0x40:
+            yield start, end, mask & ~0x40
+        first = -(-start // 6) * 6
+        if mask & 0x40 and first < end:
+            yield first, end, 0x40
+
+
+def ammo_contact(path: Path, who: int) -> str:
+    """FUN_PREPARE_REFILL=3 uses the first active definition 10 in pool order."""
+    pool = path.read_bytes()
+    obj = struct.Struct("<fffhhiiii")
+    if len(pool) != 600 * obj.size:
+        raise ValueError("expected a complete 600-slot pickup pool")
+    for x, y, z, definition, _, active, *_ in obj.iter_unpack(pool):
+        if definition == 10 and active >= 0:
+            return f"{who}:{x},{y},{z}"
+    raise ValueError("no active Ammo Up pickup in the recorded pool")
 
 
 def verify_purchased_rear(path: Path, expected_id: int, sample_tick: int) -> dict:
@@ -114,14 +147,14 @@ def verify_purchased_front(path: Path, expected_id: int) -> dict:
 def read_emp(path: Path) -> dict[tuple[int, int], dict]:
     data = path.read_bytes()
     out = {}
-    for off in range(0, len(data) - EMP_ROW.size + 1, EMP_ROW.size):
-        v = EMP_ROW.unpack_from(data, off)
-        rec = dict(zip(("tick", "who", "health", "source", "a0c", "emp_mask", "emp0", "emp1",
+    for v in EMP_ROW.iter_unpack(data):
+        rec = dict(zip(("tick", "who", "health", "score", "cause", "emp_mask", "emp0", "emp1",
                         "emp2", "emp3", "emp4", "emp5", "glue", "alive"), v[:14]))
         rec.update(dict(zip(DBL_FIELDS, v[14:])))
-        # The shim stores health as an unsigned word; a destroyed car reads as negative.
-        rec["health"] = rec["health"] - (1 << 32) if rec["health"] >= (1 << 31) else rec["health"]
-        out[(rec["tick"], rec["who"])] = rec
+        key = rec["tick"], rec["who"]
+        if key in out:
+            raise ValueError(f"duplicate player sample {key}")
+        out[key] = rec
     return out
 
 
@@ -175,34 +208,32 @@ def compare_players(emp: dict, native: dict, ticks: range, who_list=(0, 1)) -> d
 
 
 def require_player_rows(comparison: dict, ticks: range) -> None:
-    """Reject a comparison that did not actually compare every requested participant."""
-    missing = [name for name, fields in comparison.items() if not fields]
+    """Require an overlapping row for every participant at every requested tick."""
+    missing = [name for name, fields in comparison.items()
+               if not fields or any(values["rows"] != len(ticks) for values in fields.values())]
     if missing:
-        raise ValueError("no overlapping Original/native player rows in comparison window "
+        raise ValueError("missing Original/native player rows in comparison window "
                          f"{ticks.start}..{ticks.stop - 1}: {', '.join(missing)}")
 
 
 def compare_special(path: Path, native: dict, ticks: range, who_list=(0, 1)) -> dict:
-    """Owner-hit state: health and protection (+0xb8c) per tick and participant.
-
-    Only ticks where both sides have a row are compared. `protection` is the Active armor
-    charge the native CombatScenario reports (equipment special_remaining).
-    """
-    data = path.read_bytes()
-    orig: dict[tuple[int, int], tuple] = {}
-    for off in range(0, len(data) - SPECIAL_ROW.size + 1, SPECIAL_ROW.size):
-        v = SPECIAL_ROW.unpack_from(data, off)
-        orig[(v[0], v[1])] = v
-    report: dict = {}
+    """Compare signed +0xb0c even through inactivity and reactivation."""
+    orig = {}
+    for row in SPECIAL_ROW.iter_unpack(path.read_bytes()):
+        key = row[:2]
+        if key in orig:
+            raise ValueError(f"duplicate special sample {key}")
+        orig[key] = row
+    report = {}
+    columns = {"health": 2, "score": 3, "cause": 4, "protection": 7, "recent_ticks": 8}
     for who in who_list:
-        rows = {"health": [], "protection": []}
+        rows = {field: [] for field in columns}
         for t in ticks:
             o, n = orig.get((t, who)), native.get((t, who))
             if o is None or n is None:
-                continue
-            rows["health"].append((t, float(o[2] - (1 << 32) if o[2] >= (1 << 31) else o[2]),
-                                   n["health"]))
-            rows["protection"].append((t, float(o[7]), n["protection"]))
+                raise ValueError(f"missing special sample at tick {t} for participant {who}")
+            for field, idx in columns.items():
+                rows[field].append((t, o[idx], n[field]))
         per = {}
         for field, vals in rows.items():
             if not vals:
@@ -218,25 +249,44 @@ def compare_special(path: Path, native: dict, ticks: range, who_list=(0, 1)) -> 
     return report
 
 
-def compare_shots(orig: dict, native: dict, ticks: range, tol: float, shooter: int = 0) -> dict:
+def compare_shots(orig: dict, native: dict, ticks: range, tol: float) -> dict:
+    # Preserve slot order within each owner's pool. Missing or truncated rows
+    # are not observations of an empty pool.
+    by_tick = {}
+    for (tick, who, slot), shot in sorted(native.items()):
+        by_tick.setdefault(tick, {}).setdefault(who, []).append(shot)
     worst = 0.0
-    first = None
-    count_mismatch = None
+    first = count_mismatch = first_missing = None
+    counts = {}
+    compared = 0
     for t in ticks:
-        slots = orig.get(t, {}).get("slots", [])
-        mine = sorted((k[2], v) for k, v in native.items() if k[0] == t and k[1] == shooter)
-        if len(slots) != len(mine):
-            if count_mismatch is None:
-                count_mismatch = (t, len(slots), len(mine))
+        row = orig.get(t)
+        if row is None or row["count"] != len(row["slots"]):
+            if first_missing is None:
+                first_missing = t
             continue
-        for s, (_, n) in zip(slots, mine):
-            for field in S_COLS:
-                d = abs(s[field] - n[field])
-                worst = max(worst, d)
-                if d > tol and first is None:
-                    first = (t, field)
+        compared += 1
+        owners = {}
+        for shot in row["slots"]:
+            owners.setdefault(shot["owner"], []).append(shot)
+        mine = by_tick.get(t, {})
+        for who in sorted(owners.keys() | mine.keys()):
+            slots, local = owners.get(who, []), mine.get(who, [])
+            if len(slots) != len(local):
+                if count_mismatch is None:
+                    count_mismatch = (t, len(slots), len(local), who)
+                continue
+            counts[who] = counts.get(who, 0) + len(slots)
+            for s, n in zip(slots, local):
+                for field in S_COLS:
+                    d = abs(s[field] - n[field])
+                    worst = max(worst, d)
+                    if d > tol and first is None:
+                        first = (t, field, who)
     return {"max_abs_diff": worst, "first_field_mismatch": first,
-            "first_count_mismatch": count_mismatch, "tolerance": tol}
+            "first_count_mismatch": count_mismatch, "tolerance": tol,
+            "ticks_compared": compared, "first_incomplete_tick": first_missing,
+            "slots_compared_by_owner": counts}
 
 
 def read_native_rear(text: str) -> dict[int, list[tuple]]:
@@ -455,7 +505,7 @@ def main() -> int:
     ap.add_argument("--collision", action="store_true",
                     help="enable the native car-to-car step (FUN_PAIR_VEHICLE_COLLISIONS) with the "
                          "original's extents, mass and P0 Ram-Booster flag from fun_collision_calls.bin")
-    ap.add_argument("--extra-models", default="",
+    ap.add_argument("--extra-models", type=lambda value: [int(m) for m in value.split(",")], default=[],
                     help="comma list of vehicle model indices for participants 2, 3, ... (parked, "
                          "each at its FUN_PREPARE_POSE_CAR<N> pose, else its traced tick-0 pose; "
                          "manifest p2_keys script participant 2); empty = two-car run")
@@ -496,13 +546,13 @@ def main() -> int:
     # Three-car and larger runs (MCR-13): a car with its own prepared pose in the shim config
     # (FUN_PREPARE_POSE_CAR<N>, micro-units, exact on both sides) starts from that pose at
     # tick 0. Without one, its start is the traced tick-0 pose, as P1 is in the two-car form.
-    shim_extra = dict(item.split("=", 1) for item in manifest.get("shim_config_extra") or [])
+    extras = dict(item.split("=", 1) for item in manifest.get("shim_config_extra") or [])
 
     def start_words(who: int) -> list[str]:
         """Six replay words for participant `who`: x, y, z, yaw, fx, fy."""
         key = f"FUN_PREPARE_POSE_CAR{who}"
-        if key in shim_extra:
-            return [str(int(v)) for v in shim_extra[key].split(",")]
+        if key in extras:
+            return [str(int(v)) for v in extras[key].split(",")]
         row = pose[(0, who)]
         yaw = math.atan2(row[6], row[5])
         return [dbl_hex(row[2]), dbl_hex(row[3]), dbl_hex(row[4]), dbl_hex(yaw),
@@ -540,8 +590,13 @@ def main() -> int:
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
     env["FUN_PAIR_LEVELS"] = args.levels
+    p1_weapon = front_purchase(manifest.get("buy1"))
     if args.p1_weapon is not None:
-        env["FUN_PAIR_P1_WEAPON"] = args.p1_weapon
+        if p1_weapon and p1_weapon.split(":")[0] != args.p1_weapon.split(":")[0]:
+            raise SystemExit("P1 front ID disagrees with the requested purchase")
+        p1_weapon = args.p1_weapon
+    if p1_weapon:
+        env["FUN_PAIR_P1_WEAPON"] = p1_weapon
     if args.extra is not None:
         env["FUN_PAIR_EXTRA"] = args.extra
     # Participants 2 and up (parked): FUN_PAIR_EXTRA_CARS entries "model,x,y,z,yaw,fx,fy".
@@ -551,12 +606,17 @@ def main() -> int:
             for who, model in enumerate(args.extra_models, start=2))
     participants = 2 + len(args.extra_models)
     # Driver 2 scripted spans (manifest p2_keys, shim P2KEY, round 10): replayed on participant 2,
-    # the first extra car. Front and rear bits are not used by the driver-2 pilots.
+    # the first extra car. The R219 P2 purchase is a one-round Swarmer.
+    p2_weapon = front_purchase(manifest.get("buy2"))
+    if p2_weapon:
+        if not args.extra_models:
+            raise SystemExit("P2 purchase needs --extra-models")
+        env["FUN_PAIR_P2_WEAPON"] = p2_weapon
     p2_keys = manifest.get("p2_keys") or []
     if p2_keys:
         if not args.extra_models:
             raise SystemExit("manifest has p2_keys: pass --extra-models 0 (driver 2 is participant 2)")
-        env["FUN_PAIR_EXTRA_KEYS"] = "2=" + ",".join(f"{s}:{e}:{m}" for s, e, m in p2_keys)
+        env["FUN_PAIR_EXTRA_KEYS"] = "2=" + ",".join(f"{s}:{e}:{m}" for s, e, m in poll_spans(p2_keys))
     # Scripted spans of the pilot (manifest [start, end, mask], half-open like the shim's
     # KEY / P1KEY lookup). P0 steering, throttle and rear spans are replayed. The front bit
     # (0x40) is dropped: the front trigger is the --fire-tick window, which the replay sets
@@ -566,7 +626,6 @@ def main() -> int:
         env["FUN_PAIR_P0_KEYS"] = ",".join(f"{s}:{e}:{m}" for s, e, m in p0_keys)
     # Prepared states from the shim extras (purchase runner --shim): Active armor on a car
     # (FUN_PREPARE_ACTIVE_ARMOR=N) and a second front round (FUN_PREPARE_FRONT_TICK/CAR/ID).
-    extras = dict(item.split("=", 1) for item in manifest.get("shim_config_extra") or [])
     if extras.get("FUN_PREPARE_ACTIVE_ARMOR") is not None:
         env[f"FUN_PAIR_P{int(extras['FUN_PREPARE_ACTIVE_ARMOR'])}_PROTECTION"] = "1"
     # A garage Active armor for participant 1 (--buy1 special:2) starts with the same state.
@@ -579,6 +638,14 @@ def main() -> int:
             except ValueError as exc:
                 raise SystemExit(str(exc)) from exc
         env["FUN_PAIR_P1_PROTECTION"] = "1"
+        env["FUN_PAIR_P1_ARMOR_INSTALLED"] = "1"
+    if extras.get("FUN_PREPARE_REFILL") == "3":
+        env["FUN_PAIR_AMMO_CONTACT"] = ammo_contact(
+            qa / "fun_object_pool.bin", int(extras.get("FUN_PREPARE_REFILL_CAR", 0)))
+    if extras.get("FUN_PREPARE_ARMOR_LOW_HEALTH") == "1":
+        env["FUN_PAIR_LOW_HEALTH"] = "1"
+    if extras.get("FUN_PREPARE_DEATHMATCH_POINT") == "1":
+        env["FUN_PAIR_DEATHMATCH_POINT"] = "1"
     if extras.get("FUN_PREPARE_FRONT_TICK"):
         if int(extras.get("FUN_PREPARE_FRONT_CAR", "0")) != 0:
             raise SystemExit("the native second-round replay supports P0 only")
@@ -586,17 +653,13 @@ def main() -> int:
     # Front holds of P0 (the 0x40 bit of each span, from the first 6-tick poll at or after its
     # start to its end): one window per press. Passed to the replay as FUN_PAIR_FIRE_SPANS, so
     # a two-press pilot replays both windows; a single press matches --fire-tick..--hold-until.
-    fire_spans = []
-    for s_, e_, m_ in (manifest.get("p0_keys") or []):
-        if m_ & 0x40:
-            first_poll = -(-s_ // 6) * 6
-            if first_poll <= e_:
-                fire_spans.append(f"{first_poll}:{e_}")
-    if fire_spans:
-        env["FUN_PAIR_FIRE_SPANS"] = ",".join(fire_spans)
+    p0_spans = manifest.get("p0_keys") or []
+    if any(m & 0x40 for _, _, m in p0_spans):
+        env["FUN_PAIR_FIRE_SPANS"] = ",".join(
+            f"{s}:{e}" for s, e, m in poll_spans(p0_spans) if m == 0x40)
     p1_keys = manifest.get("p1_keys") or []
     if p1_keys:
-        env["FUN_PAIR_P1_KEYS"] = ",".join(f"{s}:{e}:{m}" for s, e, m in p1_keys)
+        env["FUN_PAIR_P1_KEYS"] = ",".join(f"{s}:{e}:{m}" for s, e, m in poll_spans(p1_keys))
     # The rear item: --rear-id if given, else a garage defense purchase defense:N (list cell
     # 1..5) gives one charge of definition N-1 (0 mine, 1 oil, 2 glue, 3 EMP mine, 4 cluster).
     purchase = str(manifest.get("purchase") or "")
@@ -679,6 +742,13 @@ def main() -> int:
     if special_path.is_file():
         summary["special"] = compare_special(special_path, nat_players, ticks,
                                              who_list=range(participants))
+    if extras.get("FUN_PREPARE_DEATHMATCH_POINT") == "1":
+        penalty = struct.Struct("<6i")
+        rows = {r[0]: r for r in penalty.iter_unpack((qa / "fun_penalty.bin").read_bytes())}
+        summary["penalty_latch"] = {
+            "rows": len(ticks),
+            "first_diff_tick": first_diff([(t, rows[t][4], nat_players[t, 0]["penalty"])
+                                           for t in ticks], 0)}
     if args.extra is not None:
         summary["extra"] = compare_extra(read_extra_charge(qa / "fun_extra.bin"),
                                          read_boost_timer(qa / "telemetry.bin"), nat_players,
@@ -686,10 +756,7 @@ def main() -> int:
     proj_path = qa / "fun_proj_state.bin"
     if proj_path.is_file():
         orig_proj = parse_proj_state(proj_path.read_bytes())
-        # fun_proj_state follows the front pool of the shooter (P0 in the two-car runs, P1 when
-        # --p1-weapon is set; the round-15 EMP trace starts at P1's muzzle).
-        shooter = 1 if args.p1_weapon is not None else 0
-        summary["projectiles"] = compare_shots(orig_proj, nat_shots, ticks, args.tolerance, shooter)
+        summary["projectiles"] = compare_shots(orig_proj, nat_shots, ticks, args.tolerance)
     from fun_proj_compare import compare_impact_effects  # noqa: E402
     summary["impact_effects"] = compare_impact_effects(qa, native.stderr, args.end_tick)
     (args.run_dir / "pair_compare.json").write_text(json.dumps(summary, indent=2) + "\n",

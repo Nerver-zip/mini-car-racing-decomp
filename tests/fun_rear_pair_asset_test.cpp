@@ -387,6 +387,147 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    // mcr13-v-armor-ctrl-a and R226 use the same prepared P0 pose.
+    // Only the control prepares a second round. R226 moves P1 to the
+    // captured pickup and lets the normal contact pass resolve the charge.
+    for (const bool protected_target : {false, true}) {
+        const auto model = protected_target ? model_van : model_micro;
+        const auto& view = protected_target ? *view_van : *view_micro;
+        auto p0 = make_spec(0, model, view, p1_grid_pose);
+        auto p1 = make_spec(1, model, view, p1_grid_pose);
+        p0.front_weapon_ids = {3, -1, -1};
+        p0.muzzle_half_extent = original_model_start_half_extent(view);
+        p0.equipment.front[0] = {1U, 1U, 1U};
+        apply_span(p0.script, 504, 506, 0x40);
+        if (protected_target) {
+            p1.initial.pos_x = 4.8526463568159741;
+            p1.initial.pos_y = -2.4862428307533264;
+            p1.equipment.special_capacity = p1.equipment.special_remaining = 1U;
+        } else {
+            apply_span(p0.script, 624, 626, 0x40);
+        }
+        CombatScenarioConfig config;
+        config.participants = {p0, p1};
+        CombatScenario scenario(course, config);
+        for (unsigned t = 0; t <= (protected_target ? 700U : 900U); ++t) {
+            if (t == 499U)
+                scenario.probe_set_car_pose(0, 5.482646, -2.439214, 0, 3.141593, 0, 0);
+            if (t == 600U && !protected_target) scenario.probe_set_front_remaining(0, 0, 1);
+            if (t == 650U && protected_target) {
+                constexpr float x = 3.2445969581604F, y = -3.8188905715942F;
+                scenario.probe_set_pickups({FunInitialPickup{{{x, y, 0}}, 10U}});
+                scenario.probe_set_car_position(1, x, y, 0.01F);
+            }
+            scenario.step();
+            const auto& victim = scenario.car(1);
+            if (protected_target && t >= 499U) {
+                check(victim.current_health == 100 && victim.fun_last_damage_source == -1 &&
+                          scenario.equipment(1).special_remaining == (t < 529U || t >= 650U),
+                      "R226 Missile consumes protection and Ammo Up refills it without a hit");
+            } else if (!protected_target && t >= 652U) {
+                check(victim.car_active == (t >= 772U) && victim.current_health == (t < 772U ? -20 : 60) &&
+                          victim.fun_recent_damage_ticks == 692 - static_cast<int>(t) &&
+                          victim.fun_last_damage_source == (t < 772U ? 0 : -1) &&
+                          fun_barrier_damage_source(victim) == (t < 692U ? 0 : 1),
+                      "control: signed clock, cause and barrier attribution across respawn");
+            }
+        }
+    }
+    {
+        // R219. P2 fires six shots at 504. P0's Homing is already in
+        // flight when P1 is destroyed. The next update turns toward P2.
+        auto p0 = make_spec(0, model_van, *view_van, p1_grid_pose);
+        auto p1 = make_spec(1, model_micro, *view_micro, p1_grid_pose);
+        auto p2 = make_spec(2, model_van, *view_van, p1_grid_pose);
+        p1.initial.pos_x = p2.initial.pos_x = 4.852646;
+        p1.initial.pos_y = -2.439214;
+        p1.initial.yaw = 3.141593;
+        p1.initial.forward_x = -1.0;
+        p1.initial.forward_y = 0.0;
+        p2.initial.pos_y = -3.0;
+        p2.initial.yaw = 1.570796;
+        p0.front_weapon_ids = {1, -1, -1};
+        p2.front_weapon_ids = {5, -1, -1};
+        p0.muzzle_half_extent = p2.muzzle_half_extent = homing_muzzle_half_extent;
+        p0.equipment.front[0] = p2.equipment.front[0] = {1U, 1U, 1U};
+        apply_span(p2.script, 504, 506, 0x40);
+        apply_span(p0.script, 510, 516, 0x40);
+        CombatScenarioConfig config;
+        config.participants = {p0, p1, p2};
+        CombatScenario scenario(course, config);
+        for (unsigned t = 0; t <= 652U; ++t) {
+            if (t == 499U)
+                scenario.probe_set_car_pose(0, 5.482646, -2.439214, 0, 3.141593, 0, 0);
+            scenario.step();
+            if (t == 510U)
+                check(scenario.shots(0).size() == 1 && scenario.shots(2).size() == 6,
+                      "R219 simultaneous Homing and Swarmer pools");
+            if (t == 532U || t == 533U) {
+                const double dy = t == 532U ? -3.8186414e-8 : -0.00975191314;
+                check(scenario.car(1).current_health == -60 && scenario.car(1).fun_last_damage_source == 2 &&
+                          scenario.shots(0).size() == 1 &&
+                          std::abs(scenario.shots(0)[0].motion.direction.y - dy) < 1.e-6,
+                      "R219 Homing turns the update after P2 eliminates P1");
+            }
+        }
+        check(scenario.session().score(2) == 1 && scenario.car(1).car_active &&
+                  scenario.car(1).fun_last_damage_source == -1 && scenario.car(1).fun_recent_damage_ticks == -80,
+              "R219 P1 reactivation clears P2 credit on the car but preserves P2 score");
+    }
+
+    // R225 and R228. Both owners return to a purchased Clustermine.
+    // In R225 the first 40 damage comes from P1. Only R228 starts the
+    // encounter with prepared low health and a Deathmatch point.
+    for (const bool lethal : {false, true}) {
+        auto p0 = make_spec(0, model_cluster, *view_cluster, p1_grid_pose);
+        auto p1 = make_spec(1, model_van, *view_van, p1_grid_pose);
+        p1.initial.pos_x = 4.852646;
+        p1.initial.pos_y = -3.5;
+        p1.initial.yaw = 1.570796;
+        if (!lethal) {
+            p1.front_weapon_ids = {1, -1, -1};
+            p1.equipment.front[0] = {1U, 1U, 1U};
+            p1.muzzle_half_extent = homing_muzzle_half_extent;
+            apply_span(p1.script, 504, 506, 0x40);
+        }
+        p0.rear_weapon_id = rear_cluster;
+        p0.equipment.rear_remaining = 1U;
+        apply_span(p0.script, 530, 536, 0x80);
+        apply_key_span(p0.script, 537, lethal ? 570 : 562, 1);
+        apply_key_span(p0.script, lethal ? 570 : 563, 650, 2);
+        CombatScenarioConfig config;
+        config.participants = {p0, p1};
+        CombatScenario scenario(course, config);
+        for (unsigned t = 0; t <= (lethal ? 800U : 780U); ++t) {
+            if (t == 490U && lethal) {
+                scenario.probe_set_health(0, 20);
+                scenario.probe_set_deathmatch_point(0);
+            }
+            if (t == 499U)
+                scenario.probe_set_car_pose(0, 4.852646, -2.139214, 0, 3.141593, 0, 0);
+            scenario.step();
+            const auto& owner = scenario.car(0);
+            if (!lethal && t >= 567U) {
+                check(owner.car_active && owner.current_health == (t < 615U ? 40 : 0) &&
+                          owner.fun_last_damage_source == (t < 615U ? 1 : 0) &&
+                          !owner.fun_self_damage_penalty && scenario.session().combat_result(0, 0) == 0,
+                      "R225 zero health keeps P0 active and records no destruction");
+            }
+            if (lethal && t >= 490U && t < 621U)
+                check(scenario.session().score(0) == 1 && owner.current_health == 20,
+                      "R228 prepared point survives until owner contact");
+            if (lethal && t >= 621U) {
+                check(owner.car_active == (t >= 741U) && owner.current_health == (t < 741U ? -20 : 80) &&
+                          owner.fun_last_damage_source == (t < 741U ? 0 : -1) &&
+                          owner.fun_recent_damage_ticks == 661 - static_cast<int>(t) &&
+                          !owner.fun_self_damage_penalty && scenario.session().score(0) == 0 &&
+                          scenario.session().combat_result(0, 0) == 1 &&
+                          scenario.session().combat_result(0, 1) == 0,
+                      "R228 self-destruction consumes one point and respawns after 120 updates");
+            }
+        }
+    }
+
     // Prepared Active Armor and purchased standard mine: mcr13-r39-armored-mine-a.
     {
         Setup setup{model_van, p0_rear_pose, 0, 500U, 506U, 0x85U, 545U,

@@ -1622,9 +1622,6 @@ bool step_original_vehicle_motion(
 
     state.fun_self_source_this_tick = false;
     state.fun_shield_block_position.reset();
-    // FUN_00408470 decrements the recent-hit window once per tick, before the
-    // physics step (0x408491..0x408497).
-    if (state.fun_recent_damage_ticks > 0) --state.fun_recent_damage_ticks;
 
     // FUN_0040ef00 consumes one protection charge for damage in (15, 1000).
     // A blocked hit leaves health and the self-damage latch untouched. Callers
@@ -2243,6 +2240,7 @@ void step_original_vehicle_contact(
             // +0xa0c and +0x9ec bookkeeping at 0x40a62b..0x40a631) for
             // FUN_0040d380 / FUN_0040d380-driven freeze in the coordinator.
             state.current_health = -1;
+            state.fun_last_damage_source = state.fun_self_index;
             state.fun_self_damage_penalty = false;
             state.fun_self_source_this_tick = true;
         }
@@ -2494,6 +2492,8 @@ bool step_original_vehicle(
     OriginalSmokePool* smoke_pool,
     bool latch_input_every_6_ticks,
     std::uint8_t* fun_protection) noexcept {
+    // Standalone callers do not have the Fun lifecycle that precedes split motion.
+    advance_fun_damage_clock(state);
     if (!step_original_vehicle_motion(state, requested_input, params, world,
                                       latch_input_every_6_ticks, fun_protection)) {
         return false;

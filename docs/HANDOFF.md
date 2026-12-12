@@ -26,10 +26,10 @@ input. Default sessions: no hosted spec and no drive script. The car-to-car pass
 
 Car-to-car: the Fun drive loop has a pass (`fun_vehicle_collisions`; off by default in the loop options, and set by the race viewer in every Fun sandbox session with equipment, including the QA fixture since round 17). The owner's extents are derived from the model payload and
 the purchased levels (`original_vehicle_collision_inputs`, D-30); the `+0xaa8` term is the
-nominal speed, not a mass. A purchased Ram-Booster sets `+0xb08` and reaches the routine; a
-purchased pair matches the native routine (P1 takes 31 against 7 in the control). No live race
-with the pass enabled has been captured. The drive loop's own call order is build-checked
-only, because it needs an SDL window.
+nominal speed, not a mass. A purchased Ram-Booster sets `+0xb08` and reaches the routine. A purchased pair
+matches the native routine (P1 takes 31 against 7 in the control). Separating
+contacts also have a bounded comparison. Scripted scenarios and Xvfb frontend
+smoke tests leave high-speed boosted impacts in a live race unverified.
 
 Other observations: a purchased Active armor sets `+0xb09` and `+0xb8c`. Prepared and purchased
 mine, oil, glue, EMP-mine and cluster contacts on a non-owner match the native replays
@@ -42,16 +42,13 @@ poll (`0x447f50`, bindings `0x42a000`). Right steer is now compared on a capture
 and `combat-scenario` embeds the trace). Reverse and brake are captured on model 0 (curve runs) and on
 models 1 to 7 at levels 5/5/5 (round 20, `analysis/evidence/MCR-13-UPGRADE-DRIVE-PARITY.md`), and they match
 natively. See `analysis/evidence/MCR-13-PAIR-REPLAY-STEERING.md`. Round 21: the natural car-to-car
-sequence (`mcr13-mine-natural-a`) now matches all 143 rows after a per-tick order fix (the car-to-car pass runs after every car's motion and before its boundary contact, as in the Original; `analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md`). The Fun drive loop uses the same order (motion, pair pass, contact; headless test `fun-vehicle-collision-pass`, not captured against the original). Open: oil and glue with upgraded tires are not run (see `analysis/evidence/MCR-13-MOVING-TARGET-PILOTS.md`).
+sequence (`mcr13-mine-natural-a`) now matches all 143 rows after a per-tick order fix (the car-to-car pass runs after every car's motion and before its boundary contact, as in the Original; `analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md`). The Fun drive loop uses the same order (motion, pair pass, contact; headless test `fun-vehicle-collision-pass`, not captured against the original). Tire-5 oil and glue contacts
+are covered by the [upgrade drive runs](../analysis/evidence/MCR-13-UPGRADE-DRIVE-PARITY.md).
 
-The per-row status for every GOAL section 18 row is in the
-[MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md). No row is fully
-verified. Eight front weapons are verified within the matrix's stated bounds; Plasma is
-partial. D-32 is fixed for the compared Quantumtorpedo cases. Rear items are bounded
-verified for the listed contacts, with other interactions open. Nitro, Jumpjets, Ram-Booster
-and Active armor are bounded verified; Ammo Up, Armor Up and the CTF/Keep flag are bounded verified (round 211 pins the flag contact boundary and observes a natural course oil and a full-health Armor Up); the replacement Z, destroyed-car refusal and the mixed cue order remain open. See the matrix for
-the precise scopes and remaining limits. Round 16 (native, no Wine): `fun_pair_replay` drives a P1 shooter, and the EMP-latched Nitro
-press of `mcr13-r15-emp-nitro-c2` matches the Original end to end (`analysis/evidence/MCR-13-ROUND16-NATIVE.md`). The matrix lists the unmet GOAL section 22 items.
+The [MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) lists
+the observed limits for each weapon, pickup and special. Section 12 tracks
+the acceptance criteria. The missile and plasma comparisons below are
+examples of bounded checks.
 
 EMP missile impact presentation now uses the locally loaded Original animation banks and observed frame timings. Prepared Original/native vehicle-hit captures use the same target model; eight sampled post-impact target poses and 21 effect records match in the physics-enabled fixture. The opt-in fixture now uses the captured target paint. A captured missing target shadow is now rendered; a captured projectile-smoke depth bias removes the remaining 26 pixels in the first registered target crop. The controlled target body applies its observed impact lean and wheel-byte quantization, and projectile smoke is sorted around both cars. For the same seven ticks, both viewports now match in full: the P1 pre-HUD viewport exactly (0 of 140,800 RGB565 pixels, using the QA-only `MCR_QA_FUN_CAMERA_SUBJECT` diagnostic), and the P0 post-HUD viewport exactly outside three HUD boxes that the native pre-HUD capture omits. Other encounters, Nitro and rear-item frames, and native HUD parity remain open ([full-viewport evidence](../analysis/evidence/MCR-13-FULLFRAME-VIEWPORT.md)). Twenty-four captured EMP sprite draws match the native compositor on their captured backgrounds; effect/car ordering now follows sampled projected depths. Complete scene ordering, the full effect pool and other impact paths remain open ([evidence](../analysis/evidence/MCR-13-MISSILE-VISUAL.md)).
 
@@ -107,27 +104,38 @@ Round 71 passes all configured participants to initial and replacement pickup pl
 
 Rounds 69–70 match purchased Homing flights with a moving and a parked opponent: the first misses with an inferred target change, and the second hits the moving opponent while the parked opponent remains undamaged ([evidence](../analysis/evidence/MCR-13-HOMING-MULTI-TARGET.md)).
 
-Main open items: broader moving-target configurations (Homing, Plasma and Missile have bounded captures); broader multi-opponent interactions and hits;
-broader Quantumtorpedo terrain coverage; audible Swarmer fire playback (D-25; key 379 enqueue observed); broader terrain-impact sound cases and broader multi-shot cue-order comparisons (D-25, MCR-13 combat presentation evidence); the opt-in local second participant (D-33) is covered by host tests only, not run in a live window; D-27 and D-28 resolved in native (2026-12-08; the first-pass ground difference is not separated by any capture); the
-D1 edge-height operand (static only); a live race with the car-to-car pass (on by default in the QA fixture since round 17, not captured); the spark and broader or naturally purchased boosted `c > 0`
-restitution contacts; reverse and brake against the original; the `+0xa14` latch presentation consumer;
-natural full-pool saturation and expiry for the rear pool (a prepared allocator-clone sequence matches native in round 65); raw output and tolerance comparisons for Ammo Up and
-Armor Up; garage special-slot encoding for empty slots. Outside MCR-13: the solo course-24
-reverse-phase drift (`docs/DEVIATIONS.md`). Test-tool note: the QA replay tool
-(`analysis/qa_harness/fun_pair_replay.cpp`) combines overlapping key masks per tick before
-applying opposing directions.
+**Latest combat verification.** The signed damage timer runs during inactivity
+and respawn clears the last source. A purchased two-car control now agrees through
+destruction at tick 652 and respawn at 772. R225 reaches zero health and stays
+active. R228 separately records a lethal owner Clustermine and a one-point
+Deathmatch penalty with prepared health, score and poses. R219 fires Homing at
+510, after the other driver's Swarmer volley at 504. R226 records a Missile
+hit and a prepared Ammo Up contact restoring purchased Active Armor.
+[Damage evidence and replay commands](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md)
+cover nine runs and 2,092 ticks, including R20 source replacement after expiry.
+[R229](../analysis/evidence/MCR-13-UPGRADE-DRIVE-PARITY.md#r229-purchased-armor-and-respawn-on-world-46)
+adds two 420-tick windows for an upgraded Micro on a world-46 hazard.
+The 11 comparisons cover 2,932 ticks. The 80 and 160 health cases
+restore their respective maxima after 120 inactive updates.
+The [terrain matrix](../analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md)
+has 109/120 observed cells. The 57 world-43 replays use recorded vehicle states.
 
-Verification (2026-12-11, rounds 212–223): `ctest --preset dev` 134 tests passed with
-one asset-gated skip (`native-race-projection-local-capture`, fixture absent); `ctest --preset core` 128 tests passed with
-the same skip and the preset-disabled `msd-local-asset`;
-`python3 -m unittest discover -s tests -p 'test_*.py'` 248 passed with 3 skips; `check_docs.py` and the preservation audit
-`--check` passed. The 33-session Fun frontend
-smoke matrix (`mcr-fun-frontend-smoke.py --mode all`, worlds 41-51) passed (33/33) under Xvfb.
-Rounds 212–225 closed: terrain matrix to 109/120 (100% of all 109 reachable cells: crest Homing, grounded bank rear-mine, course-43 cluster down/up/corner, all 9 world-43 near-boundary cells), purchased Active Armor vs Standard mine and Ram-Booster collision, purchased Ram-Booster `c > 0` separating contact, Homing vs two moving targets + post-kill retargeting, Disruptor vs two moving targets, wall-reflected cluster fragment vs moving target, natural owner return to own Standard mine + lethal self-clustermine attribution, Ammo Up rear/Nitro/EMP-disabled refill and destroyed-car refusal, Tire-5 course oil and glue, Nitro on world-47 ramp, model 0 at 5/5/5 (completing all 8 models 0–7), world-47 high-speed slope brake/reverse, world-41 reverse into barrier, and world-47 steady-state terminal speed. Details:
-[MCR-13 parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) and
-[MCR-13 inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
+**Local validation on 2026-12-11.** Dev passed 134 tests and core passed 127,
+including 24 and 22 canonical asset checks respectively. Both presets skipped
+`native-race-projection-local-capture` for missing fixtures. Only core disables
+`msd-local-asset`. Python passed 252 of 254 tests with the local
+Wine SendInput helper built.
+Two cached left-turn runs were absent. All 33 Fun mode and track combinations
+passed under Xvfb, along with controlled Deathmatch destruction and respawn,
+Missile with Ammo Up, and the upgraded drive fixture.
 
-Next: continue the unresolved MCR-13 combat, equipment and terrain comparisons in the matrix.
+Next, capture a barrier hit at the attribution cutoff and a type-2 hazard after
+opponent damage. Check natural shared-pool saturation and expiry, high-speed
+Ram-Booster collisions, remaining equipment combinations and presentation
+against the [parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) and
+[equipment inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
+The world-40 entry fault and the airborne rear-deployment restriction block
+eleven terrain cells. Keep the PR in draft pending the remaining evidence.
 
 ## Current implementation
 
@@ -267,7 +275,7 @@ Next: continue the unresolved MCR-13 combat, equipment and terrain comparisons i
 
 - Fun destruction clears protection and the electronics mask immediately. A prepared original destruction and the native lifecycle fixture both reach zero for these fields and use a 120-update inactive interval; the electronics counter and full state/pose are not compared at the same update. See [destruction evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#shared-destruction-and-respawn-path).
 
-- The Deathmatch self-damage penalty latch is partially wired for accepted projectile damage, lava, barrier and type-2 hazard damage; below-heightfield destruction clears it. One prepared original Laser self-hit confirms health -10 and score 1 to 0 against the native fixture. Native environmental damage now consumes protection for the pinned damage bounds; a native type-2 hazard fixture covers the block, but an original environmental-protection capture, environmental shield audio timing, other damage sources, finish guards and natural scoring remain open. See [penalty evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#deathmatch-penalty-latch-static-writer).
+- Deathmatch consumes the self-damage penalty once at destruction across local, hosted and controlled participants. Prepared Laser and Clustermine self-kills each reduce one point to zero. Below-heightfield destruction clears the latch. Environmental protection audio, finish guards and natural scoring still need runtime comparisons. See [damage and attribution](../analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md).
 
 - Pickup contact and replacement now surround native vehicle destruction processing, following the order in the pinned original instructions. The original destruction burst uses RNG state `0x470c4c`, distinct from pickup placement state `0x46f1ec`; other intervening effects and simultaneous collection/death remain unverified. See [pickup ordering evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#pickup-replacement-ordering-and-destruction).
 

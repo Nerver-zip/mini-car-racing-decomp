@@ -24,6 +24,7 @@ FunExtraFrontHost::Hosted::Hosted(const CourseCollisionWorld& course, FunExtraFr
       front(course) {
     // A hosted specification may have been copied from a car at another pose.
     car.wheel_positions_valid = false;
+    car.fun_self_index = spec.id;
     front.reset(spec.front_weapon_ids, spec.id);
 }
 
@@ -232,9 +233,8 @@ std::size_t FunExtraFrontHost::post_step(FunModeSession& session, FunCombatAttri
         run_fun_destroyed_pass(was_active, hosted.car, hosted.spec.params, hosted.render_anchor,
                                coordinator_tick, cosmetic_rng, impact_effects);
         if (was_active && !hosted.car.car_active) {
-            // Same guard as the owner's FunCombatAttribution::destroyed call in
-            // CombatScenario: only the finish lock blocks the credit.
-            combat.destroyed(hosted.spec.id, session, !hosted.car.finish_lock);
+            combat.observe_vehicle_self_damage(hosted.spec.id, hosted.car);
+            combat.finalize_destruction(hosted.spec.id, hosted.car, session, !hosted.car.finish_lock);
             ++destroyed;
         }
         if (session.finished()) hosted.car.finish_lock = true;

@@ -205,19 +205,22 @@ int main(int argc, char** argv) {
         std::cerr << "FAIL: DAT index parse\n";
         return 1;
     }
-    const auto course_extent = index->entry(course_world);
-    if (!course_extent ||
-        course_extent->length > mcr::formats::asphalt_duell_course_max_payload_size) {
-        std::cerr << "FAIL: course extent\n";
-        return 1;
-    }
-    std::vector<std::byte> course_bytes(course_extent->length);
-    check(load_bytes(file, course_extent->offset, course_bytes), "course read");
-    const auto decoded_course = mcr::formats::decode_asphalt_duell_course_payload(course_bytes);
-    const auto* course_view =
-        std::get_if<mcr::formats::AsphaltDuellCoursePayloadView>(&decoded_course);
-    if (!course_view || !course_view->has_face_grid) {
-        std::cerr << "FAIL: course decode\n";
+    const auto load_course = [&](std::size_t world, std::vector<std::byte>& storage)
+        -> std::optional<mcr::formats::AsphaltDuellCoursePayloadView> {
+        const auto extent = index->entry(world);
+        if (!extent || extent->length > mcr::formats::asphalt_duell_course_max_payload_size)
+            return std::nullopt;
+        storage.resize(extent->length);
+        if (!load_bytes(file, extent->offset, storage)) return std::nullopt;
+        const auto decoded = mcr::formats::decode_asphalt_duell_course_payload(storage);
+        const auto* view = std::get_if<mcr::formats::AsphaltDuellCoursePayloadView>(&decoded);
+        if (!view || !view->has_face_grid) return std::nullopt;
+        return *view;
+    };
+    std::vector<std::byte> course_bytes;
+    const auto course_view = load_course(course_world, course_bytes);
+    if (!course_view) {
+        std::cerr << "FAIL: world 41 course payload\n";
         return 1;
     }
     const auto course = CourseCollisionWorld::from_course_payload(*course_view);
@@ -441,6 +444,73 @@ int main(int argc, char** argv) {
         check(worst < tolerance, label + ": P0 position and planar velocity match the Original rows");
         check(health_end && *health_end == drive.health_899,
               label + ": P0 health at tick 899 matches the Original");
+    }
+
+    // World 46, mcr13-r13-haz46-parked-a. The pose belongs at 499. Parking
+    // on the hazard from tick 0 changes the phase of its 24-tick cooldown.
+    std::vector<std::byte> hazard_bytes;
+    const auto hazard_view = load_course(46U, hazard_bytes);
+    if (!hazard_view) {
+        std::cerr << "FAIL: world 46 course payload\n";
+        return 1;
+    }
+    const auto hazard_course = CourseCollisionWorld::from_course_payload(*hazard_view);
+    auto parked = production_participant(0, model_micro, *view_micro);
+    parked.initial.pos_x = -0.27851443737745285;
+    parked.initial.pos_y = 7.002097129821777;
+    parked.initial.yaw = 1.570796;
+    parked.initial.forward_x = 0.0;
+    parked.initial.forward_y = 1.0;
+    parked.initial.car_active = true;
+    // R229 bought armor 5 in a solo session. The second car in this harness
+    // stays parked, with collisions disabled. Only the reference P0 is compared.
+    struct HazardSample {
+        int tick;
+        int health;
+        int source;
+        int clock;
+        bool active;
+    };
+    constexpr std::array<HazardSample, 13> armored_rows{{
+        {480, 160, -1, -482, true}, {499, 140, 0, 40, true},
+        {523, 120, 0, 40, true},    {547, 100, 0, 40, true},
+        {571, 80, 0, 40, true},     {595, 60, 0, 40, true},
+        {619, 40, 0, 40, true},     {643, 20, 0, 40, true},
+        {667, 0, 0, 40, true},      {691, -20, 0, 40, false},
+        {811, 160, -1, -80, true},  {852, 140, 0, 40, true},
+        {876, 120, 0, 40, true},
+    }};
+    for (const int armor : {0, 5}) {
+        parked.armor_upgrade_level = armor;
+        const auto params = OriginalVehicleParameters::from_model_index(model_micro, 0, 0, armor);
+        parked.initial.max_health = parked.initial.current_health = params.max_health;
+        parked.initial.fun_recent_damage_ticks = -1;  // inferred from R229 tick 480
+        CombatScenarioConfig parked_config;
+        parked_config.participants = {parked, p1};
+        if (armor == 5) parked_config.session.mode = FunMode::capture_flag;
+        CombatScenario stationary(hazard_course, parked_config);
+        std::size_t row = 0;
+        for (int t = 0; t <= (armor == 5 ? 899 : 560); ++t) {
+            if (t == 499)
+                stationary.probe_set_car_pose(0, 1.03138, -0.99992, 0, 0, 0, 0);
+            (void)stationary.step();
+            if (t < 480) continue;
+            const auto& car = stationary.car(0);
+            if (armor == 0) {
+                // R13 has no signed clock samples.
+                const int expected = t < 499 ? 60 : t < 523 ? 40 : t < 547 ? 20 : 0;
+                check(car.current_health == expected && car.car_active &&
+                          car.fun_last_damage_source == (t < 499 ? -1 : 0),
+                      "world 46 parked Micro at " + std::to_string(t));
+                continue;
+            }
+            if (row + 1 < armored_rows.size() && t == armored_rows[row + 1].tick) ++row;
+            const auto& expected = armored_rows[row];
+            check(car.current_health == expected.health && car.car_active == expected.active &&
+                      car.fun_last_damage_source == expected.source &&
+                      car.fun_recent_damage_ticks == expected.clock - (t - expected.tick),
+                  "world 46 armor 5 health, activation, cause and clock at " + std::to_string(t));
+        }
     }
 
     if (failures == 0) std::cout << "PASS: fun upgrade drive (model 4 Nitro boost, model 3 Jumpjets, engine level 3; models 1 to 7 at levels 5/5/5)\n";

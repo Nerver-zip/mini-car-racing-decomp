@@ -1,6 +1,6 @@
 #pragma once
 
-#include "mcr/simulation/original_physics.hpp"
+#include "mcr/simulation/fun_damage.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -19,8 +19,11 @@ public:
 
     void reset() noexcept { last_face_.reset(); last_face_id_ = -1; }
 
-    bool pre_step(OriginalVehicleState& car) const noexcept {
-        if (!car.car_active && car.respawn_timer > 0 && --car.respawn_timer == 0)
+    bool pre_step(OriginalVehicleState& car, bool allow_respawn = true) const noexcept {
+        // FUN_00408470 stores +0xb0c before testing +0x795, even for parked
+        // participants and on the update that calls FUN_0040ab00.
+        advance_fun_damage_clock(car);
+        if (allow_respawn && !car.car_active && car.respawn_timer > 0 && --car.respawn_timer == 0)
             respawn(car);
         return car.car_active;
     }
@@ -74,6 +77,7 @@ private:
             }
         }
         car.current_health = car.max_health;
+        car.fun_last_damage_source = -1;  // 0x40ab62 leaves +0xb0c alone.
         car.fun_self_damage_penalty = false;
         car.vel_x = car.vel_y = car.vel_z = car.speed = 0.0;
         car.speed_2d = car.signed_speed = 0.0F;
