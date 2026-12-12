@@ -1091,7 +1091,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 (void)session->begin_tick();
             } else if (session) {
                 if (session->begin_tick()) input = {};
-                run_physics = session->pre_step(state);
+                run_physics = session->pre_step(state, input);
                 // Keep latched targets after finishing. The vehicle step
                 // zeros applied controls after the latch (0x40850d..21).
             }
@@ -1168,7 +1168,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     hud_shadow_state.collision_spark_this_tick = false;
                     hud_shadow_state.barrier_sound_this_tick = false;
                     hud_shadow_state.hazard_sound_count = 0U;
-                    (void)session->pre_step(hud_shadow_state);
+                    (void)session->pre_step(hud_shadow_state, input);
                     if (hud_shadow_authoritative &&
                         hud_shadow_state.car_active) {
                         // Step the respawned car with the trace input; the

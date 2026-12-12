@@ -476,7 +476,13 @@ struct OriginalVehicleState {
     float slope_azimuth{};
     std::int32_t surface_material{};
     std::int32_t surface_index{};
+    // The current support can disappear over the heightfield. The original
+    // +0xb60 still holds the last selected face for recovery (0x40acdd).
     std::int32_t face_id{-1};
+    std::int32_t last_face_id{-1};
+    [[nodiscard]] std::int32_t published_face_id() const noexcept {
+        return face_id < 0 ? last_face_id : face_id;
+    }
     std::uint8_t face_flags{};
     double prev_ground_z{};
     std::int32_t current_layer{};
@@ -662,6 +668,10 @@ void apply_course_oil_spin_contact(OriginalVehicleState& state) noexcept;
 bool step_inactive_original_barriers(
     OriginalVehicleState& state, const OriginalVehicleParameters& params,
     const CourseCollisionWorld& world, std::uint8_t* fun_protection = nullptr) noexcept;
+
+// FUN_0040d2b0 also receives human polls while a driver is inactive.
+void latch_original_vehicle_controls(OriginalVehicleState& state,
+                                     OriginalVehicleInput requested_input) noexcept;
 
 // Motion phase of one 120 Hz tick (FUN_00408470 gate with FUN_00408590 dynamics,
 // the booster arming pass and FUN_00408230 anchors). FUN_004201b0 runs this for

@@ -66,7 +66,7 @@ void write_row(bool header, const simulation::OriginalVehicleState& s,
     field("throttle", s.ctrl_throttle);
     field("grip", s.grip_state);
     field("grounded", s.airborne_flag == 0);
-    field("face_id", s.face_id);
+    field("face_id", s.published_face_id());
     field("layer", s.current_layer);
     field("surface", s.surface_index);
     field("slope_magnitude", s.slope_magnitude);
@@ -150,7 +150,7 @@ void drive(const char* path) {
         if (!(std::cin >> input.steering >> input.throttle))
             throw std::runtime_error("truncated controls");
         if (session.begin_tick()) input = {};
-        if (session.pre_step(state)) {
+        if (session.pre_step(state, input)) {
             // Keep latched targets after finishing. The vehicle step
             // zeros applied controls after the latch (0x40850d..21).
             if (!simulation::step_original_vehicle(state, input, p, world, &skids, &smoke, true))

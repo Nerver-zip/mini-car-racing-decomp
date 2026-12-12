@@ -25,7 +25,7 @@ TimeTrialConfig make_time_trial_config(
         config.segments.push_back({segment->p0.x, segment->p0.y,
                                    segment->p1.x, segment->p1.y,
                                    segment->checkpoint_index, segment->kind,
-                                   segment->aux});
+                                   segment->aux, segment->p0.z, segment->p1.z});
     }
     return config;
 }
@@ -56,7 +56,7 @@ bool TimeTrialSession::begin_tick() noexcept {
            stage_ < kCountdownGreenStage;
 }
 
-bool TimeTrialSession::pre_step(OriginalVehicleState& car) {
+bool TimeTrialSession::pre_step(OriginalVehicleState& car, OriginalVehicleInput input) {
     if (driver_.hud_event_ticks > 0) --driver_.hud_event_ticks;
     if (driver_.false_start) ++driver_.false_start_ticks;
     if (!car.car_active && car.respawn_timer > 0) {
@@ -69,6 +69,9 @@ bool TimeTrialSession::pre_step(OriginalVehicleState& car) {
         driver_.lap_ticks > kRespawnDelayTicks / 2) {
         driver_.finish_lock = true;  // 0x4084e1..0x408506
     }
+    // Human controls are polled before the coordinator's active check.
+    // Active drivers consume their poll in the ordinary motion step.
+    if (!car.car_active && car.tick % 6U == 0U) latch_original_vehicle_controls(car, input);
     car.finish_lock = driver_.finish_lock;
     return car.car_active;
 }
@@ -239,8 +242,14 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
         if (t < kRespawnSegmentMin) t = kRespawnSegmentMin;
         if (!(t <= kRespawnSegmentMax)) t = kRespawnSegmentMax;
         const float inv = 1.0F - t;
-        const double x = static_cast<double>(t * s.x1 + inv * s.x0);
-        const double y = static_cast<double>(t * s.y1 + inv * s.y0);
+        // 0x40ac20 rounds the complement to binary32. The three products
+        // and sums stay in the x87 53-bit domain until QWORD stores.
+        const auto interpolate = [t, inv](float first, float second) {
+            return static_cast<double>(t) * second + static_cast<double>(inv) * first;
+        };
+        const double x = interpolate(s.x0, s.x1);
+        const double y = interpolate(s.y0, s.y1);
+        car.pos_z = interpolate(s.z0, s.z1);
         const float dx = s.x1 - s.x0;
         const float dy = s.y1 - s.y0;
         const float yaw = std::atan2(dx, -dy);  // fpatan(st1 = dx, st0 = -dy)

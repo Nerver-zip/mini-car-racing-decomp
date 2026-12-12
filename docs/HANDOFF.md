@@ -20,7 +20,9 @@ The [readiness plan](QA-OPPONENT-READINESS.md) tracks the remaining
 work before opponent AI. The [suite](QA-HARNESS.md#run-a-comparison-suite)
 checks two independent world-41 grid scripts, including pair phases,
 both RNG streams and world slots. Nine prepared windows have fresh
-references. A filtered pass cannot certify the full matrix.
+references. Four additional [driving boundaries](../analysis/evidence/QA-STATE-ORACLE.md#driving-boundaries-and-recovery)
+pass through reverse, loss and recovery of grip, spin and Time Trial
+reactivation. A filtered pass cannot certify the full matrix.
 
 **MCR-13 combat and equipment parity, merged in PR #23.** Solo Fun Mode runs the local
 human as participant 0 through the owner-aware code that `CombatScenario`
@@ -961,12 +963,9 @@ approved-capture task.
   record streams the driver's movement/slope inputs (`car+0x8ac` etc.),
   which are bit-equal to the native's at the first divergence tick (823).
   Every movement block of `FUN_00408590` was re-verified term-by-term
-  against the x86. **OPEN:** the first full-grip *turning* tick on the ramp
-  carries a `-4.17e-4` per-tick speed residual (~6% of the slope-force
-  term) with every streamed input bit-equal; the booster's 2-tick arming
-  delay and the tick-2804 landing difference are downstream of it. Next
-  lever: a mid-function shim hook streaming `[esp+0x40]` (the slope force)
-  at `0x408ee0`. The off-map black-frame background (the native shows 42%
+  against the x86. The fresh 3,600-sample ORC1 session passes the turn
+  and the post-death window. The earlier residual has no established cause.
+  The off-map black-frame background (the native shows 42%
   black at tick 2670 where the original repeats terrain) is not yet
   addressed; the tile blitter `FUN_0044bd80` was decoded (clamped rows,
   per-row populated cell ranges, no wrap at the blit layer) so the
@@ -1120,9 +1119,8 @@ detail stays in [MCR-10-HISTORY.md](MCR-10-HISTORY.md).
 
 Next work, in priority order:
 
-1. Close the remaining physics residuals: the course-24 reverse-phase drift
-   from tick 223 and the course-4 bounce post-death window from tick 2803
-   (dead-car physics), plus the off-map background repetition in that window.
+1. Continue the [differential readiness checks](QA-OPPONENT-READINESS.md).
+   Off-map background repetition during the course-4 fall remains open.
 2. Extend collision coverage beyond barriers: obstacles, high speed and
    height-aware cases.
 3. Reduce the visual approximations: explosion renderer,

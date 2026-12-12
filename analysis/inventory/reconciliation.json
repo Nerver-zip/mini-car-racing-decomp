@@ -7131,7 +7131,7 @@
       "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for the type-3 push on the course-4 ramp jump (official `compare` MATCH with the `booster_push_ticks` channel exact over 1398 ticks) and courses 20/23 to 1e-5; original Fun respawn activation after 120 updates is observed in one natural world-41 Keep run. The world-41 control and R228 match every sampled inactive decrement through respawn.",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for the type-3 push on the course-4 ramp jump (official `compare` MATCH with the `booster_push_ticks` channel exact over 1398 ticks) and courses 20/23 to 1e-5; original Fun respawn activation after 120 updates is observed in one natural world-41 Keep run. The world-41 control and R228 match every sampled inactive decrement through respawn. C4 Time Trial also matches the inactive interval 2801..2920 inclusive and reactivation on the following tick.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "The `+0xa10 == 5` arming variant (counter 120/3, doubled amplitude) is not modelled; no A-G course in the battery has that theme (course 4 is theme 4). The push's z-component `+0xa50` is written but never read anywhere in `.text` (byte-scan; only `+0xa48/+0xa4c` readers at `0x4086c1/0x4086d7`). Fresh standard setup resets row 0 `+0x795/+0x90c/+0xb0a` to zero, and inspected `FUN_0040d440` also clears `+0xb0a`; activation therefore precedes row 0 first physics call. The natural case covers one route and does not compare respawn pose; `+0xb64` at activation remains unobserved. See `MCR-10-COURSE-4-RAMP-JUMP.md` and `MCR-12-FUN-KEEP-CARRIER-LOSS.md`. ORC1 lap C0 distinguishes retained requests from cleared applied controls after the finish at tick 3290.",
      "mapping": "one_to_one",
@@ -7171,7 +7171,7 @@
       "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for neutral-steer yaw snap, course-4 ramp+booster jump (MATCH 1398 ticks), `c3_drift_lean` (MATCH 1134 ticks, aligned `pitch`/`roll` <= 5.2e-7 rad, Branch B `lat_accel` lean), `c8_offroad_dust` (MATCH 1737 ticks), `flash2_row0_left_turn` (100% grip), and course 27 / theme 9 volcanic off-road (MATCH 1184 ticks, peak raw pose 6.9e-6; `MCR-10-VOLCANIC-SURFACE.md`), and the MCR-13 two-car steering capture (P0 left steer, ticks 504..545, position and planar velocity within 1.2e-9 of the original in the asset-free `combat-scenario` test; `MCR-13-PAIR-REPLAY-STEERING.md`)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for neutral-steer yaw snap, course-4 ramp+booster jump (MATCH 1398 ticks), `c3_drift_lean` (MATCH 1134 ticks, aligned `pitch`/`roll` <= 5.2e-7 rad, Branch B `lat_accel` lean), `c8_offroad_dust` (MATCH 1737 ticks), `flash2_row0_left_turn` (100% grip), and course 27 / theme 9 volcanic off-road (MATCH 1184 ticks, peak raw pose 6.9e-6; `MCR-10-VOLCANIC-SURFACE.md`), and the MCR-13 two-car steering capture (P0 left steer, ticks 504..545, position and planar velocity within 1.2e-9 of the original in the asset-free `combat-scenario` test; `MCR-13-PAIR-REPLAY-STEERING.md`). C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples).",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Ports `FUN_00408590`, `FUN_0040a0a0`, `FUN_00409650`, and `FUN_00409ee0`. Low-health emitter source uses the model-derived local offset and pre-contact pose; its calculation matches 87 captured movement-boundary snapshots, and native shifts a 24-point history (round 121). Ring-to-render integration remains open. OPEN: the first full-grip turning tick on `c4_bounce_replay` (tick 823) carries a `-4.17e-4` speed residual (~6% of slope force), plus course-24 reverse-phase drift from tick 223 (`MCR-10-COURSE-4-BOUNCE.md`). Airborne slip now uses the original surface-adjusted `+0x860` denominator; native friction keeps its previous threshold pending independent validation. The theme-9 effect's `+0xb0c/+0xb90/+0xa0c/+0x9ec` HUD/damage bookkeeping fields are not modeled. Wheel spin matches original telemetry within 9.2e-5 rad over cached captures once `+0x7e8` is the per-model radius (`FRONTEND-GHOST.md`). ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. The input-only mask permits a yaw of one turn at lap C0 tick 2924. Strict forward-vector bits differ.",
      "mapping": "one_to_one",
@@ -7180,7 +7180,7 @@
       "tests/original_physics_test.cpp",
       "tests/original_differential_test.cpp"
      ],
-     "responsibility": "Updates driver movement state: cubic drag + rolling resistance, speed-blended steering, `+0x8b4` grip/slide branching (1 = grip, 0 = slide; Branch B `0x4092ef..0x4092f9` writes signed `lat_accel = signed_slip / 4.0` while keeping unsigned `+0xa00`), bicycle yaw (`field_7d0 - field_7cc` wheelbase; `CombatScenario` binds it from the model's contact anchors since MCR-13, with the 0.4 m axle fallback only for hand-built ellipses), neutral-steer 1/32-turn snap (`0x408982..0x408a50`), wheel spin `+0x790`, and `+0x8b8=120` integration. Theme-9 off-road block `0x408883..0x40897c`: while `+0x7c8 != 0` and theme `+0xa10 == 9`, a velocity-derived byte `u = int32((+0x738 + +0x740) * 65536) & 0xff` arms timer `+0x890 = 120*(u+0x40)/800`, applies `FUN_0040ef00(2)` (-2 health) and `FUN_0040d190` (lava vertical velocity), and every tick adds `+0x88c = (u-0x80)/2000` to smoothed steering `+0x894`.",
+     "responsibility": "Updates driver movement state: cubic drag + rolling resistance, speed-blended steering, `+0x8b4` grip/slide branching (1 = grip, 0 = slide; Branch B `0x4092ef..0x4092f9` writes signed `lat_accel = signed_slip / 4.0` while keeping unsigned `+0xa00`), bicycle yaw (`field_7d0 - field_7cc` wheelbase; `CombatScenario` binds it from the model's contact anchors since MCR-13, with the 0.4 m axle fallback only for hand-built ellipses), neutral-steer 1/32-turn snap (`0x408982..0x408a50`), wheel spin `+0x790`, and `+0x8b8=120` integration. Theme-9 off-road block `0x408883..0x40897c`: while `+0x7c8 != 0` and theme `+0xa10 == 9`, a velocity-derived byte `u = int32((+0x738 + +0x740) * 65536) & 0xff` arms timer `+0x890 = 120*(u+0x40)/800`, applies `FUN_0040ef00(2)` (-2 health) and `FUN_0040d190` (lava vertical velocity), and every tick adds `+0x88c = (u-0x80)/2000` to smoothed steering `+0x894`. Spin throttle tests double speed and spills the divisor to binary32 at `0x408838`.",
      "row_index": 225,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7270,7 +7270,7 @@
       "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded post-step surface, slope, vertical speed and attitude on the course-4 jump.",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded post-step surface, slope, vertical speed and attitude on the course-4 jump. C4 ORC1 preserves the published face through loss of support at driving tick 2699.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Candidate order and unobserved intermediate contact values remain open.",
      "mapping": "one_to_one",
@@ -7278,7 +7278,7 @@
       "src/simulation/original_physics.cpp",
       "tests/original_physics_test.cpp"
      ],
-     "responsibility": "Selects ground, publishes surface and transforms velocity on landing.",
+     "responsibility": "Selects ground, publishes surface and transforms velocity on landing. Only a triangle selection writes the published face at `0x40a230`. The fallback retains it.",
      "row_index": 227,
      "section": "Vehicle input and update (MCR-09)"
     }
@@ -7334,16 +7334,18 @@
       "R10Q",
       "FM",
       "FKL",
-      "DH"
+      "DH",
+      "QSO"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-START-GRID-QA.md",
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+      "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "NONE",
-     "fidelity_text": "Bounded Fun reactivation in the world-41 control, R219 and R228. Health and cause match at ticks 772, 652 and 741 respectively. Both runs with a signed clock trace show -80 on reactivation.",
+     "fidelity_text": "Bounded Fun reactivation in the world-41 control, R219 and R228. Health and cause match at ticks 772, 652 and 741 respectively. Both runs with a signed clock trace show -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment.",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
      "limitations": "Reset row 0 reaches this helper before its first `FUN_00408590` call on the inspected standard path. It rewrites XYZ only when its branch conditions hold; pre-update `+0xb64` and setup alias effects remain unknown. Native raises the car after 120 inactive ticks and uses the last valid face or initial-pose fallback; exact Fun-mode +0xb60, +0xaf8 and contact-state initialization are unknown; the single post-update comparison includes physics; full pose and other respawn branches remain open.",
      "mapping": "one_to_one",
@@ -7755,12 +7757,13 @@
       "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
-     "fidelity_text": "`BEHAVIOR_VERIFIED` via the course-4 ramp jump and course-10 bridge round trip (the target/split gate decides the airborne yaw snap: target 0 + smoothed 0 snaps \u2014 course-4 post-touchdown bounce steps \u2014 while an airborne span switch to nonzero steering latches a nonzero target and freezes the yaw \u2014 bridge tick 2748)",
+     "fidelity_text": "`BEHAVIOR_VERIFIED` via the course-4 ramp jump and course-10 bridge round trip (the target/split gate decides the airborne yaw snap: target 0 + smoothed 0 snaps \u2014 course-4 post-touchdown bounce steps \u2014 while an airborne span switch to nonzero steering latches a nonzero target and freezes the yaw \u2014 bridge tick 2748). C4 Time Trial records a new target and applied throttle on an inactive human poll at driving tick 2820.",
      "implementation_status": "IMPLEMENTED",
      "limitations": "The steering target drives the snap gate (`0x408982`) and the visual steering angle (`0x408b16 -> +0x778`); the smoothed value drives the steering dynamics. ORC1 lap C0 distinguishes retained requests from cleared applied controls after the finish at tick 3290.",
      "mapping": "one_to_one",
      "native_paths": [
-      "src/simulation/original_physics.cpp"
+      "src/simulation/original_physics.cpp",
+      "src/simulation/time_trial_session.cpp"
      ],
      "responsibility": "Latch called every six race ticks from `FUN_00447f50`: stores the steering TARGET `+0x8a8` and throttle target `+0xb78` unconditionally (`0x40d2c2/0x40d2c8`, before the `+0x7a5` airborne test), then \u2014 only when not airborne \u2014 writes the smoothed steering `+0x894` directly or blends it via recovery alpha `+0x880` while the recovery timer `+0x878 > 0`; the throttle `+0x898/+0x89c/+0xb84` follows the same recovery split.",
      "row_index": 207,
@@ -14905,6 +14908,7 @@
   ],
   "src/simulation/time_trial_session.cpp": [
    "fn_0040c8a0",
+   "fn_0040d2b0",
    "fn_0040ef00"
   ],
   "src/simulation/vehicle_attributes.cpp": [
@@ -15400,6 +15404,7 @@
   ],
   "src/simulation/time_trial_session.cpp": [
    "fn_0040c8a0",
+   "fn_0040d2b0",
    "fn_0040ef00"
   ],
   "src/simulation/vehicle_attributes.cpp": [
@@ -15614,7 +15619,7 @@
   "src/simulation/original_object_contact.cpp": 1,
   "src/simulation/original_physics.cpp": 27,
   "src/simulation/original_vehicle_replay.cpp": 1,
-  "src/simulation/time_trial_session.cpp": 2,
+  "src/simulation/time_trial_session.cpp": 3,
   "src/simulation/vehicle_attributes.cpp": 2,
   "src/simulation/vehicle_collision.cpp": 2,
   "tests/asphalt_duell_bm15_test.cpp": 1,

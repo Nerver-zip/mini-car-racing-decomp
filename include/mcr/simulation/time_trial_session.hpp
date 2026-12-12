@@ -101,6 +101,7 @@ struct TimeTrialSegment {
     std::int16_t checkpoint_index{};
     std::uint8_t kind{};  // 1 sequential checkpoint, 2 start/finish
     std::uint32_t aux{};
+    float z0{}, z1{};  // XYZ interpolation at 0x40ac24..0x40ac48
 };
 
 struct TimeTrialConfig {
@@ -194,7 +195,7 @@ public:
     // FUN_00408590 prologue (`0x4084a7..0x4084d2`): while destroyed, counts the
     // respawn timer down and re-places the car at zero. Returns true when the
     // physics step should run for this tick.
-    [[nodiscard]] bool pre_step(OriginalVehicleState& car);
+    [[nodiscard]] bool pre_step(OriginalVehicleState& car, OriginalVehicleInput input = {});
 
     // Remaining FUN_004201b0 tail after the physics step: destroyed pass,
     // probe/checkpoint tests, then FUN_00420fb0.

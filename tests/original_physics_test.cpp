@@ -1467,6 +1467,23 @@ void test_offroad_themes_and_fatal_abyss() {
         assert(car.ctrl_steer == -1.0F);
     }
 
+    // 0x408825..0x40885a. Adjacent double speeds collapse to the same
+    // float but take different branches. C21 tick 1014 fixes the quotient.
+    {
+        const auto spin_throttle = [&](double speed) {
+            auto car = canonical_a1_initial_state();
+            car.vel_x = 0.0;
+            car.vel_y = speed;
+            car.vel_z = 0.0;
+            car.spin_active = true;
+            assert(step_original_vehicle_motion(car, {0.0F, 1.0F, 0U}, params, road_world));
+            return car.ctrl_throttle;
+        };
+        assert(spin_throttle(0.05) == 20.0F);
+        assert(spin_throttle(std::nextafter(0.05, 1.0)) == 2.0F);
+        assert(std::bit_cast<std::uint32_t>(spin_throttle(0.7649144787327107)) == 0x3e05df06U);
+    }
+
     // Fatal abyss (0x40a5c3..0x40a637): driving off course triangles where pos_z < heightfield
     // triggers current_health = -1, whereas jumping above heightfield does not.
     std::vector<mcr::formats::AsphaltDuellCoursePoint> ledge_verts;
@@ -1483,13 +1500,16 @@ void test_offroad_themes_and_fatal_abyss() {
     fall_car.vel_y = 2.0;
     fall_car.speed = 2.0;
     bool destroyed_in_abyss = false;
+    int last_support = -1;
     for (int t = 0; t < 60; ++t) {
         assert(step_original_vehicle(fall_car, {0.0F, 1.0F, 0U}, params, ledge_world));
+        if (fall_car.face_id >= 0) last_support = fall_car.face_id;
         if (fall_car.current_health == -1) {
             destroyed_in_abyss = true;
             break;
         }
     }
+    assert(last_support >= 0 && fall_car.published_face_id() == last_support);
     assert(destroyed_in_abyss && fall_car.face_id == -1 &&
            fall_car.fun_self_source_this_tick && !fall_car.fun_self_damage_penalty);
 }

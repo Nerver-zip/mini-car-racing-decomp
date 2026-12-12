@@ -224,6 +224,41 @@ void test_fatal_damage_uses_destroyed_lifecycle() {
     CHECK(std::abs(s.driver().respawn_z - car.pos_z) < 1e-9);
 }
 
+void test_recovery_uses_checkpoint_height_and_polls_inactive_input() {
+    auto config = make_config();
+    config.start_stage = 3;
+    config.segments[0].z0 = 1.0F;
+    config.segments[0].z1 = 3.0F;
+    TimeTrialSession session(config);
+    auto car = make_car(-0.5);
+    tick(session, car);
+    car.pos_x = 0.5;
+    tick(session, car);
+    CHECK(session.driver().last_segment == 0);
+    CHECK(session.driver().last_segment_t == 0.5F);
+
+    car.pos_z = 0.023757;
+    car.current_health = -1;
+    tick(session, car);
+    CHECK(!car.car_active);
+    const OriginalVehicleInput accelerate{0.0F, 1.0F, 0U};
+    car.tick = 2819;
+    CHECK(!session.pre_step(car, accelerate));
+    CHECK(car.ctrl_throttle == 0.0F);
+    ++car.tick;
+    CHECK(!session.pre_step(car, accelerate));
+    CHECK(car.ctrl_throttle_target == 1.0F && car.ctrl_throttle == 1.0F);
+    CHECK(car.pos_z == 0.023757);
+    while (car.respawn_timer > 1) {
+        ++car.tick;
+        CHECK(!session.pre_step(car, accelerate));
+    }
+    ++car.tick;
+    CHECK(session.pre_step(car, accelerate));
+    CHECK(car.ctrl_throttle_target == 1.0F && car.ctrl_throttle == 0.0F);
+    CHECK(car.pos_z == 2.0 + static_cast<double>(kRespawnLift));
+}
+
 void test_offmap_fall_triggers_destroyed_lifecycle() {
     // End-to-end off-map path: the face-less heightfield fallback in
     // FUN_0040a0a0 (0x40a5c3..0x40a637) sets current_health = -1, and the
@@ -443,6 +478,7 @@ int main() {
     test_false_start_respawn_delay_from_green();
     test_fatal_damage_uses_destroyed_lifecycle();
     test_offmap_fall_triggers_destroyed_lifecycle();
+    test_recovery_uses_checkpoint_height_and_polls_inactive_input();
     test_green_start_stage();
     test_valid_start_after_green();
     if (g_failures != 0) return EXIT_FAILURE;

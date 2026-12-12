@@ -1619,6 +1619,41 @@ bool step_inactive_original_barriers(
     return true;
 }
 
+void latch_original_vehicle_controls(OriginalVehicleState& state,
+                                     OriginalVehicleInput requested_input) noexcept {
+    const float steer = std::isfinite(requested_input.steering)
+        ? std::clamp(requested_input.steering, -1.0F, 1.0F)
+        : 0.0F;
+    const float throttle = std::isfinite(requested_input.throttle)
+        ? std::clamp(requested_input.throttle, -1.0F, 1.0F)
+        : 0.0F;
+    // FUN_0040d2b0 (0x40d2b0..0x40d370): the steering TARGET `+0x8a8`
+    // (0x40d2c2) and the throttle target `+0xb78` (0x40d2c8) are stored on
+    // EVERY latch call, before the `+0x7a5` airborne test at 0x40d2ce.
+    // With the recovery counter `+0x878` active, the latched smoothing is
+    // blended with the previous value and the throttle is scaled toward
+    // arg / 6 by the recovery alpha `+0x880` (observed: oil hit on course
+    // 23, throttle_smoothed 1.0 -> 0.1667). The smoothed steering
+    // `+0x894` is written only when NOT airborne; `+0x7a5 == 0`
+    // (airborne) leaves it untouched.
+    state.ctrl_steer_target = steer;
+    state.ctrl_throttle_target = throttle;
+    if (state.recovery_timer > 0) {
+        const double alpha = state.recovery_alpha;
+        if (state.contact_state != GroundContactState::airborne) {
+            state.ctrl_steer = static_cast<float>(
+                (1.0 - alpha) * steer + alpha * state.ctrl_steer);
+        }
+        state.ctrl_throttle = static_cast<float>(
+            (1.0 - alpha) * throttle + (throttle / 6.0) * alpha);
+    } else {
+        if (state.contact_state != GroundContactState::airborne) {
+            state.ctrl_steer = steer;
+        }
+        state.ctrl_throttle = throttle;
+    }
+}
+
 bool step_original_vehicle_motion(
     OriginalVehicleState& state,
     OriginalVehicleInput requested_input,
@@ -1646,37 +1681,7 @@ bool step_original_vehicle_motion(
 
     // 0. Control sampling (every 6 ticks in FUN_00447f50 -> FUN_0040d2b0).
     if (!latch_input_every_6_ticks || (state.tick % 6ULL) == 0ULL) {
-        const float steer = std::isfinite(requested_input.steering)
-            ? std::clamp(requested_input.steering, -1.0F, 1.0F)
-            : 0.0F;
-        const float throttle = std::isfinite(requested_input.throttle)
-            ? std::clamp(requested_input.throttle, -1.0F, 1.0F)
-            : 0.0F;
-        // FUN_0040d2b0 (0x40d2b0..0x40d370): the steering TARGET `+0x8a8`
-        // (0x40d2c2) and the throttle target `+0xb78` (0x40d2c8) are stored on
-        // EVERY latch call, before the `+0x7a5` airborne test at 0x40d2ce.
-        // With the recovery counter `+0x878` active, the latched smoothing is
-        // blended with the previous value and the throttle is scaled toward
-        // arg / 6 by the recovery alpha `+0x880` (observed: oil hit on course
-        // 23, throttle_smoothed 1.0 -> 0.1667). The smoothed steering
-        // `+0x894` is written only when NOT airborne; `+0x7a5 == 0`
-        // (airborne) leaves it untouched.
-        state.ctrl_steer_target = steer;
-        state.ctrl_throttle_target = throttle;
-        if (state.recovery_timer > 0) {
-            const double alpha = state.recovery_alpha;
-            if (state.contact_state != GroundContactState::airborne) {
-                state.ctrl_steer = static_cast<float>(
-                    (1.0 - alpha) * steer + alpha * state.ctrl_steer);
-            }
-            state.ctrl_throttle = static_cast<float>(
-                (1.0 - alpha) * throttle + (throttle / 6.0) * alpha);
-        } else {
-            if (state.contact_state != GroundContactState::airborne) {
-                state.ctrl_steer = steer;
-            }
-            state.ctrl_throttle = throttle;
-        }
+        latch_original_vehicle_controls(state, requested_input);
     }
 
     // 0x40850d..0x408521: with the finish lock `+0xad3` set the smoothed steering `+0x894`,
@@ -1758,10 +1763,14 @@ bool step_original_vehicle_motion(
         // scaled by 0.1, the stored throttle scaled by 0.1 / speed (x20 at
         // speed <= 0.05) every tick, and the smoothed steering forced to +0x88c.
         state.recovery_alpha = 0.0;
-        lat_threshold = params.max_lat_accel * 0.1;
-        state.ctrl_throttle = static_cast<float>(
-            static_cast<double>(state.ctrl_throttle) *
-            (state.speed > 0.05 ? 0.1 / state.speed : 20.0));
+        // 0x408825 compares the unrounded QWORD. Only the division path
+        // spills speed to a DWORD (0x408838) and reloads the binary32
+        // factor at 0x45c3a8. Keep the quotient wide until 0x40885a.
+        constexpr double spin_factor = static_cast<double>(0.1F);
+        lat_threshold = params.max_lat_accel * spin_factor;
+        const double scale = state.speed > 0.05
+            ? spin_factor / static_cast<float>(state.speed) : 20.0;
+        state.ctrl_throttle = static_cast<float>(state.ctrl_throttle * scale);
         ctrl_throttle_eff = static_cast<double>(state.ctrl_throttle);
         state.ctrl_steer = state.oil_spin_dir;
         ctrl_steer_eff = static_cast<double>(state.oil_spin_dir);
@@ -2225,7 +2234,7 @@ void step_original_vehicle_contact(
     if (best_face_idx >= 0) {
         const auto& f = faces[static_cast<std::size_t>(best_face_idx)];
         state.ground_z = best_ground_z;
-        state.face_id = f.face_id;
+        state.last_face_id = state.face_id = f.face_id;
         state.face_flags = f.flags;
         state.surface_material = f.layer;
         state.current_layer = f.layer;

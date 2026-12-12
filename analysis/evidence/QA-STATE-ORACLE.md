@@ -392,3 +392,70 @@ python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile certification 
   --case repeat --case repeat-n1 --case repeat-n1-control \
   --case repeat-r225 --json
 ```
+
+## Driving boundaries and recovery
+
+Four fresh input-only runs used the above canonical EXE and DAT with shim
+`a86c9f5a9086067dc4975ca2741483ca4da82cc93d835a6c05386f3d433d89f5`.
+The 58-field ORC1 bounded comparisons passed on 8,568 post-update samples.
+These include the 360 frozen updates per run. The table uses absolute
+samples for the maxima. Driving tick numbers in the text exclude countdown.
+
+| Case | Original runner | Samples | Maximum absolute difference | Field at sample |
+| --- | --- | ---: | ---: | --- |
+| c24_reverse | 20261212T045112Z-2749380 | 720 | 2.98023e-8 | pos_z at 562 |
+| c4_bounce_recovery | 20261212T045515Z-2753322 | 3600 | 1.11759e-7 | ground_z at 2948 |
+| c3_drift_recovery | 20261212T045827Z-2756450 | 1914 | 2.23517e-8 | pos_z at 1436 |
+| c21_ice_slide | 20261212T050139Z-2758835 | 2334 | 5.96046e-8 | ground_z at 1216 |
+
+**Observed.** With model 7 on course 24, signed speed stayed negative
+through driving tick 234 with positive throttle at 223. Forward motion
+resumed at 235. On course 3 the last loss of grip began at 1320 and
+grip returned at 1345. Course 4 retained all 58 spans of
+`c4_bounce_replay` and added 420 driving ticks. The first barrier damage
+at 438, full grip and steering at 823, flight at 887 and landing at 1036
+all agreed. The older reverse and turning residuals did not recur.
+Their original causes remain unknown. These results concern the session
+with the destruction pass enabled. The sessionless viewer still omits it.
+
+**Course 4 failures before correction.** The first difference beyond
+policy was face identity at sample 3059 (driving 2699). The original
+retained 338 while the native reported -1. The store at VA `0x40a230`
+in RVA `0xa0a0` requires a triangle selection. The heightfield fallback
+at `0x40a5c3..0x40a637` leaves the published ID intact. The fallback
+in RVA `0xab00` reads that value at `0x40acdd`. Keep this separate from
+the no-support sentinel used by the native contact code.
+
+At sample 3180 (2820), an inactive poll changed both requested and
+applied throttle to 1. Native kept 0. The human call at `0x4480c8`
+reaches the stores at `0x40d2c2/0x40d2c8` before the activation gate
+at `0x4084a7..0x4084d2`. Health was -1 and active was false for
+2801..2920 inclusive. At sample 3281 (2921) health returned to 80.
+Original Z after the first movement was 0.199792 and native Z was
+0.223549. Native had reused the fall height. The segment path rounds
+the complement at `0x40ac20`, interpolates **three** coordinates
+(`0x40ac24..0x40ac48`, stride 4, QWORD results), offsets XY
+(`0x40acb2..0x40acca`) and raises Z by binary32 0.2
+(`0x40ada4..0x40adca`). The corrected replay matched through 3239,
+including the first renewed applied throttle at 3000. Reactivation
+coincident with an input poll remains unobserved.
+
+**Course 21 failure before correction.** At sample 1374 (1014), applied
+throttle was `0x3e05df06` in the original and `0x3e05df05` in C++.
+RVA `0x8590` compares QWORD speed against double 0.05 at `0x408825`,
+then spills the divisor to binary32 at `0x408838`. The shared factor
+at `0x45c3a8` is binary32 0.1. The division and multiplication stay
+wide until `0x40885a`. With those widths restored the same reference
+passed, including grip loss on surface 1 at 1254, grip recovery on
+that surface at 1265 and the later transition back to grip at 1860.
+All four runs matched every throttle bit. The seven unchanged ORC1
+controls passed on each of three further cached replays. No comparison
+limit changed. First differing bits in other fields remain in each report.
+
+Reproduce from the private captures using the [suite](../../docs/QA-HARNESS.md#run-a-comparison-suite).
+
+```bash
+python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile cached \
+  --case c24_reverse --case c4_bounce_recovery --case c3_drift_recovery \
+  --case c21_ice_slide --json
+```

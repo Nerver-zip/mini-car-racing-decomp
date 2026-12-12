@@ -276,13 +276,12 @@ and spawn-relative divergences, and renders triptychs. See
   seeded Up+Left window still disagrees on grip for all 22 matched samples
   (`0.2873 rad` heading RMSE). Passing native contracts do not prove general
   original steering behavior.
-- **Collision coverage.** The dedicated course-0 `wall_hit` capture is
-  verified; course 24 exercises the barrier boundary, but its tick-283 graze
-  sits `3e-5` inside the ellipse because of the reverse-phase drift. Obstacles,
-  high-speed, height-aware and jump-landing collisions are not verified.
-- **Post-death physics.** `c4-bounce` diverges at tick 2803, inside the deferred
-  destruction/respawn window; the pre-green `false-start-*` captures diverge
-  after the destruction tick.
+- **Collision coverage.** The course-0 wall and course-24 reverse windows
+  pass the bounded oracle. The historical course-24 drift was absent
+  in two recaptures. Wider obstacle and height-aware cases remain open.
+- **Post-death physics.** The [course-4 session](../analysis/evidence/QA-STATE-ORACLE.md#driving-boundaries-and-recovery)
+  matches through reactivation and renewed input. Sessionless replay
+  omits the destruction pass. Pre-green false starts remain separate.
 - **Visual approximations.** Explosion, lamp sprite, `LAP`/colon sprites,
   status bar, banner mapping and minimap marker are frame-fitted or
   placeholder. The HUD digits and English `BT:` label are decoded.

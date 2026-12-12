@@ -49,7 +49,7 @@ void emit(int tick, int player, const OriginalVehicleState& s, const FunRefillSt
     out(s.pitch); out(s.roll); out(s.ctrl_steer_target); out(s.ctrl_throttle_target);
     out(s.ctrl_steer); out(s.ctrl_throttle);
     out(s.grip_state); out(static_cast<int>(s.contact_state)); out(s.current_layer);
-    out(s.face_id); out(s.surface_index); out(s.car_active);
+    out(s.published_face_id()); out(s.surface_index); out(s.car_active);
     out(s.current_health); out(s.max_health); out(s.fun_last_damage_source);
     out(s.fun_recent_damage_ticks); out(score); out(s.respawn_timer); out(s.glue_active);
     out(s.recovery_timer); out(s.booster_timer); out(s.emp.mask);
