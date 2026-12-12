@@ -7,8 +7,8 @@
 // calls FUN_0040d9b0 for i = 1..N-1, j = 0..i-1, with `this` = car i) and calls
 // the production routine resolve_vehicle_collision for each pair. Damage is then
 // applied through the Fun damage path (apply_fun_projectile_damage, the
-// protection window) and attributed through FunCombatAttribution, the same as
-// CombatScenario's private pair step. The Ram-Booster source flag is read from
+// protection window) and attributed through FunCombatAttribution, shared by
+// CombatScenario and the runtime. The Ram-Booster source flag is read from
 // each car's OriginalVehicleState::fun_ram_booster_source (set by
 // app::fun_apply_ram_booster for the local car, or by the caller for a hosted
 // spec), so the garage purchase reaches the routine through the state.
@@ -24,6 +24,7 @@
 
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_refill.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
 #include <array>
@@ -108,5 +109,31 @@ FunVehicleCollisionReport resolve_fun_vehicle_collisions(std::span<FunCollisionM
 [[nodiscard]] constexpr bool fun_vehicle_collisions_requested(const char* env) noexcept {
     return env == nullptr || env[0] == '1';
 }
+
+// One driver for the shared motion -> pairs -> contact update. The optional
+// render sinks only belong to the local driver. Fixed QA targets still take
+// part in the pair pass. Pre-stepped fixtures need only the contact half.
+enum class FunMotion { drive, inactive, fixed, contact_only };
+struct FunVehicleUpdate {
+    FunCollisionMember member;
+    const OriginalVehicleParameters& parameters;
+    OriginalVehicleInput input{};
+    FunMotion motion{FunMotion::drive};
+    SkidMarkPool* skid_marks{};
+    OriginalSmokePool* smoke{};
+    bool advance_inactive_clock{};
+    bool reapply_each_tick{}; // Versus computer latch at 0x403899 / 0x403ddd
+};
+
+enum class FunVehiclePhase { motion, pairs, contact, finalize };
+using FunVehicleObserver = void (*)(void*, FunVehiclePhase, std::uint8_t, const OriginalVehicleState&);
+
+// Each member is borrowed through the call. Drivers arrive in coordinator
+// order. The observer receives each phase in that order, including fixed cars.
+FunVehicleCollisionReport step_fun_vehicles(
+    const CourseCollisionWorld& world, std::span<const FunVehicleUpdate> drivers,
+    bool collisions, FunCombatAttribution& combat,
+    FunVehicleObserver observer = nullptr, void* context = nullptr,
+    std::uint32_t* cosmetic_rng = nullptr, FunCosmeticObserver cosmetics = {});
 
 } // namespace mcr::simulation

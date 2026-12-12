@@ -66,7 +66,7 @@ bool FunFlagWorld::place(std::span<const FunFlagVehicle> vehicles) {
     std::optional<FunObjectiveCandidate> selected;
     for (int attempt = 0; attempt < 20; ++attempt) {
         const auto index = fun_objective_candidate_index(
-            next_fun_objective_random(shared_rng_ ? *shared_rng_ : rng_state_), candidates_.size());
+            observer_.draw(PickupDraw::objective, shared_rng_ ? *shared_rng_ : rng_state_), candidates_.size());
         // The original may index one past the list when rand() == 32767.
         // Skip that unsafe draw; do not read outside native storage.
         if (!index) continue;

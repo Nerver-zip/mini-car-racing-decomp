@@ -12,7 +12,11 @@
 
 #include "combat_test_model.hpp"
 
+#include "mcr/simulation/race_driver.hpp"
+#include "mcr/simulation/original_vehicle_replay.hpp"
+
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -228,6 +232,30 @@ void test_ram_booster_from_purchased_loadout() {
     OriginalVehicleState c = car_at(0.0, 0.0, 0.0);
     mcr::app::fun_apply_ram_booster(c, none);
     check(!c.fun_ram_booster_source, "no special installed: the flag stays off");
+}
+
+void test_inactive_human_poll() {
+    const auto world = ground_course(10.0F);
+    const auto params = OriginalVehicleParameters::from_model_index(0U);
+    FunCombatAttribution credit(2);
+    auto car = car_at(0., 0., 0., -1);
+    auto equipment = ammo(0U);
+    FunVehicleLifecycle life(car, world);
+    car.tick = 1;
+    car.ctrl_throttle = car.ctrl_throttle_target = 1.F;
+    life.post_step(car);
+    check(!car.car_active && car.ctrl_throttle == 1.F, "destruction preserves smoothed throttle");
+    FunVehicleUpdate update{member(0, car, equipment), params, {}, FunMotion::inactive};
+    update.advance_inactive_clock = true;
+    for (unsigned tick = 1; tick < 120; ++tick) {
+        check(!life.pre_step(car), "inactive until the reactivation update");
+        update.input.throttle = tick == 6 ? -1.F : 0.F;
+        (void)step_fun_vehicles(world, std::span(&update, 1), false, credit);
+        check(car.tick == tick + 1, "inactive clock stays synchronized");
+        check(car.ctrl_throttle_target == (tick < 6 ? 1.F : tick < 12 ? -1.F : 0.F),
+              "inactive human samples only once per six updates");
+    }
+    check(life.pre_step(car) && car.tick == 120, "reactivation preserves the input phase");
 }
 
 void test_protection_blocks_collision_damage() {
@@ -488,12 +516,20 @@ void test_loop_order_is_deterministic_with_collisions() {
         std::size_t requests = 0U;
         for (std::size_t tick = 0; tick < 300U; ++tick) {
             host.pre_step(combat);
-            host.step_vehicle_motion();
-            std::vector<FunCollisionMember> members;
-            members.push_back({0U, &owner, &owner_eq, box_inputs()});
-            host.append_collision_members(members);
-            const auto report = resolve_fun_vehicle_collisions(members, combat);
-            host.step_vehicle_contact();
+            FunVehicleCollisionReport report;
+            if (pass == 0) {
+                host.step_vehicle_motion();
+                std::vector<FunCollisionMember> members;
+                members.push_back({0U, &owner, &owner_eq, box_inputs()});
+                host.append_collision_members(members);
+                report = resolve_fun_vehicle_collisions(members, combat);
+                host.step_vehicle_contact();
+            } else {
+                std::vector<FunVehicleUpdate> drivers{
+                    {{0U, &owner, &owner_eq, box_inputs()}, params, {}, FunMotion::fixed}};
+                host.append_vehicle_updates(drivers);
+                report = step_fun_vehicles(course, drivers, true, combat);
+            }
             contacts += report.contacts;
             requests += report.damage.size();
             std::vector<FunFrontProjectileWorld::Target> external{{&owner, &params, &owner_eq, 0U}};
@@ -513,6 +549,54 @@ void test_loop_order_is_deterministic_with_collisions() {
     bool same = first.pos_x == second.pos_x && first.health == second.health;
     for (std::size_t id = 0; id < 4U; ++id) same = same && first.source[id] == second.source[id];
     check(same, "two runs give identical positions, health and attribution");
+}
+
+void test_eight_driver_phases_and_locked_input() {
+    const auto course = ground_course(40.0F);
+    FunCombatAttribution combat(8);
+    const auto params = fixture_params();
+    OriginalVehicleState local = car_at(0., 0., 0.);
+    FunRefillState inventory{};
+    std::vector<FunExtraFrontSpec> specs;
+    for (std::uint8_t i = 1; i < 8; ++i) {
+        FunExtraFrontSpec spec;
+        spec.id = i;
+        spec.params = params;
+        spec.car = car_at(i * 2., 0., 0.);
+        spec.collision = box_inputs();
+        spec.drive_script.assign(13, original_input_from_drive_keys(false, i == 1, false, true));
+        specs.push_back(spec);
+    }
+    FunExtraFrontHost host(course, specs);
+    const auto observe = [](void* context, FunVehiclePhase phase, std::uint8_t id,
+                            const OriginalVehicleState&) {
+        auto& seen = *static_cast<unsigned*>(context);
+        check(seen == static_cast<unsigned>(phase) * 8 + id, "all motions precede pairs and contact");
+        ++seen;
+    };
+    for (unsigned t = 0; t <= 12; ++t) {
+        host.set_inputs_enabled(t < 1);
+        std::vector<FunVehicleUpdate> drivers{
+            {{0, &local, &inventory, box_inputs()}, params, original_input_from_drive_keys(true, false, true, false)}};
+        host.append_vehicle_updates(drivers);
+        unsigned seen = 0;
+        const auto report = step_fun_vehicles(course, drivers, true, combat, observe, &seen);
+        check(seen == 24 && report.pairs_tested == 28, "eight drivers visit all phases and pairs once");
+        check(local.ctrl_throttle_target == 1 && local.ctrl_steer_target == -1,
+              "local throttle and steer are independent of the host");
+        check(host.car(0).ctrl_throttle_target == (t < 6 ? -1 : 0) &&
+              host.car(0).ctrl_steer_target == (t < 6 ? 1 : 0),
+              "host brake and steering release on the first poll after input lock");
+        if (t == 12) {
+            drivers.push_back(drivers.back());
+            try {
+                (void)step_fun_vehicles(course, drivers, true, combat);
+                check(false, "ninth driver rejected before motion");
+            } catch (const std::invalid_argument&) {
+                check(local.tick == 13, "invalid roster cannot partially advance a car");
+            }
+        }
+    }
 }
 
 void test_barrier_contact_follows_the_pair_pass() {
@@ -705,16 +789,92 @@ void test_viewer_default_policy() {
     check(!fun_vehicle_collisions_requested("yes"), "a non-1 value disables the pass");
 }
 
+void test_substitution() {
+    const auto world = ground_course(40.0F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < 2; ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(i ? 0.5 : -0.5, i ? 0.03 : 0.0, i ? 3.141592653589793 : 0.0);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+    }
+    struct Replay final : RaceCommandSource {
+        std::vector<OriginalVehicleInput> tape;
+        int next = -1;
+        bool perturb{};
+        double forward{};
+        int checkpoint{};
+        OriginalVehicleInput command(RaceObservation o) override {
+            check(o.driver == 1 && o.tick == next && o.refresh == (next < 0 || next % 4 == 0),
+                  "one decision per tick with the original refresh cadence");
+            check(o.active && o.forward_x == forward && o.checkpoint == checkpoint,
+                  "the decision sees the pre-motion observation");
+            auto input = tape.at(next + 1);
+            if (perturb && next == 8) input.throttle = 0.0F;
+            ++next;
+            return input;
+        }
+    } replay;
+    const auto events = [](const FunVehicleCollisionReport& r) {
+        std::vector<std::uint32_t> out{static_cast<unsigned>(r.pairs_tested),
+            static_cast<unsigned>(r.contacts), static_cast<unsigned>(r.damage.size())};
+        for (const auto& d : r.damage)
+            out.insert(out.end(), {d.victim, d.source, static_cast<unsigned>(d.amount), d.blocked});
+        for (const auto& c : r.cues)
+            out.insert(out.end(), {static_cast<unsigned>(c.kind), static_cast<unsigned>(c.intensity),
+                std::bit_cast<unsigned>(c.position[0]), std::bit_cast<unsigned>(c.position[1])});
+        return out;
+    };
+    RaceDrivers direct(world, grid);
+    std::vector<std::array<std::uint64_t, 2>> states;
+    std::vector<std::vector<std::uint32_t>> timeline;
+    bool contact = false;
+    for (int t = -1; t <= 180; ++t) {
+        std::array<RaceRequest, 2> requests{};
+        requests[0].input.throttle = t >= 0;
+        requests[1].input.throttle = t >= 0 && t < 120;
+        replay.tape.push_back(requests[1].input);
+        auto report = direct.step(requests);
+        contact |= !report.damage.empty();
+        timeline.push_back(events(report));
+        states.push_back({original_vehicle_state_digest(direct.car(0)),
+                          original_vehicle_state_digest(direct.car(1))});
+    }
+    check(contact, "scripted race includes a moving interaction");
+    for (bool perturb : {false, true}) {
+        RaceDrivers race(world, grid);
+        replay.perturb = perturb;
+        replay.next = -1;
+        for (int t = -1; t <= (perturb ? 8 : 180); ++t) {
+            std::array<RaceRequest, 2> requests{};
+            requests[0].input.throttle = t >= 0;
+            requests[1].source = &replay;
+            replay.forward = race.car(1).forward_x;
+            replay.checkpoint = race.session(1).driver().checkpoint_progress;
+            auto report = race.step(requests);
+            check(events(report) == timeline[t+1], "ordered contact and cue payloads replay exactly");
+            for (int i = 0; i < 2; ++i)
+                check((original_vehicle_state_digest(race.car(i)) != states[t+1][i]) ==
+                      (perturb && i == 1 && t == 8), "only the changed command diverges at tick 8");
+        }
+    }
+}
+
 int main() {
+    test_substitution();
     test_inputs_are_validated();
     test_pass_matches_production_routine();
     test_ram_booster_from_purchased_loadout();
+    test_inactive_human_poll();
     test_protection_blocks_collision_damage();
     test_spark_request_only_for_positive_impulse();
     test_pair_order_matches_coordinator();
     test_three_hosted_shooters_damage_each_other_and_owner();
     test_hosted_drive_script_moves_only_scripted_cars();
     test_loop_order_is_deterministic_with_collisions();
+    test_eight_driver_phases_and_locked_input();
     test_barrier_contact_follows_the_pair_pass();
     test_single_member_is_a_no_op();
     test_two_participants_match_combat_scenario_pair();

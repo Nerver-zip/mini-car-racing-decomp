@@ -101,6 +101,7 @@ struct TimeTrialSegment {
     std::int16_t checkpoint_index{};
     std::uint8_t kind{};  // 1 sequential checkpoint, 2 start/finish
     std::uint32_t aux{};
+    float z0{}, z1{};  // XYZ interpolation at 0x40ac24..0x40ac48
 };
 
 struct TimeTrialConfig {
@@ -124,6 +125,7 @@ struct TimeTrialConfig {
     // session at green keeps `total_ticks` and the timer aligned with those
     // traces; normal gameplay leaves this at 0 and runs the full countdown.
     std::int32_t start_stage{0};
+    std::int32_t route_length{};  // course +0x3f68, first start segment +0x20
 };
 
 [[nodiscard]] TimeTrialConfig make_time_trial_config(
@@ -135,6 +137,7 @@ struct TimeTrialConfig {
 struct TimeTrialDriverState {
     std::int32_t laps_started{-1};          // +0xac4
     std::int32_t checkpoint_progress{};     // +0xad4 (reset to 0 after a lap)
+    std::int32_t route_remaining{};         // +0xacc, minimum eligible segment +0x20
     std::int32_t lap_ticks{};               // +0xadc
     std::int32_t total_ticks{};             // +0xae8
     std::int32_t last_segment{-1};          // +0xaf8 (segment index, -1 = none)
@@ -194,7 +197,7 @@ public:
     // FUN_00408590 prologue (`0x4084a7..0x4084d2`): while destroyed, counts the
     // respawn timer down and re-places the car at zero. Returns true when the
     // physics step should run for this tick.
-    [[nodiscard]] bool pre_step(OriginalVehicleState& car);
+    [[nodiscard]] bool pre_step(OriginalVehicleState& car, OriginalVehicleInput input = {});
 
     // Remaining FUN_004201b0 tail after the physics step: destroyed pass,
     // probe/checkpoint tests, then FUN_00420fb0.
@@ -250,5 +253,10 @@ private:
     bool finish_sound_started_{};
     std::int32_t post_finish_ticks_{};
 };
+
+// FUN_00421250, after all route updates. Write the next movement scale
+// for the whole roster together. Fun mode bypasses this step at 0x420b82.
+void update_race_movement_scales(std::span<const TimeTrialSession> drivers,
+                                 std::span<OriginalVehicleParameters> parameters);
 
 } // namespace mcr::simulation

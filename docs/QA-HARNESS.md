@@ -122,6 +122,357 @@ python3 analysis/scripts/mcr_qa_harness.py play stop \
   --session-dir analysis/raw/qa-harness/play
 ```
 
+## Differential state oracle
+
+Use this gate for changes to covered behavior. Keep the independent pixel
+and audio comparisons for their respective claims. See the
+[measured results and limitations](../analysis/evidence/QA-STATE-ORACLE.md).
+
+### Capture once and iterate locally
+
+Run from the repository root. Capture requires the canonical read-only
+mount, authorization, and the usual isolated Wine runner. Stop on an
+isolation failure. Use fresh output directories. Each new protocol needs
+two independent original runs with identical inputs and the same shim.
+
+```bash
+qa=analysis/scripts/mcr_qa_harness.py
+d=analysis/raw/qa-harness/oracle-v1
+cmake --preset core && cmake --build --preset core --target mcr_state_oracle
+python3 "$qa" oracle --schema
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt
+python3 "$qa" capture-original --rebuild-shim --scenario left_turn --out-dir "$d/left_turn"
+python3 "$qa" capture-original --scenario left_turn --out-dir "$d/repeat"
+python3 "$qa" oracle --original-run "$d/left_turn" --repeat-run "$d/repeat"
+python3 "$qa" oracle --original-run "$d/left_turn"
+```
+
+Once captured, only rebuild the producer and rerun the last command.
+No Wine, viewer or SDL is needed for replay. The native producer reads the
+DAT index and the two selected resources. The Python driver checks the full
+DAT hash once per batch. Use the following for the wider battery.
+
+```bash
+for name in brake_reverse wall_hit; do
+  python3 "$qa" capture-original --scenario "$name" --out-dir "$d/$name" || exit 1
+done
+python3 "$qa" capture-original --scenario analysis/qa_harness/scenarios/c4_ramp_booster_jump.json \
+  --out-dir "$d/c4_ramp_booster_jump"
+for name in bridge_c10_round_trip c27_volcanic_ground lap_c0_finish_full; do
+  python3 "$qa" capture-original --scenario "analysis/qa_harness/scenarios/$name.json" \
+    --render-stride 20 --out-dir "$d/${name}_s20" || exit 1
+done
+python3 "$qa" oracle --json --original-run "$d/left_turn" "$d/brake_reverse" \
+  "$d/wall_hit" "$d/c4_ramp_booster_jump" "$d/bridge_c10_round_trip_s20" \
+  "$d/c27_volcanic_ground_s20" "$d/lap_c0_finish_full_s20" > "$d/results.json"
+```
+
+Stride 20 suppresses intermediate rendering except on requested frames.
+Every update is still sampled. Keep stride fixed for repeat checks and
+do not infer identical render-driven RNG consumption across strides.
+Keep raw data, images, binary outputs, reports and snapshots in ignored
+local storage. Never use a failed or partial capture as a shorter drive.
+
+### Contract
+
+- `mcr.time-trial.post-update.v1` uses the first car, Time Trial, model
+  variant 8, 120 Hz, green starts and directional keys. Comparison starts
+  after the initialization call. `tick` is zero-based `call_seq` including
+  360 countdown updates. Driving tick 0 corresponds to sample 360 and
+  native step 361. Sample after the coordinator update at the render hook.
+  C++ independently constructs the grid and parameters, runs the initial
+  neutral step, and advances the production session using only the plan
+  and controls. There is no per-tick pose, contact or finish correction.
+- The packed record stays v2, 512 bytes. Require semantics 4, `ORC1` in
+  every sample and matching media, config, stream, hook and runner evidence.
+  Older captures remain readable by the legacy tools. A repeat must have a
+  different runner identity and identical plan, config and shim. It checks
+  all 58 drive fields plus the original global RNG word at `0x470c4c`.
+  Native private visual streams are separate. A repeat measures consistency,
+  not the accuracy of the semantic mapping.
+- [The schema](../analysis/qa_harness/drive_oracle.py) is executable.
+  `oracle --schema` lists each original address, source, entity, comparison
+  type and absolute tolerance. Integer fields, flags, controls and static
+  parameters require identical representations. The projected lap count
+  is clamped to a byte and grounded/active are predicates. Signed zero
+  matters under exact rules. The default pose, speed, forward and velocity
+  budget of 1e-5 retains the historical scale for accumulated integration
+  differences. Slip, signed lateral acceleration and wheel rotation use
+  the same conservative absolute bound, so a single float step at high
+  magnitude can fail. Local attitude, slope, steering angle and traction
+  threshold use 1e-6 because these are local calculations with binary32
+  stores and trigonometry. These are review thresholds, not error proofs.
+  `--strict` disables all budgets. Always inspect `first_bit_difference`.
+- `--json` emits a list with run and producer hashes, the matching prefix,
+  first failing entity/field, expected and actual values and bits, plus
+  per-field failures, first failure, differing bits and maximum absolute
+  error with its tick. Exit 0 means all requested comparisons passed,
+  1 means divergence and 2 means invalid evidence or invocation. A stale
+  hash, non-finite value, missing field, misaligned sample, incomplete pool
+  or bad input invalidates the comparison. Start from the earliest writer
+  with a changed value, including earlier in-budget fields.
+- Both CTest presets run asset-free mutation, schema and producer checks.
+  The `state-oracle-local-fun` test exercises the prepared cases below.
+  The other `state-oracle-local-*` tests replay each named directory in the
+  battery above, optionally rooted at `MCR_QA_ORACLE_DIR`. Each missing
+  capture or required DAT skips its own test with 77. A present invalid
+  capture fails. Ordinary CI never starts Wine or obtains media.
+
+### Optional single-step and prepared comparisons
+
+The single-step check uses only the local hash-pinned RNG leaf in an
+isolated Unicorn CPU. The dependency belongs in an ignored local venv.
+No emulator is required for any other command.
+
+```bash
+python3 -m venv "$d/env"
+"$d/env/bin/python" -m pip install unicorn==2.1.4
+"$d/env/bin/python" "$qa" oracle-rng --cases 65536
+```
+
+`oracle-fun --pair-dir DIR [DIR ...] --json` reads existing MCR-13
+`manifest.json`, `qa-io/`, `pair_compare.json` and `native_pair_replay.csv`
+from each prepared case. For the standard nine MCR-13 cases, regenerate
+the paired CSVs in a temporary directory from the current C++ libraries.
+The existing damage and attribution checks run alongside the state oracle.
+
+```bash
+cmake --build --preset core --target mcr_fun_pair_replay
+python3 analysis/qa_harness/check_fun_damage_replays.py \
+  --native-bin build/core/mcr_fun_pair_replay --oracle
+```
+
+For a single R219 export set `pair` to a private working copy of that run.
+
+```bash
+python3 -I analysis/qa_harness/fun_pair_compare.py "$pair" \
+  --native-bin build/core/mcr_fun_pair_replay --dat extracted/asphalt-duell/datfile.dat \
+  --pose-at --rounds 1 --end-tick 700 --model0 4 --weapon 1 --model1 0 \
+  --extra-models 4 --fire-tick 510 --hold-until 516
+python3 "$qa" oracle-fun --pair-dir "$pair" --json
+```
+
+The adapter compares all declared drivers from the prepared tick through
+the requested inclusive end. Counts and per-owner slot order matter.
+Integers, timers, ammo, masks and layer are exact. The prepared replay
+budgets are 1e-6 for driver XY/velocity and 2e-5 for binary32 shot and
+rear-object motion, preserving the paired export's scale. Use `--strict`
+for bit comparisons of the exported values. The adapter reports hashes
+for every channel, including legacy files without an original digest in
+`capture_unpinned`. `--end-tick` explicitly scopes a partial comparison.
+It never repairs a missing tail. Do not infer unobserved inventory,
+effects, RNG ordering or natural multiplayer parity from this adapter.
+
+### Run a comparison suite
+
+Build the full core or dev preset first. The [suite](../analysis/qa_harness/oracle_suite.py)
+runs each selected producer anew and verifies the DAT once per batch.
+Use a private path under `analysis/raw/` for any retained JSON output.
+
+```bash
+qa=analysis/scripts/mcr_qa_harness.py
+python3 "$qa" oracle-suite --profile synthetic --build build/core
+python3 "$qa" oracle-suite --profile cached --case n1 --case n1-control
+py=analysis/raw/qa-harness/oracle-v1/env/bin/python
+"$py" "$qa" oracle-suite --profile cached --json
+"$py" "$qa" oracle-suite --profile certification --json
+```
+
+`synthetic` needs no game. `cached` uses local original traces.
+E2, `e3-branches`, `e4-pool`, guided target selection and the deck edge
+diagnostic use the same local Unicorn environment as the RNG leaf.
+Build `mcr_pool_oracle` for the allocator trials.
+Build `mcr_damage_oracle` for E3. The [branch trials](../analysis/qa_harness/damage_oracle.py)
+run short SHA-checked instruction ranges with synthetic cars. Their
+inputs include a controlled collision amount and elapsed updates.
+A missing emulator or unrecognized executable invalidates that case.
+The normal builds and synthetic tests have no emulator dependency.
+`certification` adds strict repeats and all mandatory readiness checks.
+The registry currently has 13 synthetic checks, 50 cached cases
+and 11 independent repeats. Only a complete 74-case run with
+`certified=true` closes the [readiness checklist](QA-OPPONENT-READINESS.md).
+Read `coverage` by work package and scenario row. A shared case contributes
+once to the total. Exit 2 denotes invalid or missing evidence. Exit 1 denotes a valid comparison with a divergence. A
+filtered pass returns 0 and always sets `certified` to false. A local
+CTest skip (77) is a separate result.
+
+### Recorded Versus decisions
+
+The tagged RTE1 fields use the remaining ORC1 padding. Old captures
+remain readable. New route cases require the tag. Capture
+`c0_start_return.json`, `lap_c0_finish_full.json` and
+`bridge_c10_round_trip.json` at stride 20 under
+`readiness/route-NAME` and repeat the first with suffix `_repeat`.
+The [maneuver checks](../analysis/qa_harness/drive_events.py) reject a
+missing return, checkpoint, finish or bridge transition.
+
+The Versus observation plans use the same dedicated prefix and private
+menu references `readiness/entry-refs/main_menu.bin` and `mp_entry.bin`.
+Use the isolated runner only. Retain the separate runner evidence for
+each invocation. From the repository root, after building the shim and
+with those references present, run the following once per new protocol.
+
+```bash
+python3 -m analysis.qa_harness.versus_capture capture versus-2
+python3 -m analysis.qa_harness.versus_capture capture versus-lap
+python3 -m analysis.qa_harness.versus_capture capture versus-lap --second
+```
+
+For daily checks use the saved originals with a fresh producer.
+
+```bash
+cmake --build --preset core --target mcr_versus_replay mcr_state_oracle
+python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile certification \
+  --case commands-versus --case computer-lap --case p1-substitution \
+  --case repeat-computer-lap --json
+```
+
+`commands.bin` contains private before/after records for the controller
+and common latch. The [decoder](../analysis/qa_harness/race_commands.py)
+requires an ordered P0 poll every six ticks, P1 decisions every tick,
+and unchanged held arguments between refreshes. It rejects unexpected
+car writes in the sampled region. At tick −2 the producer constructs
+the grid from the DAT. At −1 and each subsequent update the decision
+source sees only the tick, participant, refresh flag, active flag,
+forward X and checkpoint. See [the verified writers and open
+reads](../analysis/evidence/QA-STATE-ORACLE.md#route-progress-and-the-first-recorded-opponent).
+Use the returned `Decision` sequence as the offline comparison target
+before enabling any live algorithm. Keep the recorded actions driving
+the comparison. The substitution control uses the same native build
+twice with P0 fixed and changes only P1 throttle at tick 360 in a third run.
+
+### Fun capture v2
+
+Use [the scenario registry](../analysis/qa_harness/fun_cases.py) to
+record the script before launching the game. Each case declares the
+roster, purchases, controls, seed, optional writes and expected events.
+Keep each Wine run isolated and serial in the dedicated prefix. Start
+with a fresh ignored directory. The gate references are optional local
+menu templates. Omit the gate option if they have not been calibrated.
+
+```bash
+orig=analysis/raw/qa-harness
+cases=analysis/qa_harness/fun_cases.py
+refs="$orig/gate-refs/mcr13-r11-calib-armor-a"
+python3 analysis/qa_harness/build_shim.py
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt
+python3 -I "$cases" capture r225 --gate-refs "$refs"
+python3 -I "$cases" capture r225 --second --gate-refs "$refs"
+python3 -I "$cases" repeat r225 --json
+cmake --build --preset core --target mcr_fun_pair_replay
+python3 -I "$cases" replay r225 --json
+```
+
+The default root is `analysis/raw/qa-harness/readiness`. Suffixes
+`a` and `b` identify independent launches. Use `--root` for a separate
+batch. Other repeat cases include `n1` and `n1-control` with two scripted
+drivers starting on the grid. The prepared CSV producer rejects these
+cases. To reproduce the independent update, run both input-only captures
+as above, substituting the case name, and then run the following checks.
+
+```bash
+cmake --build --preset core --target mcr_fun_grid
+for name in n1 n1-control; do
+  python3 -I "$cases" repeat "$name" --json
+  python3 -I "$cases" grid "$name" --json
+done
+```
+
+Keep the corresponding ignored runner directories with the captures.
+Admission verifies the smoke, display check and result logs there.
+The [grid comparison](../analysis/qa_harness/fun_grid.py) receives an
+export freshly generated from the course, roster, loadouts, initial seed
+and controls. The producer records object slots in index order and tags
+each gameplay and cosmetic draw by consumer. Matching the final RNG
+state alone is insufficient. For unshielded scripted pairs the
+[contact adapter](../analysis/qa_harness/fun_grid_contact.py) also
+requires a hashed, consecutive close-pair trace. It checks motion and
+pair snapshots and uses damage-timer resets to detect zero-amount
+requests. Do not use this interpretation for shielded drivers or
+extrapolate beyond the last recorded pair.
+
+The `mcr.fun-grid.v3` projection compares each driver's sampled action
+bits, equipment identities, levels, inventory, low-health state and an ordered
+timeline of reactivations, pair requests, rear deployments and destructions.
+Each event carries tick, phase, sequence, kind, actor, subject, amount
+and block flag. On these unsaturated runs the reference derives deployment
+from the charge decrease and newly occupied owner slot. The native
+producer emits coordinator events directly. This rule cannot infer a
+refused allocation in a full pool. Run the input-only cases with
+
+```bash
+python3 "$qa" oracle-suite --profile cached --case n2-p0 --case n2-p1 --case n2-both --case n2-recovery
+python3 "$qa" oracle-suite --profile certification --case repeat-n2-recovery
+"$py" "$qa" oracle-suite --profile cached --case e3-branches
+```
+
+### Shared state and equipment
+
+For input-only grids the global manager appends all launches before
+processing slot zero. Compare shot motion in call order, then the live
+post-sweep slots. Match every observed pair and every probed projectile
+predicate in order. Preserve failed contact tests, immunity and prior
+hit masks. The [case list](../analysis/qa_harness/fun_cases.py) binds
+purchases and input plans to required witnesses. A fresh empty press
+is a sampled rising edge with zero charges. A held level alone does
+not demonstrate rejection. N3 and E1 use the following diagnostics.
+
+```bash
+"$py" "$qa" oracle-suite --profile cached --case n3-busy --case n3-persistent --case n3-retarget
+"$py" "$qa" oracle-suite --profile cached --case e1-layer --case e4-pool
+"$py" "$qa" oracle-suite --profile certification --case n4-keep --case repeat-n4-keep
+```
+
+Use `capture NAME` as for R225 with the new shim and an empty destination.
+Capture independent repeats with `--second` for `n3-busy`, `n3-persistent`
+and `e1-layer`. Run `grid` for input-only scripts and `replay` for the
+prepared deck pose. The deck diagnostic identifies triangles by their
+ordered vertex indices. It observes the original candidates and uses
+the pinned selector in isolation. The independent native path receives
+the DAT and setup. For prepared runs, compare gameplay placements from
+the initial grid even if pose comparison starts later. Keep cosmetic
+coverage of prepared cases separate from the two streams on grid runs.
+
+Keep uses its own single-process plan. With the same smoke and menu
+prerequisites as Versus, record two launches in sequence.
+
+```bash
+python3 -m analysis.qa_harness.keep_capture
+python3 -m analysis.qa_harness.keep_capture --second
+```
+
+Retain both sets of subject, pool and draw records. The second match
+starts with a fresh input schedule and the continuing process RNG.
+The original re-enters the same track from the rating screen. Test the
+native reset shortcut separately. See [measured windows](../analysis/evidence/QA-STATE-ORACLE.md#shared-state-and-equipment)
+for case IDs and limits.
+
+For a low-level repeat, use `oracle-fun --pair-dir A --repeat-run B`.
+The comparison is strict. Grid state is indexed at −2, the initial
+coordinator step at −1, and post-update observations at 0 through the
+declared final tick. The two initial samples cover cars, projectiles and
+RNG. World objects start at tick 0. Check the manifest, exact config and
+the captured event predicates before interpreting a divergence. The
+initial clock argument to the gameplay seed routine is fixed by
+`--oracle-seed`. An input-only run must have no preparation directives.
+
+The [recorder](../analysis/qa_harness/shim/qa_fun_oracle.h) and
+[reader](../analysis/qa_harness/fun_capture.py) define the little-endian
+`FUN2` checkpoint. Each header has 17 words followed by the car regions
+and the manager's ordered, variable-length array of active 48-byte slots.
+The legacy eight-shot trace remains a prefix cross-check. The separate
+RNG stream records ordinal, phase, update, kind, call site, pre-state,
+counter, post-state and value. The pre-race seed is a separate record.
+Only the [declared projection](../analysis/qa_harness/fun_repeat.py)
+enters repeat comparisons. Never compare private pointer values or
+interpret free-slot payloads as live objects.
+
+The versioned purchase runner records hashes of all output channels,
+including refill. V2 prepared exports require `oracle-fun --pair-dir DIR
+--native BIN` to verify the producer, source manifest and CSV. The
+prepared policy still checks the narrower paired fields. Its passing
+result does not establish the equivalence of every new reference field.
+
 ## Post-HUD full-frame capture
 
 The shim also captures the complete 640x480 presentation after `FUN_0043c390`
@@ -398,7 +749,9 @@ tick 499; actual trigger and object creation remain original. It records
 `fun_rear_objects.bin` at ticks 498–640: each 19,216-byte little-endian row
 has four u32 values (tick, rear ID, ammunition, latch), followed by the full
 600-entry, 32-byte object pool. `FUN_REAR_TRACE_END` optionally changes the
-inclusive end tick (default 640, maximum 2000), without changing game state.
+inclusive end tick (default 640, maximum 4000), without changing game state.
+The purchase runner requests the scenario end. Fun capture v2 starts this
+channel at tick 0.
 `FUN_PREPARE_REAR_CONTACT=1` also moves the
 car 0.20 units from the first active object of the prepared ID at tick 525 and back to it
 at tick 540; the shim does not change the object, health or attribution.

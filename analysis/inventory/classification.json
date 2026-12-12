@@ -10,9 +10,9 @@
  },
  "category_total": 1359,
  "confidence_counts": {
-  "high": 680,
+  "high": 682,
   "low": 150,
-  "medium": 529
+  "medium": 527
  },
  "functions": [
   {
@@ -369,21 +369,23 @@
   {
    "body_size": 1404,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00003870",
    "entry_va": "0x00403870",
    "id": "fn_00403870",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00403870",
    "outgoing_code_refs": 63,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00403870",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "input"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -1527,7 +1529,7 @@
    "entry_va": "0x0040a0a0",
    "id": "fn_0040a0a0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040a0a0",
    "outgoing_code_refs": 31,
    "primary_category": "game_logic",
@@ -2079,6 +2081,7 @@
    "qualified_name": "FUN_0040d9b0",
    "region": "game_code",
    "subsystem_tags": [
+    "analysis/evidence/QA-STATE-ORACLE.md",
     "collision",
     "physics"
    ],
@@ -4965,21 +4968,23 @@
   {
    "body_size": 197,
    "classification_basis": [
-    "in game code region and reachable from WinMain call graph"
+    "manually curated FUNCTION_MAP evidence"
    ],
-   "classification_confidence": "medium",
-   "classification_rule": "R-GAME-REACH",
+   "classification_confidence": "high",
+   "classification_rule": "R-GAME-MAP",
    "entry_rva": "0x00021250",
    "entry_va": "0x00421250",
    "id": "fn_00421250",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00421250",
    "outgoing_code_refs": 7,
    "primary_category": "game_logic",
    "qualified_name": "FUN_00421250",
    "region": "game_code",
-   "subsystem_tags": [],
+   "subsystem_tags": [
+    "physics"
+   ],
    "unresolved_indirect_sites": 0
   },
   {
@@ -28068,19 +28073,20 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 264,
+ "mapped_function_count": 267,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
+  "analysis/evidence/QA-STATE-ORACLE.md": 1,
   "audio": 42,
   "camera": 11,
   "collision": 36,
   "hud": 37,
-  "input": 15,
+  "input": 16,
   "menus": 30,
   "networking": 9,
   "particles": 16,
   "persistence": 46,
-  "physics": 35,
+  "physics": 36,
   "race_lifecycle": 21,
   "rendering": 114,
   "resources": 50,

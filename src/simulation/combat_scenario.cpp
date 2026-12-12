@@ -18,8 +18,6 @@
 namespace mcr::simulation {
 namespace {
 
-// Pool capacity enforced by FunFrontProjectileWorld::update and spawn_cluster.
-constexpr std::size_t kFrontPoolCapacity = 500U;
 // Rear IDs accepted by FunRearMineWorld::step (0..4 place objects).
 constexpr std::int32_t kMaxRearWeaponId = 4;
 
@@ -93,6 +91,7 @@ const char* event_kind_name(CombatEventKind kind) {
     case CombatEventKind::cluster_expired: return "cluster_expired";
     case CombatEventKind::rear_contact_other: return "rear_contact_other";
     case CombatEventKind::vehicle_collision: return "vehicle_collision";
+    case CombatEventKind::pickup: return "pickup";
     }
     return "unknown";
 }
@@ -176,7 +175,7 @@ CombatScenario::Participant::Participant(const CombatParticipantSpec& source,
     params.wheel_radius = ellipse.wheel_radius;
     params.model_contact_anchors = ellipse.contact_anchors;
     // The caller's Ram-Booster input becomes the vehicle's source flag. Only
-    // collision_body() reads it; the physics steps do not.
+    // the pair pass reads it; the physics steps do not.
     if (source.ram_booster) car.fun_ram_booster_source = true;
     front.reset(source.front_weapon_ids, source.id);
 }
@@ -285,13 +284,19 @@ void CombatScenario::probe_set_car_position(std::uint8_t id, double x, double y,
     car.wheel_positions_valid = false;
 }
 bool CombatScenario::probe_prepare_emp_sweep(std::uint8_t id) {
-    return at(id).front.world().probe_prepare_emp_sweep();
+    (void)at(id);
+    return global_shots().size() == 1U && global_shots()[0].owner == id &&
+           participants_.front().front.world().probe_prepare_emp_sweep();
 }
 bool CombatScenario::probe_prepare_mixed_impact(std::uint8_t id) {
-    return at(id).front.world().probe_prepare_mixed_impact();
+    (void)at(id);
+    return global_shots().size() == 1U && global_shots()[0].owner == id &&
+           participants_.front().front.world().probe_prepare_mixed_impact();
 }
 bool CombatScenario::probe_set_missile_position(std::uint8_t id, float x, float y, float z) {
-    return at(id).front.world().probe_set_missile_position(x, y, z);
+    (void)at(id);
+    return global_shots().size() == 1U && global_shots()[0].owner == id &&
+           participants_.front().front.world().probe_set_missile_position(x, y, z);
 }
 void CombatScenario::probe_set_health(std::uint8_t id, std::int32_t health) {
     at(id).car.current_health = health;
@@ -299,6 +304,52 @@ void CombatScenario::probe_set_health(std::uint8_t id, std::int32_t health) {
 void CombatScenario::probe_set_deathmatch_point(std::uint8_t id) {
     session_.probe_set_deathmatch_point(id);
 }
+std::vector<formats::AsphaltDuellCoursePoint> CombatScenario::car_positions() const {
+    std::vector<formats::AsphaltDuellCoursePoint> positions;
+    positions.reserve(participants_.size());
+    for (const auto& p : participants_)
+        positions.push_back({static_cast<float>(p.car.pos_x), static_cast<float>(p.car.pos_y),
+                             static_cast<float>(p.car.pos_z)});
+    return positions;
+}
+
+void CombatScenario::initialize_objects(CourseCollisionWorld& course, FunGameplayRng& gameplay,
+                                        FunCosmeticRng& cosmetic, PickupObserver observer,
+                                        FunCosmeticObserver cosmetics) {
+    if (&course != &course_ || tick_ || pickups_ || !gameplay.seeded())
+        throw std::invalid_argument("object setup requires the initial course and a seeded RNG");
+    auto& clock = rear_.object_clock();
+    object_course_ = &course;
+    gameplay_ = &gameplay;
+    pickup_observer_ = observer;
+    cosmetic_observer_ = cosmetics;
+    set_cosmetic_trace(&cosmetic.state(), nullptr);
+    pickups_.emplace(course_, &clock);
+    pickups_->initialize_original(car_positions(), gameplay.state(), session_.mode() == FunMode::keep_flag,
+                                  observer);
+    if (!course_objects_.allocate(course_.hazards(), clock, cosmetic.state(), cosmetics))
+        throw std::runtime_error("course object pool exhausted at setup");
+    course_objects_.apply(course, clock);
+    if (session_.mode() == FunMode::keep_flag) {
+        objective_.emplace(build_fun_objective_candidates(course_), std::nullopt, 0U);
+        objective_->use_shared_rng(gameplay.state(), observer);
+        objective_->use_shared_object_clock(&clock);
+        update_objective(false);
+    }
+    // The neutral initialization pass ages the initial Keep flag too.
+    clock.pool.tick([](auto, auto) {});
+}
+
+void CombatScenario::update_objective(bool stage) {
+    if (!objective_) return;
+    std::array<FunFlagVehicle, combat_scenario_max_participants> vehicles{};
+    for (const auto& p : participants_)
+        vehicles[p.spec.id] = {&p.car, &p.params, p.spec.muzzle_half_extent};
+    const auto grid = std::span{vehicles}.first(participants_.size());
+    if (stage) objective_->stage_update(session_, grid);
+    else objective_->update(session_, grid);
+}
+
 void CombatScenario::probe_set_pickups(std::vector<FunInitialPickup> pickups) {
     if (!pickups_) pickups_.emplace(course_, &rear_.object_clock());
     pickups_->probe_set_objects(std::move(pickups));
@@ -306,12 +357,18 @@ void CombatScenario::probe_set_pickups(std::vector<FunInitialPickup> pickups) {
 void CombatScenario::probe_set_protection(std::uint8_t id, std::uint8_t remaining) {
     at(id).equipment.special_remaining = remaining;
 }
+std::uint32_t CombatScenario::sampled_buttons(std::uint8_t id) const {
+    const auto& p = at(id);
+    const auto levels = p.front.trigger().previous();
+    return (levels[0] ? 1U : 0U) | (levels[1] ? 2U : 0U) | (levels[2] ? 4U : 0U) |
+           (p.extra_sampler.latched() ? 8U : 0U) | (p.rear_sampler.latched() ? 16U : 0U);
+}
 bool CombatScenario::low_health_latched(std::uint8_t id) const { return at(id).low_health.latched(); }
 std::span<const FunFrontProjectileWorld::Shot> CombatScenario::shots(std::uint8_t id) const {
-    return at(id).front.world().shots();
+    return at(id).owned_shots;
 }
 std::span<const FunProjectileCueRequest> CombatScenario::projectile_cue_requests(std::uint8_t id) const {
-    return at(id).front.world().cue_requests();
+    return at(id).owned_cues;
 }
 std::span<const FunProjectileImpactEffect> CombatScenario::projectile_impact_effects() const noexcept {
     return impact_effects_.effects();
@@ -341,7 +398,7 @@ std::uint64_t CombatScenario::run_until(const std::function<bool(const CombatSce
     return ran;
 }
 
-const CombatTickRecord& CombatScenario::step() {
+const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* context) {
     CombatTickRecord record;
     record.tick = tick_;
 
@@ -351,52 +408,48 @@ const CombatTickRecord& CombatScenario::step() {
         (void)p.lifecycle.pre_step(p.car, p.spec.respawns);
         if (!was_active && p.car.car_active) {
             combat_.clear(p.spec.id);
+            p.low_health.clear();  // +0xa14 at 0x40ab56
             record.events.push_back({CombatEventKind::respawned, p.spec.id});
         }
     }
 
-    // 2. Motion (FUN_004201b0 gate: FUN_00408590 dynamics) for every active car, from
-    //    the scripted input.
+    if (object_course_) course_objects_.apply(*object_course_, rear_.object_clock());
+    vehicle_updates_.clear();
     for (auto& p : participants_) {
-        if (!p.car.car_active) continue;
-        const auto& input = input_at(p.spec.script, tick_);
-        if (!step_original_vehicle_motion(p.car, input.vehicle, p.params, course_, true,
-                                          &p.equipment.special_remaining))
-            throw std::runtime_error("combat scenario: original physics rejected a fixed step");
+        const auto& spec = p.spec;
+        vehicle_updates_.push_back({
+            {spec.id, &p.car, &p.equipment, {spec.collision_extents, spec.collision_mass}},
+            p.params, input_at(spec.script, tick_).vehicle,
+            p.car.car_active ? FunMotion::drive : FunMotion::inactive, nullptr, nullptr, true});
     }
-
-    // 2b. Car-to-car collision (opt-in). FUN_004201b0 calls FUN_0040d9b0 for each
-    //     unordered pair i = 1..N-1, j = 0..i-1 with this = car i, after every car's
-    //     motion (0x4202a0..0x4202e2) and before any car's ground and barrier pass
-    //     (0x420306..0x42038e). The barrier of a car hit in this tick therefore sees
-    //     the pair response, and the pair sees the pre-barrier state.
-    if (vehicle_collisions_ && tick_ >= vehicle_collision_first_tick_) {
-        for (std::size_t i = 1; i < participants_.size(); ++i) {
-            for (std::size_t j = 0; j < i; ++j) resolve_vehicle_pair(i, j, record);
-        }
+    const auto collisions = step_fun_vehicles(course_, vehicle_updates_,
+        vehicle_collisions_ && tick_ >= vehicle_collision_first_tick_, combat_, observer, context,
+        object_course_ ? cosmetic_rng_ : nullptr, cosmetic_observer_);
+    for (const auto& request : collisions.damage) {
+        CombatEvent event{CombatEventKind::vehicle_collision, request.victim};
+        event.source = request.source;
+        event.count = static_cast<std::uint32_t>(request.amount);
+        event.blocked = request.blocked ? 1U : 0U;
+        record.events.push_back(event);
     }
-
-    // 2c. Contact (FUN_004201b0 physics loop: FUN_0040a0a0 ground, FUN_00409650
-    //     barrier) for every car. Inactive participants run only the road-barrier
-    //     pass, as the drive loop does.
-    for (auto& p : participants_) {
-        if (p.car.car_active) {
-            step_original_vehicle_contact(p.car, p.params, course_, nullptr, nullptr,
-                                          &p.equipment.special_remaining);
-        } else if (!step_inactive_original_barriers(p.car, p.params, course_,
-                                                    &p.equipment.special_remaining)) {
-            throw std::runtime_error("combat scenario: inactive barrier pass rejected state");
-        }
+    for (const auto& cue : collisions.cues) {
+        if (cue.kind == FunVehicleCollisionCue::Kind::shield)
+            emit_single_cue(cue_sink_, audio::CombatCue::shield_block, tick_, cue.position);
+        else
+            emit_collision_spark_cue(cue_sink_, tick_, cue.position, cue.intensity);
+    }
+    for (auto& p : participants_)
         combat_.observe_vehicle_self_damage(p.spec.id, p.car);
-    }
 
     // 2d. Extra action (Jumpjets, Nitro). The drive loop samples the extra key after the
     //     vehicle step and the car-to-car pass (native_original_drive_loop.cpp, the
     //     activate_fun_jumpjet / activate_fun_nitro pair), so the same order is kept here.
     for (auto& p : participants_) {
-        if (p.spec.extra_id < 0) continue;
+        // RVA 0x47f50 samples all bindings, even when an empty slot
+        // rejects the request later at RVA 0xaef0.
         const auto& input = input_at(p.spec.script, tick_);
         const bool pressed = p.extra_sampler.step(tick_, input.extra_held, p.car.emp.mask != 0U);
+        if (p.spec.extra_id < 0) continue;
         // Each activation checks the extra id, so only the one matching spec.extra_id acts.
         (void)activate_fun_jumpjet(p.car, p.equipment, p.spec.extra_id, pressed);
         (void)activate_fun_nitro(p.car, p.equipment, p.spec.extra_id, pressed);
@@ -406,7 +459,7 @@ const CombatTickRecord& CombatScenario::step() {
     //    The shared object contact pass follows the projectile update below.
     std::vector<RearContactTarget> rear_targets;
     rear_targets.reserve(participants_.size());
-    for (auto& p : participants_) rear_targets.push_back({p.spec.id, p.car, p.params, p.equipment});
+    for (auto& p : participants_) rear_targets.push_back({p.spec.id, p.car, p.params, p.equipment, &p.low_health});
     for (auto& p : participants_) {
         const auto& input = input_at(p.spec.script, tick_);
         const bool pressed = p.rear_sampler.step(tick_, input.rear_held, p.car.emp.mask != 0U);
@@ -418,105 +471,94 @@ const CombatTickRecord& CombatScenario::step() {
             record.events.push_back(event);
         }
     }
-    // 4. Front shots. Each participant's front state is owned by its index; its targets
-    //    are every other active participant, in ascending id order.
+    // 4. The race has one manager. Trigger state stays with each driver.
+    // Append every launch before processing the first slot (RVA 0x117c0).
+    auto& primary = participants_.front();
+    auto& manager = primary.front.world();
+    std::array<CombatShooterSample, 8> shooters{};
+    std::vector<FunFrontProjectileWorld::Target> targets;
+    for (const auto& shot : manager.shots()) ++shooters[shot.owner].live_before;
     for (auto& p : participants_) {
-        const auto& input = input_at(p.spec.script, tick_);
-        const std::array<bool, 3U> held = input.fire_held;
-
-        std::vector<FunFrontProjectileWorld::Target> targets;
-        targets.reserve(participants_.size());
-        for (auto& other : participants_) {
-            if (other.spec.id == p.spec.id || !other.car.car_active) continue;
-            targets.push_back({&other.car, &other.params, &other.equipment, other.spec.id});
+        const auto id = p.spec.id;
+        auto& stats = shooters[id];
+        stats.participant = id;
+        p.owned_cues.clear();
+        if (id != primary.spec.id && p.car.car_active)
+            targets.push_back({&p.car, &p.params, &p.equipment, id});
+        const auto& request = input_at(p.spec.script, tick_);
+        const auto held = request.raw_front_input
+            ? p.front.trigger().sample(tick_, request.fire_held) : request.fire_held;
+        const auto before = p.equipment.front;
+        const auto live = manager.shots().size();
+        p.front.world().launch_into(manager, p.car, p.spec.muzzle_half_extent, p.equipment,
+                                    held, p.front.trigger().advance(held));
+        stats.spawned = manager.shots().size() - live;
+        for (std::size_t i = 0; i < before.size(); ++i) {
+            stats.ammo_remaining[i] = p.equipment.front[i].remaining;
+            if (stats.ammo_remaining[i] < before[i].remaining)
+                stats.fired_mask = static_cast<std::uint8_t>(stats.fired_mask | (1U << i));
         }
-
-        std::array<std::uint32_t, 3U> ammo_before{};
-        for (std::size_t i = 0; i < ammo_before.size(); ++i)
-            ammo_before[i] = p.equipment.front[i].remaining;
-        const std::size_t live_before = p.front.world().shots().size();
-
-        p.front.update_scripted(p.car, p.params, p.spec.muzzle_half_extent, p.equipment, held,
-                                targets);
-        const std::size_t live_after = p.front.world().shots().size();
-        if (cosmetic_rng_) {
-            CombatCueLog projectile_sounds;
-            emit_ordered_projectile_cues(&projectile_sounds, p.front.world().cue_requests(), tick_);
-            resolve_projectile_cue_sounds(projectile_sounds, *cosmetic_rng_);
-            if (projectile_sound_sink_) {
-                for (auto cue : projectile_sounds.events()) {
-                    cue.source_participant = p.spec.id;
-                    projectile_sound_sink_->push(cue);
-                }
-            }
-        }
-        emit_ordered_projectile_cues(cue_sink_, p.front.world().cue_requests(), tick_, false);
-
-        const auto hits = p.front.world().hits();
-        combat_.observe(hits);
-        // Impact effects of this update: vehicle hits, then terrain expiries (FUN_004128f0).
-        impact_effects_.add(hits);
-        impact_effects_.add_terrain(p.front.world().expired());
-        std::size_t vehicle_hit_removals = 0U;
-        for (const auto& hit : hits) {
-            if (removes_on_vehicle_hit(hit.weapon_id)) ++vehicle_hit_removals;
-            const auto& victim = at(hit.victim);
-            CombatHitSample sample;
-            sample.tick = tick_;
-            sample.attacker = hit.attacker;
-            sample.victim = hit.victim;
-            sample.weapon_id = hit.weapon_id;
-            sample.blocked = hit.blocked;
-            sample.crossed_death_threshold = hit.crossed_death_threshold;
-            sample.nominal_damage = nominal_damage(hit.weapon_id);
-            sample.position = hit.position;
-            sample.victim_position = {victim.car.pos_x, victim.car.pos_y};
-            sample.victim_health_after = victim.car.current_health;
-            sample.victim_protection_after = victim.equipment.special_remaining;
-            record.hits.push_back(sample);
-            at(hit.victim).hits_received.push_back(sample);
-            at(hit.attacker).hits_dealt.push_back(sample);
-        }
-
-        std::uint8_t fired_mask = 0U;
-        std::size_t wanted = 0U;
-        for (std::size_t i = 0; i < ammo_before.size(); ++i) {
-            if (p.equipment.front[i].remaining >= ammo_before[i]) continue;
-            fired_mask = static_cast<std::uint8_t>(fired_mask | (1U << i));
-            if (const auto* definition = front_definition(p.spec.front_weapon_ids[i]))
-                wanted += definition->projectile_count;
-        }
-        const std::size_t spawned = live_before < kFrontPoolCapacity
-            ? std::min(wanted, kFrontPoolCapacity - live_before) : 0U;
-        const auto removed = static_cast<std::ptrdiff_t>(live_before + spawned) -
-                             static_cast<std::ptrdiff_t>(live_after);
-        if (removed < 0 || static_cast<std::size_t>(removed) < vehicle_hit_removals)
+    }
+    manager.advance(primary.car, primary.params, primary.equipment, targets);
+    for (const auto& cue : manager.cue_requests()) at(cue.owner).owned_cues.push_back(cue);
+    if (cosmetic_rng_) {
+        CombatCueLog sounds;
+        emit_ordered_projectile_cues(&sounds, manager.cue_requests(), tick_);
+        resolve_projectile_cue_sounds(sounds, *cosmetic_rng_, cosmetic_observer_);
+        if (projectile_sound_sink_)
+            for (const auto& cue : sounds.events()) projectile_sound_sink_->push(cue);
+    }
+    emit_ordered_projectile_cues(cue_sink_, manager.cue_requests(), tick_, false);
+    const auto hits = manager.hits();
+    combat_.observe(hits);
+    impact_effects_.add(hits);
+    impact_effects_.add_terrain(manager.expired());
+    for (const auto& hit : hits) {
+        if (removes_on_vehicle_hit(hit.weapon_id)) ++shooters[hit.attacker].expired_vehicle_hit;
+        const auto& victim = at(hit.victim);
+        CombatHitSample sample;
+        sample.tick = tick_;
+        sample.attacker = hit.attacker;
+        sample.victim = hit.victim;
+        sample.weapon_id = hit.weapon_id;
+        sample.blocked = hit.blocked;
+        sample.crossed_death_threshold = hit.crossed_death_threshold;
+        sample.nominal_damage = nominal_damage(hit.weapon_id);
+        sample.position = hit.position;
+        sample.victim_position = {victim.car.pos_x, victim.car.pos_y};
+        sample.victim_health_after = victim.car.current_health;
+        sample.victim_protection_after = victim.equipment.special_remaining;
+        record.hits.push_back(sample);
+        at(hit.victim).hits_received.push_back(sample);
+        at(hit.attacker).hits_dealt.push_back(sample);
+    }
+    for (const auto& shot : manager.shots()) ++shooters[shot.owner].live_after;
+    for (const auto& p : participants_) {
+        auto& stats = shooters[p.spec.id];
+        const auto total = stats.live_before + stats.spawned;
+        if (total < stats.live_after + stats.expired_vehicle_hit)
             throw std::logic_error("combat scenario: projectile pool accounting mismatch");
-
-        const bool has_front = std::any_of(p.spec.front_weapon_ids.begin(),
-                                           p.spec.front_weapon_ids.end(),
-                                           [](std::int32_t id) { return id >= 0; });
-        if (has_front || fired_mask != 0U || live_before != 0U || live_after != 0U) {
-            CombatShooterSample shooter;
-            shooter.participant = p.spec.id;
-            shooter.fired_mask = fired_mask;
-            for (std::size_t i = 0; i < shooter.ammo_remaining.size(); ++i)
-                shooter.ammo_remaining[i] = p.equipment.front[i].remaining;
-            shooter.live_before = live_before;
-            shooter.spawned = spawned;
-            shooter.live_after = live_after;
-            shooter.expired_vehicle_hit = vehicle_hit_removals;
-            shooter.expired_unclassified = static_cast<std::size_t>(removed) - vehicle_hit_removals;
-            record.shooters.push_back(shooter);
-        }
-
+        stats.expired_unclassified = total - stats.live_after - stats.expired_vehicle_hit;
+        const bool equipped = std::any_of(p.spec.front_weapon_ids.begin(), p.spec.front_weapon_ids.end(),
+                                          [](std::int32_t id) { return id >= 0; });
+        if (equipped || total || stats.fired_mask) record.shooters.push_back(stats);
     }
 
     // Object contacts and cluster expiry follow the projectile manager (0x4204e1..0x4204ec).
     FunRearMineWorld::Update rear_update{};
     FunRefillWorld::Collected collected;
+    const auto entries = course_objects_.pass_entries(rear_.object_clock(), course_.world_half_extent());
     rear_.contact_pass(rear_targets, rear_update, pickups_ ? &*pickups_ : nullptr,
-                       pickups_ ? &collected : nullptr);
+                       pickups_ ? &collected : nullptr, objective_ ? &*objective_ : nullptr, &session_, entries);
+    for (std::size_t i = 0; i < collected.contacts.size(); ++i) {
+        const auto& pickup = collected.contacts[i];
+        CombatEvent event{CombatEventKind::pickup, collected.participants.at(i), pickup.definition};
+        event.count = static_cast<std::uint32_t>(pickup.pool_slot);
+        record.events.push_back(event);
+    }
+    // The contact pass has already released expired mines and dispatched
+    // fragments. Age the allocation metadata for each surviving generation.
+    if (object_course_) rear_.object_clock().pool.tick([](auto, auto) {});
     // Contact effects and the cluster expiry are world effects of this pass (after the
     // projectile hits of this tick, which were added above).
     for (const auto& spawn : rear_update.impact_spawns)
@@ -559,7 +601,7 @@ const CombatTickRecord& CombatScenario::step() {
         }
     }
     for (std::size_t k = 0; k < rear_update.cluster_expirations.size(); ++k) {
-        at(rear_update.cluster_deployers[k]).front.world().spawn_cluster(
+        manager.spawn_cluster(
             rear_update.cluster_expirations[k], rear_update.cluster_deployers[k]);
     }
     // Cluster fragments come from rear ID 4 (FunRearMineWorld definition 4).
@@ -571,6 +613,8 @@ const CombatTickRecord& CombatScenario::step() {
         event.count = expired;
         record.events.push_back(event);
     }
+
+    update_objective(true);
 
     // 5. Destruction and attribution (FunVehicleLifecycle::post_step, then the
     //    coordinator's destroyed pass). The finish lock is the only guard, as in
@@ -587,7 +631,7 @@ const CombatTickRecord& CombatScenario::step() {
                                   FunDestructionPose{anchor[0], anchor[1], anchor[2],
                                                      p.car.vel_x, p.car.vel_y, p.car.vel_z,
                                                      static_cast<std::uint8_t>(p.car.current_layer)},
-                                  impact_effects_);
+                                  impact_effects_, cosmetic_observer_);
             const auto source_index = combat_.source(p.spec.id);
             const bool eligible = !p.car.finish_lock;
             combat_.finalize_destruction(p.spec.id, p.car, session_, eligible);
@@ -597,14 +641,27 @@ const CombatTickRecord& CombatScenario::step() {
             record.events.push_back(event);
         }
         if (session_.finished()) p.car.finish_lock = true;
-        p.low_health.tick(p.car.current_health, p.car.car_active, cosmetic_rng_, static_cast<std::uint8_t>(p.car.current_layer));
+    }
+    // 0x420714 runs after the destruction pass for the entire grid.
+    // 0x40b4c8 suppresses skid emission from newly destroyed cars.
+    for (auto& p : participants_) {
+        if (observer) observer(context, FunVehiclePhase::finalize, p.spec.id, p.car);
+        p.low_health.tick(p.car.current_health, p.car.car_active, cosmetic_rng_,
+                          static_cast<std::uint8_t>(p.car.current_layer), cosmetic_observer_);
     }
 
+    if (gameplay_ && collected.total())
+        pickups_->replace(car_positions(), collected, gameplay_->state(), pickup_observer_);
+
     // 6. Mode session tick, then end-of-tick observations.
+    update_objective(false);
     session_.tick();
+    // Preserve the v1 grouped reporting API without reordering the manager.
+    for (auto& p : participants_) p.owned_shots.clear();
+    for (const auto& shot : manager.shots()) at(shot.owner).owned_shots.push_back(shot);
     for (const auto& p : participants_) {
         record.participants.push_back(sample_participant(p.spec.id, p.car, p.equipment));
-        const auto shots = p.front.world().shots();
+        const auto& shots = p.owned_shots;
         for (std::size_t i = 0; i < shots.size(); ++i)
             record.projectiles.push_back(sample_projectile(i, shots[i]));
     }
@@ -618,77 +675,6 @@ const CombatTickRecord& CombatScenario::step() {
     last_ = std::move(record);
     if (keep_telemetry_) telemetry_.push_back(last_);
     return last_;
-}
-
-namespace {
-
-// Maps the scenario vehicle onto the collision routine's body. The forward unit
-// vector stands in for the cos/sin heading (+0x750/+0x758); the routine's spin
-// changes yaw only, so the forward vector is not written back.
-VehicleCollisionBody collision_body(const OriginalVehicleState& car, const CombatParticipantSpec& spec) {
-    VehicleCollisionBody body;
-    body.pos_x = car.pos_x;
-    body.pos_y = car.pos_y;
-    body.pos_z = car.pos_z;
-    body.vel_x = car.vel_x;
-    body.vel_y = car.vel_y;
-    body.yaw = car.yaw;
-    body.cos_yaw = car.forward_x;
-    body.sin_yaw = car.forward_y;
-    body.extents = spec.collision_extents;
-    body.nominal_mass = spec.collision_mass;
-    body.participant = static_cast<std::int32_t>(spec.id);
-    body.alive = car.car_active;
-    body.grip = car.grip_state != 0U;
-    body.ram_booster = car.fun_ram_booster_source;
-    body.geometry_dirty = true;
-    return body;
-}
-
-void write_back_collision_body(OriginalVehicleState& car, const VehicleCollisionBody& body) {
-    car.pos_x = body.pos_x;
-    car.pos_y = body.pos_y;
-    car.vel_x = body.vel_x;
-    car.vel_y = body.vel_y;
-    car.yaw = body.yaw;
-    if (!body.grip) car.grip_state = 0U;
-}
-
-} // namespace
-
-void CombatScenario::resolve_vehicle_pair(std::size_t first_index, std::size_t second_index,
-                                          CombatTickRecord& record) {
-    auto& first = participants_[first_index];
-    auto& second = participants_[second_index];
-    VehicleCollisionBody first_body = collision_body(first.car, first.spec);
-    VehicleCollisionBody second_body = collision_body(second.car, second.spec);
-    const VehicleCollisionResult result = resolve_vehicle_collision(first_body, second_body);
-    write_back_collision_body(first.car, first_body);
-    write_back_collision_body(second.car, second_body);
-    if (!result.contact) return;
-
-    for (std::size_t k = 0; k < result.damage_count; ++k) {
-        const auto& request = result.damage[k];
-        Participant& victim = request.victim == 0U ? first : second;
-        const auto cause = static_cast<std::uint8_t>(request.cause);
-        const bool applied = apply_fun_projectile_damage(victim.car, victim.equipment, request.amount, false);
-        if (!applied)
-            emit_single_cue(cue_sink_, audio::CombatCue::shield_block, tick_,
-                std::array<float, 2U>{static_cast<float>(victim.car.pos_x),
-                                      static_cast<float>(victim.car.pos_y)});
-        CombatEvent event{CombatEventKind::vehicle_collision, victim.spec.id};
-        event.source = cause;
-        event.count = static_cast<std::uint32_t>(request.amount);
-        event.blocked = applied ? 0U : 1U;
-        record.events.push_back(event);
-        if (applied) {
-            record_fun_damage_penalty(victim.car, cause, victim.spec.id);
-            combat_.observe_attacker(victim.spec.id, cause);
-        }
-    }
-    if (result.effect)
-        emit_collision_spark_cue(cue_sink_, tick_, {result.effect->x, result.effect->y},
-                                 result.effect->intensity);
 }
 
 void write_combat_record_jsonl(std::ostream& out, const CombatTickRecord& record) {

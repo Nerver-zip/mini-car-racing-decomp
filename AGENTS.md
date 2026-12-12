@@ -33,6 +33,22 @@ one testable milestone at a time; distinguish **observed**, **inferred**, and
     check is never verification. Never rely on remote CI to catch build breaks,
     test regressions, or runtime issues.
 
+## Differential behavior checks
+
+For changes to covered simulation state, use the versioned
+[state oracle](docs/QA-HARNESS.md#differential-state-oracle) on representative
+canonical captures in the authorized local environment. Reuse verified traces
+when only C++ changes. Recapture after changes to the projection, checkpoint,
+inputs or shim, and run an independent original repeat for new protocols.
+Record the schema, scenario, scope, policy and first failure or maximum errors.
+Investigate the first divergence against instructions before changing a rule.
+Keep asset-free regression tests in CTest. For the opponent handoff require
+the [complete suite](docs/QA-HARNESS.md#run-a-comparison-suite) on the
+candidate commit with `certified=true`. Record which matrix rows ran,
+including strict repeats. A case filter is for diagnosis only.
+If media, capture or authorization
+is missing, record the differential check as unverified. A skip proves nothing.
+
 ## Reading order
 
 1. This file, then `docs/HANDOFF.md` (current state and next step).

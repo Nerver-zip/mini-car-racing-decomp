@@ -70,6 +70,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [WORKFLOW.md](WORKFLOW.md) | REA/Ghidra workflow, isolated runtime, low-level reconstruction rules. |
 | [QA-HARNESS.md](QA-HARNESS.md) | Deterministic PE32 `dinput.dll` QA harness, scenarios, interactive play, Native diffing. |
+| [QA-OPPONENT-READINESS.md](QA-OPPONENT-READINESS.md) | Proposed scenario matrix, delivery order and evidence required before implementing the first opponent. |
 | [analysis/qa_harness/THREE-DRIVER-ROUTE.md](../analysis/qa_harness/THREE-DRIVER-ROUTE.md) | Three-driver Fun Deathmatch route with observed/inferred clicks, driver-2 bindings and grid, participant limits, and the shim and native changes for a three-car Disruptor capture. |
 | [analysis/evidence/TEMPLATE.md](../analysis/evidence/TEMPLATE.md) | Template for an evidence note. |
 | [analysis/baselines/README.md](../analysis/baselines/README.md) | Where baseline scenario descriptions go. |
@@ -234,6 +235,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-10-START-GRID-COMPARISON.md](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md) | Automated original-vs-native start-grid pixel comparison across all 35 courses, 8 models, and 7 start directions (44 retained in-race pairs). |
 | [analysis/evidence/MCR-10-ORIGINAL-CAMERA.md](../analysis/evidence/MCR-10-ORIGINAL-CAMERA.md) | Pinned-binary camera path, C2 numeric transform, bounded static-background pixel comparison, native helper integration, and unresolved full camera parity. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
+| [analysis/evidence/QA-STATE-ORACLE.md](../analysis/evidence/QA-STATE-ORACLE.md) | Deterministic original repeats, closed-loop physics, paired Fun exports and single-step RNG evidence. |
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |
 | [analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md) | Provenance and validation record for the pinned Ghidra function inventory: analysis configuration, deterministic export hashes, reconciliation findings, representative checks and discovery gaps. |
 

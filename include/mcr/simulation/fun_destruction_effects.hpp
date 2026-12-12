@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mcr/render/destruction_effect.hpp"
+#include "mcr/simulation/fun_gameplay_rng.hpp"
 #include "mcr/simulation/fun_projectile_impact_effects.hpp"
 #include "mcr/simulation/original_physics.hpp"
 
@@ -62,13 +63,22 @@ struct FunDestructionPose {
 // (0x470c4c); the returned particles are the burst's 14 ring slots.
 inline std::array<render::DestructionParticle, 14U> spawn_fun_destruction(
     std::uint32_t& cosmetic_rng, std::uint64_t coordinator_tick,
-    const FunDestructionPose& pose, FunProjectileImpactEffects& effects) {
+    const FunDestructionPose& pose, FunProjectileImpactEffects& effects,
+    FunCosmeticObserver observer = {}) {
     std::array<render::DestructionParticle, 14U> particles{};
     const render::DestructionSpawnState spawn{
         static_cast<float>(pose.x), static_cast<float>(pose.y), static_cast<float>(pose.z),
         static_cast<float>(pose.planar_vx), static_cast<float>(pose.planar_vy),
         static_cast<float>(pose.vz), pose.layer};
-    render::spawn_fun_destruction_burst(particles, cosmetic_rng, spawn);
+    render::spawn_fun_destruction_burst_with(particles, [&](render::BurstDraw draw) {
+        constexpr std::array tags{FunCosmeticDraw::burst_gate, FunCosmeticDraw::burst_angle_x,
+            FunCosmeticDraw::burst_angle_y, FunCosmeticDraw::burst_radius,
+            FunCosmeticDraw::burst_omega_x, FunCosmeticDraw::burst_omega_y, FunCosmeticDraw::burst_omega_z};
+        const auto before = cosmetic_rng;
+        const auto result = render::next_destruction_random(cosmetic_rng);
+        observer.observe(tags[static_cast<std::size_t>(draw)], before, cosmetic_rng);
+        return result;
+    }, spawn);
     effects.add_world(fun_destruction_effect_slot(coordinator_tick),
                       std::array<float, 3U>{static_cast<float>(pose.x), static_cast<float>(pose.y),
                                             static_cast<float>(pose.z)},

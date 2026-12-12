@@ -3,7 +3,9 @@
 #include "mcr/simulation/fun_damage.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace mcr::simulation {
@@ -25,7 +27,14 @@ TimeTrialConfig make_time_trial_config(
         config.segments.push_back({segment->p0.x, segment->p0.y,
                                    segment->p1.x, segment->p1.y,
                                    segment->checkpoint_index, segment->kind,
-                                   segment->aux});
+                                   segment->aux, segment->p0.z, segment->p1.z});
+    }
+    // 0x44cbff..0x44cc18 picks the first kind-2 record in file order.
+    for (const auto& segment : config.segments) {
+        if (segment.kind == 2U) {
+            config.route_length = std::bit_cast<std::int32_t>(segment.aux);
+            break;
+        }
     }
     return config;
 }
@@ -56,7 +65,7 @@ bool TimeTrialSession::begin_tick() noexcept {
            stage_ < kCountdownGreenStage;
 }
 
-bool TimeTrialSession::pre_step(OriginalVehicleState& car) {
+bool TimeTrialSession::pre_step(OriginalVehicleState& car, OriginalVehicleInput input) {
     if (driver_.hud_event_ticks > 0) --driver_.hud_event_ticks;
     if (driver_.false_start) ++driver_.false_start_ticks;
     if (!car.car_active && car.respawn_timer > 0) {
@@ -69,6 +78,9 @@ bool TimeTrialSession::pre_step(OriginalVehicleState& car) {
         driver_.lap_ticks > kRespawnDelayTicks / 2) {
         driver_.finish_lock = true;  // 0x4084e1..0x408506
     }
+    // Human controls are polled before the coordinator's active check.
+    // Active drivers consume their poll in the ordinary motion step.
+    if (!car.car_active && car.tick % 6U == 0U) latch_original_vehicle_controls(car, input);
     car.finish_lock = driver_.finish_lock;
     return car.car_active;
 }
@@ -180,6 +192,7 @@ void TimeTrialSession::on_segment_crossed(std::size_t segment_index) {
         ++driver_.laps_started;
         driver_.lap_ticks = 0;
         driver_.checkpoint_progress = 0;
+        driver_.route_remaining = std::bit_cast<std::int32_t>(s.aux);  // 0x40cd6f
         return;
     }
     // 0x40cdc0..0x40ce07: sequential checkpoints advance only in order.
@@ -189,6 +202,9 @@ void TimeTrialSession::on_segment_crossed(std::size_t segment_index) {
             driver_.checkpoint_progress) {
         ++driver_.checkpoint_progress;
     }
+    // 0x40cde9..0x40ce07 also processes ordinary (kind 0) lines.
+    if (driver_.checkpoint_progress >= s.checkpoint_index)
+        driver_.route_remaining = std::min(driver_.route_remaining, std::bit_cast<std::int32_t>(s.aux));
 }
 
 void TimeTrialSession::apply_damage(OriginalVehicleState& car,
@@ -239,8 +255,14 @@ void TimeTrialSession::respawn(OriginalVehicleState& car) {
         if (t < kRespawnSegmentMin) t = kRespawnSegmentMin;
         if (!(t <= kRespawnSegmentMax)) t = kRespawnSegmentMax;
         const float inv = 1.0F - t;
-        const double x = static_cast<double>(t * s.x1 + inv * s.x0);
-        const double y = static_cast<double>(t * s.y1 + inv * s.y0);
+        // 0x40ac20 rounds the complement to binary32. The three products
+        // and sums stay in the x87 53-bit domain until QWORD stores.
+        const auto interpolate = [t, inv](float first, float second) {
+            return static_cast<double>(t) * second + static_cast<double>(inv) * first;
+        };
+        const double x = interpolate(s.x0, s.x1);
+        const double y = interpolate(s.y0, s.y1);
+        car.pos_z = interpolate(s.z0, s.z1);
         const float dx = s.x1 - s.x0;
         const float dy = s.y1 - s.y0;
         const float yaw = std::atan2(dx, -dy);  // fpatan(st1 = dx, st0 = -dy)
@@ -309,6 +331,31 @@ void TimeTrialSession::update_countdown(OriginalVehicleState& car) {
 void TimeTrialSession::emit_sound(audio::SoundId id) noexcept {
     if (sound_event_count_ < sound_events_.size()) {
         sound_events_[sound_event_count_++] = {id, timer_ > 1 ? static_cast<std::uint64_t>(timer_ - 2) : 0U};
+    }
+}
+
+void update_race_movement_scales(std::span<const TimeTrialSession> drivers,
+                                 std::span<OriginalVehicleParameters> parameters) {
+    if (drivers.empty() || drivers.size() > 8 || drivers.size() != parameters.size())
+        throw std::invalid_argument("invalid race roster");
+    // 0x421273..0x421298: low 32 bits of IMUL, SUB and ADD, then signed IDIV.
+    const auto length = static_cast<std::uint32_t>(drivers.front().config().route_length);
+    std::array<std::uint32_t, 8> progress{};
+    std::uint32_t sum = 0;
+    for (std::size_t i = 0; i < drivers.size(); ++i) {
+        const auto& state = drivers[i].driver();
+        progress[i] = static_cast<std::uint32_t>(state.laps_started) * length -
+                      static_cast<std::uint32_t>(state.route_remaining);
+        sum += progress[i];
+    }
+    const auto mean = std::bit_cast<std::int32_t>(sum) / static_cast<std::int32_t>(drivers.size());
+    // x87 loads two DWORD constants. No intermediate binary32 rounding
+    // before the store to +0x8a4 at 0x421300.
+    constexpr double per_unit = std::bit_cast<float>(0x3b3b3ee7U);  // 0x45cf94
+    for (std::size_t i = 0; i < drivers.size(); ++i) {
+        const auto delta = std::bit_cast<std::int32_t>(progress[i] - static_cast<std::uint32_t>(mean));
+        const double gap = std::clamp(delta * per_unit, -1.0, 1.0);
+        parameters[i].dt_scale = static_cast<float>(1.0 - gap * 0.05F);
     }
 }
 

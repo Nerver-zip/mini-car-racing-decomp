@@ -482,7 +482,7 @@ def compare_ammo(refill_path: Path, native: dict, ticks: range) -> dict:
     return {"rows": len(rows), "first_diff_tick": first_diff(rows, 0.0)}
 
 
-def main() -> int:
+def export(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir", type=Path)
     ap.add_argument("--native-bin", type=Path, required=True)
@@ -518,10 +518,24 @@ def main() -> int:
     ap.add_argument("--extra", default=None,
                     help="ID:LEVEL garage extra of participant 0 (0 Jumpjets, 1 Nitro; FUN_PAIR_EXTRA); "
                          "the manifest p0_keys 0x100 span presses it")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     qa = args.run_dir / "qa-io"
     manifest = json.loads((args.run_dir / "manifest.json").read_text(encoding="utf-8"))
+    if "schema" in manifest or "plan_sha256" in manifest or (args.run_dir / "plan.json").exists():
+        sys.path.insert(0, str(ROOT))
+        from analysis.qa_harness.fun_capture import digest, load_capture
+        from analysis.qa_harness.drive_oracle import verify_dat
+
+        capture = load_capture(args.run_dir)
+        if not args.pose_at or capture.plan["class"] != "prepared" or not manifest["prepared_pose"]:
+            raise SystemExit("paired replay needs a declared pose and --pose-at")
+        if [args.model0, args.model1, *args.extra_models] != [row[0] for row in capture.plan["roster"]]:
+            raise SystemExit("roster differs from Fun capture")
+        before = digest(args.native_bin), digest(args.run_dir / "manifest.json")
+        verify_dat(args.dat)
+        if args.end_tick != capture.plan["end"] or args.world != capture.plan["world"]:
+            raise SystemExit("replay window or world differs from Fun capture")
     prepared = manifest.get("prepared_pose")
     if prepared is None and "p0_pose_um_x_y_z_yaw_fx_fy" in manifest and manifest.get("pose_tick") is not None:
         # Standoff runs (fun_standoff_run.py) record the same prepared P0 pose at top level.
@@ -588,7 +602,10 @@ def main() -> int:
            str(args.model1),
            *p1_words[:4], p1_words[4], p1_words[5],
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
-    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")
+           and not (manifest.get("schema") and k.startswith("FUN_PAIR_"))}
+    if manifest.get("schema"):
+        env["FUN_PAIR_ORACLE_SEED"] = str(capture.plan["seed"])
     env["FUN_PAIR_LEVELS"] = args.levels
     p1_weapon = front_purchase(manifest.get("buy1"))
     if args.p1_weapon is not None:
@@ -703,8 +720,10 @@ def main() -> int:
         env["FUN_PAIR_VEHICLE_COLLISIONS"] = "1"
         env["FUN_PAIR_COLLISION_FIRST_TICK"] = str(pose_tick)
         env.update(collision_env(qa, pose_tick))
+    if manifest.get("face_trace"):
+        env["FUN_PAIR_TERRAIN"] = "1"
     env["FUN_PAIR_PRINT_IMPACTS"] = "1"  # IMPACT lines on stderr (terrain and vehicle-hit effects)
-    native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env)
+    native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env, timeout=90)
     if native.returncode != 0:
         raise SystemExit(f"native replay failed: {native.stderr.strip()}")
     (args.run_dir / "native_pair_replay.csv").write_text(native.stdout, encoding="utf-8")
@@ -731,6 +750,18 @@ def main() -> int:
         "front_purchase_check": front_purchase_check,
         "armor_purchase_check": armor_purchase_check,
     }
+    if manifest.get("schema") == "mcr.fun-capture.v2":
+        if before != (digest(args.native_bin), digest(args.run_dir / "manifest.json")):
+            raise SystemExit("prepared producer or reference changed during replay")
+        summary["binding"] = {
+            "source": capture.identity, "schema": "mcr.fun-pair.v1",
+            "policy": "bounded", "class": "prepared",
+            "manifest_sha256": digest(args.run_dir / "manifest.json"),
+            "producer_sha256": digest(args.native_bin),
+            "export_sha256": digest(args.run_dir / "native_pair_replay.csv"),
+            "diagnostics_sha256": digest(args.run_dir / "native_pair_replay.stderr"),
+            "settings": {k: v for k, v in env.items() if k.startswith("FUN_PAIR_")},
+        }
     rear_path = qa / "fun_rear_objects.bin"
     if rear_path.is_file():
         try:
@@ -761,7 +792,11 @@ def main() -> int:
     summary["impact_effects"] = compare_impact_effects(qa, native.stderr, args.end_tick)
     (args.run_dir / "pair_compare.json").write_text(json.dumps(summary, indent=2) + "\n",
                                                     encoding="utf-8")
-    print(json.dumps(summary, indent=1))
+    return summary
+
+
+def main() -> int:
+    print(json.dumps(export(), indent=1))
     return 0
 
 

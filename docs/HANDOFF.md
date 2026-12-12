@@ -1,6 +1,6 @@
 ---
 title: "Project Handoff"
-summary: "Current MCR-13 combat and equipment parity state, validation, limits, and next evidence needed."
+summary: "Differential state oracle, bounded driving and MCR-13 combat and equipment parity."
 category: handoff
 status: current
 tags:
@@ -11,8 +11,32 @@ tags:
 
 # Project handoff
 
-**Current milestone: MCR-13 - combat and equipment parity (branch
-`feat/combat-equipment-parity`, not yet merged).** Solo Fun Mode runs the local
+**Next milestone — compare one driving opponent offline.** Use the
+[Versus handoff](QA-HARNESS.md#recorded-versus-decisions) for Easy,
+course 0. Keep the recorded P1 commands driving the full lap. Compare
+the candidate at the refresh before `0x403ddd`. Check the 3,000 held
+decisions as well as the 1,002 refreshes. The native substitution
+control must isolate P1 at tick 360. Recover history, lookahead,
+relative car reads and difficulty before enabling live decisions.
+Keep purchases, tactics and additional computer drivers separate.
+
+The [readiness checklist](QA-OPPONENT-READINESS.md) links to the
+[suite](QA-HARNESS.md#run-a-comparison-suite) and [evidence](../analysis/evidence/QA-STATE-ORACLE.md).
+Use case filters while editing. Require unfiltered certification with
+the canonical private inputs at handoff. The [equipment matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md#opponent-readiness-windows)
+distinguishes independent grids, prepared writes, isolated x86 blocks
+and synthetic controls. These runs cover three moving drivers, shared
+shot order and consecutive Keep grids. Natural saturation, all terrain
+combinations, player-to-player flag theft and universal bit equality
+remain open.
+
+[Local readiness validation](../analysis/evidence/QA-STATE-ORACLE.md#readiness-validation)
+passed 74/74 checks. Dev passed 202/203, core 195/197 and Python
+315/315. Both presets lacked the historical projection fixture.
+Core also disables MSD. Neither exception is a pass. Revalidate
+the candidate after any change to the covered behavior.
+
+**MCR-13 combat and equipment parity, merged in PR #23.** Solo Fun Mode runs the local
 human as participant 0 through the owner-aware code that `CombatScenario`
 uses: front shots carry their owner, rear objects are deployed by it and tested
 against every active participant, and attribution records each unblocked cause.
@@ -120,22 +144,13 @@ restore their respective maxima after 120 inactive updates.
 The [terrain matrix](../analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md)
 has 109/120 observed cells. The 57 world-43 replays use recorded vehicle states.
 
-**Local validation on 2026-12-11.** Dev passed 134 tests and core passed 127,
-including 24 and 22 canonical asset checks respectively. Both presets skipped
-`native-race-projection-local-capture` for missing fixtures. Only core disables
-`msd-local-asset`. Python passed 252 of 254 tests with the local
-Wine SendInput helper built.
-Two cached left-turn runs were absent. All 33 Fun mode and track combinations
-passed under Xvfb, along with controlled Deathmatch destruction and respawn,
-Missile with Ammo Up, and the upgraded drive fixture.
-
-Next, capture a barrier hit at the attribution cutoff and a type-2 hazard after
-opponent damage. Check natural shared-pool saturation and expiry, high-speed
-Ram-Booster collisions, remaining equipment combinations and presentation
-against the [parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) and
-[equipment inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
-The world-40 entry fault and the airborne rear-deployment restriction block
-eleven terrain cells. Keep the PR in draft pending the remaining evidence.
+**Remaining combat research.** The [isolated E3 blocks](../analysis/evidence/QA-STATE-ORACLE.md#isolated-damage-and-credit-branches)
+exercise the attribution cutoff and type-2 hazard. Natural reproductions,
+shared-pool saturation, further equipment combinations and presentation
+remain separate follow-ups. See the [parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md)
+and [equipment inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
+The world-40 entry fault and airborne rear-deployment restriction still
+block eleven terrain cells.
 
 ## Current implementation
 
@@ -154,7 +169,7 @@ eleven terrain cells. Keep the PR in draft pending the remaining evidence.
   credited eliminations in the kill column (D-21).
 - Repeated-launch and consecutive-match CTF world-41 runs
   (`20261206T211747Z-2084631`, `20261206T212313Z-2091750`) confirm `0x4191a7`
-  seeds `0x46f1ec` from `timeGetTime()` once at launch, varying initial flag
+  seeds `0x46f1ec` from `GetTickCount()` once at launch, varying initial flag
   XYZ across fresh launches and advancing `0x46f1ec` without re-seeding across
   consecutive matches. The same consecutive run also confirms the CTF
   two-button Pause -> Cancel race -> Race results -> Overall Rating -> Fun
@@ -951,12 +966,9 @@ approved-capture task.
   record streams the driver's movement/slope inputs (`car+0x8ac` etc.),
   which are bit-equal to the native's at the first divergence tick (823).
   Every movement block of `FUN_00408590` was re-verified term-by-term
-  against the x86. **OPEN:** the first full-grip *turning* tick on the ramp
-  carries a `-4.17e-4` per-tick speed residual (~6% of the slope-force
-  term) with every streamed input bit-equal; the booster's 2-tick arming
-  delay and the tick-2804 landing difference are downstream of it. Next
-  lever: a mid-function shim hook streaming `[esp+0x40]` (the slope force)
-  at `0x408ee0`. The off-map black-frame background (the native shows 42%
+  against the x86. The fresh 3,600-sample ORC1 session passes the turn
+  and the post-death window. The earlier residual has no established cause.
+  The off-map black-frame background (the native shows 42%
   black at tick 2670 where the original repeats terrain) is not yet
   addressed; the tile blitter `FUN_0044bd80` was decoded (clamped rows,
   per-row populated cell ranges, no wrap at the blit layer) so the
@@ -1110,9 +1122,8 @@ detail stays in [MCR-10-HISTORY.md](MCR-10-HISTORY.md).
 
 Next work, in priority order:
 
-1. Close the remaining physics residuals: the course-24 reverse-phase drift
-   from tick 223 and the course-4 bounce post-death window from tick 2803
-   (dead-car physics), plus the off-map background repetition in that window.
+1. Compare P1 decisions offline on the [recorded lap](QA-HARNESS.md#recorded-versus-decisions).
+   Off-map background repetition during the course-4 fall remains open.
 2. Extend collision coverage beyond barriers: obstacles, high speed and
    height-aware cases.
 3. Reduce the visual approximations: explosion renderer,

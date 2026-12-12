@@ -1,6 +1,6 @@
 ---
 title: "QA Harness Telemetry Schema"
-summary: "Exact 256-byte binary telemetry record layout, key bitmasks, status flags, and canonical AsphaltDuell.exe memory offsets emitted by the PE32 dinput.dll QA shim."
+summary: "Current 512-byte binary telemetry layout and 256-byte prefix, key bitmasks, status flags, and canonical AsphaltDuell.exe memory offsets emitted by the PE32 dinput.dll QA shim."
 category: specification
 status: current
 tags:
@@ -9,11 +9,11 @@ tags:
   - reverse-engineering
 ---
 
-# QA harness telemetry schema (`MQA1` v1)
+# QA harness telemetry schema (`MQA1` v2)
 
 Every tick inside `FUN_0041f0d0` (`0x41f234 -> FUN_004201b0`), the PE32 shim in
 [dinput_qa_shim.c](../../../../analysis/qa_harness/shim/dinput_qa_shim.c) appends
-one packed 256-byte `QaTelemetryRecord`
+one packed 512-byte `QaTelemetryRecord`
 ([qa_telemetry.h](../../../../analysis/qa_harness/shim/qa_telemetry.h)) to
 `C:\qa-io\telemetry.bin`.
 
@@ -22,7 +22,7 @@ one packed 256-byte `QaTelemetryRecord`
 | Offset | Size | Type | Field | Source (canon. `75df2508...`) |
 | --- | ---: | --- | --- | --- |
 | `0x00` | 4 | `u32` | `magic` | Constant `0x3141514d` (`MQA1`) |
-| `0x04` | 2 | `u16` | `version` | `1` |
+| `0x04` | 2 | `u16` | `version` | `2` (legacy v1 uses 256 bytes) |
 | `0x06` | 2 | `u16` | `flags` | Bitmask (`QA_FLAG_*`) |
 | `0x08` | 4 | `u32` | `game_tick` | `coord+0x16d4` |
 | `0x0c` | 4 | `u32` | `virtual_ms` | Deterministic 120 Hz synthetic clock |
@@ -42,7 +42,7 @@ Flag bits (`flags`):
 - bit `2` (`0x04`): `QA_FLAG_ACTIVE_CAR` (`car0+0x795 != 0`)
 - bit `3` (`0x08`): `QA_FLAG_FRAME_CAPTURED` (pre-HUD `640x460` PPM written)
 - bit `4` (`0x10`): `QA_FLAG_INTERACTIVE`
-- bit `5` (`0x20`): `QA_FLAG_SLIDING` (`car0+0x8b0 != 0`)
+- bit `5` (`0x20`): `QA_FLAG_SLIDING` (legacy low byte of slope azimuth, unreliable as a slide flag)
 - bit `6` (`0x40`): `QA_FLAG_FALSE_START` (`0 <= countdown_stage <= 2`, `car0+0xad1 != 0`, and `car0+0x795 == 0`)
 
 ## Vehicle pose, kinematics, controls, and counters
@@ -50,7 +50,7 @@ Flag bits (`flags`):
 | Offset | Size | Type | Field | Offset (`car0 = coord + 0x234b8`) |
 | --- | ---: | --- | --- | --- |
 | `0x30..0x47` | 24 | `f64[3]` | `pos_{x,y,z}` | `+0x6f8, +0x700, +0x708` |
-| `0x48..0x5f` | 24 | `f64[3]` | `vel_{x,y,z}` | `+0x710, +0x718, +0x720` (smoothed pose/camera state, not world drive velocity) |
+| `0x48..0x5f` | 24 | `f64[3]` | `vel_{x,y,z}` | `+0x710, +0x718` (camera), `+0x748` (world vertical velocity) |
 | `0x60..0x6f` | 16 | `f64[2]` | `planar_v{x,y}` | `+0x738, +0x740` (world planar velocity matching Native `vel_x, vel_y`) |
 | `0x70..0x87` | 24 | `f64[3]` | `fwd_{x,y,z}` | `+0x750, +0x758, +0x760` |
 | `0x88..0xa7` | 32 | `f64[4]` | `yaw, pitch, roll, ground_z` | `+0x770, +0x780, +0x788, +0x7b0` |
@@ -65,5 +65,15 @@ Flag bits (`flags`):
 | `0xe4` | 4 | `u32` | `sim_tick_index` | `0..N-1` when unfrozen, else `0xffffffff` |
 | `0xe8` | 4 | `u32` | `call_seq` | Monotonic step count from race entry |
 
-Python decoder struct in [telemetry.py](../../../../analysis/qa_harness/telemetry.py):
-`<IHHIIiiIIIiii15d9fi4b2B4B2BiiII5I`.
+## Extended channels
+
+The 256-byte prefix ends with race and clamped counters at `0xec..0xff`.
+See [the packed record](../../../../analysis/qa_harness/shim/qa_telemetry.h)
+and [decoder](../../../../analysis/qa_harness/telemetry.py) for every width.
+V2 adds 16 floats and four integers at `0x100..0x14f`. Semantics 4 stores
+`ORC1` at `0x150`, hazard cooldown at `0x154`, five doubles at `0x158..0x17f`
+and nine signed words of 32 bits at `0x180..0x1a3`. Require the marker on
+each sample. The old padding has no measurement value. Use `face_id` for
+`+0xb60`, `surface_layer` for `+0x7b8` and `grip_state` for `+0x8b4`.
+Run `python3 analysis/scripts/mcr_qa_harness.py oracle --schema` for the
+semantic mapping, comparison widths and absolute error budgets.

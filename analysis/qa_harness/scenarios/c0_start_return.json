@@ -1,0 +1,14 @@
+{
+  "name": "c0_start_return",
+  "description": "Cross the start, then return through it before any required checkpoint",
+  "max_sim_ticks": 228,
+  "course": 0,
+  "model": 2,
+  "variant": 8,
+  "capture_ticks": [],
+  "render_stride": 20,
+  "spans": [
+    {"start_tick": 0, "end_tick": 54, "keys": ["up"], "mask_hex": "0x01"},
+    {"start_tick": 54, "end_tick": 228, "keys": ["down"], "mask_hex": "0x02"}
+  ]
+}

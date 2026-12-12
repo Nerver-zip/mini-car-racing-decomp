@@ -14,10 +14,52 @@ tags:
 # MCR-13 parity matrix
 
 Pinned `AsphaltDuell.exe` SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
-Refreshed 2026-12-11 through R229. [The damage replays](MCR-13-DAMAGE-HANDLING-EFFECTS.md)
+The historical matrix covers work through R229. The readiness addendum uses fresh original runs. [The damage replays](MCR-13-DAMAGE-HANDLING-EFFECTS.md)
 cover two R13 hazards, the respawn control, R20, R219, R225, R226, R227 and R228. Section 12 is
 the current acceptance checklist. Round-specific addenda record the evidence
 available at the time.
+
+## Opponent readiness windows
+
+This addendum covers the required windows in the [readiness plan](../../docs/QA-OPPONENT-READINESS.md).
+See [shared-state evidence](QA-STATE-ORACLE.md#shared-state-and-equipment).
+Use the case names with `--case` in the [suite](../../docs/QA-HARNESS.md#run-a-comparison-suite).
+The grid cases use only initial configuration and input. Grid ranges
+include setup at −2 and −1. All tick bounds are inclusive. A departure
+denotes the first post-pass snapshot without the item. An empty press
+denotes a new sampled request at zero charges.
+
+| Row and cases | Drivers | Class and range | Required observation and control |
+| --- | --- | --- | --- |
+| N1 `n1`, `n1-control` | 2 | Grid −2…640 | Moving P1, contact at 584 and subsequent barrier interaction. Stationary P1 control without damage. |
+| N2 `n2-p0`, `n2-p1`, `n2-both` | 2 | Grid −2…640 | Garage purchases with swapped deployment ticks 504 and 510, both at 504, moving contact. |
+| N2/E3 `n2-recovery` | 2 | Grid −2…850 | Destruction at 648, credit, inactivity, first active step at 768. |
+| N3/E1/E4 `n3-busy` | 3 | Grid −2…640 | Two ID 5 owners at 504, 12 active, all gone by 624. Global compaction order. |
+| N3/E1 `n3-persistent` | 3 | Grid −2…720 | IDs 1 and 8 at 576 and 594. Departures 606 and 657. P1 hits both other drivers, mask 5. |
+| N3/E1 `n3-retarget` | 3 | Grid −2…720 | IDs 1 and 4 at 606. Guided target P2 to P0 at 613. Departures 649 and 620. |
+| N3 `mcr_combat_scenario_tests` | 8 | Synthetic | 48 concurrent launches ordered by owner. Capacity control only. |
+| N4 `n3-busy`, `n4-full`, `n4-armor` | 3, 3, 2 | Grid −2…640 | Ammo Up at 630 with empty and full inventory. Armor Up at 608. Each replaces one slot. |
+| N4 `n4-keep`, `repeat-n4-keep` | 1 | Two grids −2…3506 and −2…1100 | Natural possession at 739, ten points, finish and same-track restart from results without a reseed. Independent strict repeat. |
+| N4 `mcr_fun_mode_session_tests`, `mcr_fun_objective_candidates_tests` | 1 | Synthetic | Separate native reset, clean timers and first seed retained. |
+| E1 `e1-trio` | 3 | Grid −2…850 | ID 0 ten-shot cadence, IDs 2 and 3 activate at 504, empty press at 564. Slope crossing, departures 796, 657 and 718. |
+| E1 `e1-pair` | 2 | Grid −2…1250 | IDs 6 and 7 activate at 504, empty press at 564, departures 570 and 1224. |
+| E1 `e1-layer` | 2 | Prepared 499…1020 | ID 2 crosses from layer 1 to 0 at 607 and departs at 984. Compare selected edges and triangles. |
+| E1 `e1-rear` | 3 | Grid −2…860 | Rear IDs 1, 2 and 3 deploy at 504 with empty presses at 570. Check oil and glue draws. |
+| E1 `e1-jump` | 2 | Grid −2…720 | Jumpjets and rear ID 0 at 504. Empty presses at 534 and 570. Landing at 574. |
+| E1 `e1-nitro` | 2 | Grid −2…720 | Nitro at 504, empty press at 534, counter runs from 168 to 0 by 672. |
+| E1/E4 `e1-fragments` | 2 | Grid −2…1360 | Rear ID 4 at 504, empty press at 564, eight ID 9 fragments at 612, damage and final departure. |
+| E1 `r226`, `armor-control` | 2 | Prepared 499…700 and 499…900 | Active Armor charge loss at 529 and refill at 650. Unprotected hit control. |
+| E1 `moving-ram`, `moving-ram-control` | 2 | Grid −2…640 | Purchased Ram-Booster and unmodified control at 584, P1 health 36 and 55 respectively. |
+| E2 `e2` | 1 | Isolated 1,728 trials | Eight models × all 216 level tuples, including baseline and extremes. |
+| E3 `e3-branches` | 2 | Isolated 60 trials | Adjacent attribution, hazard, shield and signed health branches. |
+| E3 `r13-parked`, `r13-moving`, `r20` | 2 | Prepared 499…560, 499…700 and 560…700 | Hazard timing, moving damage and subsequent pickup. |
+| E3/E4 `r225`, `r227`, `r228` | 2 | Prepared 499…780 and 499…800 | Cluster contact, penalty and reactivation including the full R225 tail. |
+| E4 `e4-pool` | Allocator | Isolated 19 requests | Mixed bucket order, allocation, eviction and refusal at the 600-slot boundary. |
+
+The three-driver prepared `r219` window at 499…700 remains a diagnostic.
+These rows cover specific loads, actions and control conditions. Natural
+saturation, additional terrain combinations and player-to-player flag
+theft remain open. Broader MCR-13 criteria below retain their own scope.
 
 ## Method and limits
 
@@ -671,3 +713,20 @@ Native-only round; no Wine, Xvfb or original launch. Details and the partial-row
 - **Laser elimination (weapon 1 row, visual).** `mcr13-r5-laser-original-a` against the event-paired native kill fixture, with the QA-only `MCR_QA_FUN_TARGET_DROP=1` (target physics on) and `MCR_QA_FUN_CAMERA_SUBJECT=1` for P1. Round 5: P1 before the hit (510, 514) is exact (was 120,772 and 112,748 pixels); the hit tick 518 keeps 151 target pixels (P0 scene 151). The target falls from the prepared 0.04 m under native physics and matches the Original z track and hit timing. After the kill, P1 keeps 293 and 290 pixels at 600 and 605 (was 125,605 and 125,371); the P0 residual there is HUD text only. Residuals of 603 and 600 pixels at 590 and 595 are on the target body at health 20. Status: partial, one encounter; touchdown and the post-hit rise are not explained ([MCR-13-FULLFRAME-VIEWPORT.md](MCR-13-FULLFRAME-VIEWPORT.md#round-5-reference-build-olive-object-laser-framing-and-post-kill-camera)).
 - **Verification (round 2).** The QA-only target paint rule (D-45) and the machine-gun pose change are default off. The default `fun_fullframe_compare.py --check` passes, and a fresh machine-gun P0 render is byte-identical to the retained one. Dev preset: 133 passed, one skipped (`native-race-projection-local-capture`, asset absent). Core preset: all passed (`msd-local-asset` disabled, the same skip). `check_docs.py` passes; the preservation audit `--check` reports the generated artifacts current.
 - **Verification.** `fun_fullframe_compare.py --check` (CTest `fun-fullframe-emp-missile-local-capture`) passes against the retained local captures; the dev preset passes.
+
+## Differential readiness additions
+
+| Plan row | Class and scope | Outcome and control | Cached case |
+| --- | --- | --- | --- |
+| N1 | Input-only, two drivers, world 41, grid through 640 | First contact at 584, barrier at 628, separate no-contact control | `n1`, `n1-control` |
+| N2 | Input-only, two drivers, world 41, grid through 640 or 850 | Swap first deployment, act together, then test a moving contact through P1 death at 648 and renewed control at 768 | `n2-p0`, `n2-p1`, `n2-both`, `n2-recovery` |
+| E1 Ram-Booster | Input-only, two drivers, world 41, grid through 640 | P0 garage purchase, P1 health 36 versus 55 without it at 584 | `moving-ram`, `moving-ram-control` |
+| E2 | Single-step, 1,728 normal-theme parameter configurations | Strict equality of six parameters at every model and level tuple including base and maximum | `e2` |
+| E3 | Single-step, two drivers, 60 trials after 1, 39, 40 or 41 updates plus N2 from the grid | Timer +1/0/−1, zero and negative health, hazard and barrier, protection on/off, credit and recovery | `e3-branches`, `n2-recovery` |
+
+See the [action and credit evidence](QA-STATE-ORACLE.md#two-driver-actions-and-recovery),
+[upgrade evidence](QA-STATE-ORACLE.md#upgrade-arithmetic-in-isolation)
+and [moving contact evidence](QA-STATE-ORACLE.md#moving-ram-booster-control).
+Use the [suite commands](../../docs/QA-HARNESS.md#run-a-comparison-suite)
+with one `--case` per name. These rows preserve the narrower scope of
+the older prepared and garage-purchase results above.

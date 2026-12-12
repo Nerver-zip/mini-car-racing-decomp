@@ -31,6 +31,7 @@ namespace mcr::simulation {
 // section 6.1). `emp_active` is the car's EMP mask being nonzero at the body tick.
 class FunRearActionSampler {
 public:
+    [[nodiscard]] bool latched() const noexcept { return latched_; }
     void reset() noexcept {
         latched_ = false;
         previous_ = false;
@@ -101,7 +102,10 @@ public:
         : world_half_extent_(world_half_extent), cosmetic_rng_(cosmetic_rng),
           clock_(clock ? clock : &local_clock_) {}
     [[nodiscard]] FunObjectClock& object_clock() noexcept { return *clock_; }
-    void set_cosmetic_rng(std::uint32_t* rng) noexcept { cosmetic_rng_ = rng; }
+    void set_cosmetic_rng(std::uint32_t* rng, FunCosmeticObserver observer = {}) noexcept {
+        cosmetic_rng_ = rng;
+        cosmetic_observer_ = observer;
+    }
     struct Mine {
         float x{};
         float y{};
@@ -240,7 +244,10 @@ public:
                 }
                 if (rear_id == 1 || rear_id == 2) {
                     auto& rng = cosmetic_rng_ ? *cosmetic_rng_ : local_cosmetic_rng_;
+                    // Same allocation call site as course scenery (0x40f839).
+                    const auto before = rng;
                     mine.animation_frame = fun_rear_random_frame(next_fun_cosmetic_random(rng));
+                    cosmetic_observer_.observe(FunCosmeticDraw::course_object, before, rng);
                 }
                 mine.slot = allocation->slot;
                 mine.creation_order = allocation->order;
@@ -298,9 +305,7 @@ public:
         // this pass: FUN_0040f900 links them in the same buckets, creation order applies.
         for (const auto& record : course)
             combined.push_back({record.bucket, record.order, nullptr, 0U, false, &record});
-        std::stable_sort(combined.begin(), combined.end(), [](const Entry& a, const Entry& b) {
-            return a.bucket != b.bucket ? a.bucket < b.bucket : a.order > b.order;
-        });
+        std::stable_sort(combined.begin(), combined.end(), fun_object_precedes<Entry>);
         std::vector<bool> pickup_consumed(pickups && collected ? pickups->objects().size() : 0U, false);
         for (auto& target : targets) {
             const auto recovery_before = target.car.recovery_timer;
@@ -534,6 +539,7 @@ private:
     mutable std::vector<Mine> mines_;  // creation order; slots are shared with pickups
     float world_half_extent_;
     std::uint32_t* cosmetic_rng_{};
+    FunCosmeticObserver cosmetic_observer_{};
     std::uint32_t local_cosmetic_rng_{};
     FunObjectClock local_clock_{};
     FunObjectClock* clock_;

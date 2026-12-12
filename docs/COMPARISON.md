@@ -68,6 +68,52 @@ which comparison used it. Do not describe a tolerance-bounded result as exact,
 or a visually similar result as pixel-equivalent. Frame-unlocked samples
 (captures not synchronized to a frame) bound only what they sampled.
 
+## State comparisons
+
+Use the [state oracle](QA-HARNESS.md#differential-state-oracle) for covered
+simulation changes. Report the schema, capture identity, entity count,
+tick range, render stride and policy. Separate strict original repeats,
+single-step function comparisons, prepared windows and independent
+closed-loop runs. Only the latter establish accumulated behavior for the
+sampled inputs. An exact projection can still omit state. Preserve both
+the first bit difference and the first out-of-budget difference.
+`DIVERGED` fails the criterion. `INVALID` and missing-media skips leave the
+comparison unverified. See [the current battery](../analysis/evidence/QA-STATE-ORACLE.md)
+for the expanded field scope. Historical trajectory results below retain
+their original criteria.
+
+Report `oracle-suite` profile, selected and required counts, and the
+`certified` flag. A bounded grid pass covers the fields and ordered
+events present in its projection. The [N1 results](../analysis/evidence/QA-STATE-ORACLE.md#n1-cosmetic-sequence-and-intermediate-contact-states)
+include a zero-damage event that resets attribution. Final health alone
+cannot validate this transition. Original repeats establish determinism
+of their recorded projection. They do not measure the native simulation.
+
+The [Versus handoff](QA-HARNESS.md#recorded-versus-decisions) reports
+observation, command and physics differences separately. P1 replay
+tests the effect of the recorded decisions. A candidate algorithm needs
+its own offline decision comparison. Native substitution uses strict
+bits and ordered events, including the deliberate one-tick change.
+Upgrade case E2 is an isolated comparison of original arithmetic with
+native parameters. Keep garage purchases and live driving separate.
+The [N2 and E3 checks](../analysis/evidence/QA-STATE-ORACLE.md#two-driver-actions-and-recovery)
+pair natural two-driver runs with strict single-step credit tests. Count
+the first controllable tick, cause, clock, latch and point separately.
+A synthetic barrier amount only exercises the downstream branches.
+
+For [shared state](../analysis/evidence/QA-STATE-ORACLE.md#shared-state-and-equipment),
+preserve global slot order, including replacement by the last shot,
+and pair order within the tick. Grid body fields use the declared
+`1e-6` absolute limit only on the selected continuous quantities.
+Shot floats retain the prepared replay limit of `2e-5`. IDs, masked
+contacts, selected targets and triangle vertices, inventory transitions,
+scores, caller order and RNG words require exact agreement. Keep both
+the first bit difference and the first failure in the report. Count
+the two Keep grids as one process per launch. Report artificial allocator
+trials separately from observed peak occupancy. Each readiness row lists
+its dependencies in [the registry](../analysis/qa_harness/oracle_suite.py).
+Every mandatory case must pass on the same candidate.
+
 ## Recording a comparison
 
 Put the method, inputs, binary hashes, run identity and result in an
@@ -255,13 +301,12 @@ and spawn-relative divergences, and renders triptychs. See
   seeded Up+Left window still disagrees on grip for all 22 matched samples
   (`0.2873 rad` heading RMSE). Passing native contracts do not prove general
   original steering behavior.
-- **Collision coverage.** The dedicated course-0 `wall_hit` capture is
-  verified; course 24 exercises the barrier boundary, but its tick-283 graze
-  sits `3e-5` inside the ellipse because of the reverse-phase drift. Obstacles,
-  high-speed, height-aware and jump-landing collisions are not verified.
-- **Post-death physics.** `c4-bounce` diverges at tick 2803, inside the deferred
-  destruction/respawn window; the pre-green `false-start-*` captures diverge
-  after the destruction tick.
+- **Collision coverage.** The course-0 wall and course-24 reverse windows
+  pass the bounded oracle. The historical course-24 drift was absent
+  in two recaptures. Wider obstacle and height-aware cases remain open.
+- **Post-death physics.** The [course-4 session](../analysis/evidence/QA-STATE-ORACLE.md#driving-boundaries-and-recovery)
+  matches through reactivation and renewed input. Sessionless replay
+  omits the destruction pass. Pre-green false starts remain separate.
 - **Visual approximations.** Explosion, lamp sprite, `LAP`/colon sprites,
   status bar, banner mapping and minimap marker are frame-fitted or
   placeholder. The HUD digits and English `BT:` label are decoded.

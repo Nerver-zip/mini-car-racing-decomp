@@ -679,6 +679,22 @@ after the thirteenth, other destruction causes and worlds, objective parity,
 ties and the remaining result/exit paths are still open, so Fun rule
 reconstruction remains explicitly partial.
 
+## Simulation verification priority
+
+Use the [opponent readiness checklist](QA-OPPONENT-READINESS.md)
+and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
+
+1. Preserve the [physics, recovery and shared-state checks](../analysis/evidence/QA-STATE-ORACLE.md).
+   Run affected cases on each behavior edit. Certify new mappings with
+   independent captures and negative controls.
+2. Compare one Easy course-0 opponent's decisions offline at the
+   [verified boundary](QA-HARNESS.md#recorded-versus-decisions).
+   Keep recorded commands in control through the lap during diagnosis.
+3. Enable live decisions only after the offline comparison passes.
+   Extend equipment, terrain, tactics and multi-opponent coverage
+   before Championship and the remaining modes. Track audio and
+   rendering separately.
+
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Reconstruct the canonical intro and complete frontend, then connect it

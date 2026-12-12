@@ -231,9 +231,9 @@ int main() {
         const auto rng_during_match = rng;
         keep.reset();
         world.reset();
-        check(!keep.carrier() && keep.score(0) == 0 && keep.keep_counter() == 0 &&
+        check(!keep.carrier() && keep.score(0) == 0 && keep.keep_counter() == 1 &&
                   !world.ground_flag(),
-              "reset clears carrier, score, counter and flag");
+              "reset clears carrier, score and flag and restores the dormant clock");
         check(rng == rng_during_match, "reset does not rewind the shared RNG");
         place_car(car, 100.0, 100.0);
         (void)next_fun_objective_random(reference);

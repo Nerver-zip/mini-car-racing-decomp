@@ -183,7 +183,7 @@ def plan_route(buy: str | None, gap: float,
                model: int = 0, drivers: int = 2,
                buy1: str | None = None, model1: int = 0,
                buy2: str | None = None, model2: int = 0,
-               world: int = 41,
+               world: int = 41, selector_gap: int = 3,
                ) -> list[tuple[float, int, int, str]]:
     """Menu route as (time, x, y, screen-before) for each click (MCR-13 round 11).
 
@@ -201,6 +201,8 @@ def plan_route(buy: str | None, gap: float,
     if buy is None and buy1 is None and buy2 is None and drivers == 2 and model1 == 0 and world == 41:
         return list(ROUTE_SCREENS)
     gap = int(gap)  # the runner accepts integer click times only
+    if selector_gap < 1:
+        raise ValueError("selector gap must be positive")
     if gap < 1:
         raise ValueError("gap must be at least 1 second")
     if not 0 <= model <= 7:
@@ -216,7 +218,7 @@ def plan_route(buy: str | None, gap: float,
     t = 76
     tail: list[tuple[float, int, int, str]] = [(t, 245, 302, "fun_options_money")]  # Ok -> P0 selector
     for j in range(model):  # P0 vehicle selector: next car ('>'), as fun_upgrade_runtime.py
-        t += 3
+        t += selector_gap
         tail.append((t, 528, 368, f"p0_sel_m{j}"))
     t += gap
     tail.append((t, 439, 432, f"p0_sel_m{model}"))  # P0 championship menu (Buy car)
@@ -231,7 +233,7 @@ def plan_route(buy: str | None, gap: float,
         model_d = {1: model1, 2: model2}[driver]
         buy_d = {1: buy1, 2: buy2}[driver]
         for j in range(model_d):  # participant selector: next car ('>'), before Buy car
-            t += 3
+            t += selector_gap
             tail.append((t, 528, 368, f"p{driver}_sel_m{j}"))
         t += gap
         tail.append((t, 439, 432, f"p{driver}_sel_m{model_d}"))  # championship menu (Buy car)

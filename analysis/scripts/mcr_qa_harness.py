@@ -7,6 +7,7 @@ import argparse
 import dataclasses
 import json
 import os
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from analysis.qa_harness.build_shim import DEFAULT_OUT_DIR, build_shim, sha256_file
+from analysis.qa_harness import drive_oracle, fun_oracle, oracle_suite, rng_oracle
 from analysis.qa_harness.comparator import compare_runs, ppm_to_png
 from analysis.qa_harness.interactive import (
     start_session,
@@ -38,6 +40,7 @@ from analysis.qa_harness.scenario import (
     write_shim_config,
 )
 from analysis.qa_harness.telemetry import (
+    ORACLE_MAGIC,
     classify_original_run,
     export_csv,
     export_jsonl,
@@ -83,7 +86,9 @@ def capture_original_run(
     write_shim_config(cfg_path, sc, mode="batch")
 
     clicks, start_sec = build_zeitfahren_clicks(sc.course, sc.model)
-    timeout_s = max(220, start_sec + 60)
+    # Long bridge/lap routes can exceed the menu-only budget on software
+    # rendering. Stay within the runner's 900 s cap for QA sessions.
+    timeout_s = min(900, max(220, start_sec + 80 + sc.max_sim_ticks // 8))
     capture_delay_s = start_sec + 8
 
     cmd = [
@@ -187,7 +192,15 @@ def capture_original_run(
         ppm_to_png(ppm, png)
         full_png_files.append(str(png))
 
+    # Bind the reference to the verified media, exact capture and input plan.
+    # The runner only prints these hashes after checking its pins.
+    mounted = {line.split("  ", 1)[1]: line.split("  ", 1)[0]
+               for line in proc.stdout.splitlines() if "  mounted " in line}
     manifest = {
+        "exe_sha256": mounted["mounted executable"],
+        "dat_sha256": mounted["mounted DAT"],
+        "telemetry_sha256": sha256_file(telem_bin),
+        "config_sha256": sha256_file(cfg_path),
         "scenario": summary_dict(sc),
         "run_status": run_status,
         "shim_dll": str(dll_path),
@@ -202,7 +215,9 @@ def capture_original_run(
         # streamed 512-byte v2 records whose trailing channels carry the
         # per-tick movement/slope inputs (slope_magnitude and friends in
         # qa_telemetry.h).
-        "telemetry_semantics": 2 + (1 if (all_recs and all_recs[0].version >= 2) else 0),
+        # Semantics 4 additionally records full-width ORC1 state.
+        "telemetry_semantics": (4 if all_recs[0].oracle_magic == ORACLE_MAGIC
+                                else 3 if all_recs[0].version == 2 else 2),
         "total_records": len(all_recs),
         "sim_records": len(sim_recs),
         "countdown_records": len(all_recs) - len(sim_recs),
@@ -477,6 +492,20 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
 
+    oracle = sub.add_parser("oracle", help="Verify cached Time Trial state without Wine or SDL")
+    source = oracle.add_mutually_exclusive_group(required=True)
+    source.add_argument("--original-run", type=Path, nargs="+", metavar="DIR")
+    oracle.add_argument("--repeat-run", type=Path, help="Compare an independent Original capture strictly")
+    oracle.add_argument("--native", type=Path, default=drive_oracle.DEFAULT_NATIVE)
+    oracle.add_argument("--dat", type=Path, default=drive_oracle.DEFAULT_DAT)
+    oracle.add_argument("--strict", action="store_true", help="Require bit equality in every field")
+    source.add_argument("--schema", action="store_true", help="Print field mapping and budgets")
+    oracle.add_argument("--json", action="store_true", help="Print detailed machine-readable reports")
+    oracle.set_defaults(func=drive_oracle.run)
+    rng_oracle.register(sub)
+    fun_oracle.register(sub)
+    oracle_suite.register(sub)
+
     p_build = sub.add_parser("build-shim", help="Build PE32 dinput.dll QA shim")
     p_build.add_argument("--out-root", type=Path, default=DEFAULT_OUT_DIR)
     p_build.set_defaults(func=cmd_build_shim)
@@ -589,7 +618,14 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (ValueError, TypeError, KeyError, IndexError, struct.error, OverflowError, OSError, ImportError,
+            subprocess.TimeoutExpired) as exc:
+        if args.func not in (drive_oracle.run, fun_oracle.run, oracle_suite.run, rng_oracle.run):
+            raise
+        print(f"INVALID oracle: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

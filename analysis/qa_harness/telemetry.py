@@ -72,10 +72,10 @@ if RECORD_STRUCT.size != RECORD_SIZE:
     )
 
 # v2 (512-byte) diagnostic extension: 16 float channels + 4 int channels +
-# zero padding (qa_telemetry.h). The 256-byte v1 prefix is byte-identical.
-RECORD_STRUCT_V2 = struct.Struct(
-    RECORD_STRUCT.format + "16f4i" + "x" * (RECORD_SIZE_V2 - RECORD_SIZE - 16 * 4 - 4 * 4)
-)
+# ORC1 (zero before semantics 4) + padding. v1 prefix stays byte-identical.
+ORACLE_MAGIC = 0x3143524F
+ROUTE_MAGIC = 0x31455452
+RECORD_STRUCT_V2 = struct.Struct(RECORD_STRUCT.format + "16f4iIi5d9iI7i60x")
 if RECORD_STRUCT_V2.size != RECORD_SIZE_V2:
     raise AssertionError(
         f"QaTelemetryRecord v2 struct size mismatch: {RECORD_STRUCT_V2.size} != {RECORD_SIZE_V2}"
@@ -168,6 +168,31 @@ class QaTelemetryRecord:
     mini_push_counter: int = 0
     skid_mode: int = 0
     skid_counter: int = 0
+    # ORC1, semantics 4 only. Never interpret zero padding as measurements.
+    oracle_magic: int = 0
+    hazard_cooldown: int = 0
+    speed_f64: float = 0.0
+    drive_power: float = 0.0
+    drag: float = 0.0
+    rolling: float = 0.0
+    lat_threshold: float = 0.0
+    smoke_ticks: int = 0
+    barrier_cooldown: int = 0
+    respawn_timer: int = 0
+    finish_lock: int = 0
+    glue_active: int = 0
+    health_limit: int = 0
+    push_remaining: int = 0
+    spin_remaining: int = 0
+    face_id: int = 0
+    route_magic: int = 0
+    signed_lap: int = 0
+    checkpoint: int = 0
+    required: int = 0
+    lap_ticks: int = 0
+    crossing_flag: int = 0
+    segment_index: int = 0
+    segment_kind: int = 0
 
     @property
     def is_countdown_frozen(self) -> bool:
@@ -286,6 +311,30 @@ class QaTelemetryRecord:
                 mini_push_counter=vals[81],
                 skid_mode=vals[82],
                 skid_counter=vals[83],
+                oracle_magic=vals[84],
+                hazard_cooldown=vals[85],
+                speed_f64=vals[86],
+                drive_power=vals[87],
+                drag=vals[88],
+                rolling=vals[89],
+                lat_threshold=vals[90],
+                smoke_ticks=vals[91],
+                barrier_cooldown=vals[92],
+                respawn_timer=vals[93],
+                finish_lock=vals[94],
+                glue_active=vals[95],
+                health_limit=vals[96],
+                push_remaining=vals[97],
+                spin_remaining=vals[98],
+                face_id=vals[99],
+                route_magic=vals[100],
+                signed_lap=vals[101],
+                checkpoint=vals[102],
+                required=vals[103],
+                lap_ticks=vals[104],
+                crossing_flag=vals[105],
+                segment_index=vals[106],
+                segment_kind=vals[107],
                 version=2,
             )
         return rec
@@ -315,6 +364,30 @@ class QaTelemetryRecord:
                 self.mini_push_counter,
                 self.skid_mode,
                 self.skid_counter,
+                self.oracle_magic,
+                self.hazard_cooldown,
+                self.speed_f64,
+                self.drive_power,
+                self.drag,
+                self.rolling,
+                self.lat_threshold,
+                self.smoke_ticks,
+                self.barrier_cooldown,
+                self.respawn_timer,
+                self.finish_lock,
+                self.glue_active,
+                self.health_limit,
+                self.push_remaining,
+                self.spin_remaining,
+                self.face_id,
+                self.route_magic,
+                self.signed_lap,
+                self.checkpoint,
+                self.required,
+                self.lap_ticks,
+                self.crossing_flag,
+                self.segment_index,
+                self.segment_kind,
             )
         return self._pack_v1()
 
@@ -529,6 +602,12 @@ CSV_FIELDS = (
     "mini_push_counter",
     "skid_mode",
     "skid_counter",
+    "oracle_magic", "hazard_cooldown", "speed_f64", "drive_power",
+    "drag", "rolling", "lat_threshold", "smoke_ticks", "barrier_cooldown",
+    "respawn_timer", "finish_lock", "glue_active", "health_limit",
+    "push_remaining", "spin_remaining", "face_id",
+    "route_magic", "signed_lap", "checkpoint", "required", "lap_ticks",
+    "crossing_flag", "segment_index", "segment_kind",
 )
 
 

@@ -370,6 +370,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     // Extra participants hosted for future multiplayer or AI (MCR-13). Created only
     // when the caller lists specs; their worlds target hosted cars, not the local car.
     std::optional<simulation::FunExtraFrontHost> extra_front;
+    std::vector<simulation::FunVehicleUpdate> fun_vehicle_updates;
     if (!options.extra_front_participants.empty() && !fun_front)
         throw std::invalid_argument("extra front participants require Fun equipment");
     if (fun_front && !options.extra_front_participants.empty())
@@ -421,7 +422,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                   << qa_stationary_count << " original=0" << std::endl;
     }
     std::array<bool, 3U> fun_fire_held{};
-    std::array<bool, 3U> fun_fire_pressed{};
     // Front levels of the opt-in local keyboard participant (see local_fire_index).
     std::array<bool, 3U> local_fire_held{};
     std::optional<simulation::FunRearMineWorld> fun_rear_mines;
@@ -627,7 +627,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         replay_input = {};
         keys.fill(false);
         fun_fire_held.fill(false);
-        fun_fire_pressed.fill(false);
         local_fire_held.fill(false);
         fun_rear_held = false;
         fun_rear_sampler.reset();
@@ -742,7 +741,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 keys.fill(false);
                 fun_fire_held.fill(false);
-                fun_fire_pressed.fill(false);
                 local_fire_held.fill(false);
                 fun_rear_held = false;
                 fun_extra_held = false;
@@ -759,7 +757,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     for (std::size_t i = 0; i < fun_fire_held.size(); ++i) {
                         if (options.fun_front_scancodes[i] != 0U &&
                             options.fun_front_scancodes[i] == static_cast<std::uint16_t>(event.key.scancode)) {
-                            if (!fun_fire_held[i]) fun_fire_pressed[i] = true;
                             fun_fire_held[i] = true;
                         }
                     }
@@ -781,7 +778,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         case NativeDrivePauseChoice::resume:
                             keys.fill(false);
                             fun_fire_held.fill(false);
-                            fun_fire_pressed.fill(false);
                             local_fire_held.fill(false);
                             fun_rear_held = false;
                             fun_extra_held = false;
@@ -1090,15 +1086,19 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 (void)session->begin_tick();
             } else if (session) {
                 if (session->begin_tick()) input = {};
-                run_physics = session->pre_step(state);
-                if (session->controls_locked()) input = {};
+                run_physics = session->pre_step(state, input);
+                // Keep latched targets after finishing. The vehicle step
+                // zeros applied controls after the latch (0x40850d..21).
             }
             // Pool evictions from the previous tick decide which static course objects still act.
             if (fun_session) fun_course_objects.apply(context.collision_world, fun_object_clock);
             if (fun_lifecycle) {
                 const bool was_active = state.car_active;
                 run_physics = fun_lifecycle->pre_step(state);
-                if (!was_active && state.car_active) fun_combat->clear(kLocalParticipant);
+                if (!was_active && state.car_active) {
+                    fun_combat->clear(kLocalParticipant);
+                    if (fun_low_health) fun_low_health->clear();  // 0x40ab56
+                }
             }
             if (qa_participants) {
                 const auto respawned = qa_participants->pre_step(*fun_combat);
@@ -1114,17 +1114,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             // pre-death behavior only). A replay whose driver dies therefore
             // keeps integrating past the death tick; the c4-bounce compare
             // accepts divergence after tick 2801 for this reason.
-            // Fun sessions split the owner's step around the car-to-car pass below
-            // (the Original order: motion, pairs, then ground and barrier contact).
-            // Other sessions keep the single step, unchanged.
+            // Fun motion runs with the hosted cars in the group update below.
             if (run_physics) {
-                if (fun_session) {
-                    if (!simulation::step_original_vehicle_motion(
-                            state, input, context.parameters, context.collision_world, true,
-                            fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
-                        throw std::runtime_error("original physics rejected a fixed step");
-                    }
-                } else if (!simulation::step_original_vehicle(
+                if (!fun_session && !simulation::step_original_vehicle(
                                state, input, context.parameters, context.collision_world,
                                &skidmarks, &smoke_pool, true,
                                fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
@@ -1174,7 +1166,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     hud_shadow_state.collision_spark_this_tick = false;
                     hud_shadow_state.barrier_sound_this_tick = false;
                     hud_shadow_state.hazard_sound_count = 0U;
-                    (void)session->pre_step(hud_shadow_state);
+                    (void)session->pre_step(hud_shadow_state, input);
                     if (hud_shadow_authoritative &&
                         hud_shadow_state.car_active) {
                         // Step the respawned car with the trace input; the
@@ -1211,24 +1203,22 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             if (fun_session) {
-                // Motion of every car first: the owner's (above), the QA fixtures' (pre_step)
-                // and the scripted hosted cars' here. Then the opt-in car-to-car pass, then
-                // the contact of every car (the order of CombatScenario and of the Original
-                // at 0x4202a0..0x4202e2 and 0x420306..0x42038e). Both passes are no-ops in a
-                // default session.
+                fun_vehicle_updates.clear();
+                const auto body = options.fun_local_collision.value_or(simulation::FunCollisionInputs{});
+                fun_vehicle_updates.push_back({
+                    {kLocalParticipant, &state, fun_equipment ? &*fun_equipment : nullptr, body},
+                    context.parameters, input,
+                    run_physics ? simulation::FunMotion::drive : simulation::FunMotion::inactive,
+                    &skidmarks, &smoke_pool, true});
+                if (qa_participants) qa_participants->append_vehicle_updates(fun_vehicle_updates, body);
                 if (extra_front) {
-                    // Hosted controls lock with the owner's after the finish, as for fire and rear.
                     extra_front->set_inputs_enabled(!fun_session->finished());
-                    extra_front->step_vehicle_motion();
+                    extra_front->append_vehicle_updates(fun_vehicle_updates);
                 }
-                if (options.fun_vehicle_collisions && fun_equipment) {
-                    std::vector<simulation::FunCollisionMember> members;
-                    members.push_back({kLocalParticipant, &state, &*fun_equipment,
-                                       *options.fun_local_collision});
-                    if (qa_participants)
-                        qa_participants->append_collision_members(members, *options.fun_local_collision);
-                    if (extra_front) extra_front->append_collision_members(members);
-                    const auto collisions = simulation::resolve_fun_vehicle_collisions(members, *fun_combat);
+                const auto collisions = simulation::step_fun_vehicles(context.collision_world,
+                    fun_vehicle_updates, options.fun_vehicle_collisions, *fun_combat);
+                if (qa_participants) qa_participants->refresh_targets();
+                if (options.fun_vehicle_collisions) {
                     if (callbacks.on_fun_combat_cues && !collisions.cues.empty()) {
                         // One collision_barrier cue per pair with a positive max impulse
                         // (the enqueue at FUN_0040d9b0 0x40e43e, key 368). The intensity
@@ -1252,23 +1242,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                       << " amount=" << damage.amount
                                       << " blocked=" << (damage.blocked ? 1 : 0) << std::endl;
                 }
-                // Contact of every car after the pair pass: the owner (ground, barrier and
-                // object pass, or the inactive barrier pass and tick for a destroyed driver),
-                // then the QA fixtures and the hosted cars that moved this update.
-                if (run_physics) {
-                    simulation::step_original_vehicle_contact(
-                        state, context.parameters, context.collision_world, &skidmarks, &smoke_pool,
-                        fun_equipment ? &fun_equipment->special_remaining : nullptr);
-                } else {
-                    if (!simulation::step_inactive_original_barriers(
-                            state, context.parameters, context.collision_world,
-                            fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
-                        throw std::runtime_error("inactive barrier pass rejected state");
-                    }
-                    ++state.tick;
-                }
-                if (qa_participants) qa_participants->contact_step();
-                if (extra_front) extra_front->step_vehicle_contact();
                 simulation::FunRearMineWorld::Update rear_update{};
                 if (fun_equipment) {
                     // The QA traces below use std::setprecision(17); restore std::cout at block end.
@@ -1375,14 +1348,15 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 if (fun_front && fun_equipment) {
                     auto held = fun_fire_held;
-                    auto pressed = fun_fire_pressed;
                     if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr) {
                         const unsigned mask = qa_input_races != 0U && qa_race > qa_input_races
                             ? 0U : scripted_mask(qa_script, qa_script_tick - 1U);
                         for (std::size_t i = 0; i < held.size(); ++i)
                             held[i] = (mask & (0x40U << i)) != 0U;
-                        pressed = fun_front->trigger().advance(held);
+                    } else {
+                        held = fun_front->trigger().sample(fun_session->ticks(), held);
                     }
+                    auto pressed = fun_front->trigger().advance(held);
                     if (fun_session->finished()) { held.fill(false); pressed.fill(false); }
                     // QA-only prepared self-hit after a purchased Laser shot.
                     if (std::getenv("MCR_QA_FUN_SHIELD_HIT") && fun_session->ticks() == 416U &&
@@ -1409,15 +1383,29 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                             }
                         }
                     }
-                    // Targets of the local shots: QA fixtures, then the hosted cars.
+                    // All drivers launch before the shared manager visits slot zero.
                     std::vector<simulation::FunFrontProjectileWorld::Target> local_shot_targets;
                     if (qa_participants) {
                         const auto fixtures = qa_participants->targets();
                         local_shot_targets.insert(local_shot_targets.end(), fixtures.begin(), fixtures.end());
                     }
                     if (extra_front) extra_front->append_targets(local_shot_targets);
-                    fun_front->world().update(state, context.parameters, options.fun_model_half_extent, *fun_equipment,
-                                       held, pressed, local_shot_targets, &smoke_pool);
+                    auto& manager = fun_front->world();
+                    manager.launch_into(manager, state, options.fun_model_half_extent,
+                                        *fun_equipment, held, pressed, &smoke_pool);
+                    std::vector<std::array<simulation::FunRefillSlot, 3U>> hosted_front_before;
+                    if (extra_front) {
+                        extra_front->set_inputs_enabled(!fun_session->finished());
+                        if (local_fire_index)
+                            extra_front->set_live_fire(*local_fire_index, local_fire_held);
+                        if (callbacks.on_fun_combat_cues) {
+                            hosted_front_before.reserve(extra_front->size());
+                            for (std::size_t i = 0; i < extra_front->size(); ++i)
+                                hosted_front_before.push_back(extra_front->equipment(i).front);
+                        }
+                        extra_front->launch_into(manager, &smoke_pool);
+                    }
+                    manager.advance(state, context.parameters, *fun_equipment, local_shot_targets, &smoke_pool);
                     if (qa_fun_telemetry && prior_front[0].remaining != fun_equipment->front[0].remaining)
                         std::cout << "fun_qa_fire tick=" << fun_session->ticks()
                                   << " ammo=" << fun_equipment->front[0].remaining
@@ -1437,6 +1425,17 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         if (!fire_cues.events().empty())
                             callbacks.on_fun_combat_cues(fire_cues.events());
                     }
+                    if (extra_front && callbacks.on_fun_combat_cues) {
+                        for (std::size_t i = 0; i < extra_front->size(); ++i) {
+                            simulation::CombatCueLog fire_cues;
+                            simulation::emit_front_fire_cues(&fire_cues, hosted_front_before[i],
+                                extra_front->equipment(i).front,
+                                extra_front->spec(i).front_weapon_ids, fun_session->ticks());
+                            for (auto& cue : fire_cues.mutable_events())
+                                cue.source_participant = extra_front->spec(i).id;
+                            if (!fire_cues.events().empty()) callbacks.on_fun_combat_cues(fire_cues.events());
+                        }
+                    }
                     fun_combat->observe(fun_front->world().hits());
                     laser_impacts.add(fun_front->world().hits());
                     emp_impacts.add(fun_front->world().hits());
@@ -1455,8 +1454,29 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                 std::cout << "fun_qa_cluster_hit tick=" << fun_session->ticks()
                                           << " health=" << state.current_health
                                           << " blocked=" << hit.blocked << std::endl;
-                    if (callbacks.on_fun_projectile_hits)
-                        callbacks.on_fun_projectile_hits(fun_front->world().hits());
+                    if (callbacks.on_fun_projectile_hits || callbacks.on_extra_front_hits) {
+                        if (!extra_front) {
+                            if (callbacks.on_fun_projectile_hits) callbacks.on_fun_projectile_hits(manager.hits());
+                        } else {
+                            // Preserve the owner-scoped observer API. Attribution, effects
+                            // and audio above/below consume the global sequence directly.
+                            std::vector<simulation::FunFrontProjectileWorld::Hit> hits;
+                            const auto select = [&](std::uint8_t id) {
+                                hits.clear();
+                                for (const auto& hit : manager.hits())
+                                    if (hit.attacker == id) hits.push_back(hit);
+                            };
+                            if (callbacks.on_fun_projectile_hits) {
+                                select(kLocalParticipant);
+                                callbacks.on_fun_projectile_hits(hits);
+                            }
+                            if (callbacks.on_extra_front_hits)
+                                for (std::size_t i = 0; i < extra_front->size(); ++i) {
+                                    select(extra_front->spec(i).id);
+                                    if (!hits.empty()) callbacks.on_extra_front_hits(i, hits);
+                                }
+                        }
+                    }
                     {
                         simulation::CombatCueLog projectile_cues;
                         simulation::emit_ordered_projectile_cues(&projectile_cues,
@@ -1464,61 +1484,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                         simulation::resolve_projectile_cue_sounds(projectile_cues, cosmetic_rng.state());
                         if (callbacks.on_fun_combat_cues && !projectile_cues.events().empty())
                             callbacks.on_fun_combat_cues(projectile_cues.events());
-                    }
-                    fun_fire_pressed.fill(false);
-                    if (extra_front) {
-                        // Hosted shots target the local car and the QA fixtures.
-                        std::vector<simulation::FunFrontProjectileWorld::Target> hosted_external;
-                        if (state.car_active)
-                            hosted_external.push_back({&state, &context.parameters, &*fun_equipment,
-                                                       kLocalParticipant});
-                        if (qa_participants) {
-                            const auto fixtures = qa_participants->targets();
-                            hosted_external.insert(hosted_external.end(), fixtures.begin(), fixtures.end());
-                        }
-                        extra_front->set_inputs_enabled(!fun_session->finished());
-                        if (local_fire_index)
-                            extra_front->set_live_fire(*local_fire_index, local_fire_held);
-                        std::vector<std::array<simulation::FunRefillSlot, 3U>> hosted_front_before;
-                        if (callbacks.on_fun_combat_cues) {
-                            hosted_front_before.reserve(extra_front->size());
-                            for (std::size_t i = 0; i < extra_front->size(); ++i)
-                                hosted_front_before.push_back(extra_front->equipment(i).front);
-                        }
-                        extra_front->step(hosted_external);
-                        for (std::size_t i = 0; i < extra_front->size(); ++i) {
-                            const auto hosted_hits = extra_front->hits(i);
-                            if (!hosted_hits.empty()) {
-                                // Hosted hits credit the same attribution as the owner's shots.
-                                fun_combat->observe(hosted_hits);
-                                laser_impacts.add(hosted_hits);
-                                emp_impacts.add(hosted_hits);
-                                projectile_impacts.add(hosted_hits);
-                                if (callbacks.on_extra_front_hits) callbacks.on_extra_front_hits(i, hosted_hits);
-                            }
-                            projectile_impacts.add_terrain(extra_front->expired(i));
-                        }
-                        {
-                            // Each hosted projectile manager preserves its own impact/sweep order.
-                            for (std::size_t i = 0; i < extra_front->size(); ++i) {
-                                if (callbacks.on_fun_combat_cues) {
-                                    simulation::CombatCueLog fire_cues;
-                                    simulation::emit_front_fire_cues(&fire_cues, hosted_front_before[i],
-                                        extra_front->equipment(i).front,
-                                        extra_front->spec(i).front_weapon_ids, fun_session->ticks());
-                                    for (auto& cue : fire_cues.mutable_events())
-                                        cue.source_participant = extra_front->spec(i).id;
-                                    if (!fire_cues.events().empty())
-                                        callbacks.on_fun_combat_cues(fire_cues.events());
-                                }
-                                simulation::CombatCueLog projectile_cues;
-                                simulation::emit_ordered_projectile_cues(&projectile_cues,
-                                    extra_front->front(i).world().cue_requests(), fun_session->ticks());
-                                simulation::resolve_projectile_cue_sounds(projectile_cues, cosmetic_rng.state());
-                                if (callbacks.on_fun_combat_cues && !projectile_cues.events().empty())
-                                    callbacks.on_fun_combat_cues(projectile_cues.events());
-                            }
-                        }
                     }
                 }
                 simulation::FunRefillWorld::Collected collected_pickups{};
@@ -1602,7 +1567,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     for (std::size_t i = 0; i < rear_update.cluster_expirations.size(); ++i) {
                         const auto deployer = rear_update.cluster_deployers[i];
                         const auto& position = rear_update.cluster_expirations[i];
-                        if (extra_front && extra_front->spawn_cluster_after_update(deployer, position)) continue;
                         if (fun_front) fun_front->world().spawn_cluster(position, deployer);
                     }
                     if (qa_fun_telemetry && fun_front && !rear_update.cluster_expirations.empty())

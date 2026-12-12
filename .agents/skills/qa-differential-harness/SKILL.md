@@ -2,7 +2,7 @@
 name: qa-differential-harness
 description: >-
   Run deterministic Original-vs-Native differential comparisons for Asphalt
-  Duell using the PE32 dinput.dll QA shim, 256-byte telemetry stream, pre-HUD
+  Duell using the PE32 dinput.dll QA shim, 512-byte v2 telemetry stream, pre-HUD
   RGB565 frames, and fast cached Native replay.
 ---
 
@@ -12,7 +12,31 @@ Use `analysis/scripts/mcr_qa_harness.py` when you need deterministic ground trut
 from canonical `AsphaltDuell.exe` (`SHA-256 75df2508...`) or side-by-side
 telemetry and visual diffs against `mcr_race_viewer`.
 
-## Prerequisites
+## Simulation state
+
+Use the [state oracle protocol](../../../docs/QA-HARNESS.md#differential-state-oracle)
+for behavior changes. Build `mcr_state_oracle` with the core preset and use
+`oracle --schema` to identify the current fields. Use `oracle --original-run DIR
+--json` for an existing ORC1 stream. Check status and the first differing bits
+even for bounded passes. Use `--repeat-run SECOND_DIR` for an independent
+strict repeat. The prepared Fun adapter and single-step RNG check have
+different scopes. Never substitute a cached visual diff for state coverage.
+
+For a batch, build the full preset and run
+`python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile synthetic`.
+Use `--profile cached --case n1 --case n1-control` to diagnose the
+independent two-driver path. A filtered result cannot certify a candidate.
+See [Fun capture v2](../../../docs/QA-HARNESS.md#fun-capture-v2) for capture
+and repeat commands. Require the original manifest and runner logs.
+An invalid or missing reference must remain visible in the report.
+For shared state, check `n3-busy`, `n3-persistent`, `n3-retarget` and
+`n4-keep`. Inspect slot order, the collector and both RNG streams.
+Use the local Unicorn environment for the complete cached suite.
+Require the unfiltered `--profile certification --json` report to have
+`certified=true` on the candidate commit before the opponent handoff.
+Report the selected count, denominator, skips and matrix rows.
+
+## Viewer prerequisites
 
 - Built shim DLL (`analysis/raw/qa-harness/bin/dinput.dll` via `clang`,
   `llvm-dlltool`, `lld-link` — auto-built if missing).

@@ -2,7 +2,7 @@
 
 #include "mcr/simulation/course_segment_crossing.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
-#include "mcr/simulation/fun_objective_candidates.hpp"
+#include "mcr/simulation/fun_refill_placement.hpp"
 #include "mcr/simulation/fun_object_buckets.hpp"
 
 #include <array>
@@ -33,7 +33,10 @@ public:
     void use_shared_object_clock(FunObjectClock* clock) noexcept;
     [[nodiscard]] bool allocation_evicted() const noexcept { return allocation_evicted_; }
     // The caller owns the shared state and outlives this world.
-    void use_shared_rng(std::uint32_t& state) noexcept { shared_rng_ = &state; }
+    void use_shared_rng(std::uint32_t& state, PickupObserver observer = {}) noexcept {
+        shared_rng_ = &state;
+        observer_ = observer;
+    }
     // Call after an explicit reposition/teleport so the next sample starts
     // from the new pose instead of treating the jump as a swept crossing.
     void reset_probe_history() noexcept;
@@ -80,6 +83,7 @@ private:
     std::uint32_t initial_seed_{};
     std::uint32_t rng_state_{};
     std::uint32_t* shared_rng_{};
+    PickupObserver observer_{};
     FunObjectClock* object_clock_{};
     std::optional<FunObjectClock::Handle> flag_slot_;
     bool allocation_evicted_{};

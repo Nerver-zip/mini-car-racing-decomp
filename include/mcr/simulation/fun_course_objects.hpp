@@ -113,12 +113,12 @@ public:
     // refusal; the original then fails the whole setup (0x4200cd returns 0),
     // which this caller reports instead of aborting.
     [[nodiscard]] bool allocate(std::span<const CourseHazard> hazards, FunObjectClock& clock,
-                                std::uint32_t& cosmetic_rng) {
+                                std::uint32_t& cosmetic_rng, FunCosmeticObserver observer = {}) {
         release(clock);
         for (const auto& spec : fun_course_object_plan(hazards)) {
             const auto handle = clock.allocate({spec.definition, spec.x, spec.y, spec.z, 0x40000000});
             if (!handle) return false;
-            (void)next_fun_cosmetic_random(cosmetic_rng);
+            observer.draw(FunCosmeticDraw::course_object, cosmetic_rng);
             entries_.push_back({spec.hazard_index, *handle, spec.definition, spec.x, spec.y, spec.z});
         }
         return true;

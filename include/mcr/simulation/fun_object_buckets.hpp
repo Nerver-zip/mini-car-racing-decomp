@@ -11,8 +11,13 @@
 
 namespace mcr::simulation {
 
-// Shared allocation and creation chronology for pickup and rear objects.
-// Course objects and flags are not yet registered in this native pool.
+// FUN_0040f900 scans ascending buckets, newest object first in each.
+template<class Entry>
+[[nodiscard]] constexpr bool fun_object_precedes(const Entry& a, const Entry& b) noexcept {
+    return a.bucket != b.bucket ? a.bucket < b.bucket : a.order > b.order;
+}
+
+// Shared allocation and creation chronology for all live world objects.
 struct FunObjectClock {
     struct Handle {
         std::size_t slot;

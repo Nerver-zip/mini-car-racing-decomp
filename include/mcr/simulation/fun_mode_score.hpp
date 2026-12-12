@@ -39,7 +39,8 @@ private:
     FunMode mode_;
     std::vector<int> scores_;
     std::optional<std::size_t> carrier_;
-    int keep_counter_{};
+    // Observed at both Keep grids, before acquisition sets the live counter.
+    int keep_counter_{1};
 };
 
 }  // namespace mcr::simulation

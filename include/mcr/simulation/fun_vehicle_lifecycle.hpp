@@ -39,7 +39,8 @@ public:
         if (car.car_active && car.current_health < 0) {
             car.car_active = false;
             car.respawn_timer = 120;
-            car.ctrl_steer = car.ctrl_throttle = 0.0F;
+            // 0x40d380 leaves +0x894 and +0x898 latched. Inactive
+            // human polls still reach the latch before the next activation.
             // FUN_0040d380 clears the EMP mask and protection at destruction.
             car.emp.mask = 0U;
             if (fun_protection) *fun_protection = 0U;
@@ -83,7 +84,7 @@ private:
         car.speed_2d = car.signed_speed = 0.0F;
         car.pitch = car.roll = 0.0;
         car.pos_z += static_cast<double>(0.2F);
-        car.ctrl_steer = car.ctrl_throttle = 0.0F;
+        // 0x40ab00 also preserves the current human poll.
         // FUN_0040ab00 0x40ab43 clears the electronics mask on activation.
         car.emp.mask = 0U;
         car.car_active = true;

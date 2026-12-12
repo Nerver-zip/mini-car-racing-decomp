@@ -116,6 +116,7 @@ def main():
     parser.add_argument("--native-bin", type=Path, required=True)
     parser.add_argument("--armor-run", nargs=2, action="append", default=[], metavar=("LEVEL", "DIR"),
                         help="also check an R229 solo capture at the stated level (1 or 5, repeatable)")
+    parser.add_argument("--oracle", action="store_true", help="Also check every available paired state field")
     args = parser.parse_args()
     dat = ROOT / "extracted/asphalt-duell/datfile.dat"
     missing = [p for p in [dat, *(CAPTURES / r / "manifest.json" for r, *_ in CASES)] if not p.is_file()]
@@ -147,6 +148,12 @@ def main():
                             "--end-tick", str(end), *flags.split()],
                            stdout=subprocess.DEVNULL, check=True, env=env)
             check(run, start, end, json.loads((target / "pair_compare.json").read_text()))
+            if args.oracle:
+                # R225 ends at 640 on the rear channel. Keep the longer
+                # legacy checks above for other channels.
+                scope = ["--end-tick", "640"] if run.startswith("mcr13-r225") else []
+                subprocess.run([sys.executable, "-I", ROOT / "analysis/scripts/mcr_qa_harness.py",
+                                "oracle-fun", "--pair-dir", target, *scope], check=True, env=env)
     return 0
 
 

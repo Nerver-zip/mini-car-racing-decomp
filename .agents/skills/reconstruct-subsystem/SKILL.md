@@ -20,7 +20,22 @@ feature branch.
 - Verify exact signedness, float/double width, shifts, and call context in
   disassembly (`objdump -d -M intel` or REA) before writing C++.
 
-## 2. Capture Canonical Original Ground Truth Once
+## 2. Establish an independent reference
+
+For covered behavior, follow the [state oracle protocol](../../../docs/QA-HARNESS.md#differential-state-oracle).
+Run the cached schema against the old and new producer. Use the first differing
+field and its writer to drive investigation. Preserve failing comparisons.
+Extend the schema, tests and reference repeat before claiming new coverage.
+Record any unavailable check and keep private streams under ignored paths.
+For multi-driver changes use the [suite](../../../analysis/qa_harness/oracle_suite.py)
+and report the case count, first affected driver and phase. Distinguish
+independent grid and prepared evidence. Check both the action and its
+control, including zero-damage events and ordered RNG callers.
+For the [first opponent](../../../docs/QA-HARNESS.md#recorded-versus-decisions),
+compare new decisions offline while the recorded P1 inputs drive course 0.
+Run the substitution control and the strict repeat. Report observation,
+decision and downstream divergence separately.
+
 
 - Pick or author a scenario targeting the failing behavior (or drive interactively
   with `agent-race-play` to capture edge cases). Driving scenarios gate inputs

@@ -57,9 +57,9 @@ public:
     }
 
     void initialize_original(std::span<const formats::AsphaltDuellCoursePoint> cars,
-                             std::uint32_t& rng, bool keep_flag) {
+                             std::uint32_t& rng, bool keep_flag, PickupObserver observer = {}) {
         reset();
-        auto initial = initial_fun_pickups(course_, cars, rng, keep_flag);
+        auto initial = initial_fun_pickups(course_, cars, rng, keep_flag, observer);
         for (auto& item : initial) add_item(std::move(item));
     }
 
@@ -134,13 +134,14 @@ public:
     }
 
     std::vector<FunRefillPlacement> replace(std::span<const formats::AsphaltDuellCoursePoint> cars,
-                                             const Collected& collected, std::uint32_t& rng) {
+                                             const Collected& collected, std::uint32_t& rng,
+                                             PickupObserver observer = {}) {
         std::vector<FunRefillPlacement> spawned;
         for (const auto [definition, count] :
              {std::pair{std::uint8_t{9}, collected.armor},
               std::pair{std::uint8_t{10}, collected.ammo}}) {
             for (std::size_t i = 0; i < count; ++i) {
-                if (auto item = place_fun_refill(course_, cars, rng)) {
+                if (auto item = place_fun_refill(course_, cars, rng, observer)) {
                     if (add_item({*item, definition})) spawned.push_back(*item);
                 }
             }

@@ -11,7 +11,7 @@
 namespace mcr::simulation {
 namespace {
 
-// Same mapping as CombatScenario's collision_body(): the forward unit vector
+// The forward unit vector
 // stands in for the cos/sin heading, and the alive flag is the car_active gate.
 VehicleCollisionBody collision_body(const FunCollisionMember& member) {
     const OriginalVehicleState& car = *member.car;
@@ -101,6 +101,67 @@ FunVehicleCollisionReport resolve_fun_vehicle_collisions(std::span<FunCollisionM
                     {result.effect->x, result.effect->y}, result.effect->intensity});
             }
         }
+    }
+    return report;
+}
+
+FunVehicleCollisionReport step_fun_vehicles(
+    const CourseCollisionWorld& world, std::span<const FunVehicleUpdate> drivers,
+    bool collisions, FunCombatAttribution& combat, FunVehicleObserver observer, void* context,
+    std::uint32_t* cosmetic_rng, FunCosmeticObserver cosmetics) {
+    std::array<FunCollisionMember, 8> members{};
+    if (drivers.empty() || drivers.size() > members.size())
+        throw std::invalid_argument("Fun vehicle count outside 1..8");
+    for (std::size_t i = 0; i < drivers.size(); ++i) {
+        const auto& member = drivers[i].member;
+        if (!member.car || member.id != i ||
+            (collisions && (!member.equipment || !member.inputs.valid())))
+            throw std::invalid_argument("invalid Fun vehicle roster or collision body");
+        members[i] = member;
+    }
+    const auto observe = [&](FunVehiclePhase phase, const FunCollisionMember& member) {
+        if (observer) observer(context, phase, member.id, *member.car);
+    };
+    const auto protection = [](const FunCollisionMember& m) {
+        return m.equipment ? &m.equipment->special_remaining : nullptr;
+    };
+
+    // FUN_004201b0: all dynamics precede the pair pass at 0x4202a0,
+    // followed by ground and barrier responses at 0x420306.
+    for (const auto& d : drivers) {
+        if (d.motion == FunMotion::inactive && d.advance_inactive_clock &&
+            d.member.car->tick % 6U == 0U)
+            latch_original_vehicle_controls(*d.member.car, d.input);
+        if (d.motion == FunMotion::drive &&
+            !step_original_vehicle_motion(*d.member.car, d.input, d.parameters, world, !d.reapply_each_tick,
+                                          protection(d.member)))
+            throw std::runtime_error("Fun vehicle motion rejected state");
+        observe(FunVehiclePhase::motion, d.member);
+    }
+    FunVehicleCollisionReport report;
+    if (collisions)
+        report = resolve_fun_vehicle_collisions(std::span(members).first(drivers.size()), combat);
+    if (observer)
+        for (const auto& d : drivers) observe(FunVehiclePhase::pairs, d.member);
+
+    for (const auto& d : drivers) {
+        // When a shared cosmetic stream is supplied, the barrier pass uses it
+        // for the cooldown at 0x409b50. The solo path retains its local stream.
+        auto& spark_rng = d.member.car->collision_spark_rng;
+        if (cosmetic_rng) spark_rng = *cosmetic_rng;
+        if (d.motion == FunMotion::drive || d.motion == FunMotion::contact_only) {
+            step_original_vehicle_contact(*d.member.car, d.parameters, world, d.skid_marks, d.smoke,
+                                          protection(d.member));
+        } else if (d.motion == FunMotion::inactive) {
+            if (!step_inactive_original_barriers(*d.member.car, d.parameters, world, protection(d.member)))
+                throw std::runtime_error("inactive Fun barrier pass rejected state");
+            if (d.advance_inactive_clock) ++d.member.car->tick;
+        }
+        if (cosmetic_rng && *cosmetic_rng != spark_rng) {
+            cosmetics.observe(FunCosmeticDraw::barrier_spark, *cosmetic_rng, spark_rng);
+            *cosmetic_rng = spark_rng;
+        }
+        observe(FunVehiclePhase::contact, d.member);
     }
     return report;
 }
