@@ -8,6 +8,7 @@ import argparse
 import importlib.util
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,68 @@ spec = importlib.util.spec_from_file_location("scenario", Path(__file__).with_na
 scenario = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scenario)
 smoke = scenario.smoke
+
+
+def check_stallion_idle(dat, recording):
+    """Verify the clip that reached SDL before the countdown, including pitch."""
+    # SDL disk capture on the Linux viewer is interleaved stereo float at 48 kHz.
+    with recording.open("rb") as f:
+        samples = [left for left, _ in struct.iter_unpack("<ff", f.read(48000 * 8))]
+    first = next((i for i, v in enumerate(samples) if v != 0), len(samples))
+    window = samples[first:first + 4096]
+    if len(window) != 4096 or max(map(abs, window)) >= 1:
+        raise RuntimeError("missing or clipped idle engine recording")
+    with dat.open("rb") as f:
+        f.seek(370 * 8)
+        offset, length = struct.unpack("<II", f.read(8))
+        f.seek(offset)
+        clip = f.read(min(length, 4096))
+    reference = []
+    for i in range(len(window)):
+        pos = i * 13913 / 48000
+        j = int(pos)
+        reference.append((clip[j] - 128 + (clip[j + 1] - clip[j]) * (pos - j)) / 128)
+    # The number and distance of audible opponents change the fitted level.
+    gain = sum(a*b for a, b in zip(reference, window)) / sum(a*a for a in reference)
+    error = sum((a*gain - b)**2 for a, b in zip(reference, window))
+    if not (gain > 0 and error < 0.001 * sum(b*b for b in window)):
+        raise RuntimeError("idle PCM differs from Stallion engine 370 at 13913 Hz")
+
+
+def check_stallion_launch(directory, lines, scenario_name, check_exhaust):
+    # Snapshots are before the named tick. The first 24 ticks are on
+    # clear road, before the full-grid cars can hit P0 in the regression.
+    def motion(tick):
+        row = next(s for s in lines if s.startswith(f"versus_motion tick={tick} id=0 "))
+        return dict(pair.split("=") for pair in row.split()[1:])
+
+    launch = motion(384)
+    level = "0" if scenario_name == "stock" else "5"
+    if launch["motor"] != level or launch["tires"] != level:
+        raise RuntimeError("garage levels did not reach the Versus player")
+    if abs(float(launch["speed"]) - (0.738601 if level == "0" else 1.623025)) > 0.001:
+        raise RuntimeError(f"unexpected Stallion launch speed: {launch}")
+    if scenario_name != "nitro":
+        return
+    if motion(420)["extra"] != "1" or motion(426)["nitro"] != "163":
+        raise RuntimeError("Nitro charge or timer did not follow the scripted press")
+    if not check_exhaust:
+        return
+
+    # Isolate orange pixels behind the car, excluding the moving road
+    # texture. A missing or frozen emitter fails even when the timer runs.
+    def flame(tick):
+        ppm = (directory / f"race1_{tick}.ppm").read_bytes()
+        header, size, depth, pixels = ppm.split(b"\n", 3)
+        if (header, size, depth) != (b"P6", b"640 480", b"255"):
+            raise RuntimeError("unexpected Stallion capture layout")
+        region = b"".join(pixels[(640*y+275)*3:(640*y+311)*3] for y in range(210, 245))
+        return bytes(r > 170 and 40 < g < 165 and b < 66 and r > 1.4*g
+                     for r, g, b in struct.iter_unpack("BBB", region))
+
+    frames = [flame(t) for t in range(420, 425)]
+    if sum(flame(419)) or min(map(sum, frames)) < 100 or len(set(frames)) < 2:
+        raise RuntimeError("expected animated exhaust only after the Nitro press")
 
 
 def main():
@@ -25,32 +88,52 @@ def main():
     parser.add_argument("--computers", type=int, choices=range(8), default=1)
     parser.add_argument("--money", type=int, choices=(10000, 11000, 162000), default=11000)
     parser.add_argument("--laps", type=int, choices=range(1, 9), default=1)
+    parser.add_argument("--model", type=int, choices=range(8), default=0)
+    parser.add_argument("--emblem", type=int, choices=range(13), default=0)
+    parser.add_argument("--stallion", choices=("stock", "upgraded", "nitro"),
+                        help="compare a straight launch with garage purchases on model 7")
+    parser.add_argument("--record-audio", action="store_true",
+                        help="save private SDL disk audio through tick 480")
     parser.add_argument("--seed", type=int, default=10000)
     scenario_group = parser.add_mutually_exclusive_group()
     scenario_group.add_argument("--finish", type=Path, help="P0 key spans completing a lap")
     scenario_group.add_argument("--idle", action="store_true", help="keep P0 still for the grid comparison")
     scenario_group.add_argument("--observe", action="store_true", help="continue through the CPU lap")
     args = parser.parse_args()
+    if args.stallion and (args.model != 7 or args.money != 162000 or args.finish or args.idle or args.observe):
+        parser.error("Stallion launch requires --model 7 --money 162000 and no other scenario")
     if args.observe and (args.computers, args.money, args.laps, args.seed) != (1, 11000, 1, 10000):
         parser.error("observation requires the two-car reference grid")
     env = smoke.private_display_environment()
     env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+    env["SDL_AUDIO_DRIVER"] = "dummy"
     directory = args.output.resolve()
     if not directory.is_relative_to(ROOT / "analysis/raw"):
         parser.error("store captures under analysis/raw")
     directory.mkdir(parents=True, exist_ok=False)
+    if args.record_audio:
+        env.update(SDL_AUDIO_DRIVER="disk", SDL_AUDIO_DISK_OUTPUT_FILE=str(directory / "output.raw"))
     state_log = directory / "states.txt"
     process_log = directory / "process.log"
     profile = directory / "profile.ini"
-    profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", 0]], "players": [0]}))
+    profile.write_bytes(scenario.seeded_profile({"drivers": [["Alpha", args.emblem]], "players": [0]}))
     script = directory / "inputs.txt"
     script.write_text(args.finish.read_text() if args.finish else
                       "0 1 0\n" if args.idle else "360 438 5\n438 540 1\n")
-    env.update(MCR_FRONTEND_STATE_LOG=str(state_log), MCR_QA_RACE_BOX_LOG="1",
+    if args.stallion:
+        script.write_text("360 550 1\n" + ("420 432 1024\n" if args.stallion == "nitro" else ""))
+    audio_log = directory / "audio.csv"
+    skid_log = directory / "skids.csv"
+    env.update(MCR_AUDIO="1", MCR_AUDIO_EVENT_LOG=str(audio_log),
+               MCR_QA_SKID_LOG=str(skid_log),
+               MCR_FRONTEND_STATE_LOG=str(state_log), MCR_QA_RACE_BOX_LOG="1",
                MCR_QA_INPUT_SCRIPT=str(script), MCR_QA_RACE_CAPTURE_DIR=str(directory),
                MCR_QA_RACE_CAPTURE_TICKS="1:100,1:380,1:410,1:480,1:1800,1:2950,1:3000,1:4010",
                MCR_QA_RACE_PAUSE_TICKS="1:200", MCR_FRONTEND_CAPTURE_SEQUENCE=str(directory),
                MCR_QA_VERSUS_LOG="1", MCR_QA_VERSUS_SEED=str(args.seed))
+    if args.stallion:
+        env["MCR_QA_VERSUS_MOTION"] = "1"
+        env["MCR_QA_RACE_CAPTURE_TICKS"] += ",1:419,1:420,1:421,1:422,1:423,1:424,1:430,1:450"
     exe = args.exe.resolve()
     dat = ROOT / "extracted/asphalt-duell/datfile.dat"
     font = dat.with_name("resources") / "GDATA_CGSYSTEMFONT8.bin"
@@ -78,16 +161,38 @@ def main():
                                 (386 + round(100*(args.laps-1)/7), 201, "versus_options"),
                                 (386 + round(100*args.computers/7), 234, "versus_options"),
                                 ({10000:380, 11000:386, 162000:486}[args.money], 267, "versus_options"), (231, 300, "vehicle_selector"),
-                                (439, 432, "championship_menu"), (55, 440, "course_selector")):
+                                *((528, 368, "vehicle_selector"),) * args.model,
+                                (439, 432, "championship_menu")):
                 checkpoint(x, y, state)
                 if y in (100, 130, 161):
                     shutil.copyfile(scenario.settled_capture(directory, .5), directory / "difficulty.bmp")
                 if y == 267:
                     shutil.copyfile(scenario.settled_capture(directory, .5), directory / "options.bmp")
+            if args.stallion in ("upgraded", "nitro"):
+                garage = "championship_garage"
+                checkpoint(170, 441, garage)
+                for xy in [(203, 193)] * 5 + [(184, 106)] * 5:
+                    checkpoint(*xy, garage)
+                if args.stallion == "nitro":
+                    checkpoint(572, 357, garage)
+                    checkpoint(252, 402, garage)
+                shutil.copyfile(scenario.settled_capture(directory, .3), directory / "garage.bmp")
+                checkpoint(596, 456, "championship_menu")
+            checkpoint(55, 440, "course_selector")
             click(443, 449)
             scenario.wait_race_box(process_log, 1, process)
             click(319, 296)  # Resume
             scenario.wait_race_frame(directory / "race1_480.ppm", process)
+            if args.stallion:
+                check_stallion_launch(directory, process_log.read_text(errors="replace").splitlines(),
+                                      args.stallion, args.seed == 10000 and args.level == "hard"
+                                      and args.computers in (0, 7) and args.emblem == 8)
+            if args.record_audio:
+                # SDL truncates its output on each device open. Preserve the race
+                # while it is still running, before returning to the frontend.
+                shutil.copyfile(directory / "output.raw", directory / "race1-start.raw")
+                if (args.model, args.computers, args.money, args.seed) == (7, 7, 162000, 10000):
+                    check_stallion_idle(dat, directory / "race1-start.raw")
             if args.observe:
                 scenario.wait_race_frame(directory / "race1_4010.ppm", process)
                 lines = process_log.read_text(errors="replace").splitlines()
@@ -113,6 +218,36 @@ def main():
                 scenario.wait_race_box(process_log, 2, process)
                 checkpoint(319, 261, "course_selector")
                 boxes = 2
+            # The next race reopens the log. Preserve the completed first run.
+            shutil.copyfile(audio_log, directory / "race1-audio.csv")
+            # A wheel can only continue its own stepped raster endpoint.
+            # A gap starts at the projected wheel, even if another car slid.
+            shutil.copyfile(skid_log, directory / "race1-skids.csv")
+            trails = {}
+            for row in skid_log.read_text().splitlines()[1:]:
+                tick, driver, wheel, x, y, sx, sy, _, _, ex, ey = map(int, row.split(","))
+                if not (0 <= driver <= args.computers and 0 <= wheel < 4):
+                    raise RuntimeError(f"invalid tire owner at {tick}: {driver}/{wheel}")
+                previous = trails.get((driver, wheel))
+                expected_start = previous[1:] if previous and previous[0] + 1 == tick else (x, y)
+                if (sx, sy) != expected_start:
+                    raise RuntimeError(f"wrong tire trail at {tick}: {driver}/{wheel}")
+                trails[driver, wheel] = tick, ex, ey
+            if (args.level, args.model, args.computers, args.laps, args.money, args.seed) == (
+                    "hard", 7, 7, 4, 162000, 10000) and scenario.sha256(script) == (
+                    "74960062dacfed533f37222bf93bd06a9893d20472232c6b19e396e918f32030"):
+                if len(trails) != 32:
+                    raise RuntimeError("missing driver or wheel in the full-grid skid replay")
+            events = [tuple(map(int, row.split(",")[:2]))
+                      for row in audio_log.read_text().splitlines()[1:]]
+            countdown = [(tick, key) for tick, key in events if key in (360, 361)]
+            if countdown != [(119, 360), (239, 360), (359, 361)]:
+                raise RuntimeError(f"missing or duplicated countdown cues: {countdown}")
+            finish = [tick for tick, key in events if key in (362, 363)]
+            if any(tick < 480 for tick in finish) or len(finish) > args.computers + 1:
+                raise RuntimeError("premature or repeated finish sound")
+            if args.finish and args.computers and not finish:
+                raise RuntimeError("missing finish sound")
             (directory / "race1_100.ppm").unlink()
             click(443, 449)
             scenario.wait_race_box(process_log, boxes + 1, process)
@@ -121,7 +256,10 @@ def main():
             expected = f"versus_grid participants={1 + args.computers} difficulty={args.level} laps={args.laps} money={args.money}"
             lines = process_log.read_text(errors="replace").splitlines()
             setup = [s for s in lines if s.startswith("versus_setup ")]
-            if args.finish and scenario.sha256(script) == (
+            if not any(f"vehicle_model={args.model} vehicle_variant={args.emblem} " in line
+                       for line in lines):
+                raise RuntimeError("wrong local car or paint")
+            if args.finish and args.model == 0 and scenario.sha256(script) == (
                     "b553fb9225549da044d4ef3992a76c55b2af4b8aca6a985a70e314dde1e886ba"
             ) and (args.level, args.computers, args.laps, args.seed, args.money) == (
                     "easy", 1, 1, 10000, 11000):
