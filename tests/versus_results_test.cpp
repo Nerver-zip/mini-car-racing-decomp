@@ -47,9 +47,12 @@ int main() {
         results.update(drivers);
         check(results.rank(0) == 2 && results.rank(1) == 1 && results.rank(2) == 0,
               "a later leader reverses tied drivers through the original swaps");
+        check(results.finish_sound_rank(0) == 0 && results.finish_sound_rank(2) == 0,
+              "rank copy reads row zero before its later exchange write");
         drivers[2].route_remaining = 50;
         results.update(drivers);
         check(results.rank(2) == 0, "tie preserves previous leader");
+        check(results.finish_sound_rank(0) == 2, "next publication sees the exchanged rank");
         drivers[0] = {1, 1, false, 4189};
         results.update(drivers);
         check(results.rank(0) == 0 && !results.place(1) &&

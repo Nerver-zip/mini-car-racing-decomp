@@ -35,7 +35,7 @@ constexpr std::array<CombatCueRow, 26> kCueRows{{
     {CombatCue::extra_loop, 417, CombatCueStatus::static_loop_record,
      "FUN_0040c150 `push $0x1a1` (0x40c25d) persistent loop record (0x443d40, volume 0xff, flag 1). Started and stopped by FUN_0040c280 while the car is alive and the copied hazard cooldown +0x7ac is nonzero (0x40c396..0x40c41e); HazardLoopPresenter (round 14)."},
     {CombatCue::segment_362, 362, CombatCueStatus::static_tracked_volume,
-     "FUN_0040c9f0 `push $0x16a` (0x40cc9d), enqueued positionally at the car every tick while index < count - 1 (0x40cc63..0x40cca2); the handle's volume byte is set at 0x40ccf5 (FUN_00443fc0). Native trigger inferred (see the header)."},
+     "FUN_0040c9f0 `push $0x16a` (0x40cc9d), enqueued at the finish when rank < participant count - 1 (0x40cc63..0x40cca2); the handle's volume byte is set at 0x40ccf5 (FUN_00443fc0)."},
     {CombatCue::finish, 363, CombatCueStatus::static_call_site,
      "FUN_00421320 `push $0x16b` (0x4213b6); FUN_0040c9f0 finish branch (`push $0x16b` at 0x40cd1a)."},
     {CombatCue::jumpjet, 366, CombatCueStatus::static_call_site,

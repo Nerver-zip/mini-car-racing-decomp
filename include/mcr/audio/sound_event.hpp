@@ -8,8 +8,10 @@ enum class SoundId : std::uint16_t {
     green = 361,
     finish = 363,
     destruction = 364,
+    skid_loop = 365,
     jumpjet = 366,
     barrier = 368,
+    engine_loop = 370,
     segment_tracked = 362, // FUN_0040c9f0 positional tracked record (MCR-13 round 14).
     hazard_loop = 417,     // FUN_0040c150 persistent loop record played by FUN_0040c280.
     nitro_loop = 380,

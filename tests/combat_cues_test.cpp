@@ -572,8 +572,8 @@ void test_segment_tracked_volume() {
 
 
 void test_segment_tracked_emission_and_volume_routing() {
-    // FUN_0040c9f0 (key 362): one positional record per tick while index < count - 1, with
-    // the segment volume byte. The recording sink sees the id, tick, position and volume.
+    // FUN_0040c9f0 (key 362): one positional record at the finish for ranks
+    // below count - 1, with the rank volume byte. The recording sink sees the id, tick, position and volume.
     sim::CombatCueLog log;
     sim::emit_segment_tracked_cue(&log, 10U, {2.0F, 3.0F}, 0, 3);
     sim::emit_segment_tracked_cue(&log, 11U, {2.0F, 3.0F}, 1, 3);

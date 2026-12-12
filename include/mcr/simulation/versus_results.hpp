@@ -60,6 +60,10 @@ public:
     [[nodiscard]] std::size_t rank(std::size_t participant) const {
         return ranks_.at(participant);
     }
+    // Vehicle +0xb98 as published during the previous rank update.
+    [[nodiscard]] std::uint8_t finish_sound_rank(std::size_t participant) const {
+        return events_.at(participant).sound_rank;
+    }
     // Classification only. The results panel also includes the remaining
     // computers in live rank order at the end of the human runout.
     void record_destruction(std::size_t victim, std::optional<std::size_t> source);
@@ -71,6 +75,7 @@ public:
 private:
     struct Events {
         std::uint32_t kills{}, accidents{}, passes{};
+        std::uint8_t sound_rank{};
         std::array<std::int32_t, 8> lap_leads{};
     };
     std::array<Events, 8> events_{};

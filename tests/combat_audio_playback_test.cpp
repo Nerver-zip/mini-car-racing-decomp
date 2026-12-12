@@ -125,10 +125,11 @@ struct Routed {
 std::vector<Routed> route_to_one_shots(std::span<const sim::CombatCueEvent> events, unsigned master) {
     std::vector<Routed> routed;
     sim::route_cue_events_with_volume(events, [&](audio::SoundId id, std::uint64_t tick,
-                                                  std::optional<std::array<float, 2U>>,
+                                                  std::optional<std::array<float, 2U>> source,
                                                   std::optional<std::uint8_t> volume) {
         const unsigned level = volume ? *volume : audio::original_queued_level(master);
-        const auto voice = audio::race_one_shot_voice(id, level, master);
+        const auto voice = audio::race_one_shot_voice(
+            id, level, master, source, source.value_or(std::array<float, 2>{}));
         routed.push_back({id, tick, voice.positional, voice.parameters});
     });
     return routed;
@@ -163,8 +164,8 @@ void test_spark_reaches_mixer() {
 }
 
 void test_tracked_segment_362_reaches_mixer() {
-    // FUN_0040c9f0 0x40cc54..0x40ccf5: key 362 every tick while index < count - 1; SetVolume
-    // trunc(255 / (1 + 2 * index / count)): 255 for index 0 and 153 for index 1 of 3 laps.
+    // FUN_0040c9f0 0x40cc54..0x40ccf5: key 362 at the finish if rank < count - 1; SetVolume
+    // trunc(255 / (1 + 2 * index / count)): 255 for index 0 and 153 for index 1 of 3 drivers.
     sim::CombatCueLog log;
     sim::emit_segment_tracked_cue(&log, 10U, {2.0F, 3.0F}, 0, 3);
     sim::emit_segment_tracked_cue(&log, 11U, {2.0F, 3.0F}, 1, 3);
@@ -260,7 +261,16 @@ void test_terrain_impacts_reach_mixer() {
     if (routed.size() != 2U) return;
     check(routed[0].id == static_cast<audio::SoundId>(382) && routed[1].id == static_cast<audio::SoundId>(397),
           "terrain impacts route to 382 then 397 (lifetime)");
-    check(!routed[0].positional && !routed[1].positional, "terrain impacts are unpositioned");
+    check(routed[0].positional && routed[1].positional, "terrain impacts carry their source");
+    const auto distant = audio::race_one_shot_voice(
+        routed[0].id, 255, full_master, std::array{10.F, 0.F}, {0.F, 0.F});
+    check(distant.positional && distant.parameters.gain == audio::original_table_gain(0),
+          "distant shots start attenuated before the next mixer update");
+    const auto finish = audio::race_one_shot_voice(audio::SoundId::finish, 255, full_master);
+    const auto last = audio::race_one_shot_voice(
+        audio::SoundId::finish, 255, full_master, std::array{2.F, 1.F});
+    check(!finish.positional && last.positional && last.parameters.gain < finish.parameters.gain,
+          "key 363 distinguishes unpositioned Time Trial from a Versus finisher");
     audio::AudioMixer mixer(output_rate);
     const float unit = static_cast<float>(table_gain_reference(audio::original_queued_level(full_master)));
     check_one_shot(mixer, clip_for(static_cast<audio::SoundId>(382)), routed[0].parameters, unit,

@@ -138,11 +138,9 @@ void emit_collision_spark_cue(CombatCueLog* log, std::uint64_t tick,
 // (terrain_impact_sound_for_expiry); every other cue through wired_sound_for.
 [[nodiscard]] std::optional<audio::SoundId> sound_for_cue_event(const CombatCueEvent& event) noexcept;
 
-// Key 362 (FUN_0040c9f0, 0x40cc54..0x40ccfa): one positional tracked-sound record per tick
-// while the segment index is below count - 1 and count > 1 (the tracked handle is not kept
-// between ticks). `index` and `count` are the segment index and the lap count; the event
-// carries segment_tracked_volume_byte(index, count) as its volume. Emits nothing otherwise
-// (the finish key 363 is not a combat event here).
+// One positional record on a qualifying finish crossing (0x40cc4c..0x40ccfa).
+// Index is the last rank byte, count the roster size. The last rank gets 363
+// instead, emitted separately by RaceDrivers.
 void emit_segment_tracked_cue(CombatCueLog* log, std::uint64_t tick,
                               std::array<float, 2U> position, std::int32_t index,
                               std::int32_t count) noexcept;

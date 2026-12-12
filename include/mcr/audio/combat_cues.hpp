@@ -31,7 +31,7 @@ enum class CombatCue : std::uint8_t {
     emp_loop,           // Persistent EMP loop record.
     nitro_loop,         // Persistent Nitro loop record.
     extra_loop,         // Persistent loop record 417: the type-2 hazard loop (FUN_0040c280); see HazardLoopPresenter.
-    segment_362,        // Positional tracked sound 362 of FUN_0040c9f0, volume from the segment index and count.
+    segment_362,        // Positional tracked sound 362 of FUN_0040c9f0, volume from rank and participant count.
     finish,             // Finish sound (FUN_00421320, FUN_0040c9f0 finish branch).
     jumpjet,            // Jumpjet activation.
     empty_weapon,       // Trigger or rear press with no ammunition.
@@ -67,7 +67,7 @@ enum class CombatCueStatus : std::uint8_t {
     static_table_variant,
     // Literal table entry whose index-to-weapon mapping is inferred. Not wired.
     static_table_inferred,
-    // Positional tracked sound (key 362, FUN_0040c9f0): enqueued each tick with the
+    // Positional tracked sound (key 362, FUN_0040c9f0): enqueued at the finish with the
     // SetVolume byte from segment_tracked_volume_byte. Wired through the event's volume.
     static_tracked_volume,
     // Call site or table found but the event identity is not established.
@@ -162,12 +162,9 @@ enum class TerrainExpiry : std::uint8_t { ground, edge, lifetime };
 [[nodiscard]] std::optional<SoundId> projectile_impact_sound_for_draw(
     std::int32_t weapon_id, bool terrain, std::uint32_t draw) noexcept;
 
-// Key 362 volume (FUN_0040c9f0 0x40cc54..0x40ccf5). While the segment index b98 is below
-// count - 1 and count > 1, the routine enqueues key 362 positionally at the car every tick,
-// and the handle's SetVolume byte is trunc(255 / float(1 + 2 * index / count)): the
-// denominator is stored as float before the divide. At index >= count - 1 the finish key 363
-// plays instead. The native trigger (laps as count, the lap index as index) is inferred; see
-// analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md.
+// Key 362 volume at the finish (0x40cc4c..0x40ccf5). Index is the signed
+// rank byte +0xb98 and count is the participant count +0xac0. The denominator
+// is stored as float before truncating 255 / (1 + 2 * index / count).
 [[nodiscard]] std::uint8_t segment_tracked_volume_byte(std::int32_t index,
                                                        std::int32_t count) noexcept;
 

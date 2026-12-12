@@ -67,6 +67,9 @@ void VersusResults::update(std::span<const VersusResultDriverState> drivers) {
         for (std::size_t j = i + 1; j < drivers.size(); ++j)
             if (key[order[i]] > key[order[j]]) std::swap(order[i], order[j]);
         ranks_[order[i]] = i;
+        // 0x420a88..99 writes rank[order[i]], then copies rank[i] to
+        // driver i. Later writes do not retroactively update this byte.
+        events_[i].sound_rank = static_cast<std::uint8_t>(ranks_[i]);
         // 0x420aba..0x420af8. A new maximum whole-lap lead over
         // this opponent generates one event 2, even on a larger jump.
         auto& row = events_[i];

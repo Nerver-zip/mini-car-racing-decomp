@@ -1,6 +1,7 @@
 #include "mcr/audio/audio_clip.hpp"
 #include "mcr/audio/audio_mixer.hpp"
 #include "mcr/audio/race_audio_controls.hpp"
+#include "mcr/audio/race_voice.hpp"
 #include <array>
 #include <cassert>
 #include <cstddef>
@@ -88,6 +89,16 @@ int main() {
         assert(mixer.play(tone, params) == static_cast<int>(i));
     params.priority = 1;
     assert(mixer.play(tone, params) == -1);
+    params.priority = 2;
+    assert(mixer.play(tone, params) == 0);
+    mixer.clear();
+    params.priority = 1;
+    params.loop = true;
+    for (std::size_t i = 0; i < AudioMixer::voice_count; ++i)
+        assert(mixer.play(tone, params) == static_cast<int>(i));
+    assert(mixer.play(tone, params) == -1); // Equal voices keep their cursors.
+    ++params.priority;
+    assert(mixer.play(tone, params) == 0);
     RaceAudioControls controls;
     RaceLoopInputs input;
     input.nominal_speed = 2.0F;
@@ -96,6 +107,18 @@ int main() {
     input.slip = 30.0F;
     loops = controls.step(input);
     assert(loops.skid_active && loops.skid_volume == 107);
+    const auto local = race_vehicle_loops(loops, false, 100, {}, {}, true);
+    const auto nearby = race_vehicle_loops(loops, false, 100, {}, {1.0F, 0.0F}, false);
+    const auto far = race_vehicle_loops(loops, true, 100, {}, {8.0F, 0.0F}, false);
+    assert(static_cast<int>(local[0].id) == 370 && local[0].parameters.pitch == 13913 / 22050.0F);
+    assert(static_cast<int>(local[1].id) == 365 && local[1].parameters.pitch == 1.0F);
+    for (unsigned i = 0; i < 2; ++i) {
+        assert(local[i].active && local[i].parameters.loop && nearby[i].active);
+        assert(nearby[i].parameters.gain > 0 && nearby[i].parameters.gain < local[i].parameters.gain);
+        assert(nearby[i].parameters.priority < local[i].parameters.priority);
+    }
+    for (const auto& v : far) assert(!v.active);
+    assert(!local[2].active && !local[3].active && !local[4].active);
     input.slip = 8.0F;
     loops = controls.step(input);
     assert(loops.skid_active && loops.skid_volume == 107);
@@ -117,8 +140,6 @@ int main() {
     input.active = false;
     loops = controls.step(input);
     assert(!loops.engine_active && !loops.skid_active && !loops.nitro_active && !loops.emp_active);
-    params.priority = 2;
-    assert(mixer.play(tone, params) == 0);
     mixer.clear();
     params.pitch = 0;
     assert(mixer.play(tone, params) == -1);

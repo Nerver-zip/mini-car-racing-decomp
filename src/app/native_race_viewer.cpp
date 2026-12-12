@@ -2427,30 +2427,31 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     render::NativeRenderer renderer(renderer_config);
     // Declare clips before the device so its callback is stopped before clip
     // storage is released. Only the statically mapped effects are preloaded.
-    // MCR-13 fire keys (379, 383, 395, 401, 405), vehicle-impact keys (381, 396, 399, 403, 406).
-    // The first 34 indices are fixed (the loop clips below index into them). Every other
-    // key the MCR-13 combat routing can play is appended once, so the preload follows the table.
-    std::vector<std::size_t> sound_ids{360U, 361U, 364U, 366U, 368U, 365U, 370U, 411U, 413U, 363U, 422U, 419U, 420U, 423U, 424U, 416U, 408U, 409U, 410U, 412U, 380U, 415U, 414U, 398U,
-                                       379U, 383U, 395U, 401U, 405U, 381U, 396U, 399U, 403U, 406U};
-    for (const auto key : audio::combat_playable_keys()) {
-        if (std::find(sound_ids.begin(), sound_ids.end(), static_cast<std::size_t>(key)) == sound_ids.end())
-            sound_ids.push_back(key);
-    }
-    std::vector<std::optional<audio::AudioClip>> sound_clips(sound_ids.size());
+    std::map<audio::SoundId, audio::AudioClip> sound_clips;
     std::unique_ptr<platform::SdlAudioBackend> sound_backend;
     const char* audio_env = std::getenv("MCR_AUDIO");
     const bool audio_enabled = options.drive_mode && !options.no_audio &&
         !(audio_env && std::string_view(audio_env) == "0");
     if (audio_enabled) {
-        for (std::size_t i = 0; i < sound_ids.size(); ++i) {
+        const auto preload = [&](audio::SoundId id) {
+            if (sound_clips.contains(id)) return;
+            const auto key = static_cast<std::size_t>(id);
             try {
-                const auto bytes = read_resource(dat_file, index, sound_ids[i],
+                const auto bytes = read_resource(dat_file, index, key,
                                                  8U * 1024U * 1024U, "race audio");
-                sound_clips[i] = audio::decode_original_pcm_u8(bytes);
+                sound_clips.emplace(id, audio::decode_original_pcm_u8(bytes));
             } catch (const std::exception& error) {
-                std::cerr << "audio resource " << sound_ids[i] << ": " << error.what() << '\n';
+                std::cerr << "audio resource " << key << ": " << error.what() << '\n';
             }
-        }
+        };
+        for (const auto key : {360, 361, 364, 366, 368, 411, 413, 363, 422, 419, 420,
+                               423, 424, 416, 408, 409, 410, 412, 414, 398, 379, 383,
+                               395, 401, 405, 381, 396, 399, 403, 406})
+            preload(static_cast<audio::SoundId>(key));
+        for (const auto key : audio::combat_playable_keys())
+            preload(static_cast<audio::SoundId>(key));
+        for (const auto& loop : audio::race_vehicle_loops({}, false, 0, {}, {}, true))
+            preload(loop.id);
         sound_backend = std::make_unique<platform::SdlAudioBackend>();
         if (!sound_backend->available())
             std::cerr << "audio unavailable: " << SDL_GetError() << '\n';
@@ -2462,12 +2463,16 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         else sound_log << "tick,id,resource\n";
     }
     // Positional one-shots keep their source and fade with the car's distance.
-    struct PositionalVoice {
+    struct RaceVoiceSlot {
         float x{}, y{};
         unsigned level{};
         bool active{};
+        // A mixer slot can be reassigned under load. Keep ownership on
+        // the slot so the old driver cannot stop or retune the new voice.
+        std::size_t driver{};
+        audio::SoundId loop{};
     };
-    std::array<PositionalVoice, audio::AudioMixer::voice_count> placed{};
+    std::array<RaceVoiceSlot, audio::AudioMixer::voice_count> placed{};
     std::array<float, 2U> listener{};
     // Live sound records (FUN_00443e10 queue, 100 records). A one-shot is released when its
     // clip has played out; the release tick is an inference (see SoundRecordQueue).
@@ -2482,28 +2487,32 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 std::optional<std::array<float, 2U>> source = std::nullopt) {
         const auto key = static_cast<std::size_t>(id);
         if (sound_log) sound_log << tick << ',' << key << ',' << key << std::endl;
-        const auto found = std::find(sound_ids.begin(), sound_ids.end(), key);
-        if (sound_backend && found != sound_ids.end()) {
-            const auto i = static_cast<std::size_t>(found - sound_ids.begin());
-            if (sound_clips[i]) {
-                // FUN_00443e10: a full queue returns -1 and the request is dropped.
-                const auto handle = records.enqueue(tick + clip_ticks(*sound_clips[i]));
-                if (handle < 0) return;
-                // FUN_00443fc0: the request's volume byte is stored on its record.
-                records.set_volume(handle, level.value_or(audio::original_queued_level(options.master_volume)));
-                const auto volume = records.volume(handle).value_or(0U);
-                // Countdown, green, finish and flag requests carry no coordinates (audio::race_one_shot_voice).
-                const auto voice = audio::race_one_shot_voice(id, volume, options.master_volume);
-                const bool positional = voice.positional;
-                const int slot = sound_backend->play(*sound_clips[i], voice.parameters);
-                if (slot >= 0) {
-                    placed[static_cast<std::size_t>(slot)] = {
-                        source ? (*source)[0] : listener[0], source ? (*source)[1] : listener[1],
-                        volume, positional};
-                } else {
-                    // No mixer voice: nothing plays, so the record is not kept.
-                    records.release(handle);
-                }
+        const auto found = sound_clips.find(id);
+        if (sound_backend && found != sound_clips.end()) {
+            const auto& clip = found->second;
+            // FUN_00443e10: a full queue returns -1 and the request is dropped.
+            const auto handle = records.enqueue(tick + clip_ticks(clip));
+            if (handle < 0) return;
+            // FUN_00443fc0: the request's volume byte is stored on its record.
+            records.set_volume(handle, level.value_or(audio::original_queued_level(options.master_volume)));
+            const auto volume = records.volume(handle).value_or(0U);
+            // Countdown, green, Time Trial finish and flag requests carry no coordinates (audio::race_one_shot_voice).
+            const auto voice = audio::race_one_shot_voice(
+                id, volume, options.master_volume, source, listener);
+            // A silent remote request must not evict an audible car.
+            if (source && voice.parameters.gain <= audio::original_table_gain(0U)) {
+                records.release(handle);
+                return;
+            }
+            const bool positional = voice.positional;
+            const int slot = sound_backend->play(clip, voice.parameters);
+            if (slot >= 0) {
+                placed[static_cast<std::size_t>(slot)] = {
+                    source ? (*source)[0] : listener[0], source ? (*source)[1] : listener[1],
+                    volume, positional};
+            } else {
+                // No mixer voice: nothing plays, so the record is not kept.
+                records.release(handle);
             }
         }
     };
@@ -2517,62 +2526,55 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             play_sound(id, tick, volume ? std::optional<unsigned>(*volume) : std::nullopt, source);
         });
     };
-    // Persistent hazard loop 417 (FUN_0040c280): its own slot, started and stopped by the presenter.
-    simulation::HazardLoopPresenter hazard_loop;
-    int hazard_slot = -1;
-    const auto hazard_clip = static_cast<std::size_t>(
-        std::find(sound_ids.begin(), sound_ids.end(), std::size_t{417}) - sound_ids.begin());
-    // Key 362 (FUN_0040c9f0) needs the time-trial lap state; set by on_session, read by on_step.
-    std::int32_t tt_segment_index = 0;
-    std::int32_t tt_lap_count = 0;
-    audio::RaceAudioControls loop_controls;
-    std::array<int, 4U> loop_slots{-1, -1, -1, -1}; // engine, skid, nitro, emp
+    struct DriverAudio {
+        audio::RaceAudioControls controls;
+        simulation::HazardLoopPresenter hazard;
+    };
+    std::array<DriverAudio, 8> driver_audio{};
     std::ofstream loop_log;
     if (const char* path = std::getenv("MCR_AUDIO_LOOP_LOG"); path && *path) {
         loop_log.open(path);
         if (loop_log) loop_log << "tick,engine_active,engine_hz,engine_volume,skid_active,skid_volume,slip,grounded\n";
         else std::cerr << "could not open audio loop log\n";
     }
-    const auto update_audio_loops = [&](const simulation::OriginalVehicleState& state,
-                                        float nominal_speed) {
-        const auto attrs = simulation::original_vehicle_attributes(vehicle.model);
+    const auto vehicle_loops = [&](std::size_t driver,
+                                   const simulation::OriginalVehicleState& state,
+                                   std::size_t model, float nominal_speed) {
+        auto& car_audio = driver_audio.at(driver);
+        car_audio.hazard.observe(state.car_active, state.hazard_cooldown);
+        const auto attrs = simulation::original_vehicle_attributes(model);
         const int base = attrs ? static_cast<int>(attrs->engine_pitch_parameter * 441.0F) : 30870;
-        const auto output = loop_controls.step({state.vel_x, state.vel_y,
+        const auto output = car_audio.controls.step({state.vel_x, state.vel_y,
             state.ctrl_throttle_target, nominal_speed, state.slip_ratio,
             base, state.car_active,
             state.contact_state != simulation::GroundContactState::airborne,
             state.booster_timer > 0, state.emp.mask != 0U});
-        if (loop_log) loop_log << (state.tick ? state.tick - 1U : 0U) << ','
+        if (driver == 0 && loop_log.is_open()) loop_log << (state.tick ? state.tick - 1U : 0U) << ','
             << output.engine_active << ',' << output.engine_frequency << ','
             << static_cast<unsigned>(output.engine_volume) << ',' << output.skid_active << ','
             << static_cast<unsigned>(output.skid_volume) << ',' << state.slip_ratio << ','
             << (state.contact_state != simulation::GroundContactState::airborne) << '\n';
-        if (!sound_backend || !sound_backend->available()) return;
-        const std::array<bool, 4U> active{
-            output.engine_active, output.skid_active, output.nitro_active, output.emp_active};
-        const std::array<float, 4U> gain{
-            audio::original_race_voice_gain(output.engine_volume,
-                                            options.master_volume, true),
-            audio::original_race_voice_gain(output.skid_volume,
-                                            options.master_volume, true),
-            audio::original_race_voice_gain(255U, options.master_volume, true),
-            audio::original_race_voice_gain(255U, options.master_volume, true)};
-        const std::array<float, 4U> pitch{output.engine_frequency / 22050.0F, 1.0F, 1.0F, 1.0F};
-        const std::array<std::size_t, 4U> clip_indices{5U, 4U, 20U, 21U};
-        for (std::size_t i = 0; i < loop_slots.size(); ++i) {
-            if (!active[i]) {
-                if (loop_slots[i] >= 0) sound_backend->stop(loop_slots[i]);
-                loop_slots[i] = -1;
-                continue;
+        const std::array source{static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)};
+        return audio::race_vehicle_loops(output, car_audio.hazard.playing(),
+                                         options.master_volume, listener, source, driver == 0);
+    };
+    const auto update_audio_loops = [&](std::size_t driver, const audio::RaceVehicleLoops& loops) {
+        for (const auto& loop : loops) {
+            const auto current = std::find_if(placed.begin(), placed.end(), [&](const auto& slot) {
+                return slot.driver == driver && slot.loop == loop.id;
+            });
+            if (current != placed.end()) {
+                const auto slot = static_cast<int>(current - placed.begin());
+                if (loop.active && sound_backend->update(slot, loop.parameters)) continue;
+                sound_backend->stop(slot);
+                *current = {};
             }
-            audio::AudioMixer::Parameters p;
-            p.gain = gain[i]; p.pitch = pitch[i]; p.priority = 1; p.loop = true;
-            if (loop_slots[i] >= 0 && !sound_backend->update(loop_slots[i], p)) loop_slots[i] = -1;
-            if (loop_slots[i] < 0 && sound_clips[clip_indices[i]]) {
-                loop_slots[i] = sound_backend->play(*sound_clips[clip_indices[i]], p);
-                if (loop_slots[i] >= 0)
-                    placed[static_cast<std::size_t>(loop_slots[i])] = {};
-            }
+            if (!loop.active) continue;
+            const auto clip = sound_clips.find(loop.id);
+            if (clip == sound_clips.end()) continue;
+            const int slot = sound_backend->play(clip->second, loop.parameters);
+            if (slot >= 0)
+                placed[static_cast<std::size_t>(slot)] = {.driver = driver, .loop = loop.id};
         }
     };
     renderer.set_race_smoke_noise_table(smoke_noise_table);
@@ -6133,15 +6135,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 local_low_health.reset();
                 fun_projectile_shots.clear();
                 fun_rear_mines.clear();
-                loop_controls.reset();
+                driver_audio = {};
                 fun_banners = {};
-                loop_slots = {-1, -1, -1, -1};
                 if (sound_backend) sound_backend->clear();
                 placed = {};
                 records.clear();
-                hazard_loop.reset();
-                hazard_slot = -1;
-                tt_lap_count = 0;
                 collision_sparks.clear();
                 if (ghost_track) ghost_track->begin_race();
                 ghost_race_steps = 0U;
@@ -6173,39 +6171,22 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             simulation::encode_ghost_record(state, original_camera_center));
                     }
                     update_collision_sparks(state);
-                    update_audio_loops(state, orig_params.nominal_speed);
+                    const auto local = vehicle_loops(0, state, vehicle.model, orig_params.nominal_speed);
+                    if (sound_backend && sound_backend->available()) {
+                        update_audio_loops(0, local);
+                        std::array<audio::RaceVehicleLoops, 7> remote{};
+                        std::size_t count = 0;
+                        for (std::size_t i = 1; i < versus_car_states.size(); ++i) {
+                            const auto model = versus_vehicle_scenes[versus_scene_for_driver[i]].model;
+                            remote[count++] = vehicle_loops(i, versus_car_states[i], model,
+                                                           versus_car_parameters[i].nominal_speed);
+                        }
+                        audio::balance_opponent_loops(std::span(remote).first(count));
+                        for (std::size_t i = 0; i < count; ++i)
+                            update_audio_loops(i + 1U, remote[i]);
+                    }
                     const auto sound_tick = state.tick ? state.tick - 1U : 0U;
                     records.release_finished(sound_tick);
-                    // FUN_0040c280: the hazard loop follows the car's alive flag and the cooldown copy.
-                    const auto hazard_action = hazard_loop.observe(state.car_active, state.hazard_cooldown);
-                    if (sound_backend && hazard_clip < sound_clips.size()) {
-                        if (hazard_slot >= 0) {
-                            // The loop is at the car, which is the listener (audio::race_hazard_loop).
-                            const auto p = audio::race_hazard_loop(options.master_volume);
-                            if (hazard_action == simulation::HazardLoopPresenter::Action::stop) {
-                                sound_backend->stop(hazard_slot);
-                                hazard_slot = -1;
-                            } else if (!sound_backend->update(hazard_slot, p)) {
-                                hazard_slot = -1;
-                            }
-                        } else if (hazard_action == simulation::HazardLoopPresenter::Action::start &&
-                                   sound_clips[hazard_clip]) {
-                            const auto p = audio::race_hazard_loop(options.master_volume);
-                            hazard_slot = sound_backend->play(*sound_clips[hazard_clip], p);
-                            if (hazard_slot >= 0)
-                                placed[static_cast<std::size_t>(hazard_slot)] = {};
-                        }
-                    }
-                    // FUN_0040c9f0: one positional key 362 record per tick while the lap index is below
-                    // count - 1 (time trial with more than one lap). Index and count are inferred.
-                    if (tt_lap_count > 1) {
-                        simulation::CombatCueLog segment_cues;
-                        simulation::emit_segment_tracked_cue(
-                            &segment_cues, sound_tick,
-                            std::array{static_cast<float>(state.pos_x), static_cast<float>(state.pos_y)},
-                            tt_segment_index, tt_lap_count);
-                        play_cues(segment_cues.events());
-                    }
                     if (state.fun_shield_block_position)
                         play_sound(audio::SoundId::shield_block, state.tick ? state.tick - 1U : 0U,
                                    std::nullopt, state.fun_shield_block_position);
@@ -6218,10 +6199,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 };
             original_callbacks.on_session =
                 [&](const simulation::TimeTrialSession& session) {
-                    for (const auto& event : session.sound_events())
+                    for (const auto& event : session.sound_events()) {
+                        // Versus publishes destruction and finish at each car,
+                        // not through the local Time Trial sound schedule.
+                        if (versus_session && event.id != audio::SoundId::countdown &&
+                            event.id != audio::SoundId::green) continue;
                         play_sound(event.id, event.tick);
-                    tt_segment_index = std::max<std::int32_t>(0, session.driver().laps_started);
-                    tt_lap_count = session.config().laps;
+                    }
                     hud_lamps = session.lamps();
                     hud_active = true;
                     hud_explosion_age = session.driver().explosion_age;

@@ -207,8 +207,13 @@ void RaceDrivers::update_equipment(OriginalSmokePool* smoke) {
         combat_[i].world().launch_into(manager, cars_[i], sessions_[i].config().probe_half_extent,
                                        inventory_[i], held, edges.advance(held), smoke);
         emit_front_fire_cues(&cues_, prior, inventory_[i].front, actions.front_ids, tick_);
-        for (auto& cue : cues_.mutable_events().subspan(first_cue))
+        for (auto& cue : cues_.mutable_events().subspan(first_cue)) {
             cue.source_participant = static_cast<std::uint8_t>(i);
+            if (cue.cue == audio::CombatCue::front_fire) {
+                cue.position = position;
+                cue.has_position = true;
+            }
+        }
     }
     manager.advance(cars_[0], parameters_[0], inventory_[0],
                     std::span(targets).first(size()-1), smoke);
@@ -320,7 +325,19 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
                     std::array{float(cars_[i].pos_x), float(cars_[i].pos_y)});
             }
             // 0x40cd75..0x40cdb8. The next decision sees the refill.
-            if (sessions_[i].driver().laps_started != laps) refill_fun_equipment(inventory_[i]);
+            const auto next_lap = sessions_[i].driver().laps_started;
+            if (next_lap != laps) {
+                if (next_lap == sessions_[i].config().laps && size() > 1) {
+                    // 0x40cc4c..0x40cd1f precedes this tick's rank publication.
+                    const auto rank = results_.finish_sound_rank(i);
+                    const std::array position{float(cars_[i].pos_x), float(cars_[i].pos_y)};
+                    if (rank < size() - 1)
+                        emit_segment_tracked_cue(&cues_, tick_, position, rank, static_cast<int>(size()));
+                    else
+                        emit_single_cue(&cues_, audio::CombatCue::finish, tick_, position);
+                }
+                refill_fun_equipment(inventory_[i]);
+            }
         }
     }
     update_race_movement_scales(sessions_, parameters_);

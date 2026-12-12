@@ -862,6 +862,45 @@ void test_substitution() {
     }
 }
 
+void test_versus_finish_audio() {
+    // Two separate lanes, start, checkpoint, finish. The lap limit is one
+    // while the participant count is two.
+    const auto world = ground_course(40.0F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < grid.size(); ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(-0.5, i ? 1.0 : -1.0, 0.0);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.route.probe_half_extent = 0.05F;
+        spec.route.required_checkpoints = 1;
+        spec.route.segments = {{0, 2, 0, -2, 0, 2, 0}, {1, 2, 1, -2, 1, 1, 0},
+                               {2, 2, 2, -2, 0, 2, 0}};
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+    }
+    RaceDrivers race(world, grid);
+    std::array<RaceRequest, 2> requests{};
+    unsigned first = 0, last = 0;
+    for (int tick = -1; tick < 500; ++tick) {
+        for (auto& request : requests) request.input.throttle = tick >= 0;
+        (void)race.step(requests);
+        for (const auto& cue : race.cues()) {
+            if (cue.cue == mcr::audio::CombatCue::segment_362) {
+                ++first;
+                check(cue.has_position && cue.position[1] < 0 && cue.volume == 255 &&
+                      race.session(0).finished(), "key 362 follows first driver at finish only");
+            }
+            if (cue.cue == mcr::audio::CombatCue::finish) {
+                ++last;
+                check(cue.has_position && cue.position[1] > 0 && !cue.volume &&
+                      race.session(1).finished(), "last driver receives positional key 363");
+            }
+        }
+    }
+    check(first == 1 && last == 1, "finish cues occur once through the runout");
+}
+
 void test_versus_equipment() {
     const auto world = ground_course(4.0F);
     std::array<RaceDriverSetup, 2> grid{};
@@ -934,6 +973,7 @@ void test_versus_equipment() {
 }
 
 int main() {
+    test_versus_finish_audio();
     test_versus_equipment();
     test_substitution();
     test_inputs_are_validated();

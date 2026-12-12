@@ -45,8 +45,10 @@ struct Pin {
 };
 
 // Resource extents of the canonical archive; the hashes cover the raw resource bytes.
-constexpr std::array<Pin, 8> pins{{
+constexpr std::array<Pin, 10> pins{{
     {362, 41692U, 0xf112953743acd3fdULL},
+    {365, 24319U, 0x3027f860f4dd3d7fULL},
+    {370, 33856U, 0xde64512da526727dULL},
     {368, 8158U, 0x3a33cbf51d7dba6cULL},
     {382, 16010U, 0xbf93a1135748f665ULL},
     {397, 6082U, 0xe18223e9d5cfc315ULL},
@@ -181,10 +183,13 @@ int main(int argc, char** argv) {
     }
 
     std::optional<audio::AudioClip> spark, segment, hazard, flag, terrain_382, terrain_397;
+    std::optional<audio::AudioClip> engine, skid;
     for (const auto& pin : pins) {
         auto clip = load_checked(file, *index, pin);
         if (!clip) continue;
         switch (pin.key) {
+        case 370: engine = std::move(clip); break;
+        case 365: skid = std::move(clip); break;
         case 368: spark = std::move(clip); break;
         case 362: segment = std::move(clip); break;
         case 417: hazard = std::move(clip); break;
@@ -194,12 +199,58 @@ int main(int argc, char** argv) {
         default: break;
         }
     }
-    if (!spark || !segment || !hazard || !flag || !terrain_382 || !terrain_397) {
+    if (!engine || !skid || !spark || !segment || !hazard || !flag || !terrain_382 || !terrain_397) {
         std::cerr << failures << " check(s) failed while loading the sound resources\n";
         return 1;
     }
 
     audio::AudioMixer mixer(output_rate);
+    // Exercise the same request keys, pitch and level as the race viewer.
+    audio::RaceAudioControls controls;
+    audio::RaceLoopInputs input;
+    input.nominal_speed = 2.0F;
+    input.slip = 30.0F;
+    const auto voices = audio::race_vehicle_loops(controls.step(input), false, 100, {}, {}, true);
+    check(voices[0].active && voices[0].id == audio::SoundId::engine_loop &&
+          voices[1].active && voices[1].id == audio::SoundId::skid_loop, "drift activates engine and tires");
+    for (const auto& v : voices) {
+        if (!v.active) continue;
+        const bool motor = static_cast<unsigned>(v.id) == 370U;
+        const auto& clip = motor ? *engine : *skid;
+        check(motor || static_cast<unsigned>(v.id) == 365U, "only engine and tires during drift");
+        check(v.parameters.loop && mixer.play(clip, v.parameters) >= 0, "vehicle loop reaches mixer");
+        const auto out = render(mixer, 4096U);
+        const double step = motor ? 13913.0F / 22050.0F : 1.0F;
+        const double gain = table_gain_reference(motor ? 104U : 107U);
+        bool matches = true;
+        for (std::size_t i = 0; i < out.size() / 2; ++i) {
+            const auto k = static_cast<std::size_t>(step * i);
+            const auto expected = std::lerp(clip.samples[k], clip.samples[k + 1], step * i - k) * gain;
+            matches = matches && std::abs(out[2*i] - expected) < 1e-6 && out[2*i] == out[2*i + 1];
+        }
+        check(matches, motor ? "370 at idle speed" : "365 at tire speed");
+        mixer.clear();
+    }
+    // Eight synchronized Stallions. Neither local pitch nor level changes
+    // when nearby opponents share their copy of the same engine recording.
+    std::array<audio::RaceVehicleLoops, 7> opponents{};
+    for (std::size_t i = 0; i < opponents.size(); ++i)
+        opponents[i] = audio::race_vehicle_loops(controls.step(input), false, 100, {},
+                                                 {0.2F * (i + 1), 0.0F}, false);
+    const float nearest = opponents[0][0].parameters.gain;
+    const float ratio = nearest / opponents.back()[0].parameters.gain;
+    audio::balance_opponent_loops(opponents);
+    check(std::abs(opponents[0][0].parameters.gain / opponents.back()[0].parameters.gain
+                   - ratio) < 1e-5F, "remote engine distance ratios are preserved");
+    check(mixer.play(*engine, voices[0].parameters) >= 0, "player engine starts");
+    for (const auto& driver : opponents)
+        check(mixer.play(*engine, driver[0].parameters) >= 0, "opponent engine starts");
+    const auto grid = render(mixer, engine->samples.size());
+    const auto peak = nearest + voices[0].parameters.gain;
+    check(std::all_of(grid.begin(), grid.end(), [peak](float v) {
+        return std::abs(v) <= peak + 1e-6F;
+    }), "synchronized grid stays within local plus nearest engine gain");
+    mixer.clear();
     // Spark: byte 113 at master 100, positional, unattenuated at the listener.
     const auto spark_voice = audio::race_one_shot_voice(audio::SoundId::barrier, 113U, 100U);
     check(std::abs(spark_voice.parameters.gain - static_cast<float>(table_gain_reference(113U))) < 1e-6F,
