@@ -22,6 +22,14 @@ even for bounded passes. Use `--repeat-run SECOND_DIR` for an independent
 strict repeat. The prepared Fun adapter and single-step RNG check have
 different scopes. Never substitute a cached visual diff for state coverage.
 
+For a batch, build the full preset and run
+`python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile synthetic`.
+Use `--profile cached --case n1 --case n1-control` to diagnose the
+independent two-driver path. A filtered result cannot certify a candidate.
+See [Fun capture v2](../../../docs/QA-HARNESS.md#fun-capture-v2) for capture
+and repeat commands. Require the original manifest and runner logs.
+An invalid or missing reference must remain visible in the report.
+
 ## Viewer prerequisites
 
 - Built shim DLL (`analysis/raw/qa-harness/bin/dinput.dll` via `clang`,

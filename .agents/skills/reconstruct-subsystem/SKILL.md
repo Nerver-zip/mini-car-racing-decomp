@@ -27,6 +27,10 @@ Run the cached schema against the old and new producer. Use the first differing
 field and its writer to drive investigation. Preserve failing comparisons.
 Extend the schema, tests and reference repeat before claiming new coverage.
 Record any unavailable check and keep private streams under ignored paths.
+For multi-driver changes use the [suite](../../../analysis/qa_harness/oracle_suite.py)
+and report the case count, first affected driver and phase. Distinguish
+independent grid and prepared evidence. Check both the action and its
+control, including zero-damage events and ordered RNG callers.
 
 
 - Pick or author a scenario targeting the failing behavior (or drive interactively

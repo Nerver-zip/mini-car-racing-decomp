@@ -607,6 +607,12 @@
   "EXTERNAL": 100
  },
  "subsystem_breakdown": {
+  "analysis/evidence/QA-STATE-ORACLE.md": {
+   "functions": 1,
+   "game_logic": 1,
+   "implemented": 1,
+   "verified": 0
+  },
   "audio": {
    "functions": 42,
    "game_logic": 33,
@@ -722,8 +728,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "60131fe07a38445411e6369881a95babdaaf6df488df95b1c68aab4c24697cc0",
-    "manual_review": "66c1f1311eff5578b7b472963001f38d73b21afc345a336185b0aa7195f55a86"
+    "function_map": "4209fa35a0d6f078f5d1807d857f92bb0cf7711333bc1dc054c6d2079281f1d4",
+    "manual_review": "e50d3d034a2392661c0a3757e3c25f50c7eae21e2447e108f002ecb03b929840"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",

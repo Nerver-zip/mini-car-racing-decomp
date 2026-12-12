@@ -166,6 +166,8 @@ public:
     // pass, or the inactive barrier pass for a scripted car that is down). Cars without
     // a script are not stepped. Throws std::runtime_error when the physics rejects a step.
     void step_vehicle_motion();
+    // Alternative to the two manual halves for the shared runtime update.
+    void append_vehicle_updates(std::vector<FunVehicleUpdate>& out);
     void step_vehicle_contact();
     // Both halves with no pass in between (used when the car-to-car pass is off).
     void step_vehicles();

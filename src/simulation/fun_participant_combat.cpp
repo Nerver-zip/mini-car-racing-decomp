@@ -78,6 +78,20 @@ std::size_t FunExtraFrontHost::pre_step(FunCombatAttribution& combat) {
     return respawned;
 }
 
+void FunExtraFrontHost::append_vehicle_updates(std::vector<FunVehicleUpdate>& out) {
+    const auto index = vehicle_updates_++;
+    for (auto& hosted : hosted_) {
+        const auto& spec = hosted.spec;
+        OriginalVehicleInput input{};
+        if (inputs_enabled_ && index < spec.drive_script.size())
+            input = spec.drive_script[static_cast<std::size_t>(index)];
+        const auto motion = spec.drive_script.empty() ? FunMotion::fixed :
+            hosted.car.car_active ? FunMotion::drive : FunMotion::inactive;
+        out.push_back({{spec.id, &hosted.car, &hosted.equipment, spec.collision.value_or(FunCollisionInputs{})},
+                       spec.params, input, motion});
+    }
+}
+
 void FunExtraFrontHost::step_vehicle_motion() {
     const std::uint64_t index = vehicle_updates_++;
     for (auto& hosted : hosted_) {

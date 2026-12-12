@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import dataclasses
+import functools
 import hashlib
 import io
 import json
@@ -222,12 +223,24 @@ def check_drive(path: Path, native: Path, dat: Path, strict: bool, repeat: Path 
     return report
 
 
+def dat_identity(dat):
+    stat = dat.stat()
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_ctime_ns, stat.st_mtime_ns
+
+
 def verify_dat(dat: Path):
+    dat = dat.resolve()
+    _verify_dat(dat, dat_identity(dat))
+
+
+@functools.lru_cache(maxsize=1)
+def _verify_dat(dat, identity):
+    """Cache only inside this process, keyed by file identity and both timestamps."""
     digest = hashlib.sha256()
     with dat.open("rb") as stream:
         while block := stream.read(1024 * 1024):
             digest.update(block)
-    if digest.hexdigest() != DAT_SHA:
+    if digest.hexdigest() != DAT_SHA or dat_identity(dat) != identity:
         raise ValueError("native replay requires canonical DAT")
 
 

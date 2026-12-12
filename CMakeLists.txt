@@ -1084,6 +1084,8 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_mesh_payload_asset_tests
       PRIVATE mcr_vehicle_simulation)
 
+    add_executable(mcr_fun_grid analysis/qa_harness/fun_grid.cpp)
+    target_link_libraries(mcr_fun_grid PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
     add_executable(mcr_fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp)
     target_link_libraries(mcr_fun_pair_replay PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_state_oracle analysis/qa_harness/state_oracle.cpp)
@@ -1231,6 +1233,33 @@ if(MCR_BUILD_TESTS)
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/check_fun_damage_replays.py"
                 --native-bin "$<TARGET_FILE:mcr_fun_pair_replay>" --oracle)
       set_tests_properties(state-oracle-local-fun PROPERTIES SKIP_RETURN_CODE 77)
+      add_test(NAME state-oracle-suite-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_oracle_suite.py")
+      add_test(NAME state-oracle-fun-capture-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_capture.py")
+      foreach(scenario IN ITEMS r13-parked r13-moving armor-control r20 r219 r225 r226 r227 r228)
+        add_test(NAME state-oracle-local-fun-${scenario}
+          COMMAND "${Python3_EXECUTABLE}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"
+                  replay "${scenario}" --native "$<TARGET_FILE:mcr_fun_pair_replay>" --local)
+        set_tests_properties(state-oracle-local-fun-${scenario} PROPERTIES SKIP_RETURN_CODE 77)
+      endforeach()
+      foreach(scenario IN ITEMS n1 n1-control)
+        add_test(NAME state-oracle-local-grid-${scenario}
+          COMMAND "${Python3_EXECUTABLE}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"
+                  grid "${scenario}" --native "$<TARGET_FILE:mcr_fun_grid>" --local)
+        set_tests_properties(state-oracle-local-grid-${scenario} PROPERTIES SKIP_RETURN_CODE 77)
+      endforeach()
+      foreach(scenario IN ITEMS r225 n1 n1-control)
+        add_test(NAME state-oracle-local-repeat-${scenario}
+          COMMAND "${Python3_EXECUTABLE}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"
+                  repeat "${scenario}" --local)
+        set_tests_properties(state-oracle-local-repeat-${scenario} PROPERTIES SKIP_RETURN_CODE 77)
+      endforeach()
       add_test(NAME state-oracle-unit
         COMMAND "${CMAKE_COMMAND}" -E env "MCR_QA_ORACLE=$<TARGET_FILE:mcr_state_oracle>"
                 "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_state_oracle.py")

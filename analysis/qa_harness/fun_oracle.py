@@ -13,6 +13,7 @@ import struct
 
 from .build_shim import sha256_file
 from .drive_oracle import EXE_SHA, DAT_SHA
+from . import fun_capture, fun_repeat
 from .state_oracle import Field, Sample, compare
 
 # Native p columns, in the same order as fun_duel_emp.bin after tick/id.
@@ -149,7 +150,7 @@ def native_rows(path, ticks, players, pool_schema):
     return rows.values()
 
 
-def check_pair(root: Path, end: int | None, strict: bool):
+def check_pair(root: Path, end: int | None, strict: bool, producer: Path | None = None):
     m = json.loads((root / "manifest.json").read_text())
     pair = json.loads((root / "pair_compare.json").read_text())
     if (type(m["drivers"]) is not int or type(m["special_trace"]) is not bool or
@@ -158,8 +159,22 @@ def check_pair(root: Path, end: int | None, strict: bool):
             or m["status"] != "captured" or not m["hooks_verified"] or not m["profile_restored"]
             or m["run"] != pair["run"] or not 2 <= m["drivers"] <= 8):
         raise ValueError("invalid prepared MCR-13 run or mismatched replay")
+    if not isinstance(m.get("prepared_pose"), dict):
+        raise ValueError("prepared replay requires an explicit pose checkpoint")
     first = m["prepared_pose"]["tick"]
     last = m["end_tick"] if end is None else end
+    if "schema" in m and m["schema"] != fun_capture.SCHEMA:
+        raise ValueError("unsupported Fun capture version")
+    if "plan_sha256" in m or (root / "plan.json").exists() or "binding" in pair or "schema" in m:
+        source = fun_capture.load_capture(root)
+        binding = pair["binding"]
+        if (source.plan["class"] != "prepared" or last != m["end_tick"] or
+                binding["schema"] != "mcr.fun-pair.v1" or binding["policy"] != "bounded" or
+                binding["class"] != "prepared" or binding["source"] != source.identity or
+                binding["manifest_sha256"] != fun_capture.digest(root / "manifest.json") or
+                binding["export_sha256"] != fun_capture.digest(root / "native_pair_replay.csv") or
+                not producer or binding["producer_sha256"] != fun_capture.digest(producer)):
+            raise ValueError("mismatched prepared export, window or --native producer")
     if not 480 <= first <= last <= m["end_tick"] <= 4000:
         raise ValueError("invalid prepared range")
     ticks = range(first, last+1)
@@ -178,21 +193,32 @@ def check_pair(root: Path, end: int | None, strict: bool):
     result = compare(tuple(f for group in players for f in group),
                      reference_rows(root, m, ticks, players, hashes), native_rows(native, ticks, players, pools),
                      expected=len(ticks), strict=strict, start=first, pools=pools)
-    result.update(schema="mcr.fun-pair.v1", mode="prepared-csv", scenario=m["run"],
+    result.update(schema="mcr.fun-pair.v1", mode="prepared-csv", evidence_class="prepared", scenario=m["run"],
                   first_tick=first, last_tick=last, capture_end=m["end_tick"],
                   drivers=len(players), exe_sha256=EXE_SHA, dat_sha256=DAT_SHA,
                   partial=last != m["end_tick"], reference_hashes=hashes,
                   native_csv_sha256=sha256_file(native),
                   capture_unpinned=sorted(set(hashes) - m["outputs"].keys()))
+    if "binding" in pair:
+        result.update(capture_schema=m["schema"], binding=pair["binding"], plan_sha256=m["plan_sha256"])
     return result
 
 
 def run(args):
-    reports = [check_pair(path, args.end_tick, args.strict) for path in args.pair_dir]
+    if args.repeat_run:
+        if len(args.pair_dir) != 1 or args.end_tick is not None or args.native:
+            raise ValueError("a repeat requires exactly two full original runs")
+        reports = [fun_repeat.check(args.pair_dir[0], args.repeat_run)]
+    else:
+        reports = [check_pair(path, args.end_tick, args.strict, args.native) for path in args.pair_dir]
     if args.json:
         print(json.dumps(reports, indent=2, allow_nan=False))
     else:
         for r in reports:
+            if r["mode"] == "original-repeat":
+                print(r["status"], r["mode"], r["policy"], r["run"], r["repeat_run"],
+                      r["ticks"], "checkpoints", r["first_divergence"] or "")
+                continue
             print(r["status"], "partial" if r["partial"] else "prepared", r["scenario"], r["first_tick"], "..", r["last_tick"],
                   r["drivers"], "drivers", r["first_divergence"] or "")
             if r["capture_unpinned"]:
@@ -201,8 +227,10 @@ def run(args):
 
 
 def register(sub):
-    parser = sub.add_parser("oracle-fun", help="Check prepared MCR-13 captures and paired CSV exports")
+    parser = sub.add_parser("oracle-fun", help="Check independent Fun repeats or prepared CSV exports")
     parser.add_argument("--pair-dir", type=Path, nargs="+", required=True)
+    parser.add_argument("--repeat-run", type=Path, help="Independent original Fun v2 capture")
+    parser.add_argument("--native", type=Path, help="Verify producer hash for a v2 prepared export")
     parser.add_argument("--end-tick", type=int, help="Explicit last checkpoint for a partial capture")
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--json", action="store_true")

@@ -318,7 +318,8 @@
    "confidence": "high",
    "subsystem_tags": [
     "collision",
-    "physics"
+    "physics",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ],
    "rationale": "Pairwise car-car collision called from FUN_004201b0 at 0x4202bd. Decoded statically and ported standalone (src/simulation/vehicle_collision.cpp); not wired into the race loop; no runtime capture. See analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md."
   },
@@ -686,11 +687,12 @@
   },
   "fn_00411390": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510.",
+   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510. Fun v2 validates the original limit of 500 and captures the active array. Native global saturation remains open.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
-    "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
+    "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_00411b40": {
@@ -759,7 +761,7 @@
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. Arbitrary impacts and the shared spark RNG remain unverified.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
@@ -770,19 +772,21 @@
   },
   "fn_0040f630": {
    "fidelity": "verified_bounded",
-   "scope": "Prepared rear-object allocation, eviction and seeded animation cases; a saturated Original clone and native shared pickup/rear fixture match four mixed-kind evictions. The ground flag now reserves a protected shared slot and has a bounded prepared allocator comparison; from round 209 the static course records (types 0, 1, 2, 5) are also registered in the native shared pool, with eviction-driven hazard gating, but this is not a runtime capture. Three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured; other courses, setup saturation and broader scene parity remain open.",
+   "scope": "Prepared rear-object allocation, eviction and seeded animation cases; a saturated Original clone and native shared pickup/rear fixture match four mixed-kind evictions. The ground flag now reserves a protected shared slot and has a bounded prepared allocator comparison; from round 209 the static course records (types 0, 1, 2, 5) are also registered in the native shared pool, with eviction-driven hazard gating, but this is not a runtime capture. Three pre-race course-object cosmetic RNG draws and their bounded world-41 plume effect are captured; other courses, setup saturation and broader scene parity remain open. N1 and its control match the occupied slot indices, positions, definitions, owners and timers across 641 world-41 Deathmatch updates each.",
    "evidence": [
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
-    "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
+    "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_0040b460": {
    "fidelity": "runtime_observational",
-   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open.",
+   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream.",
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
-    "analysis/evidence/MCR-13-LASER-PRESENTATION.md"
+    "analysis/evidence/MCR-13-LASER-PRESENTATION.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_0040d2b0": {
@@ -877,9 +881,10 @@
   },
   "fn_00421920": {
    "fidelity": "verified_bounded",
-   "scope": "The world-42 CTF start matches 14 definition-9 and 14 definition-10 pickup positions/order from one captured seed and car pose, reaching the same state after 132 RNG draws. Other worlds/modes, Keep density and later replacements remain unverified.",
+   "scope": "The world-42 CTF start matches 14 definition-9 and 14 definition-10 pickup positions/order from one captured seed and car pose, reaching the same state after 132 RNG draws. Other worlds/modes, Keep density and later replacements remain unverified. N1 and its control match the 22 initial world-41 Deathmatch pickups and all 116 gameplay draws in order.",
    "evidence": [
-    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md"
+    "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_00422e00": {
@@ -898,7 +903,7 @@
   },
   "fn_0044ec20": {
    "fidelity": "verified_bounded",
-   "scope": "The native recurrence matches one world-42 CTF initialization from seed argument 707727802 through 132 pickup draws and the flag draw (value 8802, post-state 0x22629488). One natural world-41 Keep-loss snapshot records a single transition from 0x224b194a to 0xd7dafae5; the native replay selects record 349 and matches published XYZ. Its original trace did not capture the call site. Other modes/tracks, retries and unrelated random consumers remain open. 65,536 hash-pinned single calls agree on EAX and post-state. Native draw order and the global counter are outside that check.",
+   "scope": "The native recurrence matches one world-42 CTF initialization from seed argument 707727802 through 132 pickup draws and the flag draw (value 8802, post-state 0x22629488). One natural world-41 Keep-loss snapshot records a single transition from 0x224b194a to 0xd7dafae5; the native replay selects record 349 and matches published XYZ. Its original trace did not capture the call site. Other modes/tracks, retries and unrelated random consumers remain open. 65,536 hash-pinned single calls agree on EAX and post-state. Native draw order and the global counter are outside that check. The v2 strict repeats verify recorded original draws and checkpoint counters independently of native caller order. The independent N1 grid replay and control match all 116 world-41 Deathmatch setup draws by caller and ordinal and the gameplay word and counter through 640.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
@@ -1004,10 +1009,11 @@
   },
   "fn_0040d440": {
    "fidelity": "verified_bounded",
-   "scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified.",
+   "scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0.",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
-    "analysis/evidence/FUN-MODE-RULE-STATIC.md"
+    "analysis/evidence/FUN-MODE-RULE-STATIC.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_0044edf0": {

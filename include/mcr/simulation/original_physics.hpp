@@ -239,6 +239,9 @@ struct OriginalVehicleParameters {
     std::optional<std::array<float, 3U>> nitro_nozzle_base;
     std::optional<std::array<float, 2U>> nitro_nozzle_lateral;
 
+    // FUN_0040d440 leaves the last solver iterate in +0x730 until initialization.
+    double setup_speed{};
+
     [[nodiscard]] static OriginalVehicleParameters from_model_index(
         std::size_t model_index,
         int engine_upgrade_level = 2,

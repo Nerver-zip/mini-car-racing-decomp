@@ -681,6 +681,10 @@ reconstruction remains explicitly partial.
 
 ## Simulation verification priority
 
+The [opponent readiness plan](QA-OPPONENT-READINESS.md) breaks this
+sequence into testable changes and defines the handoff to the first
+driving opponent.
+
 1. Use the [state oracle](QA-HARNESS.md#differential-state-oracle) to
    certify new mappings with independent captures and negative tests.
 2. Extend the [measured physics battery](../analysis/evidence/QA-STATE-ORACLE.md)

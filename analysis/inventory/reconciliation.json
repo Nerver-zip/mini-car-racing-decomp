@@ -945,7 +945,8 @@
      "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
      "analysis/evidence/MCR-13-NATURAL-CONTACT-ORDER.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND12.md",
-     "analysis/evidence/MCR-13-PARITY-MATRIX.md"
+     "analysis/evidence/MCR-13-PARITY-MATRIX.md",
+     "analysis/evidence/QA-STATE-ORACLE.md"
     ]
    },
    {
@@ -1398,7 +1399,8 @@
      "analysis/evidence/MCR-13-PARITY-MATRIX.md",
      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
      "analysis/evidence/MCR-13-ROUND17-NATIVE.md",
-     "analysis/evidence/MCR-13-ROUND19-CONTACT.md"
+     "analysis/evidence/MCR-13-ROUND19-CONTACT.md",
+     "analysis/evidence/QA-STATE-ORACLE.md"
     ]
    },
    {
@@ -3113,7 +3115,8 @@
      "analysis/evidence/MCR-10-START-GRID-QA.md",
      "analysis/evidence/MCR-13-EQUIPMENT-CAPACITY.md",
      "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND14.md",
-     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md"
+     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+     "analysis/evidence/QA-STATE-ORACLE.md"
     ]
    },
    {
@@ -4302,7 +4305,8 @@
      "analysis/evidence/FRONTEND-RACE-BOXES.md",
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
      "analysis/evidence/MCR-10-QA-MATRIX.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/QA-STATE-ORACLE.md"
     ]
    },
    {
@@ -4323,7 +4327,8 @@
     "mapping": "one_to_one",
     "mentions": [
      "analysis/evidence/MCR-06-VEHICLE-APPEARANCE.md",
-     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md"
+     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+     "analysis/evidence/QA-STATE-ORACLE.md"
     ]
    },
    {
@@ -7204,7 +7209,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for oriented ellipse projection, normal accumulation, sliding damping, and drift trigger against x86 instruction sequence. The attribution inputs match across the sampled respawn. A strike at the cutoff remains unobserved.",
      "implementation_status": "IMPLEMENTED",
-     "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, then matches first post-activation XY/Z/yaw/pitch. Wheel anchors are approximated; the original edge and call were not recorded. The conditional billboard spawn is implemented with approximate RNG and draw order (D-13); event `0x170` at `0x409da2` is emitted by native and matches the captured course-0 ticks; see [collision investigation](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md). Barrier damage source now follows the 40-tick recent-hit window `+0xb0c`/`+0xa0c` (DH, D1); fidelity is still static only. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. Arbitrary impacts and the shared spark RNG remain unverified.",
+     "limitations": "Full multi-car collision and dynamic barrier mesh deformation are not modeled. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, then matches first post-activation XY/Z/yaw/pitch. Wheel anchors are approximated; the original edge and call were not recorded. The conditional billboard spawn is implemented with approximate RNG and draw order (D-13); event `0x170` at `0x409da2` is emitted by native and matches the captured course-0 ticks; see [collision investigation](../analysis/evidence/MCR-11-2-COLLISION-SPARK.md). Barrier damage source now follows the 40-tick recent-hit window `+0xb0c`/`+0xa0c` (DH, D1); fidelity is still static only. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid producer matches the shared spark draw at 628 (QSO). Arbitrary impacts remain unverified.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -7392,17 +7397,19 @@
      "evidence_codes": [
       "R10P",
       "R10Q",
-      "R10DW"
+      "R10DW",
+      "QSO"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
       "analysis/evidence/MCR-10-START-GRID-QA.md",
-      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md"
+      "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
+      "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for off-road cooldown trigger, kind-2 dust and kind-1 drift smoke visuals on `c8_offroad_dust` and `c3_drift_lean`",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Theme-1/9 dust (kinds 4/5) unverified in live captures; skid-mark renderer still uses private LCG `0x343fd` instead of shared game RNG (`FUN_0040c280`/`FUN_0040c9f0` audio/particle paths remain open).",
+     "limitations": "Theme-1/9 dust (kinds 4/5) unverified in live captures; N1 grid replay matches 98 ordered skid lifetime draws. The viewer still uses a private LCG `0x343fd` instead of shared game RNG (`FUN_0040c280`/`FUN_0040c9f0` audio/particle paths remain open).",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp",
@@ -7810,17 +7817,19 @@
      "evidence_codes": [
       "R10P",
       "R10G",
-      "R10Q"
+      "R10Q",
+      "QSO"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
       "analysis/evidence/MCR-10-START-GRID-DATA.md",
-      "analysis/evidence/MCR-10-START-GRID-QA.md"
+      "analysis/evidence/MCR-10-START-GRID-QA.md",
+      "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded static correction math and the engine/tire/armor upgrade arithmetic (static x86 golden match, levels 0-5 for 8 models; runtime parity for twelve purchased-state runs on models 0 to 7 (levels 1/1/1, 2/2/2, 3/3/3, 5/5/5, 2/3/5 on model 0; 5/2/3 on model 2; 4/1/2 on model 1; 1/4/3 on model 3; 2/4/1 on model 4; 3/2/4 on model 5; 4/1/3 on model 6; 5/3/1 on model 7; all six fields bit-equal to `from_model_index`, MCR-13 Runtime parity); no immediate runtime output",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The complete 221-instruction body adjusts X/Y once in the `0x40d4ef\u20130x40d500` loop. Fun setup now consumes selected garage upgrade levels; one original and one native purchased 1/1/1 setup match power, acceleration and health; fourteen samples of one purchased upgraded car also match through moving Jumpjet use; Time Trial snapshots (models 3 and 4 at engine 2 / tire 2 / armor 0) are the only non-garage loadouts; trajectories beyond tick 504 remain unverified; the fourth call argument stored at `+0xac0` reads 1 in every run and is not the garage armor level (unresolved). Upgrade arithmetic (engine 1.17/0.85f, tire 1.23f, armor 20 health per level, nominal solver) is recovered from the x86 and golden-tested in `tests/original_upgrade_formula_test.cpp`; caller-to-garage argument mapping, the theme-5 branch (`[ecx+0x3f6c]==5`) and the three-push second caller are open. See [MCR-13 upgrade formulas](../analysis/evidence/MCR-13-UPGRADE-FORMULAS.md). See [purchased setup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#original-purchased-upgrades-and-jumpjet-startup). The selector-3 C2 trace captures slot 1 before the transform, and a later C2 sample numerically matches the corrected candidate; immediate post-function XYZ remains unavailable.",
+     "limitations": "The complete 221-instruction body adjusts X/Y once in the `0x40d4ef\u20130x40d500` loop. Fun setup now consumes selected garage upgrade levels; one original and one native purchased 1/1/1 setup match power, acceleration and health; fourteen samples of one purchased upgraded car also match through moving Jumpjet use; Time Trial snapshots (models 3 and 4 at engine 2 / tire 2 / armor 0) are the only non-garage loadouts; trajectories beyond tick 504 remain unverified; the fourth call argument stored at `+0xac0` reads 1 in every run and is not the garage armor level (unresolved). Upgrade arithmetic (engine 1.17/0.85f, tire 1.23f, armor 20 health per level, nominal solver) is recovered from the x86 and golden-tested in `tests/original_upgrade_formula_test.cpp`; caller-to-garage argument mapping, the theme-5 branch (`[ecx+0x3f6c]==5`) and the three-push second caller are open. See [MCR-13 upgrade formulas](../analysis/evidence/MCR-13-UPGRADE-FORMULAS.md). See [purchased setup evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#original-purchased-upgrades-and-jumpjet-startup). The selector-3 C2 trace captures slot 1 before the transform, and a later C2 sample numerically matches the corrected candidate; immediate post-function XYZ remains unavailable. The N1 grid observes the solver iterate at +0x730 before the first dynamics step for models 4 and 0.",
      "mapping": "one_to_one",
      "native_paths": [
       "src/simulation/original_physics.cpp"
@@ -7874,16 +7883,18 @@
      "address": "0x0040d9b0",
      "evidence_codes": [
       "R13C",
-      "R13R"
+      "R13R",
+      "QSO"
      ],
      "evidence_docs": [
       "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
-      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+      "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "NONE",
      "fidelity_text": "Round 21 (2026-12-11, observed in existing telemetry, no new capture): the natural sequence `mcr13-mine-natural-a` (car-to-car contact at 584, boundary hit at 628) matches all 143 rows after the per-tick order fix: the pair pass runs after every car's motion and before any car's contact pass, as at `0x4202bd` and `0x420306..0x42038e` (`MCR-13-NATURAL-CONTACT-ORDER.md`). Runtime: one natural two-car contact pair (2 contacts, ticks 468 and 497) matches the original's damage amounts exactly and positions, yaw and grip to 2.2e-8; velocities match after the restitution fix `e = 0.95 + 0.5c` for `c < 0` (`fun-duel-contact-b`). Ram-Booster branch checked with a prepared `+0xb08` flag (damage 22 and 6, both matched). Round 3 (2026-12-07): a purchased Ram-Booster pair (`mcr13-ram-buy-m4-a`, control `mcr13-ram-control-m4-a`) matches the native routine at ticks 598 and 654: victim damage 31 and 8 with the flag, 7 and 0 without, the owner's own damage 1 in both, positions and yaw exact, velocities within 3e-8 (the victim is the car whose slot is `this`, and the source is the other car's flag). Round 5 (2026-12-07): the frag-a overlap (`mcr13-cluster-m6-frag-a`, one call per tick for the pair) matches on the pre-call bodies at tick 499 (depth 0.030436, each car moved 0.015218, damage 0); the earlier 0.0076 gap was a replay start-pose error (MCR-13 R13R round 5), and the integrated compare of frag-a, frag-b and both Ram-Booster runs now matches the original within 2e-5. Round 18 re-runs the equal- and unequal-model separating contacts (`mcr13-r16-sep-a`, `mcr13-r17-sep-m7-a`): health exact and positions/velocities within 6e-8 at about 0.8 planar speed; higher speeds and boosted separating contacts remained unverified ([round 18](../analysis/evidence/MCR-13-ROUND18-NATIVE.md)). The two-moving-car head-on capture `mcr13-moving-contact-b` is re-compared with collision enabled: health exact and position/velocity within 3e-8 over 202 rows ([round 18 addendum](../analysis/evidence/MCR-13-ROUND18-NATIVE.md#8-cached-moving-contact-replay)). Round 19 adds a separating contact at planar speed 1.95, with health exact and position/velocity within 7.6e-8 on 141 compared rows ([evidence](../analysis/evidence/MCR-13-ROUND19-CONTACT.md)); a prepared P0 Ram-Booster flag also matches for this separating contact and the next approach (round 20, same evidence). Other speeds and angles remain unverified. Spark unverified",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Wired into the opt-in Fun drive-loop pass (`NativeOriginalDriveLoopOptions::fun_vehicle_collisions`, default off, `resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step (R13R). Since round 17 the race viewer enables the pass in every Fun sandbox session with equipment, so the QA stationary fixture runs it live by default (not captured against the original); solo play has no second car and no pair. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and nominal speed `+0xaa8` are derived from the model and purchased levels in the Fun drive loop (D-30). x87 precision is approximated and results are not bit-exact. The Fun-race writer is `FUN_004229f0` at `0x422c72` (`+0xb08 = 1`) and `0x422c80` (`+0xb09 = 1`). It tests row `+0x1c` for 0 or 1; the static row initializers store 0 there, while the previously cited `-1` belongs to row `+0x18` (corrected in R13C). Time Trial (`FUN_00422290`) stores `+0xb08 = 1` unconditionally (`0x422492`, `0x42287e`). Protected collision shield requests now reach the live cue callback for any victim, with one prepared-protection collision matching the original shield and spark keys, order and positions ([round 44](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-44-protected-collision-with-a-purchased-ram-booster)); other collision audio remains unverified. The spark request (key 368, `push 0x170` at `0x40e439`, call `0x40e43e`, gated on a positive maximum impulse at `0x40e3fe`) is emitted as the `collision_barrier` cue in the Fun loop; the `FUN_00443fc0` intensity call is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
+     "limitations": "Wired into the opt-in Fun drive-loop pass (`NativeOriginalDriveLoopOptions::fun_vehicle_collisions`, default off, `resolve_fun_vehicle_collisions`) and the opt-in `CombatScenario` pairwise step (R13R). Since round 17 the race viewer enables the pass in every Fun sandbox session with equipment, so the QA stationary fixture runs it live by default (not captured against the original); solo play has no second car and no pair. The garage Ram-Booster is carried from the loadout into `OriginalVehicleState::fun_ram_booster_source` (`fun_apply_ram_booster`, race viewer) and read only by this routine. The collision extents `+0x800..+0x80c` and nominal speed `+0xaa8` are derived from the model and purchased levels in the Fun drive loop (D-30). x87 precision is approximated and results are not bit-exact. The Fun-race writer is `FUN_004229f0` at `0x422c72` (`+0xb08 = 1`) and `0x422c80` (`+0xb09 = 1`). It tests row `+0x1c` for 0 or 1; the static row initializers store 0 there, while the previously cited `-1` belongs to row `+0x18` (corrected in R13C). Time Trial (`FUN_00422290`) stores `+0xb08 = 1` unconditionally (`0x422492`, `0x42287e`). Protected collision shield requests now reach the live cue callback for any victim, with one prepared-protection collision matching the original shield and spark keys, order and positions ([round 44](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-44-protected-collision-with-a-purchased-ram-booster)); other collision audio remains unverified. The spark request (key 368, `push 0x170` at `0x40e439`, call `0x40e43e`, gated on a positive maximum impulse at `0x40e3fe`) is emitted as the `collision_barrier` cue in the Fun loop; the `FUN_00443fc0` intensity call is not modelled. A zero-radius spin divides by zero (unverified). See [MCR-13 collision evidence](../analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md) and [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md). QSO compares both sides of each N1 pair call and all ten ordered unshielded damage requests.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/vehicle_collision.hpp",
@@ -8183,17 +8194,19 @@
      "evidence_codes": [
       "FM",
       "FT",
-      "R13R"
+      "R13R",
+      "QSO"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
-      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md"
+      "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+      "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for prepared type-0 mine, type-1 oil, type-2 glue, type-3 EMP and type-4 cluster placements; no flag constructor comparison",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native keeps objective behavior in the flag world but shares its allocation slot with pickups, rear objects and static course records. Round 209 puts the flag and course records into the shared contact pass; the flag window is unverified; the mode guard (none on the call at `0x4204ec`) and the course-record order are recorded in `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` section 22. Creation zeroes the deployer latch (`+0x16`, `0x40f7a6`). The 600-record pool evicts when full (pass 1 kinds 1/2, then pass 2 non-11, `0x40f668..0x40f75b`), integrated in `FunRearObjectPool` and `FunRearMineWorld`; Round 68 also captures oil frame draws immediately before same-tick projectile impact draws and matches native ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-68-same-tick-oil-and-machine-gun-impact-rng-ordering)). Round 127 traces three pre-race shared cosmetic RNG draws to this allocator and reconstructs mapped course-object setup in the native Fun drive loop; the captured world-41 particle velocities align, while pool saturation and other configurations remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#course-object-rng-and-aligned-plume-round-127)). Round 65 compares a prepared full original allocator clone: priority evictions, fallback eviction and a prepared all-kind-11 refusal match native; natural saturation and full-pool expiry remain unobserved. Round 207 observes cross-kind pickup/rear eviction and shares their native slots; the ground flag now also reserves a protected slot, static course records (types 0, 1, 2, 5) are registered from round 209 ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Round 208 is in section 20 of the same note. See [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
+     "limitations": "Native keeps objective behavior in the flag world but shares its allocation slot with pickups, rear objects and static course records. Round 209 puts the flag and course records into the shared contact pass; the flag window is unverified; the mode guard (none on the call at `0x4204ec`) and the course-record order are recorded in `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` section 22. Creation zeroes the deployer latch (`+0x16`, `0x40f7a6`). The 600-record pool evicts when full (pass 1 kinds 1/2, then pass 2 non-11, `0x40f668..0x40f75b`), integrated in `FunRearObjectPool` and `FunRearMineWorld`; Round 68 also captures oil frame draws immediately before same-tick projectile impact draws and matches native ([evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md#round-68-same-tick-oil-and-machine-gun-impact-rng-ordering)). Round 127 traces three pre-race shared cosmetic RNG draws to this allocator and reconstructs mapped course-object setup in the native Fun drive loop; the captured world-41 particle velocities align, while pool saturation and other configurations remain open ([evidence](../analysis/evidence/MCR-13-LASER-PRESENTATION.md#course-object-rng-and-aligned-plume-round-127)). Round 65 compares a prepared full original allocator clone: priority evictions, fallback eviction and a prepared all-kind-11 refusal match native; natural saturation and full-pool expiry remain unobserved. Round 207 observes cross-kind pickup/rear eviction and shares their native slots; the ground flag now also reserves a protected slot, static course records (types 0, 1, 2, 5) are registered from round 209 ([evidence](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Round 208 is in section 20 of the same note. N1 and its control compare all occupied indices, definitions, timers, positions and owners through tick 640. See [R13R](../analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md).",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Creates world objects including the type-11 flag, type-0 mine, type-1 oil, type-2 glue, type-3 EMP mine and type-4 cluster mine. Static recovery: Allocation: first free slot (`+0x10 < 0`), else pass 1 evicts the first kind 1/2 object, else pass 2 evicts the first non-11 object, else refuses. 600 slots. Both scans run in index order; bucket chains are membership tests only (D-26 resolved). See `analysis/evidence/MCR-13-REAR-POOL-LIMITS.md` sections 7\u20138.",
@@ -8511,17 +8524,19 @@
      "evidence_codes": [
       "FM",
       "FPL",
-      "FMA"
+      "FMA",
+      "QSO"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
       "analysis/evidence/FUN-PLASMA-EDGE.md",
-      "analysis/evidence/FUN-MISSILE-ACCELERATION.md"
+      "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
+      "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for bounded Laser (including natural 2P Deathmatch kill `20261207T010353Z-2318028`), ID-0 machine-gun, and ID-3 Missile (including natural 2P kill `20261206T204933Z-2050161`) plus one world-41 ID-3 launch/trajectory through ticks 504\u2013510; ID-2 launch and one direction change have four matched world-41 samples; ID-8 stationary launch matches both slots at ticks 504\u2013510; one prepared ID-5 launch matches all six slots at ticks 504 and 510, one prepared ID-5 self-hit matches aggregate damage and projectile removal, and one prepared ID-7 launch matches five XY/direction/speed/lifetime samples through a direction change, and one prepared self-hit matches health, source and removal",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "Native paths support IDs 0\u20138; the owner-immunity spawn value (`rate / 20` for follow rows, else 1, see `FUN_004117c0`) matches the prepared w42/w43 Quantumtorpedo and w42 Missile runs; ID 1 has statically supported targeting and one prepared solo launch comparison; ID 6 has one original prepared self-hit: damage 10, bit 1 and a 360-to-zero-to-clear sequence match bounded native state tests; one prepared protected self-hit also shows damage 10, protection consumption and no mask; natural 2P EMP/ID-8 multi-hit and moving-target combat remain unverified. ID-3 edge-contact tick and XY match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510 plus one prepared self-impact; natural and opponent ID-8 impacts remain uncaptured. Z, selected edge, unknown row fields, other spread states, homing definitions, natural and opponent ID-5 impacts, ID-7 natural/opponent impact, Z and edge identity, other IDs and broader Plasma launch behavior remain open. Fire sound keys come from this routine's stack table (MCR-13): entry `W` is `398` for Laser (logged), `383`, `379`, `395`, `379`, `379` (IDs 5 and 6, from pre-push stores that land on entries 5 and 6; static), `401` and `405` for IDs 0-3 and 5-8 (static; the index chain through `FUN_0040cea0` is proven for IDs 0-3, 7 and 8; IDs 5 and 6 share it; wired; see [combat presentation evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md)). The spawn does not write the stored ground at `+0x314` and does not clear the record, so the first edge pass reads the slot's previous value; the native seeds each new shot from a 500-slot memory of that value (zero for a never-used index, else the last stored value there; D-27, resolved in [DEVIATIONS](DEVIATIONS.md); [slot-state evidence](../analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md) sections 1, 2 and 12). The muzzle origin is the float32 car position plus the local offset, and the owner-immunity byte is `rate / 20` for follow rows (round 6, D-32; section 1.2 of [MCR-13-TERRAIN-COVERAGE](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md)). Round 2 (2026-12-07): garage-bought two-car pilots match the native two-car replay (`fun_pair_replay`, `fun_pair_compare.py`): EMP-Missile on a Van (P1 health, EMP mask and counters, velocity exact on 403 ticks; missile slots within 4.9e-9) and Disruptor on a Pickup (persisting shots, exact) and Homing on a Van against a parked car (one hit at tick 536, trajectory within 4.7e-9). A Swarmer volley on a parked car matches through tick 534 and then diverges (D-29). The first-pass stored ground is 0 in every observed first pass; reused-slot values are not observed in captures (D-27 probe), and the native slot memory is pinned by `fun-projectile-owner` (fresh and reused first-pass gates). See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md), [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md), and [natural Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-id-4-laser-kill-and-respawn).",
+     "limitations": "Native paths support IDs 0\u20138; the owner-immunity spawn value (`rate / 20` for follow rows, else 1, see `FUN_004117c0`) matches the prepared w42/w43 Quantumtorpedo and w42 Missile runs; ID 1 has statically supported targeting and one prepared solo launch comparison; ID 6 has one original prepared self-hit: damage 10, bit 1 and a 360-to-zero-to-clear sequence match bounded native state tests; one prepared protected self-hit also shows damage 10, protection consumption and no mask; natural 2P EMP/ID-8 multi-hit and moving-target combat remain unverified. ID-3 edge-contact tick and XY match one world-41 captured shot; ID-8's captured row selects two accelerated shots and the pass-through flag, and matches one original stationary launch through tick 510 plus one prepared self-impact; natural and opponent ID-8 impacts remain uncaptured. Z, selected edge, unknown row fields, other spread states, homing definitions, natural and opponent ID-5 impacts, ID-7 natural/opponent impact, Z and edge identity, other IDs and broader Plasma launch behavior remain open. Fire sound keys come from this routine's stack table (MCR-13): entry `W` is `398` for Laser (logged), `383`, `379`, `395`, `379`, `379` (IDs 5 and 6, from pre-push stores that land on entries 5 and 6; static), `401` and `405` for IDs 0-3 and 5-8 (static; the index chain through `FUN_0040cea0` is proven for IDs 0-3, 7 and 8; IDs 5 and 6 share it; wired; see [combat presentation evidence](../analysis/evidence/MCR-13-COMBAT-PRESENTATION.md)). The spawn does not write the stored ground at `+0x314` and does not clear the record, so the first edge pass reads the slot's previous value; the native seeds each new shot from a 500-slot memory of that value (zero for a never-used index, else the last stored value there; D-27, resolved in [DEVIATIONS](DEVIATIONS.md); [slot-state evidence](../analysis/evidence/MCR-13-PROJECTILE-SLOT-STATE.md) sections 1, 2 and 12). The muzzle origin is the float32 car position plus the local offset, and the owner-immunity byte is `rate / 20` for follow rows (round 6, D-32; section 1.2 of [MCR-13-TERRAIN-COVERAGE](../analysis/evidence/MCR-13-TERRAIN-COVERAGE.md)). Round 2 (2026-12-07): garage-bought two-car pilots match the native two-car replay (`fun_pair_replay`, `fun_pair_compare.py`): EMP-Missile on a Van (P1 health, EMP mask and counters, velocity exact on 403 ticks; missile slots within 4.9e-9) and Disruptor on a Pickup (persisting shots, exact) and Homing on a Van against a parked car (one hit at tick 536, trajectory within 4.7e-9). A Swarmer volley on a parked car matches through tick 534 and then diverges (D-29). The first-pass stored ground is 0 in every observed first pass; reused-slot values are not observed in captures (D-27 probe), and the native slot memory is pinned by `fun-projectile-owner` (fresh and reused first-pass gates). See [Missile evidence](../analysis/evidence/FUN-MISSILE-ACCELERATION.md), [Plasma evidence](../analysis/evidence/FUN-PLASMA-EDGE.md), [Disruptor evidence](../analysis/evidence/FUN-DISRUPTOR-PERSISTENCE.md), and [natural Laser evidence](../analysis/evidence/FUN-MODE-RULE-STATIC.md#natural-two-participant-deathmatch-id-4-laser-kill-and-respawn). The Fun v2 recorder validates the 500-slot ceiling at 0x41145b. Native global saturation remains open.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_front_projectile_world.hpp",
@@ -10510,16 +10525,18 @@
      "address": "0x00421920",
      "evidence_codes": [
       "FM",
-      "FT"
+      "FT",
+      "QSO"
      ],
      "evidence_docs": [
       "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
-      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md"
+      "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
+      "analysis/evidence/QA-STATE-ORACLE.md"
      ],
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for world-42 CTF: 14 pickups of each definition, ordered positions and the state after 132 RNG draws match the captured object pool",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The seed-to-pickup sequence matches one captured world-42 CTF start with the observed car pose. The live loop supplies every configured participant to the initial proximity checks (round 71, static); other worlds, Keep density, later replacement objects, and x87 boundary behavior remain open.",
+     "limitations": "The seed-to-pickup sequence matches one captured world-42 CTF start with the observed car pose. The live loop supplies every configured participant to the initial proximity checks (round 71, static); N1 and its control match 22 world-41 Deathmatch pickups and 116 ordered draws. Keep density, replacements and x87 boundaries remain open.",
      "mapping": "one_to_one",
      "native_paths": [
       "include/mcr/simulation/fun_initial_pickups.hpp",
@@ -13885,7 +13902,7 @@
      "fidelity_status": "VERIFIED",
      "fidelity_text": "`BEHAVIOR_VERIFIED` for one world-42 CTF startup through 132 pickup draws and the first flag draw, plus one world-41 natural Keep-loss replacement transition from its captured RNG pre-state",
      "implementation_status": "PARTIALLY_IMPLEMENTED",
-     "limitations": "The native test matches the world-42 seed transition, pickup sequence and flag-selected position/state. A separate natural Keep snapshot records one world-41 loss-time transition; native replay matches its post-state and selected position. The natural trace did not capture the RNG call site. Direct callers verified in REA (`0x419000`, `0x419580`, `0x421920`, `0x422e00`, `0x423060`); the counter `[0x46f1f0]` increments per call. Per-draw traces attribute +4 to a refill attempt and +1 to a flag placement (FM follow-up 2); the native consumer set matches, but per-tick parity has not been run. 65,536 hash-pinned single calls agree on EAX and post-state. Native draw order and the global counter are outside that check.",
+     "limitations": "The native test matches the world-42 seed transition, pickup sequence and flag-selected position/state. A separate natural Keep snapshot records one world-41 loss-time transition; native replay matches its post-state and selected position. The natural trace did not capture the RNG call site. Direct callers verified in REA (`0x419000`, `0x419580`, `0x421920`, `0x422e00`, `0x423060`); the counter `[0x46f1f0]` increments per call. Per-draw traces attribute +4 to a refill attempt and +1 to a flag placement (FM follow-up 2); the native consumer set matches in the tested cases. 65,536 hash-pinned single calls agree on EAX and post-state. Native draw order and the global counter are outside that check. V2 verifies all 116 gameplay calls by site and ordinal and the counter through tick 640 in N1 and its control.",
      "mapping": "one_to_one",
      "native_paths": [],
      "responsibility": "Advances the original 32-bit linear-congruential random state used for flag and pickup selection.",

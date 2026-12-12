@@ -370,6 +370,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     // Extra participants hosted for future multiplayer or AI (MCR-13). Created only
     // when the caller lists specs; their worlds target hosted cars, not the local car.
     std::optional<simulation::FunExtraFrontHost> extra_front;
+    std::vector<simulation::FunVehicleUpdate> fun_vehicle_updates;
     if (!options.extra_front_participants.empty() && !fun_front)
         throw std::invalid_argument("extra front participants require Fun equipment");
     if (fun_front && !options.extra_front_participants.empty())
@@ -1115,17 +1116,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             // pre-death behavior only). A replay whose driver dies therefore
             // keeps integrating past the death tick; the c4-bounce compare
             // accepts divergence after tick 2801 for this reason.
-            // Fun sessions split the owner's step around the car-to-car pass below
-            // (the Original order: motion, pairs, then ground and barrier contact).
-            // Other sessions keep the single step, unchanged.
+            // Fun motion runs with the hosted cars in the group update below.
             if (run_physics) {
-                if (fun_session) {
-                    if (!simulation::step_original_vehicle_motion(
-                            state, input, context.parameters, context.collision_world, true,
-                            fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
-                        throw std::runtime_error("original physics rejected a fixed step");
-                    }
-                } else if (!simulation::step_original_vehicle(
+                if (!fun_session && !simulation::step_original_vehicle(
                                state, input, context.parameters, context.collision_world,
                                &skidmarks, &smoke_pool, true,
                                fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
@@ -1212,24 +1205,22 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (callbacks.on_session) callbacks.on_session(*session);
             }
             if (fun_session) {
-                // Motion of every car first: the owner's (above), the QA fixtures' (pre_step)
-                // and the scripted hosted cars' here. Then the opt-in car-to-car pass, then
-                // the contact of every car (the order of CombatScenario and of the Original
-                // at 0x4202a0..0x4202e2 and 0x420306..0x42038e). Both passes are no-ops in a
-                // default session.
+                fun_vehicle_updates.clear();
+                const auto body = options.fun_local_collision.value_or(simulation::FunCollisionInputs{});
+                fun_vehicle_updates.push_back({
+                    {kLocalParticipant, &state, fun_equipment ? &*fun_equipment : nullptr, body},
+                    context.parameters, input,
+                    run_physics ? simulation::FunMotion::drive : simulation::FunMotion::inactive,
+                    &skidmarks, &smoke_pool, true});
+                if (qa_participants) qa_participants->append_vehicle_updates(fun_vehicle_updates, body);
                 if (extra_front) {
-                    // Hosted controls lock with the owner's after the finish, as for fire and rear.
                     extra_front->set_inputs_enabled(!fun_session->finished());
-                    extra_front->step_vehicle_motion();
+                    extra_front->append_vehicle_updates(fun_vehicle_updates);
                 }
-                if (options.fun_vehicle_collisions && fun_equipment) {
-                    std::vector<simulation::FunCollisionMember> members;
-                    members.push_back({kLocalParticipant, &state, &*fun_equipment,
-                                       *options.fun_local_collision});
-                    if (qa_participants)
-                        qa_participants->append_collision_members(members, *options.fun_local_collision);
-                    if (extra_front) extra_front->append_collision_members(members);
-                    const auto collisions = simulation::resolve_fun_vehicle_collisions(members, *fun_combat);
+                const auto collisions = simulation::step_fun_vehicles(context.collision_world,
+                    fun_vehicle_updates, options.fun_vehicle_collisions, *fun_combat);
+                if (qa_participants) qa_participants->refresh_targets();
+                if (options.fun_vehicle_collisions) {
                     if (callbacks.on_fun_combat_cues && !collisions.cues.empty()) {
                         // One collision_barrier cue per pair with a positive max impulse
                         // (the enqueue at FUN_0040d9b0 0x40e43e, key 368). The intensity
@@ -1253,23 +1244,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                                       << " amount=" << damage.amount
                                       << " blocked=" << (damage.blocked ? 1 : 0) << std::endl;
                 }
-                // Contact of every car after the pair pass: the owner (ground, barrier and
-                // object pass, or the inactive barrier pass and tick for a destroyed driver),
-                // then the QA fixtures and the hosted cars that moved this update.
-                if (run_physics) {
-                    simulation::step_original_vehicle_contact(
-                        state, context.parameters, context.collision_world, &skidmarks, &smoke_pool,
-                        fun_equipment ? &fun_equipment->special_remaining : nullptr);
-                } else {
-                    if (!simulation::step_inactive_original_barriers(
-                            state, context.parameters, context.collision_world,
-                            fun_equipment ? &fun_equipment->special_remaining : nullptr)) {
-                        throw std::runtime_error("inactive barrier pass rejected state");
-                    }
-                    ++state.tick;
-                }
-                if (qa_participants) qa_participants->contact_step();
-                if (extra_front) extra_front->step_vehicle_contact();
                 simulation::FunRearMineWorld::Update rear_update{};
                 if (fun_equipment) {
                     // The QA traces below use std::setprecision(17); restore std::cout at block end.

@@ -25,7 +25,7 @@ struct FunInitialPickup {
 [[nodiscard]] inline std::vector<FunInitialPickup> initial_fun_pickups(
     const CourseCollisionWorld& world,
     std::span<const formats::AsphaltDuellCoursePoint> cars,
-    std::uint32_t& rng, bool keep_flag) {
+    std::uint32_t& rng, bool keep_flag, PickupObserver observer = {}) {
     std::vector<FunInitialPickup> result;
     const auto per_type = initial_fun_refill_count(world, keep_flag);
     result.reserve(std::min(per_type * 2U, std::size_t{600}));
@@ -39,7 +39,7 @@ struct FunInitialPickup {
             if (result.size() >= 600U) return result;
             bool placed = false;
             for (unsigned attempt = 0; attempt < 4096U; ++attempt) {
-                const auto candidate = place_fun_refill(world, {}, rng);
+                const auto candidate = place_fun_refill(world, {}, rng, observer);
                 if (!candidate) continue;
                 bool occupied = false;
                 for (const auto& car : cars) occupied |= near(candidate->position, car);

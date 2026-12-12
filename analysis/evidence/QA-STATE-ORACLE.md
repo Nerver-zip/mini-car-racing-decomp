@@ -195,3 +195,200 @@ returned INVALID at tick 641 for missing rear data. Only the explicit
 and the legacy refill stream lacks a capture-time hash. Its current hash
 is reported separately. Neither full equipment coverage, independent
 natural combat, audio order nor visual parity follows from these runs.
+
+## Fun v2, complete prepared window and independent grid
+
+The runs below used the same pinned executable and DAT as above and shim
+`a86c9f5a9086067dc4975ca2741483ca4da82cc93d835a6c05386f3d433d89f5`.
+The [protocol](../../docs/QA-HARNESS.md#fun-capture-v2) specifies the
+isolated runner, repeat and replay commands. The input plan, raw channels,
+logs and profile backups stay private. Each launch installed a synthetic
+profile, entered Deathmatch, exited cleanly and restored the previous profile.
+
+**Observed in the executable.** With image base `0x400000`, the global
+projectile manager at coordinator +0x2dd4c holds 48-byte rows at +0x2f8.
+The count at +0x60b8 is checked against 500 at `0x411455..0x41145b`
+(RVA `0x11455`, [capacity](MCR-13-LASER-PRESENTATION.md)). The recorder
+keeps those active rows in manager order and checks the old eight-row
+prefix independently. The [clock seed](MCR-12-FUN-CANDIDATE-LIST.md)
+call at `0x4191a7` reaches `0x44ebf0` (RVA `0x4ebf0`). V2 sets the
+argument to 10000 at this call only. The seed routine resets the counter
+at `0x46f1f0`. Draws through `0x44ec20` including the `0x41c120` thunk
+use the gameplay word at `0x46f1ec`. Draws through `0x44fcb0` use the
+cosmetic word at `0x470c4c`. The recorded ordinals include the seed.
+A consistent stream and its checkpoint words establish repeatability of
+the observed calls. Native caller correspondence is tested below for N1 and its control.
+
+| Strict original repeat | Launch A | Launch B | Checkpoints | RNG records |
+| --- | --- | --- | ---: | ---: |
+| R225, prepared | 20261212T034851Z-2693683 | 20261212T035253Z-2696936 | 783 | 205 |
+| N1, input only | 20261212T035642Z-2701513 | 20261212T035949Z-2704792 | 643 | 219 |
+| N1 control, input only | 20261212T040302Z-2707900 | 20261212T040612Z-2710467 | 643 | 120 |
+
+All three pairs agreed exactly on the [declared fields](../qa_harness/fun_repeat.py)
+from the initial grid through the final update. For R225 the two object
+files differ in inactive slot payloads. Of 468,600 slot observations
+at ticks 0..780, all 19,606 occupied records also matched as raw bytes.
+The bounded `mcr.fun-pair.v1` comparison passed all 282 prepared updates
+at 499..780, including the rear channel beyond 640. The first unequal
+bits were in P0 vy at 540. Health reached zero at 615. The older partial
+reference remains separate.
+
+**Independent grid.** A fresh world-41 launch with models 4 and 0 and a
+garage purchase of defense cell 1 by P0 uses slots 0 and 1. The two
+pre-update checkpoints expose a setup detail invisible in the previous
+post-update comparison. At grid time `car+0x730` contains the final
+double iterate of the [setup solver](MCR-13-UPGRADE-FORMULAS.md), stored
+by the moves at `0x40d739/0x40d73f` (RVA `0xd739`). The separate scaled
+float goes to +0xaa8 at `0x40d772`. Observed values were
+2.6132301811091425 and 2.1407099027052188. The first dynamics call
+replaces the iterate at `0x40874a`. Both fresh face indices at +0xb60
+were zero before ground lookup (store at `0x40a230`). The grid producer
+uses this observed initial face for the fresh Deathmatch case only.
+
+The [grid producer](../qa_harness/fun_grid.cpp) receives course, roster,
+purchases and raw control masks. No post-step state is supplied. It builds
+the same cars from DAT, performs an initial neutral step, and runs
+independently through tick 640. Both N1 and the control passed 643
+checkpoints × 88 fields in `mcr.fun-grid.v1`. Positions, velocities,
+speed and orientation use the paired pose budget of 1e-6. Controls,
+timers, health, score, charges, cause, surface and flags require exact
+bits. First unequal bits for both were P0 forward X on the grid
+(`be6777a5cf72cffe` vs `be6777a5cf72cecc`). Maximum absolute differences
+were 1.1920928955078125e-7 in P0 vy at 628 and 4.50e-21 in control P0 vx
+at 640. The observed request at 500 was sampled at 504. P1 released
+steering at 580 and the target changed at 582. At 584 health changed
+from 100/60 to 94/55, with causes 1/0. At 628 P0 reached 85. P1 stayed
+undamaged in the control.
+
+The previous scenario-specific pair pass and the shared production
+vehicle update exported byte-identical CSV for each run. The four-car
+synthetic host test separately compares the former manual phase ordering
+to the shared path. The [contact evidence](MCR-13-NATURAL-CONTACT-ORDER.md)
+gives the coordinator order at `0x4202a0..0x42038e`. This validates the
+vehicle phase for the stated scripts. It leaves the full frontend,
+other events and computer decisions unverified.
+
+### N1 world and gameplay RNG
+
+The two native grid comparisons also check every occupied slot, with
+an explicit count and increasing indices in the 600-slot pool. The
+position, definition, timer and deployer match exactly. A missing slot,
+a reused slot with a different timer or a permuted row cannot be hidden
+by an unchanged count. Observed at tick 0 were 11 pickups of definition
+9, 11 of definition 10 and three objects of kind 12. Both scripts added
+one rear item in slot 25 at 504. There were 16,162 occupied records per
+run over 641 updates. This provides no observation of eviction, pickup
+replacement or expiry.
+
+In the pinned build the call at `0x421d13` reaches the allocator at RVA
+`0xf630`. It stores the initial long lifetime at `0x40f7ca`. The native
+pickup store retains the sampled point. For definition 10 compare its
+contact height, including the definition offset (load at `0x40f889`,
+add at `0x40f88f`, store at `0x40f899`). The object timer advances
+through the neutral initialization step before the first post-update
+sample. See the [pool evidence](MCR-13-REAR-POOL-LIMITS.md).
+
+All 116 gameplay draws in each run occurred during setup. The four
+consumers in `FUN_00421920` at `0x421b78`, `0x421b99`, `0x421bb6` and
+`0x421bd3` correspond to the four [placement draws](../../include/mcr/simulation/fun_refill_placement.hpp).
+The ordinal, site, pre-state, return and post-state match exactly.
+The gameplay state reached 3331735927 and the cosmetic setup state
+reached 3539360597. The gameplay counter and word remained unchanged
+through 640. This extends the vehicle comparison above. The cosmetic sequence is
+compared below. A synthetic swap of two
+consumers with unchanged states fails on the first caller.
+
+### N1 cosmetic sequence and intermediate contact states
+
+The independent grid export now uses the [course visibility and skid
+line code](../../src/render/native_visibility_runs.cpp) for both cars.
+The [line walk](MCR-10-VEHICLE-PHYSICS.md) in `FUN_00439590` calls
+`FUN_00439850` (RVA `0x39850`). Its four-pixel mask test precedes the
+lifetime draw at `0x439962`. The 5,000-record replacement draw at
+`0x439919` was not reached. `FUN_00409650` makes a spark cooldown draw
+at `0x409b50`. The grid setup borrows the cosmetic state for barrier
+cooldowns. Other modes and the ordinary viewer can still use private
+streams.
+
+The first three cosmetic calls at `0x40f839` are followed in N1 by 98
+skid lifetime draws and one barrier draw (628). The first lifetime
+draw at 586 goes from 3539360597 to 159719620, returning 2437. The
+last draw at 640 ends at 2949409214. The no-contact control has only
+the setup calls. Both native exports match all caller addresses, stream
+identities, global ordinals, pre-states, returns and post-states after
+the seed, including relative order with the gameplay draws. Counts
+exclude the seed. This says nothing about pixel equality, a full raster
+pool, or the relative order of a skid and another driver's spark within
+a single tick when both occur.
+
+For the same two runs, the pre-existing hashed collision probe records
+the call at `0x4202bd` to `FUN_0040d9b0` before and after the pair
+response. There is one initialization row followed by consecutive
+updates. Require the complete pair window. The legacy probe's 1,200-row
+limit and three-unit distance gate exclude it as a general three-car
+recorder. Each of the 641 updates compares XYZ, velocity XYZ, yaw,
+health, cause and signed attribution clock at both intermediate phases
+for both drivers, then the full post-update projection. Maximum
+intermediate errors were 1.185e-7 in P0 motion vy at 629 and 4.50e-21
+in control P0 vx at 640.
+
+**Observed and inferred.** Health changes and resets to 40 are observed
+in the call snapshots. For these unshielded cars, the [victim
+order](MCR-13-CAR-COLLISION-RAM-BOOSTER.md) at `0x40e005..0x40e3e8`
+determines the expected damage events. The native event log matches all
+ten requests in order. These are derived expectations, not a direct
+recording of the inner damage calls.
+
+| Tick | P1 amount | P0 amount | P0 health after pair | P0 health after update |
+| ---: | ---: | ---: | ---: | ---: |
+| 584 | 5 | 6 | 94 | 94 |
+| 616 | 0 | 0 | 94 | 94 |
+| 628 | 0 | 0 | 94 | 85 |
+| 629 | 4 | 7 | 78 | 75 |
+| 632 | 0 | 0 | 75 | 75 |
+
+The control had no such requests. Six zero-amount requests would be
+invisible to a health-only comparison. The synthetic test exchanges two
+of them and fails at the first sequence number.
+
+### Re-recorded prepared windows
+
+Using `mcr.fun-capture.v2` input and the bounded `mcr.fun-pair.v1`
+projection, all 2,097 updates passed. The hashes now include the refill
+file. These runs cover only the fields in the prepared adapter. They
+cannot demonstrate independent startup or global multi-owner ordering.
+Maxima below span the compared fields with their individual budgets.
+The full JSON keeps separate maxima, first differing bits and producer
+identity per case.
+
+| Case | Original runner | Range | Updates | Max absolute difference |
+| --- | --- | --- | ---: | ---: |
+| r13-parked | 20261212T040926Z-2712877 | 499..560 | 62 | 0 |
+| r13-moving | 20261212T041249Z-2716171 | 499..700 | 202 | 8.88178e-16 |
+| armor-control | 20261212T044452Z-2743530 | 499..900 | 402 | 1.94289e-16 |
+| r20 | 20261212T041558Z-2719205 | 560..700 | 141 | 2.98023e-08 |
+| r219 | 20261212T042853Z-2730545 | 499..700 | 202 | 9.68575e-08 |
+| r225 | 20261212T034851Z-2693683 | 499..780 | 282 | 1.49012e-08 |
+| r226 | 20261212T043259Z-2734045 | 499..700 | 202 | 0 |
+| r227 | 20261212T043635Z-2736200 | 499..800 | 302 | 1.11022e-16 |
+| r228 | 20261212T044041Z-2739688 | 499..800 | 302 | 3.51862e-21 |
+
+The initial combined run passed 22 selected checks (seven driving
+controls, nine prepared windows, two grid replays and four strict
+original repeats). This is a filtered result. The [readiness
+matrix](../../docs/QA-OPPONENT-READINESS.md) still has unmeasured rows.
+Reproduce that subset after building the full core preset and restoring
+the private references with their runner logs.
+
+```bash
+python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile certification \
+  --case left_turn --case brake_reverse --case wall_hit \
+  --case c4_ramp_booster_jump --case bridge_c10_round_trip_s20 --case c27_volcanic_ground_s20 \
+  --case lap_c0_finish_full_s20 --case r13-parked --case r13-moving \
+  --case armor-control --case r20 --case r219 \
+  --case r225 --case r226 --case r227 \
+  --case r228 --case n1 --case n1-control \
+  --case repeat --case repeat-n1 --case repeat-n1-control \
+  --case repeat-r225 --json
+```

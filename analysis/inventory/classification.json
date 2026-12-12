@@ -2079,6 +2079,7 @@
    "qualified_name": "FUN_0040d9b0",
    "region": "game_code",
    "subsystem_tags": [
+    "analysis/evidence/QA-STATE-ORACLE.md",
     "collision",
     "physics"
    ],
@@ -28071,6 +28072,7 @@
  "mapped_function_count": 265,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
+  "analysis/evidence/QA-STATE-ORACLE.md": 1,
   "audio": 42,
   "camera": 11,
   "collision": 36,

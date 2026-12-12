@@ -488,12 +488,20 @@ void test_loop_order_is_deterministic_with_collisions() {
         std::size_t requests = 0U;
         for (std::size_t tick = 0; tick < 300U; ++tick) {
             host.pre_step(combat);
-            host.step_vehicle_motion();
-            std::vector<FunCollisionMember> members;
-            members.push_back({0U, &owner, &owner_eq, box_inputs()});
-            host.append_collision_members(members);
-            const auto report = resolve_fun_vehicle_collisions(members, combat);
-            host.step_vehicle_contact();
+            FunVehicleCollisionReport report;
+            if (pass == 0) {
+                host.step_vehicle_motion();
+                std::vector<FunCollisionMember> members;
+                members.push_back({0U, &owner, &owner_eq, box_inputs()});
+                host.append_collision_members(members);
+                report = resolve_fun_vehicle_collisions(members, combat);
+                host.step_vehicle_contact();
+            } else {
+                std::vector<FunVehicleUpdate> drivers{
+                    {{0U, &owner, &owner_eq, box_inputs()}, params, {}, FunMotion::fixed}};
+                host.append_vehicle_updates(drivers);
+                report = step_fun_vehicles(course, drivers, true, combat);
+            }
             contacts += report.contacts;
             requests += report.damage.size();
             std::vector<FunFrontProjectileWorld::Target> external{{&owner, &params, &owner_eq, 0U}};
@@ -513,6 +521,54 @@ void test_loop_order_is_deterministic_with_collisions() {
     bool same = first.pos_x == second.pos_x && first.health == second.health;
     for (std::size_t id = 0; id < 4U; ++id) same = same && first.source[id] == second.source[id];
     check(same, "two runs give identical positions, health and attribution");
+}
+
+void test_eight_driver_phases_and_locked_input() {
+    const auto course = ground_course(40.0F);
+    FunCombatAttribution combat(8);
+    const auto params = fixture_params();
+    OriginalVehicleState local = car_at(0., 0., 0.);
+    FunRefillState inventory{};
+    std::vector<FunExtraFrontSpec> specs;
+    for (std::uint8_t i = 1; i < 8; ++i) {
+        FunExtraFrontSpec spec;
+        spec.id = i;
+        spec.params = params;
+        spec.car = car_at(i * 2., 0., 0.);
+        spec.collision = box_inputs();
+        spec.drive_script.assign(13, original_input_from_drive_keys(false, i == 1, false, true));
+        specs.push_back(spec);
+    }
+    FunExtraFrontHost host(course, specs);
+    const auto observe = [](void* context, FunVehiclePhase phase, std::uint8_t id,
+                            const OriginalVehicleState&) {
+        auto& seen = *static_cast<unsigned*>(context);
+        check(seen == static_cast<unsigned>(phase) * 8 + id, "all motions precede pairs and contact");
+        ++seen;
+    };
+    for (unsigned t = 0; t <= 12; ++t) {
+        host.set_inputs_enabled(t < 1);
+        std::vector<FunVehicleUpdate> drivers{
+            {{0, &local, &inventory, box_inputs()}, params, original_input_from_drive_keys(true, false, true, false)}};
+        host.append_vehicle_updates(drivers);
+        unsigned seen = 0;
+        const auto report = step_fun_vehicles(course, drivers, true, combat, observe, &seen);
+        check(seen == 24 && report.pairs_tested == 28, "eight drivers visit all phases and pairs once");
+        check(local.ctrl_throttle_target == 1 && local.ctrl_steer_target == -1,
+              "local throttle and steer are independent of the host");
+        check(host.car(0).ctrl_throttle_target == (t < 6 ? -1 : 0) &&
+              host.car(0).ctrl_steer_target == (t < 6 ? 1 : 0),
+              "host brake and steering release on the first poll after input lock");
+        if (t == 12) {
+            drivers.push_back(drivers.back());
+            try {
+                (void)step_fun_vehicles(course, drivers, true, combat);
+                check(false, "ninth driver rejected before motion");
+            } catch (const std::invalid_argument&) {
+                check(local.tick == 13, "invalid roster cannot partially advance a car");
+            }
+        }
+    }
 }
 
 void test_barrier_contact_follows_the_pair_pass() {
@@ -715,6 +771,7 @@ int main() {
     test_three_hosted_shooters_damage_each_other_and_owner();
     test_hosted_drive_script_moves_only_scripted_cars();
     test_loop_order_is_deterministic_with_collisions();
+    test_eight_driver_phases_and_locked_input();
     test_barrier_contact_follows_the_pair_pass();
     test_single_member_is_a_no_op();
     test_two_participants_match_combat_scenario_pair();

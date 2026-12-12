@@ -11,6 +11,21 @@ namespace mcr::simulation {
     return (state >> 16U) & 0x7fffU;
 }
 
+enum class FunCosmeticDraw { course_object, barrier_spark, skid_replacement, skid_lifetime };
+struct FunCosmeticObserver {
+    using Callback = void (*)(void*, FunCosmeticDraw, std::uint32_t, std::uint32_t, std::uint32_t) noexcept;
+    Callback record{};
+    void* context{};
+    void observe(FunCosmeticDraw kind, std::uint32_t before, std::uint32_t after) const noexcept {
+        if (record) record(context, kind, before, (after >> 16U) & 0x7fffU, after);
+    }
+    void draw(FunCosmeticDraw kind, std::uint32_t& state) const noexcept {
+        const auto before = state;
+        (void)next_fun_cosmetic_random(state);
+        observe(kind, before, state);
+    }
+};
+
 // FUN_0044fcb0 advances a different process-global word (0x470c4c) from
 // FUN_0044ec20's pickup/flag word (0x46f1ec), despite the same recurrence.
 // The PE loader zero-initializes this state. Other cosmetic consumers are

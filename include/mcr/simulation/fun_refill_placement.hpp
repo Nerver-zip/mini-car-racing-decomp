@@ -10,6 +10,19 @@
 
 namespace mcr::simulation {
 
+enum class PickupDraw { face, first_edge, second_edge, between };
+struct PickupObserver {
+    using Callback = void (*)(void*, PickupDraw, std::uint32_t, std::uint32_t, std::uint32_t) noexcept;
+    Callback record{};
+    void* context{};
+    [[nodiscard]] std::uint32_t draw(PickupDraw kind, std::uint32_t& rng) const noexcept {
+        const auto before = rng;
+        const auto result = next_fun_objective_random(rng);
+        if (record) record(context, kind, before, result, rng);
+        return result;
+    }
+};
+
 struct FunRefillPlacement {
     formats::AsphaltDuellCoursePoint position{};
     std::uint32_t face_index{};
@@ -72,15 +85,15 @@ inline constexpr float kFunRefillWeightOffset = std::bit_cast<float>(0x3e4ccccdU
 // FUN_00422e00 retries up to ten times when a participant is close (FUN_0040d7c0).
 [[nodiscard]] inline std::optional<FunRefillPlacement> place_fun_refill(
     const CourseCollisionWorld& world, std::span<const formats::AsphaltDuellCoursePoint> cars,
-    std::uint32_t& rng) noexcept {
+    std::uint32_t& rng, PickupObserver observer = {}) noexcept {
     if (world.faces().empty()) return std::nullopt;
     std::optional<FunRefillPlacement> result;
     for (int attempt = 0; attempt < 10; ++attempt) {
         const auto index = fun_objective_candidate_index(
-            next_fun_objective_random(rng), world.faces().size());
-        const float a = static_cast<float>(fun_refill_weight_x87(next_fun_objective_random(rng)));
-        const float b = static_cast<float>(fun_refill_weight_x87(next_fun_objective_random(rng)));
-        const FunRefillExtended c = fun_refill_weight_x87(next_fun_objective_random(rng));
+            observer.draw(PickupDraw::face, rng), world.faces().size());
+        const float a = static_cast<float>(fun_refill_weight_x87(observer.draw(PickupDraw::first_edge, rng)));
+        const float b = static_cast<float>(fun_refill_weight_x87(observer.draw(PickupDraw::second_edge, rng)));
+        const FunRefillExtended c = fun_refill_weight_x87(observer.draw(PickupDraw::between, rng));
         // The original can select one past the face list at RNG value 32767.
         if (!index) continue;
         const auto& face = world.faces()[*index];

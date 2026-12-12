@@ -103,11 +103,16 @@ struct NativeSkidPersistentRecord {
 };
 
 // Owns the original raster-record shape and lifetime policy. The random
-// recurrence matches FUN_0044fcb0, but this pool is not synchronized with the
-// original executable's other consumers of that shared stream.
+// recurrence matches FUN_0044fcb0. The single-argument call uses a local
+// stream. The overload borrows the caller's current cosmetic stream.
 class NativeSkidRasterPool {
 public:
     void add_record(const NativeSkidRasterRecord& record);
+    void add_record(const NativeSkidRasterRecord& record, std::uint32_t& shared_state) {
+        rng_state_ = shared_state;
+        add_record(record);
+        shared_state = rng_state_;
+    }
     void step_lifetimes(std::int32_t elapsed_ticks = 1);
     void clear() noexcept;
 

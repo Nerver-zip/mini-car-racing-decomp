@@ -210,7 +210,7 @@ struct OriginalModelScaledBounds {
     return sum;
 }
 
-[[nodiscard]] float compute_nominal_speed(
+[[nodiscard]] double compute_setup_speed(
     double top_speed, double k_drag, double k_roll,
     float mass_scale, float gravity_scale) noexcept {
     // Matches 0x40d6ae..0x40d772 of the SHA-256-pinned AsphaltDuell.exe:
@@ -232,7 +232,7 @@ struct OriginalModelScaledBounds {
             static_cast<double>(kOriginalIntegrationDivisor);
         v = v - drag_term + accel_term;
     }
-    return static_cast<float>(v) * 1.05F;
+    return v;
 }
 
 void update_wheel_positions(OriginalVehicleState& state,
@@ -752,8 +752,9 @@ OriginalVehicleParameters OriginalVehicleParameters::from_model_index(
         p.base_accel *= 1.2300000190734863F;
     }
     p.max_lat_accel = static_cast<double>(p.base_accel);
-    p.nominal_speed = compute_nominal_speed(
+    p.setup_speed = compute_setup_speed(
         p.top_speed, p.k_drag, p.k_roll, p.mass_scale, p.gravity_scale);
+    p.nominal_speed = static_cast<float>(p.setup_speed) * 1.05F;
     return p;
 }
 
@@ -1509,8 +1510,8 @@ static void original_barrier_pass(
             const double ny = stored(unscaled_y / norm_len);
 
             // FUN_00409650 0x409a8a..0x409b91. Position is generated
-            // before penetration correction; the shared original RNG is not
-            // synchronized yet, so the cooldown uses a private stream.
+            // before penetration correction. The Fun coordinator can
+            // supply its shared cosmetic stream for this cooldown.
             if (state.speed > 1.0 && state.collision_spark_cooldown < 0 &&
                 aspect > 0.0) {
                 const double along = (fy * ny + fx * nx) *

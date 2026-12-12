@@ -1198,6 +1198,18 @@ int main() {
 
     {
         mcr::render::NativeSkidRasterPool pool;
+        std::uint32_t seed = 3539360597U;
+        pool.add_record({4, 5, 0}, seed);
+        ok &= check(seed == 3539360597U && pool.records().empty(),
+                    "rejected skid masks preserve the shared stream");
+        pool.add_record({4, 5, 1}, seed);
+        ok &= check(seed == 159719620U && pool.rng_state() == seed &&
+                    pool.records().at(0).lifetime == 3644,
+                    "first world-41 N1 skid lifetime consumes the next shared draw");
+    }
+
+    {
+        mcr::render::NativeSkidRasterPool pool;
         pool.add_record({4, 5, 0x0fU});
         ok &= check(pool.records().size() == 1U &&
                         pool.records()[0].lifetime == 3600 &&

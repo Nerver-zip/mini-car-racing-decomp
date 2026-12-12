@@ -7,6 +7,7 @@ import argparse
 import dataclasses
 import json
 import os
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +17,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from analysis.qa_harness.build_shim import DEFAULT_OUT_DIR, build_shim, sha256_file
-from analysis.qa_harness import drive_oracle, fun_oracle, rng_oracle
+from analysis.qa_harness import drive_oracle, fun_oracle, oracle_suite, rng_oracle
 from analysis.qa_harness.comparator import compare_runs, ppm_to_png
 from analysis.qa_harness.interactive import (
     start_session,
@@ -503,6 +504,7 @@ def build_parser() -> argparse.ArgumentParser:
     oracle.set_defaults(func=drive_oracle.run)
     rng_oracle.register(sub)
     fun_oracle.register(sub)
+    oracle_suite.register(sub)
 
     p_build = sub.add_parser("build-shim", help="Build PE32 dinput.dll QA shim")
     p_build.add_argument("--out-root", type=Path, default=DEFAULT_OUT_DIR)
@@ -618,9 +620,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return args.func(args)
-    except (ValueError, TypeError, KeyError, OverflowError, OSError, ImportError,
+    except (ValueError, TypeError, KeyError, IndexError, struct.error, OverflowError, OSError, ImportError,
             subprocess.TimeoutExpired) as exc:
-        if args.func not in (drive_oracle.run, fun_oracle.run, rng_oracle.run):
+        if args.func not in (drive_oracle.run, fun_oracle.run, oracle_suite.run, rng_oracle.run):
             raise
         print(f"INVALID oracle: {exc}", file=sys.stderr)
         return 2

@@ -82,6 +82,13 @@ comparison unverified. See [the current battery](../analysis/evidence/QA-STATE-O
 for the expanded field scope. Historical trajectory results below retain
 their original criteria.
 
+Report `oracle-suite` profile, selected and required counts, and the
+`certified` flag. A bounded grid pass covers the fields and ordered
+events present in its projection. The [N1 results](../analysis/evidence/QA-STATE-ORACLE.md#n1-cosmetic-sequence-and-intermediate-contact-states)
+include a zero-damage event that resets attribution. Final health alone
+cannot validate this transition. Original repeats establish determinism
+of their recorded projection. They do not measure the native simulation.
+
 ## Recording a comparison
 
 Put the method, inputs, binary hashes, run identity and result in an

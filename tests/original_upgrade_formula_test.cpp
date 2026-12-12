@@ -10,9 +10,11 @@
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <utility>
 
 using mcr::simulation::OriginalVehicleParameters;
 using mcr::simulation::original_vehicle_attributes;
@@ -354,6 +356,12 @@ void test_runtime_rows() {
 } // namespace
 
 int main() {
+    // Original Fun N1, grid before initialization. See QA-STATE-ORACLE.md.
+    for (const auto& [model, speed] : {std::pair{4, 2.6132301811091425},
+                                      std::pair{0, 2.1407099027052188}}) {
+        const auto p = OriginalVehicleParameters::from_model_index(model, 0, 0, 0);
+        expect(std::abs(p.setup_speed - speed) < 1e-12, "grid speed", model, 0, 0, 0);
+    }
     test_golden_single_category_rows();
     test_exhaustive_level_grid();
     test_captured_purchased_anchor();

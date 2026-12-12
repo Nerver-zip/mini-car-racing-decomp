@@ -156,6 +156,17 @@ public:
             out.push_back({entry.id, &entry.car, &entry.equipment, inputs});
     }
 
+    // The shared update takes ownership of the pending contact halves.
+    void append_vehicle_updates(std::vector<FunVehicleUpdate>& out,
+                                const FunCollisionInputs& inputs) {
+        for (auto& entry : entries_) {
+            out.push_back({{entry.id, &entry.car, &entry.equipment, inputs}, entry.params, {},
+                           entry.motion_ran ? FunMotion::contact_only : FunMotion::fixed});
+            entry.motion_ran = false;
+        }
+    }
+    void refresh_targets() { rebuild_targets(); }
+
     // Restores the fixture poses, equipment and lifecycle. The caller resets
     // FunCombatAttribution with the rest of the session.
     void reset() {

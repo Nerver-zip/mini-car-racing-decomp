@@ -263,6 +263,106 @@ for every channel, including legacy files without an original digest in
 It never repairs a missing tail. Do not infer unobserved inventory,
 effects, RNG ordering or natural multiplayer parity from this adapter.
 
+### Run a comparison suite
+
+Build the full core or dev preset first. The [suite](../analysis/qa_harness/oracle_suite.py)
+runs each selected producer anew and verifies the DAT once per batch.
+Use a private path under `analysis/raw/` for any retained JSON output.
+
+```bash
+qa=analysis/scripts/mcr_qa_harness.py
+python3 "$qa" oracle-suite --profile synthetic --build build/core
+python3 "$qa" oracle-suite --profile cached --case n1 --case n1-control
+python3 "$qa" oracle-suite --profile cached --json
+python3 "$qa" oracle-suite --profile certification --json
+```
+
+`synthetic` needs no game. `cached` uses local original traces.
+`certification` adds strict repeats and all mandatory readiness checks.
+Until the outstanding adapters in the registry are implemented, full
+certification returns 2. The same code denotes invalid or missing
+evidence. Exit 1 denotes a valid comparison with a divergence. A
+filtered pass returns 0 and always sets `certified` to false. A local
+CTest skip (77) is a separate result.
+
+### Fun capture v2
+
+Use [the scenario registry](../analysis/qa_harness/fun_cases.py) to
+record the script before launching the game. Each case declares the
+roster, purchases, controls, seed, optional writes and expected events.
+Keep each Wine run isolated and serial in the dedicated prefix. Start
+with a fresh ignored directory. The gate references are optional local
+menu templates. Omit the gate option if they have not been calibrated.
+
+```bash
+orig=analysis/raw/qa-harness
+cases=analysis/qa_harness/fun_cases.py
+refs="$orig/gate-refs/mcr13-r11-calib-armor-a"
+python3 analysis/qa_harness/build_shim.py
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt
+python3 -I "$cases" capture r225 --gate-refs "$refs"
+python3 -I "$cases" capture r225 --second --gate-refs "$refs"
+python3 -I "$cases" repeat r225 --json
+cmake --build --preset core --target mcr_fun_pair_replay
+python3 -I "$cases" replay r225 --json
+```
+
+The default root is `analysis/raw/qa-harness/readiness`. Suffixes
+`a` and `b` identify independent launches. Use `--root` for a separate
+batch. Other repeat cases include `n1` and `n1-control` with two scripted
+drivers starting on the grid. The prepared CSV producer rejects these
+cases. To reproduce the independent update, run both input-only captures
+as above, substituting the case name, and then run the following checks.
+
+```bash
+cmake --build --preset core --target mcr_fun_grid
+for name in n1 n1-control; do
+  python3 -I "$cases" repeat "$name" --json
+  python3 -I "$cases" grid "$name" --json
+done
+```
+
+Keep the corresponding ignored runner directories with the captures.
+Admission verifies the smoke, display check and result logs there.
+The [grid comparison](../analysis/qa_harness/fun_grid.py) receives an
+export freshly generated from the course, roster, loadouts, initial seed
+and controls. The producer records object slots in index order and tags
+each gameplay and cosmetic draw by consumer. Matching the final RNG
+state alone is insufficient. For the unshielded N1 pair the
+[contact adapter](../analysis/qa_harness/fun_grid_contact.py) also
+requires a hashed, consecutive close-pair trace. It checks motion and
+pair snapshots and uses damage-timer resets to detect zero-amount
+requests. Do not use this interpretation for shielded drivers or
+extrapolate beyond the last recorded pair.
+The [readiness plan](QA-OPPONENT-READINESS.md) tracks independent
+replay through the production update separately.
+
+For a low-level repeat, use `oracle-fun --pair-dir A --repeat-run B`.
+The comparison is strict. Grid state is indexed at −2, the initial
+coordinator step at −1, and post-update observations at 0 through the
+declared final tick. The two initial samples cover cars, projectiles and
+RNG. World objects start at tick 0. Check the manifest, exact config and
+the captured event predicates before interpreting a divergence. The
+initial clock argument to the gameplay seed routine is fixed by
+`--oracle-seed`. An input-only run must have no preparation directives.
+
+The [recorder](../analysis/qa_harness/shim/qa_fun_oracle.h) and
+[reader](../analysis/qa_harness/fun_capture.py) define the little-endian
+`FUN2` checkpoint. Each header has 17 words followed by the car regions
+and the manager's ordered, variable-length array of active 48-byte slots.
+The legacy eight-shot trace remains a prefix cross-check. The separate
+RNG stream records ordinal, phase, update, kind, call site, pre-state,
+counter, post-state and value. The pre-race seed is a separate record.
+Only the [declared projection](../analysis/qa_harness/fun_repeat.py)
+enters repeat comparisons. Never compare private pointer values or
+interpret free-slot payloads as live objects.
+
+The versioned purchase runner records hashes of all output channels,
+including refill. V2 prepared exports require `oracle-fun --pair-dir DIR
+--native BIN` to verify the producer, source manifest and CSV. The
+prepared policy still checks the narrower paired fields. Its passing
+result does not establish the equivalence of every new reference field.
+
 ## Post-HUD full-frame capture
 
 The shim also captures the complete 640x480 presentation after `FUN_0043c390`
@@ -539,7 +639,9 @@ tick 499; actual trigger and object creation remain original. It records
 `fun_rear_objects.bin` at ticks 498–640: each 19,216-byte little-endian row
 has four u32 values (tick, rear ID, ammunition, latch), followed by the full
 600-entry, 32-byte object pool. `FUN_REAR_TRACE_END` optionally changes the
-inclusive end tick (default 640, maximum 2000), without changing game state.
+inclusive end tick (default 640, maximum 4000), without changing game state.
+The purchase runner requests the scenario end. Fun capture v2 starts this
+channel at tick 0.
 `FUN_PREPARE_REAR_CONTACT=1` also moves the
 car 0.20 units from the first active object of the prepared ID at tick 525 and back to it
 at tick 540; the shim does not change the object, health or attribution.

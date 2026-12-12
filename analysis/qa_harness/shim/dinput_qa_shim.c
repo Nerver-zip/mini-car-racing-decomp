@@ -546,6 +546,8 @@ static HANDLE g_nitro_car_file = INVALID_HANDLE_VALUE;
 static uint32_t g_fun_extra_dik = 0x2DU;
 static uint32_t g_fun_rear_trace = 0U;
 static uint32_t g_fun_rear_trace_end = 640U;
+static uint32_t g_fun_oracle_end = 0U;
+static uint32_t g_fun_oracle_seed = 0U;
 static uint32_t g_fun_prepare_rear_contact = 0U;
 static uint32_t g_fun_prepare_projectile_mine = 0U;
 static uint32_t g_fun_prepare_armor_mine = 0U;
@@ -1110,7 +1112,12 @@ static void parse_config_line(const char* key, const char* val) {
         g_fun_rear_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_REAR_TRACE_END")) {
         const uint32_t end = parse_u32(val, 0);
-        g_fun_rear_trace_end = end <= 2000U ? end : 2000U;
+        g_fun_rear_trace_end = end <= 4000U ? end : 4000U;
+    } else if (c_streq(key, "FUN_ORACLE_END")) {
+        const uint32_t end = parse_u32(val, 0);
+        g_fun_oracle_end = end <= 4000U ? end : 0U;
+    } else if (c_streq(key, "FUN_ORACLE_SEED")) {
+        g_fun_oracle_seed = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_PREPARE_EXTRA")) {
         g_fun_prepare_extra = parse_u32(val, 0);
         g_fun_extra_trace = g_fun_prepare_extra;
@@ -3191,6 +3198,16 @@ static const HookSite g_hook_sites[] = {
     { "cosmetic_vehicle_impact", 0x00412691U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "cosmetic_terrain_impact", 0x00412915U, 0x0044FCB0U, (void*)hook_fun_cosmetic_rng_draw },
     { "fun_candidate_builder", 0x00422D6EU, 0x0044D300U, (void*)hook_fun_candidate_builder },
+    { "oracle_rng_432e8d", 0x00432E8DU, 0x0044EBF0U, (void*)hook_fun_rng_seed },
+    { "oracle_rng_433c64", 0x00433C64U, 0x0044EBF0U, (void*)hook_fun_rng_seed },
+    { "oracle_rng_419254", 0x00419254U, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "oracle_rng_41986a", 0x0041986AU, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "oracle_rng_41a48d", 0x0041A48DU, 0x0044EC20U, (void*)hook_fun_rng_draw },
+    { "oracle_rng_41b797", 0x0041B797U, 0x0041C120U, (void*)hook_fun_rng_draw },
+    { "oracle_rng_41b867", 0x0041B867U, 0x0041C120U, (void*)hook_fun_rng_draw },
+    { "oracle_rng_41b978", 0x0041B978U, 0x0041C120U, (void*)hook_fun_rng_draw },
+    { "oracle_rng_41bb62", 0x0041BB62U, 0x0041C120U, (void*)hook_fun_rng_draw },
+    { "oracle_rng_41bc52", 0x0041BC52U, 0x0041C120U, (void*)hook_fun_rng_draw },
     { "fun_rng_seed", 0x004191A7U, 0x0044EBF0U, (void*)hook_fun_rng_seed },
     { "fun_rng_flag", 0x0042308DU, 0x0044EC20U, (void*)hook_fun_rng_draw },
     { "fun_rng_initial0", 0x00421B78U, 0x0044EC20U, (void*)hook_fun_rng_draw },
@@ -3308,6 +3325,9 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
         if (s->hook_fn == (void*)hook_course_load && g_fun_course_resource == 0U) continue;
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
+        if (!g_fun_oracle_end && (s->hook_fn == (void*)hook_fun_rng_seed ||
+             s->hook_fn == (void*)hook_fun_rng_draw) && s->call_va != 0x4191a7U &&
+             (s->call_va < 0x421b78U || s->call_va > 0x42308dU)) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_cosmetic_rng_draw && (!g_fun_cosmetic_rng_trace || g_fun_cosmetic_rng_full)) continue;
@@ -3358,6 +3378,9 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
         if (s->hook_fn == (void*)hook_course_load && g_fun_course_resource == 0U) continue;
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
+        if (!g_fun_oracle_end && (s->hook_fn == (void*)hook_fun_rng_seed ||
+             s->hook_fn == (void*)hook_fun_rng_draw) && s->call_va != 0x4191a7U &&
+             (s->call_va < 0x421b78U || s->call_va > 0x42308dU)) continue;
         if ((s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && !g_fun_rng_trace) continue;
         if (s->hook_fn == (void*)hook_fun_cosmetic_rng_draw && (!g_fun_cosmetic_rng_trace || g_fun_cosmetic_rng_full)) continue;
@@ -3708,6 +3731,7 @@ static void poll_interactive_commands(void) {
 }
 
 /* ---------------- Hook Implementations ---------------- */
+#include "qa_fun_oracle.h"
 
 /* Bounded call-site traces: keep the original generator and seed routine. */
 static void write_fun_rng_row(uint32_t site, uint32_t before, uint32_t count,
@@ -3729,7 +3753,11 @@ static void write_fun_rng_row(uint32_t site, uint32_t before, uint32_t count,
 static void __cdecl hook_fun_rng_seed(uint32_t seed) {
     const uint32_t site = (uint32_t)(uintptr_t)__builtin_return_address(0) - 5U;
     const uint32_t before = *(const uint32_t*)(uintptr_t)0x0046F1ECU;
+    /* Only the initial clock argument is controlled. No live-state correction. */
+    if (g_fun_oracle_end && site == 0x4191a7U) seed = g_fun_oracle_seed;
+    const uint32_t calls = *(const uint32_t*)(uintptr_t)0x0046F1F0U;
     ((void (__cdecl *)(uint32_t))(uintptr_t)0x0044EBF0U)(seed);
+    oracle_rng(0, site, before, calls, *(const uint32_t*)(uintptr_t)0x0046F1ECU, seed);
     write_fun_rng_row(site, before, 0U, *(const uint32_t*)(uintptr_t)0x0046F1ECU, seed);
 }
 
@@ -3738,6 +3766,7 @@ static uint32_t __cdecl hook_fun_rng_draw(void) {
     const uint32_t before = *(const uint32_t*)(uintptr_t)0x0046F1ECU;
     const uint32_t count = *(const uint32_t*)(uintptr_t)0x0046F1F0U;
     const uint32_t value = ((uint32_t (__cdecl *)(void))(uintptr_t)0x0044EC20U)();
+    oracle_rng(1, site, before, count, *(const uint32_t*)(uintptr_t)0x0046F1ECU, value);
     write_fun_rng_row(site, before, count, *(const uint32_t*)(uintptr_t)0x0046F1ECU, value);
     return value;
 }
@@ -3774,6 +3803,7 @@ static uint32_t __cdecl hook_fun_cosmetic_rng_full(void) {
     const uint32_t before = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
     const uint32_t value = ((uint32_t (__cdecl *)(void))(uintptr_t)0x0044FCB0U)();
     const uint32_t after = *(const uint32_t*)(uintptr_t)VA_GLOBAL_RNG_PTR;
+    oracle_rng(2, site, before, 0U, after, value);
     if (rows < 8192U) {
         if (file == INVALID_HANDLE_VALUE)
             file = CreateFileA(QA_IO_DIR "\\fun_cosmetic_full_calls.bin", GENERIC_WRITE,
@@ -3850,7 +3880,11 @@ static char __fastcall hook_init_step(void* coord) {
         0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     write_log_line("INFO hook_init_step race entered");
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
+    oracle_checkpoint(coord, 0U);
+    oracle_phase = 1U;
     char ok = real_fn(coord);
+    oracle_checkpoint(coord, 1U);
+    oracle_phase = 3U;
     publish_step_state("INIT");
     return ok;
 }
@@ -4688,7 +4722,10 @@ static char __fastcall hook_loop_step(void* coord) {
         write_log_line("INFO FUN_PREPARE_KEEP_CARRIER_DESTRUCTION prepared carrier health after score 2");
     }
     fn_coord_bool_t real_fn = (fn_coord_bool_t)(uintptr_t)TARGET_LOOP_STEP;
+    oracle_phase = 2U;
     char ok = real_fn(coord);
+    oracle_checkpoint(cptr, 2U);
+    oracle_phase = 3U;
 
     /* Research-only Keep probe. Let the original contact path award its
      * pickup point and arm the 240 counter, then prepare only the score
@@ -5156,7 +5193,8 @@ static char __fastcall hook_loop_step(void* coord) {
 
     /* Prepared rear-fire research: full object pool and rear count per update. */
     if (g_fun_rear_trace && g_fun_trace && g_in_race && coord &&
-        rd_u32(cptr, OFF_COORD_TICK) >= 498U && rd_u32(cptr, OFF_COORD_TICK) <= g_fun_rear_trace_end) {
+        (g_fun_oracle_end || rd_u32(cptr, OFF_COORD_TICK) >= 498U) &&
+        rd_u32(cptr, OFF_COORD_TICK) <= g_fun_rear_trace_end) {
         static HANDLE rear_file = INVALID_HANDLE_VALUE;
         if (rear_file == INVALID_HANDLE_VALUE)
             rear_file = CreateFileA(QA_IO_DIR "\\fun_rear_objects.bin", GENERIC_WRITE,
@@ -6201,6 +6239,7 @@ static HRESULT __stdcall kbd_GetDeviceState(void* self, DWORD cbData, void* lpvD
 
     if (is_countdown_frozen(g_race_coord)) return DI_OK;
 
+    ++oracle_polls;
     uint16_t mask = current_active_mask();
     if (mask & QA_KEY_EXTRA) keys[g_fun_extra_dik & 0xFFU] = 0x80U;
     if (mask & QA_KEY_UP)    keys[DIK_UP]    = 0x80U;

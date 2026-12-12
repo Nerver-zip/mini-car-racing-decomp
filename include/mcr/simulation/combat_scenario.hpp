@@ -279,7 +279,7 @@ public:
 
     // Advances one 120 Hz update and returns its record. The reference is valid
     // until the next call to step() or run_until().
-    const CombatTickRecord& step();
+    const CombatTickRecord& step(FunVehicleObserver observer = nullptr, void* context = nullptr);
     // Steps until `stop` returns true or `max_ticks` updates have run. Returns
     // the number of updates executed.
     std::uint64_t run_until(const std::function<bool(const CombatScenario&)>& stop,
@@ -305,6 +305,10 @@ public:
     bool probe_set_missile_position(std::uint8_t id, float x, float y, float z);
     void probe_set_health(std::uint8_t id, std::int32_t health);
     void probe_set_deathmatch_point(std::uint8_t id);
+    // Opt-in world setup for independent runs. The course and RNGs must outlive the scenario.
+    void initialize_objects(CourseCollisionWorld& course, FunGameplayRng& gameplay, FunCosmeticRng& cosmetic,
+                            PickupObserver observer = {}, FunCosmeticObserver cosmetics = {});
+    [[nodiscard]] const FunObjectClock& object_clock() noexcept { return rear_.object_clock(); }
     void probe_set_pickups(std::vector<FunInitialPickup> pickups);
     void probe_set_protection(std::uint8_t id, std::uint8_t remaining);
 
@@ -375,15 +379,17 @@ private:
         bool vehicle_collisions);
     [[nodiscard]] const Participant& at(std::uint8_t id) const;
     [[nodiscard]] Participant& at(std::uint8_t id);
-    // FUN_0040d9b0 for the unordered pair (this = `first`, the higher index; other =
-    // `second`, the lower index), then
-    // the damage requests it produced, in the original's victim order.
-    void resolve_vehicle_pair(std::size_t first, std::size_t second, CombatTickRecord& record);
-
     const CourseCollisionWorld& course_;
     std::vector<Participant> participants_;
+    std::vector<FunVehicleUpdate> vehicle_updates_;
     FunRearMineWorld rear_;
     std::optional<FunRefillWorld> pickups_;
+    [[nodiscard]] std::vector<formats::AsphaltDuellCoursePoint> car_positions() const;
+    FunCourseObjectRegistry course_objects_;
+    CourseCollisionWorld* object_course_{};
+    FunGameplayRng* gameplay_{};
+    PickupObserver pickup_observer_{};
+    FunCosmeticObserver cosmetic_observer_{};
     FunCombatAttribution combat_;
     FunProjectileImpactEffects impact_effects_;
     FunModeSession session_;

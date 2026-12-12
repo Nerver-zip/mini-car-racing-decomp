@@ -70,6 +70,7 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | --- | --- |
 | [WORKFLOW.md](WORKFLOW.md) | REA/Ghidra workflow, isolated runtime, low-level reconstruction rules. |
 | [QA-HARNESS.md](QA-HARNESS.md) | Deterministic PE32 `dinput.dll` QA harness, scenarios, interactive play, Native diffing. |
+| [QA-OPPONENT-READINESS.md](QA-OPPONENT-READINESS.md) | Proposed scenario matrix, delivery order and evidence required before implementing the first opponent. |
 | [analysis/qa_harness/THREE-DRIVER-ROUTE.md](../analysis/qa_harness/THREE-DRIVER-ROUTE.md) | Three-driver Fun Deathmatch route with observed/inferred clicks, driver-2 bindings and grid, participant limits, and the shim and native changes for a three-car Disruptor capture. |
 | [analysis/evidence/TEMPLATE.md](../analysis/evidence/TEMPLATE.md) | Template for an evidence note. |
 | [analysis/baselines/README.md](../analysis/baselines/README.md) | Where baseline scenario descriptions go. |

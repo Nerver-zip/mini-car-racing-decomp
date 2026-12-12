@@ -26,6 +26,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -41,6 +42,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
 
 from analysis.qa_harness.fun_duel_run import SEED3  # noqa: E402
+from analysis.qa_harness import fun_capture  # noqa: E402
 from analysis.qa_harness.fun_duel_run import (  # noqa: E402
     DAT_SHA,
     DEFENSE_CELLS,
@@ -234,7 +236,11 @@ def summarise(qa_io: Path, drivers: int = 2) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
-    ap.add_argument("--buy", required=True, help="P0 garage item: weapon:N (1..9) or defense:N (1..4)")
+    ap.add_argument("--buy", required=True, help="P0 garage item: weapon:N (1..9) or defense:N (1..5)")
+    ap.add_argument("--oracle-seed", type=int, help="capture a complete Fun v2 run with this launch seed")
+    ap.add_argument("--require-event", action="append", default=[],
+                    help="required oracle event predicate, repeatable")
+    ap.add_argument("--selector-gap", type=int, default=3, help="seconds between vehicle selector clicks")
     ap.add_argument("--gap", type=int, default=6, help="seconds between garage clicks")
     ap.add_argument("--model", type=int, default=0,
                     help="P0 car model 0..7 (weapon 6 needs 4, 5 or 6; default 0 = Micro)")
@@ -297,6 +303,19 @@ def main() -> int:
                          "verbatim after the preset lines")
     ap.add_argument("--iso", default="/mnt/asphalt")
     args = ap.parse_args()
+    oracle = args.oracle_seed is not None
+    if oracle:
+        if not 0 <= args.oracle_seed < 2**32 or not 500 <= args.end_tick <= fun_capture.MAX_TICK:
+            ap.error("expected an unsigned 32-bit seed and last tick in 500..4000")
+        if not args.require_event:
+            ap.error("declare at least one --require-event for an oracle capture")
+        try:
+            fun_capture.verify_events(args.require_event, players=args.drivers, end=args.end_tick)
+        except ValueError as err:
+            ap.error(str(err))
+        args.rear_trace = args.special_trace = True
+    elif args.require_event:
+        ap.error("--require-event needs --oracle-seed")
 
     kind, _, number = args.buy.partition(":")
     if args.buy != "none" and not (
@@ -308,7 +327,7 @@ def main() -> int:
     try:
         plan = plan_route(args.buy, args.gap, args.model, drivers=args.drivers, buy1=args.buy1,
                           model1=args.model1, buy2=args.buy2, model2=args.model2,
-                          world=args.world)
+                          world=args.world, selector_gap=args.selector_gap)
     except ValueError as err:
         raise SystemExit(f"route: {err}")
     route = [(t, x, y) for t, x, y, _ in plan]
@@ -332,8 +351,12 @@ def main() -> int:
         raise SystemExit("P0 key spans start at race tick 500 or later (EMP trace starts at 480)")
     if any(s[0] < 480 for s in p1_spans):
         raise SystemExit("P1 key spans start at race tick 480 or later (EMP trace starts at 480)")
-    if max((s[1] for s in p0_spans + p1_spans), default=0) > args.end_tick:
+    if any(s[0] < 480 for s in p2_spans):
+        raise SystemExit("P2 key spans start at race tick 480 or later")
+    if max((s[1] for s in p0_spans + p1_spans + p2_spans), default=0) > args.end_tick:
         raise SystemExit("key spans must end at or before --end-tick")
+    if max(map(len, (p0_spans, p1_spans, p2_spans))) > 4096:
+        raise SystemExit("too many spans for shim")
 
     for path in (EXE, DAT):
         if not path.is_file():
@@ -343,7 +366,9 @@ def main() -> int:
     if not SHIM_DLL.is_file():
         raise SystemExit("build the shim first: python3 analysis/qa_harness/build_shim.py")
 
-    session = RUN_ROOT / args.name
+    session = (RUN_ROOT / args.name).resolve()
+    if not session.is_relative_to(RUN_ROOT.resolve()) or session == RUN_ROOT.resolve():
+        raise SystemExit("run must be under analysis/raw/qa-harness")
     if session.exists():
         raise SystemExit(f"refusing to reuse existing run dir {session}")
     qa_io = session / "qa-io"
@@ -360,13 +385,20 @@ def main() -> int:
     if args.contact_probe:
         lines += ["FUN_CONTACT_PROBE=1"]
     if args.rear_trace:
-        lines += ["FUN_TRACE=1", "FUN_REAR_TRACE=1"]
+        lines += ["FUN_REAR_TRACE=1", f"FUN_REAR_TRACE_END={args.end_tick}"]
+    if oracle:
+        lines += [f"FUN_ORACLE_END={args.end_tick}", f"FUN_ORACLE_SEED={args.oracle_seed}",
+                  "FUN_RNG_TRACE=1", "FUN_COSMETIC_RNG_FULL=1"]
     if args.special_trace:
         lines += ["FUN_DUEL_SPECIAL_TRACE=1"]
     if args.audio_trace:
         lines += ["AUDIO_TRACE=1"]
     for extra in args.shim:
         key, sep, value = extra.partition("=")
+        if any(ord(c) < 32 for c in extra) or key.startswith("FUN_ORACLE_"):
+            ap.error("invalid or reserved shim option")
+        if oracle and not (key.startswith("FUN_PREPARE_") or key == "FUN_CAPTURE"):
+            ap.error(f"undeclared oracle configuration override: {key}")
         if (not sep or not (key.startswith("FUN_") or key == "SCENE_DUMP") or
                 key in ("FUN_TRACE", "SCENE_DUMP") and value != "1"):
             raise SystemExit(f"--shim takes FUN_*=VALUE or SCENE_DUMP=1, got {extra!r}")
@@ -377,6 +409,8 @@ def main() -> int:
         pose_values = [int(v) for v in args.pose_um.split(",")]
         if len(pose_values) != 6:
             raise SystemExit("--pose-um needs six values: x,y,z,yaw,fx,fy")
+        if oracle and not 480 <= args.pose_tick <= args.end_tick:
+            ap.error("pose must fall inside all declared channels")
         _, _, _, yaw, fx, fy = (v / 1_000_000 for v in pose_values)
         if abs(math.hypot(fx, fy) - 1.0) > 2e-6 or abs(fx - math.cos(yaw)) > 2e-6 \
                 or abs(fy - math.sin(yaw)) > 2e-6:
@@ -400,7 +434,7 @@ def main() -> int:
     if PROFILE.is_file():
         shutil.copy2(PROFILE, backup)
     PROFILE.parent.mkdir(parents=True, exist_ok=True)
-    PROFILE.write_bytes(load_seeded_profile(seed))
+    seeded = load_seeded_profile(seed)
 
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
     env["MCR03_TIMEOUT_SECONDS"] = str(args.timeout)
@@ -481,15 +515,37 @@ def main() -> int:
         "buy1": args.buy1,
         "model1": args.model1,
         "p2_keys": [list(s) for s in p2_spans],
-        "seeded_profile_sha256": sha256(PROFILE),
+        "seeded_profile_sha256": hashlib.sha256(seeded).hexdigest(),
         "profile_before_sha256": before_hash,
         "exe_sha256": EXE_SHA,
         "dat_sha256": DAT_SHA,
         "shim_dll_sha256": sha256(SHIM_DLL),
         "status": "running",
     }
+    if oracle:
+        prepared = pose_values is not None or any(x.startswith("FUN_PREPARE_") for x in args.shim)
+        contract = {
+            "schema": fun_capture.SCHEMA, "mode": "deathmatch", "world": args.world,
+            "class": "prepared" if prepared else "input-only", "seed": args.oracle_seed,
+            "stride": 1000000000, "start": 0, "end": args.end_tick, "phases": ["grid", "init", "post"],
+            "roster": [[args.model, args.buy], [args.model1, args.buy1], [args.model2, args.buy2]][:args.drivers],
+            "controls": [p0_spans, p1_spans, p2_spans][:args.drivers],
+            "config_sha256": sha256(config), "events": args.require_event,
+            "channels": list(fun_capture.CHANNELS),
+            "setup": [line for line in lines if line.startswith("FUN_PREPARE_")],
+            "profile_sha256": manifest["seeded_profile_sha256"], "shim_sha256": manifest["shim_dll_sha256"],
+        }
+        plan_file = session / "plan.json"
+        plan_file.write_text(json.dumps(contract, indent=2) + "\n")
+        manifest["plan_sha256"] = sha256(plan_file)
+        manifest["schema"] = contract["schema"]
+        fun_capture.check_plan(json.loads(plan_file.read_text()), json.loads(json.dumps(manifest)),
+                               config.read_text())
     started = time.time()
     try:
+        PROFILE.write_bytes(seeded)
+        if sha256(PROFILE) != manifest["seeded_profile_sha256"]:
+            raise RuntimeError("could not install seeded QA profile")
         proc = subprocess.run(cmd, cwd=str(ROOT), env=env, text=True, capture_output=True,
                               check=False, timeout=args.timeout + 120)
         (session / "runner_stdout.log").write_text(proc.stdout, encoding="utf-8")
@@ -517,19 +573,19 @@ def main() -> int:
         manifest["hooks_verified"] = "verified QA hooks on canonical AsphaltDuell.exe" in text
         manifest["race_entered"] = "hook_init_step race entered" in text
         manifest["outputs"] = {}
-        for name in ("fun_duel_pose.bin", "fun_duel_emp.bin", "fun_duel_recovery.bin",
-                     "fun_collision_calls.bin", "fun_proj_state.bin", "fun_d27_edge.bin",
-                     "fun_contact_pred.bin", "fun_rear_objects.bin", "fun_rear_contact.bin",
-                     "fun_duel_special.bin", "telemetry.bin", "audio_events.txt"):
-            path = qa_io / name
+        for path in sorted(qa_io.iterdir()):
             if path.is_file():
-                manifest["outputs"][name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}
+                manifest["outputs"][path.name] = {"bytes": path.stat().st_size, "sha256": sha256(path)}
         if not args.keep_frames:
             for sub in ("frames", "frames_full"):
                 shutil.rmtree(qa_io / sub, ignore_errors=True)
         if manifest["status"] == "running":
-            if manifest.get("runner_exit") != 0:
+            if (manifest.get("runner_exit") != 0 or not manifest["hooks_verified"] or
+                    not manifest["profile_restored"] or "QA session finished cleanly" not in text):
                 manifest["status"] = "runner_failed"
+            elif oracle and ("ERROR Fun oracle" in text or
+                             any(not manifest["outputs"].get(k, {}).get("bytes") for k in contract["channels"])):
+                manifest["status"] = "incomplete"
             elif not manifest["race_entered"] or "fun_duel_pose.bin" not in manifest["outputs"]:
                 manifest["status"] = "no_race"
             else:
@@ -539,7 +595,15 @@ def main() -> int:
             manifest["summary_rear"] = summarise_rear(qa_io, args.drivers)
         if args.special_trace:
             manifest["summary_special"] = summarise_special(qa_io, args.drivers)
-        (session / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        manifest_path = session / "manifest.json"
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        if oracle and manifest["status"] == "captured":
+            try:
+                fun_capture.load_capture(session)
+            except (ValueError, TypeError, KeyError, OSError, struct.error) as exc:
+                manifest.update(status="invalid", reason=str(exc))
+                manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+                print(f"INVALID Fun capture: {exc}", file=sys.stderr)
         print(json.dumps({k: manifest.get(k) for k in
                           ("run", "status", "runner_exit", "hooks_verified", "race_entered",
                            "profile_restored", "p1_mode", "summary")}, indent=2))

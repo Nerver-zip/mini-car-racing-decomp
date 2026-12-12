@@ -16,9 +16,11 @@ tags:
 [measured scope](../analysis/evidence/QA-STATE-ORACLE.md) before changing
 simulation behavior. CTest covers the schema without media. The full gate
 uses private ORC1 captures, the canonical DAT and a headless producer.
-Revalidate affected physics first, then extend the prepared Fun adapter
-to independent combat scenarios before opponent AI. Keep the shared RNG,
-event order and render comparisons separate.
+The [readiness plan](QA-OPPONENT-READINESS.md) tracks the remaining
+work before opponent AI. The [suite](QA-HARNESS.md#run-a-comparison-suite)
+checks two independent world-41 grid scripts, including pair phases,
+both RNG streams and world slots. Nine prepared windows have fresh
+references. A filtered pass cannot certify the full matrix.
 
 **MCR-13 combat and equipment parity, merged in PR #23.** Solo Fun Mode runs the local
 human as participant 0 through the owner-aware code that `CombatScenario`
