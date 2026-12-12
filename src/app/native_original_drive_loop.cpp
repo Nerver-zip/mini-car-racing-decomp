@@ -524,6 +524,21 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 std::cout << std::endl;
             }
         }
+        if (log_versus && versus->tick() >= 0 && versus->tick() <= 600 &&
+            versus->tick() % 6 == 0 && std::getenv("MCR_QA_VERSUS_MOTION")) {
+            for (std::size_t i = 0; i < versus->size(); ++i) {
+                const auto& params = versus->parameters(i);
+                const auto& car = versus->car(i);
+                std::cout << "versus_motion tick=" << versus->tick() << " id=" << i
+                          << " motor=" << params.engine_upgrade_level
+                          << " tires=" << params.tire_upgrade_level
+                          << " power=" << params.top_speed << " grip=" << params.base_accel
+                          << " speed=" << std::hypot(car.vel_x, car.vel_y)
+                          << " throttle=" << car.ctrl_throttle << " nitro=" << car.booster_timer
+                          << " extra=" << +versus->inventory(i).extra_remaining
+                          << " hp=" << car.current_health << '\n';
+            }
+        }
         if (callbacks.on_session) callbacks.on_session(versus->session(0));
         if (callbacks.on_versus) callbacks.on_versus(*versus);
         if (callbacks.on_fun_refill)
@@ -1160,7 +1175,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             if (versus) {
                 for (std::size_t j = 0; j < fun_fire_held.size(); ++j)
                     if (fun_fire_held[j]) input.buttons |= 1U << j;
-                if (fun_extra_held) input.buttons |= 8U;
+                bool extra = fun_extra_held;
+                if (!qa_script.empty() && std::getenv("MCR_QA_WEAPON_PHYSICAL") == nullptr)
+                    extra = (!qa_input_races || qa_race <= qa_input_races) &&
+                            (scripted_mask(qa_script, qa_script_tick - 1U) & 0x400U) != 0U;
+                if (extra) input.buttons |= 8U;
                 if (fun_rear_held) input.buttons |= 16U;
                 race_inputs[0].input = input;
                 (void)versus->step(std::span(race_inputs).first(versus->size()), &skidmarks, &smoke_pool);

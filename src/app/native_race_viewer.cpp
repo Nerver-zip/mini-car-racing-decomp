@@ -4763,10 +4763,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     // boosting, drawn from the DAT 357 bank through the original compositor. The
                     // cosmetic stream is advanced once per drawn frame, as the capture shows.
                     // Emission order only; global scene ordering against other effects is open.
-                    if (nitro_flame_sprite_bank && local_low_health_state &&
-                        local_low_health_state->nitro_nozzle_base &&
-                        local_low_health_state->nitro_nozzle_lateral) {
-                        const auto& car = *local_low_health_state;
+                    const auto draw_nitro = [&](const simulation::OriginalVehicleState& car) {
+                        if (!nitro_flame_sprite_bank || !car.car_active || car.booster_timer <= 0 ||
+                            !car.nitro_nozzle_base || !car.nitro_nozzle_lateral) return;
                         simulation::FunNitroFlameInputs nitro_inputs;
                         nitro_inputs.matrix = simulation::original_vehicle_rotation_matrix(car);
                         nitro_inputs.position = {car.pos_x, car.pos_y, car.pos_z};
@@ -4774,7 +4773,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         nitro_inputs.nozzle_lateral = *car.nitro_nozzle_lateral;
                         nitro_inputs.booster_timer = car.booster_timer;
                         nitro_inputs.car_active = car.car_active;
-                        nitro_inputs.layer = 0U;
+                        nitro_inputs.layer = static_cast<std::uint8_t>(car.surface_material);
                         auto& cosmetic = process_fun_cosmetic_rng();
                         const auto flame = simulation::original_nitro_flame_records(
                             nitro_inputs, [&cosmetic] {
@@ -4802,7 +4801,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                 nitro_flame_sprite_bank->palette, left, top, record.layer,
                                 cover ? &*cover : nullptr);
                         }
-                    }
+                    };
+                    draw_nitro(active_state);
+                    for (std::size_t i = 1; i < versus_car_states.size(); ++i)
+                        draw_nitro(versus_car_states[i]);
                     // The captured scene queues these impacts after the plume
                     // and before the target fireball. Global depth ordering is open.
                     if (laser_impact_sprite_bank) for (const auto& effect : laser_impact_visuals) {
