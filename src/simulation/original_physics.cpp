@@ -2526,6 +2526,7 @@ void step_original_vehicle_contact(
                             0U,
                             state.tick,
                             state.surface_material,
+                            static_cast<std::uint8_t>(emitter_base / OriginalSmokePool::kWheelCount),
                         });
                     }
                 }

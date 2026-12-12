@@ -428,6 +428,9 @@ void test_drift_grip_loss_recovery_and_skid_marks() {
     // Full grip produces no drift smoke (FUN_0040b460 requires +0x8b4 == 0).
     assert(drift_smoke.alive_puffs().empty());
 
+    // Driver seven emits into the same mark pool with local wheel IDs 0..3.
+    auto opponent = state;
+    SkidMarkPool shared_marks;
     // Hard left turn at high speed should trigger grip loss (grip_state == 0)
     // and emit drift smoke once slip_ratio > 30 and skid marks once > 50.
     bool saw_slide = false;
@@ -436,6 +439,8 @@ void test_drift_grip_loss_recovery_and_skid_marks() {
     for (int i = 0; i < 180; ++i) {
         assert(step_original_vehicle(state, {-1.0F, 1.0F, 0U}, params, world,
                                      &skid_marks, &drift_smoke, true));
+        assert(step_original_vehicle_motion(opponent, {-1.0F, 1.0F, 0U}, params, world, true));
+        step_original_vehicle_contact(opponent, params, world, &shared_marks, nullptr, nullptr, 28U);
         if (state.grip_state == 0U) {
             saw_slide = true;
         }
@@ -449,6 +454,12 @@ void test_drift_grip_loss_recovery_and_skid_marks() {
     assert(saw_slide);
     assert(saw_skid_marks);
     assert(saw_drift_smoke);
+    const auto remote = shared_marks.take_emitted_segments();
+    assert(!remote.empty() && remote.size() == skid_marks.segments().size());
+    for (std::size_t i = 0; i < remote.size(); ++i) {
+        assert(remote[i].participant_index == 7U && remote[i].wheel_index == i % 4U);
+        assert(skid_marks.segments()[i].participant_index == 0U);
+    }
     {
         // FUN_00413060: kind-1 puffs live 12 ticks and land at the wheel
         // anchors with the unit planar velocity direction; FUN_00413220 ages

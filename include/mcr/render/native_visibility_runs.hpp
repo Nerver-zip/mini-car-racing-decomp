@@ -163,6 +163,7 @@ using NativeSkidRasterResult =
 struct NativeSkidWheelTrail {
     std::optional<NativeSkidRasterPoint> point;
     std::uint64_t tick{};
+    std::uint8_t pattern_state{};
 
     [[nodiscard]] NativeSkidRasterPoint start(
         std::uint64_t current_tick,

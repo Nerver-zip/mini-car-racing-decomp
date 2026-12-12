@@ -299,6 +299,8 @@ struct SkidMarkSegment {
     // preserve per-raster-record aging when several fixed steps share a frame.
     std::uint64_t created_tick{};
     std::int32_t surface_material{};
+    // The shared pool holds four independent wheel trails per driver.
+    std::uint8_t participant_index{};
 };
 
 // One drift-smoke / off-road-dust puff record (FUN_00413060 slot, 0x18 bytes in

@@ -2840,8 +2840,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         };
         render::NativeSkidRasterPool native_skid_raster_pool;
         // FUN_00407ce0 clears the four per-wheel phase bytes before race updates.
-        std::array<std::uint8_t, 4U> skid_pattern_states{};
-        std::array<render::NativeSkidWheelTrail, 4U> skid_wheel_trails{};
+        std::array<std::array<render::NativeSkidWheelTrail, 4U>, 8U> skid_wheel_trails{};
+        std::ofstream skid_log;
+        if (const char* path = std::getenv("MCR_QA_SKID_LOG"); path && *path) {
+            skid_log.open(path);
+            if (skid_log) skid_log << "tick,driver,wheel,x0,y0,start_x,start_y,x1,y1,end_x,end_y\n";
+        }
         const simulation::SkidMarkPool* skid_cache_pool{};
         std::uint64_t skid_cache_generation{};
         bool skid_background_uploaded{};
@@ -3012,7 +3016,6 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             if (skid_cache_pool != &active_skid_marks ||
                 skid_cache_generation != active_skid_marks.render_generation()) {
                 native_skid_raster_pool.clear();
-                skid_pattern_states.fill(0U);
                 skid_wheel_trails.fill({});
                 skid_cache_pool = &active_skid_marks;
                 skid_cache_generation = active_skid_marks.render_generation();
@@ -3066,8 +3069,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 auto start = local_point(*projected_start);
                 const auto end = local_point(*projected_end);
                 const auto wheel = static_cast<std::size_t>(seg.wheel_index);
-                if (start && end && wheel < skid_wheel_trails.size()) {
-                    const auto stored = skid_wheel_trails[wheel].start(
+                auto& trail = skid_wheel_trails.at(seg.participant_index).at(wheel);
+                if (start && end) {
+                    const auto stored = trail.start(
                         seg.created_tick,
                         {(*projected_start)[0], (*projected_start)[1]});
                     start = local_point({stored.x, stored.y});
@@ -3101,21 +3105,24 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             visibility_top = bounds.top;
                         }
                     }
-                    const auto initial_phase = wheel < skid_pattern_states.size()
-                        ? skid_pattern_states[wheel]
-                        : std::uint8_t{};
                     const auto visibility_mode = seg.surface_material == 0
                         ? 0x0006U : 0x0104U;
                     const auto rasterized = render::rasterize_native_skid_line(
-                        *start, *end, initial_phase, line_visibility, visibility_top,
+                        *start, *end, trail.pattern_state, line_visibility, visibility_top,
                         static_cast<std::uint16_t>(visibility_mode));
                     if (const auto* line =
                             std::get_if<render::NativeSkidRasterLine>(&rasterized)) {
-                        if (wheel < skid_pattern_states.size()) {
-                            skid_pattern_states[wheel] = line->pattern_state;
-                            skid_wheel_trails[wheel].store(seg.created_tick, {
-                                line->endpoint.x + (*raster_camera)[0],
-                                line->endpoint.y + (*raster_camera)[1]});
+                        trail.pattern_state = line->pattern_state;
+                        trail.store(seg.created_tick, {
+                            line->endpoint.x + (*raster_camera)[0],
+                            line->endpoint.y + (*raster_camera)[1]});
+                        if (skid_log.is_open()) {
+                            skid_log << seg.created_tick << ',' << unsigned(seg.participant_index)
+                                     << ',' << wheel << ',' << (*projected_start)[0] << ','
+                                     << (*projected_start)[1] << ',' << start->x + (*raster_camera)[0]
+                                     << ',' << start->y + (*raster_camera)[1] << ',' << (*projected_end)[0]
+                                     << ',' << (*projected_end)[1] << ',' << trail.point->x
+                                     << ',' << trail.point->y << '\n';
                         }
                         for (const auto& record : line->records) {
                             const auto world_x = static_cast<std::int64_t>(record.x) +
