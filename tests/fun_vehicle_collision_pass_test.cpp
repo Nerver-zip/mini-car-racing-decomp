@@ -234,6 +234,30 @@ void test_ram_booster_from_purchased_loadout() {
     check(!c.fun_ram_booster_source, "no special installed: the flag stays off");
 }
 
+void test_inactive_human_poll() {
+    const auto world = ground_course(10.0F);
+    const auto params = OriginalVehicleParameters::from_model_index(0U);
+    FunCombatAttribution credit(2);
+    auto car = car_at(0., 0., 0., -1);
+    auto equipment = ammo(0U);
+    FunVehicleLifecycle life(car, world);
+    car.tick = 1;
+    car.ctrl_throttle = car.ctrl_throttle_target = 1.F;
+    life.post_step(car);
+    check(!car.car_active && car.ctrl_throttle == 1.F, "destruction preserves smoothed throttle");
+    FunVehicleUpdate update{member(0, car, equipment), params, {}, FunMotion::inactive};
+    update.advance_inactive_clock = true;
+    for (unsigned tick = 1; tick < 120; ++tick) {
+        check(!life.pre_step(car), "inactive until the reactivation update");
+        update.input.throttle = tick == 6 ? -1.F : 0.F;
+        (void)step_fun_vehicles(world, std::span(&update, 1), false, credit);
+        check(car.tick == tick + 1, "inactive clock stays synchronized");
+        check(car.ctrl_throttle_target == (tick < 6 ? 1.F : tick < 12 ? -1.F : 0.F),
+              "inactive human samples only once per six updates");
+    }
+    check(life.pre_step(car) && car.tick == 120, "reactivation preserves the input phase");
+}
+
 void test_protection_blocks_collision_damage() {
     // Protection absorbs a request between 16 and 999 once, and the health stays.
     OriginalVehicleState a{}, b{};
@@ -843,6 +867,7 @@ int main() {
     test_inputs_are_validated();
     test_pass_matches_production_routine();
     test_ram_booster_from_purchased_loadout();
+    test_inactive_human_poll();
     test_protection_blocks_collision_damage();
     test_spark_request_only_for_positive_impulse();
     test_pair_order_matches_coordinator();

@@ -279,7 +279,10 @@ py=analysis/raw/qa-harness/oracle-v1/env/bin/python
 ```
 
 `synthetic` needs no game. `cached` uses local original traces.
-E2 uses the same optional local Unicorn environment as the RNG leaf.
+E2 and `e3-branches` use the same optional local Unicorn environment as the RNG leaf.
+Build `mcr_damage_oracle` for the latter. The [branch trials](../analysis/qa_harness/damage_oracle.py)
+run short SHA-checked instruction ranges with synthetic cars. Their
+inputs include a controlled collision amount and elapsed updates.
 A missing emulator or unrecognized executable invalidates that case.
 The normal builds and synthetic tests have no emulator dependency.
 `certification` adds strict repeats and all mandatory readiness checks.
@@ -377,12 +380,26 @@ The [grid comparison](../analysis/qa_harness/fun_grid.py) receives an
 export freshly generated from the course, roster, loadouts, initial seed
 and controls. The producer records object slots in index order and tags
 each gameplay and cosmetic draw by consumer. Matching the final RNG
-state alone is insufficient. For the unshielded N1 pair the
+state alone is insufficient. For the unshielded N1 and N2 pairs the
 [contact adapter](../analysis/qa_harness/fun_grid_contact.py) also
 requires a hashed, consecutive close-pair trace. It checks motion and
 pair snapshots and uses damage-timer resets to detect zero-amount
 requests. Do not use this interpretation for shielded drivers or
 extrapolate beyond the last recorded pair.
+
+The `mcr.fun-grid.v2` projection compares low-health state and an ordered
+timeline of reactivations, pair requests, rear deployments and destructions.
+Each event carries tick, phase, sequence, kind, actor, subject, amount
+and block flag. On these unsaturated runs the reference derives deployment
+from the charge decrease and newly occupied owner slot. The native
+producer emits coordinator events directly. This rule cannot infer a
+refused allocation in a full pool. Run the input-only cases with
+
+```bash
+python3 "$qa" oracle-suite --profile cached --case n2-p0 --case n2-p1 --case n2-both --case n2-recovery
+python3 "$qa" oracle-suite --profile certification --case repeat-n2-recovery
+"$py" "$qa" oracle-suite --profile cached --case e3-branches
+```
 The [readiness plan](QA-OPPONENT-READINESS.md) tracks independent
 replay through the production update separately.
 

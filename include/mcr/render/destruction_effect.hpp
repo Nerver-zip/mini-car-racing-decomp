@@ -227,9 +227,12 @@ inline constexpr std::array<std::uint16_t, 9U>
 // the 120 Hz manager rate (`fidivl [mgr+0x1a94]`). Every spawned slot is
 // written; skipped slots stay inactive. The draws come from the shared cosmetic
 // LCG (0x470c4c) that the caller passes in.
-inline std::size_t spawn_fun_destruction_burst(
+enum class BurstDraw { gate, angle_x, angle_y, radius, omega_x, omega_y, omega_z };
+
+template<typename Draw>
+inline std::size_t spawn_fun_destruction_burst_with(
     std::array<DestructionParticle, 14U>& particles,
-    std::uint32_t& random_state,
+    Draw draw,
     DestructionSpawnState spawn) noexcept {
     constexpr float angle_x_scale = 0.00019175343913957477F;
     constexpr float angle_y_scale = 0.000023969179892446846F;
@@ -248,17 +251,17 @@ inline std::size_t spawn_fun_destruction_burst(
     particles = {};
     std::size_t active_count = 0U;
     for (std::size_t slot = 0U; slot < particles.size(); ++slot) {
-        const auto gate = next_destruction_random(random_state);
+        const auto gate = draw(BurstDraw::gate);
         const auto remaining = particles.size() - slot;
         if (gate <= 0x3fffU && remaining >= 3U) continue;
         const float angle_x =
-            static_cast<float>(next_destruction_random(random_state)) *
+            static_cast<float>(draw(BurstDraw::angle_x)) *
             angle_x_scale;
         const float angle_y = pi_over_two -
-            static_cast<float>(next_destruction_random(random_state)) *
+            static_cast<float>(draw(BurstDraw::angle_y)) *
             angle_y_scale;
         const float radius =
-            static_cast<float>(next_destruction_random(random_state)) *
+            static_cast<float>(draw(BurstDraw::radius)) *
                 radius_scale +
             radius_bias;
         const float sin_y = std::sin(angle_y);
@@ -270,17 +273,17 @@ inline std::size_t spawn_fun_destruction_burst(
         const float vy = spawn.vy * 0.25F + cos_y * sin_x * radius;
         const float vz = spawn.vz * 0.25F + sin_y * radius;
         const float omega_x =
-            (static_cast<float>(next_destruction_random(random_state)) *
+            (static_cast<float>(draw(BurstDraw::omega_x)) *
                  omega_x_scale +
              omega_x_bias) /
             updates_per_second;
         const float omega_y =
-            (static_cast<float>(next_destruction_random(random_state)) *
+            (static_cast<float>(draw(BurstDraw::omega_y)) *
                  omega_y_scale +
              other_omega_bias) /
             updates_per_second;
         const float omega_z =
-            (static_cast<float>(next_destruction_random(random_state)) *
+            (static_cast<float>(draw(BurstDraw::omega_z)) *
                  omega_z_scale +
              other_omega_bias) /
             updates_per_second;
@@ -302,6 +305,14 @@ inline std::size_t spawn_fun_destruction_burst(
         ++active_count;
     }
     return active_count;
+}
+
+inline std::size_t spawn_fun_destruction_burst(
+    std::array<DestructionParticle, 14U>& particles, std::uint32_t& state,
+    DestructionSpawnState spawn) noexcept {
+    return spawn_fun_destruction_burst_with(particles, [&](BurstDraw) {
+        return next_destruction_random(state);
+    }, spawn);
 }
 
 // The captured A1 vehicle maps the first nine spawned slots to its mesh objects

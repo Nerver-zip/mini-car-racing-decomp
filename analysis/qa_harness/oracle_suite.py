@@ -11,7 +11,7 @@ import sys
 import time
 
 from . import drive_oracle as drive, fun_cases, fun_capture, fun_grid, fun_repeat
-from . import upgrade_oracle, versus_capture, versus_replay
+from . import damage_oracle, upgrade_oracle, versus_capture, versus_replay
 from .build_shim import REPO_ROOT
 from .drive_events import BOUNDARIES, ROUTES
 from .scenario import PRESETS, resolve_scenario, summary_dict
@@ -20,23 +20,26 @@ SCHEMA = "mcr.oracle-suite.v1"
 ROOT = REPO_ROOT / "analysis/raw/qa-harness"
 CONTROLS = ("left_turn", "brake_reverse", "wall_hit", "c4_ramp_booster_jump",
             "bridge_c10_round_trip_s20", "c27_volcanic_ground_s20", "lap_c0_finish_full_s20")
-GRID = ("n1", "n1-control", "moving-ram", "moving-ram-control")
+GRID = ("n1", "n1-control", "moving-ram", "moving-ram-control",
+        "n2-p0", "n2-p1", "n2-both", "n2-recovery")
 VERSUS = ("commands-versus", "p1-substitution", "computer-lap")
 SYNTHETIC = ("test_state_oracle.py", "test_fun_capture.py", "test_fun_pair_compare.py",
-             "test_oracle_suite.py", "test_race_commands.py", "mcr_fun_vehicle_collision_pass_tests")
+             "test_damage_oracle.py", "test_oracle_suite.py", "test_race_commands.py", "mcr_fun_vehicle_collision_pass_tests")
 ROUTE_REPEAT = "repeat-route-c0_start_return"
-REPEATS = ("repeat", ROUTE_REPEAT, "repeat-n1", "repeat-n1-control", "repeat-r225", "repeat-computer-lap")
-CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, "e2")
+REPEATS = ("repeat", ROUTE_REPEAT, "repeat-n1", "repeat-n1-control", "repeat-r225",
+           "repeat-n2-recovery", "repeat-computer-lap")
+CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, "e2", "e3-branches")
 # The readiness plan requires each of these independent comparisons. Until
 # there is an executable adapter, a complete certification must fail closed.
 OUTSTANDING = ("ordered-events-rng",
-               "n2", "n3", "n4", "e1", "e3", "e4")
+               "n3", "n4", "e1", "e4")
 PROFILES = {"synthetic": SYNTHETIC, "cached": CACHED,
             "certification": (*SYNTHETIC, *CACHED, *REPEATS, *OUTSTANDING)}
 
 
 def synthetic(name, build):
-    env = dict(os.environ, MCR_QA_ORACLE=str(build / "mcr_state_oracle"))
+    env = dict(os.environ, MCR_QA_ORACLE=str(build / "mcr_state_oracle"),
+               MCR_QA_DAMAGE=str(build / "mcr_damage_oracle"))
     cmd = ([sys.executable, str(REPO_ROOT / "tests" / name)] if name.endswith(".py")
            else [str(build / name)])
     run = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=120, cwd=REPO_ROOT)
@@ -77,6 +80,8 @@ def evaluate(name, args):
         return synthetic(name, args.build)
     if name in CONTROLS + BOUNDARIES + ROUTES + ("repeat", ROUTE_REPEAT):
         return drive_case(name, args)
+    if name == "e3-branches":
+        return damage_oracle.check(args.build / "mcr_damage_oracle")
     if name == "e2":
         return upgrade_oracle.check(args.build / "mcr_state_oracle")
     if name in VERSUS or name == "repeat-computer-lap":

@@ -593,3 +593,81 @@ all twelve additional events through 640 without advancing the RNG again.
 Both cases include 116 gameplay draws. The cosmetic counts are 114 and
 102 respectively. Reproduce with `oracle-suite --profile cached --case
 moving-ram --case moving-ram-control`.
+
+## Two-driver actions and recovery
+
+World 41 Deathmatch used the same pinned media and combined shim
+`594b49e787dc430398f19b62e7138ec9e5dae8cf9cdbbac1c3aa429776503b40`
+as the Versus lap. The [input plans](../qa_harness/fun_cases.py) fix
+the setup seed at 10000. No pose, pickup, score or health writes occur.
+A first garage route with model 0 failed admission because the second
+charge was missing. Both drivers used model 4 on the accepted routes.
+
+| Input-only case | Run | Observed deployments | Ordered pair requests | Gameplay and cosmetic draws |
+| --- | --- | --- | --- | --- |
+| `n2-p0` | `20261212T111744Z-2867275` | P0 at 504 then P1 at 510 | 16 | 116 and 19 |
+| `n2-p1` | `20261212T112126Z-2870519` | P1 at 504 then P0 at 510 | 16 | 116 and 19 |
+| `n2-both` | `20261212T111358Z-2862131` | P0 then P1 at 504 | 16 | 116 and 19 |
+| `n2-recovery` | `20261212T054919Z-2798678` | P0 Ram-Booster, P1 model 0, no rear purchase | 20 | 116 and 117 |
+
+The first three replays each cover 643 samples (−2 through 640).
+The simultaneous update spends both charges and creates P0 slot 25
+and P1 slot 26. At 586 their health is 99 and 97. The recovery script
+covers 853 samples (−2 through 850). P1 health reaches 37 at 587,
+26 at 613, 10 at 643 and −1 at 648. P0 gains a point. P1's delay
+counts down from 120 to 1 at 767. At 768 P1 is active with health 60,
+cause −1, signed clock −80, throttle 1 and X velocity about 0.02916185.
+A further pair request occurs at 805. The strict original repeat
+`20261212T112534Z-2875407` compares the full window.
+
+The first ordered mismatch was the cosmetic consumer at 643. Original
+`0x409b50` preceded the skid lifetime draw at `0x439962`. RVA `0x201b0`
+calls the barrier pass at `0x420344`, destruction at `0x420537`, the
+burst at `0x420548` and finalization at `0x420714`. RVA `0xb460`
+gates inactive cars at `0x40b4ae..0x40b4c8` before the skid path and
+low-health draws. At 648, 14 gates and nine groups of six draws at
+RVA `0x10460` precede one P0 skid draw. The observer now runs after
+destruction and tags each draw without advancing the stream again.
+
+The native throttle had also become zero at death. RVA `0xd380`
+leaves `+0x894/+0x898` intact. RVA `0x8470` decrements `+0x90c`
+at `0x4084b1..0x4084d2`. Activation at `0x40ab4f..0x40ab62`
+sets the active byte and clears `+0xa14` and `+0xa0c`. Keeping the
+poll phase through inactive updates restores movement at 768.
+Clearing the low-health latch on activation prevents two spurious
+draws at 770 and each subsequent particle interval. The held input
+does not independently establish the response to every key change
+during inactivity.
+
+The `mcr.fun-grid.v2` projection matches these four runs with the
+existing absolute 1e−6 motion rule and exact discrete fields, draws
+and events. Maximum absolute error was below 8e−15. The reference
+infers the deployment phase from ammo and new occupied slots, and
+checks pair requests between the two snapshots. This covers the
+specified unshielded pairs with free slots. See the [commands and
+limits](../../docs/QA-HARNESS.md#fun-capture-v2).
+
+### Isolated damage and credit branches
+
+The [E3 driver](../qa_harness/damage_oracle.py) compares 12 exact
+outputs in each of 60 two-driver trials against
+[mcr_damage_oracle](../qa_harness/damage_oracle.cpp). The original
+blocks use the executable hash above and local Unicorn. Each trial
+starts with a P1 one-point hit against P0, with one P0 score point.
+The clock decrements at `0x40847e..0x40849d`. After 39, 40 and 41
+updates `+0xb0c` is 1, 0 and −1. At `0x4099de` and
+`0x409cfb..0x409d0b` the default self source is replaced by the
+recent attacker only for a positive clock. The 48 barrier trials use
+controlled amounts 15, 16, 999 and 1000. The 12 type-2 hazard trials
+use delays 1, 39 and 40. RVA `0xe550` supplies the driver's own ID
+at `0x40e55d` and records a cooldown of 24.
+
+Both groups cross zero and negative health with and without a charge.
+The calls exercise RVA `0xef00` and the signed death test at RVA
+`0xc840`. The shield callback accepts sound 416 at the external
+audio boundary. On destruction the penalty block at `0x40d3da` and
+credit block at `0x4205a2` include the RVA `0xeb50` score update.
+Health, source, clocks, protection, penalty, cooldown, destruction,
+both scores and the two victim-column cells matched exactly. This
+single-step result excludes barrier geometry, other eligibility modes
+and playback. The natural reactivation observation comes from N2.

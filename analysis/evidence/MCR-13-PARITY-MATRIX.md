@@ -677,10 +677,13 @@ Native-only round; no Wine, Xvfb or original launch. Details and the partial-row
 | Plan row | Class and scope | Outcome and control | Cached case |
 | --- | --- | --- | --- |
 | N1 | Input-only, two drivers, world 41, grid through 640 | First contact at 584, barrier at 628, separate no-contact control | `n1`, `n1-control` |
+| N2 | Input-only, two drivers, world 41, grid through 640 or 850 | Swap first deployment, act together, then test a moving contact through P1 death at 648 and renewed control at 768 | `n2-p0`, `n2-p1`, `n2-both`, `n2-recovery` |
 | E1 Ram-Booster | Input-only, two drivers, world 41, grid through 640 | P0 garage purchase, P1 health 36 versus 55 without it at 584 | `moving-ram`, `moving-ram-control` |
 | E2 | Single-step, 1,728 normal-theme parameter configurations | Strict equality of six parameters at every model and level tuple including base and maximum | `e2` |
+| E3 | Single-step, two drivers, 60 trials after 1, 39, 40 or 41 updates plus N2 from the grid | Timer +1/0/−1, zero and negative health, hazard and barrier, protection on/off, credit and recovery | `e3-branches`, `n2-recovery` |
 
-See the [upgrade evidence](QA-STATE-ORACLE.md#upgrade-arithmetic-in-isolation)
+See the [action and credit evidence](QA-STATE-ORACLE.md#two-driver-actions-and-recovery),
+[upgrade evidence](QA-STATE-ORACLE.md#upgrade-arithmetic-in-isolation)
 and [moving contact evidence](QA-STATE-ORACLE.md#moving-ram-booster-control).
 Use the [suite commands](../../docs/QA-HARNESS.md#run-a-comparison-suite)
 with one `--case` per name. These rows preserve the narrower scope of

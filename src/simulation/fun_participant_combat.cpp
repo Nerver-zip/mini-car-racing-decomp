@@ -88,7 +88,7 @@ void FunExtraFrontHost::append_vehicle_updates(std::vector<FunVehicleUpdate>& ou
         const auto motion = spec.drive_script.empty() ? FunMotion::fixed :
             hosted.car.car_active ? FunMotion::drive : FunMotion::inactive;
         out.push_back({{spec.id, &hosted.car, &hosted.equipment, spec.collision.value_or(FunCollisionInputs{})},
-                       spec.params, input, motion});
+                       spec.params, input, motion, nullptr, nullptr, true});
     }
 }
 

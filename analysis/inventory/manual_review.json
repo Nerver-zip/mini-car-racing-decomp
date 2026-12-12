@@ -761,7 +761,7 @@
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
@@ -781,7 +781,7 @@
   },
   "fn_0040b460": {
    "fidelity": "runtime_observational",
-   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream. The moving Ram-Booster scenario matches all twelve low-health particle draws through tick 640.",
+   "scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream. The moving Ram-Booster scenario matches all twelve low-health particle draws through tick 640. N2 checks the inactive skid gate and the end of low-health draws after activation.",
    "evidence": [
     "analysis/evidence/MCR-10-DRIFT-LEAN-AND-WHEEL-EFFECTS.md",
     "analysis/evidence/MCR-13-COMBAT-PRESENTATION.md",
@@ -920,7 +920,7 @@
   },
   "fn_004201b0": {
    "fidelity": "verified_bounded",
-   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. The controller algorithm remains unimplemented.",
+   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. The controller algorithm remains unimplemented. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
@@ -960,13 +960,14 @@
   },
   "fn_0040ef00": {
    "fidelity": "verified_bounded",
-   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified. Own Clustermine contacts leave P0 active at zero in R225 and destroy P0 at -20 in R228. R226 matches a protected ID-3 hit.",
+   "scope": "False-start damage (course 0 row 2), theme-9 -2 health and one naturally target-guided world-41 Keep route that crosses below zero and destroys the carrier. One world-41 prepared Laser self-hit matches health -10 and score 1 to 0 after destruction; the latch was sampled after it was cleared. The individual Keep collision/hazard caller and per-call damage amounts, other penalty sources, and natural self-hit scoring remain unverified. One prepared original projectile block requests positional sound 416; native projectile and environmental block events forward that sound, while environmental runtime audio and audible parity remain unverified. Own Clustermine contacts leave P0 active at zero in R225 and destroy P0 at -20 in R228. R226 matches a protected ID-3 hit. E3 compares 60 trials around shield, attribution and signed health thresholds.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-10-VOLCANIC-SURFACE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_00420fb0": {
@@ -978,12 +979,13 @@
   },
   "fn_0040d380": {
    "fidelity": "verified_bounded",
-   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open. R228 compares the prepared point loss at tick 621 and the 120-update interval to reactivation, including health, cause, clock and post-step penalty byte.",
+   "scope": "Post-green respawn matches a 420-tick course-0 window; one target-guided natural world-41 Keep trace observes the active byte and health reset after 120 updates. The death/respawn position and full Fun destruction state are not compared. Destruction sound request matches tick 36 in the false-start capture; explosion rendering and audio playback fidelity remain open. R228 compares the prepared point loss at tick 621 and the 120-update interval to reactivation, including health, cause, clock and post-step penalty byte. N2 checks retained throttle through destruction. E3 observes self-penalty and other-driver credit on controlled hits.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-11-2-RACE-AUDIO.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
-    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md"
+    "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_0040c9f0": {
@@ -1122,10 +1124,11 @@
   },
   "fn_00410460": {
    "fidelity": "verified_bounded",
-   "scope": "Round 22 (2026-12-11): the integrated destruction burst (FUN_00410460 at 0x420548, after FUN_0040c840 and FUN_0040d380) uses the shared cosmetic LCG. Seeded replays with the prepared pose reproduce the Original's cosmetic end states at tick 499 (62 draws) and tick 584 (hit draw plus 68 draws), and the seed-zero A1 capture matches RNG end state and nine particle velocities to binary32 precision. Round 23: the cluster fragment draw at 697 replays with the seed (3539360597 to 159719620); the drive loop, QA fixtures and hosted cars run the burst through run_fun_destroyed_pass (unit-tested, not captured). Open: particle ring positions and object assignments for Fun are not drawn; pre-race tick -1 draws are seeded, not reproduced.",
+   "scope": "Round 22 (2026-12-11): the integrated destruction burst (FUN_00410460 at 0x420548, after FUN_0040c840 and FUN_0040d380) uses the shared cosmetic LCG. Seeded replays with the prepared pose reproduce the Original's cosmetic end states at tick 499 (62 draws) and tick 584 (hit draw plus 68 draws), and the seed-zero A1 capture matches RNG end state and nine particle velocities to binary32 precision. Round 23: the cluster fragment draw at 697 replays with the seed (3539360597 to 159719620); the drive loop, QA fixtures and hosted cars run the burst through run_fun_destroyed_pass (unit-tested, not captured). Open: particle ring positions and object assignments for Fun are not drawn; pre-race tick -1 draws are seeded, not reproduced. N2 matches all 68 burst draws at tick 648 before the active driver skid pass.",
    "evidence": [
     "analysis/evidence/MCR-13-PROJECTILE-IMPACT-SLOTS.md",
-    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md"
+    "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_004103a0": {
@@ -1165,7 +1168,7 @@
   },
   "fn_0040ab00": {
    "fidelity": "verified_indirect",
-   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment.",
+   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
@@ -1206,7 +1209,7 @@
   },
   "fn_00408470": {
    "fidelity": "verified_bounded",
-   "scope": "The type-3 push scope is unchanged. The signed +0xb0c clock matches every sampled world-41 control and R228 update across 120 inactive updates and reactivation. Pre-tick-0 baseline inferred in QA. Other activation guards remain open. ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial also matches the inactive interval 2801..2920 inclusive and reactivation on the following tick.",
+   "scope": "The type-3 push scope is unchanged. The signed +0xb0c clock matches every sampled world-41 control and R228 update across 120 inactive updates and reactivation. Pre-tick-0 baseline inferred in QA. Other activation guards remain open. ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial also matches the inactive interval 2801..2920 inclusive and reactivation on the following tick. N2 checks the 120-update inactive countdown and E3 exercises the signed attribution clock on adjacent updates.",
    "evidence": [
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
     "analysis/evidence/QA-STATE-ORACLE.md"
@@ -1214,10 +1217,11 @@
   },
   "fn_0040e550": {
    "fidelity": "verified_bounded",
-   "scope": "One prepared world-46 hazard contact matches 60 to 40 health at tick 539. Attribution after a prior opponent hit follows the push of +0xaa4 at 0x40e55d..0x40e563 and a native regression. The mixed case is unobserved.",
+   "scope": "One prepared world-46 hazard contact matches 60 to 40 health at tick 539. Attribution after a prior opponent hit follows the push of +0xaa4 at 0x40e55d..0x40e563 and a native regression. The mixed case is unobserved. E3 checks a fresh type-2 hazard after a hit by another driver, with and without protection.",
    "evidence": [
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-    "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md"
+    "analysis/evidence/MCR-13-OPEN-ITEMS-ROUND13.md",
+    "analysis/evidence/QA-STATE-ORACLE.md"
    ]
   },
   "fn_0040ed20": {
@@ -1238,6 +1242,13 @@
   "fn_00421250": {
    "fidelity": "verified_bounded",
    "scope": "Per-driver scales match the signed mean progress calculation on the two-driver Easy Versus course-0 replay.",
+   "evidence": [
+    "analysis/evidence/QA-STATE-ORACLE.md"
+   ]
+  },
+  "fn_0040eb50": {
+   "fidelity": "verified_bounded",
+   "scope": "E3 compares Deathmatch points and the victim column for two eligible drivers.",
    "evidence": [
     "analysis/evidence/QA-STATE-ORACLE.md"
    ]

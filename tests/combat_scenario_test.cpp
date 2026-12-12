@@ -640,6 +640,7 @@ int main() {
               "kill: session records one elimination for the shooter");
         check(respawn_tick == destroyed_tick + 120U,
               "respawn: participant re-enters 120 updates after destruction");
+        check(!sc.low_health_latched(1U), "respawn clears the cosmetic low-health latch");
         check(sc.car(1U).car_active && sc.car(1U).current_health == sc.car(1U).max_health,
               "respawn: participant is active at full health");
         check(!sc.attribution().source(1U).has_value() && sc.car(1U).fun_last_damage_source == -1,

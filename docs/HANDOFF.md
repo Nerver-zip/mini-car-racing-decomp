@@ -18,14 +18,16 @@ simulation behavior. CTest covers the schema without media. The full gate
 uses private ORC1 captures, the canonical DAT and a headless producer.
 The [readiness plan](QA-OPPONENT-READINESS.md) tracks the remaining
 work before opponent AI. The [suite](QA-HARNESS.md#run-a-comparison-suite)
-checks two independent world-41 grid scripts, including pair phases,
+checks independent world-41 grid scripts, including pair phases,
 both RNG streams and world slots. Nine prepared windows have fresh
 references. Four additional [driving boundaries](../analysis/evidence/QA-STATE-ORACLE.md#driving-boundaries-and-recovery)
 pass through reverse, loss and recovery of grip, spin and Time Trial
 reactivation. The [Versus handoff](QA-HARNESS.md#recorded-versus-decisions)
 replays one full Easy lap with P1 driving from recorded commands.
 Route identity, the moving Ram-Booster control and 1,728 isolated
-upgrade configurations now have separate checks. Keep live decisions
+upgrade configurations now have separate checks. [N2 and E3](../analysis/evidence/QA-STATE-ORACLE.md#two-driver-actions-and-recovery)
+exercise swapped and simultaneous actions, P1 reactivation and 60
+isolated credit and damage trials. Keep live decisions
 disabled until the remaining interaction matrix passes. A filtered
 pass cannot certify the full matrix.
 

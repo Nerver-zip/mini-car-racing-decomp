@@ -13,7 +13,7 @@ COLUMNS = (*FLOATS, "health", "cause", "damage_timer")
 SOURCES = {name: (kind, offset) for kind, name, offset in fc.CAR}
 PHASES = ("motion", "pairs")
 EVENT_KEYS = ("phase", "sequence", "kind", "actor", "subject", "amount", "blocked")
-EVENTS = tuple(Field(key, key, "FUN_0040d9b0", "u32") for key in EVENT_KEYS)
+EVENTS = tuple(Field(key, key, "coordinator transition", "u32") for key in EVENT_KEYS)
 FIELDS = tuple(Field(f"{phase}.p{i}.{key}", key, f"car+{offset:#x}", kind,
                      1e-6 if key in FLOATS else 0., f"vehicle[{i}]")
                for phase in PHASES for i in range(2) for key in COLUMNS
@@ -75,7 +75,7 @@ def native(lines, end):
         events = []
         while row and row.startswith("E,"):
             kind, update, *event = row.split(",")
-            fc.require(int(update) == tick and len(events) < 2, f"misplaced pair event at {tick}")
+            fc.require(int(update) == tick and len(events) < 8, f"misplaced grid event at {tick}")
             events.append(dict(zip(EVENT_KEYS, map(int, event), strict=True)))
             row = next(rows, None)
         yield Sample(tick, values, {"events": events})

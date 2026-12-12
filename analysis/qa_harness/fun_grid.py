@@ -8,12 +8,12 @@ from . import fun_capture as fc, fun_grid_contact as contact, fun_repeat
 from .drive_oracle import verify_dat
 from .state_oracle import Field, Sample, compare
 
-SCHEMA = "mcr.fun-grid.v1"
+SCHEMA = "mcr.fun-grid.v2"
 COLUMNS = tuple("""
 x y z vx vy vz speed yaw forward_x forward_y pitch roll steer_target throttle_target steer throttle
 grip grounded layer face surface active health health_limit cause damage_timer score respawn glue
 recovery booster emp_mask emp0 emp1 emp2 emp3 emp4 emp5 front0_ammo front1_ammo front2_ammo
-rear_ammo extra_ammo protection
+rear_ammo extra_ammo protection low_health
 """.split())
 # Same absolute budget as the prepared pose comparison. Sampled controls are exact.
 BOUNDED = frozenset("x y z vx vy vz speed yaw forward_x forward_y pitch roll".split())
@@ -66,7 +66,8 @@ GAME = (Field("gameplay", "word", "0x46f1ec", "u32", entity="race"),
 POOLS = {key: fun_repeat.POOLS[key] for key in ("objects", "rng")}
 INITIAL = (0x421b78, 0x421b99, 0x421bb6, 0x421bd3)
 REPLACEMENT = (0x422e56, 0x422e77, 0x422e94, 0x422eb1)
-COSMETIC = (0x40f839, 0x409b50, 0x439919, 0x439962, 0x40b770)
+COSMETIC = (0x40f839, 0x409b50, 0x439919, 0x439962, 0x40b770,
+            0x41048e, 0x4104c5, 0x4104dc, 0x4104f9, 0x410583, 0x4105a5, 0x4105c7)
 
 
 def reference_world(capture):
@@ -143,6 +144,56 @@ def export_rows(text, drivers, end):
     return contact.attach(rows, contact.native(phases, end))
 
 
+def transitions(rows, drivers, timeline):
+    """Observe transitions in coordinator order on the unsaturated Deathmatch grid."""
+    previous = None
+    for row in rows:
+        if row.tick >= 0:
+            events = []
+
+            def add(phase, kind, actor, subject, amount, blocked=0):
+                events.append(dict(phase=phase, sequence=len(events), kind=kind,
+                                   actor=actor, subject=subject, amount=amount, blocked=blocked))
+
+            v, before = row.values, previous.values
+            for i in range(drivers):
+                if v[f"p{i}.active"] and not before[f"p{i}.active"]:
+                    add(0, 3, i, i, v[f"p{i}.health"])
+            for request in row.pools["events"]:
+                add(1, 1, request["actor"], request["subject"], request["amount"])
+            occupied = {o["slot"] for o in previous.pools["objects"]}
+            for i in range(drivers):
+                if v[f"p{i}.rear_ammo"] < before[f"p{i}.rear_ammo"]:
+                    placed = sum(o["slot"] not in occupied and o["owner"] == i
+                                 for o in row.pools["objects"])
+                    add(2, 2, i, i, placed)
+            for i in range(drivers):
+                if not v[f"p{i}.active"] and before[f"p{i}.active"]:
+                    actor = v[f"p{i}.cause"]
+                    add(3, 4, actor if actor >= 0 else 255, i, int(actor >= 0))
+            row.pools["events"] = events
+            timeline.extend(dict(tick=row.tick, **event) for event in events)
+        previous = row
+        yield row
+
+
+def verify_transitions(case, timeline, frames):
+    if case.deployments:
+        actual = tuple((e["tick"], e["actor"], e["amount"]) for e in timeline if e["kind"] == 2)
+        fc.require(actual == tuple((t, i, 1) for t, i in case.deployments),
+                   "missing or reordered two-driver deployments")
+    if case.recovery:
+        death, revive, victim, source = case.recovery
+        changes = [(e["tick"], e["kind"], e["subject"], e["actor"])
+                   for e in timeline if e["kind"] in (3, 4)]
+        # The grid and initialization samples precede tick zero.
+        fc.require(changes == [(death, 4, victim, source), (revive, 3, victim, victim)]
+                   and frames[death+2].car(source, 0xaf4) == 1
+                   and frames[revive+2].car(victim, 0x898, "f") == 1
+                   and frames[revive+2].car(victim, 0x738, "d") > 0,
+                   "missing credit or first renewed control")
+
+
 def check(source, native, dat, case, *, strict=False):
     capture = fc.load_capture(source)
     plan = capture.plan
@@ -159,14 +210,18 @@ def check(source, native, dat, case, *, strict=False):
     fc.require(drivers == 2 and channel in capture.manifest["outputs"] and
                all(fc.loadout(buy)[2] != 2 for _, buy in plan["roster"]),
                "close-pair diagnostics require two unshielded drivers and a verified call trace")
+    fc.require(all(not f.shot_count for f in capture.checkpoints), "unexpected grid projectile")
     pairs = contact.reference((source/"qa-io"/channel).read_bytes(), plan["end"])
-    original = contact.attach(combined(reference(capture.checkpoints), reference_world(capture)), pairs)
+    attached = contact.attach(combined(reference(capture.checkpoints), reference_world(capture)), pairs)
+    timeline = []
+    original = transitions(attached, drivers, timeline)
     pools = POOLS | {"contact": contact.FIELDS, "events": contact.EVENTS}
     report = compare(fields(drivers) + GAME, original,
                      export_rows(process.stdout, drivers, plan["end"]), pools=pools,
                      expected=plan["end"] + 3, start=-2, strict=strict)
-    report.update(schema=SCHEMA, game_draws=capture.checkpoints[-1].counter, object_slots=fc.OBJECTS,
-                  pair_damage_requests=report["statistics"].get("events.kind", {}).get("samples", 0),
+    verify_transitions(case, timeline, capture.checkpoints)
+    report.update(schema=SCHEMA, transitions=timeline, game_draws=capture.checkpoints[-1].counter, object_slots=fc.OBJECTS,
+                  pair_damage_requests=sum(event["kind"] == 1 for event in timeline),
                   cosmetic_draws=sum(row[3] == 2 for row, _ in capture.draws),
                   active_object_observations=report["statistics"].get("objects.slot", {}).get("samples", 0),
                   mode="native-grid", evidence_class=plan["class"], run=capture.identity,

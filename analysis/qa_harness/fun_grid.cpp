@@ -41,7 +41,8 @@ CombatScriptInput request(unsigned mask) {
     return result;
 }
 
-void emit(int tick, int player, const OriginalVehicleState& s, const FunRefillState& inventory, int score) {
+void emit(int tick, int player, const OriginalVehicleState& s, const FunRefillState& inventory, int score,
+          bool low_health = false) {
     std::cout << tick << ',' << player;
     const auto out = [](auto v) { std::cout << ',' << +v; };
     out(s.pos_x); out(s.pos_y); out(s.pos_z); out(s.vel_x); out(s.vel_y); out(s.vel_z);
@@ -55,7 +56,7 @@ void emit(int tick, int player, const OriginalVehicleState& s, const FunRefillSt
     out(s.recovery_timer); out(s.booster_timer); out(s.emp.mask);
     for (auto value : s.emp.remaining) out(value);
     for (const auto& slot : inventory.front) out(slot.remaining);
-    out(inventory.rear_remaining); out(inventory.extra_remaining); out(inventory.special_remaining);
+    out(inventory.rear_remaining); out(inventory.extra_remaining); out(inventory.special_remaining); out(low_health);
     std::cout << '\n';
 }
 // Consumer tags are independent of the original call addresses. The Python
@@ -97,7 +98,8 @@ struct SkidDraws {
     int tick{};
     static void step(void* data, FunVehiclePhase phase, std::uint8_t i, const OriginalVehicleState& state) {
         auto& self = *static_cast<SkidDraws*>(data);
-        if (phase == FunVehiclePhase::contact) {
+        if (phase == FunVehiclePhase::contact) return;
+        if (phase == FunVehiclePhase::finalize) {
             self.update(i, state);
             return;
         }
@@ -264,14 +266,32 @@ int main(int argc, char** argv) try {
         const auto& row = simulation.step(SkidDraws::step, &skids);
         unsigned sequence{};
         for (const auto& event : row.events) {
-            if (event.kind != CombatEventKind::vehicle_collision) continue;
-            std::cout << "E," << t << ",1," << sequence++ << ",1," << +event.source.value()
-                      << ',' << +event.participant << ',' << event.count << ',' << event.blocked << '\n';
+            const auto emit_event = [&](int phase, int kind, int actor, int value) {
+                std::cout << "E," << t << ',' << phase << ',' << sequence++ << ',' << kind
+                          << ',' << actor << ',' << +event.participant << ',' << value
+                          << ',' << event.blocked << '\n';
+            };
+            switch (event.kind) {
+            case CombatEventKind::respawned:
+                emit_event(0, 3, event.participant, simulation.car(event.participant).current_health);
+                break;
+            case CombatEventKind::vehicle_collision:
+                emit_event(1, 1, event.source.value(), event.count);
+                break;
+            case CombatEventKind::rear_charge:
+                emit_event(2, 2, event.participant, event.count);
+                break;
+            case CombatEventKind::destroyed:
+                emit_event(3, 4, event.source.value_or(255U), event.credited);
+                break;
+            default: throw std::runtime_error("unsupported rear event in independent grid");
+            }
         }
         skids.pool.step_lifetimes();
         emit_objects(t, simulation, drivers, gameplay, events, cosmetic);
         for (const auto& p : row.participants)
-            emit(t, p.id, simulation.car(p.id), simulation.equipment(p.id), simulation.session().score(p.id));
+            emit(t, p.id, simulation.car(p.id), simulation.equipment(p.id), simulation.session().score(p.id),
+                 simulation.low_health_latched(p.id));
     }
     return std::cout ? 0 : 2;
 } catch (const std::exception& error) {

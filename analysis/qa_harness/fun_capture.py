@@ -42,7 +42,7 @@ CAR = (
     *(("u8", s, offset) for s, offset in (
         ("active", 0x795), ("grounded", 0x7a5), ("glue", 0x7a6), ("grip", 0x8b4),
         ("crossed_start", 0xad1), ("finish_lock", 0xad3), ("ram", 0xb08),
-        ("armor", 0xb09), ("protection", 0xb8c))),
+        ("armor", 0xb09), ("protection", 0xb8c), ("low_health", 0xa14))),
     *(("i32", s, offset) for s, offset in (
         ("layer", 0x7b8), ("surface", 0x7c8), ("face", 0xb60), ("booster", 0x874),
         ("recovery", 0x878), ("buttons", 0x89c), ("health_limit", 0x904), ("health", 0x908),

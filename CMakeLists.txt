@@ -1091,6 +1091,8 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_fun_pair_replay PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_versus_replay analysis/qa_harness/versus_replay.cpp)
     target_link_libraries(mcr_versus_replay PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
+    add_executable(mcr_damage_oracle analysis/qa_harness/damage_oracle.cpp)
+    target_link_libraries(mcr_damage_oracle PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_state_oracle analysis/qa_harness/state_oracle.cpp)
     target_link_libraries(mcr_state_oracle PRIVATE mcr_vehicle_simulation)
 
@@ -1242,6 +1244,9 @@ if(MCR_BUILD_TESTS)
       add_test(NAME state-oracle-suite-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_oracle_suite.py")
+      add_test(NAME state-oracle-damage-unit
+        COMMAND "${CMAKE_COMMAND}" -E env "MCR_QA_DAMAGE=$<TARGET_FILE:mcr_damage_oracle>"
+                "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_damage_oracle.py")
       add_test(NAME state-oracle-fun-capture-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_capture.py")
@@ -1252,14 +1257,15 @@ if(MCR_BUILD_TESTS)
                   replay "${scenario}" --native "$<TARGET_FILE:mcr_fun_pair_replay>" --local)
         set_tests_properties(state-oracle-local-fun-${scenario} PROPERTIES SKIP_RETURN_CODE 77)
       endforeach()
-      foreach(scenario IN ITEMS n1 n1-control moving-ram moving-ram-control)
+      foreach(scenario IN ITEMS n1 n1-control moving-ram moving-ram-control
+                                n2-p0 n2-p1 n2-both n2-recovery)
         add_test(NAME state-oracle-local-grid-${scenario}
           COMMAND "${Python3_EXECUTABLE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"
                   grid "${scenario}" --native "$<TARGET_FILE:mcr_fun_grid>" --local)
         set_tests_properties(state-oracle-local-grid-${scenario} PROPERTIES SKIP_RETURN_CODE 77)
       endforeach()
-      foreach(scenario IN ITEMS r225 n1 n1-control)
+      foreach(scenario IN ITEMS r225 n1 n1-control n2-recovery)
         add_test(NAME state-oracle-local-repeat-${scenario}
           COMMAND "${Python3_EXECUTABLE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"

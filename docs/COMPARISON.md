@@ -96,6 +96,10 @@ its own offline decision comparison. Native substitution uses strict
 bits and ordered events, including the deliberate one-tick change.
 Upgrade case E2 is an isolated comparison of original arithmetic with
 native parameters. Keep garage purchases and live driving separate.
+The [N2 and E3 checks](../analysis/evidence/QA-STATE-ORACLE.md#two-driver-actions-and-recovery)
+pair natural two-driver runs with strict single-step credit tests. Count
+the first controllable tick, cause, clock, latch and point separately.
+A synthetic barrier amount only exercises the downstream branches.
 
 ## Recording a comparison
 

@@ -44,6 +44,8 @@ class Case:
     extra: tuple = ()
     world: int = 41
     audio: bool = False
+    deployments: tuple = ()
+    recovery: tuple = ()
 
     def arguments(self):
         args = ["--end-tick", str(self.end), "--world", str(self.world),
@@ -106,6 +108,15 @@ PLANS = {
                  DROP, pose=REAR, extra=PENALTY, audio=True),
     "r228": Case(800, ((6, "defense:5"), (4, None)), ("health:0:621:-20", "health:0:741:80"),
                  ((530, 536, 128), (537, 570, 1), (570, 650, 2)), pose=REAR, extra=PENALTY, audio=True),
+    "n2-recovery": Case(850, ((4, "special:1"), (0, None)),
+                        ("moving:0", "moving:1", "health:1:648:-1", "health:1:768:60"),
+                        ((500, 850, 1),), ((500, 560, 9), (560, 850, 1)), recovery=(648, 768, 1, 0)),
+    **{f"n2-{order}": Case(640, ((4, "defense:1"), (4, "defense:1")),
+                          ("moving:0", "moving:1", "health:0:586:99", "health:1:586:97"),
+                          ((500, 640, 1), (a, a+6, 128)),
+                          ((480, 570, 9), (570, 640, 1), (b, b+6, 128)),
+                          deployments=tuple(sorted(((a+4, 0), (b+4, 1)))))
+       for order, a, b in (("p0", 500, 506), ("p1", 506, 500), ("both", 500, 500))},
     "n1": Case(640, ((4, "defense:1"), (0, None)), ("moving:1", "health:0:584:94"),
                DRIVE, ((500, 580, 9), (580, 640, 1))),
     "moving-ram": Case(640, ((4, "special:1"), (0, None)),

@@ -125,7 +125,7 @@ struct FunVehicleUpdate {
     bool reapply_each_tick{}; // Versus computer latch at 0x403899 / 0x403ddd
 };
 
-enum class FunVehiclePhase { motion, pairs, contact };
+enum class FunVehiclePhase { motion, pairs, contact, finalize };
 using FunVehicleObserver = void (*)(void*, FunVehiclePhase, std::uint8_t, const OriginalVehicleState&);
 
 // Each member is borrowed through the call. Drivers arrive in coordinator

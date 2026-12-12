@@ -382,6 +382,7 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
         (void)p.lifecycle.pre_step(p.car, p.spec.respawns);
         if (!was_active && p.car.car_active) {
             combat_.clear(p.spec.id);
+            p.low_health.clear();  // +0xa14 at 0x40ab56
             record.events.push_back({CombatEventKind::respawned, p.spec.id});
         }
     }
@@ -393,7 +394,7 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
         vehicle_updates_.push_back({
             {spec.id, &p.car, &p.equipment, {spec.collision_extents, spec.collision_mass}},
             p.params, input_at(spec.script, tick_).vehicle,
-            p.car.car_active ? FunMotion::drive : FunMotion::inactive});
+            p.car.car_active ? FunMotion::drive : FunMotion::inactive, nullptr, nullptr, true});
     }
     const auto collisions = step_fun_vehicles(course_, vehicle_updates_,
         vehicle_collisions_ && tick_ >= vehicle_collision_first_tick_, combat_, observer, context,
@@ -615,7 +616,7 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
                                   FunDestructionPose{anchor[0], anchor[1], anchor[2],
                                                      p.car.vel_x, p.car.vel_y, p.car.vel_z,
                                                      static_cast<std::uint8_t>(p.car.current_layer)},
-                                  impact_effects_);
+                                  impact_effects_, cosmetic_observer_);
             const auto source_index = combat_.source(p.spec.id);
             const bool eligible = !p.car.finish_lock;
             combat_.finalize_destruction(p.spec.id, p.car, session_, eligible);
@@ -625,6 +626,11 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
             record.events.push_back(event);
         }
         if (session_.finished()) p.car.finish_lock = true;
+    }
+    // 0x420714 runs after the destruction pass for the entire grid.
+    // 0x40b4c8 suppresses skid emission from newly destroyed cars.
+    for (auto& p : participants_) {
+        if (observer) observer(context, FunVehiclePhase::finalize, p.spec.id, p.car);
         p.low_health.tick(p.car.current_health, p.car.car_active, cosmetic_rng_,
                           static_cast<std::uint8_t>(p.car.current_layer), cosmetic_observer_);
     }

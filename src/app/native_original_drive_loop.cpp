@@ -1100,7 +1100,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             if (fun_lifecycle) {
                 const bool was_active = state.car_active;
                 run_physics = fun_lifecycle->pre_step(state);
-                if (!was_active && state.car_active) fun_combat->clear(kLocalParticipant);
+                if (!was_active && state.car_active) {
+                    fun_combat->clear(kLocalParticipant);
+                    if (fun_low_health) fun_low_health->clear();  // 0x40ab56
+                }
             }
             if (qa_participants) {
                 const auto respawned = qa_participants->pre_step(*fun_combat);

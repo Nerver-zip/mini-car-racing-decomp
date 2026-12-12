@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from analysis.qa_harness import fun_capture as fc, fun_grid, fun_grid_contact as contact, fun_repeat
-from analysis.qa_harness.state_oracle import compare
+from analysis.qa_harness.state_oracle import Sample, compare
 from analysis.qa_harness.fun_cases import PLANS
 
 
@@ -107,6 +107,30 @@ class FunCaptureTest(unittest.TestCase):
         body[contact.ROW] = 1
         with self.assertRaisesRegex(ValueError, "pair header"):
             list(contact.reference(body, 0))
+
+    def test_simultaneous_deployment_has_two_ordered_events(self):
+        before = Sample(503, {"p0.active": 1, "p1.active": 1, "p0.rear_ammo": 1, "p1.rear_ammo": 1},
+                        {"objects": [], "events": []})
+        after = Sample(504, {"p0.active": 1, "p1.active": 1, "p0.rear_ammo": 0, "p1.rear_ammo": 0},
+                       {"objects": [{"slot": 25, "owner": 0}, {"slot": 26, "owner": 1}], "events": []})
+        timeline = []
+        # A preceding init sample has no observable coordinator transition.
+        list(fun_grid.transitions([dataclasses.replace(before, tick=-1), after], 2, timeline))
+        fun_grid.verify_transitions(PLANS["n2-both"], timeline, [])
+        for bad in (timeline[::-1], timeline[:1], [*timeline, timeline[-1]],
+                    [timeline[0], dict(timeline[1], amount=0)]):
+            with self.assertRaisesRegex(ValueError, "deployments"):
+                fun_grid.verify_transitions(PLANS["n2-both"], bad, [])
+        with self.assertRaisesRegex(ValueError, "deployments"):
+            fun_grid.verify_transitions(PLANS["n2-p1"], timeline, [])
+
+    def test_charge_mutation_identifies_third_driver(self):
+        values = {f.name: (0.0 if f.kind.startswith("f") else 0) for f in fun_grid.fields(3)}
+        other = values | {"p2.front0_ammo": 1}
+        diff = compare(fun_grid.fields(3), [Sample(0, values)], [Sample(0, other)],
+                       expected=1, strict=True)["first_divergence"]
+        self.assertEqual((diff["tick"], diff["entity"], diff["field"]),
+                         (0, "vehicle[2]", "p2.front0_ammo"))
 
     def test_same_armor_and_steering_cannot_hide_wrong_model(self):
         b, p = fixture()
