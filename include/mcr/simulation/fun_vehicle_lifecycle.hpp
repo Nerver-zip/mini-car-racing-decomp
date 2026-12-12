@@ -77,6 +77,7 @@ private:
                 car.forward_x = initial_.forward_x; car.forward_y = initial_.forward_y;
             }
         }
+        car.low_health.clear();  // 0x40ab56
         car.current_health = car.max_health;
         car.fun_last_damage_source = -1;  // 0x40ab62 leaves +0xb0c alone.
         car.fun_self_damage_penalty = false;

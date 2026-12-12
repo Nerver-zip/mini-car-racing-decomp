@@ -208,6 +208,11 @@ void test_fatal_damage_uses_destroyed_lifecycle() {
     car.vel_x = 0.75;
     car.vel_y = -1.5;
     car.vel_z = -0.5;
+    car.current_health = 29;
+    std::uint32_t smoke_rng = 0;
+    car.step_damage_smoke(&smoke_rng);
+    car.step_damage_smoke(&smoke_rng);
+    CHECK(car.low_health.particles()[0].active);
     car.current_health = -1;
     tick(s, car);
     CHECK(!car.car_active && s.driver().destroyed_count == 1);
@@ -220,8 +225,13 @@ void test_fatal_damage_uses_destroyed_lifecycle() {
     CHECK(!s.driver().false_start);
 
     int guard = 0;
-    while (!car.car_active && guard++ < 1000) tick(s, car);
+    while (!car.car_active && guard++ < 1000) {
+        tick(s, car);
+        car.step_damage_smoke(&smoke_rng);
+    }
     CHECK(car.car_active && car.current_health == 80);
+    CHECK(!car.low_health.latched() && !car.low_health.particles()[0].active);
+    CHECK(car.low_health.particle_cursor() == 1);
     CHECK(s.driver().explosion_age == -1);
     CHECK(s.driver().has_respawn_pose);
     CHECK(std::abs(s.driver().respawn_x - car.pos_x) < 1e-9);

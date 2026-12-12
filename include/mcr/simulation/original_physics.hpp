@@ -6,6 +6,7 @@
 #include "mcr/formats/asphalt_duell_mesh_payload.hpp"
 #include "mcr/simulation/vehicle_attributes.hpp"
 #include "mcr/simulation/fun_emp_state.hpp"
+#include "mcr/simulation/fun_low_health_latch.hpp"
 
 #include <array>
 #include <cstddef>
@@ -461,6 +462,13 @@ struct OriginalVehicleState {
     std::optional<std::array<float, 2U>> nitro_nozzle_lateral;
     std::array<std::array<float, 3U>, 24U> low_health_emitter_history{};
     std::uint8_t low_health_emitter_history_size{};
+    FunLowHealthLatch low_health{};
+
+    // Once per fixed update after damage and destruction, even while inactive.
+    void step_damage_smoke(std::uint32_t* cosmetic_rng, FunCosmeticObserver observer = {}) noexcept {
+        low_health.tick(current_health, car_active, cosmetic_rng,
+                        static_cast<std::uint8_t>(current_layer), observer);
+    }
 
     // Visual & control state
     float visual_steer_angle{};

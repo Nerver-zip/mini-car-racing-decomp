@@ -901,6 +901,38 @@ void test_versus_finish_audio() {
     check(first == 1 && last == 1, "finish cues occur once through the runout");
 }
 
+void test_driver_damage_smoke() {
+    const auto world = ground_course(4.0F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < 2; ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(i ? 1.5 : -1.5, 0.0, 0.0);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+    }
+    for (unsigned damaged = 0; damaged < 2; ++damaged) {
+        grid[damaged].car.current_health = 29;
+        grid[1 - damaged].car.current_health = 30;
+        RaceDrivers race(world, grid);
+        std::array<RaceRequest, 2> requests{};
+        (void)race.step(requests); // neutral setup
+        (void)race.step(requests);
+        const auto& smoke = race.car(damaged).low_health;
+        check(smoke.latched() && smoke.particle_cursor() == 0,
+              "damage latches before the first smoke particle");
+        (void)race.step(requests);
+        const auto& first = smoke.particles()[0];
+        check(first.active && first.age == 1 && first.velocity_known,
+              "a damaged driver emits a renderable particle on the next tick");
+        for (int tick = 0; tick < 4; ++tick) (void)race.step(requests);
+        check(first.age == 5 && smoke.particle_cursor() == 2 &&
+              !race.car(1 - damaged).low_health.latched(),
+              "one smoke update per tick, independent of driver and controller");
+    }
+}
+
 void test_versus_equipment() {
     const auto world = ground_course(4.0F);
     std::array<RaceDriverSetup, 2> grid{};
@@ -974,6 +1006,7 @@ void test_versus_equipment() {
 
 int main() {
     test_versus_finish_audio();
+    test_driver_damage_smoke();
     test_versus_equipment();
     test_substitution();
     test_inputs_are_validated();

@@ -70,7 +70,6 @@ std::size_t FunExtraFrontHost::pre_step(FunCombatAttribution& combat) {
         (void)hosted.lifecycle.pre_step(hosted.car);
         if (!was_active && hosted.car.car_active) {
             combat.clear(hosted.spec.id);
-            hosted.low_health.clear();
             hosted.car.wheel_positions_valid = false;
             ++respawned;
         }
@@ -166,7 +165,7 @@ void FunExtraFrontHost::append_rear_targets(std::vector<RearContactTarget>& out)
     for (unsigned id = 1U; id < 8U; ++id)
         for (auto& hosted : hosted_)
             if (hosted.spec.id == id)
-                out.push_back({hosted.spec.id, hosted.car, hosted.spec.params, hosted.equipment, &hosted.low_health});
+                out.push_back({hosted.spec.id, hosted.car, hosted.spec.params, hosted.equipment});
 }
 
 void FunExtraFrontHost::append_refill_targets(std::vector<FunRefillWorld::Target>& out) {
@@ -175,7 +174,7 @@ void FunExtraFrontHost::append_refill_targets(std::vector<FunRefillWorld::Target
         for (auto& hosted : hosted_)
             if (hosted.spec.id == id)
                 out.push_back({hosted.spec.id, hosted.car, hosted.spec.params,
-                               hosted.equipment, &hosted.low_health});
+                               hosted.equipment});
 }
 
 bool FunExtraFrontHost::queue_cluster(std::uint8_t deployer, const std::array<float, 3U>& position) {
@@ -267,7 +266,7 @@ std::size_t FunExtraFrontHost::post_step(FunModeSession& session, FunCombatAttri
             ++destroyed;
         }
         if (session.finished()) hosted.car.finish_lock = true;
-        hosted.low_health.tick(hosted.car.current_health, hosted.car.car_active, cosmetic_rng, static_cast<std::uint8_t>(hosted.car.current_layer));
+        hosted.car.step_damage_smoke(cosmetic_rng);
     }
     return destroyed;
 }

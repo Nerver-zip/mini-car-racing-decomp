@@ -340,6 +340,10 @@ FunVehicleCollisionReport RaceDrivers::step(std::span<const RaceRequest> request
             }
         }
     }
+    // The per-car smoke pass follows destruction, including aging on inactive cars.
+    if (tick_ >= 0) {
+        for (auto& car : cars_) car.step_damage_smoke(&cosmetics_.state());
+    }
     update_race_movement_scales(sessions_, parameters_);
     if (tick_ >= 0) {
         std::array<VersusResultDriverState, 8> finish{};

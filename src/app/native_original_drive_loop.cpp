@@ -4,7 +4,6 @@
 #include "mcr/simulation/fun_vehicle_lifecycle.hpp"
 #include "mcr/simulation/fun_combat_attribution.hpp"
 #include "mcr/simulation/fun_extra.hpp"
-#include "mcr/simulation/fun_low_health_latch.hpp"
 #include "mcr/simulation/fun_course_objects.hpp"
 #include "mcr/simulation/fun_qa_stationary_participants.hpp"
 
@@ -335,10 +334,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         flag_object_clock_lease.world->use_shared_object_clock(&fun_object_clock);
     std::optional<simulation::FunRefillWorld> fun_refill;
     std::optional<simulation::FunRefillState> fun_equipment;
-    // Original +0xa14 low-health latch of the local car. State only: the
-    // presentation countdown and its cosmetic draws are modelled; the particle
-    // ring is not rendered. Armor Up clears the latch.
-    std::optional<simulation::FunLowHealthLatch> fun_low_health;
     // Process-level stream from the caller (or loop-local for standalone runs).
     // Only the first Fun launch seeds it; setup, restarts and mode switches
     // continue the same state, as the original's coordinator does.
@@ -490,7 +485,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     };
     if (fun_session && options.fun_equipment) {
         fun_refill.emplace(context.collision_world, &fun_object_clock);
-        fun_low_health.emplace();
         reset_fun_refill();
     }
     if (fun_session && std::getenv("MCR_QA_FUN_TELEMETRY"))
@@ -710,7 +704,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             if (qa_participants) qa_participants->reset();
             if (options.fun_world) options.fun_world->reset();
             reset_fun_refill();
-            if (fun_low_health) fun_low_health->clear();
             if (options.fun_world && callbacks.on_fun_world) callbacks.on_fun_world(*options.fun_world);
             if (callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
         }
@@ -768,7 +761,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     };
     log_fun_pose();
     if (qa_participants && callbacks.on_fun_qa_target)
-        callbacks.on_fun_qa_target(qa_participants->car(0), qa_participants->low_health(0));
+        callbacks.on_fun_qa_target(qa_participants->car(0));
     callbacks.update_scene(state, skidmarks, smoke_pool);
     ++scene_updates;
     if (options.playback_replay) {
@@ -1154,7 +1147,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 run_physics = fun_lifecycle->pre_step(state);
                 if (!was_active && state.car_active) {
                     fun_combat->clear(kLocalParticipant);
-                    if (fun_low_health) fun_low_health->clear();  // 0x40ab56
                 }
             }
             if (qa_participants) {
@@ -1609,7 +1601,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (fun_rear_mines && fun_equipment) {
                     std::vector<simulation::RearContactTarget> rear_targets;
                     rear_targets.push_back({kLocalParticipant, state, context.parameters,
-                                            *fun_equipment, fun_low_health ? &*fun_low_health : nullptr});
+                                            *fun_equipment});
                     if (qa_participants) qa_participants->append_rear_targets(rear_targets);
                     if (extra_front) extra_front->append_rear_targets(rear_targets);
                     // The ground flag and the static course objects join this pass (stage_update
@@ -1713,11 +1705,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 if (extra_front)
                     extra_front->post_step(*fun_session, *fun_combat, &cosmetic_rng.state(),
                                            coordinator_tick, &projectile_impacts);
-                // Latch evaluated after every destroyed pass of this update (0x420653 follows the
-                // destroyed loop in FUN_004201b0). The exact position in the tick is unverified. A
-                // destroyed car is latched again in the same evaluation (see the latch header).
-                if (fun_low_health)
-                    fun_low_health->tick(state.current_health, state.car_active, &cosmetic_rng.state(), static_cast<std::uint8_t>(state.current_layer));
                 if (fun_refill && fun_equipment) {
                     const auto positions = refill_car_positions();
                     const auto spawned_pickups = fun_refill->replace(positions, collected_pickups, fun_rng.state());
@@ -1780,6 +1767,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     log_fun_pose();
                 if (callbacks.on_fun_session) callbacks.on_fun_session(*fun_session);
             }
+            // A grid advances every car in RaceDrivers, including the local one.
+            if (!versus) {
+                auto& car = hud_shadow_authoritative ? hud_shadow_state : state;
+                car.step_damage_smoke(&cosmetic_rng.state());
+            }
             skidmarks.step_lifetimes(1);
             ++processed_steps;
             if (telemetry.is_open()) write_telemetry(telemetry, state, skidmarks, input,
@@ -1810,7 +1802,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             const auto& presentation_state =
                 hud_shadow_authoritative ? hud_shadow_state : state;
             if (qa_participants && callbacks.on_fun_qa_target)
-                callbacks.on_fun_qa_target(qa_participants->car(0), qa_participants->low_health(0));
+                callbacks.on_fun_qa_target(qa_participants->car(0));
             if (callbacks.on_fun_laser_impacts) {
                 std::vector<simulation::FunLaserImpactVisual> visuals;
                 for (const auto& effect : laser_impacts.effects()) {
@@ -1883,8 +1875,6 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 }
                 callbacks.on_fun_emp_impacts(visuals);
             }
-            if (fun_low_health && callbacks.on_fun_low_health)
-                callbacks.on_fun_low_health(presentation_state, *fun_low_health);
             callbacks.update_scene(presentation_state, skidmarks, smoke_pool);
             ++scene_updates;
             scene_changed = false;

@@ -14,6 +14,15 @@
 
 namespace mcr::simulation {
 
+// Definition 9 (Armor Up) contact, 0x410034..0x410081: the latch is cleared,
+// health becomes the upgraded maximum (+0x904 -> +0x908, equal to max_health
+// in this model) without comparing with the current health. The caller
+// consumes the object.
+inline void fun_armor_up_pickup(OriginalVehicleState& car) noexcept {
+    car.low_health.clear();
+    car.current_health = car.max_health;
+}
+
 // Definitions 9 and 10 / interaction kinds 21 and 22.
 // The caller owns the course and RNG and decides when the session is active.
 class FunRefillWorld {
@@ -31,7 +40,6 @@ public:
         OriginalVehicleState& car;
         const OriginalVehicleParameters& params;
         FunRefillState& equipment;
-        FunLowHealthLatch* latch{};
     };
     explicit FunRefillWorld(const CourseCollisionWorld& course, FunObjectClock* clock = nullptr)
         : course_(course), clock_(clock ? clock : &local_clock_) {}
@@ -90,8 +98,7 @@ public:
         if (item.definition == 5U) {
             ++collected.event_zero; // 0x40fe04 calls 0x40eb50(0)
         } else if (item.definition == 9U) {
-            if (target.latch) fun_armor_up_pickup(target.car, *target.latch);
-            else target.car.current_health = target.car.max_health;
+            fun_armor_up_pickup(target.car);
             ++armor_collected_;
             ++collected.armor;
         } else {
@@ -113,8 +120,6 @@ public:
 
     // Both pickups use contact radius 0.05. The recorded world-41 ammo
     // object is raised by 0.01 after placement; other themes remain unverified.
-    // `latch` is the original +0xa14 low-health latch of this car; when given,
-    // Armor Up clears it (0x41005e). The latch has no gameplay effect.
     Collected collect(std::span<Target> targets) {
         prune_evicted();
         Collected collected{};
@@ -146,8 +151,8 @@ public:
     }
 
     Collected collect(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                      FunRefillState& equipment, FunLowHealthLatch* latch = nullptr) {
-        Target target{0U, car, params, equipment, latch};
+                      FunRefillState& equipment) {
+        Target target{0U, car, params, equipment};
         return collect(std::span<Target>(&target, 1U));
     }
 
@@ -175,9 +180,8 @@ public:
     }
 
     std::size_t update(OriginalVehicleState& car, const OriginalVehicleParameters& params,
-                       FunRefillState& equipment, std::uint32_t& rng,
-                       FunLowHealthLatch* latch = nullptr) {
-        const auto collected = collect(car, params, equipment, latch);
+                       FunRefillState& equipment, std::uint32_t& rng) {
+        const auto collected = collect(car, params, equipment);
         replace(car, collected, rng);
         return collected.total();
     }

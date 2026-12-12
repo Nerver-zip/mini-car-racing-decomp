@@ -68,7 +68,6 @@ struct RearContactTarget {
     OriginalVehicleState& car;
     const OriginalVehicleParameters& params;
     FunRefillState& equipment;
-    FunLowHealthLatch* latch{};
 };
 
 // Bounded standard-mine/oil/glue/EMP/cluster placement and contact path from
@@ -338,7 +337,7 @@ public:
                 if (!entry.mine) {
                     if (!pickup_consumed[entry.pickup]) {
                         FunRefillWorld::Target pickup_target{target.participant, target.car, target.params,
-                                                            target.equipment, target.latch};
+                                                            target.equipment};
                         const auto& item = pickups->objects()[entry.pickup];
                         pickup_consumed[entry.pickup] = pickups->collect_item(entry.pickup, pickup_target, *collected);
                         if (pickup_consumed[entry.pickup])

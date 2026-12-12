@@ -3177,9 +3177,6 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::vector<std::array<std::int32_t, 3U>> emp_depth_trace;
         std::optional<simulation::OriginalVehicleState> qa_target_view;
         std::optional<render::NativePickerProjection> qa_target_projection;
-        std::optional<simulation::FunLowHealthLatch> qa_target_low_health;
-        std::optional<simulation::OriginalVehicleState> local_low_health_state;
-        std::optional<simulation::FunLowHealthLatch> local_low_health;
         std::vector<LoadedVehicle> versus_vehicle_scenes;
         std::vector<std::size_t> versus_scene_for_driver;
         std::vector<simulation::OriginalVehicleState> versus_car_states;
@@ -4721,9 +4718,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         original_camera_matrix[3],
                         {original_camera_matrix[4], original_camera_matrix[5], original_camera_matrix[6]},
                         original_camera_matrix[7], offsets_for_plume[0], offsets_for_plume[1]};
-                    const auto collect_plume = [&](const auto& car, const auto& latch) {
+                    const auto collect_plume = [&](const simulation::OriginalVehicleState& car) {
                         if (!low_health_sprite_bank || car.low_health_emitter_history_size < 24U) return;
-                        for (const auto& particle : latch.particles()) {
+                        for (const auto& particle : car.low_health.particles()) {
                             if (!particle.active || !particle.velocity_known) continue;
                             const auto position = simulation::original_low_health_particle_position(
                                 particle.age, 120, static_cast<std::int32_t>(low_health_sprite_bank->frames.size()),
@@ -4734,8 +4731,10 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             if (projected) plume_draws.push_back({*position, particle.layer, projected.point.depth});
                         }
                     };
-                    if (local_low_health_state && local_low_health) collect_plume(*local_low_health_state, *local_low_health);
-                    if (qa_target_view && qa_target_low_health) collect_plume(*qa_target_view, *qa_target_low_health);
+                    collect_plume(stepped_state);
+                    if (qa_target_view) collect_plume(*qa_target_view);
+                    for (std::size_t i = 1; i < versus_car_states.size(); ++i)
+                        collect_plume(versus_car_states[i]);
                     std::reverse(plume_draws.begin(), plume_draws.end());
                     std::stable_sort(plume_draws.begin(), plume_draws.end(),
                                      [](const auto& a, const auto& b) { return a.depth < b.depth; });
@@ -6086,15 +6085,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             original_callbacks.on_fun_emp_impacts = [&](std::span<const simulation::FunEmpImpactVisual> effects) {
                 emp_impact_visuals.assign(effects.begin(), effects.end());
             };
-            original_callbacks.on_fun_qa_target = [&](const simulation::OriginalVehicleState& target,
-                                                     const simulation::FunLowHealthLatch& latch) {
+            original_callbacks.on_fun_qa_target = [&](const simulation::OriginalVehicleState& target) {
                 qa_target_view = target;
-                qa_target_low_health = latch;
-            };
-            original_callbacks.on_fun_low_health = [&](const simulation::OriginalVehicleState& state,
-                                                       const simulation::FunLowHealthLatch& latch) {
-                local_low_health_state = state;
-                local_low_health = latch;
             };
             original_callbacks.on_fun_projectiles = [&](std::span<const simulation::FunFrontProjectileWorld::Shot> shots) {
                 fun_projectile_shots.clear();
@@ -6132,9 +6124,6 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             original_callbacks.on_reset = [&] {
                 laser_impact_visuals.clear();
                 emp_impact_visuals.clear();
-                qa_target_low_health.reset();
-                local_low_health_state.reset();
-                local_low_health.reset();
                 fun_projectile_shots.clear();
                 fun_rear_mines.clear();
                 driver_audio = {};
@@ -6505,11 +6494,11 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                                       << simulation::original_vehicle_visual_drift_roll(target)
                                       << " steer=" << target.visual_steer_angle
                                       << " spin=" << target.wheel_spin << '\n';
-                                if (qa_target_low_health) {
+                                {
                                     trace << "plume_history_size=" << unsigned(target.low_health_emitter_history_size)
-                                          << " cursor=" << qa_target_low_health->particle_cursor() << '\n';
-                                    for (std::size_t slot = 0; slot < qa_target_low_health->particles().size(); ++slot) {
-                                        const auto& item = qa_target_low_health->particles()[slot];
+                                          << " cursor=" << target.low_health.particle_cursor() << '\n';
+                                    for (std::size_t slot = 0; slot < target.low_health.particles().size(); ++slot) {
+                                        const auto& item = target.low_health.particles()[slot];
                                         if (!item.active || !item.velocity_known) continue;
                                         const auto position = simulation::original_low_health_particle_position(
                                             item.age, 120, 13, {}, item.velocity, target.low_health_emitter_history);

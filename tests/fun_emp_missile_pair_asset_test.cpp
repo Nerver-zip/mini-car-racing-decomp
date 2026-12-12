@@ -527,15 +527,14 @@ int main(int argc, char** argv) {
         car.forward_y = 1.0;
         car.current_health = 20;
         car.max_health = 60;
-        FunLowHealthLatch latch;
-        latch.tick(20, true);
+        car.step_damage_smoke(nullptr);
         FunRefillState gear{};
         FunRefillWorld pickups(course);
         pickups.probe_set_objects({{{{pickup_x, pickup_y, 0.0F}, 0U, 0}, 9U}});
-        const auto collected = pickups.collect(car, repair_car.params(0U), gear, &latch);
+        const auto collected = pickups.collect(car, repair_car.params(0U), gear);
         check(collected.armor == 1U && collected.ammo == 0U && pickups.objects().empty(),
               "original armor pickup is consumed by native contact");
-        check(car.current_health == 60 && !latch.latched(),
+        check(car.current_health == 60 && !car.low_health.latched(),
               "original armor pickup restores health and clears the latch");
         CombatCueLog cue;
         emit_refill_cues(&cue, collected.contacts, {}, 500U);
@@ -561,20 +560,19 @@ int main(int argc, char** argv) {
         target.pos_x = -2.783459186553955;
         target.pos_y = 1.3376572132110596;
         target.current_health = 20;
-        FunLowHealthLatch target_latch;
-        target_latch.tick(20, true);
+        target.step_damage_smoke(nullptr);
         FunRefillState owner_gear{}, target_gear{};
         FunRefillWorld pickups(course);
         pickups.probe_set_objects({{{{-2.783459186553955F, 1.3376572132110596F, 0.0F}, 0U, 0}, 9U}});
         std::array<FunRefillWorld::Target, 2U> targets{{
-            {0U, owner, fixture.params(0U), owner_gear, nullptr},
-            {1U, target, fixture.params(0U), target_gear, &target_latch},
+            {0U, owner, fixture.params(0U), owner_gear},
+            {1U, target, fixture.params(0U), target_gear},
         }};
         const auto collected = pickups.collect(targets);
         check(collected.participants == std::vector<std::uint8_t>{1U} &&
                   collected.armor == 1U && pickups.objects().empty(),
               "original prepared P1 armor pickup is consumed by participant 1");
-        check(owner.current_health == 60 && target.current_health == 60 && !target_latch.latched(),
+        check(owner.current_health == 60 && target.current_health == 60 && !target.low_health.latched(),
               "original prepared P1 armor pickup restores P1 and leaves P0 unchanged");
     }
     {

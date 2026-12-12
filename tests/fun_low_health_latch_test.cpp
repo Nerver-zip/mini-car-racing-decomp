@@ -203,12 +203,12 @@ void test_respawn_clear() {
 }
 
 void test_armor_up_pickup_restores_and_clears() {
-    FunLowHealthLatch latch;
-    latch.tick(12, true);
     OriginalVehicleState car;
+    auto& latch = car.low_health;
+    latch.tick(12, true);
     car.max_health = 60;
     car.current_health = 12;
-    mcr::simulation::fun_armor_up_pickup(car, latch);
+    mcr::simulation::fun_armor_up_pickup(car);
     check(car.current_health == 60, "Armor Up sets health to the upgraded maximum");
     check(!latch.latched(), "Armor Up clears the low-health latch");
 
@@ -216,7 +216,7 @@ void test_armor_up_pickup_restores_and_clears() {
     // from any value, and the pickup still clears the latch.
     car.current_health = 59;
     latch.tick(59, true);
-    mcr::simulation::fun_armor_up_pickup(car, latch);
+    mcr::simulation::fun_armor_up_pickup(car);
     check(car.current_health == 60 && !latch.latched(), "Armor Up at near-full health restores fully");
 }
 
@@ -243,9 +243,9 @@ void test_armor_up_collect_with_latch() {
     const auto p = world.objects()[0].placement.position;
 
     // Latched car (health 12 < 30), standing on the pickup.
-    FunLowHealthLatch latch;
-    latch.tick(12, true);
     OriginalVehicleState car;
+    auto& latch = car.low_health;
+    latch.tick(12, true);
     car.pos_x = p.x;
     car.pos_y = p.y;
     car.pos_z = p.z;
@@ -253,7 +253,7 @@ void test_armor_up_collect_with_latch() {
     car.current_health = 12;
     OriginalVehicleParameters params;
     FunRefillState equipment{};
-    const auto collected = world.collect(car, params, equipment, &latch);
+    const auto collected = world.collect(car, params, equipment);
     check(collected.armor == 1U && collected.ammo == 0U && world.objects().empty(),
           "collect takes the Armor Up object on contact");
     check(collected.contacts.size() == 1U && collected.contacts[0].definition == 9U &&
@@ -263,7 +263,7 @@ void test_armor_up_collect_with_latch() {
     check(car.current_health == car.max_health, "collect with latch restores health to the maximum");
     check(!latch.latched(), "collect with latch clears the low-health latch");
 
-    // Without a latch the pickup still restores health (default sessions unchanged).
+    // Repair also works before the first smoke update.
     FunRefillWorld plain(fx.course);
     std::uint32_t rng2 = 7U;
     plain.initialize(0U, {}, rng2);
@@ -277,7 +277,7 @@ void test_armor_up_collect_with_latch() {
     plain_car.current_health = 12;
     FunRefillState plain_equipment{};
     (void)plain.collect(plain_car, params, plain_equipment);
-    check(plain_car.current_health == 80, "collect without a latch still restores health");
+    check(plain_car.current_health == 80, "collect before the first smoke update still restores health");
 }
 
 void test_replacement_avoids_every_participant() {
@@ -321,13 +321,12 @@ void test_multiple_participants_collect() {
     OriginalVehicleParameters params;
     FunRefillState owner_equipment{}, second_equipment{}, third_equipment{};
     owner_equipment.front[0] = {2U, 3U, 0U};
-    FunLowHealthLatch second_latch, third_latch;
-    second_latch.tick(10, true);
-    third_latch.tick(10, true);
+    second.step_damage_smoke(nullptr);
+    third.step_damage_smoke(nullptr);
     std::array<FunRefillWorld::Target, 3U> targets{{
-        {0U, owner, params, owner_equipment, nullptr},
-        {1U, second, params, second_equipment, &second_latch},
-        {2U, third, params, third_equipment, &third_latch},
+        {0U, owner, params, owner_equipment},
+        {1U, second, params, second_equipment},
+        {2U, third, params, third_equipment},
     }};
     const auto collected = world.collect(targets);
     check(collected.ammo == 1U && collected.armor == 1U && world.objects().empty(),
@@ -336,8 +335,8 @@ void test_multiple_participants_collect() {
               collected.contacts[0].definition == 10U && collected.contacts[1].definition == 9U,
           "pickup contacts follow participant order even when object order differs");
     check(owner_equipment.front[0].remaining == 6U && second.current_health == 60 &&
-              !second_latch.latched(), "each pickup updates its collecting participant");
-    check(third.current_health == 10 && third_latch.latched(),
+              !second.low_health.latched(), "each pickup updates its collecting participant");
+    check(third.current_health == 10 && third.low_health.latched(),
           "a shared pickup cannot also be consumed by a later participant");
 }
 
