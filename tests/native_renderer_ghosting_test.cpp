@@ -233,6 +233,31 @@ void write_ppm(const std::filesystem::path& path,
             std::cerr << "opponent ahead of the player did not draw over the player\n";
             return false;
         }
+        // Reproduce the Hard course-0 frame, translated 20 rows upward
+        // so this 460-row fixture can also hold the 20-row status strip.
+        constexpr int road = frame_height - 20;
+        auto runs = make_shadow_runs();
+        runs.rows.resize(11);
+        opponent.shadow = mcr::render::NativeRaceGhostShadow{
+            {{34518303, 454}, {38421664, 438}, {39999080, 447}, {36095719, 463}},
+            runs, 438, 7U, std::nullopt};
+        renderer.replace_race_opponents({opponent});
+        mcr::render::NativeFrameOptions frame;
+        frame.width = frame_width;
+        frame.height = frame_height;
+        frame.race_projection_preview = true;
+        frame.show_texture_atlas = frame.show_native_wheels = false;
+        frame.race_viewport_height = road;
+        renderer.draw(mcr::render::OrbitCamera{}, frame);
+        int width{}, height{};
+        const auto clipped = renderer.read_rgba(width, height);
+        const auto strip = static_cast<std::size_t>(road) * frame_width * 4U;
+        if (clipped.size() != ahead.size() ||
+            std::equal(clipped.begin(), clipped.begin() + strip, ahead.begin()) ||
+            !std::equal(clipped.begin() + strip, clipped.end(), ahead.begin() + strip)) {
+            std::cerr << "opponent shadow must darken the road and leave the HUD untouched\n";
+            return false;
+        }
         return true;
     } catch (const std::exception& error) {
         std::cerr << "independent target material regression failed: " << error.what() << '\n';

@@ -49,6 +49,8 @@ struct NativeFrameOptions {
     // replay. This still uses the reconstructed CPU face sampler and does not
     // claim software-renderer parity.
     bool race_projection_preview{};
+    // Logical world rows only. A race background can also contain a HUD strip.
+    std::optional<int> race_viewport_height{};
 };
 
 // Cumulative renderer timings. CPU durations use steady-clock wall time;

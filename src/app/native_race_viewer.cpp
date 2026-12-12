@@ -2655,6 +2655,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     refresh_race_projection();
 
     render::NativeFrameOptions frame;
+    frame.race_viewport_height = static_cast<int>(raster_height);
     frame.width = options.width;
     frame.height = options.height;
     // A window manager may resize or tile the window; captures keep the

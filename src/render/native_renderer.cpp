@@ -1137,9 +1137,16 @@ struct NativeRenderer::Impl {
                 }
             }
         }
+        // The background may include HUD rows below the world viewport.
+        // Shadow visibility runs and car projections cover the world only.
+        const int world_height = race_projection_enabled ? viewport_height : surface_height;
+        if (world_height <= 0 || world_height > surface_height)
+            throw std::runtime_error("invalid race viewport height");
+        auto world_pixels = std::span(resolved_pixels).first(
+            static_cast<std::size_t>(world_height) * surface_width);
         if (race_projection_enabled && race_ghost && race_ghost->shadow) {
             const auto& shadow = *race_ghost->shadow;
-            if (!apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
+            if (!apply_native_ground_shadow_rgb565(world_pixels, surface_width, world_height,
                     shadow.polygon, shadow.visibility, shadow.top, shadow.mask, shadow.flat_color))
                 throw std::runtime_error("target ground shadow exceeds its bounded surface or runs");
         }
@@ -1148,7 +1155,7 @@ struct NativeRenderer::Impl {
                 if (!opponent.shadow) continue;
                 const auto& shadow = *opponent.shadow;
                 if (!apply_native_ground_shadow_rgb565(
-                        resolved_pixels, surface_width, surface_height,
+                        world_pixels, surface_width, world_height,
                         shadow.polygon, shadow.visibility, shadow.top,
                         shadow.mask, shadow.flat_color))
                     throw std::runtime_error(
@@ -1156,7 +1163,7 @@ struct NativeRenderer::Impl {
             }
         }
         if (race_projection_enabled && ground_shadow_runs &&
-            !apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
+            !apply_native_ground_shadow_rgb565(world_pixels, surface_width, world_height,
                 ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask, ground_shadow_flat_color))
             throw std::runtime_error("race ground shadow exceeds its bounded surface or runs");
         // FUN_00423c50 pass order: terrain + skids (0x423cbb) -> ground shadows
@@ -1408,7 +1415,7 @@ struct NativeRenderer::Impl {
                 const auto raster = rasterize_native_projected_polygon(
                     std::span<const NativeProjectedVertex>(projected.data(),
                                                            face.corner_count),
-                    render_width, render_height);
+                    render_width, race_projection_enabled ? world_height * race_rows : render_height);
                 if (!std::holds_alternative<std::vector<NativeScanlineSpan>>(raster)) {
                     throw std::runtime_error(
                         "native scanline preview encountered an unsupported projected face");
@@ -2337,7 +2344,8 @@ void NativeRenderer::draw(const OrbitCamera& camera,
                                          : viewport_width,
                                      options.race_projection_preview &&
                                              impl_->background_texture != 0U
-                                         ? static_cast<int>(impl_->background_height)
+                                         ? options.race_viewport_height.value_or(
+                                               static_cast<int>(impl_->background_height))
                                          : viewport_height,
                                      viewport_width, viewport_height,
                                      options.backface_culling,
