@@ -42,7 +42,7 @@ public:
     // One per-tick evaluation in the original order. Returns true when the
     // presentation branch runs (alive and latched on entry to the tick).
     bool tick(std::int32_t health, bool car_alive, std::uint32_t* cosmetic_rng = nullptr,
-              std::uint8_t layer = 0U) noexcept {
+              std::uint8_t layer = 0U, FunCosmeticObserver observer = {}) noexcept {
         bool presentation = false;
         if (!car_alive) {
             latched_ = false;          // 0x40b7d7
@@ -57,7 +57,9 @@ public:
                 particle.velocity[2] = 0.2F;
                 if (cosmetic_rng) {
                     for (std::size_t axis = 0; axis < 2; ++axis) {
+                        const auto before = *cosmetic_rng;
                         const auto draw = next_fun_cosmetic_random(*cosmetic_rng);
+                        observer.observe(FunCosmeticDraw::low_health, before, *cosmetic_rng);
                         // x87: float(draw) / float(32767) - float(0.5), then / float(5.8).
                         particle.velocity[axis] = static_cast<float>(
                             (static_cast<long double>(static_cast<float>(draw)) / 32767.0F - 0.5F) / 5.8F);

@@ -326,8 +326,10 @@ VehicleCollisionResult resolve_vehicle_collision(VehicleCollisionBody& first,
         const float dvx = f32(static_cast<double>(jn) * vnx - static_cast<double>(w) * vny);
         const float dvy = f32(static_cast<double>(jn) * vny + static_cast<double>(w) * vnx);
         // 0x40e2a3 / 0x40e2b1: the velocity is replaced by avg + dv (double store).
-        victim.vel_x = static_cast<double>(avg_vx + dvx);
-        victim.vel_y = static_cast<double>(avg_vy + dvy);
+        // FLD and FADD use DWORD operands. The sum goes directly into a
+        // QWORD without another binary32 spill (Versus tick 404).
+        victim.vel_x = static_cast<double>(avg_vx) + dvx;
+        victim.vel_y = static_cast<double>(avg_vy) + dvy;
 
         // 0x40e2b7..0x40e2e5: q = 1 + (u . N), clamped to [0, 0.5].
         const double dot = static_cast<double>(uy) * vny + static_cast<double>(ux) * vnx;

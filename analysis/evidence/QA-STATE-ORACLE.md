@@ -459,3 +459,137 @@ python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile cached \
   --case c24_reverse --case c4_bounce_recovery --case c3_drift_recovery \
   --case c21_ice_slide --json
 ```
+
+## Route progress and the first recorded opponent
+
+**Observed.** The executable and DAT identities above apply throughout.
+Shim SHA-256 `594b49e787dc430398f19b62e7138ec9e5dae8cf9cdbbac1c3aa429776503b40`
+adds a tagged RTE1 extension at ORC1 byte `0x1a4` without changing the
+512-byte stride. The added fields are signed lap, checkpoint, required
+count, lap timer, crossing flag, segment index and kind. RVA `0x201b0`
+calls RVA `0xc9f0` at `0x420685`. The segment pointer is published at
+`0x40cb8e`. Compare the signed index and kind at segment offsets
+`+0x24/+0x26`, never the process address. See the kind test at
+`0x40cbcb`, reset at `0x40cd5d..69` and sequential check at `0x40cdd3..e3`.
+
+| Stride-20 input-only comparison | Samples including countdown | Required result in driving ticks | Largest absolute difference |
+| --- | ---: | --- | ---: |
+| route-c0_start_return | 588 | Start at 35, return at 122 without another lap | 5.56e-16 velocity Y |
+| route-lap_c0_finish_full | 3,828 | Ordered checkpoints, lap at 3228, lock at 3290 | 2.00e-14 lateral acceleration |
+| route-bridge_c10_round_trip | 6,810 | Both layer transitions in each direction and stable route identity | 1.79e-7 Z |
+
+The 65 native fields passed their original budgets. Two independent
+start/return runs agreed on all 66 original fields. An interrupted bridge
+attempt lacked an exit record and was excluded. The table uses its full
+replacement. Runner IDs in table order are `20261212T052309Z-2777850`
+(repeated as `20261212T052551Z-2780090`), `20261212T052831Z-2782017`
+and `20261212T053405Z-2785439`.
+
+**Decision boundary.** At `0x420213..267` the coordinator checks total
+drivers `+0x40ffc`, local count `+0x41000` and flag bit 1 at
+`+0x2af9c+4*i`. At `0x420250` it calls RVA `0x3870` with controller
+`+0x2b0cc+0x23c*i` before vehicle motion at `0x42027d`. The controller
+holds the car pointer at `+0x150`. Its steering, throttle and buttons
+at `+0x164/168/16c` reach the ordinary latch (RVA `0xd2b0`) at
+`0x403ddd` on a refresh and `0x403899` on a hold. Initialization and
+coordinator ticks divisible by four refresh. Human polling at
+`0x4480c8` occurs every six updates. Verified car reads include active
+at `0x4038c4`, route pointer at `0x4038d2`, progress at `0x403918`
+and forward X at `0x403a69/0x403b45`. `RaceObservation` exposes only
+scalar observations with a known native equivalent. The first probe
+(`20261212T051228Z-2768716`, shim
+`ff78a6323cc64cbe6509a39e44800acf45b7eaf935b91e6cb6174d879fb4fbc7`)
+observed 242 refreshes, 720 holds, 161 human polls and acknowledgement
+clears at 796 and 920 (`0x403d61..71`, car `+0xa38`). The longer driving
+replay rejects these additional effects, button actions and decision
+RNG consumption. Neither probe recorded a monitored draw inside a decision.
+
+**Initial state.** Course 0, Easy, one lap, lowest money, model 0 at
+DAT grid slots 0 and 1. At `0x42003f..65` difficulty zero and the computer
+flag supply an armor adjustment of −1. `0x407dde..ee` initializes
+3 × 20 and `0x40d633..49` adds 20 per level, giving health 60 and 40.
+P0 requests mask 5 on [360,438) and 1 on [438,540). Only these inputs
+and the recorded P1 driving commands enter the native update.
+
+**Failures before correction.** The first pair contact at tick 404
+reduced both health values by one. The initial native response rounded
+the sum of two binary32 velocity components to binary32. RVA `0xd9b0`
+at `0x40e29b..0x40e2b1` loads and adds DWORD values but stores a QWORD.
+Keeping that sum wide restored agreement through 439. At 440 P0 Y was
+−1.6986335627620184 in the original and −1.6986789522534247 natively.
+Pre-pair motion already differed while velocity still agreed.
+
+RVA `0x4c6f0` at `0x44cbff..0x44cc18` takes the length from the first
+kind-2 segment's `+0x20`. Car `+0xacc` starts at zero (`0x42296d`),
+takes this value at `0x40cd6f`, then keeps the signed minimum at
+`0x40cde9..0x40ce07` when progress reaches the segment index, including
+ordinary lines. After the route pass `0x420b7b..86` calls RVA `0x21250`
+outside Fun. `0x421273..98` accumulates lap × length − remaining with
+32-bit wrap and signed division by driver count. `0x4212ac..0x421300`
+stores a binary32 scale of 1 − 0.05f × clamp((progress − mean) ×
+binary32[0x45cf94], −1, 1) at `+0x8a4` for the next movement
+(`0x4093c3..e6`). P0/P1 remaining distances 4189/4129 at 439 give
+1.0042857/0.9957143. This state now evolves independently.
+
+**Bounded result.** Run `20261212T051932Z-2775363` passed 4,002 decision
+calls and 4,003 state samples including grid and initialization. All
+accepted command bits matched. The largest physics error was 2.151e-12
+on P1 Y. The 74 driver fields and 88 ordered pair damage requests
+include zero amounts. Requests are reconstructed from the signed clock
+reset and cause on this two-car unprotected course. P1 crossed at 385,
+advanced at 655, 1500, 1983 and 2755, completed the lap at 3104 and
+locked at 3166. The direct native script and command-source replay
+produced identical bytes. Zeroing only the accepted throttle at 360
+changed P1 X by 6.34e-14 at that tick after 362 matching samples. This
+strict negative control would be invisible with the physics tolerance.
+
+**Independent repeat.** The same plan in `20261212T054334Z-2793087`
+matched all 4,003 semantic samples bit for bit, including the ordered
+607 RNG records, 1,002 refreshes, 3,000 holds and 667 human polls.
+The two raw decision logs differed at a byte within the route pointer
+(car `+0xafa` in `+0xaf8`). The comparison excludes process addresses.
+Route identity in Time Trial is validated separately by RTE1.
+
+**First opponent task.** Start with the [recorded course-0 command
+stream](../../docs/QA-HARNESS.md#recorded-versus-decisions). Compare
+candidate decisions offline at the refresh point before `0x403ddd`
+while recorded values drive the update. Recover the remaining controller
+history, segment lookahead, relative car reads, difficulty and action
+eligibility before adding fields to the observation. Multi-computer
+visibility, action effects, other courses and the decision algorithm are
+unverified. Keep live decisions disabled.
+
+## Upgrade arithmetic in isolation
+
+The [upgrade oracle](../qa_harness/upgrade_oracle.py) runs three bounded
+x86 blocks of the same executable. RVA `0x7ce0` at `0x407d98..0x407dc3`
+loads parameters from `0x46c8b0+28*model` and `0x407dde..0x407df3`
+initializes health. RVA `0xd440` at `0x40d633..0x40d6ad` takes signed
+armor, tire and motor arguments at EBP +8/+12/+16, EBX zero. See
+[the arithmetic evidence](MCR-13-UPGRADE-FORMULAS.md). On Unicorn 2.1.4
+the 1,728 normal-theme combinations matched the C++ factory bit for bit
+on power, drag, rolling resistance, acceleration, lateral threshold and
+health. These are 8 base rows, 8 all-max rows and 1,712 other rows,
+including each modifier in isolation. This measures parameter arithmetic.
+It excludes menu availability, steering conversion, theme 5, the speed
+solver and downstream driving. See [the separate purchase and driving
+evidence](MCR-13-UPGRADE-DRIVE-PARITY.md) for runtime coverage.
+
+## Moving Ram-Booster control
+
+With the same shim as the Versus lap and the N1 two-driver world-41
+approach, P0 model 4 bought special cell 1 in `20261212T053732Z-2787932`.
+The control `20261212T054054Z-2790945` omitted the purchase. Both used
+only driving inputs. The grid producer matched each of 643 samples
+(−2 through 640) and ten ordered damage requests per run. P0 health
+fell to 94 at 584 and 85 at the barrier at 628 in both. P1 health after
+the first contact was 36 with the item and 55 without it.
+
+The initial observer missed two draws at tick 617 although the final
+cosmetic word matched. The upgraded run took P1 below 30 at 616.
+RVA `0xb460`, instructions `0x40b770..0x40b7af`, calls RVA `0x4fcb0`
+in the two-axis particle loop. Observing each existing draw now matches
+all twelve additional events through 640 without advancing the RNG again.
+Both cases include 116 gameplay draws. The cosmetic counts are 114 and
+102 respectively. Reproduce with `oracle-suite --profile cached --case
+moving-ram --case moving-ram-control`.

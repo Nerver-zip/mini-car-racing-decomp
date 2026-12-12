@@ -1,6 +1,8 @@
 #include "mcr/simulation/original_physics.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 
+#include <array>
+#include <stdexcept>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -467,7 +469,46 @@ void test_wrong_way_tracks_nearby_checkpoint_direction() {
 
 } // namespace
 
+void test_movement_scale() {
+    for (const unsigned remaining : {4129U, 4130U, 0U}) {
+        auto config = make_config();
+        config.start_stage = 3;
+        config.route_length = 4189;
+        config.segments.front().aux = 4189U;
+        config.segments.push_back({1, 1, 1, -1, 0, 0U, remaining});
+        config.segments.push_back({2, 1, 2, -1, 0, 0U, 4189U});
+        std::array sessions{TimeTrialSession(config), TimeTrialSession(config)};
+        std::array<OriginalVehicleParameters, 2> params{};
+        for (auto& session : sessions) {
+            auto car = make_car(-0.5);
+            tick(session, car);
+            car.pos_x = 0.5;
+            tick(session, car);
+            CHECK(session.driver().route_remaining == 4189);
+            if (&session == &sessions[1]) {
+                for (double x : {1.5, 2.5}) {
+                    car.pos_x = x;
+                    tick(session, car);
+                    CHECK(session.driver().route_remaining == static_cast<int>(remaining));
+                }
+            }
+        }
+        update_race_movement_scales(sessions, params);
+        // -8319 / 2 truncates to -4159. A floor division would change both.
+        CHECK(params[0].dt_scale == (remaining ? 1.0042857F : 1.05F));
+        CHECK(params[1].dt_scale == (remaining == 4129 ? 0.9957143F :
+                                     remaining == 4130 ? 0.9958571F : 0.95F));
+        update_race_movement_scales(std::span(sessions).first(1), std::span(params).first(1));
+        CHECK(params[0].dt_scale == 1.0F);
+        try {
+            update_race_movement_scales(sessions, std::span(params).first(1));
+            CHECK(false);
+        } catch (const std::invalid_argument&) {}
+    }
+}
+
 int main() {
+    test_movement_scale();
     test_reverse_input_triggers_wrong_way();
     test_wrong_way_tracks_nearby_checkpoint_direction();
     test_record_comparison_and_post_finish_run_out();

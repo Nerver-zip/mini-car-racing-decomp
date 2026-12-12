@@ -141,14 +141,27 @@ def check_isolation(path):
             "unverified display isolation or runner exit")
 
 
-def verify_channels(io, outputs):
-    required = set(CHANNELS) | {"config.txt", "shim.log", "step_state.txt", "fun_launch_car.bin"}
+def verify_channels(io, outputs, *, channels=(*CHANNELS, "fun_launch_car.bin")):
+    required = set(channels) | {"config.txt", "shim.log", "step_state.txt"}
     require(required <= outputs.keys(), "missing required channel hash")
     for name, info in outputs.items():
         require(name == Path(name).name and name not in ("", ".."), "bad channel name")
         path = io / name
         require(path.stat().st_size == info["bytes"] and (info["bytes"] or name not in required)
                 and digest(path) == info["sha256"], f"empty or changed {name}")
+
+
+def verify_runner(root, m):
+    io = root / "qa-io"
+    runner = (root / "runner_stdout.log").read_text().splitlines()
+    log = (io / "shim.log").read_text()
+    require(f"{EXE_SHA}  mounted executable" in runner and f"{DAT_SHA}  mounted DAT" in runner and
+            "Wine entrypoint process exit status: 0" in runner and
+            [s for s in runner if s.startswith("Evidence directory: ")] == [f"Evidence directory: {m['evidence_dir']}"] and
+            Path(m["evidence_dir"]).name and "verified QA hooks on canonical AsphaltDuell.exe" in log and
+            "hook_init_step race entered" in log and "QA session finished cleanly" in log and "ERROR" not in log,
+            "unverified runner, hooks or incomplete exit")
+    check_isolation(Path(m["evidence_dir"]))
 
 
 def admission(root):
@@ -163,15 +176,7 @@ def admission(root):
     require(sha256_file(root / "config.txt") == p["config_sha256"] == sha256_file(io / "config.txt"),
             "changed config")
     inputs = check_plan(p, m, (io / "config.txt").read_text())
-    runner = (root / "runner_stdout.log").read_text().splitlines()
-    log = (io / "shim.log").read_text()
-    require(f"{EXE_SHA}  mounted executable" in runner and f"{DAT_SHA}  mounted DAT" in runner and
-            "Wine entrypoint process exit status: 0" in runner and
-            [s for s in runner if s.startswith("Evidence directory: ")] == [f"Evidence directory: {m['evidence_dir']}"] and
-            Path(m["evidence_dir"]).name and "verified QA hooks on canonical AsphaltDuell.exe" in log and
-            "hook_init_step race entered" in log and "QA session finished cleanly" in log and "ERROR" not in log,
-            "unverified runner, hooks or incomplete exit")
-    check_isolation(Path(m["evidence_dir"]))
+    verify_runner(root, m)
     seed = SEED3 if m["drivers"] == 3 else SEED
     require(m["seed_profile"] == seed and
             hashlib.sha256(load_seeded_profile(seed)).hexdigest() == p["profile_sha256"],
@@ -208,7 +213,7 @@ class Frame:
         return struct.unpack_from("<"+kind, self.cars[who], offset-CAR_START)[0]
 
 
-def frames(stream, p, inputs):
+def frames(stream, p, inputs, *, mode=2):
     for i in range(p["end"] + 3):
         phase, tick = min(i, 2), max(i-2, 0)
         b = stream.read(HEADER.size)
@@ -216,7 +221,7 @@ def frames(stream, p, inputs):
         magic, *h = HEADER.unpack(b)
         n, shots = h[6:8]
         require(magic == 0x324e5546 and h[:2] == [phase, tick] and n == len(p["roster"]) and
-                h[3:5] == [2, p["world"]] and shots <= SHOT_LIMIT and h[-3:] == inputs[tick] and
+                h[3:5] == [mode, p["world"]] and shots <= SHOT_LIMIT and h[-3:] == inputs[tick] and
                 (phase != 2 or h[2] == tick), f"invalid checkpoint or controls at {phase}/{tick}")
         cars = tuple(stream.read(CAR_SIZE) for _ in range(n))
         slots = stream.read(shots * SHOT_SIZE)
@@ -340,14 +345,22 @@ class Capture:
         return self.objects[start:start + OBJECTS * OBJECT_SIZE]
 
 
-def verify_checkpoints(checkpoints, draws):
+def verify_checkpoints(checkpoints, draws, *, presentation_sites=()):
     floats = tuple((FORMATS[kind], offset) for kind, _, offset in CAR if kind.startswith("f"))
     last = polls = 0
     for f in checkpoints:
         require(last <= f.draws <= len(draws) and polls <= f.polls, f"lost RNG or poll at {f.tick}")
         require(f.polls == (1 + f.tick//6 if f.phase == 2 else 0), f"incorrect input poll at {f.tick}")
-        require(all(event[1:3] == (f.phase, f.tick) for event, _ in draws[last:f.draws]),
-                f"misplaced RNG event at {f.phase}/{f.tick}")
+        # A render callback runs after publication and before the next step.
+        # Only explicitly verified cosmetic sites can consume that interval.
+        update_started = False
+        for event, _ in draws[last:f.draws]:
+            if event[1:3] == (f.phase, f.tick):
+                update_started = True
+            else:
+                require(not update_started and f.phase == 2 and f.tick > 0 and
+                        event[1:4] == (3, f.tick-1, 2) and event[4] in presentation_sites,
+                        f"misplaced RNG event at {f.phase}/{f.tick}")
         last, polls = f.draws, f.polls
         if last:
             game, cosmetic, counter = draws[last-1][1]

@@ -480,7 +480,30 @@ void test_mixed_pickup_rear_shared_pool() {
 
 } // namespace
 
+void test_observe_low_health_draws() {
+    using namespace mcr::simulation;
+    FunLowHealthLatch latch;
+    std::uint32_t rng = 17;
+    struct Trace { int calls{}; std::uint32_t word{17}; } trace;
+    FunCosmeticObserver observer{
+        [](void* data, FunCosmeticDraw kind, std::uint32_t before, std::uint32_t result,
+           std::uint32_t after) noexcept {
+            auto& t = *static_cast<Trace*>(data);
+            check(kind == FunCosmeticDraw::low_health && before == t.word,
+                  "ordered low health particle draws");
+            check(result == next_fun_cosmetic_random(t.word) && after == t.word,
+                  "observer retains both states and the returned value");
+            ++t.calls;
+        }, &trace};
+    for (int tick = 616; tick <= 640; ++tick) {
+        latch.tick(28, true, &rng, 0, observer);
+        check(trace.calls == 2 * ((tick-616+3)/4) && trace.word == rng,
+              "both axes at tick 617 and every fourth update");
+    }
+}
+
 int main() {
+    test_observe_low_health_draws();
     test_course_object_cosmetic_draws();
     test_emitter_history_advances_with_physics();
     test_captured_emitter_source();

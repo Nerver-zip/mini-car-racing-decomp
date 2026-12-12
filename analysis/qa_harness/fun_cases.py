@@ -108,9 +108,12 @@ PLANS = {
                  ((530, 536, 128), (537, 570, 1), (570, 650, 2)), pose=REAR, extra=PENALTY, audio=True),
     "n1": Case(640, ((4, "defense:1"), (0, None)), ("moving:1", "health:0:584:94"),
                DRIVE, ((500, 580, 9), (580, 640, 1))),
-    "moving-ram": Case(640, ((4, "defense:1"), (0, "special:1")),
-                       ("moving:0", "moving:1", "health:0:584:74", "health:1:584:55"),
-                       DRIVE, ((500, 580, 9), (580, 640, 1))),
+    "moving-ram": Case(640, ((4, "special:1"), (0, None)),
+                       ("moving:0", "moving:1", "health:0:584:94", "health:1:584:36"),
+                       ((500, 640, 1),), ((500, 580, 9), (580, 640, 1))),
+    "moving-ram-control": Case(640, ((4, "none"), (0, None)),
+                               ("moving:0", "moving:1", "health:0:584:94", "health:1:584:55"),
+                               ((500, 640, 1),), ((500, 580, 9), (580, 640, 1))),
     "n1-control": Case(640, ((4, "defense:1"), (0, None)), ("moving:0", "undamaged:1"), DRIVE),
 }
 

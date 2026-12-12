@@ -74,7 +74,8 @@ if RECORD_STRUCT.size != RECORD_SIZE:
 # v2 (512-byte) diagnostic extension: 16 float channels + 4 int channels +
 # ORC1 (zero before semantics 4) + padding. v1 prefix stays byte-identical.
 ORACLE_MAGIC = 0x3143524F
-RECORD_STRUCT_V2 = struct.Struct(RECORD_STRUCT.format + "16f4iIi5d9i92x")
+ROUTE_MAGIC = 0x31455452
+RECORD_STRUCT_V2 = struct.Struct(RECORD_STRUCT.format + "16f4iIi5d9iI7i60x")
 if RECORD_STRUCT_V2.size != RECORD_SIZE_V2:
     raise AssertionError(
         f"QaTelemetryRecord v2 struct size mismatch: {RECORD_STRUCT_V2.size} != {RECORD_SIZE_V2}"
@@ -184,6 +185,14 @@ class QaTelemetryRecord:
     push_remaining: int = 0
     spin_remaining: int = 0
     face_id: int = 0
+    route_magic: int = 0
+    signed_lap: int = 0
+    checkpoint: int = 0
+    required: int = 0
+    lap_ticks: int = 0
+    crossing_flag: int = 0
+    segment_index: int = 0
+    segment_kind: int = 0
 
     @property
     def is_countdown_frozen(self) -> bool:
@@ -318,6 +327,14 @@ class QaTelemetryRecord:
                 push_remaining=vals[97],
                 spin_remaining=vals[98],
                 face_id=vals[99],
+                route_magic=vals[100],
+                signed_lap=vals[101],
+                checkpoint=vals[102],
+                required=vals[103],
+                lap_ticks=vals[104],
+                crossing_flag=vals[105],
+                segment_index=vals[106],
+                segment_kind=vals[107],
                 version=2,
             )
         return rec
@@ -363,6 +380,14 @@ class QaTelemetryRecord:
                 self.push_remaining,
                 self.spin_remaining,
                 self.face_id,
+                self.route_magic,
+                self.signed_lap,
+                self.checkpoint,
+                self.required,
+                self.lap_ticks,
+                self.crossing_flag,
+                self.segment_index,
+                self.segment_kind,
             )
         return self._pack_v1()
 
@@ -581,6 +606,8 @@ CSV_FIELDS = (
     "drag", "rolling", "lat_threshold", "smoke_ticks", "barrier_cooldown",
     "respawn_timer", "finish_lock", "glue_active", "health_limit",
     "push_remaining", "spin_remaining", "face_id",
+    "route_magic", "signed_lap", "checkpoint", "required", "lap_ticks",
+    "crossing_flag", "segment_index", "segment_kind",
 )
 
 

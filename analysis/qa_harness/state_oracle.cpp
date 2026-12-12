@@ -30,7 +30,7 @@ std::vector<std::byte> read_resource(std::ifstream& dat, const formats::DatfileI
 
 void write_row(bool header, const simulation::OriginalVehicleState& s,
                const simulation::OriginalVehicleParameters& p,
-               const simulation::TimeTrialSession& session) {
+               const simulation::TimeTrialSession& session, bool route) {
     const auto& driver = session.driver();
     // Decimal output with max_digits10 round trips both binary32 and binary64.
     // Unary + prevents uint8_t from being emitted as a character.
@@ -99,10 +99,21 @@ void write_row(bool header, const simulation::OriginalVehicleState& s,
     field("forward_z", s.forward_z);
     field("visual_steer", s.visual_steer_angle);
     field("wheel_spin", s.wheel_spin);
+    if (route) {
+        const auto& config = session.config();
+        const auto* segment = driver.last_segment < 0 ? nullptr : &config.segments.at(driver.last_segment);
+        field("signed_lap", driver.laps_started);
+        field("checkpoint", driver.checkpoint_progress);
+        field("required", config.required_checkpoints);
+        field("lap_ticks", driver.lap_ticks);
+        field("crossing_flag", driver.crossing_flag);
+        field("segment_index", segment ? segment->checkpoint_index : -1);
+        field("segment_kind", segment ? segment->kind : 0);
+    }
     std::cout << '\n';
 }
 
-void drive(const char* path) {
+void drive(const char* path, bool route) {
     std::size_t course_id, model, steps;
     int variant;
     if (!(std::cin >> course_id >> model >> variant >> steps) ||
@@ -144,7 +155,7 @@ void drive(const char* path) {
     if (!simulation::step_original_vehicle(state, {}, p, world, &skids, &smoke, true))
         throw std::runtime_error("initial simulation step rejected");
     state.tick = 0;
-    write_row(true, state, p, session);
+    write_row(true, state, p, session, route);
     for (std::size_t tick = 0; tick < steps; ++tick) {
         simulation::OriginalVehicleInput input{};
         if (!(std::cin >> input.steering >> input.throttle))
@@ -162,16 +173,31 @@ void drive(const char* path) {
         session.post_step(state);
         skids.step_lifetimes();
         (void)skids.take_emitted_segments();
-        write_row(false, state, p, session);
+        write_row(false, state, p, session, route);
     }
     if (!(std::cin >> std::ws).eof()) throw std::runtime_error("extra controls");
 }
 } // namespace
 
 int main(int argc, char** argv) try {
-    if (argc != 2) throw std::runtime_error("expected DAT path or --rng");
+    const bool route = argc == 3 && std::string_view(argv[2]) == "--route";
+    if (argc != 2 && !route) throw std::runtime_error("expected DAT path [--route], --upgrades or --rng");
     if (std::string_view(argv[1]) == "--header") {
-        write_row(true, {}, {}, mcr::simulation::TimeTrialSession({}));
+        write_row(true, {}, {}, mcr::simulation::TimeTrialSession({}), route);
+    } else if (std::string_view(argv[1]) == "--upgrades") {
+        if (route) throw std::runtime_error("route fields require a driving plan");
+        std::cout << std::setprecision(std::numeric_limits<double>::max_digits10);
+        for (int m = 0; m < 8; ++m)
+            for (int engine = 0; engine <= 5; ++engine)
+                for (int tires = 0; tires <= 5; ++tires)
+                    for (int armor = 0; armor <= 5; ++armor) {
+                        const auto p = mcr::simulation::OriginalVehicleParameters::from_model_index(
+                            m, engine, tires, armor);
+                        std::cout << m << ' ' << engine << ' ' << tires << ' ' << armor << ' '
+                                  << p.top_speed << ' ' << p.k_drag << ' ' << p.k_roll << ' '
+                                  << p.base_accel << ' ' << p.max_lat_accel << ' '
+                                  << p.max_health << '\n';
+                    }
     } else if (std::string_view(argv[1]) == "--rng") {
         std::uint32_t state;
         while (std::cin >> state) {
@@ -180,7 +206,7 @@ int main(int argc, char** argv) try {
         }
         if (!std::cin.eof()) throw std::runtime_error("invalid RNG state");
     } else {
-        drive(argv[1]);
+        drive(argv[1], route);
     }
     return std::cout ? 0 : 2;
 } catch (const std::exception& error) {

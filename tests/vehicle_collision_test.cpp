@@ -212,6 +212,9 @@ void test_captured_original_contact() {
           "captured first car takes 4 from participant 0 (health 60 -> 56)");
     check(out.damage[1].victim == 1U && out.damage[1].amount == 2 && out.damage[1].cause == 1,
           "captured second car takes 2 from participant 1 (health 50 -> 48)");
+    check(a.vel_x != static_cast<double>(static_cast<float>(a.vel_x)) ||
+          a.vel_y != static_cast<double>(static_cast<float>(a.vel_y)),
+          "0x40e29b retains the sum of two float components in a double");
     check(near(a.vel_x, -0.6178003326058388, 1e-5) && near(a.vel_y, -0.779669776558876, 1e-5),
           "captured first-car velocity matches the original (restitution 0.585366)");
     check(near(b.vel_x, -0.4474710375070572, 1e-5) && near(b.vel_y, 0.3100792020559311, 1e-5),

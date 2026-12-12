@@ -66,7 +66,7 @@ GAME = (Field("gameplay", "word", "0x46f1ec", "u32", entity="race"),
 POOLS = {key: fun_repeat.POOLS[key] for key in ("objects", "rng")}
 INITIAL = (0x421b78, 0x421b99, 0x421bb6, 0x421bd3)
 REPLACEMENT = (0x422e56, 0x422e77, 0x422e94, 0x422eb1)
-COSMETIC = (0x40f839, 0x409b50, 0x439919, 0x439962)
+COSMETIC = (0x40f839, 0x409b50, 0x439919, 0x439962, 0x40b770)
 
 
 def reference_world(capture):
@@ -87,11 +87,11 @@ def native_world(lines, end):
         head, *cols = line.split(",")
         if head in totals:
             update, ordinal, tag, before, result, after = map(int, cols)
-            fc.require(update == tick and ordinal == totals[head] and 0 <= tag < 4,
-                       "misplaced draw or unknown consumer")
-            totals[head] += 1
             game = head == "R"
             table = (INITIAL if tick == -2 else REPLACEMENT) if game else COSMETIC
+            fc.require(update == tick and ordinal == totals[head] and 0 <= tag < len(table),
+                       "misplaced draw or unknown consumer")
+            totals[head] += 1
             draws.append(dict(ordinal=sum(totals.values()), phase=0 if tick == -2 else 2,
                               tick=max(0, tick), stream=1 if game else 2, caller=table[tag],
                               before=before, counter=ordinal if game else 0, result=result, after=after))

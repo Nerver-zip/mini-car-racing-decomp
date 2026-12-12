@@ -671,3 +671,17 @@ Native-only round; no Wine, Xvfb or original launch. Details and the partial-row
 - **Laser elimination (weapon 1 row, visual).** `mcr13-r5-laser-original-a` against the event-paired native kill fixture, with the QA-only `MCR_QA_FUN_TARGET_DROP=1` (target physics on) and `MCR_QA_FUN_CAMERA_SUBJECT=1` for P1. Round 5: P1 before the hit (510, 514) is exact (was 120,772 and 112,748 pixels); the hit tick 518 keeps 151 target pixels (P0 scene 151). The target falls from the prepared 0.04 m under native physics and matches the Original z track and hit timing. After the kill, P1 keeps 293 and 290 pixels at 600 and 605 (was 125,605 and 125,371); the P0 residual there is HUD text only. Residuals of 603 and 600 pixels at 590 and 595 are on the target body at health 20. Status: partial, one encounter; touchdown and the post-hit rise are not explained ([MCR-13-FULLFRAME-VIEWPORT.md](MCR-13-FULLFRAME-VIEWPORT.md#round-5-reference-build-olive-object-laser-framing-and-post-kill-camera)).
 - **Verification (round 2).** The QA-only target paint rule (D-45) and the machine-gun pose change are default off. The default `fun_fullframe_compare.py --check` passes, and a fresh machine-gun P0 render is byte-identical to the retained one. Dev preset: 133 passed, one skipped (`native-race-projection-local-capture`, asset absent). Core preset: all passed (`msd-local-asset` disabled, the same skip). `check_docs.py` passes; the preservation audit `--check` reports the generated artifacts current.
 - **Verification.** `fun_fullframe_compare.py --check` (CTest `fun-fullframe-emp-missile-local-capture`) passes against the retained local captures; the dev preset passes.
+
+## Differential readiness additions
+
+| Plan row | Class and scope | Outcome and control | Cached case |
+| --- | --- | --- | --- |
+| N1 | Input-only, two drivers, world 41, grid through 640 | First contact at 584, barrier at 628, separate no-contact control | `n1`, `n1-control` |
+| E1 Ram-Booster | Input-only, two drivers, world 41, grid through 640 | P0 garage purchase, P1 health 36 versus 55 without it at 584 | `moving-ram`, `moving-ram-control` |
+| E2 | Single-step, 1,728 normal-theme parameter configurations | Strict equality of six parameters at every model and level tuple including base and maximum | `e2` |
+
+See the [upgrade evidence](QA-STATE-ORACLE.md#upgrade-arithmetic-in-isolation)
+and [moving contact evidence](QA-STATE-ORACLE.md#moving-ram-booster-control).
+Use the [suite commands](../../docs/QA-HARNESS.md#run-a-comparison-suite)
+with one `--case` per name. These rows preserve the narrower scope of
+the older prepared and garage-purchase results above.

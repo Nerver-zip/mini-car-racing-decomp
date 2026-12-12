@@ -16,10 +16,10 @@ from test_qa_harness import make_sample_record
 
 from analysis.qa_harness import drive_oracle as drive, fun_oracle as fun, rng_oracle as rng
 from analysis.qa_harness.build_shim import REPO_ROOT, sha256_file
-from analysis.qa_harness.scenario import PRESETS, resolve_scenario, summary_dict
+from analysis.qa_harness import oracle_suite as suite, upgrade_oracle as upgrades
 from analysis.qa_harness.state_oracle import Field, Sample, compare
 from analysis.qa_harness.telemetry import ORACLE_MAGIC, QA_FLAG_COUNTDOWN_FROZEN, QaTelemetryRecord
-from analysis.scripts.mcr_qa_harness import main
+from argparse import Namespace
 
 NATIVE = Path(os.environ.get("MCR_QA_ORACLE", drive.DEFAULT_NATIVE))
 
@@ -34,6 +34,24 @@ def record(i):
 
 
 class OracleTest(unittest.TestCase):
+    def test_route_extension_is_optional_and_preserves_signed_progress(self):
+        raw = record(0).pack()
+        self.assertEqual(raw[0x1a4:], bytes(92))
+        values = dict(route_magic=drive.ROUTE_MAGIC, signed_lap=-1, checkpoint=4, required=4,
+                      lap_ticks=127, crossing_flag=1, segment_index=-1, segment_kind=0)
+        packed = dataclasses.replace(record(0), **values).pack()
+        self.assertEqual(packed[:0x1a4], raw[:0x1a4])
+        self.assertEqual(packed[0x1a4:0x1a8], b"RTE1")
+        self.assertEqual(struct.unpack_from("<7i", packed, 0x1a8), (-1, 4, 4, 127, 1, -1, 0))
+        decoded = QaTelemetryRecord.unpack(packed)
+        self.assertEqual(decoded.pack(), packed)
+        expected, = drive.projection([decoded], drive.ROUTE)
+        for key in expected.values:
+            changed = expected.values.copy()
+            changed[key] ^= 1
+            result = compare(drive.ROUTE, [expected], [Sample(0, changed)], expected=1, strict=False)
+            self.assertEqual(result["first_divergence"]["field"], key)
+
     def test_layout_and_every_field_mutation(self):
         raw = record(0).pack()
         self.assertEqual(len(raw), 512)
@@ -132,7 +150,7 @@ class OracleTest(unittest.TestCase):
             stream.write_bytes(prefix)
             with self.assertRaisesRegex(ValueError, "truncated"):
                 drive.load_capture(root)
-            for change in (dict(oracle_magic=0), dict(game_tick=0), dict(input_mask=0),
+            for change in (dict(oracle_magic=0), dict(route_magic=drive.ROUTE_MAGIC), dict(game_tick=0), dict(input_mask=0),
                            dict(participant_count=2), dict(course_id=3)):
                 publish(dataclasses.replace(record(360), **change))
                 with self.assertRaisesRegex(ValueError, "checkpoint"):
@@ -178,6 +196,14 @@ class OracleTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "changed fun_refill"):
                 fun.check_pair(root, 499, False)
 
+    def test_upgrade_boundaries(self):
+        with self.assertRaisesRegex(ValueError, "hash"):
+            next(upgrades.original(b"other"))
+        self.assertEqual(len(set(upgrades.CASES)), 8*6**3)
+        self.assertEqual(upgrades.CASES[-1], (7, 5, 5, 5))
+        with self.assertRaisesRegex(ValueError, "reordered"):
+            next(upgrades.native_rows("0 0 1 0 0 0 0 0 0 0"))
+
     def test_rng_pin_and_cases(self):
         with self.assertRaisesRegex(ValueError, "hash"):
             next(rng.original_draws(b"wrong", [0]))
@@ -189,8 +215,20 @@ class OracleTest(unittest.TestCase):
 
     @unittest.skipUnless("MCR_QA_ORACLE" in os.environ or NATIVE.is_file(), "build mcr_state_oracle")
     def test_native_contract(self):
+        rows = list(upgrades.native_rows(subprocess.check_output([NATIVE, "--upgrades"], text=True)))
+        self.assertEqual(len(rows), len(upgrades.CASES))
+        for i, row in enumerate(rows):
+            m, e, t, a = upgrades.CASES[i]
+            self.assertEqual(row.values["threshold"], row.values["acceleration"])
+            self.assertEqual(row.values["health"], rows[m*216].values["health"]+20*a)
+            if t:
+                self.assertGreater(row.values["acceleration"], rows[i-6].values["acceleration"])
+            if e:
+                self.assertGreater(row.values["power"], rows[i-36].values["power"])
         header = subprocess.check_output([NATIVE, "--header"], text=True).strip().split(",")
         self.assertEqual(header, ["step", *(f.name for f in drive.DRIVE)])
+        extended = subprocess.check_output([NATIVE, "--header", "--route"], text=True)
+        self.assertEqual(extended.strip().split(","), header + [f.name for f in drive.ROUTE])
         self.assertEqual(len(list(rng.native_draws(NATIVE, rng.seeds(10)))), 10)
         invalid = subprocess.run([NATIVE, "absent"], input="0 0 8 0\n", text=True, capture_output=True)
         self.assertEqual(invalid.returncode, 2)
@@ -198,24 +236,28 @@ class OracleTest(unittest.TestCase):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--local"]:
-        root = Path(os.environ.get("MCR_QA_ORACLE_DIR",
-                    REPO_ROOT / "analysis/raw/qa-harness/oracle-v1"))
+        controls = Path(os.environ.get("MCR_QA_ORACLE_DIR", suite.ROOT / "oracle-v1"))
         name = sys.argv[3]
-        target = root / name
-        repeat = name == "repeat"
-        original = root / "left_turn" if repeat else target
-        if not original.exists() or not target.exists() or (not repeat and not drive.DEFAULT_DAT.exists()):
-            print(f"SKIP: {name} needs local ORC1 captures and native replay needs the canonical DAT")
+        args = Namespace(root=suite.ROOT, build=Path(sys.argv[2]).parent)
+        root = args.root / "readiness"
+        if name in suite.VERSUS or name == "repeat-computer-lap":
+            paths = [root / ("versus-2" if name == "commands-versus" else "versus-lap")]
+            if name == "repeat-computer-lap":
+                paths.append(root / "versus-lap-repeat")
+        elif name == suite.ROUTE_REPEAT:
+            base = name.removeprefix("repeat-")
+            paths = [root / base, root / (base + "_repeat")]
+        elif name == "repeat":
+            paths = [controls / "left_turn", controls / "repeat"]
+        else:
+            paths = [(controls if name in suite.CONTROLS else root) / name]
+        if name not in (*suite.REPEATS, "commands-versus"):
+            paths.append(drive.DEFAULT_DAT)
+        if not all(path.exists() for path in paths):
+            print(f"SKIP: {name} needs a local capture or the canonical DAT")
             sys.exit(77)
-        # Copying a shorter, valid run into another case must never pass CI.
-        case = "left_turn" if repeat else name.removesuffix("_s20")
-        source = case if case in PRESETS else str(REPO_ROOT / "analysis/qa_harness/scenarios" / f"{case}.json")
-        expected = summary_dict(resolve_scenario(source))
-        stride = 20 if name.endswith("_s20") else 1
-        if (json.loads((original / "manifest.json").read_text())["scenario"] != expected or
-                f"RENDER_STRIDE={stride}" not in (original / "qa-io/config.txt").read_text().splitlines()):
-            sys.exit(f"INVALID: cached plan or stride differs from {name}")
-        args = ["oracle", "--original-run", str(original)]
-        args.extend(["--repeat-run", str(target)] if repeat else ["--native", sys.argv[2]])
-        sys.exit(main(args))
+        result = (suite.evaluate(name, args) if name in (*suite.VERSUS, "repeat-computer-lap")
+                  else suite.drive_case(name, args, controls))
+        print(name, result["status"], result.get("first_divergence"))
+        sys.exit(int(result["status"] != "PASS"))
     unittest.main()

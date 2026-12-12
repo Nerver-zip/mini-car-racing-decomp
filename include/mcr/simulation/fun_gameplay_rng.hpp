@@ -11,7 +11,7 @@ namespace mcr::simulation {
     return (state >> 16U) & 0x7fffU;
 }
 
-enum class FunCosmeticDraw { course_object, barrier_spark, skid_replacement, skid_lifetime };
+enum class FunCosmeticDraw { course_object, barrier_spark, skid_replacement, skid_lifetime, low_health };
 struct FunCosmeticObserver {
     using Callback = void (*)(void*, FunCosmeticDraw, std::uint32_t, std::uint32_t, std::uint32_t) noexcept;
     Callback record{};

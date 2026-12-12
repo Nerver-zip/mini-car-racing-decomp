@@ -139,7 +139,16 @@ typedef struct QaTelemetryRecord {
     int32_t  push_remaining;     /* 0x198: car+0xa54 */
     int32_t  spin_remaining;     /* 0x19c: car+0x890 */
     int32_t  face_id;        /* 0x1a0: car+0xb60 */
-    uint8_t  reserved2[512 - 0x1a4];
+    /* RTE1, Time Trial only. No pointer values leave the process. */
+    uint32_t route_magic;       /* 0x1a4 */
+    int32_t  signed_lap;        /* 0x1a8: car+0xac4, -1 before first crossing */
+    int32_t  checkpoint;        /* 0x1ac: car+0xad4 */
+    int32_t  required;          /* 0x1b0: car+0xad8 */
+    int32_t  lap_ticks;         /* 0x1b4: car+0xadc */
+    int32_t  crossing_flag;     /* 0x1b8: car+0xad0 */
+    int32_t  segment_index;     /* 0x1bc: signed word at last segment+0x24 */
+    int32_t  segment_kind;      /* 0x1c0: byte at last segment+0x26 */
+    uint8_t  reserved2[512 - 0x1c4];
 } QaTelemetryRecord;
 #pragma pack(pop)
 

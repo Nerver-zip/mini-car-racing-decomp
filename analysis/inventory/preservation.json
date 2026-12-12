@@ -249,16 +249,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00003870",
    "entry_va": "0x00403870",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/QA-STATE-ORACLE.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Computer controller refresh or hold followed by the common latch. May clear car `+0xa38` before a refresh.",
    "id": "fn_00403870",
    "implementation": "not_implemented",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00403870",
    "primary_category": "game_logic"
   },
@@ -980,6 +982,7 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+    "analysis/evidence/QA-STATE-ORACLE.md",
     "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md",
     "src/simulation/original_physics.cpp"
    ],
@@ -1086,7 +1089,7 @@
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories, course-24 reverse-phase drift and the c4-bounce post-death window remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples).",
+   "fidelity_scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap.",
    "id": "fn_00408590",
    "implementation": "partial",
    "known_divergences": [
@@ -1235,7 +1238,7 @@
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream.",
+   "fidelity_scope": "c3_drift_lean and c8_offroad_dust frame captures; private-LCG skid fade phase remains divergent. A call-site trace confirms two low-health cosmetic RNG draws every four ticks in one machine-gun encounter; the native countdown matches the captured ten-impact sequence; original car-local sprite draws and particle positions are isolated in one Laser encounter; native 26-slot emission and age state matches that capture, pre-contact emitter history is produced in native physics, and a bounded local/controlled-target plume draw reduces two Laser image differences; general ordering and other RNG callers remain open. The independent N1 grid replay matches 98 skid lifetime draws with the shared cosmetic state. The viewer retains its private stream. The moving Ram-Booster scenario matches all twelve low-health particle draws through tick 640.",
    "id": "fn_0040b460",
    "implementation": "partial",
    "known_divergences": [
@@ -1392,10 +1395,11 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
+    "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other courses and segment-order edge cases remain open.",
+   "fidelity_scope": "Lap/finish behavior is exercised by the 3,468-tick one-lap course-0 MATCH; other courses and segment-order edge cases remain open. RTE1 compares the current segment index and kind on courses 0 and 10. The Versus lap checks the signed remaining-distance update.",
    "id": "fn_0040c9f0",
    "implementation": "partial",
    "known_divergences": [],
@@ -1502,7 +1506,7 @@
     "src/simulation/time_trial_session.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Course-4 jump and bridge round-trip MATCH (steering target/smoothed split). ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial records a new target and applied throttle on an inactive human poll at driving tick 2820.",
+   "fidelity_scope": "Course-4 jump and bridge round-trip MATCH (steering target/smoothed split). ORC1 course-0 lap agrees on retained target and cleared applied throttle after the finish lock at driving tick 3290. C4 Time Trial records a new target and applied throttle on an inactive human poll at driving tick 2820. The Versus P1 command trace confirms a latch each tick including holds between four-tick refreshes.",
    "id": "fn_0040d2b0",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1544,7 +1548,7 @@
     "src/simulation/original_physics.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0.",
+   "fidelity_scope": "35-course start-grid matrix; position correction matches within 4.95e-9. A purchased original Fun car and a native garage fixture match power, acceleration and health for one motor/tire/armor level; a second purchased-car run matches fourteen sampled upgraded motion states; other combinations and trajectories remain unverified. N1 verifies the setup solver iterate before the first dynamics step on fresh world-41 models 4 and 0. The isolated x86 upgrade blocks match six parameter fields at every model and level tuple on the normal theme.",
    "id": "fn_0040d440",
    "implementation": "partial",
    "known_divergences": [],
@@ -1595,8 +1599,8 @@
     "include/mcr/simulation/vehicle_collision.hpp",
     "src/simulation/vehicle_collision.cpp"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Pairwise car-to-car collision called once per unordered pair (`j < i`, `this` = car `i`) from `FUN_004201b0` at `0x4202bd` (loop `0x4202a0..0x4202e2`); both cars move by half the impulse vector in each call. Gates on alive flags, dirty geometry, AABB overlap, a crossing edge pair (`s,t` in [0,1]) and `abs(dz) < 0.05`. Splits the depth vector, replaces the victims' velocities, adds a spin term to yaw, clears grip, and calls `FUN_0040ef00(trunc(10*J+0.5), other +0xaa4)` on each victim. The other car's source flag `+0xb08` triples the clamped impulse and skips the `-0.3` offset.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "The wide sum of velocity components matches the 404 contact and the following recorded-command lap in Versus.",
    "id": "fn_0040d9b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3792,13 +3796,14 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+    "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
     "include/mcr/render/time_trial_hud.hpp",
     "include/mcr/simulation/fun_destruction_effects.hpp",
     "src/simulation/fun_mode_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified.",
+   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. The controller algorithm remains unimplemented.",
    "id": "fn_004201b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3882,16 +3887,19 @@
    "primary_category": "compiler_runtime"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00021250",
    "entry_va": "0x00421250",
-   "evidence": [],
-   "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "evidence": [
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "src/simulation/time_trial_session.cpp"
+   ],
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Per-driver scales match the signed mean progress calculation on the two-driver Easy Versus course-0 replay.",
    "id": "fn_00421250",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00421250",
    "primary_category": "game_logic"
   },

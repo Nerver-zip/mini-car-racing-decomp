@@ -22,7 +22,12 @@ checks two independent world-41 grid scripts, including pair phases,
 both RNG streams and world slots. Nine prepared windows have fresh
 references. Four additional [driving boundaries](../analysis/evidence/QA-STATE-ORACLE.md#driving-boundaries-and-recovery)
 pass through reverse, loss and recovery of grip, spin and Time Trial
-reactivation. A filtered pass cannot certify the full matrix.
+reactivation. The [Versus handoff](QA-HARNESS.md#recorded-versus-decisions)
+replays one full Easy lap with P1 driving from recorded commands.
+Route identity, the moving Ram-Booster control and 1,728 isolated
+upgrade configurations now have separate checks. Keep live decisions
+disabled until the remaining interaction matrix passes. A filtered
+pass cannot certify the full matrix.
 
 **MCR-13 combat and equipment parity, merged in PR #23.** Solo Fun Mode runs the local
 human as participant 0 through the owner-aware code that `CombatScenario`

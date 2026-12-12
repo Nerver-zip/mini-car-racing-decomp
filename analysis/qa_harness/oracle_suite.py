@@ -11,23 +11,26 @@ import sys
 import time
 
 from . import drive_oracle as drive, fun_cases, fun_capture, fun_grid, fun_repeat
+from . import upgrade_oracle, versus_capture, versus_replay
 from .build_shim import REPO_ROOT
+from .drive_events import BOUNDARIES, ROUTES
 from .scenario import PRESETS, resolve_scenario, summary_dict
 
 SCHEMA = "mcr.oracle-suite.v1"
 ROOT = REPO_ROOT / "analysis/raw/qa-harness"
 CONTROLS = ("left_turn", "brake_reverse", "wall_hit", "c4_ramp_booster_jump",
             "bridge_c10_round_trip_s20", "c27_volcanic_ground_s20", "lap_c0_finish_full_s20")
-BOUNDARIES = ("c24_reverse", "c4_bounce_recovery", "c3_drift_recovery", "c21_ice_slide")
-GRID = ("n1", "n1-control")
+GRID = ("n1", "n1-control", "moving-ram", "moving-ram-control")
+VERSUS = ("commands-versus", "p1-substitution", "computer-lap")
 SYNTHETIC = ("test_state_oracle.py", "test_fun_capture.py", "test_fun_pair_compare.py",
-             "test_oracle_suite.py", "mcr_fun_vehicle_collision_pass_tests")
-REPEATS = ("repeat", "repeat-n1", "repeat-n1-control", "repeat-r225")
-CACHED = (*CONTROLS, *BOUNDARIES, *fun_cases.PREPARED, *GRID)
+             "test_oracle_suite.py", "test_race_commands.py", "mcr_fun_vehicle_collision_pass_tests")
+ROUTE_REPEAT = "repeat-route-c0_start_return"
+REPEATS = ("repeat", ROUTE_REPEAT, "repeat-n1", "repeat-n1-control", "repeat-r225", "repeat-computer-lap")
+CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, "e2")
 # The readiness plan requires each of these independent comparisons. Until
 # there is an executable adapter, a complete certification must fail closed.
-OUTSTANDING = ("ordered-events-rng", "moving-ram-control", "lap-negative-control",
-               "n2", "n3", "n4", "e1", "e2", "e3", "e4", "p1-substitution", "computer-lap")
+OUTSTANDING = ("ordered-events-rng",
+               "n2", "n3", "n4", "e1", "e3", "e4")
 PROFILES = {"synthetic": SYNTHETIC, "cached": CACHED,
             "certification": (*SYNTHETIC, *CACHED, *REPEATS, *OUTSTANDING)}
 
@@ -43,23 +46,27 @@ def synthetic(name, build):
     return dict(status="PASS", mode="synthetic", evidence_class="synthetic")
 
 
-def drive_case(name, args):
-    repeat = name == "repeat"
-    key = "left_turn" if repeat else name
+def drive_case(name, args, controls=None):
+    repeat = name in ("repeat", ROUTE_REPEAT)
+    key = "left_turn" if name == "repeat" else name.removeprefix("repeat-")
     src = args.root / ("oracle-v1" if key in CONTROLS else "readiness") / key
+    if controls is not None and key in CONTROLS:
+        src = controls / key
     if key == "c24_reverse":
         scenario = resolve_scenario("left_turn", course=24, model=7)
     else:
-        case = key.removesuffix("_s20")
+        case = key.removeprefix("route-").removesuffix("_s20")
         source = case if case in PRESETS else str(Path(__file__).parent / "scenarios" / f"{case}.json")
         scenario = resolve_scenario(source)
-    stride = 20 if key.endswith("_s20") or key in BOUNDARIES[1:] else 1
+    stride = 20 if key.endswith("_s20") or key in BOUNDARIES[1:] + ROUTES else 1
     plan = json.loads((src / "manifest.json").read_text())["scenario"]
     fun_capture.require(plan == summary_dict(scenario), f"wrong driving scenario for {key}")
     if not repeat:
         drive.verify_dat(drive.DEFAULT_DAT)
+    other = src.with_name(key + "_repeat") if name == ROUTE_REPEAT else src.parent / "repeat"
     report = drive.check_drive(src, args.build / "mcr_state_oracle", drive.DEFAULT_DAT, False,
-                               src.parent / "repeat" if repeat else None)
+                               other if repeat else None,
+                               maneuver=key if key in BOUNDARIES + ROUTES else None)
     fun_capture.require(report["render_stride"] == stride, f"wrong render stride for {key}")
     report.update(evidence_class="input-only", first_tick=0, last_tick=report["ticks"]-1, drivers=1)
     return report
@@ -68,8 +75,21 @@ def drive_case(name, args):
 def evaluate(name, args):
     if name in SYNTHETIC:
         return synthetic(name, args.build)
-    if name in CONTROLS + BOUNDARIES or name == "repeat":
+    if name in CONTROLS + BOUNDARIES + ROUTES + ("repeat", ROUTE_REPEAT):
         return drive_case(name, args)
+    if name == "e2":
+        return upgrade_oracle.check(args.build / "mcr_state_oracle")
+    if name in VERSUS or name == "repeat-computer-lap":
+        root = args.root / "readiness"
+        if name == "commands-versus":
+            result = versus_capture.observe("versus-2", root / "versus-2")
+            fun_capture.require(result["acknowledgements"] == [796, 920] and not result["decision_draws"],
+                                "unexpected acknowledgement or decision draw")
+            return result
+        if name == "repeat-computer-lap":
+            return versus_replay.repeat(root / "versus-lap", root / "versus-lap-repeat")
+        action = versus_replay.substitution if name == "p1-substitution" else versus_replay.check
+        return action(root / "versus-lap", args.build / "mcr_versus_replay", drive.DEFAULT_DAT)
     if name in OUTSTANDING:
         raise ValueError("required comparison has no verified adapter")
     case_name = name.removeprefix("repeat-")

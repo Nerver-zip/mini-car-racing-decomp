@@ -546,6 +546,7 @@ static HANDLE g_nitro_car_file = INVALID_HANDLE_VALUE;
 static uint32_t g_fun_extra_dik = 0x2DU;
 static uint32_t g_fun_rear_trace = 0U;
 static uint32_t g_fun_rear_trace_end = 640U;
+static uint32_t g_command_trace = 0U;
 static uint32_t g_fun_oracle_end = 0U;
 static uint32_t g_fun_oracle_seed = 0U;
 static uint32_t g_fun_prepare_rear_contact = 0U;
@@ -1113,6 +1114,8 @@ static void parse_config_line(const char* key, const char* val) {
     } else if (c_streq(key, "FUN_REAR_TRACE_END")) {
         const uint32_t end = parse_u32(val, 0);
         g_fun_rear_trace_end = end <= 4000U ? end : 4000U;
+    } else if (c_streq(key, "COMMAND_TRACE")) {
+        g_command_trace = parse_u32(val, 0);
     } else if (c_streq(key, "FUN_ORACLE_END")) {
         const uint32_t end = parse_u32(val, 0);
         g_fun_oracle_end = end <= 4000U ? end : 0U;
@@ -1374,6 +1377,8 @@ typedef void (__thiscall *fn_input_poll_t)(void* driver_mgr);
 typedef void (__thiscall *fn_scene_unlock_t)(void* ddraw_mgr, uint16_t** pp_pixels);
 typedef void (__thiscall *fn_fun_candidate_builder_t)(void* course, void* candidate_storage);
 
+static void __fastcall observe_decision(void*, uint32_t, uint32_t);
+static void __fastcall observe_latch(void*, uint32_t, uint32_t, uint32_t, uint32_t);
 static void __cdecl hook_fun_rng_seed(uint32_t seed);
 static uint32_t __cdecl hook_fun_rng_draw(void);
 static uint32_t __cdecl hook_fun_cosmetic_rng_draw(void);
@@ -3269,6 +3274,11 @@ static const HookSite g_hook_sites[] = {
     { "audio_44b6c9", 0x0044B6C9U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_44b7ca", 0x0044B7CAU, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
     { "audio_44b8d6", 0x0044B8D6U, TARGET_AUDIO_ENQUEUE, (void*)hook_audio_enqueue },
+    { "decision", 0x00420250U, 0x00403870U, (void*)observe_decision },
+    { "decision_hold", 0x00403899U, 0x0040d2b0U, (void*)observe_latch },
+    { "decision_new", 0x00403dddU, 0x0040d2b0U, (void*)observe_latch },
+    { "human_latch", 0x004480c8U, 0x0040d2b0U, (void*)observe_latch },
+    { "frozen_latch", 0x004201fdU, 0x0040d2b0U, (void*)observe_latch },
     { "init_step",  0x0041F103U, TARGET_LOOP_STEP,    (void*)hook_init_step },
     { "clk_init0",  0x0041F121U, TARGET_GET_CLOCK_MS, (void*)hook_clk_init },
     { "clk_init1",  0x0041F134U, TARGET_GET_CLOCK_MS, (void*)hook_clk_virtual },
@@ -3325,6 +3335,8 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
         if (s->hook_fn == (void*)hook_course_load && g_fun_course_resource == 0U) continue;
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
+        if ((!g_command_trace || !g_fun_oracle_end) &&
+            (s->hook_fn == (void*)observe_decision || s->hook_fn == (void*)observe_latch)) continue;
         if (!g_fun_oracle_end && (s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && s->call_va != 0x4191a7U &&
              (s->call_va < 0x421b78U || s->call_va > 0x42308dU)) continue;
@@ -3378,6 +3390,8 @@ static int install_hooks_fail_closed(void) {
         if (s->hook_fn == (void*)hook_face_height && !g_fun_face_trace) continue;
         if (s->hook_fn == (void*)hook_course_load && g_fun_course_resource == 0U) continue;
         if (s->hook_fn == (void*)hook_vehicle_collision && !g_fun_collision_trace) continue;
+        if ((!g_command_trace || !g_fun_oracle_end) &&
+            (s->hook_fn == (void*)observe_decision || s->hook_fn == (void*)observe_latch)) continue;
         if (!g_fun_oracle_end && (s->hook_fn == (void*)hook_fun_rng_seed ||
              s->hook_fn == (void*)hook_fun_rng_draw) && s->call_va != 0x4191a7U &&
              (s->call_va < 0x421b78U || s->call_va > 0x42308dU)) continue;
@@ -3530,6 +3544,19 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
     rec.push_remaining = rd_i32(car, OFF_CAR_BOOST_PUSH_TICKS);
     rec.spin_remaining = rd_i32(car, OFF_CAR_OIL_SPIN_TIMER);
     rec.face_id = rd_i32(car, OFF_CAR_FACE_ID);
+    if (rec.race_type == 1 && rec.oracle_magic) {
+        rec.route_magic = 0x31455452U; /* RTE1 */
+        rec.signed_lap = rd_i32(car, 0xac4U);
+        rec.checkpoint = rd_i32(car, 0xad4U);
+        rec.required = rd_i32(car, 0xad8U);
+        rec.lap_ticks = rd_i32(car, 0xadcU);
+        rec.crossing_flag = rd_u8(car, 0xad0U);
+        /* FUN_0040c9f0 stores the selected record at 0x40cb8e and
+         * tests these exact fields at 0x40cbcb and 0x40cdd3. */
+        const uint8_t* segment = (const uint8_t*)(uintptr_t)rd_u32(car, 0xaf8U);
+        rec.segment_index = segment ? (int16_t)rd_u32(segment, 0x24U) : -1;
+        rec.segment_kind = segment ? rd_u8(segment, 0x26U) : 0;
+    }
 
     uint16_t flags = 0U;
     if (frozen_flag) flags |= QA_FLAG_COUNTDOWN_FROZEN;
@@ -3732,6 +3759,7 @@ static void poll_interactive_commands(void) {
 
 /* ---------------- Hook Implementations ---------------- */
 #include "qa_fun_oracle.h"
+#include "qa_decision_oracle.h"
 
 /* Bounded call-site traces: keep the original generator and seed routine. */
 static void write_fun_rng_row(uint32_t site, uint32_t before, uint32_t count,

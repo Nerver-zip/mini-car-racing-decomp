@@ -12,7 +12,11 @@
 
 #include "combat_test_model.hpp"
 
+#include "mcr/simulation/race_driver.hpp"
+#include "mcr/simulation/original_vehicle_replay.hpp"
+
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -761,7 +765,81 @@ void test_viewer_default_policy() {
     check(!fun_vehicle_collisions_requested("yes"), "a non-1 value disables the pass");
 }
 
+void test_substitution() {
+    const auto world = ground_course(40.0F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < 2; ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(i ? 0.5 : -0.5, i ? 0.03 : 0.0, i ? 3.141592653589793 : 0.0);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+    }
+    struct Replay final : RaceCommandSource {
+        std::vector<OriginalVehicleInput> tape;
+        int next = -1;
+        bool perturb{};
+        double forward{};
+        int checkpoint{};
+        OriginalVehicleInput command(RaceObservation o) override {
+            check(o.driver == 1 && o.tick == next && o.refresh == (next < 0 || next % 4 == 0),
+                  "one decision per tick with the original refresh cadence");
+            check(o.active && o.forward_x == forward && o.checkpoint == checkpoint,
+                  "the decision sees the pre-motion observation");
+            auto input = tape.at(next + 1);
+            if (perturb && next == 8) input.throttle = 0.0F;
+            ++next;
+            return input;
+        }
+    } replay;
+    const auto events = [](const FunVehicleCollisionReport& r) {
+        std::vector<std::uint32_t> out{static_cast<unsigned>(r.pairs_tested),
+            static_cast<unsigned>(r.contacts), static_cast<unsigned>(r.damage.size())};
+        for (const auto& d : r.damage)
+            out.insert(out.end(), {d.victim, d.source, static_cast<unsigned>(d.amount), d.blocked});
+        for (const auto& c : r.cues)
+            out.insert(out.end(), {static_cast<unsigned>(c.kind), static_cast<unsigned>(c.intensity),
+                std::bit_cast<unsigned>(c.position[0]), std::bit_cast<unsigned>(c.position[1])});
+        return out;
+    };
+    RaceDrivers direct(world, grid);
+    std::vector<std::array<std::uint64_t, 2>> states;
+    std::vector<std::vector<std::uint32_t>> timeline;
+    bool contact = false;
+    for (int t = -1; t <= 180; ++t) {
+        std::array<RaceRequest, 2> requests{};
+        requests[0].input.throttle = t >= 0;
+        requests[1].input.throttle = t >= 0 && t < 120;
+        replay.tape.push_back(requests[1].input);
+        auto report = direct.step(requests);
+        contact |= !report.damage.empty();
+        timeline.push_back(events(report));
+        states.push_back({original_vehicle_state_digest(direct.car(0)),
+                          original_vehicle_state_digest(direct.car(1))});
+    }
+    check(contact, "scripted race includes a moving interaction");
+    for (bool perturb : {false, true}) {
+        RaceDrivers race(world, grid);
+        replay.perturb = perturb;
+        replay.next = -1;
+        for (int t = -1; t <= (perturb ? 8 : 180); ++t) {
+            std::array<RaceRequest, 2> requests{};
+            requests[0].input.throttle = t >= 0;
+            requests[1].source = &replay;
+            replay.forward = race.car(1).forward_x;
+            replay.checkpoint = race.session(1).driver().checkpoint_progress;
+            auto report = race.step(requests);
+            check(events(report) == timeline[t+1], "ordered contact and cue payloads replay exactly");
+            for (int i = 0; i < 2; ++i)
+                check((original_vehicle_state_digest(race.car(i)) != states[t+1][i]) ==
+                      (perturb && i == 1 && t == 8), "only the changed command diverges at tick 8");
+        }
+    }
+}
+
 int main() {
+    test_substitution();
     test_inputs_are_validated();
     test_pass_matches_production_routine();
     test_ram_booster_from_purchased_loadout();

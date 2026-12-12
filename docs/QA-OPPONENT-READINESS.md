@@ -227,7 +227,7 @@ requires the authorized captures for meaningful differential validation.
 
 ```bash
 cmake --preset core
-cmake --build --preset core --target mcr_state_oracle mcr_fun_pair_replay
+cmake --build --preset core --target mcr_state_oracle mcr_fun_pair_replay mcr_fun_grid mcr_versus_replay
 ctest --preset core -R '^state-oracle-' --output-on-failure
 python3 analysis/scripts/mcr_qa_harness.py oracle --schema
 python3 analysis/scripts/check_docs.py
@@ -277,8 +277,11 @@ The [Fun contract](QA-HARNESS.md#fun-capture-v2) and synthetic mutation
 tests cover H1 for the declared channels. N1 and its control pass from
 the grid in independent native runs and strict original repeats.
 The [ordered pair and RNG checks](../analysis/evidence/QA-STATE-ORACLE.md#n1-cosmetic-sequence-and-intermediate-contact-states)
-cover two unshielded drivers within the probe radius. Neither the nine
-prepared windows nor these N1 results establish the rest of H2–H6.
+cover two unshielded drivers within the probe radius. The [route and command checks](../analysis/evidence/QA-STATE-ORACLE.md#route-progress-and-the-first-recorded-opponent)
+cover the recorded P1 driving boundary, a native substitution and its
+negative control. E2 covers every level tuple through isolated original
+arithmetic. The remaining natural interactions, event order and equipment
+windows still block readiness.
 A missing adapter is reported as invalid in certification.
 
 ### Readiness checklist
@@ -287,7 +290,7 @@ A missing adapter is reported as invalid in certification.
 - [ ] H2 and H3 reproduce independent driving, contact, recovery and finish.
 - [ ] H4 accounts for every gameplay draw and ordered event in the matrix.
 - [ ] H5 reports every mandatory N and E row with its required evidence class.
-- [ ] H6 reproduces a computer driver's recorded decisions through the
+- [x] H6 reproduces a computer driver's recorded decisions through the
       production update and isolates a deliberate command difference.
 - [ ] The exact candidate passes both local presets and the authorized
       certification suite. Publish denominators, skipped checks and

@@ -11,10 +11,40 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from analysis.qa_harness import drive_oracle as drive, oracle_suite as suite
+from analysis.qa_harness.drive_events import observe
 from analysis.qa_harness.scenario import load_scenario_file
 
 
 class SuiteTest(unittest.TestCase):
+    def test_maneuver_must_occur_in_the_reference(self):
+        row = argparse.Namespace(speed_f64=-0.25, throttle_target=1, throttle_smoothed=1,
+                                 grip_state=1, steer_target=-1)
+        rows = [row] * 224
+        with self.assertRaisesRegex(ValueError, "missing forward"):
+            observe("c24_reverse", rows)
+        rows.append(argparse.Namespace(speed_f64=0.2, grip_state=1))
+        self.assertEqual(observe("c24_reverse", rows), dict(reverse=223, forward=224))
+        row.throttle_smoothed = 0
+        with self.assertRaisesRegex(ValueError, "missing reverse"):
+            observe("c24_reverse", rows)
+
+    def test_return_needs_route_fields_and_no_lap_or_progress(self):
+        def sample(crossing, lap=0, progress=0):
+            return argparse.Namespace(route_magic=drive.ROUTE_MAGIC, signed_lap=lap,
+                                      checkpoint=progress, segment_kind=2,
+                                      crossing_flag=crossing, finish_lock=0)
+        case = "route-c0_start_return"
+        rows = [sample(1), sample(0)]
+        self.assertEqual(observe(case, rows), {"start": 0, "return": 1})
+        for bad in [sample(0, lap=1), sample(0, progress=1)]:
+            with self.assertRaisesRegex(ValueError, "unexpected lap advance"):
+                observe(case, rows + [bad])
+        with self.assertRaisesRegex(ValueError, "missing return"):
+            observe(case, rows[:1])
+        rows[0].route_magic = 0
+        with self.assertRaisesRegex(ValueError, "RTE1"):
+            observe(case, rows)
+
     def test_missing_and_filtered_can_never_certify(self):
         with tempfile.TemporaryDirectory() as tmp:
             args = argparse.Namespace(profile="certification", root=Path(tmp), build=Path(tmp), case=["n1"])

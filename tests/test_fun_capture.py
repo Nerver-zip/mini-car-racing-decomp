@@ -231,6 +231,18 @@ P1KEY=580:640:0x01
             with self.assertRaisesRegex(ValueError, "missing required"):
                 fc.verify_channels(io_dir, entries)
 
+    def test_render_draw_must_precede_motion_and_match_the_verified_caller(self):
+        b, p = fixture()
+        frames = list(fc.frames(io.BytesIO(b), p, fc.masks(p)))
+        start = dataclasses.replace(frames[2], polls=1)
+        end = dataclasses.replace(start, tick=1, draws=2)
+        render = ((0, 3, 0, 2, 0x40bfda), (None, None, None))
+        update = ((1, 2, 1, 2, 0x40bfda), (None, None, None))
+        fc.verify_checkpoints([start, end], [render, update], presentation_sites=(0x40bfda,))
+        for seq, sites in [([render, update], ()), ([update, render], (0x40bfda,))]:
+            with self.assertRaisesRegex(ValueError, "misplaced"):
+                fc.verify_checkpoints([start, end], seq, presentation_sites=sites)
+
     def test_nonfinite_state_and_poll_cadence(self):
         b, p = fixture()
         rows = list(fc.frames(io.BytesIO(b), p, fc.masks(p)))

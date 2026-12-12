@@ -122,6 +122,7 @@ struct FunVehicleUpdate {
     SkidMarkPool* skid_marks{};
     OriginalSmokePool* smoke{};
     bool advance_inactive_clock{};
+    bool reapply_each_tick{}; // Versus computer latch at 0x403899 / 0x403ddd
 };
 
 enum class FunVehiclePhase { motion, pairs, contact };

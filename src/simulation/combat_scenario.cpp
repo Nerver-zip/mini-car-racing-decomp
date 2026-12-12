@@ -625,7 +625,8 @@ const CombatTickRecord& CombatScenario::step(FunVehicleObserver observer, void* 
             record.events.push_back(event);
         }
         if (session_.finished()) p.car.finish_lock = true;
-        p.low_health.tick(p.car.current_health, p.car.car_active, cosmetic_rng_, static_cast<std::uint8_t>(p.car.current_layer));
+        p.low_health.tick(p.car.current_health, p.car.car_active, cosmetic_rng_,
+                          static_cast<std::uint8_t>(p.car.current_layer), cosmetic_observer_);
     }
 
     if (gameplay_ && collected.total())

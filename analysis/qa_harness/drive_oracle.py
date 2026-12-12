@@ -11,8 +11,9 @@ from pathlib import Path
 import subprocess
 
 from .build_shim import REPO_ROOT, sha256_file
+from .drive_events import observe
 from .state_oracle import Field, Sample, compare
-from .telemetry import (ORACLE_MAGIC, QaTelemetryRecord, load_telemetry_bin,
+from .telemetry import (ORACLE_MAGIC, ROUTE_MAGIC, QaTelemetryRecord, load_telemetry_bin,
                         mask_to_original_input, names_to_mask)
 
 EXE_SHA = "75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af"
@@ -84,6 +85,16 @@ DRIVE = (
     Field("visual_steer", "visual_steer", "car+0x778", "f32", 1e-6),
     Field("wheel_spin", "wheel_spin", "car+0x790", "f32", 1e-5),
 )
+ROUTE_SCHEMA = "mcr.time-trial.route.v1"
+ROUTE = (
+    Field("signed_lap", "signed_lap", "car+0xac4", "i32"),
+    Field("checkpoint", "checkpoint", "car+0xad4", "i32"),
+    Field("required", "required", "car+0xad8", "i32"),
+    Field("lap_ticks", "lap_ticks", "car+0xadc", "i32"),
+    Field("crossing_flag", "crossing_flag", "car+0xad0", "u8"),
+    Field("segment_index", "segment_index", "[car+0xaf8]+0x24 (signed word)", "i32"),
+    Field("segment_kind", "segment_kind", "[car+0xaf8]+0x26", "u8"),
+)
 # SkidMarkPool uses a private stream. It is not the Original's shared RNG.
 REPEAT = DRIVE + (Field("shared_rng", "rng_state", "0x470c4c", "u32", entity="race"),)
 
@@ -93,22 +104,24 @@ def projection(records: list[QaTelemetryRecord], fields: tuple[Field, ...]):
         yield Sample(r.call_seq, {f.name: +getattr(r, f.source) for f in fields})
 
 
-def native_rows(native: Path, dat: Path, scenario: dict, masks: list[int]):
+def native_rows(native: Path, dat: Path, scenario: dict, masks: list[int], *, route=False):
     controls = [mask_to_original_input(mask) for mask in masks]
     inputs = f"{scenario['course']} {scenario['model']} {scenario['variant']} {len(masks)}\n"
     inputs += "".join(f"{s} {t}\n" for s, t, _ in controls)
-    result = subprocess.run([native, dat], input=inputs, text=True, capture_output=True,
+    fields = DRIVE + ROUTE if route else DRIVE
+    cmd = [native, dat, "--route"] if route else [native, dat]
+    result = subprocess.run(cmd, input=inputs, text=True, capture_output=True,
                             timeout=60, check=False)
     if result.returncode:
         raise ValueError(f"native producer exited {result.returncode}: {result.stderr.strip()}")
     rows = csv.reader(io.StringIO(result.stdout))
-    if next(rows, None) != ["step", *(f.name for f in DRIVE)]:
+    if next(rows, None) != ["step", *(f.name for f in fields)]:
         raise ValueError("native oracle header mismatch")
     for row in rows:
-        if len(row) != len(DRIVE) + 1:
+        if len(row) != len(fields) + 1:
             raise ValueError("incomplete native row")
         yield Sample(int(row[0]) - 1, {f.name: float(v) if f.kind.startswith("f") else int(v)
-                                      for f, v in zip(DRIVE, row[1:])})
+                                      for f, v in zip(fields, row[1:], strict=True)})
 
 
 @dataclasses.dataclass
@@ -175,6 +188,9 @@ def load_capture(root: Path) -> Capture:
     if planned != [line for line in lines if line.startswith("KEY=")]:
         raise ValueError("scenario and captured key plan disagree")
     records = load_telemetry_bin(stream)
+    route = {r.route_magic for r in records}
+    if route not in ({0}, {ROUTE_MAGIC}):
+        raise ValueError("missing or unknown route checkpoint extension")
     for i, r in enumerate(records):
         frozen = i < COUNTDOWN
         if (r.version != 2 or r.oracle_magic != ORACLE_MAGIC or
@@ -187,26 +203,31 @@ def load_capture(root: Path) -> Capture:
     return Capture(m, records, masks, Path(runs[0]).name, strides[0])
 
 
-def check_drive(path: Path, native: Path, dat: Path, strict: bool, repeat: Path | None) -> dict:
+def check_drive(path: Path, native: Path, dat: Path, strict: bool, repeat: Path | None,
+                *, maneuver: str | None = None) -> dict:
     original = load_capture(path)
+    events = observe(maneuver, original.records[COUNTDOWN:]) if maneuver else {}
     manifest = original.manifest
     scenario = manifest["scenario"]
     provenance = {key: manifest[key] for key in ("exe_sha256", "dat_sha256", "telemetry_sha256",
                                                 "config_sha256", "shim_sha256")}
     provenance["run"] = original.run
+    route = original.records[0].route_magic == ROUTE_MAGIC
     if repeat is not None:
         other = load_capture(repeat)
         if (original.run == other.run or scenario != other.manifest["scenario"] or
                 any(manifest[key] != other.manifest[key] for key in ("config_sha256", "shim_sha256"))):
             raise ValueError("repeat requires distinct runs with identical scenario, config and shim")
-        fields = REPEAT
+        if original.records[0].route_magic != other.records[0].route_magic:
+            raise ValueError("repeat route schema mismatch")
+        fields = REPEAT + ROUTE if route else REPEAT
         strict = True
         candidate = projection(other.records, fields)
         provenance["repeat_run"] = other.run
         provenance["repeat_sha256"] = other.manifest["telemetry_sha256"]
     else:
-        fields = DRIVE
-        candidate = native_rows(native, dat, scenario, original.masks)
+        fields = DRIVE + ROUTE if route else DRIVE
+        candidate = native_rows(native, dat, scenario, original.masks, route=route)
         provenance["native_sha256"] = sha256_file(native)
     report = compare(fields, projection(original.records, fields), candidate,
                      expected=len(original.records), strict=strict)
@@ -215,7 +236,9 @@ def check_drive(path: Path, native: Path, dat: Path, strict: bool, repeat: Path 
             tick = detail["tick"]
             detail.update(sim_tick=tick - COUNTDOWN if tick >= COUNTDOWN else None,
                           input_mask=original.masks[tick], native_step=tick + 1 if not repeat else None)
-    report.update(schema=SCHEMA, mode="original-repeat" if repeat else "closed-loop",
+    if events:
+        report.update(driving_events=events, event_count=len(events))
+    report.update(schema=ROUTE_SCHEMA if route else SCHEMA, mode="original-repeat" if repeat else "closed-loop",
                   scenario=scenario["name"], course=scenario["course"], model=scenario["model"],
                   variant=scenario["variant"], driving_ticks=scenario["max_sim_ticks"],
                   render_stride=original.render_stride,
@@ -249,7 +272,8 @@ def run(args) -> int:
         if args.repeat_run or args.strict:
             raise ValueError("schema output does not perform a comparison")
         print(json.dumps(dict(schema=SCHEMA, fields=[dataclasses.asdict(f) for f in REPEAT],
-                              repeat_only=["shared_rng"]), indent=2))
+                              repeat_only=["shared_rng"], route_schema=ROUTE_SCHEMA,
+                              route_extension=[dataclasses.asdict(f) for f in ROUTE]), indent=2))
         return 0
     if not args.original_run or (args.repeat_run and len(args.original_run) != 1):
         raise ValueError("supply --original-run DIR [DIR ...], one reference for --repeat-run")

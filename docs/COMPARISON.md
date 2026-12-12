@@ -89,6 +89,14 @@ include a zero-damage event that resets attribution. Final health alone
 cannot validate this transition. Original repeats establish determinism
 of their recorded projection. They do not measure the native simulation.
 
+The [Versus handoff](QA-HARNESS.md#recorded-versus-decisions) reports
+observation, command and physics differences separately. P1 replay
+tests the effect of the recorded decisions. A candidate algorithm needs
+its own offline decision comparison. Native substitution uses strict
+bits and ordered events, including the deliberate one-tick change.
+Upgrade case E2 is an isolated comparison of original arithmetic with
+native parameters. Keep garage purchases and live driving separate.
+
 ## Recording a comparison
 
 Put the method, inputs, binary hashes, run identity and result in an

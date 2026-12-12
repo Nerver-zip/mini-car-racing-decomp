@@ -37,8 +37,12 @@ def fields(n):
 
 
 def samples(capture):
+    yield from ordered_samples(capture.checkpoints, capture.draws, capture.pool)
+
+
+def ordered_samples(checkpoints, draws, pool=None):
     last = 0
-    for f in capture.checkpoints:
+    for f in checkpoints:
         values = {key: getattr(f, key) for key in GLOBAL}
         for i in range(f.players):
             values[f"p{i}.request"] = f.masks[i]
@@ -47,13 +51,16 @@ def samples(capture):
         shots = [dict(zip(SHOT_NAMES, row, strict=True))
                  for row in struct.iter_unpack("<8f8xbBxbxBh", f.shots)]
         objects = []
-        if f.phase == 2:
-            for slot, row in enumerate(struct.iter_unpack("<fffh2xiB11x", capture.pool(f.tick))):
+        if pool is not None and f.phase == 2:
+            for slot, row in enumerate(struct.iter_unpack("<fffh2xiB11x", pool(f.tick))):
                 if row[4] >= 0:
                     objects.append(dict(zip(OBJ_NAMES, (slot, *row), strict=True)))
-        rng = [dict(zip(RNG_NAMES, row, strict=True)) for row, _ in capture.draws[last:f.draws]]
+        rng = [dict(zip(RNG_NAMES, row, strict=True)) for row, _ in draws[last:f.draws]]
         last = f.draws
-        yield Sample(f.tick + f.phase - 2, values, dict(shots=shots, objects=objects, rng=rng))
+        pools = dict(shots=shots, rng=rng)
+        if pool is not None:
+            pools["objects"] = objects
+        yield Sample(f.tick + f.phase - 2, values, pools)
 
 
 def check(reference, repeat):

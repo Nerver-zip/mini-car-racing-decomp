@@ -130,7 +130,7 @@ FunVehicleCollisionReport step_fun_vehicles(
     // followed by ground and barrier responses at 0x420306.
     for (const auto& d : drivers) {
         if (d.motion == FunMotion::drive &&
-            !step_original_vehicle_motion(*d.member.car, d.input, d.parameters, world, true,
+            !step_original_vehicle_motion(*d.member.car, d.input, d.parameters, world, !d.reapply_each_tick,
                                           protection(d.member)))
             throw std::runtime_error("Fun vehicle motion rejected state");
         observe(FunVehiclePhase::motion, d.member);

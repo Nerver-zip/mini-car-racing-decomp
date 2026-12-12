@@ -273,17 +273,66 @@ Use a private path under `analysis/raw/` for any retained JSON output.
 qa=analysis/scripts/mcr_qa_harness.py
 python3 "$qa" oracle-suite --profile synthetic --build build/core
 python3 "$qa" oracle-suite --profile cached --case n1 --case n1-control
-python3 "$qa" oracle-suite --profile cached --json
-python3 "$qa" oracle-suite --profile certification --json
+py=analysis/raw/qa-harness/oracle-v1/env/bin/python
+"$py" "$qa" oracle-suite --profile cached --json
+"$py" "$qa" oracle-suite --profile certification --json
 ```
 
 `synthetic` needs no game. `cached` uses local original traces.
+E2 uses the same optional local Unicorn environment as the RNG leaf.
+A missing emulator or unrecognized executable invalidates that case.
+The normal builds and synthetic tests have no emulator dependency.
 `certification` adds strict repeats and all mandatory readiness checks.
 Until the outstanding adapters in the registry are implemented, full
 certification returns 2. The same code denotes invalid or missing
 evidence. Exit 1 denotes a valid comparison with a divergence. A
 filtered pass returns 0 and always sets `certified` to false. A local
 CTest skip (77) is a separate result.
+
+### Recorded Versus decisions
+
+The tagged RTE1 fields use the remaining ORC1 padding. Old captures
+remain readable. New route cases require the tag. Capture
+`c0_start_return.json`, `lap_c0_finish_full.json` and
+`bridge_c10_round_trip.json` at stride 20 under
+`readiness/route-NAME` and repeat the first with suffix `_repeat`.
+The [maneuver checks](../analysis/qa_harness/drive_events.py) reject a
+missing return, checkpoint, finish or bridge transition.
+
+The Versus observation plans use the same dedicated prefix and private
+menu references `readiness/entry-refs/main_menu.bin` and `mp_entry.bin`.
+Use the isolated runner only. Retain the separate runner evidence for
+each invocation. From the repository root, after building the shim and
+with those references present, run the following once per new protocol.
+
+```bash
+python3 -m analysis.qa_harness.versus_capture capture versus-2
+python3 -m analysis.qa_harness.versus_capture capture versus-lap
+python3 -m analysis.qa_harness.versus_capture capture versus-lap --second
+```
+
+For daily checks use the saved originals with a fresh producer.
+
+```bash
+cmake --build --preset core --target mcr_versus_replay mcr_state_oracle
+python3 analysis/scripts/mcr_qa_harness.py oracle-suite --profile certification \
+  --case commands-versus --case computer-lap --case p1-substitution \
+  --case repeat-computer-lap --json
+```
+
+`commands.bin` contains private before/after records for the controller
+and common latch. The [decoder](../analysis/qa_harness/race_commands.py)
+requires an ordered P0 poll every six ticks, P1 decisions every tick,
+and unchanged held arguments between refreshes. It rejects unexpected
+car writes in the sampled region. At tick −2 the producer constructs
+the grid from the DAT. At −1 and each subsequent update the decision
+source sees only the tick, participant, refresh flag, active flag,
+forward X and checkpoint. See [the verified writers and open
+reads](../analysis/evidence/QA-STATE-ORACLE.md#route-progress-and-the-first-recorded-opponent).
+Use the returned `Decision` sequence as the offline comparison target
+before enabling any live algorithm. Keep the recorded actions driving
+the comparison. The substitution control uses the same native build
+twice with P0 fixed and changes only P1 throttle at tick 360 in a third run.
 
 ### Fun capture v2
 

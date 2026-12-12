@@ -38,7 +38,7 @@ static void oracle_rng(uint32_t kind, uint32_t site, uint32_t before, uint32_t c
 static void oracle_checkpoint(const uint8_t* coord, uint32_t phase) {
     static HANDLE file = INVALID_HANDLE_VALUE;
     if (!g_fun_oracle_end || g_call_seq > g_fun_oracle_end || !coord) return;
-    const uint32_t cars = rd_u32(coord, OFF_COORD_PARTICIPANTS);
+    const uint32_t cars = rd_u32(coord, g_command_trace ? 0x40ffcU : OFF_COORD_PARTICIPANTS);
     const uint8_t* manager = coord + 0x2dd4cU;
     const uint32_t shots = rd_u32(manager, 0x60b8U);
     if (!cars || cars > 8U || shots > 500U) {
