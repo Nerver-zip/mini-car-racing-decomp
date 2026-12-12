@@ -7,6 +7,7 @@ import math
 import pathlib
 import stat
 import struct
+import subprocess
 import sys
 import tempfile
 import os
@@ -182,6 +183,17 @@ def make_synthetic_dat_bytes() -> bytes:
 
 
 class QaHarnessTest(unittest.TestCase):
+    def test_missing_fullframe_captures_skip_without_image_packages(self):
+        script = ROOT / "analysis/qa_harness/fun_fullframe_compare.py"
+        with tempfile.TemporaryDirectory() as empty:
+            result = subprocess.run(
+                [sys.executable, "-I", "-S", str(script), "--check", "--no-images",
+                 "--original", empty, "--native-p0", empty, "--native-p1", empty],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(result.returncode, 77, result.stderr)
+        self.assertIn("local capture missing", result.stdout)
+
     def test_front_purchase_validation_uses_snapshot_slot_zero(self):
         from analysis.qa_harness.fun_pair_compare import verify_purchased_front
 

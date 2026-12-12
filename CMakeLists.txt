@@ -1099,18 +1099,18 @@ if(MCR_BUILD_TESTS)
         CACHE FILEPATH "Optional hash-pinned Asphalt Duell executable used for embedded wheel material")
       set(MCR_DAT_ASSET_GATE
         "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_canonical_dat_asset_test.py")
-      add_test(NAME datfile-index-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_datfile_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME msd-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_msd_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME frontend-image-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_frontend_image_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME record-chain-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_record_chain_asset_tests>" "${MCR_DAT_ASSET}")
+      # Keep the gate and its missing-DAT exit code together for every test.
+      function(mcr_add_dat_test name target)
+        add_test(NAME "${name}"
+          COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
+                  "$<TARGET_FILE:${target}>" "${MCR_DAT_ASSET}")
+        set_tests_properties("${name}" PROPERTIES SKIP_RETURN_CODE 77)
+      endfunction()
+
+      mcr_add_dat_test(datfile-index-local-asset mcr_datfile_asset_tests)
+      mcr_add_dat_test(msd-local-asset mcr_msd_asset_tests)
+      mcr_add_dat_test(frontend-image-local-asset mcr_frontend_image_asset_tests)
+      mcr_add_dat_test(record-chain-local-asset mcr_record_chain_asset_tests)
       add_executable(mcr_combat_audio_asset_tests tests/combat_audio_asset_test.cpp)
       target_link_libraries(mcr_combat_audio_asset_tests PRIVATE mcr_core)
       if(MSVC)
@@ -1118,12 +1118,8 @@ if(MCR_BUILD_TESTS)
       else()
         target_compile_options(mcr_combat_audio_asset_tests PRIVATE -Wall -Wextra -Wpedantic)
       endif()
-      add_test(NAME combat-audio-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_combat_audio_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME mesh-payload-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_mesh_payload_asset_tests>" "${MCR_DAT_ASSET}")
+      mcr_add_dat_test(combat-audio-local-asset mcr_combat_audio_asset_tests)
+      mcr_add_dat_test(mesh-payload-local-asset mcr_mesh_payload_asset_tests)
       add_test(NAME native-race-projection-local-capture
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/run_native_race_projection_capture_test.py"
@@ -1133,68 +1129,28 @@ if(MCR_BUILD_TESTS)
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-204.bin"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/raw/runtime-traces/mcr03/followup/20261110T223240Z-89518/mcr08-body-matrix-244.bin"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/mcr09-drive-coherence.mcrtrace")
-      add_test(NAME fun-objective-candidates-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_objective_candidates_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-pickup-replacement-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_pickup_replacement_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-projectile-original-trace-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_projectile_original_trace_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-projectile-expiry-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_projectile_expiry_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-terrain-edge-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_terrain_edge_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-layered-terrain-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_layered_terrain_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-slope-firing-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_slope_firing_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-model-centre-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_model_centre_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-course-objects-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_course_objects_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-emp-missile-pair-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_emp_missile_pair_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-quantum-return-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_quantum_return_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-rear-pair-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_rear_pair_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-upgrade-drive-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_upgrade_drive_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME vehicle-collision-extents-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_vehicle_collision_extents_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME fun-capture-zone-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_fun_capture_zone_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME course-candidate-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_course_payload_asset_tests>" "${MCR_DAT_ASSET}")
-      add_test(NAME original-differential-local-asset
-        COMMAND "${Python3_EXECUTABLE}" "${MCR_DAT_ASSET_GATE}"
-                "$<TARGET_FILE:mcr_original_differential_tests>" "${MCR_DAT_ASSET}")
+      mcr_add_dat_test(fun-objective-candidates-local-asset mcr_fun_objective_candidates_asset_tests)
+      mcr_add_dat_test(fun-pickup-replacement-local-asset mcr_fun_pickup_replacement_asset_tests)
+      mcr_add_dat_test(fun-projectile-original-trace-local-asset mcr_fun_projectile_original_trace_tests)
+      mcr_add_dat_test(fun-projectile-expiry-local-asset mcr_fun_projectile_expiry_tests)
+      mcr_add_dat_test(fun-terrain-edge-local-asset mcr_fun_terrain_edge_asset_tests)
+      mcr_add_dat_test(fun-layered-terrain-local-asset mcr_fun_layered_terrain_asset_tests)
+      mcr_add_dat_test(fun-slope-firing-local-asset mcr_fun_slope_firing_asset_tests)
+      mcr_add_dat_test(fun-model-centre-local-asset mcr_fun_model_centre_asset_tests)
+      mcr_add_dat_test(fun-course-objects-local-asset mcr_fun_course_objects_asset_tests)
+      mcr_add_dat_test(fun-emp-missile-pair-local-asset mcr_fun_emp_missile_pair_asset_tests)
+      mcr_add_dat_test(fun-quantum-return-local-asset mcr_fun_quantum_return_asset_tests)
+      mcr_add_dat_test(fun-rear-pair-local-asset mcr_fun_rear_pair_asset_tests)
+      mcr_add_dat_test(fun-upgrade-drive-local-asset mcr_fun_upgrade_drive_asset_tests)
+      mcr_add_dat_test(vehicle-collision-extents-local-asset mcr_vehicle_collision_extents_tests)
+      mcr_add_dat_test(fun-capture-zone-local-asset mcr_fun_capture_zone_asset_tests)
+      mcr_add_dat_test(course-candidate-local-asset mcr_course_payload_asset_tests)
+      mcr_add_dat_test(original-differential-local-asset mcr_original_differential_tests)
       add_test(NAME destruction-mesh-local-exe
         COMMAND "$<TARGET_FILE:mcr_destruction_mesh_tests>" "${MCR_EXE_ASSET}")
       add_test(NAME bm15-fire-local-dat
         COMMAND "$<TARGET_FILE:mcr_bm15_tests>" "${MCR_DAT_ASSET}")
-      set_tests_properties(datfile-index-local-asset msd-local-asset frontend-image-local-asset
-        record-chain-local-asset
-        mesh-payload-local-asset native-race-projection-local-capture
-        course-candidate-local-asset fun-objective-candidates-local-asset fun-capture-zone-local-asset
-        fun-projectile-original-trace-local-asset fun-projectile-expiry-local-asset fun-terrain-edge-local-asset
-        fun-quantum-return-local-asset fun-course-objects-local-asset
-        original-differential-local-asset
+      set_tests_properties(native-race-projection-local-capture
         destruction-mesh-local-exe bm15-fire-local-dat
         PROPERTIES SKIP_RETURN_CODE 77)
       # MCR-13 full-viewport EMP Missile hit: the pre-HUD P1 viewport and the post-HUD P0

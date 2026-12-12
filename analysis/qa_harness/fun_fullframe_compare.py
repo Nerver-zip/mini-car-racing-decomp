@@ -29,9 +29,11 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import numpy as np
-from PIL import Image
+# A checkout without the private captures needs only the standard library.
+if TYPE_CHECKING:
+    import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 QA = ROOT / "analysis/raw/qa-harness"
@@ -54,15 +56,22 @@ SEARCH_Y = 6
 
 
 def load_rgb(path: Path) -> np.ndarray:
+    import numpy as np
+    from PIL import Image
+
     return np.asarray(Image.open(path).convert("RGB"))
 
 
 def rgb565(rgb: np.ndarray) -> np.ndarray:
+    import numpy as np
+
     value = rgb.astype(np.uint16)
     return ((value[..., 0] >> 3) << 11) | ((value[..., 1] >> 2) << 5) | (value[..., 2] >> 3)
 
 
 def hud_mask() -> np.ndarray:
+    import numpy as np
+
     mask = np.zeros((VIEW_HEIGHT, WIDTH), dtype=bool)
     for x0, y0, x1, y1 in HUD_BOXES:
         mask[y0:y1, x0:x1] = True
@@ -81,6 +90,8 @@ def native_window(native: Path, tick: int) -> np.ndarray:
 
 def compare(orig: np.ndarray, nat: np.ndarray, dx: int, dy: int) -> np.ndarray:
     """Mismatch map where native pixel (x + dx, y + dy) is compared with orig (x, y)."""
+    import numpy as np
+
     diff = np.zeros(orig.shape[:2], dtype=bool)
     x0, x1 = max(0, -dx), min(WIDTH, WIDTH - dx)
     y0, y1 = max(0, -dy), min(VIEW_HEIGHT, nat.shape[0] - dy)
@@ -102,6 +113,9 @@ def best_alignment(orig: np.ndarray, nat: np.ndarray) -> tuple[int, int, int]:
 
 def save_images(out: Path, stem: str, view: str, orig_rgb: np.ndarray, nat_rgb: np.ndarray,
                 diff: np.ndarray, hud: np.ndarray) -> None:
+    import numpy as np
+    from PIL import Image
+
     out.mkdir(parents=True, exist_ok=True)
     Image.fromarray(orig_rgb).save(out / f"{stem}-original.png")
     Image.fromarray(nat_rgb).save(out / f"{stem}-native.png")
