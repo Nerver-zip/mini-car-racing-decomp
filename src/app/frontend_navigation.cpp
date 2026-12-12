@@ -1098,9 +1098,15 @@ FrontendTransitionResult apply_frontend_action(
                                   FrontendTransitionStatus::transitioned,
                                   FrontendEffect::launch_fun_sandbox);
             }
+            if (state.local_mode_session && !state.network_session &&
+                state.split_screen_mode == SplitScreenMode::versus &&
+                state.local_player_count == 1U) {
+                state.screen = FrontendScreen::time_trial_race;
+                return result_for(from, state, FrontendTransitionStatus::transitioned,
+                                  FrontendEffect::launch_versus);
+            }
             if (state.local_mode_session) {
-                // Versus and multiplayer Fun ask for the course after the last player's
-                // Start; there is no race for these modes.
+                // Other local rosters and network play remain unsupported.
                 state.notice_return = FrontendScreen::course_selector;
                 state.screen = FrontendScreen::unsupported_mode_notice;
                 return result_for(
@@ -1595,6 +1601,16 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::race_results:
         if (action == FrontendAction::championship_results_ok) {
+            if (state.post_race.versus_result) {
+                // 0x43736e..95 starts in participant order and only swaps
+                // strictly smaller cumulative scores.
+                auto& rows = state.post_race.rows;
+                for (auto& row : rows) row.points = row.rating_points;
+                std::sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) {
+                    if (a.points != b.points) return a.points > b.points;
+                    return a.participant < b.participant;
+                });
+            }
             state.screen = FrontendScreen::overall_rating;
             return result_for(from, state,
                               FrontendTransitionStatus::transitioned);
@@ -1603,6 +1619,12 @@ FrontendTransitionResult apply_frontend_action(
 
     case FrontendScreen::overall_rating:
         if (action == FrontendAction::overall_rating_ok) {
+            if (state.post_race.versus_result) {
+                state.post_race = {};
+                state.screen = FrontendScreen::championship_menu;
+                return result_for(from, state,
+                                  FrontendTransitionStatus::transitioned);
+            }
             if (state.post_race.fun_result) {
                 state.post_race = {};
                 state.screen = FrontendScreen::course_selector;

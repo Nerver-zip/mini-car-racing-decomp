@@ -185,6 +185,7 @@ std::string effect_name(FrontendEffect effect) {
         NAME(FrontendEffect, quit_application);
         NAME(FrontendEffect, launch_time_trial);
         NAME(FrontendEffect, launch_fun_sandbox);
+        NAME(FrontendEffect, launch_versus);
         NAME(FrontendEffect, resume_time_trial);
         NAME(FrontendEffect, restart_time_trial);
         NAME(FrontendEffect, abandon_time_trial);

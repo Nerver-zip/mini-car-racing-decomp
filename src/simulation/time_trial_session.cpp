@@ -236,7 +236,8 @@ void TimeTrialSession::on_destroyed(OriginalVehicleState& car) {
 }
 
 void TimeTrialSession::respawn(OriginalVehicleState& car) {
-    // FUN_0040ab00.
+    // 0x40ab62 also clears the recorded damage source on reactivation.
+    car.fun_last_damage_source = -1;
     car.current_health = config_.max_health;
     car.vel_x = car.vel_y = car.vel_z = 0.0;
     car.speed = 0.0;

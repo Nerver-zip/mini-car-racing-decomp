@@ -23,6 +23,7 @@ enum class SoundId : std::uint16_t {
     empty_weapon = 414,
     emp_loop = 415,
     shield_block = 416,
+    versus_pickup = 418,
     ammo_pickup = 419,
     armor_pickup = 420,
     flag_pickup = 421,     // Capture or Keep flag collected: FUN_0040fcd0 kind 23 branch (0x410083..0x4100f5).

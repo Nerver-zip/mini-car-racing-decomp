@@ -67,6 +67,7 @@ void test_flag_pickup_cue() {
 
 void test_fixed_wiring_matches_static_evidence() {
     // Statically resolved literal keys whose call sites or initializers are in the table.
+    check(same_sound(audio::wired_sound_for(audio::CombatCue::versus_pickup), 418), "Versus event 0");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_drop_mine), 408), "mine drop 408");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_drop_oil), 410), "oil drop 410");
     check(same_sound(audio::wired_sound_for(audio::CombatCue::rear_drop_glue), 412), "glue drop 412");

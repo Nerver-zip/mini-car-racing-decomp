@@ -133,8 +133,12 @@ struct FunMuzzleOrientation {
     const formats::AsphaltDuellCoursePoint& direction,
     float spread, float speed, std::size_t count, bool directional_spread = false) {
     std::vector<FunProjectileMotion> shots;
-    const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y +
-                                   direction.z * direction.z);
+    // 0x411492..0x4114ae keeps all three products on the x87 stack.
+    // Only the norm after fsqrt is rounded to a DWORD before division.
+    const float length = static_cast<float>(std::sqrt(
+        static_cast<double>(direction.x) * direction.x +
+        static_cast<double>(direction.y) * direction.y +
+        static_cast<double>(direction.z) * direction.z));
     if (!(length > 0.0F) || !std::isfinite(length)) return shots;
     count = std::min<std::size_t>(count, 500U);
     shots.reserve(count);

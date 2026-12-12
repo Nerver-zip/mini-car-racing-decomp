@@ -12,6 +12,7 @@ bool is_positional_race_sound(SoundId id) noexcept {
     case SoundId::jumpjet:
     case SoundId::oil:
     case SoundId::glue:
+    case SoundId::versus_pickup:
     case SoundId::ammo_pickup:
     case SoundId::armor_pickup:
     case SoundId::pickup_spawn:

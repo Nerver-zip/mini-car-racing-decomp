@@ -1,4 +1,4 @@
-"""Isolated Versus observation. The two plans contain no mid-race state writes."""
+"""Isolated Versus observation. The plans contain no mid-race state writes."""
 from __future__ import annotations
 
 import argparse
@@ -17,6 +17,7 @@ from .fun_purchase_contact_run import RUNNER, RUN_ROOT, ROOT, SHIM_DLL, EXE, DAT
 from .telemetry import mask_to_original_input
 
 SCHEMA = "mcr.versus-observation.v1"
+CPU_SCHEMA = "mcr.versus-observation.v2"
 DIRECTORY = RUN_ROOT / "readiness"
 SEED = {"drivers": [["Alpha", 0]], "players": [0, -1, -1, -1]}
 CHANNELS = ("commands.bin", "fun_oracle.bin", "fun_oracle_rng.bin", "telemetry.bin")
@@ -25,6 +26,8 @@ CASES = {
     "versus-2": (960, 486, ((500, 780, 1),)),
     "versus-lap": (4000, 386, ((360, 438, 5), (438, 540, 1))),
 }
+CASES["cpu-lap"] = CASES["versus-lap"]
+CASES["cpu-gear"] = CASES["versus-2"]
 
 
 def plan(name, shim):
@@ -39,15 +42,17 @@ RENDER_STRIDE=20
 MAX_SIM_TICKS={end+10}
 MAX_TOTAL_STEPS=9000
 EXIT_ON_DONE=1
-COMMAND_TRACE=1
+COMMAND_TRACE={2 if name in ("cpu-lap", "cpu-gear") else 1}
 FUN_ORACLE_END={end}
 FUN_ORACLE_SEED=10000
 FUN_RNG_TRACE=1
 FUN_COSMETIC_RNG_FULL=1
 FUN_COLLISION_TRACE=1
 """
+    if name == "cpu-gear":
+        config += f"FUN_TRACE=1\nFUN_REAR_TRACE=1\nFUN_REAR_TRACE_END={end}\n"
     config += "".join(f"KEY={start}:{stop}:0x{mask:02x}\n" for start, stop, mask in spans)
-    contract = dict(schema=SCHEMA, route=route, seed_profile=SEED, end=end,
+    contract = dict(schema=CPU_SCHEMA if name in ("cpu-lap", "cpu-gear") else SCHEMA, route=route, seed_profile=SEED, end=end,
                     exe_sha256=fc.EXE_SHA, dat_sha256=fc.DAT_SHA, shim_sha256=shim,
                     config_sha256=hashlib.sha256(config.encode("ascii")).hexdigest(),
                     profile_sha256=hashlib.sha256(load_seeded_profile(SEED)).hexdigest())
@@ -135,7 +140,10 @@ def validate_observation(name, root, plan, channels):
 
 
 def load(name, root):
-    m, io = validate_observation(name, root, plan, CHANNELS)
+    channels = (*CHANNELS, "controller.bin") if name in ("cpu-lap", "cpu-gear") else CHANNELS
+    if name == "cpu-gear":
+        channels = (*channels, "fun_rear_objects.bin")
+    m, io = validate_observation(name, root, plan, channels)
     end, _, spans = CASES[name]
     state = dict(s.split("=", 1) for s in (io / "step_state.txt").read_text().splitlines() if "=" in s)
     require(state["STATE"] == "DONE" and int(state["COURSE_ID"]) == 0 and
@@ -151,13 +159,15 @@ def load(name, root):
             and all(r[3] != 0 for r, _ in draws[1:]), "unexpected race seed or reseed")
     fc.verify_checkpoints(frames, draws, presentation_sites=(0x40bfda,))
     controls = [mask_to_original_input(row[0]) for row in inputs]
-    decisions = race_commands.decode((io / "commands.bin").read_bytes(), end, frames, controls)
+    cpu = (io / "controller.bin").read_bytes() if name in ("cpu-lap", "cpu-gear") else None
+    decisions = race_commands.decode((io / "commands.bin").read_bytes(), end, frames, controls, controller=cpu)
     return m, frames, decisions, controls
 
 
 def observe(name, root):
     manifest, frames, decisions, _ = load(name, root)
-    return dict(status="PASS", schema=race_commands.SCHEMA, evidence_class="observation-only",
+    return dict(status="PASS", schema=CPU_SCHEMA if name in ("cpu-lap", "cpu-gear") else race_commands.SCHEMA,
+                evidence_class="observation-only",
                 run=Path(manifest["evidence_dir"]).name, manifest_sha256=digest(root / "manifest.json"),
                 drivers=2, first_tick=-1, last_tick=decisions[-1].tick, ticks=len(decisions),
                 human_polls=frames[-1].polls, refreshed=sum(d.refresh for d in decisions),

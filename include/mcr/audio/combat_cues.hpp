@@ -44,6 +44,7 @@ enum class CombatCue : std::uint8_t {
     ammo_pickup,        // Ammo Up collected.
     armor_pickup,       // Armor Up / Repair collected.
     flag_pickup,        // Capture or Keep flag collected (kind 23 contact); unpositioned.
+    versus_pickup,      // Versus event 0, definition 5.
     terrain_impact,     // Front projectile ground, edge or lifetime impact (FUN_004128f0); see terrain_impact_sound_for_expiry.
 };
 

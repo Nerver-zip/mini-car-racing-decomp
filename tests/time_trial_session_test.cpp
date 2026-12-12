@@ -143,9 +143,11 @@ void test_false_start_destroys_and_pins_respawn() {
     CHECK(!car.car_active && car.respawn_timer == kRespawnDelayTicks);
     while (s.countdown_stage() < kCountdownGreenStage) tick(s, car);
     CHECK(!car.car_active);
+    CHECK(car.fun_last_damage_source == car.fun_self_index);
     int guard = 0;
     while (!car.car_active && guard++ < 1000) tick(s, car);
     CHECK(car.car_active && car.current_health == 80);
+    CHECK(car.fun_last_damage_source == -1);
     CHECK(std::abs(car.pos_y) < 1e-6 && std::abs(car.pos_x - (-0.15)) < 1e-6);
     CHECK(std::abs(car.pos_z - 0.2) < 1e-6 && car.speed == 0.0);
     // The respawn pose is retained for the replay presentation authority.

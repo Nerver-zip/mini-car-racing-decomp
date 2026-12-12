@@ -905,11 +905,12 @@ void compose_overall_rating(Canvas& canvas,
     canvas.frame(assets.widgets, panel);
     plate_label(canvas, font, "Overall Rating", {174, 52, 291, 23});
     if (state.post_race.rows.empty()) return;
+    const bool local = state.post_race.fun_result || state.post_race.versus_result;
     canvas.label(font,
                  "Ranking after " + std::to_string(state.post_race.race) +
-                     (state.post_race.fun_result ? " races" : " of 10 races"),
+                     (local ? " races" : " of 10 races"),
                  {174, 80, 291, 23});
-    if (!state.post_race.fun_result)
+    if (!local)
         canvas.label(font, "League: " + league_name(state), {174, 108, 291, 23});
     for (std::size_t i = 0U; i < state.post_race.rows.size() && i < 8U; ++i) {
         const auto& row = state.post_race.rows[i];

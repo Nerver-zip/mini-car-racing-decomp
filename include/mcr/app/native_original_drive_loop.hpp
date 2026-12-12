@@ -2,6 +2,7 @@
 
 #include <array>
 #include "mcr/simulation/combat_cues.hpp"
+#include "mcr/simulation/race_driver.hpp"
 #include "mcr/simulation/original_vehicle_replay.hpp"
 #include "mcr/simulation/time_trial_session.hpp"
 #include "mcr/simulation/fun_mode_session.hpp"
@@ -73,6 +74,8 @@ struct NativeOriginalDriveLoopCallbacks {
     // every completed step so renderers can mirror lamp/HUD state.
     std::function<void(const simulation::TimeTrialSession&)> on_session;
     std::function<void(const simulation::FunModeSession&)> on_fun_session;
+    std::function<void(const simulation::RaceDrivers&)> on_versus;
+    std::function<void(const simulation::RaceDrivers&)> on_versus_finish;
     std::function<void(simulation::FunScoreEvent, std::uint64_t)> on_fun_score_event;
     std::function<void(const simulation::FunFlagWorld&)> on_fun_world;
     std::function<void(const simulation::FunRefillWorld&, const simulation::FunRefillState&,
@@ -129,6 +132,9 @@ struct NativeOriginalDriveLoopOptions {
     // checkpoint respawn). Cannot be combined with replay recording/playback:
     // the v1 replay validator does not model the session.
     std::optional<simulation::TimeTrialConfig> time_trial;
+    std::vector<simulation::RaceDriverSetup> versus_grid;
+    simulation::OpponentCourseNavigation versus_navigation;
+    std::uint32_t* versus_objects_rng{}; // borrowed for the life of this drive loop
     std::optional<simulation::FunModeSessionConfig> fun_session;
     std::optional<simulation::FunRefillState> fun_equipment;
     std::optional<simulation::FunFlagWorld> fun_world;

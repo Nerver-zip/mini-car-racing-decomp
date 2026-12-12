@@ -151,7 +151,7 @@ FunVehicleCollisionReport step_fun_vehicles(
         if (cosmetic_rng) spark_rng = *cosmetic_rng;
         if (d.motion == FunMotion::drive || d.motion == FunMotion::contact_only) {
             step_original_vehicle_contact(*d.member.car, d.parameters, world, d.skid_marks, d.smoke,
-                                          protection(d.member));
+                                          protection(d.member), 4U * d.member.id);
         } else if (d.motion == FunMotion::inactive) {
             if (!step_inactive_original_barriers(*d.member.car, d.parameters, world, protection(d.member)))
                 throw std::runtime_error("inactive Fun barrier pass rejected state");

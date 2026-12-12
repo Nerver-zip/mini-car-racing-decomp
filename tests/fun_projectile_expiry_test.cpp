@@ -539,6 +539,15 @@ int main(int argc, char** argv) {
               "muzzle: the first update after reset uses the car's current pitch");
     }
 
+    // Medium Versus, 1776. Rounding the products before fsqrt moves
+    // both components by one ULP and changes the impulse at tick 1808.
+    {
+        const mcr::formats::AsphaltDuellCoursePoint forward{-0.9988764524459839F, -0.04738978296518326F, 0};
+        const auto shots = spawn_fun_straight_projectiles({}, {}, forward, 0, 1, 1);
+        check(shots.size() == 1 && shots[0].direction.x == forward.x && shots[0].direction.y == forward.y,
+              "unit vector uses the stored norm after the full dot product");
+    }
+
     // Pitched muzzle direction (FUN_0040aef0 0x40b0b9..0x40b0cb and FUN_00408590
     // 0x409404..0x40948c). The origin uses the car matrix at car+0x56c, and the
     // direction is its first column. That matrix is built as R_yaw R_pitch(-pitch)

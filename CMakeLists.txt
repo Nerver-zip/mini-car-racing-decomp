@@ -52,6 +52,11 @@ add_library(mcr_vehicle_simulation STATIC
   src/simulation/fun_participant_combat.cpp
   src/simulation/fun_vehicle_collision_pass.cpp
   src/simulation/race_driver.cpp
+  src/simulation/versus_results.cpp
+  src/simulation/versus_roster.cpp
+  src/simulation/cpu_driver.cpp
+  src/simulation/cpu_parameters.cpp
+  src/simulation/opponent_course_navigation.cpp
   src/simulation/course_segment_crossing.cpp
   src/simulation/ghost_track.cpp
   src/simulation/original_vehicle_replay.cpp
@@ -1089,6 +1094,17 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_fun_grid PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
     add_executable(mcr_fun_pair_replay analysis/qa_harness/fun_pair_replay.cpp)
     target_link_libraries(mcr_fun_pair_replay PRIVATE mcr_vehicle_simulation)
+    foreach(component IN ITEMS cpu_parameters opponent_course_navigation cpu_driver versus_results versus_roster)
+      add_executable(mcr_${component}_tests tests/${component}_test.cpp)
+      target_link_libraries(mcr_${component}_tests PRIVATE mcr_vehicle_simulation)
+      string(REPLACE "_" "-" test_name "${component}")
+      add_test(NAME ${test_name} COMMAND mcr_${component}_tests)
+    endforeach()
+
+    add_executable(mcr_versus_grid_shadow analysis/qa_harness/versus_grid_shadow.cpp)
+    target_link_libraries(mcr_versus_grid_shadow PRIVATE mcr_vehicle_simulation)
+    add_executable(mcr_versus_tracks analysis/qa_harness/versus_tracks.cpp)
+    target_link_libraries(mcr_versus_tracks PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_versus_replay analysis/qa_harness/versus_replay.cpp)
     target_link_libraries(mcr_versus_replay PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
     add_executable(mcr_pool_oracle analysis/qa_harness/pool_oracle.cpp)
@@ -1290,6 +1306,43 @@ if(MCR_BUILD_TESTS)
                   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"
                   repeat "${scenario}" --local)
         set_tests_properties(state-oracle-local-repeat-${scenario} PROPERTIES SKIP_RETURN_CODE 77)
+      endforeach()
+      foreach(phase IN ITEMS repeat replay substitution offline live)
+        add_test(NAME state-oracle-local-cpu-${phase}
+          COMMAND "${Python3_EXECUTABLE}" -m analysis.qa_harness.cpu_comparison
+                  --phase "${phase}" --native "$<TARGET_FILE:mcr_versus_replay>" --local)
+        set_tests_properties(state-oracle-local-cpu-${phase} PROPERTIES
+          WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" SKIP_RETURN_CODE 77)
+      endforeach()
+      foreach(level IN ITEMS medium hard)
+        foreach(phase IN ITEMS repeat offline live)
+          add_test(NAME state-oracle-local-cpu-${level}-${phase}
+            COMMAND "${Python3_EXECUTABLE}" -m analysis.qa_harness.cpu_comparison
+                    --phase "${phase}" --level "${level}" --native "$<TARGET_FILE:mcr_versus_replay>" --local)
+          set_tests_properties(state-oracle-local-cpu-${level}-${phase} PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" SKIP_RETURN_CODE 77)
+        endforeach()
+      endforeach()
+      foreach(phase IN ITEMS offline live)
+        add_test(NAME state-oracle-local-cpu-grid-${phase}
+          COMMAND "${Python3_EXECUTABLE}" -m analysis.qa_harness.versus_grid
+                  --phase "${phase}" --shadow "$<TARGET_FILE:mcr_versus_grid_shadow>" --local)
+        set_tests_properties(state-oracle-local-cpu-grid-${phase} PROPERTIES
+          WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" SKIP_RETURN_CODE 77)
+      endforeach()
+      add_test(NAME state-oracle-local-cpu-grid-repeat
+        COMMAND "${Python3_EXECUTABLE}" -m analysis.qa_harness.versus_grid
+                --phase live --shadow "$<TARGET_FILE:mcr_versus_grid_shadow>" --repeat --local)
+      set_tests_properties(state-oracle-local-cpu-grid-repeat PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" SKIP_RETURN_CODE 77)
+      foreach(scenario IN ITEMS gear course4)
+        foreach(phase IN ITEMS repeat offline live)
+          add_test(NAME state-oracle-local-cpu-${scenario}-${phase}
+            COMMAND "${Python3_EXECUTABLE}" -m analysis.qa_harness.cpu_comparison
+                    --phase "${phase}" --scenario "${scenario}" --native "$<TARGET_FILE:mcr_versus_replay>" --local)
+          set_tests_properties(state-oracle-local-cpu-${scenario}-${phase} PROPERTIES
+            WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" SKIP_RETURN_CODE 77)
+        endforeach()
       endforeach()
       add_test(NAME state-oracle-unit
         COMMAND "${CMAKE_COMMAND}" -E env "MCR_QA_ORACLE=$<TARGET_FILE:mcr_state_oracle>"

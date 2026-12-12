@@ -39,6 +39,13 @@ struct OriginalSurfaceParameters {
 // emission; their exact visual interpretation as wheel centers is unresolved.
 struct OriginalVehicleContactAnchors {
     std::array<std::array<float, 3U>, 4U> local_points{};
+    // Exact car +0x7cc model field written by FUN_00408110. Keep this value
+    // separately: reconstructing it from local_points[2][0] + center_offset
+    // can round away a bit used by the CPU hit response.
+    float field_7cc{};
+    // Model bounds copied into car +0x7d0 and +0x7d8 by FUN_00408110.
+    float longitudinal_field_7d0{}; // car +0x7d0, contact-latch forward scale
+    float lateral_field_7d8{};     // car +0x7d8, contact-latch side scale
     // Derived wheelbase: field_7d0 - field_7cc from FUN_00408110 / FUN_00408590 (0x408b39).
     double wheelbase{};
     // field_7dc: longitudinal centre the render position steps back along the
@@ -137,6 +144,11 @@ public:
     // [min_y, max_y] (capped at 400 per FUN_0044c4c0).
     void collect_faces(float min_x, float min_y, float max_x, float max_y,
                        std::vector<std::uint32_t>& out_face_indices) const;
+
+    // FUN_00421d70 assigns interactive records to containing faces before
+    // the loader copies the controller's type-3/4 list.
+    [[nodiscard]] std::optional<std::int8_t> interactive_layer(
+        const formats::AsphaltDuellCoursePoint& point) const;
 
     // Copies one ordered face-grid cell without deduplicating its stored
     // references. FUN_0044c640 feeds this directly to the objective sampler;
@@ -435,6 +447,10 @@ struct OriginalVehicleState {
     double yaw{};
     double pitch{};
     double roll{};
+    // The vector stored at car +0x798 by FUN_0040c850 (called at 0x409537).
+    // It is refreshed at the movement boundary and retained through contact.
+    std::array<float, 3U> original_contact_up{0.0F, 0.0F, 1.0F};
+    bool original_contact_up_valid{};
     double ground_z{};
     // Original plume source sampled after movement, before ground/contact correction.
     std::optional<std::array<float, 3U>> low_health_emitter_source;
@@ -467,6 +483,8 @@ struct OriginalVehicleState {
     std::uint8_t grip_state{1U};
     std::uint8_t throttle_dir{};
     std::uint8_t wall_drag_active{};
+    float barrier_seconds{};       // +0x8f8 consecutive barrier response time
+    float barrier_longitudinal{};  // +0x8fc last composite response along heading
     std::uint8_t skidmark_active{};
     std::array<std::uint8_t, 4U> wheel_skid_active{1U, 1U, 1U, 1U};
 
@@ -551,6 +569,13 @@ struct OriginalVehicleState {
     // record (FUN_00408470 -> FUN_0040e480); not in the digest.
     std::int32_t push_ticks{};
     std::array<float, 3U> push_vec{};
+    // FUN_0040cf60 publishes the best non-owner contact from a nonzero-mode
+    // object at +0xa39/+0xa3c/+0xa40/+0xa44. The CPU consumes the latch in
+    // FUN_00403870. These are kept separate from the shared +0xa38 action ack.
+    bool original_contact_latched{};
+    float original_contact_side{};
+    float original_contact_along{};
+    std::int32_t original_contact_mode{};
     bool glue_prev{};
     bool spin_prev{};
     double recovery_alpha{};
@@ -695,7 +720,8 @@ void step_original_vehicle_contact(
     const CourseCollisionWorld& world,
     SkidMarkPool* skid_marks = nullptr,
     OriginalSmokePool* smoke_pool = nullptr,
-    std::uint8_t* fun_protection = nullptr) noexcept;
+    std::uint8_t* fun_protection = nullptr,
+    std::size_t emitter_base = 0) noexcept;
 
 // Executes one 120 Hz tick following the FUN_004201b0 sequence for a single car
 // (motion, then contact). Multi-car ticks must use the two phases above so the

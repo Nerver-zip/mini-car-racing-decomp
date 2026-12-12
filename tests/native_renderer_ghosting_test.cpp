@@ -210,6 +210,29 @@ void write_ppm(const std::filesystem::path& path,
             std::cerr << "target material was not cleared on scene replacement\n";
             return false;
         }
+        const mcr::render::DiagnosticMaterial target_material{};
+        const std::array opponent_scenes{
+            mcr::render::NativeRaceOpponentScene{&target, &target_material}};
+        renderer.replace_race_opponent_scenes(opponent_scenes);
+        mcr::render::NativeRaceOpponent opponent;
+        opponent.scene_index = 0U;
+        opponent.projection = make_projection(0.0, 130, 130);
+        renderer.replace_race_opponents({opponent});
+        const auto behind = capture_frame(renderer,
+            make_projection(0.0, 130, 130), nullptr, {});
+        const auto overlap = (static_cast<std::size_t>(130) * frame_width + 130U) * 4U;
+        if (behind[overlap] <= behind[overlap + 2U]) {
+            std::cerr << "opponent behind the player was not occluded by the player\n";
+            return false;
+        }
+        opponent.over_player = true;
+        renderer.replace_race_opponents({opponent});
+        const auto ahead = capture_frame(renderer,
+            make_projection(0.0, 130, 130), nullptr, {});
+        if (ahead[overlap + 2U] <= ahead[overlap]) {
+            std::cerr << "opponent ahead of the player did not draw over the player\n";
+            return false;
+        }
         return true;
     } catch (const std::exception& error) {
         std::cerr << "independent target material regression failed: " << error.what() << '\n';

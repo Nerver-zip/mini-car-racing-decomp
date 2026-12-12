@@ -23,7 +23,8 @@ public:
         std::size_t ammo{};
         std::vector<FunInitialPickup> contacts;
         std::vector<std::uint8_t> participants;
-        [[nodiscard]] std::size_t total() const noexcept { return armor + ammo; }
+        std::size_t event_zero{};
+        [[nodiscard]] std::size_t total() const noexcept { return armor + ammo + event_zero; }
     };
     struct Target {
         std::uint8_t participant;
@@ -63,6 +64,15 @@ public:
         for (auto& item : initial) add_item(std::move(item));
     }
 
+    // Versus uses definitions 5 and 9. Replacements at 0x42077e and
+    // 0x42079e are confined to the Fun branch of the coordinator.
+    void initialize_versus(std::span<const formats::AsphaltDuellCoursePoint> cars,
+                           std::uint32_t& rng, PickupObserver observer = {}) {
+        reset();
+        auto initial = initial_fun_pickups(course_, cars, rng, false, observer, true);
+        for (auto& item : initial) add_item(std::move(item));
+    }
+
     // Contact primitive for a shared rear/pickup pass. The caller owns the
     // consumed bitmap and supplies candidates in bucket and creation order.
     void begin_contacts() noexcept { armor_collected_ = 0U; }
@@ -70,8 +80,16 @@ public:
         const auto& item = objects_.at(index);
         const auto& p = item.placement.position;
         const float z = p.z + (item.definition == 10U ? 0.01F : 0.0F);
-        if (!original_object_contact(target.car, target.params, p.x, p.y, z, 0.05F)) return false;
-        if (item.definition == 9U) {
+        const float radius = item.definition == 5U ? 0.04F : 0.05F;
+        // FUN_0040f900 supplies the definition row's +0x1c contact mode.
+        // Versus event zero (5), Armor Up (9) and Ammo Up (10) use mode 0.
+        // All pickup nodes have owner -1.
+        const std::int32_t mode = 0;
+        if (!original_object_contact(target.car, target.params, p.x, p.y, z, radius,
+                                     true, mode, -1)) return false;
+        if (item.definition == 5U) {
+            ++collected.event_zero; // 0x40fe04 calls 0x40eb50(0)
+        } else if (item.definition == 9U) {
             if (target.latch) fun_armor_up_pickup(target.car, *target.latch);
             else target.car.current_health = target.car.max_health;
             ++armor_collected_;

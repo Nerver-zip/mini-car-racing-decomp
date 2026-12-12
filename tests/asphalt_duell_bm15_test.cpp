@@ -192,6 +192,19 @@ bool validate_real_dat(const char* path) {
         ok &= slot_bank && slot_bank->frame_count == frames;
     }
 
+    // FUN_0040f060's definition-5 row is kind 20 and maps to effect 60.
+    constexpr std::size_t attack_bonus_offset = 103390U;
+    if (resource.size() <= attack_bonus_offset) return false;
+    const auto attack_bonus_result = parse_bm15_sprite_bank(
+        std::span<const std::byte>{resource}.subspan(attack_bonus_offset));
+    const auto* attack_bonus = std::get_if<Bm15SpriteBank>(&attack_bonus_result);
+    ok &= attack_bonus && attack_bonus->frame_count == 30U &&
+          attack_bonus->frames.size() == 30U &&
+          attack_bonus->frames[0].width == 14U &&
+          attack_bonus->frames[0].height == 18U &&
+          attack_bonus->frames[0].x_offset == -7 &&
+          attack_bonus->frames[0].y_offset == -17;
+
     // Rear-object DAT 357 BM15 banks (FUN_0040f060: mine, oil, glue, emp, cluster).
     struct RearBankExpect {
         std::size_t offset;

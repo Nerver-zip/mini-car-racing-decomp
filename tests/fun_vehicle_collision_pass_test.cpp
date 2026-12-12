@@ -862,7 +862,79 @@ void test_substitution() {
     }
 }
 
+void test_versus_equipment() {
+    const auto world = ground_course(4.0F);
+    std::array<RaceDriverSetup, 2> grid{};
+    for (unsigned i = 0; i < 2; ++i) {
+        auto& spec = grid[i];
+        spec.car = car_at(i ? 1.5 : -1.5, 0.0, 0.0);
+        spec.parameters = fixture_params();
+        spec.route.start_stage = 3;
+        spec.collision = box_inputs();
+        spec.computer_controlled = i == 1;
+        spec.front_ids = {0, 1, 7};
+        spec.rear_id = 0;
+        spec.extra_id = 1;
+        for (auto& slot : spec.inventory.front) slot = {1, 1, 1};
+        spec.inventory.rear_remaining = 2;
+        spec.inventory.extra_remaining = 1;
+    }
+    RaceDrivers race(world, grid);
+    std::uint32_t rng = 0x12345678U;
+    unsigned draws = 0;
+    race.initialize_objects(rng, {[](void* p, PickupDraw, std::uint32_t, std::uint32_t,
+                                    std::uint32_t) noexcept { ++*static_cast<unsigned*>(p); }, &draws});
+    const auto& pickups = race.pickups().objects();
+    check(pickups.size() == 15 && pickups[0].definition == 5 && pickups[8].definition == 5 &&
+          pickups[9].definition == 9 && draws >= 60 && draws % 4 == 0,
+          "Versus allocates event-zero objects before repairs with four draws per attempt");
+    const auto o = race.observe_cpu(1);
+    check(o.front[0].automatic && o.front[1].flag_1 && o.front[1].flag_3 &&
+          o.front[2].flag_2 && o.front[2].flag_3 && !o.front[2].automatic,
+          "CPU derives slot flags from the equipped definition");
+    std::array<RaceRequest, 2> requests{};
+    const auto& pool = race.rear_world().object_clock().pool;
+    check(pool.at(0).timer == 0x40000000, "initial pool timer before neutral update");
+    (void)race.step(requests); // init
+    check(pool.at(0).timer == 0x3fffffff, "neutral update ages initial objects");
+    (void)race.step(requests); // tick 0, human poll
+    check(pool.at(0).timer == 0x3ffffffe, "first human poll is the second pool update");
+    for (auto& r : requests) r.input.buttons = 24;
+    (void)race.step(requests); // tick 1
+    check(pool.at(15).timer == 0x3fffffff, "new rear object ages once on deployment");
+    check(race.inventory(1).rear_remaining == 1 && race.inventory(1).extra_remaining == 0 &&
+          race.car(1).booster_timer == 168 && race.observe_cpu(1).tactics.vehicle_field_a38,
+          "computer input bypasses human poll and publishes successful rear action");
+    check(!race.cues().empty() && race.cues().front().source_participant == 1 &&
+          race.cues().front().cue == mcr::audio::CombatCue::rear_drop_mine,
+          "rear cue records the computer that deployed it");
+    check(race.inventory(0).rear_remaining == 2 && race.inventory(0).extra_remaining == 1,
+          "human special actions wait for the next poll");
+    for (unsigned i = 2; i <= 6; ++i) (void)race.step(requests);
+    check(race.inventory(0).rear_remaining == 1 && race.inventory(1).rear_remaining == 1 &&
+          race.rear_world().mines().size() == 2 && race.rear_world().mines()[0].deployer == 1,
+          "held action is consumed once with one shared ordered object pool");
+    check(race.inventory(0).extra_remaining == 0 && race.car(0).booster_timer == 168,
+          "human Nitro activates on the sixth tick");
+    check(!race.observe_cpu(1).tactics.vehicle_field_a38,
+          "refresh consumes rear acknowledgement even during scripted substitution");
+    VersusPickupEvent event;
+    event.collect();
+    event.collect();
+    check(event.count == 2 && event.combo == 2 && event.timer == 180,
+          "event total and combo accumulate on repeated contacts");
+    event.timer = 0;
+    event.collect();
+    check(event.count == 3 && event.combo == 1 && event.timer == 180, "expired combo resets");
+    requests[1].input.buttons = 32;
+    try {
+        (void)race.step(requests);
+        check(false, "unknown button accepted");
+    } catch (const std::invalid_argument&) {}
+}
+
 int main() {
+    test_versus_equipment();
     test_substitution();
     test_inputs_are_validated();
     test_pass_matches_production_routine();

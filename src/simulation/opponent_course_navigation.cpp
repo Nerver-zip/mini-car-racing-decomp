@@ -1,0 +1,171 @@
+#include "mcr/simulation/opponent_course_navigation.hpp"
+
+#include "mcr/simulation/original_physics.hpp"
+
+#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+namespace mcr::simulation {
+namespace {
+
+constexpr std::size_t checkpoint_record_size = 60U;
+constexpr std::size_t interactive_record_size = 28U;
+
+[[nodiscard]] float as_binary32(double value) noexcept {
+    return static_cast<float>(value);
+}
+
+[[nodiscard]] OpponentNavigationVector make_navigation_vector(
+    const formats::AsphaltDuellCourseCheckpointSegment& segment) noexcept {
+    // FUN_0044cc50 first spills each endpoint difference to binary32, then
+    // computes the t0 point and t0..t1 vector in x87 precision. Its temporary
+    // point/vector values are also spilled to binary32 before length and unit
+    // direction are calculated.
+    const auto dx = as_binary32(static_cast<double>(segment.p1.x) -
+                                static_cast<double>(segment.p0.x));
+    const auto dy = as_binary32(static_cast<double>(segment.p1.y) -
+                                static_cast<double>(segment.p0.y));
+
+    const auto target_x_product = static_cast<double>(dx) * segment.t0;
+    const auto target_y_product = static_cast<double>(dy) * segment.t0;
+    const auto target_x = as_binary32(
+        static_cast<double>(segment.p0.x) + target_x_product);
+    const auto target_y = as_binary32(
+        static_cast<double>(segment.p0.y) + target_y_product);
+
+    const auto t_span = static_cast<double>(segment.t1) - segment.t0;
+    const auto segment_x = as_binary32(static_cast<double>(dx) * t_span);
+    const auto segment_y = as_binary32(static_cast<double>(dy) * t_span);
+
+    const auto x_squared = static_cast<double>(segment_x) * segment_x;
+    const auto y_squared = static_cast<double>(segment_y) * segment_y;
+    const auto length = as_binary32(std::sqrt(x_squared + y_squared));
+    const auto direction_x = as_binary32(
+        static_cast<double>(segment_x) / static_cast<double>(length));
+    const auto direction_y = as_binary32(
+        static_cast<double>(segment_y) / static_cast<double>(length));
+
+    return {target_x, target_y, direction_x, direction_y, length};
+}
+
+[[nodiscard]] bool range_fits(std::size_t size, std::size_t offset,
+                              std::size_t count,
+                              std::size_t stride) noexcept {
+    return offset <= size &&
+           (stride == 0U || count <= (size - offset) / stride);
+}
+
+[[nodiscard]] std::uint16_t read_u16_le(std::span<const std::byte> bytes,
+                                        std::size_t offset) noexcept {
+    return static_cast<std::uint16_t>(
+        std::to_integer<std::uint8_t>(bytes[offset]) |
+        (static_cast<std::uint16_t>(
+             std::to_integer<std::uint8_t>(bytes[offset + 1U]))
+         << 8U));
+}
+
+[[nodiscard]] std::uint32_t read_u32_le(std::span<const std::byte> bytes,
+                                        std::size_t offset) noexcept {
+    std::uint32_t value{};
+    for (std::size_t i = 0U; i < 4U; ++i) {
+        value |= static_cast<std::uint32_t>(
+                     std::to_integer<std::uint8_t>(bytes[offset + i]))
+                 << (i * 8U);
+    }
+    return value;
+}
+
+[[nodiscard]] std::int16_t read_i16_le(std::span<const std::byte> bytes,
+                                       std::size_t offset) noexcept {
+    return std::bit_cast<std::int16_t>(read_u16_le(bytes, offset));
+}
+
+[[nodiscard]] OpponentCourseRouteLinks read_route_links(
+    const formats::AsphaltDuellCoursePayloadView& course,
+    std::size_t record_index,
+    std::int16_t checkpoint) noexcept {
+    const auto offset = course.checkpoint_segments_offset +
+                        record_index * checkpoint_record_size;
+    const auto field_28 = std::to_integer<std::uint8_t>(
+        course.encoded[offset + 0x28U]);
+    const auto field_29 = std::to_integer<std::uint8_t>(
+        course.encoded[offset + 0x29U]);
+    const auto field_2a = std::to_integer<std::uint8_t>(
+        course.encoded[offset + 0x2aU]);
+    const auto field_34 = std::bit_cast<float>(
+        read_u32_le(course.encoded, offset + 0x34U));
+    return {
+        checkpoint,
+        std::bit_cast<std::int8_t>(field_29),
+        std::bit_cast<std::int8_t>(field_2a),
+        {read_i16_le(course.encoded, offset + 0x2cU),
+         read_i16_le(course.encoded, offset + 0x2eU)},
+        {read_i16_le(course.encoded, offset + 0x30U),
+         read_i16_le(course.encoded, offset + 0x32U)},
+        field_28 != 0U,
+        field_34,
+    };
+}
+
+} // namespace
+
+OpponentCourseNavigation build_opponent_course_navigation(
+    const formats::AsphaltDuellCoursePayloadView& course) {
+    return build_opponent_course_navigation(course, CourseCollisionWorld::from_course_payload(course));
+}
+
+OpponentCourseNavigation build_opponent_course_navigation(
+    const formats::AsphaltDuellCoursePayloadView& course, const CourseCollisionWorld& world) {
+    OpponentCourseNavigation result;
+
+    if (course.has_checkpoint_tail &&
+        range_fits(course.encoded.size(), course.checkpoint_segments_offset,
+                   course.checkpoint_segment_count, checkpoint_record_size)) {
+        const auto records = course.encoded.subspan(course.checkpoint_segments_offset,
+                                                    course.checkpoint_segment_count * checkpoint_record_size);
+        result.route_records.assign(records.begin(), records.end());
+        result.navigation_vectors.reserve(course.checkpoint_segment_count);
+        result.links.reserve(course.checkpoint_segment_count);
+        for (std::size_t i = 0U; i < course.checkpoint_segment_count; ++i) {
+            const auto segment = course.checkpoint_segment(i);
+            if (!segment) {
+                result.navigation_vectors.clear();
+                result.links.clear();
+                break;
+            }
+            result.navigation_vectors.push_back(make_navigation_vector(*segment));
+            result.links.push_back(read_route_links(
+                course, i, segment->checkpoint_index));
+        }
+    }
+
+    if (range_fits(course.encoded.size(), course.opaque_prefix_records_offset,
+                   course.opaque_prefix_record_count,
+                   interactive_record_size)) {
+        bool assigning_layers = true;
+        result.controller_objects.reserve(course.opaque_prefix_record_count);
+        for (std::size_t i = 0U; i < course.opaque_prefix_record_count; ++i) {
+            auto record = course.interactive_record(i);
+            if (!record) {
+                result.controller_objects.clear();
+                break;
+            }
+            // 0x41e69f precedes 0x41e6b5. A failed query returns from the
+            // assignment pass (0x421f02), leaving all remaining layers intact.
+            if (assigning_layers) {
+                const auto layer = world.interactive_layer(record->position);
+                if (layer) record->layer = *layer;
+                else assigning_layers = false;
+            }
+            if (record->record_type == 3U || record->record_type == 4U) {
+                result.controller_objects.push_back({*record});
+            }
+        }
+    }
+
+    return result;
+}
+
+} // namespace mcr::simulation

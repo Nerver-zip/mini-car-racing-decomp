@@ -615,6 +615,30 @@ void CourseCollisionWorld::collect_face_grid_cell(
     out_face_indices = references;
 }
 
+std::optional<std::int8_t> CourseCollisionWorld::interactive_layer(
+    const formats::AsphaltDuellCoursePoint& point) const {
+    std::vector<std::uint32_t> candidates;
+    collect_face_grid_cell(point.x, point.y, candidates);
+    std::optional<std::int8_t> layer;
+    for (auto index : candidates) {
+        if (index >= faces_.size()) continue;
+        const auto& face = faces_[index];
+        if (std::any_of(face.vertices.begin(), face.vertices.end(), [&](auto i) {
+                return i < 0 || static_cast<std::size_t>(i) >= vertices_.size();
+            })) continue;
+        const auto& a = vertices_[face.vertices[0]];
+        const auto& b = vertices_[face.vertices[1]];
+        const auto& c = vertices_[face.vertices[2]];
+        // 0x421df2..0x421e4f uses the same unspilled edge tests as 0x412190.
+        if (!original_projectile_point_in_triangle_2d(point.x, point.y, a, b, c)) continue;
+        const float height = evaluate_triangle_height_00409ee0(point.x, point.y, a, b, c);
+        // 0x421e6a..0x421e98 takes the first containing face unconditionally,
+        // then the last within the strict tolerance at 0x45cfa0.
+        if (!layer || std::abs(double(height) - point.z) < double(0.1F)) layer = face.layer;
+    }
+    return layer;
+}
+
 OriginalProjectileGround original_projectile_ground(
     const CourseCollisionWorld& world,
     const formats::AsphaltDuellCoursePoint& previous,
@@ -1155,6 +1179,9 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
         static_cast<long double>(two) * static_cast<long double>(scale));
 
     OriginalVehicleContactAnchors result;
+    result.field_7cc = field_7cc;
+    result.longitudinal_field_7d0 = field_7d0;
+    result.lateral_field_7d8 = field_7d8;
     result.wheelbase = static_cast<double>(field_7d0) - field_7cc;
     result.center_offset = field_7dc;
     result.local_points = {{
@@ -1501,6 +1528,10 @@ static void original_barrier_pass(
     if (collided) {
         // Transform accumulated composite normal back through vehicle aspect scale
         const double v_long = stored((accum_x * fy + accum_y * fx) * aspect);
+        // 0x409a04, 0x409e98..eb2. A non-contact only clears the timer.
+        state.barrier_longitudinal = static_cast<float>(v_long);
+        state.barrier_seconds = static_cast<float>(state.barrier_seconds +
+                                                   1.0 / kOriginalIntegrationDivisor);
         const double v_lat = stored(accum_y * fy - accum_x * fx);
         const double unscaled_x = stored(v_long * fx + v_lat * fy);
         const double unscaled_y = stored(v_long * fy - v_lat * fx);
@@ -1586,8 +1617,9 @@ static void original_barrier_pass(
             state.wall_drag_active = 1U;
             state.barrier_collided_this_tick = true;
         }
+    } else {
+        state.barrier_seconds = 0;
     }
-
 }
 
 bool step_inactive_original_barriers(
@@ -2026,8 +2058,11 @@ bool step_original_vehicle_motion(
             const double dy = state.pos_y - cy;
             const double c = std::cos(-d_theta);
             const double s = std::sin(-d_theta);
-            state.pos_x = cx + dx * c - dy * s;
-            state.pos_y = cy + dy * c + dx * s;
+            // 0x40905d..0x40909c stores both rotated offsets as QWORDs
+            // before adding the centre. Cancellation on nearly straight
+            // arcs is observable in the next computer steering request.
+            state.pos_x = cx + (dx * c - dy * s);
+            state.pos_y = cy + (dy * c + dx * s);
             state.yaw = state.yaw + d_theta;
             // 0x4090c8..0x4090de: Branch A stores the UNPITCHED forward and
             // does not touch +0x760 (fwd_z keeps its previous value).
@@ -2107,6 +2142,17 @@ bool step_original_vehicle_motion(
         v_forward / (2.0 * static_cast<double>(params.wheel_radius) *
                      static_cast<double>(kOriginalIntegrationDivisor)));
 
+    // FUN_0040c850 at 0x409537 transforms the local +Z basis vector into
+    // vehicle up and writes the three DWORDs at car +0x798. This occurs after
+    // the dynamics update and before the type-3/type-4 object contact loop.
+    // The object contact pass later in this tick reads the same stored vector,
+    // even if ground contact changes pitch or roll in between.
+    const auto contact_rotation = original_vehicle_rotation_matrix(state);
+    state.original_contact_up = {contact_rotation[0U][2U],
+                                 contact_rotation[1U][2U],
+                                 contact_rotation[2U][2U]};
+    state.original_contact_up_valid = true;
+
     // FUN_00408470 0x408539..0x408576 (after FUN_00408590 / FUN_00408230): every
     // type-3 / type-4 record is tested with FUN_0040cf60 (object radius 0.1) and
     // FUN_0040e480 arms the push: A = 30 (type 3) or -20 (type 4),
@@ -2114,27 +2160,9 @@ bool step_original_vehicle_motion(
     // counter = 120, push_vec = direction * A' / 120.
     for (const auto& hazard : world.hazards()) {
         if (hazard.record_type != 3U && hazard.record_type != 4U) continue;
-        const double fx = state.forward_x;
-        const double fy = state.forward_y;
-        const double cr = std::cos(state.roll);
-        const double sr = std::sin(state.roll);
-        const double cp = std::cos(state.pitch);
-        const double sp = std::sin(state.pitch);
-        const double up_z = cr * cp;
-        const double up_x = (-cr * sp) * std::cos(state.yaw) + sr * std::sin(state.yaw);
-        const double up_y = (-cr * sp) * std::sin(state.yaw) - sr * std::cos(state.yaw);
-        const double dx = static_cast<double>(hazard.x) - state.pos_x;
-        const double dy = static_cast<double>(hazard.y) - state.pos_y;
-        const double dz = static_cast<double>(hazard.z) - state.pos_z;
-        const double vertical = dx * up_x + dy * up_y + dz * up_z;
-        if (vertical < -0.02 || vertical > 0.02) continue;
-        const double aspect = static_cast<double>(params.aspect_scale);
-        const double along = (fy * dy + fx * dx) * aspect;
-        const double side = -fx * dy + fy * dx;
-        const double rx = side * fy + along * fx;
-        const double ry = -side * fx + along * fy;
-        const double reach = static_cast<double>(params.bounding_radius) + 0.1;
-        if (!(rx * rx + ry * ry < reach * reach)) continue;
+        const auto mode = hazard.record_type == 3U ? -1 : 1;
+        if (!original_object_contact(state, params, hazard.x, hazard.y, hazard.z,
+                                     0.1, true, mode, -1)) continue;
         const double magnitude = hazard.record_type == 3U ? 30.0 : -20.0;
         const double k2 = params.k_drag * params.k_drag;
         const double amplitude = magnitude * k2 * 18.0 + magnitude / 2.0;
@@ -2176,7 +2204,8 @@ void step_original_vehicle_contact(
     const CourseCollisionWorld& world,
     SkidMarkPool* skid_marks,
     OriginalSmokePool* smoke_pool,
-    std::uint8_t* fun_protection) noexcept {
+    std::uint8_t* fun_protection,
+    std::size_t emitter_base) noexcept {
     std::vector<std::uint32_t> ground_candidates;
     if (!world.empty_geometry()) {
         // FUN_004201b0 (0x42055x..0x4205xx) collects ONE candidate list from
@@ -2381,7 +2410,7 @@ void step_original_vehicle_contact(
             // contact helper also supports an explicit car_active gate.
             const double object_radius = hazard.record_type == 5U ? 0.14 : 0.0;
             if (!original_object_contact(state, params, hazard.x, hazard.y, hazard.z,
-                                         object_radius, false)) continue;
+                                         object_radius, false, 1, -1)) continue;
             if (hazard.record_type == 1U) {
                 if (!state.glue_prev) emit_hazard_sound(audio::SoundId::glue);
                 state.glue_active = true;  // kind 11 handler 0x40fda1: +0x7a6 = 1
@@ -2409,7 +2438,7 @@ void step_original_vehicle_contact(
 
     // FUN_00413220 runs once per tick before FUN_0040b460's emission loop
     // (0x420618 -> 0x420653).
-    if (smoke_pool != nullptr) {
+    if (smoke_pool != nullptr && emitter_base == 0U) {
         smoke_pool->step_lifetimes(1);
     }
 
@@ -2442,7 +2471,7 @@ void step_original_vehicle_contact(
                 const auto lifetime =
                     original_smoke_initial_lifetime(dust_kind, life_pct);
                 for (std::size_t w = 0; w < 4U; ++w) {
-                    smoke_pool->emit(w, OriginalSmokePuff{
+                    smoke_pool->emit(emitter_base + w, OriginalSmokePuff{
                         state.wheel_positions[w][0],
                         state.wheel_positions[w][1],
                         state.wheel_positions[w][2],
@@ -2463,7 +2492,7 @@ void step_original_vehicle_contact(
                 const auto [dir_x, dir_y] = planar_dir();
                 const auto lifetime = original_smoke_initial_lifetime(1U, 0);
                 for (std::size_t w = 0; w < 4U; ++w) {
-                    smoke_pool->emit(w, OriginalSmokePuff{
+                    smoke_pool->emit(emitter_base + w, OriginalSmokePuff{
                         state.wheel_positions[w][0],
                         state.wheel_positions[w][1],
                         state.wheel_positions[w][2],

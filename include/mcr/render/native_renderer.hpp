@@ -76,6 +76,23 @@ struct NativeRaceGhost {
     std::optional<NativeRaceGhostShadow> shadow;
 };
 
+// Opaque production race opponents. Their model scenes are prepared once per
+// race, while only the projected pose and terrain visibility change per tick.
+struct NativeRaceOpponentScene {
+    const VehicleMesh* mesh{};
+    const DiagnosticMaterial* material{};
+};
+
+struct NativeRaceOpponent {
+    std::size_t scene_index{};
+    NativePickerProjection projection;
+    std::optional<NativeVisibilityRuns> visibility;
+    std::int32_t visibility_top{};
+    std::uint16_t visibility_mask{};
+    bool over_player{};
+    std::optional<NativeRaceGhostShadow> shadow;
+};
+
 // Prepared subtype-4 draws that follow the local car in the original scene queue.
 struct NativeRaceWeaponQuad {
     int width{};
@@ -200,6 +217,9 @@ public:
     // Optional independent material and mesh for the controlled target.
     void replace_race_ghost_scene(const VehicleMesh& mesh,
                                   const DiagnosticMaterial& material);
+    void replace_race_opponent_scenes(
+        std::span<const NativeRaceOpponentScene> scenes);
+    void replace_race_opponents(std::vector<NativeRaceOpponent> opponents);
     void draw(const OrbitCamera& camera,
               const NativeFrameOptions& options = {});
     void present();

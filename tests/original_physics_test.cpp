@@ -257,6 +257,8 @@ void test_original_model_contact_anchors() {
     stepped.forward_y = 1.0;
     const auto world = CourseCollisionWorld::flat_plane();
     assert(step_original_vehicle(stepped, {}, params, world));
+    assert(stepped.original_contact_up_valid);
+    assert((stepped.original_contact_up == std::array<float, 3U>{0.0F, 0.0F, 1.0F}));
     const auto stepped_anchors =
         transform_original_vehicle_contact_anchors(stepped, *anchors);
     for (std::size_t point = 0; point < stepped_anchors.size(); ++point) {

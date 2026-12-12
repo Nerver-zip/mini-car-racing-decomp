@@ -2073,11 +2073,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         record_centis = static_cast<int>(
             static_cast<std::int64_t>(*record_ticks) * 100 / 120);
     }
+    const bool versus_session = frontend_record && frontend_record->versus.has_value();
     if (options.frontend_session) {
-        if (!options.drive_mode || (!options.time_trial && !options.sandbox_course) ||
+        if (!options.drive_mode || (!options.time_trial && !options.sandbox_course && !versus_session) ||
             original_drive_playback || options.legacy_drive_mode) {
             throw std::invalid_argument(
-                "--frontend-session requires an interactive Time Trial or Fun sandbox drive");
+                "--frontend-session requires an interactive race");
         }
         std::ifstream font_file(options.system_font8_path,
                                 std::ios::binary | std::ios::ate);
@@ -2123,6 +2124,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
     std::optional<formats::Bm15SpriteBank> flag_sprite_bank;
     std::optional<formats::Bm15SpriteBank> refill_sprite_bank;
     std::optional<formats::Bm15SpriteBank> armor_sprite_bank;
+    std::optional<formats::Bm15SpriteBank> attack_bonus_pickup_sprite_bank;
     std::optional<formats::Bm15SpriteBank> plasma_sprite_bank;
     std::optional<formats::Bm15SpriteBank> quantum_sprite_bank;
     std::optional<formats::Bm15SpriteBank> fragment_sprite_bank;
@@ -2286,6 +2288,19 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 bank && bank->frame_count == 1U && bank->frames[0].width == 28U &&
                 bank->frames[0].height == 15U && bank->frames[0].x_offset == -14 &&
                 bank->frames[0].y_offset == -10) armor_sprite_bank = *bank;
+        }
+        // FUN_0040f060 maps definition 5's kind-20 row to DAT 357 effect 60.
+        // Its 30-frame BM15 bank is the rotating gold dollar pickup.
+        constexpr std::size_t attack_bonus_pickup_bank_offset = 103390U;
+        if (fire_sprite_bank_data.size() > attack_bonus_pickup_bank_offset) {
+            const auto parsed = formats::parse_bm15_sprite_bank(
+                std::span<const std::byte>{fire_sprite_bank_data}.subspan(
+                    attack_bonus_pickup_bank_offset));
+            if (const auto* bank = std::get_if<formats::Bm15SpriteBank>(&parsed);
+                bank && bank->frame_count == 30U && bank->frames.size() == 30U &&
+                bank->frames[0].width == 14U && bank->frames[0].height == 18U &&
+                bank->frames[0].x_offset == -7 && bank->frames[0].y_offset == -17)
+                attack_bonus_pickup_sprite_bank = *bank;
         }
         constexpr std::size_t refill_bank_offset = 704428U;
         if (fire_sprite_bank_data.size() > refill_bank_offset) {
@@ -2676,7 +2691,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         simulation::CourseCollisionWorld collision_world =
             simulation::CourseCollisionWorld::from_course_payload(course.payload);
         const auto make_vehicle_parameters = [&] {
-            return frontend_record && frontend_record->fun_session && frontend_record->fun_loadout
+            return frontend_record && (frontend_record->fun_session || versus_session) && frontend_record->fun_loadout
                 ? fun_vehicle_parameters(vehicle.model, *frontend_record->fun_loadout)
                 : simulation::OriginalVehicleParameters::from_model_index(vehicle.model);
         };
@@ -2699,7 +2714,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             // The first Fun player appears to use descriptor 0; intermediate
             // callbacks and the runtime pose still require verification.
             constexpr auto race_mode = simulation::OriginalRaceMode::time_trial;
-            const auto start_slot_index = options.sandbox_course
+            const auto start_slot_index = options.sandbox_course || versus_session
                 ? std::optional<std::size_t>{0U}
                 : simulation::original_player_start_slot(race_mode);
             const auto slot = start_slot_index
@@ -2912,6 +2927,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         // Original HUD digit sprites (DAT resources 198..207 large, 208..217 small).
         std::array<std::optional<formats::HudSprite>, 10> hud_big_digits;
         std::array<std::optional<formats::HudSprite>, 10> hud_small_digits;
+        std::array<std::optional<formats::HudSprite>, 4> hud_ordinal_suffixes;
         std::optional<formats::HudSprite> hud_bt_label;  // resource 242 (English `BT:`)
         std::optional<formats::HudSprite> fun_first_suffix; // resource 219
         bool hud_sprites_tried = false;
@@ -3154,6 +3170,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         std::optional<simulation::FunLowHealthLatch> qa_target_low_health;
         std::optional<simulation::OriginalVehicleState> local_low_health_state;
         std::optional<simulation::FunLowHealthLatch> local_low_health;
+        std::vector<LoadedVehicle> versus_vehicle_scenes;
+        std::vector<std::size_t> versus_scene_for_driver;
+        std::vector<simulation::OriginalVehicleState> versus_car_states;
+        std::vector<simulation::OriginalVehicleParameters> versus_car_parameters;
+        bool versus_render_scenes_ready{};
+        std::size_t versus_player_rank{};
         // QA-only diagnostic (default off): frame the controlled target as the
         // Original's P1 split view does, and place the local car at the camera
         // difference. Observed in MCR-13-FULLFRAME-VIEWPORT.md; not x86-verified.
@@ -3284,6 +3306,127 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             if (qa_target && std::getenv("MCR_QA_FUN_CAPTURE_PROJECTION") != nullptr)
                 qa_target_projection = ghost.projection;
             renderer.replace_race_ghost(std::move(ghost));
+        };
+        const auto update_versus_opponents = [&] {
+            if (!versus_render_scenes_ready || versus_car_states.size() < 2U) {
+                renderer.replace_race_opponents({});
+                return;
+            }
+            std::vector<render::NativeRaceOpponent> opponents;
+            opponents.reserve(versus_car_states.size() - 1U);
+            for (std::size_t i = 1U; i < versus_car_states.size(); ++i) {
+                const auto& state = versus_car_states[i];
+                if (!state.car_active) continue;
+                const auto scene_index = versus_scene_for_driver.at(i);
+                const auto& opponent_vehicle = versus_vehicle_scenes.at(scene_index);
+                if (!opponent_vehicle.mesh.native_wheels ||
+                    !opponent_vehicle.prepared_race_body_source) {
+                    continue;
+                }
+                const auto model_camera_center =
+                    simulation::original_model_start_camera_center(
+                        opponent_vehicle.payload);
+                if (!std::isfinite(model_camera_center)) continue;
+                const simulation::GhostPose camera_pose{
+                    {static_cast<float>(state.pos_x - state.forward_x * model_camera_center),
+                     static_cast<float>(state.pos_y - state.forward_y * model_camera_center),
+                     static_cast<float>(state.pos_z - state.forward_z * model_camera_center)},
+                    static_cast<float>(state.yaw - captured_projection_world_yaw),
+                    static_cast<float>(state.pitch),
+                    static_cast<float>(state.roll + static_cast<double>(
+                        simulation::original_vehicle_visual_drift_roll(state))),
+                    state.visual_steer_angle, state.wheel_spin,
+                    static_cast<std::uint8_t>(state.surface_material & 0x7f)};
+                const auto origin = render::project_original_race_camera_anchor(
+                    camera_pose.position, original_camera_matrix,
+                    course_camera_offsets(), 640, 460);
+                if (!origin) continue;
+                const std::array<double, 2U> anchor{
+                    captured_vehicle_anchor[0] + (*origin)[0] - course.camera[0],
+                    captured_vehicle_anchor[1] + (*origin)[1] - course.camera[1]};
+                if (std::abs(anchor[0]) > 2000.0 ||
+                    std::abs(anchor[1]) > 2000.0) continue;
+                const auto pose_result = render::project_native_race_vehicle_pose(
+                    opponent_vehicle.payload, *opponent_vehicle.mesh.native_wheels,
+                    captured_a1_main_matrix(),
+                    opponent_vehicle.prepared_race_body_source->z_alignment_reference,
+                    camera_pose.yaw,
+                    render::original_visual_wheel_angle(state.visual_steer_angle, 1.3F),
+                    render::original_visual_wheel_angle(state.wheel_spin, 2.0),
+                    captured_a1_face_orientation_matrix(), captured_a1_light,
+                    render::original_render_angle(state.pitch),
+                    render::original_render_angle(camera_pose.roll), sample_rows);
+                const auto* pose =
+                    std::get_if<render::NativePickerProjection>(&pose_result);
+                if (!pose) continue;
+                render::NativeRaceOpponent opponent;
+                opponent.scene_index = scene_index;
+                opponent.projection = *pose;
+                const auto offsets = render::native_drive_projection_centering_offsets(
+                    opponent.projection, anchor[0], anchor[1]);
+                if (!offsets || !apply_race_viewport(
+                        opponent.projection, static_cast<std::int32_t>(raster_width),
+                        static_cast<std::int32_t>(raster_height),
+                        (*offsets)[0], (*offsets)[1])) continue;
+                if (course.visibility) {
+                    const auto& bounds = opponent.projection.bounds;
+                    auto runs = render::build_native_visibility_runs(
+                        course.visibility->grid(),
+                        {bounds.x_origin, bounds.y_origin,
+                         bounds.x_origin + bounds.width / 2,
+                         bounds.y_origin + bounds.height},
+                        course.camera[0], course.camera[1]);
+                    auto* decoded = std::get_if<render::NativeVisibilityRuns>(&runs);
+                    if (!decoded) continue;
+                    opponent.visibility = std::move(*decoded);
+                    opponent.visibility_top = bounds.y_origin;
+                    opponent.visibility_mask = state.surface_material == 0
+                        ? 0x6U : 0x4U;
+                }
+                if (course.visibility) {
+                    const auto& parameters = versus_car_parameters.at(i);
+                    const auto shadow_pose = render::original_race_shadow_pose(
+                        state.pitch, state.target_pitch, state.roll,
+                        state.target_roll, state.pos_z, state.forward_z,
+                        parameters.model_contact_anchors
+                            ? parameters.model_contact_anchors->center_offset : 0.0F,
+                        state.ground_z);
+                    const auto shadow = render::project_native_race_ground_shadow(
+                        opponent_vehicle.payload, *opponent_vehicle.mesh.native_wheels,
+                        captured_a1_main_matrix(),
+                        opponent_vehicle.prepared_race_body_source->z_alignment_reference,
+                        render::original_render_angle(camera_pose.yaw),
+                        shadow_pose.pitch, shadow_pose.roll,
+                        shadow_pose.height_above_ground, (*offsets)[0], (*offsets)[1],
+                        static_cast<std::int32_t>(raster_width),
+                        static_cast<std::int32_t>(raster_height));
+                    if (shadow) {
+                        const int left = std::clamp(shadow->bounds[0], 0,
+                            static_cast<int>(raster_width));
+                        const int top = std::clamp(shadow->bounds[1], 0,
+                            static_cast<int>(raster_height) - 1);
+                        const int right = std::clamp(shadow->bounds[2], left,
+                            static_cast<int>(raster_width));
+                        const int bottom = std::clamp(shadow->bounds[3], top,
+                            static_cast<int>(raster_height));
+                        auto runs = render::build_native_visibility_runs(
+                            course.visibility->grid(), {left, top, right, bottom},
+                            course.camera[0], course.camera[1]);
+                        if (const auto* visibility =
+                                std::get_if<render::NativeVisibilityRuns>(&runs)) {
+                            opponent.shadow = render::NativeRaceGhostShadow{
+                                {shadow->polygon.begin(), shadow->polygon.end()},
+                                *visibility, top,
+                                static_cast<std::uint16_t>(
+                                    state.surface_material == 0 ? 0x7U : 0x5U),
+                                std::nullopt};
+                        }
+                    }
+                }
+                opponent.over_player = anchor[1] > captured_vehicle_anchor[1];
+                opponents.push_back(std::move(opponent));
+            }
+            renderer.replace_race_opponents(std::move(opponents));
         };
         const auto update_original_scene = [&] (
             const simulation::OriginalVehicleState& stepped_state,
@@ -3418,8 +3561,13 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         }
                         hud_lap_label = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 218U, 4096U, "HUD label"));
-                        fun_first_suffix = formats::decode_hud_sprite(
-                            read_resource(dat_file, index, 219U, 4096U, "HUD first-place suffix"));
+                        for (std::size_t suffix = 0U;
+                             suffix < hud_ordinal_suffixes.size(); ++suffix) {
+                            hud_ordinal_suffixes[suffix] = formats::decode_hud_sprite(
+                                read_resource(dat_file, index, 219U + suffix, 4096U,
+                                              "HUD ordinal suffix"));
+                        }
+                        fun_first_suffix = hud_ordinal_suffixes[0U];
                         hud_colon = formats::decode_hud_sprite(
                             read_resource(dat_file, index, 223U, 4096U, "HUD colon"));
                         hud_status_strip = formats::decode_hud_image(
@@ -3457,6 +3605,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                         hud_bt_label.reset();
                         hud_lap_label.reset();
                         fun_first_suffix.reset();
+                        hud_ordinal_suffixes = {};
                         hud_colon.reset();
                         hud_status_strip.reset();
                         hud_health_frames.clear();
@@ -4757,12 +4906,44 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                             static_cast<float>(qa_target_view->pos_y - qa_target_view->forward_y * original_camera_center),
                             static_cast<float>(qa_target_view->pos_z - qa_target_view->forward_z * original_camera_center));
                     }
+                    if (versus_session && fire_sprite_bank) {
+                        for (std::size_t i = 1U; i < versus_car_states.size(); ++i) {
+                            const auto& driver = versus_car_states[i];
+                            if (driver.car_active || driver.respawn_timer <= 0) continue;
+                            const auto age = 120 - driver.respawn_timer;
+                            const auto frame = render::destruction_fireball_frame_index(
+                                age, fire_sprite_bank->frames.size());
+                            if (!frame) continue;
+                            auto camera_center = original_camera_center;
+                            if (i < versus_scene_for_driver.size()) {
+                                const auto scene_index = versus_scene_for_driver[i];
+                                if (scene_index < versus_vehicle_scenes.size())
+                                    camera_center = simulation::original_model_start_camera_center(
+                                        versus_vehicle_scenes[scene_index].payload);
+                            }
+                            composite_bm15_sprite(
+                                *fire_sprite_bank, *frame,
+                                static_cast<float>(driver.pos_x -
+                                                   driver.forward_x * camera_center),
+                                static_cast<float>(driver.pos_y -
+                                                   driver.forward_y * camera_center),
+                                static_cast<float>(driver.pos_z -
+                                                   driver.forward_z * camera_center));
+                        }
+                    }
                     for (const auto& item : fun_refill_items) {
-                        const auto* bank = item.definition == 9U
-                            ? (armor_sprite_bank ? &*armor_sprite_bank : nullptr)
-                            : (refill_sprite_bank ? &*refill_sprite_bank : nullptr);
+                        const formats::Bm15SpriteBank* bank = nullptr;
+                        if (item.definition == 5U && attack_bonus_pickup_sprite_bank)
+                            bank = &*attack_bonus_pickup_sprite_bank;
+                        else if (item.definition == 9U && armor_sprite_bank)
+                            bank = &*armor_sprite_bank;
+                        else if (item.definition == 10U && refill_sprite_bank)
+                            bank = &*refill_sprite_bank;
                         if (!bank) continue;
                         const auto& p = item.placement.position;
+                        // Definition 5's original bank rotates through 30 frames.
+                        // The native item clock and initial phase are not recovered;
+                        // frame 0 preserves the observed dollar sprite until then.
                         composite_bm15_sprite(
                             *bank, 0U, p.x, p.y,
                             p.z + (item.definition == 10U ? 0.01F : 0.0F));
@@ -5084,6 +5265,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     render::TimeTrialHudSprites sprites;
                     sprites.lap_label = hud_lap_label;
                     sprites.best_label = hud_bt_label;
+                    sprites.ordinal_suffixes = hud_ordinal_suffixes;
                     sprites.false_start_banner = hud_false_start_banner;
                     sprites.wrong_way_banner = hud_wrong_way_banner;
                     sprites.colon = hud_colon;
@@ -5095,6 +5277,12 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     hud_state.lap = hud_lap;
                     hud_state.time_centis = hud_time_centis;
                     hud_state.best_centis = record_centis;
+                    hud_state.time_trial_details_visible = options.time_trial;
+                    if (versus_session && versus_player_rank < versus_scene_for_driver.size()) {
+                        hud_state.ordinal_place = versus_player_rank;
+                        hud_state.ordinal_color565 = render::versus_rank_color565(
+                            versus_player_rank, versus_scene_for_driver.size());
+                    }
                     // The session's shadow car owns destruction/respawn; the
                     // replayed state owns damage already present when the
                     // replay starts. The lower value is the displayed health.
@@ -5112,8 +5300,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     hud_state.marker_y = marker.y;
                     // FUN_0043c390 skips the marker of a destroyed driver
                     // (+0x795 == 0, 0x43d1bb..0x43d1c3).
-                    hud_state.marker_visible =
-                        hud_minimap.has_value() && !hud_display_destroyed;
+                    hud_state.marker_visible = hud_minimap.has_value() &&
+                        !hud_display_destroyed && !versus_session;
                     if (std::getenv("MCR_DEBUG_MINIMAP_MARKER") != nullptr) {
                         std::cout << "marker tick=" << active_state.tick
                                   << " x=" << marker.x << " y=" << marker.y
@@ -5126,6 +5314,34 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     render::draw_time_trial_hud(full_frame_pixels, full_width,
                                                 full_height, sprites, hud_state,
                                                 hud_minimap ? &*hud_minimap : nullptr);
+                    if (versus_session) {
+                        if (fun_hud_weapon_icons)
+                            render::hud_draw_fun_front_equipment(
+                                full_frame_pixels, full_width, full_height,
+                                *fun_hud_weapon_icons, fun_hud_ammo_frames,
+                                fun_hud_weapon_ids, fun_hud_ammo);
+                        if (fun_hud_rear_icons)
+                            render::hud_draw_fun_rear_equipment(
+                                full_frame_pixels, full_width, full_height,
+                                *fun_hud_rear_icons, fun_hud_ammo_frames,
+                                fun_hud_rear_id, fun_hud_rear_ammo);
+                        if (fun_hud_extra_icons)
+                            render::hud_draw_fun_extra_equipment(
+                                full_frame_pixels, full_width, full_height,
+                                *fun_hud_extra_icons, fun_hud_ammo_frames,
+                                fun_hud_extra_id, fun_hud_extra_ammo);
+                    }
+                    if (versus_session && hud_minimap) {
+                        for (const auto& driver : versus_car_states) {
+                            if (!driver.car_active) continue;
+                            const auto marker = formats::course_minimap_marker_pixel(
+                                driver.pos_x, driver.pos_y,
+                                course.payload.minimap_world_scale());
+                            render::hud_draw_minimap_marker(
+                                full_frame_pixels, full_width, full_height,
+                                marker.x, marker.y);
+                        }
+                    }
                     if (std::getenv("MCR_DEBUG_HUD_FRAME_DUMP") != nullptr) {
                         {
                             std::vector<std::uint8_t> rgba(full_width * full_height * 4U);
@@ -5495,6 +5711,9 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 course.visibility ? std::optional<render::NativeVisibilityGrid>(
                                         course.visibility->grid())
                                   : std::nullopt;
+            // The drive loop passes its shared pool here. RaceDrivers reserves
+            // four wheel emitters per roster entry, so opponent tire trails use
+            // this same ribbon path; their body-relative scene order is open.
             // FUN_00424610 prepends type-2 nodes to the +0x1ac08 list
             // (0x42473f..0x424748), so the wheel trails draw 3, 2, 1, 0.
             for (std::size_t wheel = simulation::OriginalSmokePool::kEmitterCount;
@@ -5626,6 +5845,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
         const auto render_frame = [&](std::uint64_t rendered_tick,
                                       bool present_frame = true) {
             fit_frame_to_window();
+            update_versus_opponents();
             renderer.draw(camera, frame);
             if (hud_arrow_position_valid && active_race_projection) {
                 const auto vehicle_pixels =
@@ -5737,6 +5957,55 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
             };
             auto original_context = make_original_context();
             app::NativeOriginalDriveLoopCallbacks original_callbacks;
+            original_callbacks.on_versus = [&](const simulation::RaceDrivers& race) {
+                if (race.size() < 1U || race.size() > 8U)
+                    throw std::runtime_error("unsupported native Versus roster size");
+                versus_player_rank = race.rank(0U);
+                if (!versus_render_scenes_ready) {
+                    versus_scene_for_driver.assign(race.size(), 0U);
+                    for (std::size_t i = 1U; i < race.size(); ++i) {
+                        const auto model = race.model(i);
+                        const auto paint = static_cast<std::int32_t>(race.paint(i));
+                        auto existing = std::find_if(
+                            versus_vehicle_scenes.begin(), versus_vehicle_scenes.end(),
+                            [&](const LoadedVehicle& candidate) {
+                                return candidate.model == model &&
+                                       candidate.variant == paint;
+                            });
+                        if (existing == versus_vehicle_scenes.end()) {
+                            versus_vehicle_scenes.push_back(load_vehicle(
+                                dat_file, index, model, paint, wheel_texture));
+                            existing = std::prev(versus_vehicle_scenes.end());
+                        }
+                        if (!existing->mesh.native_wheels ||
+                            !existing->prepared_race_body_source)
+                            throw std::runtime_error(
+                                "Versus opponent DAT model lacks mode-1 race geometry");
+                        versus_scene_for_driver[i] = static_cast<std::size_t>(
+                            std::distance(versus_vehicle_scenes.begin(), existing));
+                    }
+                    std::vector<render::NativeRaceOpponentScene> scenes;
+                    scenes.reserve(versus_vehicle_scenes.size());
+                    for (const auto& loaded : versus_vehicle_scenes)
+                        scenes.push_back({&loaded.mesh, &loaded.material});
+                    renderer.replace_race_opponent_scenes(scenes);
+                    versus_render_scenes_ready = true;
+                }
+                versus_car_states.clear();
+                versus_car_parameters.clear();
+                versus_car_states.reserve(race.size());
+                versus_car_parameters.reserve(race.size());
+                for (std::size_t i = 0U; i < race.size(); ++i) {
+                    versus_car_states.push_back(race.car(i));
+                    versus_car_parameters.push_back(race.parameters(i));
+                }
+                const auto& player_inventory = race.inventory(0U);
+                for (std::size_t i = 0U; i < fun_hud_ammo.size(); ++i)
+                    fun_hud_ammo[i] = player_inventory.front[i].remaining;
+                fun_hud_rear_ammo = player_inventory.rear_remaining;
+                fun_hud_extra_ammo = player_inventory.extra_remaining;
+                update_versus_opponents();
+            };
             original_callbacks.on_fun_score_event = [&](simulation::FunScoreEvent event, std::uint64_t tick) {
                 play_sound(event == simulation::FunScoreEvent::capture
                                ? audio::SoundId::flag_capture
@@ -5839,6 +6108,7 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 // The race tick of this pass, the base the staged flag cue uses (state.tick - 1).
                 // on_fun_session sets it only at reset, so it was stale for every later cue.
                 fun_audio_tick = car.tick ? car.tick - 1U : 0U;
+                if (versus_session) return; // RaceDrivers emits every placement in driver order.
                 const std::optional<std::int32_t> placed_definition = update.mine_created && !world.mines().empty()
                     ? std::optional<std::int32_t>(world.mines().back().definition) : std::nullopt;
                 simulation::CombatCueLog rear_cues;
@@ -6282,8 +6552,8 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                     // audio is silent while the box is open; the finish box,
                     // unlike this one, leaves it playing.
                     if (sound_backend) sound_backend->suspend();
-                    if (options.sandbox_course && frontend_record &&
-                        frontend_record->fun_session) {
+                    if (versus_session || (options.sandbox_course && frontend_record &&
+                                           frontend_record->fun_session)) {
                         const auto choice = run_race_dialog(
                             renderer, render::fun_pause_box_buttons, 1,
                             capture_race_canvas(renderer),
@@ -6420,6 +6690,56 @@ int run(const Options& options, app::FrontendRaceRecord* frontend_record,
                 options.original_live_replay_path.has_value();
             drive_options.playback_render_every_tick =
                 !options.drive_captures.empty();
+            if (versus_session) {
+                auto& settings = *frontend_record->versus;
+                auto& grid = drive_options.versus_grid;
+                if (std::getenv("MCR_QA_VERSUS_LOG")) {
+                    constexpr std::array levels{"easy", "medium", "hard"};
+                    std::cout << "versus_grid participants=" << 1 + settings.roster.computers.size()
+                              << " difficulty=" << levels.at(static_cast<std::size_t>(settings.difficulty))
+                              << " laps=" << +settings.laps << " money=" << settings.money << std::endl;
+                }
+                auto player = simulation::make_race_driver(course.payload, vehicle.payload, settings.start_slots[0], vehicle.model,
+                    vehicle.variant, settings.laps, orig_params);
+                if (frontend_record->fun_loadout) {
+                    const auto& loadout = *frontend_record->fun_loadout;
+                    player.front_ids = fun_front_weapon_ids(loadout);
+                    player.rear_id = drive_options.fun_rear_weapon_id;
+                    player.extra_id = drive_options.fun_extra_id;
+                    player.inventory = fun_front_refill_state(loadout);
+                    // Versus refills at the first start-line crossing.
+                    for (auto& slot : player.inventory.front) slot.remaining = 0;
+                    player.inventory.special_remaining = 0;
+                    player.inventory.rear_remaining = player.inventory.extra_remaining = 0;
+                    fun_apply_ram_booster(player.car, loadout);
+                }
+                grid.push_back(std::move(player));
+                drive_options.versus_navigation = simulation::build_opponent_course_navigation(course.payload, collision_world);
+                drive_options.versus_objects_rng = &settings.objects_rng;
+                for (const auto& cpu : settings.roster.computers) {
+                    auto opponent = load_vehicle(dat_file, index, cpu.model_index,
+                                                 static_cast<int>(cpu.paint_variant), wheel_texture);
+                    auto starter = cpu;
+                    starter.participant_slot = settings.start_slots.at(cpu.participant_slot);
+                    grid.push_back(simulation::make_versus_cpu(course.payload, opponent.payload,
+                                                               starter, settings.difficulty, settings.laps));
+                    versus_vehicle_scenes.push_back(std::move(opponent));
+                    if (std::getenv("MCR_QA_VERSUS_LOG"))
+                        std::cout << "versus_setup seed=" << settings.seed << " id=" << cpu.participant_slot
+                                  << " profile=" << cpu.profile_id << " model=" << cpu.model_index
+                                  << " paint=" << cpu.paint_variant << " front=" << cpu.front_ids[0]
+                                  << " rear=" << cpu.rear_id << " extra=" << cpu.extra_id << '\n';
+                }
+                original_callbacks.on_versus_finish = [&](const simulation::RaceDrivers& race) {
+                    frontend_record->versus_finish.clear();
+                    for (const auto& standing : race.results().result_rows()) {
+                        const auto id = standing.participant;
+                        const auto award = race.results().award(standing, race.pickup_event(id, false).count);
+                        frontend_record->versus_finish.push_back({id, award});
+                        frontend_record->versus->start_slots.at(id) = static_cast<std::uint8_t>(standing.place);
+                    }
+                };
+            }
             if (options.time_trial) {
                 drive_options.time_trial = simulation::make_time_trial_config(
                     course.payload,

@@ -129,9 +129,36 @@ inline void hud_draw_sprite(std::vector<std::uint16_t>& pixels, std::size_t widt
     }
 }
 
-// Solo Fun modes: FUN_0043c390 draws the first-place digit right-aligned at
-// x=160 and the ordinal suffix at (160,9), in the captured rank-0 colour.
-// Multiplayer ordering and the other ordinal resources are not modeled here.
+// FUN_0043bc50, table at 0x43c27c. The fourth argument is the total
+// participant count, including CPUs. Places are zero-based.
+[[nodiscard]] constexpr std::uint16_t versus_rank_color565(
+    std::size_t place, std::size_t participants) noexcept {
+    if (place == 0U || (participants >= 6U && place == 1U)) return 0x67ecU;
+    const auto last_yellow = participants >= 6U ? 3U : participants >= 4U ? 2U : 1U;
+    return place <= last_yellow ? 0xffecU : 0xf904U;
+}
+
+// FUN_0043c390 uses a zero-based place to select the large digit, ordinal
+// suffix and RGB565 text colour. The place is limited to the eight-row race
+// roster; suffixes after 4th all reuse DAT 222 (`TH`).
+inline void hud_draw_ordinal_rank(
+    std::vector<std::uint16_t>& pixels, std::size_t width, std::size_t height,
+    const std::array<std::optional<formats::HudSprite>, 10U>& big_digits,
+    const std::array<std::optional<formats::HudSprite>, 4U>& suffixes,
+    std::size_t place, std::uint16_t color565) {
+    if (place >= 8U) return;
+    const auto& digit = big_digits[place + 1U];
+    const auto& suffix = suffixes[std::min(place, suffixes.size() - 1U)];
+    if (!digit || !suffix) return;
+    const auto color = hud_expand_rgb565(color565);
+    hud_draw_sprite(pixels, width, height,
+                    160L - static_cast<long>(digit->width), 0L, *digit,
+                    color[0], color[1], color[2]);
+    hud_draw_sprite(pixels, width, height, 160L, 9L, *suffix,
+                    color[0], color[1], color[2]);
+}
+
+// One-participant Fun modes retain their captured first-place presentation.
 inline void hud_draw_fun_solo_rank(std::vector<std::uint16_t>& pixels,
                                    std::size_t width, std::size_t height,
                                    const formats::HudSprite& digit,
@@ -502,6 +529,7 @@ inline void hud_draw_timer(std::vector<std::uint16_t>& pixels, std::size_t width
 struct TimeTrialHudSprites {
     std::optional<formats::HudSprite> lap_label;      // DAT 218
     std::optional<formats::HudSprite> best_label;     // DAT 242 (BT:)
+    std::array<std::optional<formats::HudSprite>, 4U> ordinal_suffixes{}; // DAT 219..222
     std::optional<formats::HudSprite> colon;          // DAT 223
     std::optional<formats::HudSprite> false_start_banner;  // DAT 240 (English)
     std::optional<formats::HudSprite> wrong_way_banner;    // DAT 235 (English)
@@ -520,6 +548,9 @@ struct TimeTrialHudState {
     long marker_x{};  // course_minimap_marker_pixel
     long marker_y{};
     bool marker_visible{};
+    bool time_trial_details_visible{true};
+    std::optional<std::size_t> ordinal_place;
+    std::uint16_t ordinal_color565{};
     bool false_start_banner_visible{};
     bool wrong_way_banner_visible{};
 };
@@ -550,14 +581,16 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
                                     state.marker_y);
         }
     }
-    if (sprites.best_label) {
-        hud_draw_sprite(pixels, width, height, kHudBestLabelX, kHudBestLabelY,
-                        *sprites.best_label, 255, 255, 255);
+    if (state.time_trial_details_visible) {
+        if (sprites.best_label) {
+            hud_draw_sprite(pixels, width, height, kHudBestLabelX, kHudBestLabelY,
+                            *sprites.best_label, 255, 255, 255);
+        }
+        hud_draw_timer(pixels, width, height, kHudTimerX, kHudBestTimeY,
+                       state.best_centis, sprites.small_digits, sprites.colon);
+        hud_draw_timer(pixels, width, height, kHudTimerX, kHudRunningTimeY,
+                       state.time_centis, sprites.small_digits, sprites.colon);
     }
-    hud_draw_timer(pixels, width, height, kHudTimerX, kHudBestTimeY,
-                   state.best_centis, sprites.small_digits, sprites.colon);
-    hud_draw_timer(pixels, width, height, kHudTimerX, kHudRunningTimeY,
-                   state.time_centis, sprites.small_digits, sprites.colon);
     if (state.false_start_banner_visible && sprites.false_start_banner) {
         // Measured on the dense false-start capture: resource 240 at (256,40),
         // pure red, visible from tick 64 to the end of the 180-tick HUD event.
@@ -577,6 +610,11 @@ inline void draw_time_trial_hud(std::vector<std::uint16_t>& pixels,
     }
     hud_draw_status_health(pixels, width, height, sprites.health_frames,
                            state.health, state.max_health);
+    if (state.ordinal_place) {
+        hud_draw_ordinal_rank(pixels, width, height, sprites.big_digits,
+                              sprites.ordinal_suffixes, *state.ordinal_place,
+                              state.ordinal_color565);
+    }
 }
 
 } // namespace mcr::render

@@ -352,6 +352,8 @@ struct NativeRenderer::Impl {
     std::vector<NativeSmokeRibbonQuad> race_smoke_ribbons;
     std::vector<NativeSortedSmoke> race_sorted_smoke;
     std::optional<NativeRaceGhost> race_ghost;
+    std::vector<NativeRaceOpponent> race_opponents;
+    std::vector<std::unique_ptr<GpuScene>> race_opponent_scenes;
     std::vector<NativeRaceWeaponQuad> race_weapon_quads;
     std::vector<NativeRaceWeaponMesh> race_weapon_meshes;
     std::vector<NativeRaceEffectSprite> race_effect_sprites;
@@ -1141,6 +1143,18 @@ struct NativeRenderer::Impl {
                     shadow.polygon, shadow.visibility, shadow.top, shadow.mask, shadow.flat_color))
                 throw std::runtime_error("target ground shadow exceeds its bounded surface or runs");
         }
+        if (race_projection_enabled) {
+            for (const auto& opponent : race_opponents) {
+                if (!opponent.shadow) continue;
+                const auto& shadow = *opponent.shadow;
+                if (!apply_native_ground_shadow_rgb565(
+                        resolved_pixels, surface_width, surface_height,
+                        shadow.polygon, shadow.visibility, shadow.top,
+                        shadow.mask, shadow.flat_color))
+                    throw std::runtime_error(
+                        "race opponent ground shadow exceeds its bounded surface or runs");
+            }
+        }
         if (race_projection_enabled && ground_shadow_runs &&
             !apply_native_ground_shadow_rgb565(resolved_pixels, surface_width, surface_height,
                 ground_shadow_polygon, *ground_shadow_runs, ground_shadow_top, ground_shadow_mask, ground_shadow_flat_color))
@@ -1526,8 +1540,49 @@ struct NativeRenderer::Impl {
             }
             covered.assign(render_pixel_count, 0U);
         };
+        const auto draw_opponents = [&](bool over_player) {
+            for (const auto& opponent : race_opponents) {
+                if (opponent.over_player != over_player) continue;
+                if (opponent.scene_index >= race_opponent_scenes.size() ||
+                    !race_opponent_scenes[opponent.scene_index]) {
+                    throw std::runtime_error("race opponent has no prepared model scene");
+                }
+                covered.assign(render_pixel_count, 0U);
+                raster_car(race_opponent_scenes[opponent.scene_index].get(),
+                           &opponent.projection,
+                           opponent.visibility ? &*opponent.visibility : nullptr,
+                           opponent.visibility_top, opponent.visibility_mask,
+                           false);
+                for (int y = 0; y < surface_height; ++y) {
+                    for (int x = 0; x < surface_width; ++x) {
+                        const auto first = static_cast<std::size_t>(y * race_rows) *
+                            static_cast<std::size_t>(render_width) +
+                            static_cast<std::size_t>(x) * 2U;
+                        const auto sample = [&](std::size_t index) {
+                            return covered[index] != 0U
+                                ? supersample_pixels[index] : std::uint16_t{0U};
+                        };
+                        const auto below = first +
+                            static_cast<std::size_t>(render_width);
+                        const std::array<std::uint16_t, 4U> values{
+                            sample(first), sample(first + 1U),
+                            race_rows == 2 ? sample(below) : sample(first),
+                            race_rows == 2 ? sample(below + 1U) : sample(first + 1U)};
+                        auto& destination = resolved_pixels[
+                            static_cast<std::size_t>(y) *
+                                static_cast<std::size_t>(surface_width) +
+                            static_cast<std::size_t>(x)];
+                        destination = native_opaque_car_2x2_rgb565(values,
+                                                                  destination);
+                    }
+                }
+            }
+            covered.assign(render_pixel_count, 0U);
+        };
         const bool ghost_enabled = race_projection_enabled && race_ghost.has_value();
         if (ghost_enabled && !race_ghost->over_player) draw_ghost();
+        if (race_projection_enabled && !race_opponents.empty())
+            draw_opponents(false);
         if (race_projection_enabled && (!ghost_enabled || !race_ghost->over_player))
             draw_between_cars();
         raster_car(scene.get(), native_projection ? &*native_projection : nullptr,
@@ -1588,10 +1643,14 @@ struct NativeRenderer::Impl {
           }
         }
         std::vector<std::uint8_t> player_covered;
-        if (ghost_enabled && race_ghost->over_player) {
+        const bool opponents_over_player = std::any_of(
+            race_opponents.begin(), race_opponents.end(),
+            [](const NativeRaceOpponent& opponent) { return opponent.over_player; });
+        if ((ghost_enabled && race_ghost->over_player) || opponents_over_player) {
             player_covered = covered;
             draw_between_cars();
-            draw_ghost();
+            if (opponents_over_player) draw_opponents(true);
+            if (ghost_enabled && race_ghost->over_player) draw_ghost();
             covered.swap(player_covered);
         }
         if (race_projection_enabled) {
@@ -2166,6 +2225,8 @@ void NativeRenderer::replace_scene(const VehicleMesh& mesh,
     impl_->scene.swap(replacement);
     impl_->race_ghost_scene.reset();
     impl_->race_ghost.reset();
+    impl_->race_opponents.clear();
+    impl_->race_opponent_scenes.clear();
     impl_->race_projection.reset();
     impl_->race_projection_clipping_succeeded = false;
 }
@@ -2174,6 +2235,36 @@ void NativeRenderer::replace_race_ghost_scene(const VehicleMesh& mesh,
                                               const DiagnosticMaterial& material) {
     impl_->make_current();
     impl_->race_ghost_scene = impl_->make_scene(mesh, material);
+}
+
+void NativeRenderer::replace_race_opponent_scenes(
+    std::span<const NativeRaceOpponentScene> scenes) {
+    if (scenes.size() > 7U)
+        throw std::invalid_argument("race opponent scene count exceeds the supported roster");
+    impl_->make_current();
+    std::vector<std::unique_ptr<Impl::GpuScene>> replacements;
+    replacements.reserve(scenes.size());
+    for (const auto& source : scenes) {
+        if (!source.mesh || !source.material)
+            throw std::invalid_argument("race opponent scene is missing its model or material");
+        replacements.push_back(impl_->make_scene(*source.mesh, *source.material));
+    }
+    impl_->race_opponent_scenes = std::move(replacements);
+    impl_->race_opponents.clear();
+}
+
+void NativeRenderer::replace_race_opponents(
+    std::vector<NativeRaceOpponent> opponents) {
+    if (opponents.size() > 7U)
+        throw std::invalid_argument("race opponent count exceeds the prepared model scenes");
+    for (const auto& opponent : opponents) {
+        if (opponent.scene_index >= impl_->race_opponent_scenes.size() ||
+            opponent.projection.vertices.empty() ||
+            (opponent.projection.vertical_samples != 1 &&
+             opponent.projection.vertical_samples != 2))
+            throw std::invalid_argument("invalid race opponent projection");
+    }
+    impl_->race_opponents = std::move(opponents);
 }
 
 void NativeRenderer::draw(const OrbitCamera& camera,

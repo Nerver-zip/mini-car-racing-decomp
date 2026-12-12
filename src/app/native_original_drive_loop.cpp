@@ -256,6 +256,9 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         throw std::invalid_argument(
             "original drive loop requires a window and scene/render callbacks");
     }
+    if (!options.versus_grid.empty() && (!options.versus_objects_rng || options.time_trial || options.playback_replay ||
+                                         options.record_trace_path || options.fun_session))
+        throw std::invalid_argument("Versus requires an independent race session");
     if (options.time_trial && options.record_trace_path) {
         throw std::invalid_argument(
             "the Time Trial session cannot be combined with replay recording");
@@ -499,6 +502,44 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                   << " max_health=" << context.parameters.max_health << std::endl;
     std::optional<simulation::TimeTrialSession> session;
     if (options.time_trial) session.emplace(*options.time_trial);
+    std::optional<simulation::RaceDrivers> versus;
+    std::array<simulation::RaceRequest, 8> race_inputs{};
+    const bool log_versus = std::getenv("MCR_QA_VERSUS_LOG") != nullptr;
+    const auto publish_versus = [&] {
+        state = versus->car(0);
+        if (log_versus && (versus->tick() % 120 == 0 || versus->results().race_finished())) {
+            for (std::size_t i = 0; i < versus->size(); ++i) {
+                const auto& route = versus->session(i).driver();
+                std::cout << "versus_state tick=" << versus->tick() << " id=" << i
+                          << " x=" << versus->car(i).pos_x << " y=" << versus->car(i).pos_y
+                          << " segment=" << route.last_segment << " laps=" << route.laps_started
+                          << " lock=" << route.finish_lock << " hp=" << versus->car(i).current_health
+                          << " active=" << versus->car(i).car_active << " rank=" << versus->rank(i);
+                if (options.versus_grid[i].controller) {
+                    const auto& cpu = versus->decision(i);
+                    std::cout << " target=" << cpu.nearest << " next=" << cpu.path[0]
+                              << " steering=" << cpu.command.steering << " throttle=" << cpu.command.throttle
+                              << " buttons=" << cpu.command.buttons;
+                }
+                std::cout << std::endl;
+            }
+        }
+        if (callbacks.on_session) callbacks.on_session(versus->session(0));
+        if (callbacks.on_versus) callbacks.on_versus(*versus);
+        if (callbacks.on_fun_refill)
+            callbacks.on_fun_refill(versus->pickups(), versus->inventory(0), versus->collected(), {});
+        if (callbacks.on_fun_rear_mines)
+            callbacks.on_fun_rear_mines(versus->rear_world(), versus->rear_update(), state);
+        if (callbacks.on_fun_projectiles) callbacks.on_fun_projectiles(versus->projectiles().shots());
+    };
+    const auto start_versus = [&] {
+        versus.emplace(context.collision_world, options.versus_grid, options.versus_navigation);
+        versus->initialize_objects(*options.versus_objects_rng);
+        race_inputs = {};
+        (void)versus->step(std::span(race_inputs).first(versus->size())); // coordinator initialization
+        publish_versus();
+    };
+    if (!options.versus_grid.empty()) start_versus();
     std::optional<simulation::OriginalVehicleReplayResult> expected_playback;
     if (options.playback_replay) {
         const simulation::OriginalVehicleReplayEnvironment environment{
@@ -554,7 +595,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     std::size_t reset_index{};
     std::size_t checkpoint_index{};
     std::uint64_t processed_steps{};
-    const auto qa_script = (options.time_trial || options.fun_session) && !options.playback_replay
+    const auto qa_script = (options.time_trial || options.fun_session || versus) && !options.playback_replay
         ? load_qa_input_script() : std::vector<ScriptedInputSpan>{};
     std::uint64_t qa_script_tick{};
     std::uint64_t qa_race{1U};
@@ -581,7 +622,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
     auto drive_exit = NativeOriginalDriveLoopExit::window_closed;
     const bool context_changes_allowed =
         !options.record_trace_path && !options.playback_replay &&
-        !options.diagnostic_trace_path;
+        !options.diagnostic_trace_path && !versus;
 
     auto reset_at_current_tick = [&] {
         if (!options.playback_replay) return;
@@ -646,6 +687,7 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
         applied_input = {};
         if (callbacks.on_reset) callbacks.on_reset();
         if (session) session.emplace(*options.time_trial);
+        if (versus) start_versus();
         if (fun_session) {
             fun_session->reset();
             fun_lifecycle->reset();
@@ -746,14 +788,14 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 fun_extra_held = false;
                 break;
             case SDL_EVENT_KEY_DOWN:
-                if (fun_session && !event.key.repeat && options.fun_extra_scancode != 0U &&
+                if ((fun_session || versus) && !event.key.repeat && options.fun_extra_scancode != 0U &&
                     options.fun_extra_scancode == static_cast<std::uint16_t>(event.key.scancode))
                     fun_extra_held = true;
-                if (fun_rear_mines && !event.key.repeat && options.fun_rear_scancode != 0U &&
+                if ((fun_rear_mines || versus) && !event.key.repeat && options.fun_rear_scancode != 0U &&
                     options.fun_rear_scancode == static_cast<std::uint16_t>(event.key.scancode)) {
                     fun_rear_held = true;
                 }
-                if (fun_front && !event.key.repeat) {
+                if ((fun_front || versus) && !event.key.repeat) {
                     for (std::size_t i = 0; i < fun_fire_held.size(); ++i) {
                         if (options.fun_front_scancodes[i] != 0U &&
                             options.fun_front_scancodes[i] == static_cast<std::uint16_t>(event.key.scancode)) {
@@ -1115,7 +1157,29 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             // keeps integrating past the death tick; the c4-bounce compare
             // accepts divergence after tick 2801 for this reason.
             // Fun motion runs with the hosted cars in the group update below.
-            if (run_physics) {
+            if (versus) {
+                for (std::size_t j = 0; j < fun_fire_held.size(); ++j)
+                    if (fun_fire_held[j]) input.buttons |= 1U << j;
+                if (fun_extra_held) input.buttons |= 8U;
+                if (fun_rear_held) input.buttons |= 16U;
+                race_inputs[0].input = input;
+                (void)versus->step(std::span(race_inputs).first(versus->size()), &skidmarks, &smoke_pool);
+                const auto& shots = versus->projectiles();
+                laser_impacts.add(shots.hits());
+                emp_impacts.add(shots.hits());
+                projectile_impacts.add(shots.hits());
+                projectile_impacts.add_terrain(shots.expired());
+                for (const auto& spawn : versus->rear_update().impact_spawns)
+                    projectile_impacts.add_world(spawn.slot, spawn.position, spawn.layer);
+                for (const auto& attachment : versus->rear_update().emp_attachments)
+                    emp_impacts.add_mine_start(attachment.victim, attachment.layer);
+                laser_impacts.step();
+                emp_impacts.step();
+                projectile_impacts.step();
+                publish_versus();
+                if (callbacks.on_fun_combat_cues && !versus->cues().empty())
+                    callbacks.on_fun_combat_cues(versus->cues());
+            } else if (run_physics) {
                 if (!fun_session && !simulation::step_original_vehicle(
                                state, input, context.parameters, context.collision_world,
                                &skidmarks, &smoke_pool, true,
@@ -1718,7 +1782,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                 session->post_finish_elapsed()) {
                 break;
             }
-            if ((fun_session && fun_session->ready_for_results()) ||
+            if ((versus && versus->results().race_finished()) ||
+                (fun_session && fun_session->ready_for_results()) ||
                 qa_capture_due || qa_pause_due) break;
         }
 
@@ -1733,6 +1798,10 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     const simulation::OriginalVehicleState* car = nullptr;
                     const simulation::OriginalVehicleParameters* params = nullptr;
                     if (effect.victim == kLocalParticipant) { car = &state; params = &context.parameters; }
+                    if (versus && effect.victim < versus->size()) {
+                        car = &versus->car(effect.victim);
+                        params = &versus->parameters(effect.victim);
+                    }
                     if (qa_participants) for (std::size_t i = 0; i < qa_participants->size(); ++i)
                         if (qa_participants->participant(i) == effect.victim) {
                             car = &qa_participants->car(i); params = &qa_participants->params(i);
@@ -1754,6 +1823,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
                     std::pair<const simulation::OriginalVehicleState*,
                               const simulation::OriginalVehicleParameters*> found{nullptr, nullptr};
                     if (id == kLocalParticipant) found = {&state, &context.parameters};
+                    if (versus && id < versus->size())
+                        found = {&versus->car(id), &versus->parameters(id)};
                     if (qa_participants) for (std::size_t i = 0; i < qa_participants->size(); ++i)
                         if (qa_participants->participant(i) == id)
                             found = {&qa_participants->car(i), &qa_participants->params(i)};
@@ -1851,6 +1922,11 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             }
             options.time_trial->best_record_ticks = result.best_record_ticks;
             reset_active_session();
+        }
+        if (versus && versus->results().race_finished()) {
+            if (callbacks.on_versus_finish) callbacks.on_versus_finish(*versus);
+            drive_exit = NativeOriginalDriveLoopExit::race_finished;
+            break;
         }
         if (fun_session && fun_session->ready_for_results()) {
             const auto choice = callbacks.on_fun_finish

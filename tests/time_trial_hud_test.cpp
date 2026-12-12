@@ -1,8 +1,11 @@
 #include "mcr/formats/asphalt_duell_minimap.hpp"
 #include "mcr/render/time_trial_hud.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <iostream>
+#include <optional>
 #include <vector>
 
 namespace {
@@ -75,10 +78,77 @@ int main() {
               frame[157U] == 0U && frame[161U] == 0U);
         std::fill(frame.begin(), frame.end(), 0U);
     }
+    {
+        std::array<std::optional<mcr::formats::HudSprite>, 10U> digits{};
+        std::array<std::optional<mcr::formats::HudSprite>, 4U> suffixes{};
+        CHECK(versus_rank_color565(0, 1) == 0x67ecU);
+        CHECK(versus_rank_color565(1, 2) == 0xffecU);
+        CHECK(versus_rank_color565(2, 3) == 0xf904U);
+        CHECK(versus_rank_color565(2, 4) == 0xffecU);
+        CHECK(versus_rank_color565(3, 5) == 0xf904U);
+        CHECK(versus_rank_color565(1, 6) == 0x67ecU);
+        CHECK(versus_rank_color565(3, 8) == 0xffecU);
+        CHECK(versus_rank_color565(4, 8) == 0xf904U);
+        digits[2U] = solid(3U, 1U); // place 1 uses digit 2 / DAT 200
+        suffixes[0U] = solid(1U, 1U);
+        suffixes[1U] = solid(2U, 1U); // DAT 220 (`ND`)
+        suffixes[2U] = solid(3U, 1U);
+        suffixes[3U] = solid(4U, 1U); // DAT 222 (`TH`), reused for 4th..8th
+        hud_draw_ordinal_rank(frame, 640U, 480U, digits, suffixes, 1U,
+                              0xffecU);
+        CHECK(frame[157U] == 0xffecU && frame[158U] == 0xffecU &&
+              frame[159U] == 0xffecU);
+        CHECK(frame[9U * 640U + 160U] == 0xffecU &&
+              frame[9U * 640U + 161U] == 0xffecU &&
+              frame[9U * 640U + 162U] == 0U);
+        std::fill(frame.begin(), frame.end(), 0U);
+        digits[8U] = solid(1U, 1U);
+        hud_draw_ordinal_rank(frame, 640U, 480U, digits, suffixes, 7U,
+                              0xf904U);
+        CHECK(frame[159U] == 0xf904U);
+        CHECK(frame[9U * 640U + 160U] == 0xf904U &&
+              frame[9U * 640U + 163U] == 0xf904U &&
+              frame[9U * 640U + 164U] == 0U);
+        std::fill(frame.begin(), frame.end(), 0U);
+        hud_draw_ordinal_rank(frame, 640U, 480U, digits, suffixes, 8U,
+                              0xf904U);
+        CHECK(std::all_of(frame.begin(), frame.end(),
+                          [](std::uint16_t pixel) { return pixel == 0U; }));
+    }
     hud_draw_status_strip(frame, 640U, 480U, strip);
     CHECK(frame[459U * 640U + 10U] == 0U);
     CHECK(frame[460U * 640U + 10U] == 0x2104U);
     CHECK(frame[479U * 640U + 10U] == 0x2104U);
+
+    // Versus keeps the common lap HUD but suppresses Time-Trial-only best and
+    // running-time labels/digits at the top right.
+    {
+        std::vector<std::uint16_t> versus_frame(640U * 480U, 0U);
+        TimeTrialHudSprites sprites;
+        sprites.lap_label = solid(1U, 1U);
+        sprites.best_label = solid(1U, 1U);
+        sprites.colon = solid(1U, 1U);
+        sprites.big_digits[1U] = solid(1U, 1U);
+        sprites.big_digits[2U] = solid(3U, 1U);
+        sprites.ordinal_suffixes[1U] = solid(2U, 1U);
+        for (auto& digit : sprites.small_digits) digit = solid(1U, 1U);
+        TimeTrialHudState state;
+        state.lap = 1;
+        state.best_centis = 1234;
+        state.time_centis = 5678;
+        state.time_trial_details_visible = false;
+        state.ordinal_place = 1U;
+        state.ordinal_color565 = 0xffecU;
+        draw_time_trial_hud(versus_frame, 640U, 480U, sprites, state, nullptr);
+        CHECK(versus_frame[9U] == 0xffffU); // common LAP label remains
+        CHECK(versus_frame[40U] == 0xffffU); // common lap digit remains
+        CHECK(versus_frame[157U] == 0xffecU &&
+              versus_frame[159U] == 0xffecU); // versus rank remains visible
+        CHECK(versus_frame[9U * 640U + 160U] == 0xffecU);
+        CHECK(versus_frame[19U * 640U + 480U] == 0U); // no BT label
+        CHECK(versus_frame[20U * 640U + 500U] == 0U); // no best-time digits
+        CHECK(versus_frame[40U * 640U + 500U] == 0U); // no running-time digits
+    }
 
     // The health slot takes the frame of its level, opaque.
     std::vector<mcr::formats::HudImage> bars;
