@@ -274,6 +274,19 @@ void compute_missing_face_slopes(
             const auto& v0 = vertices[static_cast<std::size_t>(f.vertices[0])];
             const auto& v1 = vertices[static_cast<std::size_t>(f.vertices[1])];
             const auto& v2 = vertices[static_cast<std::size_t>(f.vertices[2])];
+            // FUN_0044c6f0, 0x44cb1c..0x44cbda. On horizontal
+            // faces the two FCHS operations preserve the signs of zero.
+            // FPATAN therefore distinguishes +0, -0, +pi and -pi even
+            // though the slope magnitude is zero. Do not reorder products.
+            if (v0.z == v1.z && v1.z == v2.z) {
+                const float ax = v1.x - v2.x, bx = v0.x - v1.x;
+                const float ay = v1.y - v2.y, by = v0.y - v1.y;
+                const float az = v1.z - v2.z, bz = v0.z - v1.z;
+                const float nx = -(az * by - ay * bz);
+                const float ny = -(ax * bz - bx * az);
+                f.slope_azimuth = std::atan2(ny, nx);
+                continue;
+            }
             const float ux = v1.x - v0.x;
             const float uy = v1.y - v0.y;
             const float uz = v1.z - v0.z;
@@ -420,7 +433,9 @@ double original_neutral_steer_yaw_snap(double yaw, double speed) noexcept {
     const std::int32_t q = theta_fixed & 0x7FF;
     std::int32_t dq = (q <= 1023) ? -q : (2048 - q);
     dq = std::clamp(dq, -max_steps, max_steps);
-    const std::int32_t snapped = (theta_fixed + dq) & 0xFFFF;
+    // AND at 0x4089ee precedes the adjustment. 0x408a1c..22 loads
+    // the full sum into the FPU, including 65536 for one update.
+    const std::int32_t snapped = theta_fixed + dq;
     return (static_cast<double>(snapped) / 65536.0) * kOriginalTwoPiBack;
 }
 
@@ -1139,7 +1154,7 @@ std::optional<OriginalVehicleContactAnchors> original_model_contact_anchors(
         static_cast<long double>(two) * static_cast<long double>(scale));
 
     OriginalVehicleContactAnchors result;
-    result.wheelbase = field_7d0 - field_7cc;
+    result.wheelbase = static_cast<double>(field_7d0) - field_7cc;
     result.center_offset = field_7dc;
     result.local_points = {{
         {{field_7d0 - field_7dc, -field_7d4, 0.0F}},
@@ -1404,14 +1419,13 @@ static void original_barrier_pass(
     // Accumulates contact normals across all colliding edges before applying a
     // composite position correction and reflected restitution velocity response.
     state.wall_drag_active = 0U;
-    const double r_sq = static_cast<double>(params.bounding_radius) *
-                        static_cast<double>(params.bounding_radius);
+    // Match the FSTP DWORD boundaries of 0x409685..0x409a86. Keep
+    // arithmetic between stores wider than the values on the stack.
+    const auto stored = [](double v) { return static_cast<double>(static_cast<float>(v)); };
+    const double r_sq = stored(static_cast<double>(params.bounding_radius) * params.bounding_radius);
     const double aspect = static_cast<double>(params.aspect_scale);
-    // 0x409697..0x4096c3 stores XY and forward components as float32
-    // before the barrier test. Apply that narrowing to the inactive path;
-    // the active path retains its separately verified implementation.
-    const double fx = state.car_active ? state.forward_x : static_cast<float>(state.forward_x);
-    const double fy = state.car_active ? state.forward_y : static_cast<float>(state.forward_y);
+    const double fx = stored(state.forward_x), fy = stored(state.forward_y);
+    const double car_x = stored(state.pos_x), car_y = stored(state.pos_y);
 
     double accum_x = 0.0;
     double accum_y = 0.0;
@@ -1432,51 +1446,48 @@ static void original_barrier_pass(
                 verts[static_cast<std::size_t>(f.vertices[(e + 1U) % 3U])];
 
             // Transform relative vertices into car's oriented & aspect-scaled frame
-            const double car_x = state.car_active ? state.pos_x : static_cast<float>(state.pos_x);
-            const double car_y = state.car_active ? state.pos_y : static_cast<float>(state.pos_y);
-            const double rel_ax = static_cast<double>(a.x) - car_x;
-            const double rel_ay = static_cast<double>(a.y) - car_y;
-            const double rel_bx = static_cast<double>(b.x) - car_x;
-            const double rel_by = static_cast<double>(b.y) - car_y;
+            const double rel_ax = stored(static_cast<double>(a.x) - car_x);
+            const double rel_ay = stored(static_cast<double>(a.y) - car_y);
+            const double rel_bx = stored(static_cast<double>(b.x) - car_x);
+            const double rel_by = stored(static_cast<double>(b.y) - car_y);
 
-            const double long_a = (rel_ax * fx + rel_ay * fy) * aspect;
-            const double lat_a  =  rel_ax * fy - rel_ay * fx;
-            const double scaled_ax = long_a * fx + lat_a * fy;
-            const double scaled_ay = long_a * fy - lat_a * fx;
+            const double long_a = stored((rel_ax * fx + rel_ay * fy) * aspect);
+            const double lat_a = stored(rel_ax * fy - rel_ay * fx);
+            const double scaled_ax = stored(long_a * fx + lat_a * fy);
+            const double scaled_ay = stored(long_a * fy - lat_a * fx);
 
-            const double long_b = (rel_bx * fx + rel_by * fy) * aspect;
-            const double lat_b  =  rel_bx * fy - rel_by * fx;
-            const double scaled_bx = long_b * fx + lat_b * fy;
-            const double scaled_by = long_b * fy - lat_b * fx;
-
-            const double edx = scaled_bx - scaled_ax;
-            const double edy = scaled_by - scaled_ay;
-            const double edge_len = std::sqrt(edx * edx + edy * edy);
+            const double long_b = stored((rel_bx * fx + rel_by * fy) * aspect);
+            const double lat_b = stored(rel_bx * fy - rel_by * fx);
+            // The second endpoint stays on the FPU until after subtraction.
+            const double edx = stored(long_b * fx + lat_b * fy - scaled_ax);
+            const double edy = stored(long_b * fy - lat_b * fx - scaled_ay);
+            const double edge_len = stored(std::sqrt(edx * edx + edy * edy));
             if (edge_len <= 1e-12) {
                 continue;
             }
-            const double dir_x = edx / edge_len;
-            const double dir_y = edy / edge_len;
+            const double dir_x = stored(edx / edge_len);
+            const double dir_y = stored(edy / edge_len);
 
-            const double proj = -scaled_ax * dir_x - scaled_ay * dir_y;
+            const double proj = stored(-scaled_ax * dir_x - scaled_ay * dir_y);
             double dist_sq = 0.0;
             if (proj < 0.0) {
                 dist_sq = scaled_ax * scaled_ax + scaled_ay * scaled_ay;
             } else if (proj > edge_len) {
-                const double cx = scaled_ax + edge_len * dir_x;
-                const double cy = scaled_ay + edge_len * dir_y;
+                const double cx = stored(scaled_ax + edge_len * dir_x);
+                const double cy = stored(scaled_ay + edge_len * dir_y);
                 dist_sq = cx * cx + cy * cy;
             } else {
-                const double cross = std::abs(dir_y * scaled_ax - dir_x * scaled_ay);
+                const double cross = stored(std::abs(dir_y * scaled_ax - dir_x * scaled_ay));
                 dist_sq = cross * cross;
             }
 
+            dist_sq = stored(dist_sq);
             if (dist_sq < r_sq) {
                 const bool height_ok = ((f.flags & 2U) != 0U) ||
                     (std::abs(state.pos_z - state.ground_z) < 0.05);
                 if (height_ok) {
-                    accum_x -= dir_x;
-                    accum_y += dir_y;
+                    accum_x = stored(accum_x - dir_x);
+                    accum_y = stored(accum_y + dir_y);
                     if (dist_sq < min_dist_sq) {
                         min_dist_sq = dist_sq;
                     }
@@ -1488,14 +1499,14 @@ static void original_barrier_pass(
 
     if (collided) {
         // Transform accumulated composite normal back through vehicle aspect scale
-        const double v_long = (accum_x * fy + accum_y * fx) * aspect;
-        const double v_lat  =  accum_y * fy - accum_x * fx;
-        const double unscaled_x = v_long * fx + v_lat * fy;
-        const double unscaled_y = v_long * fy - v_lat * fx;
-        const double norm_len = std::sqrt(unscaled_x * unscaled_x + unscaled_y * unscaled_y);
+        const double v_long = stored((accum_x * fy + accum_y * fx) * aspect);
+        const double v_lat = stored(accum_y * fy - accum_x * fx);
+        const double unscaled_x = stored(v_long * fx + v_lat * fy);
+        const double unscaled_y = stored(v_long * fy - v_lat * fx);
+        const double norm_len = stored(std::sqrt(unscaled_x * unscaled_x + unscaled_y * unscaled_y));
         if (norm_len > 1e-12) {
-            const double nx = unscaled_x / norm_len;
-            const double ny = unscaled_y / norm_len;
+            const double nx = stored(unscaled_x / norm_len);
+            const double ny = stored(unscaled_y / norm_len);
 
             // FUN_00409650 0x409a8a..0x409b91. Position is generated
             // before penetration correction; the shared original RNG is not
@@ -1519,15 +1530,18 @@ static void original_barrier_pass(
                     static_cast<std::int32_t>((draw * 20U) / 32768U);
             }
 
-            const double min_dist = std::sqrt(min_dist_sq);
-            const double depth = static_cast<double>(params.bounding_radius) - min_dist;
+            const double min_dist = stored(std::sqrt(min_dist_sq));
+            const double depth = stored(params.bounding_radius - min_dist);
             state.pos_x += depth * nx;
             state.pos_y += depth * ny;
 
-            const double speed = std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y);
+            // 0x4099ca stores the norm before the components are narrowed
+            // at 0x409bc5/0x409bd7 for the normal projection.
+            const double speed = stored(std::sqrt(state.vel_x * state.vel_x + state.vel_y * state.vel_y));
+            const double vx = stored(state.vel_x), vy = stored(state.vel_y);
             double v_dot_n = 0.0;
             if (speed > 1e-12) {
-                v_dot_n = (state.vel_x * nx + state.vel_y * ny) / speed;
+                v_dot_n = stored((vx * nx + vy * ny) / speed);
                 v_dot_n = std::clamp(v_dot_n, -1.0, 0.0);
             }
 
@@ -1559,14 +1573,13 @@ static void original_barrier_pass(
                 self_damage(impact.damage);
             }
 
-            const double coeff = 0.99 + 0.5 * v_dot_n;
-            const double vn = state.vel_x * nx + state.vel_y * ny;
-            const double vt = state.vel_y * nx - state.vel_x * ny;
-
-            const double f6 = -vn * coeff;
-            const double f7 =  vt * coeff;
-            state.vel_x = f6 * nx - f7 * ny;
-            state.vel_y = f6 * ny + f7 * nx;
+            // 0x409dda..0x409e92 narrows coefficient, local velocity,
+            // and both results before publishing them in QWORD fields.
+            const double coeff = stored(0.99F + 0.5 * v_dot_n);
+            const double normal = stored(-(vx * nx + vy * ny) * coeff);
+            const double tangent = stored((vy * nx - vx * ny) * coeff);
+            state.vel_x = stored(normal * nx - tangent * ny);
+            state.vel_y = stored(normal * ny + tangent * nx);
 
             state.grip_state = 0U;
             state.wall_drag_active = 1U;
@@ -1676,7 +1689,9 @@ bool step_original_vehicle_motion(
     state.barrier_collided_this_tick = false;
     state.barrier_sound_this_tick = false;
     state.hazard_sound_count = 0U;
-    if (state.barrier_sound_cooldown > -1) --state.barrier_sound_cooldown;
+    // 0x40957d..0x409591: unconditional DEC EAX, including below zero.
+    state.barrier_sound_cooldown = std::bit_cast<std::int32_t>(
+        std::bit_cast<std::uint32_t>(state.barrier_sound_cooldown) - 1U);
     state.collision_spark_this_tick = false;
     if (state.collision_spark_cooldown > -1) {
         --state.collision_spark_cooldown;
@@ -1728,7 +1743,6 @@ bool step_original_vehicle_motion(
     state.speed_negative = false;
 
     double lat_threshold = 0.0;
-    const bool recovering_before_step = state.recovery_timer > 0;
     if (state.recovery_timer > 0) {
         --state.recovery_timer;
         state.grip_state = 0U;
@@ -1753,12 +1767,13 @@ bool step_original_vehicle_motion(
         if (state.contact_state == GroundContactState::airborne) {
             ctrl_throttle_eff = 0.0;
         }
-    } else if (state.airborne_flag == 0U) {
+    } else {
+        // 0x40886e..0x408871: +0x860 takes the traction factor even in flight.
         state.recovery_alpha = 0.0;
         lat_threshold =
             params.max_lat_accel * static_cast<double>(surface.traction_factor);
-    } else {
-        lat_threshold = params.max_lat_accel * 0.1;
+    }
+    if (state.airborne_flag != 0U) {
         // 0x409142 (0x40913e..0x409147): while the contact byte `+0x7a5` is 0
         // (airborne), the STORED smoothed throttle `+0x898` is zeroed, not
         // just this tick's drive value. Because `+0x898` is only refreshed by
@@ -1769,6 +1784,7 @@ bool step_original_vehicle_motion(
         state.ctrl_throttle = 0.0F;
         ctrl_throttle_eff = 0.0;
     }
+    state.lateral_threshold = lat_threshold;
 
     // 0x408883..0x40897c: theme-9 (volcanic) off-road periodic effect.
     // This is the block the native was missing on course 27; the original does
@@ -1876,16 +1892,20 @@ bool step_original_vehicle_motion(
     // product but over the latched steering TARGET `+0x8a8`, not the smoothed
     // `+0x894`, so it tracks the current 6-tick input even while airborne.
     state.visual_steer_angle = static_cast<float>(
-        static_cast<double>(state.ctrl_steer_target) *
-        static_cast<double>(params.steer_sensitivity) *
-        static_cast<double>(kSteerDegToRadNegative) * k_steer);
+        // FSTP DWORD at 0x408b08 rounds the visual coefficient only.
+        static_cast<double>(static_cast<float>(k_steer)) *
+        params.steer_sensitivity * state.ctrl_steer_target * kSteerDegToRadNegative);
     // In AsphaltDuell.exe FUN_00408590 at VA 0x408b39:
     // flds 0x7d0(%esi); fsubs 0x7cc(%esi) computes (field_7d0 - field_7cc),
     // which is the model-derived wheelbase from DAT mesh contact anchors.
     const double wheelbase =
         (params.model_contact_anchors && params.model_contact_anchors->wheelbase > 0.0F)
-            ? static_cast<double>(params.model_contact_anchors->wheelbase)
-            : static_cast<double>(params.front_axle_offset - params.rear_axle_offset);
+            ? params.model_contact_anchors->wheelbase
+            : static_cast<double>(params.front_axle_offset) - params.rear_axle_offset;
+    // 0x408b39..0x408b51: FSUB and FDIV precede the single DWORD
+    // store. Both turning branches reload this rounded radius.
+    const double radius = delta == 0.0 ? 0.0 : store_x87_float(
+        static_cast<long double>(wheelbase) / delta);
 
     // Exact [esp+0x40] slope drive-force (0x408b55..0x408c28).
     double slope_force = 0.0;
@@ -1989,7 +2009,6 @@ bool step_original_vehicle_motion(
         // oil or recovery blending) takes the steered branch in the original.
         state.speed_negative = (delta != 0.0) && horiz_speed < 0.0;
         if (delta != 0.0) {
-            const double radius = wheelbase / delta;
             const double d_theta = (horiz_speed * dt_scale) * kInvDiv / radius;
             const double cx = state.pos_x + radius * state.forward_y;
             const double cy = state.pos_y - radius * state.forward_x;
@@ -2021,7 +2040,6 @@ bool step_original_vehicle_motion(
         double d_yaw = 0.0;
         // 0x409148..0x40914e: exact zero test on delta (see the Branch A note).
         if (delta != 0.0) {
-            const double radius = wheelbase / delta;
             d_yaw = (state.speed * kInvDiv / radius) * kSlideYawMultiplier;
         }
         if (ctrl_throttle_eff > 0.0) {
@@ -2044,13 +2062,7 @@ bool step_original_vehicle_motion(
             const double lat_nx = -state.forward_y;
             const double lat_ny = state.forward_x;
             const double v_lat = lat_nx * state.vel_x + lat_ny * state.vel_y;
-            // 0x4092bd reads +0x860, written at 0x4087f8/0x408819/
-            // 0x408871. In the ordinary airborne case that field still
-            // uses surface traction, unlike the native grip approximation.
-            const double slip_threshold = (recovering_before_step || state.spin_active)
-                ? lat_threshold
-                : params.max_lat_accel * static_cast<double>(surface.traction_factor);
-            const double max_lat_dv = (slip_threshold / 5.0) * kInvDiv;
+            const double max_lat_dv = (lat_threshold / 5.0) * kInvDiv;
             // FUN_00408590 0x4092d7..0x4092f9: +0xa00 (slip_ratio) is fabs(ratio)
             // while +0xb88 (lat_accel) keeps the signed ratio divided by 4.0.
             const double signed_slip =
@@ -2058,14 +2070,11 @@ bool step_original_vehicle_motion(
             state.slip_ratio = static_cast<float>(std::abs(signed_slip));
             state.lat_accel = static_cast<float>(signed_slip / 4.0);
 
+            // 0x4092c9..0x409328: publish grip before the contact
+            // gate at 0x40934a. Only the friction impulse needs ground.
+            state.grip_state = std::abs(v_lat) < max_lat_dv ? 1U : 0U;
             if (state.contact_state != GroundContactState::airborne) {
-                // Preserve the established native friction response while
-                // its surface-scaled threshold is independently investigated.
-                const double friction_limit = (lat_threshold / 5.0) * kInvDiv;
-                if (std::abs(v_lat) < friction_limit) {
-                    state.grip_state = 1U;
-                }
-                double dv_friction = std::min(std::abs(v_lat), friction_limit);
+                double dv_friction = std::min(std::abs(v_lat), max_lat_dv);
                 if (v_lat > 0.0) {
                     dv_friction = -dv_friction;
                 }
@@ -2222,14 +2231,16 @@ void step_original_vehicle_contact(
         state.slope_azimuth = f.slope_azimuth;
         state.slope_magnitude = f.slope_magnitude;
 
-        const float cos_az = std::cos(f.slope_azimuth);
-        const float sin_az = std::sin(f.slope_azimuth);
-        const float fx = static_cast<float>(state.forward_x);
-        const float fy = static_cast<float>(state.forward_y);
-        state.target_pitch =
-            -std::atan((fx * cos_az + fy * sin_az) * f.slope_magnitude);
-        state.target_roll =
-            -std::atan((fx * sin_az - fy * cos_az) * f.slope_magnitude);
+        // 0x40a25f..0x40a2f9: trig, forward vector and both atan
+        // arguments are individually stored, the dot products are not.
+        const double cos_az = std::cos(f.slope_azimuth);
+        const double sin_az = std::sin(f.slope_azimuth);
+        const double fx = static_cast<float>(state.forward_x);
+        const double fy = static_cast<float>(state.forward_y);
+        state.target_pitch = -std::atan(store_x87_float(
+            (fx * cos_az + fy * sin_az) * f.slope_magnitude));
+        state.target_roll = -std::atan(store_x87_float(
+            (fx * sin_az - fy * cos_az) * f.slope_magnitude));
     } else {
         state.ground_z = world.sample_heightfield(state.pos_x, state.pos_y);
         state.face_id = -1;
@@ -2271,29 +2282,35 @@ void step_original_vehicle_contact(
             // 0x40a385..0x40a506: the landing angle is the ground slope seen along
             // the velocity direction, ang = -((v . (cos az, sin az)) / |v|) * mag
             // (|v| = 1 when zero), NOT the car's pitch.
-            const double hypot_v = std::hypot(state.vel_x, state.vel_y);
+            // 0x40a3cc..0x40a4ae: preserve DWORD intermediates
+            // including the projection before the restitution average.
+            const double hypot_v = store_x87_float(std::hypot(state.vel_x, state.vel_y));
             const double v_horiz = hypot_v > 0.0 ? hypot_v : 1.0;
-            const double az = static_cast<double>(state.slope_azimuth);
-            const double ang =
-                -((state.vel_y * std::sin(az) + state.vel_x * std::cos(az)) /
-                  v_horiz) *
-                static_cast<double>(state.slope_magnitude);
+            const double cos_az = std::cos(state.slope_azimuth);
+            const double sin_az = std::sin(state.slope_azimuth);
+            const float ang = store_x87_float(
+                -((static_cast<float>(state.vel_y) * sin_az +
+                   static_cast<float>(state.vel_x) * cos_az) / v_horiz) *
+                state.slope_magnitude);
             const double cp = std::cos(ang);
             const double sp = std::sin(ang);
-            const double f7 = state.vel_z * sp + v_horiz * cp;
-            const double f8 = (state.vel_z * cp - v_horiz * sp) / -3.0;
-            const double new_horiz = (f7 * cp - f8 * sp + v_horiz) / 2.0;
+            const double vz = static_cast<float>(state.vel_z);
+            const double f7 = store_x87_float(vz * sp + v_horiz * cp);
+            const double f8 = store_x87_float(vz * cp - v_horiz * sp) / -3.0F;
+            const double projected = store_x87_float(f7 * cp - f8 * sp);
+            const double new_horiz = store_x87_float((projected + v_horiz) / 2.0);
             state.vel_z = f7 * sp + f8 * cp;
             state.vel_x = (state.vel_x / v_horiz) * new_horiz;
             state.vel_y = (state.vel_y / v_horiz) * new_horiz;
             state.pitch = static_cast<double>(state.target_pitch);
             state.roll = static_cast<double>(state.target_roll);
         } else {
-            const double cos_az = std::cos(static_cast<double>(state.slope_azimuth));
-            const double sin_az = std::sin(static_cast<double>(state.slope_azimuth));
-            const double v_slope =
-                -(cos_az * state.vel_x + sin_az * state.vel_y) *
-                static_cast<double>(state.slope_magnitude);
+            // 0x40a508..0x40a52e uses the same binary32 sine and
+            // cosine, then stores the vertical slope speed as binary32.
+            const double cos_az = std::cos(state.slope_azimuth);
+            const double sin_az = std::sin(state.slope_azimuth);
+            const double v_slope = -store_x87_float(
+                (cos_az * state.vel_x + sin_az * state.vel_y) * state.slope_magnitude);
             if (state.vel_z < v_slope) {
                 state.vel_z = v_slope;
                 state.pitch = static_cast<double>(state.target_pitch);
@@ -2302,9 +2319,10 @@ void step_original_vehicle_contact(
             state.contact_state = GroundContactState::on_ground;
         }
         if (state.vel_z > 0.0) {
-            state.vel_z *= 0.85;
+            // QWORDs 0x45c4b0 and 0x45c4a8 hold widened binary32 constants.
+            state.vel_z *= static_cast<double>(0.85F);
         }
-        state.vel_z *= 1.10;
+        state.vel_z *= static_cast<double>(1.10F);
         state.pos_z = state.ground_z;
         state.airborne_flag = 0U;
         state.airborne_pitch_rate = 0.0F;
@@ -2324,6 +2342,8 @@ void step_original_vehicle_contact(
         state.pitch += static_cast<double>(state.airborne_pitch_rate);
     }
 
+    // 0x40a64a..0x40a666 publishes the newly selected face this tick.
+    state.surface_index = (state.face_flags & 1U) ? 1 : 0;
     original_barrier_pass(state, params, world, barrier_candidates, fun_protection);
 
     const auto self_damage = [&](std::int32_t amount) {

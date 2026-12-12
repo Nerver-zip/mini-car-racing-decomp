@@ -122,6 +122,147 @@ python3 analysis/scripts/mcr_qa_harness.py play stop \
   --session-dir analysis/raw/qa-harness/play
 ```
 
+## Differential state oracle
+
+Use this gate for changes to covered behavior. Keep the independent pixel
+and audio comparisons for their respective claims. See the
+[measured results and limitations](../analysis/evidence/QA-STATE-ORACLE.md).
+
+### Capture once and iterate locally
+
+Run from the repository root. Capture requires the canonical read-only
+mount, authorization, and the usual isolated Wine runner. Stop on an
+isolation failure. Use fresh output directories. Each new protocol needs
+two independent original runs with identical inputs and the same shim.
+
+```bash
+qa=analysis/scripts/mcr_qa_harness.py
+d=analysis/raw/qa-harness/oracle-v1
+cmake --preset core && cmake --build --preset core --target mcr_state_oracle
+python3 "$qa" oracle --schema
+bash analysis/scripts/run-mcr03-wine.sh --smoke-only /mnt/asphalt
+python3 "$qa" capture-original --rebuild-shim --scenario left_turn --out-dir "$d/left_turn"
+python3 "$qa" capture-original --scenario left_turn --out-dir "$d/repeat"
+python3 "$qa" oracle --original-run "$d/left_turn" --repeat-run "$d/repeat"
+python3 "$qa" oracle --original-run "$d/left_turn"
+```
+
+Once captured, only rebuild the producer and rerun the last command.
+No Wine, viewer or SDL is needed for replay. The native producer reads the
+DAT index and the two selected resources. The Python driver checks the full
+DAT hash once per batch. Use the following for the wider battery.
+
+```bash
+for name in brake_reverse wall_hit; do
+  python3 "$qa" capture-original --scenario "$name" --out-dir "$d/$name" || exit 1
+done
+python3 "$qa" capture-original --scenario analysis/qa_harness/scenarios/c4_ramp_booster_jump.json \
+  --out-dir "$d/c4_ramp_booster_jump"
+for name in bridge_c10_round_trip c27_volcanic_ground lap_c0_finish_full; do
+  python3 "$qa" capture-original --scenario "analysis/qa_harness/scenarios/$name.json" \
+    --render-stride 20 --out-dir "$d/${name}_s20" || exit 1
+done
+python3 "$qa" oracle --json --original-run "$d/left_turn" "$d/brake_reverse" \
+  "$d/wall_hit" "$d/c4_ramp_booster_jump" "$d/bridge_c10_round_trip_s20" \
+  "$d/c27_volcanic_ground_s20" "$d/lap_c0_finish_full_s20" > "$d/results.json"
+```
+
+Stride 20 suppresses intermediate rendering except on requested frames.
+Every update is still sampled. Keep stride fixed for repeat checks and
+do not infer identical render-driven RNG consumption across strides.
+Keep raw data, images, binary outputs, reports and snapshots in ignored
+local storage. Never use a failed or partial capture as a shorter drive.
+
+### Contract
+
+- `mcr.time-trial.post-update.v1` uses the first car, Time Trial, model
+  variant 8, 120 Hz, green starts and directional keys. Comparison starts
+  after the initialization call. `tick` is zero-based `call_seq` including
+  360 countdown updates. Driving tick 0 corresponds to sample 360 and
+  native step 361. Sample after the coordinator update at the render hook.
+  C++ independently constructs the grid and parameters, runs the initial
+  neutral step, and advances the production session using only the plan
+  and controls. There is no per-tick pose, contact or finish correction.
+- The packed record stays v2, 512 bytes. Require semantics 4, `ORC1` in
+  every sample and matching media, config, stream, hook and runner evidence.
+  Older captures remain readable by the legacy tools. A repeat must have a
+  different runner identity and identical plan, config and shim. It checks
+  all 58 drive fields plus the original global RNG word at `0x470c4c`.
+  Native private visual streams are separate. A repeat measures consistency,
+  not the accuracy of the semantic mapping.
+- [The schema](../analysis/qa_harness/drive_oracle.py) is executable.
+  `oracle --schema` lists each original address, source, entity, comparison
+  type and absolute tolerance. Integer fields, flags, controls and static
+  parameters require identical representations. The projected lap count
+  is clamped to a byte and grounded/active are predicates. Signed zero
+  matters under exact rules. The default pose, speed, forward and velocity
+  budget of 1e-5 retains the historical scale for accumulated integration
+  differences. Slip, signed lateral acceleration and wheel rotation use
+  the same conservative absolute bound, so a single float step at high
+  magnitude can fail. Local attitude, slope, steering angle and traction
+  threshold use 1e-6 because these are local calculations with binary32
+  stores and trigonometry. These are review thresholds, not error proofs.
+  `--strict` disables all budgets. Always inspect `first_bit_difference`.
+- `--json` emits a list with run and producer hashes, the matching prefix,
+  first failing entity/field, expected and actual values and bits, plus
+  per-field failures, first failure, differing bits and maximum absolute
+  error with its tick. Exit 0 means all requested comparisons passed,
+  1 means divergence and 2 means invalid evidence or invocation. A stale
+  hash, non-finite value, missing field, misaligned sample, incomplete pool
+  or bad input invalidates the comparison. Start from the earliest writer
+  with a changed value, including earlier in-budget fields.
+- Both CTest presets run asset-free mutation, schema and producer checks.
+  The `state-oracle-local-fun` test exercises the prepared cases below.
+  The other `state-oracle-local-*` tests replay each named directory in the
+  battery above, optionally rooted at `MCR_QA_ORACLE_DIR`. Each missing
+  capture or required DAT skips its own test with 77. A present invalid
+  capture fails. Ordinary CI never starts Wine or obtains media.
+
+### Optional single-step and prepared comparisons
+
+The single-step check uses only the local hash-pinned RNG leaf in an
+isolated Unicorn CPU. The dependency belongs in an ignored local venv.
+No emulator is required for any other command.
+
+```bash
+python3 -m venv "$d/env"
+"$d/env/bin/python" -m pip install unicorn==2.1.4
+"$d/env/bin/python" "$qa" oracle-rng --cases 65536
+```
+
+`oracle-fun --pair-dir DIR [DIR ...] --json` reads existing MCR-13
+`manifest.json`, `qa-io/`, `pair_compare.json` and `native_pair_replay.csv`
+from each prepared case. For the standard nine MCR-13 cases, regenerate
+the paired CSVs in a temporary directory from the current C++ libraries.
+The existing damage and attribution checks run alongside the state oracle.
+
+```bash
+cmake --build --preset core --target mcr_fun_pair_replay
+python3 analysis/qa_harness/check_fun_damage_replays.py \
+  --native-bin build/core/mcr_fun_pair_replay --oracle
+```
+
+For a single R219 export set `pair` to a private working copy of that run.
+
+```bash
+python3 -I analysis/qa_harness/fun_pair_compare.py "$pair" \
+  --native-bin build/core/mcr_fun_pair_replay --dat extracted/asphalt-duell/datfile.dat \
+  --pose-at --rounds 1 --end-tick 700 --model0 4 --weapon 1 --model1 0 \
+  --extra-models 4 --fire-tick 510 --hold-until 516
+python3 "$qa" oracle-fun --pair-dir "$pair" --json
+```
+
+The adapter compares all declared drivers from the prepared tick through
+the requested inclusive end. Counts and per-owner slot order matter.
+Integers, timers, ammo, masks and layer are exact. The prepared replay
+budgets are 1e-6 for driver XY/velocity and 2e-5 for binary32 shot and
+rear-object motion, preserving the paired export's scale. Use `--strict`
+for bit comparisons of the exported values. The adapter reports hashes
+for every channel, including legacy files without an original digest in
+`capture_unpinned`. `--end-tick` explicitly scopes a partial comparison.
+It never repairs a missing tail. Do not infer unobserved inventory,
+effects, RNG ordering or natural multiplayer parity from this adapter.
+
 ## Post-HUD full-frame capture
 
 The shim also captures the complete 640x480 presentation after `FUN_0043c390`

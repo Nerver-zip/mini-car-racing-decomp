@@ -1527,7 +1527,7 @@
    "entry_va": "0x0040a0a0",
    "id": "fn_0040a0a0",
    "incoming_code_refs": 1,
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0040a0a0",
    "outgoing_code_refs": 31,
    "primary_category": "game_logic",
@@ -28068,7 +28068,7 @@
  ],
  "generated_by": "mcr_preservation_audit.py",
  "inventory_schema_version": "1.0.0",
- "mapped_function_count": 264,
+ "mapped_function_count": 265,
  "rules_version": "1.0.0",
  "subsystem_tag_counts": {
   "audio": 42,

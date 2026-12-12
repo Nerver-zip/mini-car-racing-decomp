@@ -2,7 +2,7 @@
 name: qa-differential-harness
 description: >-
   Run deterministic Original-vs-Native differential comparisons for Asphalt
-  Duell using the PE32 dinput.dll QA shim, 256-byte telemetry stream, pre-HUD
+  Duell using the PE32 dinput.dll QA shim, 512-byte v2 telemetry stream, pre-HUD
   RGB565 frames, and fast cached Native replay.
 ---
 
@@ -12,7 +12,17 @@ Use `analysis/scripts/mcr_qa_harness.py` when you need deterministic ground trut
 from canonical `AsphaltDuell.exe` (`SHA-256 75df2508...`) or side-by-side
 telemetry and visual diffs against `mcr_race_viewer`.
 
-## Prerequisites
+## Simulation state
+
+Use the [state oracle protocol](../../../docs/QA-HARNESS.md#differential-state-oracle)
+for behavior changes. Build `mcr_state_oracle` with the core preset and use
+`oracle --schema` to identify the current fields. Use `oracle --original-run DIR
+--json` for an existing ORC1 stream. Check status and the first differing bits
+even for bounded passes. Use `--repeat-run SECOND_DIR` for an independent
+strict repeat. The prepared Fun adapter and single-step RNG check have
+different scopes. Never substitute a cached visual diff for state coverage.
+
+## Viewer prerequisites
 
 - Built shim DLL (`analysis/raw/qa-harness/bin/dinput.dll` via `clang`,
   `llvm-dlltool`, `lld-link` — auto-built if missing).

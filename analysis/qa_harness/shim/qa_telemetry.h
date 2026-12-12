@@ -26,7 +26,7 @@
 #pragma pack(push, 1)
 typedef struct QaTelemetryRecord {
     uint32_t magic;             /* 0x00: 'MQA1' (0x3141514d) */
-    uint16_t version;           /* 0x04: 1 */
+    uint16_t version;           /* 0x04: 2 */
     uint16_t flags;             /* 0x06: QA_FLAG_* bitmask */
     uint32_t game_tick;         /* 0x08: coord+0x16d4 */
     uint32_t virtual_ms;        /* 0x0c: synthetic 120Hz clock ms */
@@ -72,7 +72,7 @@ typedef struct QaTelemetryRecord {
     int8_t   driver_steer_i8;   /* 0xd0: input_mgr+0x10 */
     int8_t   driver_throt_i8;   /* 0xd1: input_mgr+0x11 */
     int8_t   surface_layer;     /* 0xd2: (int8_t)(*(int32_t*)(car+0x7b8)) */
-    int8_t   sliding;           /* 0xd3: car+0x8b0 */
+    int8_t   sliding;           /* 0xd3: legacy low byte of slope azimuth */
     uint8_t  grip_state;        /* 0xd4: car+0x8b4 */
     uint8_t  grip_prev;         /* 0xd5: car+0x8b5 */
     uint8_t  skid_phases[4];    /* 0xd6: car+0xb31..0xb34 */
@@ -87,7 +87,7 @@ typedef struct QaTelemetryRecord {
     uint8_t  completed_laps;    /* 0xf4: car+0xac4 clamped 0..255 */
     uint8_t  oil_spin_active;   /* 0xf5: car+0x888 */
     uint8_t  crossed_start;     /* 0xf6: car+0xad1 */
-    int8_t   current_layer;     /* 0xf7: car+0xb60 clamped -128..127 */
+    int8_t   current_layer;     /* 0xf7: legacy clamped face ID, see 0x1a0 */
     int16_t  booster_timer;     /* 0xf8: car+0x874 */
     int16_t  max_health;        /* 0xfa: car+0x904 */
     int16_t  oil_spin_timer;    /* 0xfc: car+0x890 */
@@ -120,7 +120,26 @@ typedef struct QaTelemetryRecord {
     int32_t  mini_push_counter; /* 0x144: car+0x874 */
     int32_t  skid_mode;         /* 0x148: car+0x970 */
     int32_t  skid_counter;      /* 0x14c: car+0x978 */
-    uint8_t  reserved2[512 - 0x150];
+    /* ORC1 in the previously zero-filled tail of v2. Semantics 4 also
+     * corrects the four legacy *_f channels at 0x114..0x120 to rounded
+     * projections of the QWORDs below. Old low words are not floats. */
+    uint32_t oracle_magic;       /* 0x150: ORC1 */
+    int32_t  hazard_cooldown;    /* 0x154: car+0x7a8 */
+    double   speed_f64;          /* 0x158: car+0x730, signed */
+    double   drive_power;        /* 0x160: car+0x848 */
+    double   drag;               /* 0x168: car+0x850 */
+    double   rolling;            /* 0x170: car+0x858 */
+    double   lat_threshold;      /* 0x178: car+0x860 */
+    int32_t  smoke_ticks;        /* 0x180: car+0xa08 */
+    int32_t  barrier_cooldown;   /* 0x184: car+0xab8 */
+    int32_t  respawn_timer;      /* 0x188: car+0x90c */
+    int32_t  finish_lock;        /* 0x18c: byte car+0xad3 */
+    int32_t  glue_active;        /* 0x190: byte car+0x7a6 */
+    int32_t  health_limit;       /* 0x194: car+0x904 */
+    int32_t  push_remaining;     /* 0x198: car+0xa54 */
+    int32_t  spin_remaining;     /* 0x19c: car+0x890 */
+    int32_t  face_id;        /* 0x1a0: car+0xb60 */
+    uint8_t  reserved2[512 - 0x1a4];
 } QaTelemetryRecord;
 #pragma pack(pop)
 

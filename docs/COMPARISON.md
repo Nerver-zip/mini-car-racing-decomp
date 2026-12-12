@@ -68,6 +68,20 @@ which comparison used it. Do not describe a tolerance-bounded result as exact,
 or a visually similar result as pixel-equivalent. Frame-unlocked samples
 (captures not synchronized to a frame) bound only what they sampled.
 
+## State comparisons
+
+Use the [state oracle](QA-HARNESS.md#differential-state-oracle) for covered
+simulation changes. Report the schema, capture identity, entity count,
+tick range, render stride and policy. Separate strict original repeats,
+single-step function comparisons, prepared windows and independent
+closed-loop runs. Only the latter establish accumulated behavior for the
+sampled inputs. An exact projection can still omit state. Preserve both
+the first bit difference and the first out-of-budget difference.
+`DIVERGED` fails the criterion. `INVALID` and missing-media skips leave the
+comparison unverified. See [the current battery](../analysis/evidence/QA-STATE-ORACLE.md)
+for the expanded field scope. Historical trajectory results below retain
+their original criteria.
+
 ## Recording a comparison
 
 Put the method, inputs, binary hashes, run identity and result in an

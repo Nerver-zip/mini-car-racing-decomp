@@ -1091,7 +1091,8 @@ NativeOriginalDriveLoopExit run_native_original_drive_loop(
             } else if (session) {
                 if (session->begin_tick()) input = {};
                 run_physics = session->pre_step(state);
-                if (session->controls_locked()) input = {};
+                // Keep latched targets after finishing. The vehicle step
+                // zeros applied controls after the latch (0x40850d..21).
             }
             // Pool evictions from the previous tick decide which static course objects still act.
             if (fun_session) fun_course_objects.apply(context.collision_world, fun_object_clock);

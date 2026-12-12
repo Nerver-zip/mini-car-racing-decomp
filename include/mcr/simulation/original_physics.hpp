@@ -40,7 +40,7 @@ struct OriginalSurfaceParameters {
 struct OriginalVehicleContactAnchors {
     std::array<std::array<float, 3U>, 4U> local_points{};
     // Derived wheelbase: field_7d0 - field_7cc from FUN_00408110 / FUN_00408590 (0x408b39).
-    float wheelbase{0.0F};
+    double wheelbase{};
     // field_7dc: longitudinal centre the render position steps back along the
     // forward vector (FUN_0040b9c0, 0x40bada..0x40bb15).
     float center_offset{0.0F};
@@ -80,9 +80,10 @@ struct CourseHazard {
 // Self-centering yaw snap of FUN_00408590 (0x408982..0x408a50), active when
 // steer_target (+0x8a8) and steer_smoothed (+0x894) are both exactly 0.0f:
 // quantizes the yaw onto the 1/65536-turn fixed-point grid (dividing by the
-// float-pi double 3.141592502593994 first), steps toward the nearest
-// 1/32-turn grid point by at most floor(speed * 3000 / 120) units, wraps into
-// [0, 2*pi) and converts back with 6.283185308. There is no airborne and no
+// float-pi double 3.141592502593994 first), wraps the input to 16 bits,
+// steps toward the nearest 1/32-turn grid point by at most floor(speed *
+// 3000 / 120) units, and converts back over [0, 6.283185308] inclusive.
+// There is no airborne and no
 // speed gate in the original: an airborne post-touchdown car keeps snapping
 // (course-4 ramp+booster jump telemetry: -124, -121, -121, -120, -110 units
 // per tick, freezing exactly on the grid point), and a non-positive step
@@ -549,6 +550,7 @@ struct OriginalVehicleState {
     bool wheel_positions_valid{};
 
     // Telemetry / diagnostics
+    double lateral_threshold{}; // +0x860 used by the grip branch, outside the replay digest
     bool barrier_collided_this_tick{};
     bool barrier_sound_this_tick{};
     std::uint8_t barrier_sound_level{}; // volume byte, 0x409db2..0x409dd5

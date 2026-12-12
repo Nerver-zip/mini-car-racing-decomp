@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <numbers>
 #include <vector>
 
@@ -299,6 +300,23 @@ void test_original_model_contact_anchors() {
                                                 std::move(faces), half_extent);
 }
 
+void test_flat_face_signed_azimuth() {
+    const auto heading = [](float x, float y, float u, float v) {
+        CourseTriangleFace f{};
+        f.vertices = {0, 1, 2};
+        const auto world = CourseCollisionWorld::from_triangles(
+            {{x, y, 0.0F}, {}, {u, v, 0.0F}}, {f}, 2.0F);
+        assert(world.faces().front().slope_magnitude == 0.0F);
+        return world.faces().front().slope_azimuth;
+    };
+    const auto positive = heading(1, -1, 1, 0);
+    const auto negative = heading(-1, -1, 1, 0);
+    assert(positive == 0.0F && !std::signbit(positive));
+    assert(negative == 0.0F && std::signbit(negative));
+    assert(heading(1, 1, 0, 1) == -std::numbers::pi_v<float>);
+    assert(heading(1, 0, 1, 1) == std::numbers::pi_v<float>);
+}
+
 void test_model_parameters_differ() {
     const auto micro_stock = OriginalVehicleParameters::from_model_index(0U, 0U, 0U);
     const auto cruiser_stock = OriginalVehicleParameters::from_model_index(2U, 0U, 0U);
@@ -536,6 +554,24 @@ void test_airborne_landing_on_flat_plane() {
     assert(step_original_vehicle(airborne_slip, {0.0F, 0.0F, 0U}, params, world));
     assert(airborne_slip.contact_state == GroundContactState::airborne);
     assert(airborne_slip.slip_ratio > 0.0F);
+    assert(airborne_slip.lateral_threshold == params.max_lat_accel);
+    assert(airborne_slip.grip_state == 0U);
+    auto airborne_aligned = state;
+    airborne_aligned.grip_state = 0U;
+    airborne_aligned.vel_y = 0.0;
+    assert(step_original_vehicle(airborne_aligned, {}, params, world));
+    assert(airborne_aligned.grip_state == 1U);
+
+    // Flat landing, no gravity. The local restitution is a binary32
+    // division and the two QWORD factors are widened binary32 constants.
+    auto landing = state;
+    landing.pos_z = 0.0;
+    landing.vel_z = -1.0;
+    auto no_gravity = params;
+    no_gravity.gravity_scale = 0.0F;
+    assert(step_original_vehicle(landing, {}, no_gravity, world));
+    assert(landing.contact_state == GroundContactState::landing);
+    assert(landing.vel_z == static_cast<double>(1.0F / 3.0F) * 0.85F * 1.10F);
 
     bool stayed_airborne_initially = false;
     bool landed = false;
@@ -596,6 +632,10 @@ void test_neutral_steer_yaw_snap_course4_recurrence() {
         const double got = original_neutral_steer_yaw_snap(item[0], item[1]);
         assert(std::abs(got - item[2]) < 1e-12);
     }
+    // 0x408a1c can reach one full turn before the next input mask.
+    const auto full_turn = original_neutral_steer_yaw_snap(-0.001, 1.0);
+    assert(full_turn == 6.283185308);
+    assert(original_neutral_steer_yaw_snap(full_turn, 1.0) == 0.0);
     // The grid point is a fixed point of the snap.
     assert(original_neutral_steer_yaw_snap(0.981747704375, 4.8046) ==
            0.981747704375);
@@ -1095,6 +1135,7 @@ void test_offroad_themes_and_fatal_abyss() {
     for (int t = 0; t < 240; ++t) {
         assert(step_original_vehicle(road_car, {0.0F, 1.0F, 0U}, params, road_world));
         assert(step_original_vehicle(offroad_car, {0.0F, 1.0F, 0U}, params, offroad_world));
+        if (t == 0) assert(offroad_car.surface_index == 1);
     }
     assert(road_car.surface_index == 0 && offroad_car.surface_index == 1);
     assert(offroad_car.speed_2d < road_car.speed_2d * 0.85F);
@@ -1198,6 +1239,8 @@ void test_offroad_themes_and_fatal_abyss() {
         cooldown_car.barrier_sound_cooldown = 10;
         assert(step_original_vehicle(cooldown_car, {0.0F, 0.0F, 0U}, params, wall_world));
         assert(cooldown_car.barrier_collided_this_tick);
+        assert(cooldown_car.vel_x == static_cast<float>(cooldown_car.vel_x));
+        assert(cooldown_car.vel_y == static_cast<float>(cooldown_car.vel_y));
         assert(!cooldown_car.collision_spark_this_tick);
         assert(!cooldown_car.barrier_sound_this_tick);
 
@@ -1627,6 +1670,21 @@ void test_drift_lean_and_offroad_dust() {
 
 int main() {
     {
+        // +0xab8 is a signed countdown with 32-bit wrap, independent of
+        // the positive-only hazard cooldown at +0x7a8.
+        const auto flat = CourseCollisionWorld::flat_plane();
+        OriginalVehicleState car;
+        const auto params = OriginalVehicleParameters::from_model_index(2);
+        for (int i = 1; i <= 362; ++i) {
+            assert(step_original_vehicle(car, {}, params, flat));
+            assert(car.barrier_sound_cooldown == -i);
+            assert(car.hazard_cooldown == 0);
+        }
+        car.barrier_sound_cooldown = std::numeric_limits<std::int32_t>::min();
+        assert(step_original_vehicle(car, {}, params, flat));
+        assert(car.barrier_sound_cooldown == std::numeric_limits<std::int32_t>::max());
+    }
+    {
         // The active boost must participate in the real portable physics step,
         // not only the action/timer model used by the Fun session fixture.
         auto boosted = canonical_a1_initial_state();
@@ -1642,12 +1700,22 @@ int main() {
         assert(step_original_vehicle(boosted, {}, params, world));
         assert(boosted.booster_accel == 0.0F);
     }
+    {
+        auto car = canonical_a1_initial_state();
+        car.finish_lock = true;
+        car.tick = 6;
+        const auto params = OriginalVehicleParameters::from_model_index(2U);
+        assert(step_original_vehicle(car, {1.0F, 1.0F, 0U}, params, make_ground_world(8.0F)));
+        assert(car.ctrl_steer_target == 1.0F && car.ctrl_throttle_target == 1.0F);
+        assert(car.ctrl_steer == 0.0F && car.ctrl_throttle == 0.0F);
+    }
     test_emp_control_and_expiry_in_vehicle_step();
     test_original_course_start_initializer();
     test_original_time_trial_start_assignment();
     test_original_model_contact_anchors();
     test_wheel_anchors_keep_the_pre_contact_pose();
     test_original_model_wheel_radius();
+    test_flat_face_signed_azimuth();
     test_model_parameters_differ();
     test_drift_grip_loss_recovery_and_skid_marks();
     test_skid_pool_capacity_cap();

@@ -1,6 +1,6 @@
 ---
 title: "Project Handoff"
-summary: "Current MCR-13 combat and equipment parity state, validation, limits, and next evidence needed."
+summary: "Differential state oracle, bounded driving and MCR-13 combat and equipment parity."
 category: handoff
 status: current
 tags:
@@ -11,8 +11,16 @@ tags:
 
 # Project handoff
 
-**Current milestone: MCR-13 - combat and equipment parity (branch
-`feat/combat-equipment-parity`, not yet merged).** Solo Fun Mode runs the local
+**Current milestone — differential state oracle.** Use the
+[replay commands](QA-HARNESS.md#differential-state-oracle) and
+[measured scope](../analysis/evidence/QA-STATE-ORACLE.md) before changing
+simulation behavior. CTest covers the schema without media. The full gate
+uses private ORC1 captures, the canonical DAT and a headless producer.
+Revalidate affected physics first, then extend the prepared Fun adapter
+to independent combat scenarios before opponent AI. Keep the shared RNG,
+event order and render comparisons separate.
+
+**MCR-13 combat and equipment parity, merged in PR #23.** Solo Fun Mode runs the local
 human as participant 0 through the owner-aware code that `CombatScenario`
 uses: front shots carry their owner, rear objects are deployed by it and tested
 against every active participant, and attribution records each unblocked cause.

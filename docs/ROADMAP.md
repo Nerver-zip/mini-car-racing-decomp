@@ -679,6 +679,18 @@ after the thirteenth, other destruction causes and worlds, objective parity,
 ties and the remaining result/exit paths are still open, so Fun rule
 reconstruction remains explicitly partial.
 
+## Simulation verification priority
+
+1. Use the [state oracle](QA-HARNESS.md#differential-state-oracle) to
+   certify new mappings with independent captures and negative tests.
+2. Extend the [measured physics battery](../analysis/evidence/QA-STATE-ORACLE.md)
+   to reverse, destruction and respawn windows. Preserve first failures.
+3. Replace prepared Fun windows progressively with natural multi-driver
+   comparisons of equipment, events, full pools and shared draw order.
+4. Add opponent AI against those stable boundaries, then Championship and
+   the remaining modes. Track global coverage per field and scenario,
+   including separate audio and rendering claims.
+
 ## M2 — Native vertical slice (weeks)
 
 - [ ] Reconstruct the canonical intro and complete frontend, then connect it

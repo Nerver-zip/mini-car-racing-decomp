@@ -3,7 +3,7 @@
  * (SHA-256 75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af).
  *
  * Provides deterministic 120 Hz virtual timing, fail-closed .text callsite hooks,
- * DirectInput keyboard state injection, lossless 256-byte telemetry streaming,
+ * DirectInput keyboard state injection, 512-byte telemetry streaming,
  * pre-HUD 640x460 RGB565 frame capture, and interactive chunked stepping.
  */
 
@@ -156,7 +156,7 @@ typedef char* LPSTR;
 #define OFF_CAR_CROSSED_START    0x00AD1U
 #define OFF_CAR_RACE_TICKS       0x00AE8U
 #define OFF_CAR_SKID_PHASES      0x00B31U
-#define OFF_CAR_CURRENT_LAYER    0x00B60U
+#define OFF_CAR_FACE_ID          0x00B60U
 #define OFF_CAR_GROUND_FACE_IDX  0x00B64U
 #define OFF_CAR_THROT_TARGET     0x00B78U
 
@@ -3416,7 +3416,8 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
     rec.pitch = rd_f64(car, OFF_CAR_PITCH);
     rec.roll = rd_f64(car, OFF_CAR_ROLL);
     rec.ground_z = rd_f64(car, OFF_CAR_GROUND_Z);
-    rec.speed = (float)rd_f64(car, OFF_CAR_SPEED);
+    rec.speed_f64 = rd_f64(car, OFF_CAR_SPEED);
+    rec.speed = (float)rec.speed_f64;
     rec.visual_steer = rd_f32(car, OFF_CAR_VISUAL_STEER);
     rec.wheel_spin = rd_f32(car, OFF_CAR_WHEEL_SPIN);
     rec.steer_smoothed = rd_f32(car, OFF_CAR_STEER_SMOOTHED);
@@ -3447,7 +3448,7 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
     rec.driver_race_ticks = rd_i32(car, OFF_CAR_RACE_TICKS);
     {
         int32_t laps = rd_i32(car, OFF_CAR_COMPLETED_LAPS);
-        int32_t layer = rd_i32(car, OFF_CAR_CURRENT_LAYER);
+        int32_t layer = rd_i32(car, OFF_CAR_FACE_ID);
         int32_t btimer = rd_i32(car, OFF_CAR_BOOSTER_TIMER);
         int32_t mhealth = rd_i32(car, OFF_CAR_MAX_HEALTH);
         int32_t otimer = rd_i32(car, OFF_CAR_OIL_SPIN_TIMER);
@@ -3476,10 +3477,14 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
     rec.gravity_factor = rd_f32(car, OFF_CAR_GRAVITY_F);
     rec.mass_factor = rd_f32(car, OFF_CAR_MASS_F);
     rec.base_accel_f = rd_f32(car, OFF_CAR_BASE_ACCEL);
-    rec.lat_threshold_f = rd_f32(car, OFF_CAR_LAT_THRESHOLD);
-    rec.k_drag_f = rd_f32(car, OFF_CAR_K_DRAG);
-    rec.k_roll_f = rd_f32(car, OFF_CAR_K_ROLL);
-    rec.top_speed_f = rd_f32(car, OFF_CAR_TOP_SPEED2);
+    rec.lat_threshold = rd_f64(car, OFF_CAR_LAT_THRESHOLD);
+    rec.lat_threshold_f = (float)rec.lat_threshold;
+    rec.drag = rd_f64(car, OFF_CAR_K_DRAG);
+    rec.k_drag_f = (float)rec.drag;
+    rec.rolling = rd_f64(car, OFF_CAR_K_ROLL);
+    rec.k_roll_f = (float)rec.rolling;
+    rec.drive_power = rd_f64(car, OFF_CAR_TOP_SPEED2);
+    rec.top_speed_f = (float)rec.drive_power;
     rec.steer_sens_f = rd_f32(car, OFF_CAR_STEER_SENS);
     rec.nominal_f = rd_f32(car, OFF_CAR_NOMINAL);
     rec.dt_scale_f = rd_f32(car, OFF_CAR_DT_SCALE);
@@ -3491,6 +3496,17 @@ static void append_telemetry_record(const uint8_t* coord, uint32_t sim_tick_val,
     rec.mini_push_counter = rd_i32(car, OFF_CAR_BOOSTER_TIMER);
     rec.skid_mode = rd_i32(car, OFF_CAR_SKID_MODE);
     rec.skid_counter = rd_i32(car, OFF_CAR_SKID_COUNTER);
+    rec.oracle_magic = 0x3143524FU;
+    rec.hazard_cooldown = rd_i32(car, 0x7a8U);
+    rec.smoke_ticks = rd_i32(car, 0xa08U);
+    rec.barrier_cooldown = rd_i32(car, 0xab8U);
+    rec.respawn_timer = rd_i32(car, 0x90cU);
+    rec.finish_lock = rd_u8(car, 0xad3U);
+    rec.glue_active = rd_u8(car, 0x7a6U);
+    rec.health_limit = rd_i32(car, OFF_CAR_MAX_HEALTH);
+    rec.push_remaining = rd_i32(car, OFF_CAR_BOOST_PUSH_TICKS);
+    rec.spin_remaining = rd_i32(car, OFF_CAR_OIL_SPIN_TIMER);
+    rec.face_id = rd_i32(car, OFF_CAR_FACE_ID);
 
     uint16_t flags = 0U;
     if (frozen_flag) flags |= QA_FLAG_COUNTDOWN_FROZEN;
