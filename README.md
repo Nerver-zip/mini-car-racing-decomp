@@ -27,9 +27,11 @@ its executable, textures, sounds, or other proprietary assets.
 | MCR-05 native vehicle viewer | Complete; SDL3/OpenGL viewer renders the 104-resource catalog |
 | MCR-06 vehicle appearance reconstruction | Complete; indexed body textures, supported wheel assembly, and reproducible 104-resource pipeline; full original-image comparison remains open |
 | MCR-07 course environment reconstruction | Native runtime loads all 11 Fun worlds (DAT 41–51); broad original/native scene parity remains open |
-| Frontend route model | English intro/frontend includes same-process Time Trial and local offline Deathmatch, Capture the Flag, and Keep the Flag; profile persistence and Championship gameplay remain open |
+| Frontend route model | English intro/frontend includes same-process Time Trial, single-human Versus and local offline Deathmatch, Capture the Flag, and Keep the Flag; profile persistence and Championship gameplay remain open |
 | Native game window/input/audio | SDL3 frontend and race window stay in one process; race and menu audio are integrated, with output parity still open |
 | Gameplay-compatible vertical slice | Partial: all 33 Fun mode/world choices launch natively; solo limitations and original rule comparisons are documented |
+| MCR-12 and MCR-13 | Merged solo Fun and combat work. [Equipment comparison limits](analysis/evidence/MCR-13-PARITY-MATRIX.md) remain open. |
+| [MCR-14 opponents](analysis/evidence/MCR-14-CPU.md) | One local driver can race up to seven live CPUs. Course 0 has two-car differential checks at all three difficulties. All 35 tracks finish in native full-grid testing at each level. Original comparisons also cover a course 4 holdout, seven opponents at launch and high-budget equipment. |
 | Full campaign and mod tooling | Not started |
 
 ## Quick start (Linux)
@@ -48,21 +50,29 @@ ctest --preset dev
 ```
 
 mini-car-racing starts the English intro and native frontend, then supports
-the mapped menus, an in-process Time Trial route, and offline single-human
+the mapped menus, an in-process Time Trial route, single-human Versus with live CPUs, and offline
 Deathmatch, Capture the Flag, and Keep the Flag sessions using the ignored
 local DAT and system font. All 11 Fun worlds are available through the local
 Fun menu. Capture and Keep the Flag are playable offline within their solo
 scope (objectives, scoring, limits, HUD, results, cancel/return). Deathmatch
 has the rule foundation (weapons, damage, elimination attribution, respawn,
-limits, results), but normal play creates no opponent: there is no AI and no
-local or network multiplayer; the extra participant used to verify the rules
-is a QA-only fixture. This remains a partial reconstruction: Championship gameplay, original Fun rule comparison, and broad
+limits, results). Fun sessions keep the solo roster. Local split-screen
+and network multiplayer remain outside this implementation. This remains a partial reconstruction: Championship gameplay, original Fun rule comparison, and broad
 audiovisual parity remain open. The vehicle catalog viewer is a separate
 diagnostic application. See the [project handoff](docs/HANDOFF.md),
 [Fun rule evidence](analysis/evidence/FUN-MODE-RULE-STATIC.md),
 [track mapping](analysis/evidence/FUN-TRACK-WORLD-MAPPING.md),
 [frontend route map](docs/FRONTEND-STATE-GRAPH.md),
 and [MCR-05 viewer guide](docs/MCR-05-NATIVE-VEHICLE-VIEWER.md).
+
+To race the computer, run `./build/dev/mini-car-racing` with the local DAT and
+font installed. In Multiplayer choose one driver, no network and Versus-Mode.
+Select the difficulty, laps, computer count and budget. Buy a car and use
+Start to choose a track. The defaults are Medium, four laps, seven computers
+and 10,000 credits. Escape opens the race menu. After finishing, acknowledge
+Race results and Overall Rating, then use Start again for another race.
+Computer names are displayed as CPU plus slot number. Championship and
+additional human drivers remain outside this route.
 
 To test the graphics-free build independently:
 

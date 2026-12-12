@@ -341,6 +341,136 @@ before enabling any live algorithm. Keep the recorded actions driving
 the comparison. The substitution control uses the same native build
 twice with P0 fixed and changes only P1 throttle at tick 360 in a third run.
 
+### Native Versus controller
+
+MCR-14 adds an independent CPU1 channel when `COMMAND_TRACE=2`.
+Every pre/post record contains magic, command sequence, side, tick,
+phase and a private 0x23c-byte copy of the controller. The command
+stream format is unchanged. As above, use only a verified isolated
+runner, a successful headless smoke, the canonical media and the built
+shim. Preserve the archived shim when reproducing earlier protocols.
+Run each new observation once in a fresh directory and then repeat
+independently. The normal seeded profile contains one driver.
+
+```sh
+python3 -m analysis.qa_harness.versus_capture capture cpu-lap
+python3 -m analysis.qa_harness.versus_capture capture cpu-lap --second
+for level in medium hard; do
+  python3 -m analysis.qa_harness.capture_mcr14_difficulty capture "$level"
+  python3 -m analysis.qa_harness.capture_mcr14_difficulty capture "$level" --repeat
+done
+python3 -m analysis.qa_harness.capture_mcr14_course4 repeat
+python3 -m analysis.qa_harness.capture_mcr14_max_roster capture
+python3 -m analysis.qa_harness.capture_mcr14_max_roster repeat
+python3 -m analysis.qa_harness.versus_capture capture cpu-gear
+python3 -m analysis.qa_harness.versus_capture capture cpu-gear --second
+```
+
+For routine native comparisons, use the saved captures directly.
+
+```sh
+cmake --build --preset core --target mcr_versus_replay mcr_versus_grid_shadow mcr_versus_tracks
+python3 -m analysis.qa_harness.cpu_comparison --phase replay
+python3 -m analysis.qa_harness.cpu_comparison --phase substitution
+for level in easy medium hard; do
+  for phase in repeat offline live; do
+    python3 -m analysis.qa_harness.cpu_comparison --level "$level" --phase "$phase"
+  done
+done
+for scenario in gear course4; do
+  for phase in repeat offline live; do
+    python3 -m analysis.qa_harness.cpu_comparison --scenario "$scenario" --phase "$phase"
+  done
+done
+for phase in offline live; do
+  python3 -m analysis.qa_harness.versus_grid --phase "$phase" --shadow build/core/mcr_versus_grid_shadow
+  python3 -m analysis.qa_harness.versus_grid --phase "$phase" --shadow build/core/mcr_versus_grid_shadow --repeat
+done
+ctest --preset core -R state-oracle-local-cpu- --output-on-failure
+```
+
+Offline uses the previous publication plus checked decision-time reads.
+Two separate controller histories use original and native observations.
+The recorded commands drive the race. Live reads the tick limit and two
+human control fields per tick, rejects trailing input and obtains every
+P1 decision from the production controller. The [matrix](../analysis/evidence/MCR-14-CPU.md)
+lists the mandatory events and field budgets. The new tests supplement
+the mandatory unfiltered oracle suite.
+
+For graphical smoke, build the dev game. Use a **640×480** private
+display so UI coordinates coincide with the window. The script refuses
+a host display and takes a new ignored output path. It drives normal
+menus with a temporary profile, resumes from a countdown pause, then
+cancels and launches again. Pass `--finish PATH` with a recorded P0 lap
+in native span format to test the results route instead.
+
+```sh
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py analysis/raw/versus-easy
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py analysis/raw/versus-hard --level hard --computers 7
+```
+
+For private results and destruction evidence, prepare the P0 input
+and use the same serial headless protocol as above. Reuse existing
+recordings when available. Each capture refuses an existing output.
+
+```sh
+d=analysis/raw/mcr14
+mkdir -p "$d"
+build/core/mcr_versus_tracks /mnt/asphalt/datfile.dat --course 0 --computers 1 --emit-input >"$d/p0.txt"
+build/core/mcr_versus_tracks /mnt/asphalt/datfile.dat --course 0 --computers 1 --emit-input --format shim >"$d/versus-course0-easy-1cpu-input-shim.txt"
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py "$d/finish" --finish "$d/p0.txt"
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py "$d/grid" --computers 7 --idle
+xvfb-run -a -s '-screen 0 640x480x24' python3 analysis/scripts/mcr-versus-frontend-smoke.py "$d/hard" --level hard --observe
+python3 -m analysis.qa_harness.capture_mcr14_results capture
+python3 -m analysis.qa_harness.capture_mcr14_results summarize
+python3 -m analysis.qa_harness.capture_mcr14_difficulty capture hard --input-variant effects
+python3 -m analysis.qa_harness.capture_mcr14_difficulty compare hard --input-variant effects
+```
+
+The result validator expects the fixed pilot spans and their observed finish
+window. The interactive menu stays open to the runner deadline. This
+visual-only protocol checks the runout and the selected frames independently
+from the clean-exit oracle. Its first local run is preserved with the old
+validator's failure and separately reviewed in [the results note](../analysis/evidence/MCR-14-RESULTS.md#natural-versus-results).
+
+For the native sweep use a release build. Only the QA tool uses a
+keyboard pilot. It generates P0 controls in six-tick spans. Each of
+the other seven cars uses its own production controller.
+
+```sh
+cmake -S . -B build/mcr14-release -G Ninja -DMCR_BUILD_TESTS=ON -DMCR_BUILD_VIEWER=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build/mcr14-release --target mcr_versus_tracks
+for level in easy medium hard; do
+  build/mcr14-release/mcr_versus_tracks /mnt/asphalt/datfile.dat --difficulty "$level" --all-tracks --computers 7 --max-ticks 16000
+done
+tracks=build/mcr14-release/mcr_versus_tracks
+dat=/mnt/asphalt/datfile.dat
+for i in 0 1 2 3 4 5 6 7; do
+  "$tracks" "$dat" --model "$i" --upgrade "$((i % 6))" --computers "$((1 + i % 7))" \
+    --money 162000 --seed "$((25743 + i))" --difficulty medium --course "$((i * 4))" --max-ticks 24000
+done
+"$tracks" "$dat" --difficulty hard --course 4 --computers 7 --money 162000 --model 7 --upgrade 5 --laps 8 --max-ticks 80000
+"$tracks" "$dat" --difficulty medium --course 0 --computers 7 --money 10000 --laps 4 --max-ticks 48000
+```
+
+For the focused Clang address and undefined behavior checks use a separate build.
+
+```sh
+san=build/mcr14-san
+cmake -S . -B "$san" -G Ninja -DMCR_BUILD_VIEWER=OFF -DMCR_BUILD_TESTS=ON \
+  -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_CXX_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -gline-tables-only'
+cmake --build "$san" --target mcr_versus_tracks mcr_versus_replay mcr_versus_grid_shadow \
+  mcr_cpu_driver_tests mcr_versus_results_tests mcr_versus_roster_tests mcr_cpu_parameters_tests \
+  mcr_opponent_course_navigation_tests mcr_fun_vehicle_collision_pass_tests
+export ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1
+ctest --test-dir "$san" --output-on-failure \
+  -R '^(cpu-parameters|cpu-driver|opponent-course-navigation|versus-results|versus-roster|fun-vehicle-collision-pass)$'
+for course in 0 4; do
+  "$san/mcr_versus_tracks" /mnt/asphalt/datfile.dat --computers 7 --difficulty hard --course "$course" --max-ticks 16000
+done
+```
+
 ### Fun capture v2
 
 Use [the scenario registry](../analysis/qa_harness/fun_cases.py) to

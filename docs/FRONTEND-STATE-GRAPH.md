@@ -71,6 +71,13 @@ stateDiagram-v2
     VersusOptions --> MainMenu: Cancel, then Yes
     FunModeOptions --> MainMenu: Cancel, then Yes
     LocalModeCarSelector --> LocalModeGameMenu: Buy car
+    LocalModeGameMenu --> VersusCourseSelector: Start Versus
+    VersusCourseSelector --> VersusRace: Ok with one local player
+    VersusRace --> VersusPause: Escape
+    VersusPause --> VersusRace: Resume
+    VersusPause --> VersusCourseSelector: Cancel race
+    VersusRace --> VersusResults: Finish and runout
+    VersusResults --> VersusCourseSelector: Ok
     SplitScreen --> MultiplayerChampionshipOptions: Championship, then Ok
     MultiplayerChampionshipOptions --> MultiplayerCarSelector: Medium, then Ok
     MultiplayerCarSelector --> ChampionshipMenu: Buy initial Micro
@@ -625,8 +632,12 @@ Select car, Controls, Options and Quit work in every local-mode session; the
 Fun and split-screen Championship cases are inferred from the Versus and single
 player observations. Their game-menu routes were later observed for two players
 ([local players](../analysis/evidence/FRONTEND-LOCAL-PLAYERS.md#game-menu-routes-in-split-screen-championship-and-fun-2026-11-30));
-the coverage matrix has not been reclassified. The last player's Championship Start, and Ok of the Versus and Fun course
-selectors, show the unsupported notice. No Versus or Fun race exists. Keyboard input follows the
+the coverage matrix has not been reclassified. Single-human Versus enters a live CPU race, and single-human Fun enters
+a solo session. The last player's Championship Start and multiple-human
+race launches still show the unsupported notice. Versus finish opens Race results, then Overall Rating, then
+the game menu with credits added. [Original UI evidence](../analysis/evidence/MCR-14-RESULTS.md#natural-versus-results)
+covers one race. Cancelling a native Versus race returns to course selection.
+The corresponding Original cancellation remains unverified. Keyboard input follows the
 [keyboard note](../analysis/evidence/FRONTEND-KEYBOARD.md) (Enter moves a slider
 to its minimum; arrows only move the focus); the sliders add no release sound.
 
@@ -652,8 +663,8 @@ Garage, car-selector and game-menu behaviour (all eight cars, items, prices,
 level ladders, sales, swaps, money boxes and the local-mode routes) is recorded
 in the [garage routes note](../analysis/evidence/FRONTEND-GARAGE-ROUTES.md); the
 native frontend implements those edges. `Controls` was left without changing a
-binding. Versus/Fun races, network dialogs and normal Championship completion
-remain unresolved. The Championship result and rating panels were observed after
+binding. Multiple-human races, network play and normal Championship
+completion remain unresolved. The Championship result and rating panels were observed after
 cancellation only.
 
 ## Route coverage rules

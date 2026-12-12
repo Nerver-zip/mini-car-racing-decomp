@@ -13,6 +13,12 @@ tags:
 
 # MCR-13 parity matrix
 
+[MCR-14](MCR-14-CPU.md) adds bounded Versus observations for front ID 2,
+including a normalized direction regression, impact, damage and respawn.
+The [high-budget pair](MCR-14-CPU.md#expanded-parity-matrix) adds two
+rear deployments and a pickup-slot reuse check, including object lifetime.
+These leave the historical Fun-mode classifications and open gates intact.
+
 Pinned `AsphaltDuell.exe` SHA-256 `75df2508c80c99777bb42b03014db6c9c5ec0f9496429c66f251832ab26d18af`.
 The historical matrix covers work through R229. The readiness addendum uses fresh original runs. [The damage replays](MCR-13-DAMAGE-HANDLING-EFFECTS.md)
 cover two R13 hazards, the respawn control, R20, R219, R225, R226, R227 and R228. Section 12 is

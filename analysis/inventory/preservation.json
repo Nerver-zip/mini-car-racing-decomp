@@ -221,30 +221,35 @@
    "primary_category": "unclassified"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00003490",
    "entry_va": "0x00403490",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Binds driver, profile and difficulty.",
    "id": "fn_00403490",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00403490",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00003530",
    "entry_va": "0x00403530",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md",
+    "src/simulation/cpu_parameters.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Initializes route, equipment and adjusted profile.",
    "id": "fn_00403530",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00403530",
    "primary_category": "game_logic"
   },
@@ -253,98 +258,111 @@
    "entry_rva": "0x00003870",
    "entry_va": "0x00403870",
    "evidence": [
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md"
    ],
-   "fidelity": "not_compared",
-   "fidelity_scope": "Computer controller refresh or hold followed by the common latch. May clear car `+0xa38` before a refresh.",
+   "fidelity": "verified_bounded",
+   "fidelity_scope": "Course 0, three difficulties, profile 24, one opponent. Exact projected decisions on original and native observations over 4,002 calls per level including held commands, Medium and Hard firing, and a finish lock. No decision RNG in these windows. V7 covers the course 4 holdout and contact clears. V8 compares 402 calls per CPU across seven slots. V9 covers two rear acknowledgements through 960.",
    "id": "fn_00403870",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00403870",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00003df0",
    "entry_va": "0x00403df0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Aim, clip, steer, accelerate and reverse.",
    "id": "fn_00403df0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00403df0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000043c0",
    "entry_va": "0x004043c0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Shortlist other cars and mark eligible front slots.",
    "id": "fn_004043c0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004043c0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00004790",
    "entry_va": "0x00404790",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Compute rear request score and start a button pulse.",
    "id": "fn_00404790",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00404790",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000048d0",
    "entry_va": "0x004048d0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "React to a nearby damage source or contact latch.",
    "id": "fn_004048d0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004048d0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00004af0",
    "entry_va": "0x00404af0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Derive a deterministic fraction from setup or heading.",
    "id": "fn_00404af0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00404af0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x00004bb0",
    "entry_va": "0x00404bb0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Identify nearby type-3 objects on current layer.",
    "id": "fn_00404bb0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_00404bb0",
    "primary_category": "game_logic"
   },
@@ -1082,6 +1100,7 @@
     "analysis/evidence/MCR-10-RUNTIME-COMPARISON.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
     "src/simulation/original_physics.cpp",
@@ -1089,7 +1108,7 @@
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap.",
+   "fidelity_scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap.",
    "id": "fn_00408590",
    "implementation": "partial",
    "known_divergences": [
@@ -1110,13 +1129,14 @@
     "analysis/evidence/MCR-10-VEHICLE-PHYSICS.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
     "src/simulation/original_physics.cpp",
     "tests/original_physics_test.cpp"
    ],
    "fidelity": "runtime_observational",
-   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates.",
+   "fidelity_scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. Contact duration and longitudinal response reach the CPU observation. Positive recovery branches are unverified.",
    "id": "fn_00409650",
    "implementation": "implemented",
    "known_divergences": [],
@@ -1190,10 +1210,11 @@
     "analysis/evidence/MCR-10-START-GRID-QA.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md"
    ],
    "fidelity": "verified_indirect",
-   "fidelity_scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick.",
+   "fidelity_scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick. Hard Versus P0 health and source match on reactivation at 3067.",
    "id": "fn_0040ab00",
    "implementation": "partial",
    "known_divergences": [],
@@ -1447,8 +1468,10 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-KEEP.md",
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#23-course-hazard-oil-capture-flag-and-object-contact-formula-round-211",
+    "analysis/evidence/MCR-14-CPU.md",
     "src/simulation/original_object_contact.cpp",
-    "tests/fun_flag_world_test.cpp"
+    "tests/fun_flag_world_test.cpp",
+    "tests/original_object_contact_test.cpp"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Booster hit path exercised by course-4 ramp jump and courses 20/23; natural world-41 CTF contact rejects tick 614 and accepts tick 615, with a second run rejecting tick 730 and accepting tick 731. A prepared Keep contact at tick 500 is also observed without a contact-boundary comparison.",
@@ -1720,6 +1743,7 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/render/time_trial_hud.hpp",
     "src/simulation/fun_mode_limit.cpp",
@@ -1842,11 +1866,12 @@
    "entry_va": "0x0040f060",
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "src/app/native_race_viewer.cpp",
     "tests/asphalt_duell_bm15_test.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Round 210: stores the type-5 course radius 0.14 in the definition-12 row `+0x10` (`0x40f436`) and zero for definitions 6, 7 and 8 (section 22). Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level. Round 209: the initializer also writes the per-definition dispatch keys read by `FUN_0040fcd0` (`0x40f4f8..0x40f5d5`): definition 0 to key 0, 1 to 10, 2 to 11, 6 to 10, 7 to 11, 8 to 12, 9 to 21, 10 to 22, 11 to 23 and 12 to 13 ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)).",
+   "fidelity_scope": "Round 210: stores the type-5 course radius 0.14 in the definition-12 row `+0x10` (`0x40f436`) and zero for definitions 6, 7 and 8 (section 22). Initializes Fun world-object and pickup/rear-mine definitions, mapping definitions `0..4` to `DAT 357` effect IDs `{40,50,51,41,42}` and `9..10` to `{121,122}`. Static recovery: Rear entries 0..4 hold charge 1 per level (record `+8`), so rear initial charges equal the level. Round 209: the initializer also writes the per-definition dispatch keys read by `FUN_0040fcd0` (`0x40f4f8..0x40f5d5`): definition 0 to key 0, 1 to 10, 2 to 11, 6 to 10, 7 to 11, 8 to 12, 9 to 21, 10 to 22, 11 to 23 and 12 to 13 ([section 21](../analysis/evidence/MCR-13-REAR-POOL-LIMITS.md#21-static-course-objects-and-flag-contact-order-round-209)). Versus definition 5 maps to key 20, radius .04, cue 418 and effect 60.",
    "id": "fn_0040f060",
    "implementation": "partial",
    "known_divergences": [],
@@ -1886,13 +1911,14 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/simulation/fun_rear_mine_world.hpp",
     "include/mcr/simulation/fun_refill_world.hpp",
     "src/simulation/fun_flag_world.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record entries join the pass from round 210 (static, owner -1, no Original capture); course-record contact order against a capture, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77\u201378, 206 and 209). Other models and boundary conditions remain unverified. N4 observes a natural free flag acquisition, ten awards and finish on world 41.",
+   "fidelity_scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record entries join the pass from round 210 (static, owner -1, no Original capture); course-record contact order against a capture, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77\u201378, 206 and 209). Other models and boundary conditions remain unverified. N4 observes a natural free flag acquisition, ten awards and finish on world 41. V9 checks initial pool aging and slot reuse during two Versus deployments.",
    "id": "fn_0040f900",
    "implementation": "partial",
    "known_divergences": [],
@@ -1928,6 +1954,7 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
     "analysis/evidence/MCR-13-REAR-CONTACT-VEHICLE-COLLISION.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/simulation/fun_refill_world.hpp",
     "src/simulation/fun_flag_world.cpp"
@@ -2096,6 +2123,7 @@
    "entry_va": "0x00410860",
    "evidence": [
     "analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "include/mcr/audio/combat_cues.hpp",
     "src/audio/combat_cues.cpp"
    ],
@@ -2117,12 +2145,13 @@
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/simulation/fun_front_projectile_world.hpp",
     "include/mcr/simulation/fun_projectile.hpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510. Fun v2 validates the original limit of 500 and captures the active array. Native global saturation remains open.",
+   "fidelity_scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510. Fun v2 validates the original limit of 500 and captures the active array. Native global saturation remains open. The Medium and Hard Versus ID 2 trajectories match the projected shot slots within 2e-5 through tick 4000.",
    "id": "fn_00411390",
    "implementation": "partial",
    "known_divergences": [],
@@ -3256,12 +3285,13 @@
    "entry_va": "0x00419000",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Initializes the selector owner; it tests `+0x3034` at VA `0x41930a`. Value 2 selects the profile path, stores 1, and calls `FUN_0041c220`; otherwise it writes `[0..7]` to `+0x337c` at `0x419326\u20130x419337` before calling `FUN_00419580` at `0x419347`.",
+   "fidelity_scope": "Initializes the selector owner; it tests `+0x3034` at VA `0x41930a`. Value 2 selects the profile path, stores 1, and calls `FUN_0041c220`; otherwise it writes `[0..7]` to `+0x337c` at `0x419326\u20130x419337` before calling `FUN_00419580` at `0x419347`. Selector 6 chooses unique Versus profiles between purchase sequences at 0x419254..2b2.",
    "id": "fn_00419000",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00419000",
@@ -3287,12 +3317,14 @@
    "entry_va": "0x00419580",
    "evidence": [
     "analysis/evidence/MCR-07-TRACK-INVENTORY.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md",
+    "src/app/native_frontend.cpp"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Updates the selector owner's row/slot fields; event values 1 and 5 advance the ten-slot index and can increment the row.",
+   "fidelity_scope": "Updates the selector owner's row/slot fields; event values 1 and 5 advance the ten-slot index and can increment the row. Versus adds results to session totals, awards credits and enters both result panels (0x419aa5..b59, 0x419e47..ed5).",
    "id": "fn_00419580",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00419580",
@@ -3398,12 +3430,13 @@
    "entry_va": "0x0041b1c0",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "After mode initialization (when selector is not 3), reads participant count `+0x304c/+0x3050`, clears coordinator `+0x335c`, conditionally builds `+0x4148c`, copies that map to `+0x335c`, then clears/remaps `+0x337c` (`0x41b44d\u20130x41b479`).",
+   "fidelity_scope": "After mode initialization (when selector is not 3), reads participant count `+0x304c/+0x3050`, clears coordinator `+0x335c`, conditionally builds `+0x4148c`, copies that map to `+0x335c`, then clears/remaps `+0x337c` (`0x41b44d\u20130x41b479`). Builds the per-race Versus score rows and place tables.",
    "id": "fn_0041b1c0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041b1c0",
@@ -3414,42 +3447,49 @@
    "entry_rva": "0x0001b4a0",
    "entry_va": "0x0041b4a0",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md",
+    "src/simulation/versus_roster.cpp"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Builds per-participant vehicle/configuration choices and updates participant records and the `+0x3000` selection-output count.",
    "id": "fn_0041b4a0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_0041b4a0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0001bcc0",
    "entry_va": "0x0041bcc0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md",
+    "src/simulation/versus_roster.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Apply an equipment purchase to a participant row.",
    "id": "fn_0041bcc0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0041bcc0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0001bfa0",
    "entry_va": "0x0041bfa0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Initialize new CPU participant and invoke vehicle selection.",
    "id": "fn_0041bfa0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0041bfa0",
    "primary_category": "game_logic"
   },
@@ -3810,6 +3850,7 @@
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
     "analysis/evidence/MCR-13-CAR-COLLISION-RAM-BOOSTER.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "docs/COMPARISON.md",
     "include/mcr/render/time_trial_hud.hpp",
@@ -3817,7 +3858,7 @@
     "src/simulation/fun_mode_session.cpp"
    ],
    "fidelity": "verified_bounded",
-   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. The controller algorithm remains unimplemented. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization.",
+   "fidelity_scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. An autonomous P1 also matches this bounded pre-motion decision sequence. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization.",
    "id": "fn_004201b0",
    "implementation": "partial",
    "known_divergences": [],
@@ -3924,7 +3965,8 @@
    "evidence": [
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
-    "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md"
+    "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ],
    "fidelity": "verified_bounded",
    "fidelity_scope": "Checks driver completion and, in mode 1, compares coordinator `+0x41424` against driver `+0xae8`; the greater branch arms ten event-422 requests, otherwise queues event 363 (`0x42135b..0x4213c1`). The Fun time branch compares signed remaining time `+0x414bc` with zero and prepares the participant finish state when negative.",
@@ -3980,6 +4022,7 @@
     "analysis/evidence/FRONTEND-MULTIPLAYER-ROUTES.md",
     "analysis/evidence/FUN-TRACK-WORLD-MAPPING.md",
     "analysis/evidence/MCR-12-FUN-CANDIDATE-LIST.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "analysis/evidence/QA-STATE-ORACLE.md",
     "include/mcr/simulation/fun_initial_pickups.hpp",
     "include/mcr/simulation/fun_refill_placement.hpp"
@@ -4001,9 +4044,9 @@
     "analysis/evidence/MCR-07-COURSE-WORLD.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "For each sample point, calls `FUN_0044c640`, tests candidates against all three indexed triangle edges, then calls `FUN_00409ee0` and compares its float result with the point's third coordinate. Copies the selected face byte at `+0x0c` into the sample record at `+0x1a`.",
+   "fidelity_scope": "Assign interactive layers in ordered grid cells, stopping at the first failed sample.",
    "id": "fn_00421d70",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00421d70",
@@ -4019,12 +4062,13 @@
     "analysis/evidence/MCR-04-SEMANTIC-RESOURCE-RECONSTRUCTION.md",
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
     "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md",
     "formats/ASPHALT-DUELL-VEHICLE-RESOURCE-MAP.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Consumer of mode 1, 5 and 6 bundles. Walks 108-byte records, uses loop ordinal `i` as driver row, and copies descriptor sidecar `param_1+0x370` into an eight-element local start-slot array before calling `FUN_0041fce0`.",
    "id": "fn_00421f10",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00421f10",
@@ -4113,12 +4157,13 @@
    "entry_rva": "0x000231b0",
    "entry_va": "0x004231b0",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ],
    "fidelity": "not_compared",
    "fidelity_scope": "Rebuilds participant ordering at `+0x4148c` from active count `+0x40ffc`, arrays `+0x41018/+0x41038`, and flags at `+0x2af9c`; called with parameter 1 by `FUN_0041b1c0` and parameter 0 by `FUN_0041f960`.",
    "id": "fn_004231b0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_004231b0",
@@ -8336,18 +8381,20 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x000372c0",
    "entry_va": "0x004372c0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Sort rating by cumulative points for mode 6.",
    "id": "fn_004372c0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_004372c0",
-   "primary_category": "unclassified"
+   "primary_category": "game_logic"
   },
   {
    "binary_understanding": "uninvestigated",
@@ -10804,12 +10851,13 @@
    "entry_va": "0x00444750",
    "evidence": [
     "analysis/evidence/MCR-10-START-GRID-DATA.md",
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Receives a pointer to coordinator `+0x335c` as its seventh stack argument from VA `0x419e47`, and stores it in a temporary helper object at `+0x16ec` (`0x4447a2\u20130x4447af`).",
+   "fidelity_scope": "Receives a pointer to coordinator `+0x335c` as its seventh stack argument from VA `0x419e47`, and stores it in a temporary helper object at `+0x16ec` (`0x4447a2\u20130x4447af`). Builds template 0x7c.",
    "id": "fn_00444750",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
    "mapped_in_function_map": true,
    "name": "FUN_00444750",
@@ -10820,13 +10868,16 @@
    "entry_rva": "0x00044d30",
    "entry_va": "0x00444d30",
    "evidence": [
-    "analysis/evidence/MCR-10-START-GRID-QA.md"
+    "analysis/evidence/MCR-10-START-GRID-QA.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ],
    "fidelity": "not_compared",
-   "fidelity_scope": "Reads the helper's retained `+0x16ec` pointer as a participant-order array and uses its non-`-1` entries to select names from the helper's record array for display (`0x444efa`, `0x444f35\u20130x4451dd`).",
+   "fidelity_scope": "Reads the helper's retained `+0x16ec` pointer as a participant-order array and uses its non-`-1` entries to select names from the helper's record array for display (`0x444efa`, `0x444f35\u20130x4451dd`). Mode 6 projects damage, bonuses and points (0x444f23..508e).",
    "id": "fn_00444d30",
-   "implementation": "not_implemented",
-   "known_divergences": [],
+   "implementation": "partial",
+   "known_divergences": [
+    "MCR-14 uses generic numbered CPU names instead of the executable-resident strings at 0x46de28. See MCR-14-RESULTS.md."
+   ],
    "mapped_in_function_map": true,
    "name": "FUN_00444d30",
    "primary_category": "game_logic"
@@ -11374,16 +11425,18 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004cc50",
    "entry_va": "0x0044cc50",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Builds navigation vectors and controller object list.",
    "id": "fn_0044cc50",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044cc50",
    "primary_category": "game_logic"
   },
@@ -11926,30 +11979,35 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004eec0",
    "entry_va": "0x0044eec0",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md",
+    "src/simulation/cpu_parameters.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Generate profile rows and setup words.",
    "id": "fn_0044eec0",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044eec0",
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f060",
    "entry_va": "0x0044f060",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Selects one profile at stride 0x38.",
    "id": "fn_0044f060",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f060",
    "primary_category": "game_logic"
   },
@@ -12126,16 +12184,19 @@
    "primary_category": "game_logic"
   },
   {
-   "binary_understanding": "uninvestigated",
+   "binary_understanding": "analyzed",
    "entry_rva": "0x0004f880",
    "entry_va": "0x0044f880",
-   "evidence": [],
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md",
+    "src/simulation/versus_roster.cpp"
+   ],
    "fidelity": "not_compared",
-   "fidelity_scope": "",
+   "fidelity_scope": "Choose a model using category and profile parity.",
    "id": "fn_0044f880",
-   "implementation": "not_implemented",
+   "implementation": "partial",
    "known_divergences": [],
-   "mapped_in_function_map": false,
+   "mapped_in_function_map": true,
    "name": "FUN_0044f880",
    "primary_category": "game_logic"
   },

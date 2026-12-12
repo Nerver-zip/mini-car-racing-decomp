@@ -583,6 +583,14 @@
     "collision"
    ],
    "rationale": "CTF carrier sweep test called by FUN_004201b0 at 0x4208b6 before flag-loss handling; same-update destruction is static evidence only."
+  },
+  "fn_004372c0": {
+   "primary_category": "game_logic",
+   "confidence": "high",
+   "subsystem_tags": [
+    "menus"
+   ],
+   "rationale": "Ranks participants by cumulative points for selector 6 and populates the rating panel. See MCR-14-RESULTS.md, 0x43736e..97."
   }
  },
  "implementation_overrides": {
@@ -688,12 +696,13 @@
   },
   "fn_00411390": {
    "fidelity": "verified_bounded",
-   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510. Fun v2 validates the original limit of 500 and captures the active array. Native global saturation remains open.",
+   "scope": "Original Laser (ID 4), machine-gun (ID 0), and one world-41 ID-3 launch/trajectory through ticks 504-510 have bounded captures; the seven ID-3 samples match native. The tick-570 edge-handler expiry and post-call XYZ are observed; native canonical-world replay matches edge tick and XY, while Z, selected edge, impact and damage remain open. ID-2 has bounded launch and direction-change comparisons; one original ID-8 stationary launch matches both slots through tick 510. Fun v2 validates the original limit of 500 and captures the active array. Native global saturation remains open. The Medium and Hard Versus ID 2 trajectories match the projected shot slots within 2e-5 through tick 4000.",
    "evidence": [
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
     "analysis/evidence/FUN-PLASMA-EDGE.md",
     "analysis/evidence/FUN-MISSILE-ACCELERATION.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00411b40": {
@@ -755,24 +764,26 @@
   },
   "fn_00408590": {
    "fidelity": "runtime_observational",
-   "scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap.",
+   "scope": "MATCH over c4-ramp-jump (1,398 ticks), bridge-c10 (6,450), c27-volcanic (1,184), c3-drift (1,134) and c8-dust (1,737); A prepared stock Fun Nitro run matches twelve XY/velocity samples through a barrier and reactivation; other Nitro trajectories remain open. ORC1 confirms the negative cooldown, airborne threshold and grip, and rounded steering radius on the bounded driving battery. Strict forward-vector bits differ. ORC1 lap C0 agrees on one-update yaw of 6.283185308 at tick 2924. C21 ORC1 matches applied throttle exactly across the spin and ice transitions (2334 samples). Versus P0 and P1 follow the measured per-driver scale over the recorded course-0 lap. Grouped rotation before addition preserves steering bits on the Easy course-0 CPU lap.",
    "evidence": [
     "docs/COMPARISON.md",
     "analysis/evidence/MCR-10-COURSE-4-RAMP-JUMP.md",
     "analysis/evidence/MCR-10-COURSE-4-BOUNCE.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_00409650": {
    "fidelity": "runtime_observational",
-   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates.",
+   "scope": "Barrier wall_hit on course 0 MATCH; bridge and ramp captures exercise the ellipse response. A prepared canonical world-41 replay matches 119 natural inactive Keep XY/velocity samples within 1e-6 and health exactly, using approximate wheel anchors; one stock Fun Nitro run also matches a post-barrier sample after correcting upgrade setup; original edge identity and other cases remain unverified. Clock and source match the world-41 control through reactivation. A barrier impact at the 40-tick cutoff remains unobserved. ORC1 confirms the rounded collision response on wall_hit and the course-4 jump route. The N1 grid export matches the shared spark draw at 628. Arbitrary impacts remain unverified. E3 isolates the signed source selection with a controlled amount after 39, 40 or 41 updates. Contact duration and longitudinal response reach the CPU observation. Positive recovery branches are unverified.",
    "evidence": [
     "analysis/evidence/MCR-10-RACE-LIFECYCLE.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0040f630": {
@@ -926,7 +937,7 @@
   },
   "fn_004201b0": {
    "fidelity": "verified_bounded",
-   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. The controller algorithm remains unimplemented. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization.",
+   "scope": "The hidden-arrow alpha update follows the recovered x86 +4/-8 branches, cap and negative sentinel, matching the captured course-0 fade and sampled course-10 sequences. One-player natural world-41 CTF minute expiry and target-guided natural world-41 Keep pickup/thirteen periodic points are observed, plus one later periodic award from a prepared score-14 baseline. One natural and one prepared world-41 Keep loss trace record the request byte, next-update carrier clear, objective relocation and preserved score; native tests replay the prepared carrier/score/counter timing. The natural trace observes active/full-health reset after 120 updates; uninterrupted natural awards after thirteen, other damage causes, respawn positions and the broader driver coordinator remain unverified. A prepared Keep run also observes sound request 424 on its periodic scoring tick; Capture resource 422 is supported statically and by native fixtures only, and audible parity remains unverified. One course-0 Easy Versus lap matches with recorded P1 driving commands, including pair damage, progress and movement scaling. An autonomous P1 also matches this bounded pre-motion decision sequence. QSO N2 verifies the ordered barrier, destruction and finalization draws through a P1 reactivation. E3 isolates the scoring block for a P0 victim. N3 covers global slot order for three moving drivers. N4 covers a natural Keep goal and consecutive same-course initialization.",
    "evidence": [
     "analysis/evidence/MCR-11-1-HUD-FULL-FRAME.md",
     "analysis/evidence/MCR-12-FUN-TIME-LIMIT.md",
@@ -935,7 +946,8 @@
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "docs/COMPARISON.md",
     "analysis/evidence/FUN-MODE-RULE-STATIC.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_004215c0": {
@@ -1087,12 +1099,13 @@
   },
   "fn_0040f900": {
    "fidelity": "verified_bounded",
-   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record entries join the pass from round 210 (static, owner -1, no Original capture); course-record contact order against a capture, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77–78, 206 and 209). Other models and boundary conditions remain unverified. N4 observes a natural free flag acquisition, ten awards and finish on world 41.",
+   "scope": "Natural world-41 flag pickups, prepared rear-mine dispatch orders, and a two-mine candidate-window/latch replay match within stated bounds; a prepared mixed Armor Up/mine health outcome matches the shared pickup/rear pass, and its contact/replacement cue sequence now matches the captured requests in a headless fixture; the flag enters the native shared contact pass from round 209 without an Original capture; course-record entries join the pass from round 210 (static, owner -1, no Original capture); course-record contact order against a capture, the flag window, shared capacity under natural play and broader cue order remain open (D-36, rounds 77–78, 206 and 209). Other models and boundary conditions remain unverified. N4 observes a natural free flag acquisition, ten awards and finish on world 41. V9 checks initial pool aging and slot reuse during two Versus deployments.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-NATURAL-PICKUP.md",
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-REAR-POOL-LIMITS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0040fcd0": {
@@ -1176,11 +1189,12 @@
   },
   "fn_0040ab00": {
    "fidelity": "verified_indirect",
-   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick.",
+   "scope": "A prepared native replay of one natural world-41 Keep destruction follows 119 inactive ticks and matches XY/Z/yaw/pitch within 1e-6 plus health at the first post-activation physics sample. Original anchors, the +0xaf8 activation branch and full vehicle state are not observed. The world-41 control, R219 and R228 also match the cause reset to -1. The two special traces show +0xb0c = -80 on reactivation. In Time Trial C4 the segment-height path agrees from reactivation at driving tick 2921 through 3239. The input to the interpolation is inferred from the preceding segment. N2 preserves the current throttle and clears the low-health latch on the first active tick. Hard Versus P0 health and source match on reactivation at 3067.",
    "evidence": [
     "analysis/evidence/MCR-12-FUN-KEEP-CARRIER-LOSS.md",
     "analysis/evidence/MCR-13-DAMAGE-HANDLING-EFFECTS.md",
-    "analysis/evidence/QA-STATE-ORACLE.md"
+    "analysis/evidence/QA-STATE-ORACLE.md",
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   },
   "fn_0043dc50": {
@@ -1274,6 +1288,13 @@
    "scope": "E1 Jumpjets observes the shared Space binding on P0 and P1 at 504 and 534 before empty-slot rejection.",
    "evidence": [
     "analysis/evidence/QA-STATE-ORACLE.md"
+   ]
+  },
+  "fn_00403870": {
+   "fidelity": "verified_bounded",
+   "scope": "Course 0, three difficulties, profile 24, one opponent. Exact projected decisions on original and native observations over 4,002 calls per level including held commands, Medium and Hard firing, and a finish lock. No decision RNG in these windows. V7 covers the course 4 holdout and contact clears. V8 compares 402 calls per CPU across seven slots. V9 covers two rear acknowledgements through 960.",
+   "evidence": [
+    "analysis/evidence/MCR-14-CPU.md"
    ]
   }
  },
@@ -1522,6 +1543,11 @@
   "fn_00412ad0": {
    "items": [
     "MCR-12: For the captured world-41 ID-3 edge event at tick 570, native replay matches the original contact tick and XY but returns Z 0.04 against original post-call Z 0.03; exact 3D parity and selected face/edge remain open."
+   ]
+  },
+  "fn_00444d30": {
+   "items": [
+    "MCR-14 uses generic numbered CPU names instead of the executable-resident strings at 0x46de28. See MCR-14-RESULTS.md."
    ]
   }
  },

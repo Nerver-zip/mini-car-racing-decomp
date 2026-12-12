@@ -235,6 +235,12 @@ observation → `WORKFLOW.md` section 3 and `MCR-03-HEADLESS-WINE.md`.
 | [analysis/evidence/MCR-10-START-GRID-COMPARISON.md](../analysis/evidence/MCR-10-START-GRID-COMPARISON.md) | Automated original-vs-native start-grid pixel comparison across all 35 courses, 8 models, and 7 start directions (44 retained in-race pairs). |
 | [analysis/evidence/MCR-10-ORIGINAL-CAMERA.md](../analysis/evidence/MCR-10-ORIGINAL-CAMERA.md) | Pinned-binary camera path, C2 numeric transform, bounded static-background pixel comparison, native helper integration, and unresolved full camera parity. |
 | [analysis/evidence/MCR-07-TRACK-INVENTORY.md](../analysis/evidence/MCR-07-TRACK-INVENTORY.md) | Static selector-table candidate matrix and per-resource evidence coverage; full UI inventory remains open. |
+| [analysis/evidence/MCR-14-CPU.md](../analysis/evidence/MCR-14-CPU.md) | Opponent baseline, decision protocol, parity matrix and iteration history. |
+| [analysis/evidence/MCR-14-RESULTS.md](../analysis/evidence/MCR-14-RESULTS.md) | Versus live rank, ties, runout, awards, HUD and results-panel evidence. |
+| [analysis/evidence/MCR-14-SETUP.md](../analysis/evidence/MCR-14-SETUP.md) | Controller setup, profile parameters and difficulty transforms. |
+| [analysis/evidence/MCR-14-TACTICS.md](../analysis/evidence/MCR-14-TACTICS.md) | Rear-item and reaction gates. |
+| [analysis/evidence/MCR-14-ROUTE.md](../analysis/evidence/MCR-14-ROUTE.md) | Course route links, vectors and interaction records. |
+| [analysis/evidence/MCR-14-MODES.md](../analysis/evidence/MCR-14-MODES.md) | Versus and Fun mode settings, roster and difficulty evidence. |
 | [analysis/evidence/QA-STATE-ORACLE.md](../analysis/evidence/QA-STATE-ORACLE.md) | Deterministic original repeats, closed-loop physics, paired Fun exports and single-step RNG evidence. |
 | [analysis/evidence/QA-DIFFERENTIAL-HARNESS.md](../analysis/evidence/QA-DIFFERENTIAL-HARNESS.md) | Canonical `75df2508...` PE hook signatures, telemetry offsets, and differential QA validation. |
 | [analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md](../analysis/evidence/MCR-11-EXECUTABLE-INVENTORY.md) | Provenance and validation record for the pinned Ghidra function inventory: analysis configuration, deterministic export hashes, reconciliation findings, representative checks and discovery gaps. |

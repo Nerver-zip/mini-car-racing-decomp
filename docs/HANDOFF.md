@@ -1,6 +1,6 @@
 ---
 title: "Project Handoff"
-summary: "Differential state oracle, bounded driving and MCR-13 combat and equipment parity."
+summary: "Native Versus opponents, controller comparisons, combat and equipment evidence."
 category: handoff
 status: current
 tags:
@@ -11,15 +11,20 @@ tags:
 
 # Project handoff
 
-**Next milestone — compare one driving opponent offline.** Use the
-[Versus handoff](QA-HARNESS.md#recorded-versus-decisions) for Easy,
-course 0. Keep the recorded P1 commands driving the full lap. Compare
-the candidate at the refresh before `0x403ddd`. Check the 3,000 held
-decisions as well as the 1,002 refreshes. The native substitution
-control must isolate P1 at tick 360. Recover history, lookahead,
-relative car reads and difficulty before enabling live decisions.
-Keep purchases, tactics and additional computer drivers separate.
+**MCR-14 has a playable single-human Versus route.** [Opponent evidence and remaining work](../analysis/evidence/MCR-14-CPU.md)
+cover the three course-0 levels, a moving pair and a live Versus
+frontend. Use [the controller checks](QA-HARNESS.md#native-versus-controller)
+after every controller, motion or firing change. The reference lap has a
+stationary human after tick 540. The separate native frontend test drives
+P0 through results. The seven-CPU comparison covers setup, purchases and
+the first 400 updates. Course 4 exposed a layer and contact error.
+The 162,000-credit comparison covers Nitro, minelaying and slot reuse.
+All 35 tracks finish in native testing on each difficulty. Normal
+[Fun setup](../analysis/evidence/MCR-14-MODES.md#fun-modes-and-cpu-eligibility)
+constructs only human drivers. Full-grid late-race differential evidence,
+additional seed comparisons and Jumpjet tactics remain open. Championship remains separate.
 
+The [candidate validation](../analysis/evidence/MCR-14-CPU.md#candidate-validation) records build and test results for this implementation.
 The [readiness checklist](QA-OPPONENT-READINESS.md) links to the
 [suite](QA-HARNESS.md#run-a-comparison-suite) and [evidence](../analysis/evidence/QA-STATE-ORACLE.md).
 Use case filters while editing. Require unfiltered certification with
@@ -457,7 +462,7 @@ original Missile pickup path remains unobserved.
 
 ## Deathmatch combat limitations
 
-- Normal offline runtime has no opponent: the native session is created with one
+- Normal offline Deathmatch creates one human
   participant. Original two-participant captures cover only the bounded kill and
   respawn cases recorded above; the rest of the two-participant rules is tested
   with controlled fixtures.

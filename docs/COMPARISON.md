@@ -92,7 +92,10 @@ of their recorded projection. They do not measure the native simulation.
 The [Versus handoff](QA-HARNESS.md#recorded-versus-decisions) reports
 observation, command and physics differences separately. P1 replay
 tests the effect of the recorded decisions. A candidate algorithm needs
-its own offline decision comparison. Native substitution uses strict
+its own offline decision comparison. [MCR-14](../analysis/evidence/MCR-14-CPU.md)
+requires separate original-input, native-input and autonomous results.
+Exact controller bits can expose arithmetic differences inside a tolerated
+position error. The original command comparison alone cannot certify a live controller. Native substitution uses strict
 bits and ordered events, including the deliberate one-tick change.
 Upgrade case E2 is an isolated comparison of original arithmetic with
 native parameters. Keep garage purchases and live driving separate.
