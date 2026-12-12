@@ -46,6 +46,13 @@ namespace mcr::simulation {
 // path (MCR-13 QA route) both apply.
 class FunFrontTriggerEdges {
 public:
+    // Human actions read the last poll at +0x89c, then RVA 0xaef0
+    // tests rising edges against +0x8a0. Scripts can supply latched levels.
+    [[nodiscard]] std::array<bool, 3U> sample(std::uint64_t tick,
+                                             const std::array<bool, 3U>& requested) const noexcept {
+        return tick % 6U == 0U ? requested : previous_;
+    }
+
     [[nodiscard]] std::array<bool, 3U> advance(const std::array<bool, 3U>& held) noexcept {
         std::array<bool, 3U> pressed{};
         for (std::size_t i = 0; i < pressed.size(); ++i) pressed[i] = held[i] && !previous_[i];
@@ -197,7 +204,11 @@ public:
     [[nodiscard]] bool spawn_cluster_after_update(std::uint8_t deployer,
                                                   const std::array<float, 3U>& position);
 
-    // One 120 Hz front update for every hosted shooter. `external_targets` are the
+    // The runtime supplies the local manager. Append in participant order,
+    // retaining each driver's independent edge detector and muzzle history.
+    void launch_into(FunFrontProjectileWorld& manager, OriginalSmokePool* smoke);
+
+    // Isolated fixture API. One 120 Hz front update for every hosted shooter. `external_targets` are the
     // caller's other participants (the local car and fixtures); they are tested
     // before the hosted cars. Queued cluster fragments spawn after each update.
     void step(std::span<const FunFrontProjectileWorld::Target> external_targets = {});
@@ -237,6 +248,7 @@ private:
         VehiclePhase vehicle_phase{VehiclePhase::none};
     };
 
+    [[nodiscard]] std::array<bool, 3U> fire_input(const Hosted& shooter) const;
     const CourseCollisionWorld& course_;
     std::vector<Hosted> hosted_;
     std::uint64_t updates_{};

@@ -15,6 +15,7 @@
 #include <iostream>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -32,18 +33,19 @@ std::vector<std::byte> load(std::ifstream& dat, const formats::DatfileIndex& ind
 }
 
 CombatScriptInput request(unsigned mask) {
-    if (mask & ~0x1cfU) throw std::runtime_error("unsupported command");
+    if (mask & ~0xdfU) throw std::runtime_error("unsupported command");
     CombatScriptInput result{};
     result.vehicle = original_input_from_drive_keys(mask & 4U, mask & 8U, mask & 1U, mask & 2U);
+    result.raw_front_input = true;
     result.fire_held[0] = (mask & 64U) != 0;
     result.rear_held = (mask & 128U) != 0;
-    result.extra_held = (mask & 256U) != 0;
+    result.extra_held = (mask & 16U) != 0;
     return result;
 }
 
-void emit(int tick, int player, const OriginalVehicleState& s, const FunRefillState& inventory, int score,
-          bool low_health = false) {
-    std::cout << tick << ',' << player;
+void emit(int tick, const CombatParticipantSpec& spec, const OriginalVehicleState& s, const FunRefillState& inventory, int score,
+          bool low_health = false, std::uint32_t buttons = 0) {
+    std::cout << tick << ',' << +spec.id;
     const auto out = [](auto v) { std::cout << ',' << +v; };
     out(s.pos_x); out(s.pos_y); out(s.pos_z); out(s.vel_x); out(s.vel_y); out(s.vel_z);
     out(s.speed_negative ? -s.speed : s.speed); out(s.yaw); out(s.forward_x); out(s.forward_y);
@@ -56,7 +58,15 @@ void emit(int tick, int player, const OriginalVehicleState& s, const FunRefillSt
     out(s.recovery_timer); out(s.booster_timer); out(s.emp.mask);
     for (auto value : s.emp.remaining) out(value);
     for (const auto& slot : inventory.front) out(slot.remaining);
-    out(inventory.rear_remaining); out(inventory.extra_remaining); out(inventory.special_remaining); out(low_health);
+    out(inventory.rear_remaining); out(inventory.extra_remaining); out(inventory.special_remaining);
+    out(low_health); out(buttons); out(s.finish_lock); out(s.fun_ram_booster_source);
+    out(inventory.special_capacity); out(spec.rear_weapon_id); out(inventory.rear_factor);
+    out(spec.extra_id); out(inventory.extra_capacity);
+    for (std::size_t i = 0; i < inventory.front.size(); ++i) {
+        out(spec.front_weapon_ids[i]); out(inventory.front[i].factor);
+    }
+    out(s.ground_z); out(s.forward_z); out(s.booster_accel);
+    out(s.slope_magnitude); out(s.slope_azimuth);
     std::cout << '\n';
 }
 // Consumer tags are independent of the original call addresses. The Python
@@ -171,12 +181,13 @@ void emit_objects(int t, CombatScenario& simulation, int drivers, const FunGamep
 }
 } // namespace
 
-int main(int argc, char** argv) try {
+static std::int32_t match(const char* path, bool keep, DrawTrace& events,
+                  FunGameplayRng& gameplay, FunCosmeticRng& cosmetic, std::int32_t prior_face = 0) {
     int world_id, drivers, end;
     std::uint32_t seed;
-    if (argc != 2 || !(std::cin >> world_id >> drivers >> end >> seed) || world_id < 41 || world_id > 51 ||
-        drivers < 2 || drivers > 8 || end < 0 || end > 4000) throw std::runtime_error("invalid plan");
-    std::ifstream dat(argv[1], std::ios::binary | std::ios::ate);
+    if (!(std::cin >> world_id >> drivers >> end >> seed) || world_id < 41 || world_id > 51 ||
+        (keep ? drivers != 1 : drivers < 2 || drivers > 8) || end < 0 || end > 4000) throw std::runtime_error("invalid plan");
+    std::ifstream dat(path, std::ios::binary | std::ios::ate);
     dat.exceptions(std::ios::failbit | std::ios::badbit);
     const auto size = static_cast<std::uint64_t>(dat.tellg());
     std::array<std::byte, formats::datfile_index_size> header{};
@@ -188,6 +199,7 @@ int main(int argc, char** argv) try {
         formats::decode_asphalt_duell_course_payload(track));
     auto world = CourseCollisionWorld::from_course_payload(course);
     CombatScenarioConfig config;
+    if (keep) config.session = {FunMode::keep_flag, FunLimitKind::score, 1, 1};
     config.vehicle_collisions = true;
     config.keep_telemetry = false;
     std::cout << std::setprecision(std::numeric_limits<double>::max_digits10);
@@ -212,8 +224,8 @@ int main(int argc, char** argv) try {
         spec.initial.max_health = spec.initial.current_health = params.max_health;
         spec.initial.fun_self_index = i;
         spec.initial.speed = params.setup_speed;
-        // Fresh Deathmatch grid, before the first face query at 0x40a230.
-        spec.initial.face_id = 0;
+        // The pre-query grid still publishes the preceding match's face.
+        spec.initial.face_id = prior_face;
         spec.muzzle_half_extent = original_model_start_half_extent(mesh);
         if (front >= 0) {
             spec.front_weapon_ids[0] = front;
@@ -230,7 +242,7 @@ int main(int argc, char** argv) try {
             spec.equipment.extra_capacity = 1U;
         }
         refill_fun_equipment(spec.equipment);
-        emit(-2, i, spec.initial, spec.equipment, 0);
+        emit(-2, spec, spec.initial, spec.equipment, 0);
         config.participants.push_back(spec);
         parameters.push_back(params);
     }
@@ -240,7 +252,7 @@ int main(int argc, char** argv) try {
                                    true, &spec.equipment.special_remaining))
             throw std::runtime_error("grid initialization rejected");
         spec.initial.tick = 0;
-        emit(-1, spec.id, spec.initial, spec.equipment, 0);
+        emit(-1, spec, spec.initial, spec.equipment, 0);
     }
     for (int t = 0; t <= end; ++t) {
         for (auto& spec : config.participants) {
@@ -249,12 +261,10 @@ int main(int argc, char** argv) try {
             spec.script.push_back(request(mask));
         }
     }
-    if (!(std::cin >> std::ws).eof()) throw std::runtime_error("trailing controls");
-    DrawTrace events;
-    FunGameplayRng gameplay;
+    events.tick = -2;
     gameplay.seed_once(seed);
-    FunCosmeticRng cosmetic;
     CombatScenario simulation(world, std::move(config));
+    simulation.record_projectile_motion(true);
     const FunCosmeticObserver observer{DrawTrace::cosmetic, &events};
     simulation.initialize_objects(world, gameplay, cosmetic, {DrawTrace::record, &events}, observer);
     const auto visibility = render::decode_native_visibility_map(track).value();
@@ -281,18 +291,75 @@ int main(int argc, char** argv) try {
             case CombatEventKind::rear_charge:
                 emit_event(2, 2, event.participant, event.count);
                 break;
+            case CombatEventKind::cluster_expired:
+                emit_event(3, 6, event.participant, event.count);
+                break;
+            case CombatEventKind::pickup:
+                std::cout << "E," << t << ",3," << sequence++ << ",5," << +event.participant
+                          << ',' << event.count << ',' << event.weapon_id << ",0\n";
+                break;
             case CombatEventKind::destroyed:
-                emit_event(3, 4, event.source.value_or(255U), event.credited);
+                emit_event(4, 4, event.source.value_or(255U), event.credited);
                 break;
             default: throw std::runtime_error("unsupported rear event in independent grid");
             }
         }
         skids.pool.step_lifetimes();
         emit_objects(t, simulation, drivers, gameplay, events, cosmetic);
+        if (keep) {
+            const auto& session = simulation.session();
+            std::cout << "K," << t << ',' << (session.carrier() ? static_cast<int>(*session.carrier()) : -1)
+                      << ',' << session.keep_counter() << ',' << session.score(0)
+                      << ',' << session.finish_runout_remaining() << ',' << simulation.car(0).finish_lock << '\n';
+        }
+        std::size_t index = 0;
+        for (const auto& update : simulation.projectile_motion()) {
+            const auto& shot = update.shot;
+            const auto& pos = shot.motion.position;
+            const auto& dir = shot.motion.direction;
+            std::cout << "M," << t << ',' << index++ << ',' << update.target
+                      << ',' << pos.x << ',' << pos.y << ',' << pos.z
+                      << ',' << dir.x << ',' << dir.y << ',' << dir.z << ',' << shot.motion.speed
+                      << ',' << shot.ground_height << ',' << shot.weapon_id << ',' << +shot.owner
+                      << ',' << +shot.owner_immunity << ',' << +shot.layer
+                      << ',' << +shot.hit_participant_mask << ',' << shot.lifetime << '\n';
+        }
+        for (const auto& test : simulation.projectile_predicates())
+            std::cout << "V," << t << ',' << test.slot << ',' << +test.participant << ',' << test.contact
+                      << ',' << +test.owner << ',' << test.weapon << ',' << +test.immunity << ',' << +test.mask << '\n';
+        for (const auto& hit : row.hits)
+            std::cout << "H," << t << ',' << +hit.attacker << ',' << +hit.victim << ',' << hit.weapon_id << '\n';
+        const auto shots = simulation.global_shots();
+        std::cout << "T," << t << ',' << shots.size() << '\n';
+        for (std::size_t slot = 0; slot < shots.size(); ++slot) {
+            const auto& shot = shots[slot];
+            const auto& pos = shot.motion.position;
+            const auto& dir = shot.motion.direction;
+            std::cout << "S," << t << ',' << slot << ',' << pos.x << ',' << pos.y << ',' << pos.z
+                      << ',' << dir.x << ',' << dir.y << ',' << dir.z << ',' << shot.motion.speed
+                      << ',' << shot.ground_height << ',' << shot.weapon_id << ',' << +shot.owner
+                      << ',' << +shot.owner_immunity << ',' << +shot.layer << ',' << +shot.hit_participant_mask << ',' << shot.lifetime
+                      << '\n';
+        }
         for (const auto& p : row.participants)
-            emit(t, p.id, simulation.car(p.id), simulation.equipment(p.id), simulation.session().score(p.id),
-                 simulation.low_health_latched(p.id));
+            emit(t, simulation.participant_spec(p.id), simulation.car(p.id), simulation.equipment(p.id), simulation.session().score(p.id),
+                 simulation.low_health_latched(p.id), simulation.sampled_buttons(p.id));
     }
+    return simulation.car(0).published_face_id();
+}
+
+int main(int argc, char** argv) try {
+    const bool keep = argc == 3 && std::string_view(argv[2]) == "--keep";
+    if (!keep && argc != 2) throw std::runtime_error("expected DAT [--keep]");
+    DrawTrace events;
+    FunGameplayRng gameplay;
+    FunCosmeticRng cosmetic;
+    const auto prior_face = match(argv[1], keep, events, gameplay, cosmetic);
+    if (keep) {
+        std::cout << "NEXT\n";
+        match(argv[1], true, events, gameplay, cosmetic, prior_face);
+    }
+    if (!(std::cin >> std::ws).eof()) throw std::runtime_error("trailing controls");
     return std::cout ? 0 : 2;
 } catch (const std::exception& error) {
     std::cerr << "Fun grid: " << error.what() << '\n';

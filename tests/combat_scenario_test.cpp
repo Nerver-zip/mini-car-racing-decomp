@@ -455,6 +455,51 @@ int main() {
     const auto course = ground_course(40.0F);
 
     {
+        // n3-busy requests at 500..505. A short tap between polls disappears.
+        CombatScenarioConfig config;
+        auto driver = car(0, 0., 0., 0., 100);
+        driver.front_weapon_ids = {5, -1, -1};
+        driver.equipment.front[0] = slot(1U);
+        driver.script = script(13U);
+        for (auto& frame : driver.script) frame.raw_front_input = true;
+        fire(driver.script, 1, 2, 1);
+        fire(driver.script, 2, 8);
+        driver.script[6].extra_held = true;  // Empty extra slot still samples Space.
+        config.participants.push_back(driver);
+        CombatScenario sc(course, config);
+        for (unsigned tick = 0; tick <= 12; ++tick) {
+            (void)sc.step();
+            check(sc.sampled_buttons(0) == (tick >= 6 && tick < 12 ? 9U : 0U),
+                  "poll all bound actions before testing slot availability");
+            check(sc.equipment(0).front[0].remaining == (tick < 6 ? 1U : 0U),
+                  "the first sampled front edge consumes exactly one round");
+        }
+    }
+    {
+        CombatScenarioConfig config;
+        for (std::uint8_t i = 0; i < 8; ++i) {
+            auto driver = car(i, 0., double(i) - 3.5, 0., 100);
+            driver.front_weapon_ids = {5, -1, -1};
+            driver.equipment.front[0] = slot(1U);
+            driver.script = script(2U);
+            fire(driver.script, 0, 1);
+            config.participants.push_back(driver);
+        }
+        CombatScenario sc(course, config);
+        sc.record_projectile_motion(true);
+        const auto& record = sc.step();
+        check(record.participants.size() == 8 && sc.global_shots().size() == 48,
+              "all eight drivers contribute to a single active pool");
+        const auto calls = sc.projectile_motion();
+        bool ordered = calls.size() == 48;
+        for (std::size_t i = 0; i < calls.size(); ++i)
+            ordered &= calls[i].shot.owner == i / 6 && calls[i].shot.weapon_id == 5;
+        check(ordered, "first motion phase traverses all eight groups in slot order");
+        for (std::uint8_t i = 0; i < 8; ++i)
+            check(sc.shots(i).size() == 6 && sc.equipment(i).front[0].remaining == 0,
+                  "each owner has one independently consumed round");
+    }
+    {
         // Same-tick protected projectile and mine: FUN_004201b0 calls the
         // projectile manager before the object pass. First find the impact
         // tick with the same stationary target and scripted missile.

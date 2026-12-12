@@ -99,6 +99,19 @@ class OracleTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compare(fields, [row], [row], expected=1, strict=False)
 
+    def test_equal_out_of_range_and_unmatched_slots_are_invalid(self):
+        for kind, value in (("u8", 256), ("u32", -1), ("i32", 2**31), ("f32", 1e90), ("f64", math.nan)):
+            col = Field("v", "v", "record", kind)
+            bad = Sample(0, {"v": value})
+            with self.assertRaises(ValueError):
+                compare((col,), [bad], [bad], expected=1, strict=True)
+            valid = Sample(0, {"x": 1}, {"objects": []})
+            for other in ({"v": value}, None):
+                extra = Sample(0, valid.values, {"objects": [other]})
+                with self.assertRaises(ValueError):
+                    compare((Field("x", "x", "header", "i32"),), [valid], [extra], expected=1,
+                            strict=False, pools={"objects": (col,)})
+
     def test_owner_slot_count_and_mask(self):
         slots = struct.pack("<8f8xbBxbxBh", *range(8), 3, 1, -2, 0x88, 37)
         pools = fun.decode_slots(1, 1, slots, 2)
@@ -244,6 +257,10 @@ if __name__ == "__main__":
             paths = [root / ("versus-2" if name == "commands-versus" else "versus-lap")]
             if name == "repeat-computer-lap":
                 paths.append(root / "versus-lap-repeat")
+        elif name in suite.KEEP:
+            paths = [root / "keep-a"]
+            if name in suite.REPEATS:
+                paths.append(root / "keep-b")
         elif name == suite.ROUTE_REPEAT:
             base = name.removeprefix("repeat-")
             paths = [root / base, root / (base + "_repeat")]
@@ -256,7 +273,7 @@ if __name__ == "__main__":
         if not all(path.exists() for path in paths):
             print(f"SKIP: {name} needs a local capture or the canonical DAT")
             sys.exit(77)
-        result = (suite.evaluate(name, args) if name in (*suite.VERSUS, "repeat-computer-lap")
+        result = (suite.evaluate(name, args) if name in (*suite.VERSUS, *suite.KEEP, "repeat-computer-lap")
                   else suite.drive_case(name, args, controls))
         print(name, result["status"], result.get("first_divergence"))
         sys.exit(int(result["status"] != "PASS"))

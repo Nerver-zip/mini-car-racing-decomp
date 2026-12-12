@@ -101,6 +101,19 @@ pair natural two-driver runs with strict single-step credit tests. Count
 the first controllable tick, cause, clock, latch and point separately.
 A synthetic barrier amount only exercises the downstream branches.
 
+For [shared state](../analysis/evidence/QA-STATE-ORACLE.md#shared-state-and-equipment),
+preserve global slot order, including replacement by the last shot,
+and pair order within the tick. Grid body fields use the declared
+`1e-6` absolute limit only on the selected continuous quantities.
+Shot floats retain the prepared replay limit of `2e-5`. IDs, masked
+contacts, selected targets and triangle vertices, inventory transitions,
+scores, caller order and RNG words require exact agreement. Keep both
+the first bit difference and the first failure in the report. Count
+the two Keep grids as one process per launch. Report artificial allocator
+trials separately from observed peak occupancy. Each readiness row lists
+its dependencies in [the registry](../analysis/qa_harness/oracle_suite.py).
+Every mandatory case must pass on the same candidate.
+
 ## Recording a comparison
 
 Put the method, inputs, binary hashes, run identity and result in an

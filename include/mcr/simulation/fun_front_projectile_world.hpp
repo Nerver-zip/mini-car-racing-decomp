@@ -87,6 +87,7 @@ struct FunProjectileCueRequest {
     std::int32_t weapon_id{-1};
     std::array<float, 2U> position{};
     bool blocked{};
+    std::uint8_t owner{};
 };
 
 // This bounded solo world handles the local owner and explicit test targets.
@@ -124,6 +125,8 @@ public:
     // original single-player behaviour.
     void reset(const std::array<std::int32_t, 3U>& weapon_ids, std::uint8_t owner = 0U) {
         shots_.clear();
+        motion_steps_.clear();
+        predicates_.clear();
         hits_.clear();
         expired_.clear();
         cue_requests_.clear();
@@ -215,9 +218,16 @@ public:
                 const std::array<bool, 3U>& pressed,
                 std::span<const Target> extra_targets = {},
                 OriginalSmokePool* smoke_pool = nullptr) {
-        hits_.clear();
-        expired_.clear();
-        cue_requests_.clear();
+        launch_into(*this, car, half_extent, equipment, held, pressed, smoke_pool);
+        advance(car, params, equipment, extra_targets, smoke_pool);
+    }
+
+    // Each driver's trigger and previous orientation are independent. All
+    // launches append to the same manager before its single traversal.
+    void launch_into(FunFrontProjectileWorld& manager, const OriginalVehicleState& car,
+                     float half_extent, FunRefillState& equipment,
+                     const std::array<bool, 3U>& held, const std::array<bool, 3U>& pressed,
+                     OriginalSmokePool* smoke_pool = nullptr) {
         const FunMuzzleOrientation muzzle_orientation = muzzle_orientation_known_
             ? FunMuzzleOrientation{car.yaw, muzzle_orientation_.pitch, muzzle_orientation_.roll}
             : FunMuzzleOrientation{car.yaw, car.pitch, car.roll};
@@ -241,10 +251,10 @@ public:
                     definition->spread, initial_speed, definition->projectile_count,
                     definition->directional_spread);
                 for (const auto& motion : spawned) {
-                    if (shots_.size() >= 500U) break;
+                    if (manager.shots_.size() >= 500U) break;
                     const bool follows_ground = definition->follows_ground;
-                    shots_.push_back({motion, definition->lifetime,
-                                      0, slot_memory_ground_[shots_.size()],
+                    manager.shots_.push_back({motion, definition->lifetime,
+                                      0, manager.slot_memory_ground_[manager.shots_.size()],
                                       static_cast<std::uint8_t>(follows_ground ? 6U : 1U),
                                       definition->damage, definition->reflects_from_edges,
                                       definition->removes_after_vehicle_hit, 0U,
@@ -256,15 +266,28 @@ public:
                     if (smoke_pool && (definition->id == 1 || definition->id == 3 ||
                                        definition->id == 5 || definition->id == 6)) {
                         if (const auto emitter = smoke_pool->allocate_dynamic())
-                            shots_.back().smoke_emitter = static_cast<std::int8_t>(*emitter);
+                            manager.shots_.back().smoke_emitter = static_cast<std::int8_t>(*emitter);
                     }
                 }
             }
         }
+        muzzle_orientation_ = {car.yaw, car.pitch, car.roll};
+        muzzle_orientation_known_ = true;
+    }
+
+    void advance(OriginalVehicleState& car, const OriginalVehicleParameters& params,
+                 FunRefillState& equipment, std::span<const Target> extra_targets,
+                 OriginalSmokePool* smoke_pool = nullptr) {
+        hits_.clear();
+        expired_.clear();
+        cue_requests_.clear();
+        motion_steps_.clear();
+        predicates_.clear();
         for (std::size_t slot = 0; slot < shots_.size(); ++slot) {
             const std::size_t first_hit = hits_.size();
             std::optional<std::array<float, 2U>> shield_position;
             auto& shot = shots_[slot];
+            int selected = -1;
             if (shot.homing) {
                 // Pinned FUN_00411b40 scans participants by ascending index,
                 // excludes the shot's owner and selects the nearest active
@@ -272,7 +295,7 @@ public:
                 // extra targets fill the remaining indices.
                 const OriginalVehicleState* nearest = nullptr;
                 float nearest_distance = 1.0e20F;
-                const auto consider = [&](const OriginalVehicleState* candidate) {
+                const auto consider = [&](const OriginalVehicleState* candidate, std::uint8_t id) {
                     if (!candidate || !candidate->car_active) return;
                     const double dx = candidate->pos_x - shot.motion.position.x;
                     const double dy = candidate->pos_y - shot.motion.position.y;
@@ -281,16 +304,17 @@ public:
                     if (distance < nearest_distance) {
                         nearest_distance = static_cast<float>(distance);
                         nearest = candidate;
+                        selected = id;
                     }
                 };
                 for (std::uint8_t id = 0U; id < 8U; ++id) {
                     if (id == shot.owner) continue;
                     if (id == car_participant_) {
-                        consider(&car);
+                        consider(&car, id);
                         continue;
                     }
                     for (const auto& target : extra_targets)
-                        if (target.participant == id) consider(target.car);
+                        if (target.participant == id) consider(target.car, id);
                 }
                 if (nearest) steer_fun_homing_projectile(shot.motion, nearest->pos_x, nearest->pos_y);
             }
@@ -306,9 +330,11 @@ public:
             // below is gated on the value before that decrement.
             std::optional<FunProjectileExpiry> cause;
             const auto& p = shot.motion.position;
-            if (std::abs(p.x) > course_.world_half_extent() ||
-                std::abs(p.y) > course_.world_half_extent()) {
-                shot.lifetime = -1;
+            const bool outside = std::abs(p.x) > course_.world_half_extent() ||
+                                 std::abs(p.y) > course_.world_half_extent();
+            if (outside) shot.lifetime = -1;
+            if (record_motion_) motion_steps_.push_back({selected, shot});
+            if (outside) {
                 expired_.push_back({static_cast<std::uint32_t>(slot), shot.weapon_id,
                                     shot.motion.position, FunProjectileExpiry::other, shot.layer});
                 continue;
@@ -318,6 +344,10 @@ public:
             const float edge_step = fun_projectile_step(shot.motion.speed);
             const auto hit = find_fun_projectile_edge_contact(course_, previous, p,
                 shot.motion.direction, edge_step, shot.layer);
+            if (record_motion_ && hit) {
+                motion_steps_.back().boundary_face = hit->face_index;
+                motion_steps_.back().edge = hit->edge_index;
+            }
             bool reflected = false;
             // 0x412cd2..0x412cf1: z - stored ground in double against the double 0.05.
             if (hit && ((hit->face_flags & 2U) != 0U ||
@@ -371,6 +401,7 @@ public:
                 ((hit->face_flags & 2U) == 0U &&
                  !fun_projectile_height_gate_open(p.z, shot.ground_height)))) {
                 const auto ground = original_projectile_ground(course_, previous, p);
+                if (record_motion_) motion_steps_.back().ground_face = ground.face_index;
                 shot.ground_height = ground.height;
                 slot_memory_ground_[slot] = ground.height;
                 if (ground.layer) shot.layer = *ground.layer;
@@ -407,11 +438,15 @@ public:
             // The original proceeds to participant checks even when the edge
             // or ground routine has marked the projectile for removal.
             const auto hit_target = [&](const Target& target) {
-                if (!target.car || !target.params || !target.equipment || target.participant >= 8U)
+                if (!target.car || !target.params || !target.equipment ||
+                    target.participant >= 8U)
                     return false;
                 formats::AsphaltDuellCoursePoint local_impact{};
-                const bool contact = original_projectile_vehicle_contact(
+                const bool contact = target.car->car_active && original_projectile_vehicle_contact(
                     *target.car, *target.params, previous, p, &local_impact);
+                if (record_motion_) predicates_.push_back({slot, target.participant, contact, shot.owner,
+                                                          shot.weapon_id, shot.owner_immunity, shot.hit_participant_mask});
+                if (!target.car->car_active) return false;
                 if (target.participant == shot.owner && shot.owner_immunity > 0U) {
                     if (!contact) --shot.owner_immunity;
                     return false;
@@ -489,16 +524,16 @@ public:
             if (cause == FunProjectileExpiry::ground || cause == FunProjectileExpiry::edge) {
                 cue_requests_.push_back({*cause == FunProjectileExpiry::ground
                                              ? FunProjectileCueKind::ground : FunProjectileCueKind::edge,
-                                         shot.weapon_id, {p.x, p.y}, false});
+                                         shot.weapon_id, {p.x, p.y}, false, shot.owner});
             }
             for (std::size_t hit_index = first_hit; hit_index < hits_.size(); ++hit_index) {
                 const auto& impact = hits_[hit_index];
                 cue_requests_.push_back({FunProjectileCueKind::vehicle, impact.weapon_id,
-                                         impact.position, impact.blocked});
+                                         impact.position, impact.blocked, shot.owner});
             }
             if (shield_position)
                 cue_requests_.push_back({FunProjectileCueKind::shield, shot.weapon_id,
-                                         *shield_position, false});
+                                         *shield_position, false, shot.owner});
         }
         // FUN_004117c0 emits surviving projectile trails after the movement
         // and impact pass, before swap-and-recheck pool compaction.
@@ -521,7 +556,7 @@ public:
             if (shots_[i].lifetime < 0) {
                 if (shots_[i].weapon_id == 6) {
                     const auto& pos = shots_[i].motion.position;
-                    cue_requests_.push_back({FunProjectileCueKind::sweep, 6, {pos.x, pos.y}, false});
+                    cue_requests_.push_back({FunProjectileCueKind::sweep, 6, {pos.x, pos.y}, false, shots_[i].owner});
                 }
                 if (i + 1U != shots_.size()) {
                     // The record moves with its stored ground (48-byte copy); the vacated
@@ -534,8 +569,6 @@ public:
                 ++i;
             }
         }
-        muzzle_orientation_ = {car.yaw, car.pitch, car.roll};
-        muzzle_orientation_known_ = true;
     }
 
     struct Shot {
@@ -558,6 +591,26 @@ public:
         float visual_ground_correction{};
         std::int8_t smoke_emitter{-1};
     };
+    struct MotionStep {
+        int target;
+        Shot shot;
+        std::optional<std::uint32_t> boundary_face{};
+        int edge{-1};
+        std::optional<std::uint32_t> ground_face{};
+    };
+    struct Predicate {
+        std::size_t slot;
+        std::uint8_t participant;
+        bool contact;
+        std::uint8_t owner;
+        std::int32_t weapon;
+        std::uint8_t immunity;
+        std::uint8_t mask;
+    };
+    [[nodiscard]] std::span<const Predicate> predicates() const noexcept { return predicates_; }
+    // Ordered state immediately after movement, before terrain and victims.
+    void record_motion(bool enabled) noexcept { record_motion_ = enabled; }
+    [[nodiscard]] std::span<const MotionStep> motion_steps() const noexcept { return motion_steps_; }
     [[nodiscard]] std::span<const Shot> shots() const noexcept { return shots_; }
     [[nodiscard]] std::span<const Hit> hits() const noexcept { return hits_; }
     [[nodiscard]] std::span<const FunProjectileCueRequest> cue_requests() const noexcept {
@@ -574,6 +627,9 @@ private:
     const CourseCollisionWorld& course_;
     std::array<FunWeaponTrigger, 3U> triggers_{};
     std::uint8_t car_participant_{0U};
+    bool record_motion_{};
+    std::vector<MotionStep> motion_steps_;
+    std::vector<Predicate> predicates_;
     std::vector<Shot> shots_;
     // Pool memory of the stored ground (record +0x314, MCR-13-PROJECTILE-SLOT-STATE.md
     // sections 1 to 4). FUN_00411390 does not write it, so a new shot takes the value its

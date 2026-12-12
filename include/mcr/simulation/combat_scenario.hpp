@@ -2,18 +2,18 @@
 
 // Deterministic multi-participant combat scenario runner.
 //
-// Portable: no SDL, OpenGL, filesystem, clock or RNG. Every contact is
+// Portable: no SDL, OpenGL, filesystem or wall clock. Every contact is
 // processed by the production code the drive loop uses: step_original_vehicle
 // and step_inactive_original_barriers for motion, FunFrontProjectileWorld for
-// front shots (one per participant, owned by its participant index),
+// one global front pool with independent owner triggers,
 // FunRearMineWorld for rear objects (one shared pool; every active participant
 // is tested for contact), FunCombatAttribution for damage source,
 // FunVehicleLifecycle for destruction and respawn, and FunModeSession for
 // credit. The runner only sequences those calls in the drive-loop order:
 //
 //   respawn -> vehicle physics -> [car-to-car collision, opt-in]
-//   -> rear deployments -> rear object pass -> front shots (+ attribution)
-//   -> destruction -> cluster spawns -> mode session tick -> telemetry
+//   -> rear deployments -> front shots (+ attribution) -> rear object pass
+//   -> cluster spawns -> destruction -> mode session tick -> telemetry
 //
 // No damage, kill or respawn is applied by the runner directly. Participants
 // follow explicit per-tick scripts; the runner does not choose inputs, aim or
@@ -66,6 +66,9 @@ struct CombatScriptInput {
     // Extra action key (Jumpjets or Nitro, the garage extra slot). Sampled like the
     // rear key; applied only to a participant with extra_id >= 0 (MCR-13 round 14).
     bool extra_held{};
+    // Grid scripts carry raw requests. Prepared tests supply already
+    // sampled levels at the original trigger boundary.
+    bool raw_front_input{};
 };
 
 // The model-derived collision ellipse of one participant, as the race viewer
@@ -175,6 +178,8 @@ enum class CombatEventKind : std::uint8_t {
     // is the victim, `source` the other car, `count` the amount, `blocked` 1 when
     // protection consumed the request.
     vehicle_collision,
+    // The contact phase identifies the collector, definition and original slot.
+    pickup,
 };
 
 struct CombatEvent {
@@ -322,19 +327,34 @@ public:
     // the rear world on its local fallback stream.
     void set_cosmetic_trace(std::uint32_t* rng, CombatCueLog* projectile_log) noexcept {
         cosmetic_rng_ = rng;
-        rear_.set_cosmetic_rng(rng);
+        rear_.set_cosmetic_rng(rng, cosmetic_observer_);
         projectile_sound_sink_ = projectile_log;
     }
 
     [[nodiscard]] std::uint64_t tick() const noexcept { return tick_; }
     [[nodiscard]] std::size_t participant_count() const noexcept { return participants_.size(); }
     [[nodiscard]] const OriginalVehicleState& car(std::uint8_t id) const;
+    [[nodiscard]] const CombatParticipantSpec& participant_spec(std::uint8_t id) const { return at(id).spec; }
     [[nodiscard]] const OriginalVehicleParameters& params(std::uint8_t id) const;
     [[nodiscard]] const FunRefillState& equipment(std::uint8_t id) const;
+    [[nodiscard]] std::uint32_t sampled_buttons(std::uint8_t id) const;
     // Original +0xa14 low-health latch (set below 30 health, cleared by Armor Up
-    // or death). State only: no gameplay effect in the original.
+    // or reactivation). State only: no gameplay effect in the original.
     [[nodiscard]] bool low_health_latched(std::uint8_t id) const;
     [[nodiscard]] std::span<const FunFrontProjectileWorld::Shot> shots(std::uint8_t id) const;
+    void record_projectile_motion(bool enabled) noexcept {
+        participants_.front().front.world().record_motion(enabled);
+    }
+    [[nodiscard]] std::span<const FunFrontProjectileWorld::Predicate> projectile_predicates() const noexcept {
+        return participants_.front().front.world().predicates();
+    }
+    [[nodiscard]] std::span<const FunFrontProjectileWorld::MotionStep> projectile_motion() const noexcept {
+        return participants_.front().front.world().motion_steps();
+    }
+    // The manager sequence before any grouping for legacy per-owner consumers.
+    [[nodiscard]] std::span<const FunFrontProjectileWorld::Shot> global_shots() const noexcept {
+        return participants_.front().front.world().shots();
+    }
     // Per-update projectile impact and sweep requests, before sound-key routing.
     [[nodiscard]] std::span<const FunProjectileCueRequest> projectile_cue_requests(std::uint8_t id) const;
     // Accepted-hit and terrain impact effects of all participants (one shared list, as in
@@ -366,6 +386,8 @@ private:
         FunLowHealthLatch low_health;
         FunVehicleLifecycle lifecycle;
         FunParticipantFrontCombat front;
+        std::vector<FunFrontProjectileWorld::Shot> owned_shots;
+        std::vector<FunProjectileCueRequest> owned_cues;
         FunRearActionSampler rear_sampler;
         FunRearActionSampler extra_sampler;
         std::vector<CombatHitSample> hits_dealt;
@@ -384,6 +406,8 @@ private:
     std::vector<FunVehicleUpdate> vehicle_updates_;
     FunRearMineWorld rear_;
     std::optional<FunRefillWorld> pickups_;
+    std::optional<FunFlagWorld> objective_;
+    void update_objective(bool stage);
     [[nodiscard]] std::vector<formats::AsphaltDuellCoursePoint> car_positions() const;
     FunCourseObjectRegistry course_objects_;
     CourseCollisionWorld* object_course_{};

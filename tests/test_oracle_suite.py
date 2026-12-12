@@ -62,6 +62,21 @@ class SuiteTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     suite.run_suite(args)
 
+    def test_readiness_dependencies_cannot_be_hidden_by_a_filter(self):
+        required = set(suite.PROFILES["certification"])
+        self.assertEqual(required, set().union(*suite.MATRIX.values()))
+        self.assertEqual(len(required), len(suite.PROFILES["certification"]))
+        rows = [dict(case=n, status="PASS") for n in required if n != "n3-busy"]
+        for status in ("INVALID", "DIVERGED"):
+            coverage = suite.coverage(rows + [dict(case="n3-busy", status=status)])
+            for key in ("H4", "H5", "N3", "N4", "E1", "E4"):
+                self.assertEqual(coverage[key]["missing"], ["n3-busy"])
+            self.assertEqual(coverage["N1"]["missing"], [])
+        for check in suite.RESTART:
+            incomplete = suite.coverage([row for row in rows if row["case"] != check])
+            self.assertIn(check, incomplete["N4"]["missing"])
+            self.assertIn(check, incomplete["H5"]["missing"])
+
     def test_invalid_has_priority_and_keeps_first_failure(self):
         args = argparse.Namespace(profile="cached", case=["r20", "r225", "n1"])
         results = [dict(status="DIVERGED", first_divergence=dict(tick=620)), ValueError("stale"), dict(status="PASS")]

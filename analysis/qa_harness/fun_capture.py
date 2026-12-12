@@ -82,13 +82,21 @@ def masks(plan):
     return inputs
 
 
+DECK = "FUN_COURSE_RESOURCE=10"
+
+
+def setup_line(line):
+    return line.startswith("FUN_PREPARE_") or line == DECK
+
+
 def check_plan(p, m, config):
     end, seed = p["end"], p["seed"]
     require(type(end) is int and 500 <= end <= MAX_TICK and type(seed) is int and 0 <= seed < 2**32,
             "invalid capture duration or seed")
     require(p["schema"] == m["schema"] == SCHEMA and p["mode"] == "deathmatch" and
             p["phases"] == ["grid", "init", "post"] and p["start"] == 0 and
-            type(p["world"]) is int and 41 <= p["world"] <= 51 and p["stride"] == 1000000000 and
+            type(p["world"]) is int and (p["world"] == 10 if DECK in p["setup"] else 41 <= p["world"] <= 51)
+            and p["stride"] == 1000000000 and
             p["channels"] == list(CHANNELS) and p["end"] == m["end_tick"] and
             p["class"] == ("prepared" if p["setup"] else "input-only"), "invalid capture plan")
     require(m["rear_trace"] is True and m["special_trace"] is True, "required trace disabled")
@@ -108,12 +116,13 @@ def check_plan(p, m, config):
                 "FUN_REAR_TRACE=1", f"FUN_REAR_TRACE_END={end}",
                 f"FUN_ORACLE_END={end}", f"FUN_ORACLE_SEED={seed}",
                 "FUN_RNG_TRACE=1", "FUN_COSMETIC_RNG_FULL=1", "FUN_DUEL_SPECIAL_TRACE=1"]
-    expected[12:12] = [line for key, line in (("d27_probe", "FUN_D27_PROBE=1"),
-                                              ("contact_probe", "FUN_CONTACT_PROBE=1")) if m[key]]
+    expected[13:13] = [line for key, line in (("face_trace", "FUN_FACE_TRACE=1"),
+                                              ("d27_probe", "FUN_D27_PROBE=1"),
+                                              ("contact_probe", "FUN_CONTACT_PROBE=1")) if m.get(key)]
     if m["audio_trace"]:
         expected.append("AUDIO_TRACE=1")
     extras = m["shim_config_extra"]
-    require(all(s.startswith(("FUN_PREPARE_", "FUN_CAPTURE=")) for s in extras),
+    require(extras.count(DECK) <= 1 and all(setup_line(s) or s.startswith("FUN_CAPTURE=") for s in extras),
             "unknown configuration override")
     expected += extras
     for i, spans in enumerate(p["controls"]):
@@ -124,7 +133,7 @@ def check_plan(p, m, config):
         if i == 0 and (pose := m["prepared_pose"]):
             expected.extend([f"FUN_PREPARE_POSE_TICK={pose['tick']}",
                              "FUN_PREPARE_POSE=" + ",".join(map(str, pose["p0_pose_um_x_y_z_yaw_fx_fy"]))])
-    require(lines == expected and p["setup"] == [s for s in lines if s.startswith("FUN_PREPARE_")],
+    require(lines == expected and p["setup"] == [s for s in lines if setup_line(s)],
             "config does not match declared inputs, channels or writes")
     verify_events(p["events"], players=n, end=end)
     return masks(p)
@@ -177,6 +186,9 @@ def admission(root):
             "changed config")
     inputs = check_plan(p, m, (io / "config.txt").read_text())
     verify_runner(root, m)
+    if DECK in p["setup"]:
+        require("FUN_COURSE_RESOURCE loader call: previous=41 set=10" in (io/"shim.log").read_text(),
+                "undeclared or missing course-10 loader override")
     seed = SEED3 if m["drivers"] == 3 else SEED
     require(m["seed_profile"] == seed and
             hashlib.sha256(load_seeded_profile(seed)).hexdigest() == p["profile_sha256"],
@@ -305,6 +317,25 @@ def loadout(purchase):
     if kind == "special" and 1 <= cell <= 4:
         return -1, -1, cell
     raise ValueError("unknown purchase")
+
+
+# Original garage eligibility from RVA 0x4f380, by runtime ID within
+# each category. Reject impossible purchases before starting Wine. The
+# grid snapshot still has to prove that each actual purchase happened.
+AVAILABLE = (
+    ("101110000", "01000", "0010"), ("101110000", "01100", "1010"),
+    ("101100001", "10000", "1110"), ("101111001", "11101", "1011"),
+    ("111111100", "11110", "1101"), ("110101110", "10011", "1111"),
+    ("111111110", "11111", "0110"), ("111010011", "10011", "0101"),
+)
+
+
+def verify_purchases(roster):
+    for who, (model, purchase) in enumerate(roster):
+        require(type(model) is int and 0 <= model < len(AVAILABLE), f"unknown model P{who}")
+        front, rear, special = loadout(purchase)
+        for flags, index in zip(AVAILABLE[model], (front, rear, special-1), strict=True):
+            require(index < 0 or flags[index] == "1", f"P{who} cannot buy {purchase} on model {model}")
 
 
 def verify_grid(grid, roster):

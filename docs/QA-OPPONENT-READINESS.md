@@ -1,6 +1,6 @@
 ---
 title: "Differential QA before opponent AI"
-summary: "Proposed work packages, scenario matrix and acceptance evidence for moving from scripted drivers to the first opponent."
+summary: "Work packages, scenario matrix and acceptance evidence for moving from scripted drivers to the first opponent."
 category: plan
 status: current
 tags:
@@ -227,7 +227,7 @@ requires the authorized captures for meaningful differential validation.
 
 ```bash
 cmake --preset core
-cmake --build --preset core --target mcr_state_oracle mcr_fun_pair_replay mcr_fun_grid mcr_versus_replay mcr_damage_oracle
+cmake --build --preset core --target mcr_state_oracle mcr_fun_pair_replay mcr_fun_grid mcr_versus_replay mcr_damage_oracle mcr_pool_oracle
 ctest --preset core -R '^state-oracle-' --output-on-failure
 python3 analysis/scripts/mcr_qa_harness.py oracle --schema
 python3 analysis/scripts/check_docs.py
@@ -281,24 +281,29 @@ cover two unshielded drivers within the probe radius. The [route and command che
 cover the recorded P1 driving boundary, a native substitution and its
 negative control. E2 covers every level tuple through isolated original
 arithmetic. [N2 and E3](../analysis/evidence/QA-STATE-ORACLE.md#two-driver-actions-and-recovery)
-cover two-driver action order, credit and renewed control. The remaining
-natural interactions, event order and equipment
-windows still block readiness.
-A missing adapter is reported as invalid in certification.
+cover two-driver action order, credit and renewed control. The [shared-state checks](../analysis/evidence/QA-STATE-ORACLE.md#shared-state-and-equipment)
+cover global shot order, two streams, world slots, three moving drivers,
+equipment, pickup controls and two consecutive Keep grids. The
+[window index](../analysis/evidence/MCR-13-PARITY-MATRIX.md#opponent-readiness-windows)
+lists the evidence class and replay keys. In original Fun the restart
+is a same-course relaunch from the results flow. The native reset
+shortcut has its own tests. Full pools are isolated trials.
 
 ### Readiness checklist
 
 - [x] H1 validates every required channel and rejects corrupted evidence.
 - [x] H2 and H3 reproduce independent driving, contact, recovery and finish.
-- [ ] H4 accounts for every gameplay draw and ordered event in the matrix.
-- [ ] H5 reports every mandatory N and E row with its required evidence class.
+- [x] H4 accounts for every gameplay draw and ordered event in the matrix.
+- [x] H5 reports every mandatory N and E row with its required evidence class.
 - [x] H6 reproduces a computer driver's recorded decisions through the
       production update and isolates a deliberate command difference.
-- [ ] The exact candidate passes both local presets and the authorized
+- [x] The exact candidate passes both local presets and the authorized
       certification suite. Publish denominators, skipped checks and
       remaining limits in the evidence note and [handoff](HANDOFF.md).
 
-Start implementing the first driving opponent when all boxes pass.
+The [measured result](../analysis/evidence/QA-STATE-ORACLE.md#readiness-validation)
+supports the [offline P1 comparison](QA-HARNESS.md#recorded-versus-decisions)
+on Easy course 0. Repeat the gate on subsequent candidates.
 Keep tactical choices, purchases, difficulty, full opponent grids and
 Championship in subsequent milestones. Pixel equality, audio mix, every
 terrain combination and wider Unicorn coverage remain parallel work

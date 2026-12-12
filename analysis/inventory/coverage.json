@@ -58,10 +58,10 @@
    "fidelity": {
     "known_divergence": 5,
     "not_applicable": 0,
-    "not_compared": 417,
+    "not_compared": 416,
     "runtime_observational": 15,
     "strong_equivalence": 0,
-    "verified_bounded": 133,
+    "verified_bounded": 134,
     "verified_indirect": 6
    },
    "functions": 576,
@@ -210,10 +210,10 @@
    "fidelity": {
     "known_divergence": 5,
     "not_applicable": 0,
-    "not_compared": 476,
+    "not_compared": 475,
     "runtime_observational": 15,
     "strong_equivalence": 0,
-    "verified_bounded": 136,
+    "verified_bounded": 137,
     "verified_indirect": 6
    },
    "implementation": {
@@ -236,10 +236,10 @@
    "fidelity": {
     "known_divergence": 5,
     "not_applicable": 0,
-    "not_compared": 105,
+    "not_compared": 104,
     "runtime_observational": 15,
     "strong_equivalence": 0,
-    "verified_bounded": 136,
+    "verified_bounded": 137,
     "verified_indirect": 6
    },
    "implementation": {
@@ -262,10 +262,10 @@
    "fidelity": {
     "known_divergence": 2,
     "not_applicable": 0,
-    "not_compared": 19,
+    "not_compared": 18,
     "runtime_observational": 10,
     "strong_equivalence": 0,
-    "verified_bounded": 29,
+    "verified_bounded": 30,
     "verified_indirect": 1
    },
    "implementation": {
@@ -288,10 +288,10 @@
    "fidelity": {
     "known_divergence": 5,
     "not_applicable": 570,
-    "not_compared": 626,
+    "not_compared": 625,
     "runtime_observational": 15,
     "strong_equivalence": 0,
-    "verified_bounded": 137,
+    "verified_bounded": 138,
     "verified_indirect": 6
    },
    "implementation": {
@@ -341,8 +341,8 @@
    "denominator": 638,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 151,
-     "percent": 23.7
+     "count": 152,
+     "percent": 23.8
     },
     "indirect_only": {
      "count": 6,
@@ -357,8 +357,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 157,
-     "percent": 24.6
+     "count": 158,
+     "percent": 24.8
     }
    },
    "implemented_any": {
@@ -370,17 +370,17 @@
     "percent": 43.1
    },
    "verified_any": {
-    "count": 157,
+    "count": 158,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 24.6
+    "percent": 24.8
    }
   },
   "game_logic_functions": {
    "denominator": 576,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 148,
-     "percent": 25.7
+     "count": 149,
+     "percent": 25.9
     },
     "indirect_only": {
      "count": 6,
@@ -395,8 +395,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 154,
-     "percent": 26.7
+     "count": 155,
+     "percent": 26.9
     }
    },
    "implemented_any": {
@@ -408,17 +408,17 @@
     "percent": 43.9
    },
    "verified_any": {
-    "count": 154,
+    "count": 155,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 26.7
+    "percent": 26.9
    }
   },
   "internal_functions": {
    "denominator": 1259,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 152,
-     "percent": 12.1
+     "count": 153,
+     "percent": 12.2
     },
     "indirect_only": {
      "count": 6,
@@ -433,8 +433,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 158,
-     "percent": 12.5
+     "count": 159,
+     "percent": 12.6
     }
    },
    "implemented_any": {
@@ -446,17 +446,17 @@
     "percent": 21.9
    },
    "verified_any": {
-    "count": 158,
+    "count": 159,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 12.5
+    "percent": 12.6
    }
   },
   "mapped_functions": {
    "denominator": 267,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 151,
-     "percent": 56.6
+     "count": 152,
+     "percent": 56.9
     },
     "indirect_only": {
      "count": 6,
@@ -471,8 +471,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 157,
-     "percent": 58.8
+     "count": 158,
+     "percent": 59.2
     }
    },
    "implemented_any": {
@@ -484,17 +484,17 @@
     "percent": 100.0
    },
    "verified_any": {
-    "count": 157,
+    "count": 158,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 58.8
+    "percent": 59.2
    }
   },
   "race_path_functions": {
    "denominator": 61,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 39,
-     "percent": 63.9
+     "count": 40,
+     "percent": 65.6
     },
     "indirect_only": {
      "count": 1,
@@ -509,8 +509,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 40,
-     "percent": 65.6
+     "count": 41,
+     "percent": 67.2
     }
    },
    "implemented_any": {
@@ -522,17 +522,17 @@
     "percent": 100.0
    },
    "verified_any": {
-    "count": 40,
+    "count": 41,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 65.6
+    "percent": 67.2
    }
   },
   "whole_executable": {
    "denominator": 1359,
    "fidelity_bands": {
     "direct_bounded_or_runtime": {
-     "count": 152,
-     "percent": 11.2
+     "count": 153,
+     "percent": 11.3
     },
     "indirect_only": {
      "count": 6,
@@ -547,8 +547,8 @@
      "percent": 0.0
     },
     "verified_any": {
-     "count": 158,
-     "percent": 11.6
+     "count": 159,
+     "percent": 11.7
     }
    },
    "implemented_any": {
@@ -560,9 +560,9 @@
     "percent": 20.3
    },
    "verified_any": {
-    "count": 158,
+    "count": 159,
     "meaning": "Union of direct, indirect-only and strong-equivalence bands.  It is an aggregate evidence indicator, not a claim of whole-routine behavioral equivalence.",
-    "percent": 11.6
+    "percent": 11.7
    }
   }
  },
@@ -641,7 +641,7 @@
    "functions": 16,
    "game_logic": 12,
    "implemented": 11,
-   "verified": 5
+   "verified": 6
   },
   "menus": {
    "functions": 30,
@@ -671,7 +671,7 @@
    "functions": 36,
    "game_logic": 36,
    "implemented": 35,
-   "verified": 30
+   "verified": 31
   },
   "race_lifecycle": {
    "functions": 21,
@@ -728,8 +728,8 @@
  "validation": {
   "deterministic_inputs": {
    "curated": {
-    "function_map": "2d86f3e15f897029da724ca07ec3ade487dcc6ce32e3e89993b3c82dab741cce",
-    "manual_review": "458ec703ee9dfee5f5c44a011aa55dda3ba949b1b360e93f43a56e4effdbd3d2"
+    "function_map": "e091efcc64fcc6917a71cd4bf9a88be0b59c77d1ee039b373e37cad8cc4924e5",
+    "manual_review": "215d5040c3836a281c88b743e757058a0e882f593ca206eb957df59047d0eaba"
    },
    "inventory": {
     "callgraph.json": "db9cfc1c49558f1d5d2b7d46a8dc08000101625556467c49d5f4665758a2e3c3",
@@ -851,7 +851,7 @@
     {
      "address": "0x00447f50",
      "category": "game_logic",
-     "fidelity": "not_compared",
+     "fidelity": "verified_bounded",
      "implementation": "not_implemented",
      "mapped": true,
      "name": "FUN_00447f50",

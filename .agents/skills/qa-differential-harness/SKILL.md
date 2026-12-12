@@ -29,6 +29,12 @@ independent two-driver path. A filtered result cannot certify a candidate.
 See [Fun capture v2](../../../docs/QA-HARNESS.md#fun-capture-v2) for capture
 and repeat commands. Require the original manifest and runner logs.
 An invalid or missing reference must remain visible in the report.
+For shared state, check `n3-busy`, `n3-persistent`, `n3-retarget` and
+`n4-keep`. Inspect slot order, the collector and both RNG streams.
+Use the local Unicorn environment for the complete cached suite.
+Require the unfiltered `--profile certification --json` report to have
+`certified=true` on the candidate commit before the opponent handoff.
+Report the selected count, denominator, skips and matrix rows.
 
 ## Viewer prerequisites
 

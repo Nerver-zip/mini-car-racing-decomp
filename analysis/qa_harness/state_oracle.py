@@ -13,6 +13,10 @@ FORMATS = {k: struct.Struct(">" + fmt) for k, fmt in
            {"i32": "i", "u32": "I", "u8": "B", "f32": "f", "f64": "d"}.items()}
 
 
+INTEGER_LIMITS = {"i32": (-2**31, 2**31-1), "u32": (0, 2**32-1), "u8": (0, 255)}
+MAX_F32 = float.fromhex("0x1.fffffep127")
+
+
 @dataclasses.dataclass(frozen=True)
 class Field:
     name: str
@@ -44,34 +48,51 @@ def compare(fields: tuple[Field, ...], reference: Iterable[Sample], candidate: I
     names = {f.name for f in fields}
     if expected <= 0 or not names or len(names) != len(fields):
         raise ValueError("empty comparison or duplicate schema keys")
+    stats = {}
+
+    def prepare(schema, prefix=""):
+        # Resolve the field metadata once per comparison. Pools with no
+        # observations still publish their counts, never phantom statistics.
+        prepared = []
+        for field in schema:
+            label = prefix + field.name
+            if label in stats:
+                raise ValueError("duplicate schema key")
+            stat = stats[label] = dict(samples=0, bit_differences=0, failures=0,
+                                       first_failure=None, max_abs=0, max_tick=None)
+            prepared.append((field, stat, FORMATS[field.kind], INTEGER_LIMITS.get(field.kind)))
+        return prepared
+
+    values = prepare(fields)
+    layouts = {}
     for pool, schema in pools.items():
         columns = {field.name for field in schema}
         labels = {f"{pool}.{name}" for name in columns | {"count"}}
         if (not pool or not columns or len(columns) != len(schema) or
                 "count" in columns or labels & names):
             raise ValueError("invalid pool schema")
-    stats = {}
+        size = Field(f"{pool}.count", "count", "active records", "u32", entity=pool)
+        layouts[pool] = (size.name, prepare((size,)), columns, prepare(schema, pool+"."))
     first_bits = None
     first = None
 
     def observe(tick, schema, left, right, pool="", slot=None):
         nonlocal first_bits, first
-        for field in schema:
+        for field, stat, fmt, limits in schema:
             key = field.name
             a, b = left[key], right[key]
-            label = f"{pool}.{key}" if pool else key
-            if label not in stats:
-                stats[label] = dict(samples=0, bit_differences=0, failures=0,
-                                    first_failure=None, max_abs=0, max_tick=None)
-            stat = stats[label]
             stat["samples"] += 1
-            fmt = FORMATS[field.kind]
-            floating = field.kind.startswith("f")
-            if floating:
+            if limits is None:
                 if type(a) is not float or type(b) is not float or not (math.isfinite(a) and math.isfinite(b)):
                     raise ValueError(f"invalid float {key} at tick {tick}")
-            elif type(a) is not int or type(b) is not int:
-                raise ValueError(f"invalid integer {key} at tick {tick}")
+                # Preserve signed zero, f32 rounding and overflow checks.
+                if a == b and a != 0.0 and (field.kind == "f64" or abs(a) <= MAX_F32):
+                    continue
+            else:
+                if type(a) is not int or type(b) is not int:
+                    raise ValueError(f"invalid integer {key} at tick {tick}")
+                if a == b and limits[0] <= a <= limits[1]:
+                    continue
             try:
                 a_bits, b_bits = fmt.pack(a), fmt.pack(b)
             except (struct.error, OverflowError) as exc:
@@ -110,19 +131,33 @@ def compare(fields: tuple[Field, ...], reference: Iterable[Sample], candidate: I
             if row.values.keys() != names or row.pools.keys() != pools.keys():
                 raise ValueError(f"{side} schema mismatch at tick {tick}")
         count += 1
-        observe(tick, fields, left.values, right.values)
-        for key, schema in pools.items():
+        observe(tick, values, left.values, right.values)
+        for key, (label, size, columns, schema) in layouts.items():
             a, b = left.pools[key], right.pools[key]
-            size = Field(f"{key}.count", "count", "active records", "u32", entity=key)
-            observe(tick, (size,), {size.name: len(a)}, {size.name: len(b)})
-            columns = {f.name for f in schema}
+            observe(tick, size, {label: len(a)}, {label: len(b)})
             for i, (x, y) in enumerate(itertools.zip_longest(a, b)):
-                if any(rec is not None and rec.keys() != columns for rec in (x, y)):
+                if ((i < len(a) and (not isinstance(x, dict) or x.keys() != columns)) or
+                        (i < len(b) and (not isinstance(y, dict) or y.keys() != columns))):
                     raise ValueError(f"{key} slot schema mismatch at tick {tick}")
                 if x is not None and y is not None:
                     observe(tick, schema, x, y, key, i)
+                else:
+                    # A count divergence must not hide corrupt evidence.
+                    extra = x if y is None else y
+                    if extra is None:
+                        raise ValueError(f"invalid {key} slot at tick {tick}")
+                    for field, _, fmt, limits in schema:
+                        value = extra[field.name]
+                        if (type(value) is not (float if limits is None else int)
+                                or limits is None and not math.isfinite(value)):
+                            raise ValueError(f"invalid extra {key} slot at tick {tick}")
+                        try:
+                            fmt.pack(value)
+                        except (OverflowError, struct.error) as exc:
+                            raise ValueError(f"out of range {key} slot at tick {tick}") from exc
     if count != expected:
         raise ValueError(f"expected {expected} checkpoints, got {count}")
+    stats = {k: v for k, v in stats.items() if v["samples"]}
     return dict(status="DIVERGED" if first else "PASS", ticks=count, fields=len(stats),
                 policy="strict" if strict else "bounded", first_divergence=first,
                 first_bit_difference=first_bits, matching_prefix=first["tick"] - start if first else count,

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -46,14 +47,29 @@ class Case:
     audio: bool = False
     deployments: tuple = ()
     recovery: tuple = ()
+    entry_delay: int = 0
+    interaction: str = ""
+    seed: int = SEED
+    pickup: tuple = ()
+    terrain: bool = False
+    predicates: bool = False
+    equipment: bool = False
 
     def arguments(self):
-        args = ["--end-tick", str(self.end), "--world", str(self.world),
-                "--drivers", str(len(self.roster)), "--oracle-seed", str(SEED)]
+        args = ["--end-tick", str(self.end), "--world", str(41 if fun_capture.DECK in self.extra else self.world),
+                "--drivers", str(len(self.roster)), "--oracle-seed", str(self.seed)]
         # The fixed-time three-driver route can miss the first vehicle change
         # under load. Leave a full garage interval for each selector arrow.
-        if len(self.roster) == 3:
+        if len(self.roster) == 3 or self.equipment:
             args += ["--selector-gap", "6"]
+            if self.equipment:
+                args += ["--gap", "9"]
+        if self.entry_delay:
+            args += ["--entry-delay", str(self.entry_delay)]
+        if self.terrain:
+            args.append("--face-trace")
+        if self.predicates:
+            args.append("--contact-probe")
         if self.audio:
             args.append("--audio-trace")
         if self.pose:
@@ -75,13 +91,41 @@ class Case:
         setup = list(self.extra)
         if self.pose:
             setup += [f"FUN_PREPARE_POSE_TICK={self.tick}", "FUN_PREPARE_POSE="+self.pose]
-        expected = dict(end=self.end, roster=self.roster, world=self.world, events=self.events, seed=SEED,
+        expected = dict(end=self.end, roster=self.roster, world=self.world, events=self.events, seed=self.seed,
                         controls=(self.p0, self.p1, self.p2)[:len(self.roster)], setup=setup)
         for key, value in json.loads(json.dumps(expected)).items():
             fun_capture.require(p[key] == value, f"wrong case plan: {key}")
 
 
+# The second rising edge is an explicit empty-slot control. The owner's
+# saved profile maps action 3 to Space and action 4 to Left Alt.
+FIRE_TWICE = ((500, 506, 64), (560, 566, 64))
+DROP_TWICE = ((500, 506, 128), (566, 572, 128))
+EXTRA_TWICE = ((500, 506, 16), (532, 538, 16))
+EQUIPMENT = {
+    "e1-trio": Case(850, ((0, "weapon:2"), (0, "weapon:4"), (0, "weapon:3")),
+                    ("shots:3",), ((500, 800, 64),), FIRE_TWICE, FIRE_TWICE, world=43, entry_delay=36, predicates=True),
+    "e1-pair": Case(1250, ((4, "weapon:6"), (5, "weapon:9")), ("shots:2",),
+                    FIRE_TWICE, FIRE_TWICE, entry_delay=36, predicates=True),
+    "e1-rear": Case(860, ((1, "defense:2"), (1, "defense:3"), (4, "defense:4")),
+                    ("undamaged:0",), DROP_TWICE, DROP_TWICE, DROP_TWICE,
+                    deployments=((504, 0), (504, 1), (504, 2)), entry_delay=36),
+    "e1-jump": Case(720, ((0, "special:3"), (4, "defense:1")), ("moving:0",),
+                    ((500, 700, 1), *EXTRA_TWICE), DROP_TWICE,
+                    deployments=((504, 1),), entry_delay=36),
+    "e1-nitro": Case(720, ((3, "special:4"), (0, None)), ("moving:0",),
+                     EXTRA_TWICE, entry_delay=36),
+    "e1-fragments": Case(1360, ((6, "defense:5"), (0, None)), ("shots:8",),
+                         ((500, 506, 129), (506, 615, 1), (564, 570, 128)),
+                         deployments=((504, 0),), entry_delay=36, predicates=True),
+}
+
+
 PLANS = {
+    **{key: dataclasses.replace(value, equipment=True) for key, value in EQUIPMENT.items()},
+    "e1-layer": Case(1020, ((0, "weapon:4"), (0, None)), ("shots:1",), FIRE_TWICE,
+                     pose="1000000,1450000,500000,1900000,-323290,946300",
+                     world=10, extra=(fun_capture.DECK,), entry_delay=36, terrain=True),
     "r13-parked": Case(560, ((0, "none"), (0, None)), ("health:0:523:20", "health:0:547:0"),
                        pose=HAZARD, world=46, audio=True),
     "r13-moving": Case(700, ((0, "none"), (0, None)), ("moving:0", "health:0:539:40"),
@@ -108,6 +152,28 @@ PLANS = {
                  DROP, pose=REAR, extra=PENALTY, audio=True),
     "r228": Case(800, ((6, "defense:5"), (4, None)), ("health:0:621:-20", "health:0:741:80"),
                  ((530, 536, 128), (537, 570, 1), (570, 650, 2)), pose=REAR, extra=PENALTY, audio=True),
+    "n4-armor": Case(640, ((4, "none"), (0, None)),
+                     ("moving:0", "moving:1", "health:1:584:55", "health:1:608:60"),
+                     ((500, 640, 1),), ((500, 580, 9), (580, 640, 1)), seed=10182, entry_delay=36,
+                     pickup=(608, 1, 6, 9, 55, 60)),
+    "n4-full": Case(640, ((4, "weapon:7"), (4, "weapon:7"), (4, None)),
+                    ("moving:0", "moving:1", "moving:2", "shots:6"),
+                    ((500, 506, 65), (506, 640, 1)), ((500, 640, 1),),
+                    ((500, 640, 1),), entry_delay=32, pickup=(630, 1, 21, 10, 1, 1)),
+    "n3-busy": Case(640, ((4, "weapon:7"), (4, "weapon:7"), (4, None)),
+                    ("moving:0", "moving:1", "moving:2", "shots:12"),
+                    ((500, 506, 65), (506, 640, 1)), ((500, 506, 65), (506, 640, 1)),
+                    ((500, 640, 1),), entry_delay=32, interaction="busy", pickup=(630, 1, 21, 10, 0, 1)),
+    "n3-persistent": Case(720, ((4, "weapon:8"), (3, "weapon:5"), (4, None)),
+                          ("moving:0", "moving:1", "moving:2", "shots:2"),
+                          ((500, 570, 5), (570, 720, 1), (576, 582, 64)),
+                          ((546, 720, 1), (594, 600, 64)), ((486, 540, 9), (540, 720, 1)),
+                          entry_delay=32, predicates=True, interaction="persistent"),
+    "n3-retarget": Case(720, ((4, "none"), (4, "weapon:8"), (4, "weapon:1")),
+                        ("moving:0", "moving:1", "moving:2", "shots:2"),
+                        ((500, 720, 1),), ((536, 650, 9), (650, 720, 1), (602, 608, 64)),
+                        ((500, 602, 9), (602, 720, 1), (602, 608, 64)),
+                        entry_delay=32, predicates=True, interaction="retarget"),
     "n2-recovery": Case(850, ((4, "special:1"), (0, None)),
                         ("moving:0", "moving:1", "health:1:648:-1", "health:1:768:60"),
                         ((500, 850, 1),), ((500, 560, 9), (560, 850, 1)), recovery=(648, 768, 1, 0)),
@@ -142,6 +208,8 @@ PREPARED = {name: LEGACY[run] for name, run in {
     "r227": "mcr13-r227-cluster-penalty-a",
     "r228": "mcr13-r228-cluster-penalty-b",
 }.items()}
+PREPARED["e1-layer"] = ("e1-layer", 499, 1020, "--world 10 --model0 0 --weapon 2 --model1 0 "
+                        "--fire-tick 504 --hold-until 506 --collision")
 
 
 def replay(name, source, native, dat):
@@ -164,7 +232,16 @@ def replay(name, source, native, dat):
                                      "--end-tick", str(end), *flags.split()])
         except SystemExit as exc:
             raise ValueError(f"failed {name}: {exc}") from exc
-        return fun_oracle.check_pair(target, None, False, native)
+        result = fun_oracle.check_pair(target, None, False, native)
+        from analysis.qa_harness.fun_equipment import deck, prepared_placements
+        capture = fun_capture.load_capture(source)
+        result.update(run=capture.identity, capture_seconds=capture.manifest["seconds"])
+        prepared_placements(capture, (target / "native_pair_replay.stderr").read_text(), name, result)
+        if name == "e1-layer":
+            from analysis.qa_harness import fun_terrain
+            result["equipment"] = deck(capture.checkpoints)
+            fun_terrain.check(capture, target / "native_pair_replay.stderr", result)
+        return result
 
 
 def main():
@@ -191,6 +268,10 @@ def main():
         parser.error("the prepared producer cannot certify independent grid runs")
     if args.local and (not a.exists() or not (b if args.action == "repeat" else DEFAULT_DAT).exists()):
         print("SKIP missing local reference or DAT", args.name)
+        return 77
+    if (args.local and (case.interaction in ("persistent", "retarget") or case.terrain)
+            and not importlib.util.find_spec("unicorn")):
+        print("SKIP optional local Unicorn interpreter unavailable", args.name)
         return 77
     try:
         if args.action == "repeat":

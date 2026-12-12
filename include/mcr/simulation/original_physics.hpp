@@ -185,6 +185,7 @@ struct OriginalProjectileGround {
     float height{};
     std::optional<std::int8_t> layer;
     bool below_ground{};
+    std::optional<std::uint32_t> face_index{};
 };
 
 // Triangle containment of the original's two ground queries, with the x87 precision

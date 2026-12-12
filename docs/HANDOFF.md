@@ -11,25 +11,30 @@ tags:
 
 # Project handoff
 
-**Current milestone — differential state oracle.** Use the
-[replay commands](QA-HARNESS.md#differential-state-oracle) and
-[measured scope](../analysis/evidence/QA-STATE-ORACLE.md) before changing
-simulation behavior. CTest covers the schema without media. The full gate
-uses private ORC1 captures, the canonical DAT and a headless producer.
-The [readiness plan](QA-OPPONENT-READINESS.md) tracks the remaining
-work before opponent AI. The [suite](QA-HARNESS.md#run-a-comparison-suite)
-checks independent world-41 grid scripts, including pair phases,
-both RNG streams and world slots. Nine prepared windows have fresh
-references. Four additional [driving boundaries](../analysis/evidence/QA-STATE-ORACLE.md#driving-boundaries-and-recovery)
-pass through reverse, loss and recovery of grip, spin and Time Trial
-reactivation. The [Versus handoff](QA-HARNESS.md#recorded-versus-decisions)
-replays one full Easy lap with P1 driving from recorded commands.
-Route identity, the moving Ram-Booster control and 1,728 isolated
-upgrade configurations now have separate checks. [N2 and E3](../analysis/evidence/QA-STATE-ORACLE.md#two-driver-actions-and-recovery)
-exercise swapped and simultaneous actions, P1 reactivation and 60
-isolated credit and damage trials. Keep live decisions
-disabled until the remaining interaction matrix passes. A filtered
-pass cannot certify the full matrix.
+**Next milestone — compare one driving opponent offline.** Use the
+[Versus handoff](QA-HARNESS.md#recorded-versus-decisions) for Easy,
+course 0. Keep the recorded P1 commands driving the full lap. Compare
+the candidate at the refresh before `0x403ddd`. Check the 3,000 held
+decisions as well as the 1,002 refreshes. The native substitution
+control must isolate P1 at tick 360. Recover history, lookahead,
+relative car reads and difficulty before enabling live decisions.
+Keep purchases, tactics and additional computer drivers separate.
+
+The [readiness checklist](QA-OPPONENT-READINESS.md) links to the
+[suite](QA-HARNESS.md#run-a-comparison-suite) and [evidence](../analysis/evidence/QA-STATE-ORACLE.md).
+Use case filters while editing. Require unfiltered certification with
+the canonical private inputs at handoff. The [equipment matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md#opponent-readiness-windows)
+distinguishes independent grids, prepared writes, isolated x86 blocks
+and synthetic controls. These runs cover three moving drivers, shared
+shot order and consecutive Keep grids. Natural saturation, all terrain
+combinations, player-to-player flag theft and universal bit equality
+remain open.
+
+[Local readiness validation](../analysis/evidence/QA-STATE-ORACLE.md#readiness-validation)
+passed 74/74 checks. Dev passed 202/203, core 195/197 and Python
+315/315. Both presets lacked the historical projection fixture.
+Core also disables MSD. Neither exception is a pass. Revalidate
+the candidate after any change to the covered behavior.
 
 **MCR-13 combat and equipment parity, merged in PR #23.** Solo Fun Mode runs the local
 human as participant 0 through the owner-aware code that `CombatScenario`
@@ -139,22 +144,13 @@ restore their respective maxima after 120 inactive updates.
 The [terrain matrix](../analysis/evidence/MCR-13-TERRAIN-SLOPE-MATRIX.md)
 has 109/120 observed cells. The 57 world-43 replays use recorded vehicle states.
 
-**Local validation on 2026-12-11.** Dev passed 134 tests and core passed 127,
-including 24 and 22 canonical asset checks respectively. Both presets skipped
-`native-race-projection-local-capture` for missing fixtures. Only core disables
-`msd-local-asset`. Python passed 252 of 254 tests with the local
-Wine SendInput helper built.
-Two cached left-turn runs were absent. All 33 Fun mode and track combinations
-passed under Xvfb, along with controlled Deathmatch destruction and respawn,
-Missile with Ammo Up, and the upgraded drive fixture.
-
-Next, capture a barrier hit at the attribution cutoff and a type-2 hazard after
-opponent damage. Check natural shared-pool saturation and expiry, high-speed
-Ram-Booster collisions, remaining equipment combinations and presentation
-against the [parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md) and
-[equipment inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
-The world-40 entry fault and the airborne rear-deployment restriction block
-eleven terrain cells. Keep the PR in draft pending the remaining evidence.
+**Remaining combat research.** The [isolated E3 blocks](../analysis/evidence/QA-STATE-ORACLE.md#isolated-damage-and-credit-branches)
+exercise the attribution cutoff and type-2 hazard. Natural reproductions,
+shared-pool saturation, further equipment combinations and presentation
+remain separate follow-ups. See the [parity matrix](../analysis/evidence/MCR-13-PARITY-MATRIX.md)
+and [equipment inventory](../analysis/evidence/MCR-13-EQUIPMENT-INVENTORY.md).
+The world-40 entry fault and airborne rear-deployment restriction still
+block eleven terrain cells.
 
 ## Current implementation
 
@@ -173,7 +169,7 @@ eleven terrain cells. Keep the PR in draft pending the remaining evidence.
   credited eliminations in the kill column (D-21).
 - Repeated-launch and consecutive-match CTF world-41 runs
   (`20261206T211747Z-2084631`, `20261206T212313Z-2091750`) confirm `0x4191a7`
-  seeds `0x46f1ec` from `timeGetTime()` once at launch, varying initial flag
+  seeds `0x46f1ec` from `GetTickCount()` once at launch, varying initial flag
   XYZ across fresh launches and advancing `0x46f1ec` without re-seeding across
   consecutive matches. The same consecutive run also confirms the CTF
   two-button Pause -> Cancel race -> Race results -> Overall Rating -> Fun
@@ -1126,7 +1122,7 @@ detail stays in [MCR-10-HISTORY.md](MCR-10-HISTORY.md).
 
 Next work, in priority order:
 
-1. Continue the [differential readiness checks](QA-OPPONENT-READINESS.md).
+1. Compare P1 decisions offline on the [recorded lap](QA-HARNESS.md#recorded-versus-decisions).
    Off-map background repetition during the course-4 fall remains open.
 2. Extend collision coverage beyond barriers: obstacles, high speed and
    height-aware cases.

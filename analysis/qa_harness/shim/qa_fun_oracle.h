@@ -27,7 +27,10 @@ static void oracle_rng(uint32_t kind, uint32_t site, uint32_t before, uint32_t c
         oracle_bad = 1U;
         return;
     }
-    const uint32_t row[] = {oracle_draws++, oracle_phase, g_call_seq, kind, site,
+    /* The second allocation pass precedes hook_init_step. Its first X
+     * sample starts the new setup phase while the old call count is live. */
+    if (g_fun_second_end && g_fun_matches == 1U && site == 0x421b78U) oracle_phase = 0U;
+    const uint32_t row[] = {oracle_draws++, oracle_phase, oracle_phase ? g_call_seq : 0U, kind, site,
                             before, count, after, value};
     oracle_append(&file, QA_IO_DIR "\\fun_oracle_rng.bin", row, sizeof(row));
 }

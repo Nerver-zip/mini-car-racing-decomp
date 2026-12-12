@@ -207,17 +207,32 @@ bool FunExtraFrontHost::is_live_fire(std::size_t index) const {
     return index < hosted_.size() && hosted_[index].spec.live_fire;
 }
 
+std::array<bool, 3U> FunExtraFrontHost::fire_input(const Hosted& shooter) const {
+    if (!inputs_enabled_) return {};
+    if (shooter.spec.live_fire) return shooter.live_held;
+    if (updates_ < shooter.spec.fire_script.size())
+        return shooter.spec.fire_script[static_cast<std::size_t>(updates_)];
+    return {};
+}
+
+void FunExtraFrontHost::launch_into(FunFrontProjectileWorld& manager, OriginalSmokePool* smoke) {
+    for (std::uint8_t id = 1; id < 8; ++id) {
+        for (auto& shooter : hosted_) {
+            if (shooter.spec.id != id) continue;
+            const auto requested = fire_input(shooter);
+            const auto held = shooter.spec.live_fire
+                ? shooter.front.trigger().sample(updates_, requested) : requested;
+            shooter.front.world().launch_into(manager, shooter.car, shooter.spec.muzzle_half_extent,
+                shooter.equipment, held, shooter.front.trigger().advance(held), smoke);
+        }
+    }
+    ++updates_;
+}
+
 void FunExtraFrontHost::step(std::span<const FunFrontProjectileWorld::Target> external_targets) {
     for (std::size_t i = 0; i < hosted_.size(); ++i) {
         auto& shooter = hosted_[i];
-        std::array<bool, 3U> held{};
-        if (inputs_enabled_) {
-            if (shooter.spec.live_fire)
-                held = shooter.live_held;
-            else if (updates_ < shooter.spec.fire_script.size())
-                held = shooter.spec.fire_script[static_cast<std::size_t>(updates_)];
-        }
-
+        const auto held = fire_input(shooter);
         std::vector<FunFrontProjectileWorld::Target> targets(external_targets.begin(),
                                                              external_targets.end());
         for (std::size_t j = 0; j < hosted_.size(); ++j) {

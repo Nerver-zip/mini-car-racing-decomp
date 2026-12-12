@@ -31,6 +31,7 @@ import json
 import math
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -240,6 +241,8 @@ def main() -> int:
     ap.add_argument("--oracle-seed", type=int, help="capture a complete Fun v2 run with this launch seed")
     ap.add_argument("--require-event", action="append", default=[],
                     help="required oracle event predicate, repeatable")
+    ap.add_argument("--entry-delay", type=int, default=0,
+                    help="extra seconds before menu selection after the intro (0..90)")
     ap.add_argument("--selector-gap", type=int, default=3, help="seconds between vehicle selector clicks")
     ap.add_argument("--gap", type=int, default=6, help="seconds between garage clicks")
     ap.add_argument("--model", type=int, default=0,
@@ -301,6 +304,7 @@ def main() -> int:
                     help="extra shim config line (FUN_* preparation keys, e.g. FUN_PREPARE_CAR=1, "
                          "FUN_PREPARE_ACTIVE_ARMOR=1, FUN_PREPARE_FRONT_TICK=600); appended "
                          "verbatim after the preset lines")
+    ap.add_argument("--face-trace", action="store_true", help="capture projectile terrain decisions")
     ap.add_argument("--iso", default="/mnt/asphalt")
     args = ap.parse_args()
     oracle = args.oracle_seed is not None
@@ -311,6 +315,8 @@ def main() -> int:
             ap.error("declare at least one --require-event for an oracle capture")
         try:
             fun_capture.verify_events(args.require_event, players=args.drivers, end=args.end_tick)
+            fun_capture.verify_purchases([(args.model, args.buy), (args.model1, args.buy1),
+                                          (args.model2, args.buy2)][:args.drivers])
         except ValueError as err:
             ap.error(str(err))
         args.rear_trace = args.special_trace = True
@@ -330,10 +336,14 @@ def main() -> int:
                           world=args.world, selector_gap=args.selector_gap)
     except ValueError as err:
         raise SystemExit(f"route: {err}")
-    route = [(t, x, y) for t, x, y, _ in plan]
+    if not 0 <= args.entry_delay <= 90:
+        ap.error("--entry-delay must be between 0 and 90")
+    # Timed garage clicks run independently of the gated intro. Give the
+    # latter time to finish on busy hosts without touching any race input.
+    route = [(t if name == "@visible" else t + args.entry_delay, x, y) for t, x, y, name in plan]
     screens = [name for _, _, _, name in plan]
     if args.capture_screens:
-        for sec, _, _, name in plan:
+        for (sec, _, _), name in zip(route, screens, strict=True):
             if name != "@visible" and sec - 1 not in args.capture_at:
                 args.capture_at.append(int(sec) - 1)
     gate_dir = Path(args.gate_refs).resolve() if args.gate_refs else None
@@ -380,6 +390,8 @@ def main() -> int:
         "FUN_TRACE=1", "FUN_DUEL_POSE_TRACE=1", "FUN_COLLISION_TRACE=1", "FUN_DUEL_EMP_TRACE=1",
         "FUN_PROJ_STATE_FROM=480", f"FUN_PROJ_STATE_TRACE={args.end_tick}",
     ]
+    if args.face_trace:
+        lines += ["FUN_FACE_TRACE=1"]
     if args.d27_probe:
         lines += ["FUN_D27_PROBE=1"]
     if args.contact_probe:
@@ -397,7 +409,7 @@ def main() -> int:
         key, sep, value = extra.partition("=")
         if any(ord(c) < 32 for c in extra) or key.startswith("FUN_ORACLE_"):
             ap.error("invalid or reserved shim option")
-        if oracle and not (key.startswith("FUN_PREPARE_") or key == "FUN_CAPTURE"):
+        if oracle and not (fun_capture.setup_line(extra) or key == "FUN_CAPTURE"):
             ap.error(f"undeclared oracle configuration override: {key}")
         if (not sep or not (key.startswith("FUN_") or key == "SCENE_DUMP") or
                 key in ("FUN_TRACE", "SCENE_DUMP") and value != "1"):
@@ -499,6 +511,7 @@ def main() -> int:
             "weapon_round": "none (the garage purchase is the only weapon source)"},
         "capture_at_seconds": args.capture_at,
         "rear_trace": args.rear_trace,
+        "face_trace": args.face_trace,
         "d27_probe": args.d27_probe,
         "contact_probe": args.contact_probe,
         "special_trace": args.special_trace,
@@ -523,16 +536,17 @@ def main() -> int:
         "status": "running",
     }
     if oracle:
-        prepared = pose_values is not None or any(x.startswith("FUN_PREPARE_") for x in args.shim)
+        prepared = pose_values is not None or any(map(fun_capture.setup_line, args.shim))
         contract = {
-            "schema": fun_capture.SCHEMA, "mode": "deathmatch", "world": args.world,
+            "schema": fun_capture.SCHEMA, "mode": "deathmatch",
+            "world": 10 if fun_capture.DECK in args.shim else args.world,
             "class": "prepared" if prepared else "input-only", "seed": args.oracle_seed,
             "stride": 1000000000, "start": 0, "end": args.end_tick, "phases": ["grid", "init", "post"],
             "roster": [[args.model, args.buy], [args.model1, args.buy1], [args.model2, args.buy2]][:args.drivers],
             "controls": [p0_spans, p1_spans, p2_spans][:args.drivers],
             "config_sha256": sha256(config), "events": args.require_event,
             "channels": list(fun_capture.CHANNELS),
-            "setup": [line for line in lines if line.startswith("FUN_PREPARE_")],
+            "setup": [line for line in lines if fun_capture.setup_line(line)],
             "profile_sha256": manifest["seeded_profile_sha256"], "shim_sha256": manifest["shim_dll_sha256"],
         }
         plan_file = session / "plan.json"
@@ -541,7 +555,11 @@ def main() -> int:
         manifest["schema"] = contract["schema"]
         fun_capture.check_plan(json.loads(plan_file.read_text()), json.loads(json.dumps(manifest)),
                                config.read_text())
+    def interrupted(signum, _frame):
+        raise SystemExit(128+signum)
+
     started = time.time()
+    prior_term = signal.signal(signal.SIGTERM, interrupted)
     try:
         PROFILE.write_bytes(seeded)
         if sha256(PROFILE) != manifest["seeded_profile_sha256"]:
@@ -556,11 +574,15 @@ def main() -> int:
                 manifest["evidence_dir"] = line.split(": ", 1)[1].strip()
     except subprocess.TimeoutExpired:
         manifest["status"] = "timeout"
+    except (SystemExit, KeyboardInterrupt):
+        manifest["status"] = "interrupted"
+        raise
     finally:
         if backup.exists():
             shutil.copy2(backup, PROFILE)
         elif PROFILE.exists():
             PROFILE.unlink()
+        signal.signal(signal.SIGTERM, prior_term)
         manifest["profile_restored"] = (sha256(PROFILE) if PROFILE.is_file() else None) == before_hash
         manifest["seconds"] = round(time.time() - started, 1)
         evidence = manifest.get("evidence_dir")

@@ -53,16 +53,22 @@ int main() {
         // start at 0xd2f65b55 and select object frames 0 and 2.
         std::uint32_t rng = 0xd2f65b55U;
         FunRearMineWorld world(15.0F, &rng);
+        unsigned frame_draws{};
+        world.set_cosmetic_rng(&rng, {[](void* count, FunCosmeticDraw site, std::uint32_t before,
+                                         std::uint32_t result, std::uint32_t after) noexcept {
+            if (site == FunCosmeticDraw::course_object && next_fun_cosmetic_random(before) == result &&
+                before == after) ++*static_cast<unsigned*>(count);
+        }, &frame_draws});
         auto owner = vehicle_at(0.0, 0.0);
         FunRefillState eq{}; eq.rear_remaining = 4U;
         (void)world.deploy(owner, eq, 0U, 0, true);
         check(rng == 0xd2f65b55U, "animated mine placement consumes no cosmetic draw");
         (void)world.deploy(owner, eq, 0U, 1, true, false);
-        check(rng == 0xd2f65b55U, "refused rear-object placement consumes no cosmetic draw");
+        check(rng == 0xd2f65b55U && frame_draws == 0, "refused rear-object placement consumes no cosmetic draw");
         (void)world.deploy(owner, eq, 0U, 1, true);
         (void)world.deploy(owner, eq, 0U, 2, true);
         check(world.mines().size() == 3U && world.mines()[1].animation_frame == 0U &&
-                  world.mines()[2].animation_frame == 2U && rng == 0xa2974c77U,
+                  world.mines()[2].animation_frame == 2U && rng == 0xa2974c77U && frame_draws == 2,
               "oil and glue consume the shared original cosmetic sequence");
         check(fun_rear_random_frame(0U) == 0U && fun_rear_random_frame(32766U) == 9U &&
                   fun_rear_random_frame(32767U) == 10U,

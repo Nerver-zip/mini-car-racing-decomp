@@ -11,7 +11,7 @@ import sys
 import time
 
 from . import drive_oracle as drive, fun_cases, fun_capture, fun_grid, fun_repeat
-from . import damage_oracle, upgrade_oracle, versus_capture, versus_replay
+from . import damage_oracle, keep_oracle, pool_oracle, upgrade_oracle, versus_capture, versus_replay
 from .build_shim import REPO_ROOT
 from .drive_events import BOUNDARIES, ROUTES
 from .scenario import PRESETS, resolve_scenario, summary_dict
@@ -21,20 +21,52 @@ ROOT = REPO_ROOT / "analysis/raw/qa-harness"
 CONTROLS = ("left_turn", "brake_reverse", "wall_hit", "c4_ramp_booster_jump",
             "bridge_c10_round_trip_s20", "c27_volcanic_ground_s20", "lap_c0_finish_full_s20")
 GRID = ("n1", "n1-control", "moving-ram", "moving-ram-control",
-        "n2-p0", "n2-p1", "n2-both", "n2-recovery")
+        "n2-p0", "n2-p1", "n2-both", "n2-recovery",
+        "n3-busy", "n3-persistent", "n3-retarget", "n4-armor", "n4-full", *fun_cases.EQUIPMENT)
+KEEP = ("n4-keep", "repeat-n4-keep")
+RESTART = ("mcr_fun_mode_session_tests", "mcr_fun_objective_candidates_tests")
 VERSUS = ("commands-versus", "p1-substitution", "computer-lap")
 SYNTHETIC = ("test_state_oracle.py", "test_fun_capture.py", "test_fun_pair_compare.py",
-             "test_damage_oracle.py", "test_oracle_suite.py", "test_race_commands.py", "mcr_fun_vehicle_collision_pass_tests")
+             "test_damage_oracle.py", "test_oracle_suite.py", "test_race_commands.py", "test_pool_oracle.py",
+             "test_fun_shot_motion.py", "test_keep_oracle.py", "mcr_fun_vehicle_collision_pass_tests",
+             "mcr_combat_scenario_tests", *RESTART)
 ROUTE_REPEAT = "repeat-route-c0_start_return"
 REPEATS = ("repeat", ROUTE_REPEAT, "repeat-n1", "repeat-n1-control", "repeat-r225",
-           "repeat-n2-recovery", "repeat-computer-lap")
-CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, "e2", "e3-branches")
-# The readiness plan requires each of these independent comparisons. Until
-# there is an executable adapter, a complete certification must fail closed.
-OUTSTANDING = ("ordered-events-rng",
-               "n3", "n4", "e1", "e4")
+           "repeat-n2-recovery", "repeat-n3-busy", "repeat-n3-persistent", "repeat-e1-layer", "repeat-computer-lap", KEEP[1])
+CACHED = (*CONTROLS, *BOUNDARIES, *ROUTES, *fun_cases.PREPARED, *GRID, *VERSUS, KEEP[0], "e2", "e3-branches", "e4-pool")
 PROFILES = {"synthetic": SYNTHETIC, "cached": CACHED,
-            "certification": (*SYNTHETIC, *CACHED, *REPEATS, *OUTSTANDING)}
+            "certification": (*SYNTHETIC, *CACHED, *REPEATS)}
+
+# Each entry is a dependency on an actual comparison, not a separate passing
+# case. Never count a shared window twice in the suite denominator.
+MATRIX = {
+    "H1": (*SYNTHETIC, *REPEATS),
+    "H2": ("n1", "n1-control", "repeat-n1", "repeat-n1-control", "n2-recovery"),
+    "H3": (*CONTROLS, *BOUNDARIES, *ROUTES, "moving-ram", "moving-ram-control"),
+    "H4": (*GRID, *fun_cases.PREPARED, *KEEP, "e4-pool", "computer-lap", "repeat-n3-persistent"),
+    "N1": ("n1", "n1-control"),
+    "N2": ("n2-p0", "n2-p1", "n2-both", "n2-recovery", "repeat-n2-recovery"),
+    "N3": ("n3-busy", "n3-persistent", "n3-retarget", "repeat-n3-busy", "repeat-n3-persistent",
+           "mcr_combat_scenario_tests"),
+    "N4": ("n3-busy", "n4-armor", "n4-full", *KEEP, *RESTART),
+    "E1": (*fun_cases.EQUIPMENT, "e1-layer", "repeat-e1-layer", "n3-busy", "n3-persistent",
+           "n3-retarget", "r226", "armor-control", "moving-ram", "moving-ram-control"),
+    "E2": ("e2",),
+    "E3": ("e3-branches", "n2-recovery", "r13-parked", "r13-moving", "r20", "r225", "r227", "r228"),
+    "E4": ("e4-pool", "n3-busy", "e1-fragments", "r225"),
+    "H6": (*VERSUS, "repeat-computer-lap", "test_race_commands.py"),
+}
+MATRIX["H5"] = tuple(dict.fromkeys(case for row in ("N1", "N2", "N3", "N4", "E1", "E2", "E3", "E4")
+                                   for case in MATRIX[row]))
+
+
+def coverage(reports):
+    success = {item["case"] for item in reports if item["status"] == "PASS"}
+    rows = {}
+    for key, required in MATRIX.items():
+        missing = [case for case in required if case not in success]
+        rows[key] = dict(passed=len(required)-len(missing), required=len(required), missing=missing)
+    return rows
 
 
 def synthetic(name, build):
@@ -46,7 +78,8 @@ def synthetic(name, build):
     log = run.stdout + run.stderr
     if run.returncode or "skipped=" in log:
         raise ValueError(f"synthetic check failed or skipped: {log[-1000:]}")
-    return dict(status="PASS", mode="synthetic", evidence_class="synthetic")
+    return dict(status="PASS", mode="synthetic", evidence_class="synthetic",
+                producer_sha256=fun_capture.digest(Path(cmd[-1])))
 
 
 def drive_case(name, args, controls=None):
@@ -80,6 +113,12 @@ def evaluate(name, args):
         return synthetic(name, args.build)
     if name in CONTROLS + BOUNDARIES + ROUTES + ("repeat", ROUTE_REPEAT):
         return drive_case(name, args)
+    if name in KEEP:
+        root = args.root / "readiness"
+        return keep_oracle.check(root / "keep-a", args.build / "mcr_fun_grid", drive.DEFAULT_DAT,
+                                 root / "keep-b" if name in REPEATS else None)
+    if name == "e4-pool":
+        return pool_oracle.check(args.build / "mcr_pool_oracle")
     if name == "e3-branches":
         return damage_oracle.check(args.build / "mcr_damage_oracle")
     if name == "e2":
@@ -95,8 +134,6 @@ def evaluate(name, args):
             return versus_replay.repeat(root / "versus-lap", root / "versus-lap-repeat")
         action = versus_replay.substitution if name == "p1-substitution" else versus_replay.check
         return action(root / "versus-lap", args.build / "mcr_versus_replay", drive.DEFAULT_DAT)
-    if name in OUTSTANDING:
-        raise ValueError("required comparison has no verified adapter")
     case_name = name.removeprefix("repeat-")
     case = fun_cases.PLANS[case_name]
     src = args.root / "readiness" / (case_name + "a")
@@ -107,7 +144,7 @@ def evaluate(name, args):
         result = fun_grid.check(src, args.build / "mcr_fun_grid", drive.DEFAULT_DAT, case)
     else:
         result = fun_cases.replay(name, src, args.build / "mcr_fun_pair_replay", drive.DEFAULT_DAT)
-    result.update(required_events=list(case.events), drivers=len(case.roster))
+    result.update(required_events=list(case.events), drivers=len(case.roster), world=case.world)
     return result
 
 
@@ -130,11 +167,13 @@ def run_suite(args):
     counts = Counter(r["status"] for r in reports)
     passed = counts["PASS"]
     invalid = counts["INVALID"]
-    complete = len(required) == passed and not args.case
+    matrix = coverage(reports)
+    complete = (len(required) == passed and not args.case and
+                all(not row["missing"] for row in matrix.values()))
     return dict(schema=SCHEMA, profile=args.profile, required=len(required), selected=len(names),
                 completed=passed+counts["DIVERGED"], passed=passed, invalid=invalid,
                 diverged=counts["DIVERGED"], filtered=bool(args.case),
-                certified=complete and args.profile == "certification",
+                certified=complete and args.profile == "certification", coverage=matrix,
                 status="INVALID" if invalid else "PASS" if passed == len(names) else "DIVERGED",
                 seconds=round(time.monotonic()-started, 6), reports=reports)
 

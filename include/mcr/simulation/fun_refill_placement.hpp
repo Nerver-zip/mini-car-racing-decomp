@@ -10,7 +10,7 @@
 
 namespace mcr::simulation {
 
-enum class PickupDraw { face, first_edge, second_edge, between };
+enum class PickupDraw { face, first_edge, second_edge, between, objective };
 struct PickupObserver {
     using Callback = void (*)(void*, PickupDraw, std::uint32_t, std::uint32_t, std::uint32_t) noexcept;
     Callback record{};

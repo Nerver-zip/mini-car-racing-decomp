@@ -8,9 +8,11 @@ namespace mcr::simulation {
 namespace {
 
 void append(CombatCueLog* log, audio::CombatCue cue, std::int32_t weapon_id, std::uint64_t tick,
-            bool has_position, std::array<float, 2U> position) noexcept {
+            bool has_position, std::array<float, 2U> position, std::uint8_t owner = 0U) noexcept {
     if (!log) return;
-    log->push({cue, weapon_id, tick, has_position, position});
+    CombatCueEvent event{cue, weapon_id, tick, has_position, position};
+    event.source_participant = owner;
+    log->push(event);
 }
 
 } // namespace
@@ -94,7 +96,7 @@ void emit_ordered_projectile_cues(CombatCueLog* log,
     for (const auto& request : requests) {
         if (request.kind == FunProjectileCueKind::shield) {
             if (include_hits) append(log, audio::CombatCue::shield_block, request.weapon_id,
-                                     tick, true, request.position);
+                                     tick, true, request.position, request.owner);
             continue;
         }
         if (request.kind == FunProjectileCueKind::vehicle) {
@@ -102,7 +104,7 @@ void emit_ordered_projectile_cues(CombatCueLog* log,
             const auto cue = request.weapon_id == 9 ? audio::CombatCue::rear_explode
                                                      : audio::CombatCue::front_impact;
             if (request.weapon_id >= 0 && request.weapon_id <= 9)
-                append(log, cue, request.weapon_id, tick, true, request.position);
+                append(log, cue, request.weapon_id, tick, true, request.position, request.owner);
             continue;
         }
         CombatCueEvent event;
@@ -111,6 +113,7 @@ void emit_ordered_projectile_cues(CombatCueLog* log,
         event.tick = tick;
         event.has_position = true;
         event.position = request.position;
+        event.source_participant = request.owner;
         event.terrain_reason = request.kind == FunProjectileCueKind::ground ? audio::TerrainExpiry::ground
             : request.kind == FunProjectileCueKind::edge ? audio::TerrainExpiry::edge
                                                         : audio::TerrainExpiry::lifetime;
@@ -118,7 +121,8 @@ void emit_ordered_projectile_cues(CombatCueLog* log,
     }
 }
 
-void resolve_projectile_cue_sounds(CombatCueLog& log, std::uint32_t& rng) noexcept {
+void resolve_projectile_cue_sounds(CombatCueLog& log, std::uint32_t& rng,
+                                   FunCosmeticObserver observer) noexcept {
     for (auto& event : log.mutable_events()) {
         const bool terrain = event.cue == audio::CombatCue::terrain_impact;
         const bool vehicle = event.cue == audio::CombatCue::front_impact ||
@@ -128,7 +132,10 @@ void resolve_projectile_cue_sounds(CombatCueLog& log, std::uint32_t& rng) noexce
             continue;
         if (!(terrain ? audio::find_terrain_impact(event.weapon_id)
                       : audio::find_front_impact(event.weapon_id))) continue;
+        const auto before = rng;
         const auto draw = next_fun_cosmetic_random(rng);
+        observer.observe(terrain ? FunCosmeticDraw::projectile_terrain : FunCosmeticDraw::projectile_vehicle,
+                         before, rng);
         event.resolved_sound = audio::projectile_impact_sound_for_draw(event.weapon_id, terrain, draw);
     }
 }

@@ -146,7 +146,7 @@ build/dev/mcr_fun_objective_candidates_asset_tests /mnt/asphalt/datfile.dat
 ## Repeated launches and consecutive matches
 
 Static disassembly of `0x41917c..0x4191a7` shows the original calls
-`timeGetTime()` (`0x45c088`) and seeds `0x46f1ec` via `0x44ebf0` once at
+`GetTickCount()` (`0x45c088`) and seeds `0x46f1ec` via `0x44ebf0` once at
 session/coordinator entry. Two isolated world-41 CTF runs (`20261206T211747Z-2084631`
 and `20261206T212313Z-2091750`, profile restored to `f3e2723dd2...`) verify:
 

@@ -211,8 +211,8 @@ The count at +0x60b8 is checked against 500 at `0x411455..0x41145b`
 (RVA `0x11455`, [capacity](MCR-13-LASER-PRESENTATION.md)). The recorder
 keeps those active rows in manager order and checks the old eight-row
 prefix independently. The [clock seed](MCR-12-FUN-CANDIDATE-LIST.md)
-call at `0x4191a7` reaches `0x44ebf0` (RVA `0x4ebf0`). V2 sets the
-argument to 10000 at this call only. The seed routine resets the counter
+call at `0x4191a7` reaches `0x44ebf0` (RVA `0x4ebf0`). The early v2 cases set the
+argument to 10000 at this call only. Later overrides appear below. The seed routine resets the counter
 at `0x46f1f0`. Draws through `0x44ec20` including the `0x41c120` thunk
 use the gameplay word at `0x46f1ec`. Draws through `0x44fcb0` use the
 cosmetic word at `0x470c4c`. The recorded ordinals include the seed.
@@ -671,3 +671,223 @@ Health, source, clocks, protection, penalty, cooldown, destruction,
 both scores and the two victim-column cells matched exactly. This
 single-step result excludes barrier geometry, other eligibility modes
 and playback. The natural reactivation observation comes from N2.
+
+## Shared state and equipment
+
+Use the executable SHA-256 at the top of this note, image base
+`0x400000`. The addresses below are VAs. The run ID names the isolated
+runner directory. See [the case index](MCR-13-PARITY-MATRIX.md#opponent-readiness-windows)
+and [protocol](../../docs/QA-HARNESS.md#shared-state-and-equipment).
+The `mcr.fun-grid.v3` replay takes initial data and each driver's controls
+from the scenario. It compares the grid, neutral initialization and
+every subsequent tick. The 64 per-car fields include all three front
+slots, the rear and extra slots, levels, protection, action latch,
+timers, pose and motion. Scripted Deathmatch has no lap progression.
+Use RTE1 and Versus for route checks.
+
+### Global order and three moving drivers
+
+In `n3-busy` (`20261212T113732Z-2888943`), the first failed field was
+P0 front ammo at tick 500, original 1 and native 0. At
+`0x40af0e..0x40af24` the edge uses car `+0x89c` and `+0x8a0`.
+The six-tick poll in RVA `0x47f50` calls RVA `0xd2b0`. The coordinator
+consumes the action at `0x4203c9`. The sampled bit remained zero at
+500–503, one at 504–509 and zero at 510. The grid and live human input
+now sample before detecting edges. Historical already-sampled scripts
+retain their original boundary.
+
+P0 and P1 each launch six ID 5 shots at 504. RVA `0x117c0` processes
+the shared array in slot order. The first six owners are P0, followed
+by six P1. Departures at 584, 588, 591, 596, 600, 604, 608, 611,
+614, 617, 621 and 624 exercise last-slot replacement. The native driver
+now launches all owners before the manager runs. It keeps owner views
+for callbacks. The trace records each call from `0x4117ff` to RVA
+`0x11b40`, with the shot before and after and the visible candidates.
+The manager made 1,222 calls. Peak live count was 12. Maximum absolute
+post-shot Y error was 8.35e-7 rounded up. The 120 gameplay draws and 15
+cosmetic draws include 12 at `0x412915`. The synthetic eight-driver
+test exercises 48 simultaneous shots. Neither run fills the 500 slots.
+
+In `n3-persistent` (`20261212T120849Z-2916111`), the P1 ID 8 projectile
+hit P0 at 620 and P2 at 633, retaining mask 5. The observer at
+`0x4118f8` collects ordered predicates before the immunity and prior
+hit tests at `0x4118fd..0x411943`. There were 475 predicates and four
+accepted contacts. In `n3-retarget` (`20261212T121418Z-2922901`), P1's
+single ID 1 changed from P2 to P0 at 613 after the two launches at 606.
+There were 213 predicates and three contacts. The [selector](../qa_harness/fun_shot_motion.py)
+executes the original selection block from `0x411b40` to `0x411c65`
+on the original pre-call inputs, stopping before steering. The result
+in EAX is compared to the native target. Neither target nor candidate
+positions are supplied to the C++ update. Both scripts cover 723 samples.
+A direct hit can consume a cosmetic draw at `0x412691`.
+
+### Pickup controls and Keep restart
+
+At 630 in `n3-busy`, P1's Ammo Up in slot 21 raised the empty count to
+one. In `n4-full` (`20261212T122013Z-2929913`) P1 withheld fire and
+the count stayed at one. Both cases consumed and replaced the pickup.
+In `n4-armor` (`20261212T115631Z-2905329`, seed 10182) P1 had 55 HP
+after contact at 584 and 60 after slot 6 at 608. The three windows
+each have 643 samples. The reference identifies replacement by slot
+lifetime reset and collector by event-clock reset, including full
+inventory. See `0x40ffd5..0x410003` for event 5 and `0x410034` for
+event 4. RVA `0xeb50` sets `+0x9c8 + 4 * event` to 180. Each observed
+replacement consumed four gameplay draws at `0x422e56`, `0x422e77`,
+`0x422e94` and `0x422eb1`. Ambiguous simultaneous collectors require
+additional instrumentation and invalidate this projection.
+
+The launch calls through IAT `0x45c088` at `0x41917c`. The pinned PE
+import table (`objdump -p`, RVA `0x5c088`) names `GetTickCount`.
+The result in EAX is pushed at `0x419188` before the seed call at
+`0x4191a7`. This corrects the clock name in the earlier CTF note.
+The [Keep plan](../qa_harness/keep_capture.py) in
+`20261212T115953Z-2908549` uses the controlled initial clock 10079 and
+one player on world 41. Each match places the pickups with 64 draws and
+uses `0x42308d` for the flag. The flag's initial lifetime includes the
+neutral pass. The dormant clock at coordinator `+0x41458` was 1 before
+possession. The initial native values missed one lifetime update and
+started the clock at zero. See `0x422dbf`, `0x420820` and
+`0x420934..0x420983`. The corrected initialization produces possession
+at 739, score 1 and clock 239. Subsequent points at 979 and every 241
+ticks through 2907 produce a finish at 2908. The next grid retains the
+previously published native face 85. There is no second seed call.
+The gameplay counter progresses from 65 to 130.
+
+The original restarts the same course through race results and overall
+rating. The first update range is 0–3506 and the next is 0–1100,
+totalling 4,612 samples including both starts. The second match has
+neither an award nor a carrier. [The pause dialog](MCR-12-FUN-PAUSE-CANCEL.md)
+offers cancellation and resume. The additional native reset shortcut
+has separate session and seed-once tests, including the asset-backed
+`fun-objective-candidates-local-asset` lifecycle. The original run
+establishes free flag to carrier and a new grid. Player-to-player theft,
+other flag modes and an original shortcut remain outside this result.
+
+### Equipment, terrain and allocation
+
+In world 43 (`20261212T121526Z-2924568`), the original launched ten
+ID 0 rounds at 24-tick intervals from 504 to 720. ID 3 crossed ground
+heights 0 to 0.5. There were 1,139 movement calls. The rear test first
+failed at 504 with two missing draw events even though the final word
+matched. Both oil and glue select a frame at the same `0x40f839` site
+as animated scenery. The observer now emits both without advancing
+again. The refused placement control leaves the stream untouched.
+
+For `e1-layer` (`20261212T122112Z-2931401`), the declared course
+override and pose at 499 are prepared writes. The ID 2 shot crossed
+from layer 1 to 0 at 607 and departed at 984. The original ground
+query passes a triangle through EBP at `0x41225f`. EDI denotes the
+slot. Selection at `0x412264..0x41229b` uses the candidate order and
+height. The [edge oracle](../qa_harness/fun_terrain.py) runs RVA
+`0x12ad0` on captured candidates, reading ESI at `0x412c9f` or the
+miss return at `0x412e43`. Across 481 queries the native ordered
+vertex triples and 18 selected edges agreed, including edge 0 on
+(16,17,18) at 524 and edge 1 on (147,146,148) at 632. The fixture
+covers a single occupied slot and the specific crossing.
+
+Prepared windows additionally compare gameplay placements from the
+grid with exact consumer, ordinal, before, return and after. The nine
+earlier scripts yielded 1,188 gameplay draws and the deck script adds
+116. R20 slot 21 at 596 and R226 slot 11 at 650 both reset the P1
+event clock. R226 changes the protection charge to zero at 529 and
+back to one at 650. Prepared cosmetics remain outside this comparison.
+
+The [allocator trials](../qa_harness/pool_oracle.py) execute the pinned
+RVA `0xf630` with original bucket insertion and cosmetic calls and
+synthetic pool layouts. For 19 requests the selected slots were
+8, 9, 10, 598, 599, 598, 599, 1, 2, 3, 4, refusal, 599 and six further
+refusals. All four layouts compare active counts, eviction, word and
+ordered bucket chains after each request. The 600-flag case cannot
+evict any object. Natural saturation remains unobserved.
+
+### Shared keyboard control
+
+The first mismatch in `e1-jump` (`20261212T123402Z-2947858`) was
+P1 car `+0x89c` at 504. The original returned 24 and the native grid
+reported 16. In the seeded profile the action-3 scancodes at file
+offsets 921 and 1661 are both `0x39`. P1 also pressed X. As described in
+[the keyboard evidence](MCR-13-SPECIAL-ACTIVATION.md), RVA `0x47f50`
+calls `0x42a8f0` per participant at `0x447f9b` before the common latch
+at `0x4480c8`. An empty extra slot still publishes the button. The
+first correction projected one physical keyboard through the initial
+bindings. The mismatch persisted until the native sampler ran before
+the equipment availability check. The two Space presses at 504 and
+534 then matched on both drivers through the 723 samples, including
+P1's rejected requests and P0's landing at 574. This covers the seeded
+keyboard configuration. Other bindings and long held repeats need
+separate evidence.
+
+### Additional witnesses and independent repeats
+
+| Original launch | Case | Observed checkpoint or control |
+| --- | --- | --- |
+| `20261212T121024Z-2918288` | `e1-pair` | Two owners, activation at 504, both empty at 564, last departure at 1224. |
+| `20261212T122127Z-2931917` | `e1-rear` | Three placements at 504, three empty presses at 570. The 116 gameplay and five cosmetic draws agreed. |
+| `20261212T123956Z-2954912` | `e1-nitro` | One activation at 504, rejected second press at 534 and continuous countdown through 672. |
+| `20261212T124136Z-2957478` | `e1-fragments` | P0 model 6, rear ID 4. All eight fragments appear after the pass at 612. Across 1,363 samples the manager made 2,877 calls with 5,754 predicate results. The last departure was 973. |
+| `20261212T114808Z-2897909` | `repeat-n3-busy` | 643 samples with both launch groups, compaction, the replacement and 136 RNG records. |
+| `20261212T123535Z-2949785` | `repeat-n3-persistent` | 723 matching samples including contact tests, candidate poses and global order. |
+| `20261212T123535Z-2949774` | `repeat-e1-layer` | 1,023 matching samples including pre-pose ticks. The terrain channel hashes agreed. |
+| `20261212T124031Z-2955782` | `repeat-n4-keep` | 3,509 then 1,103 matching samples with 69 and 68 RNG records including the initial seed. |
+
+The original executes its own menu and garage navigation. A missed
+selection initially yielded the wrong P0 model for `e1-fragments`.
+A separate launch stopped in the garage. Two interrupted repeats
+provided incomplete evidence. None counted. The input runner now
+leaves six seconds per vehicle selector and nine between equipment
+clicks for these routes. The authorization and isolation checks still
+apply on every launch. The grid is checked against actual parameters
+before comparison. The setup uses no post-grid state corrections.
+
+## Readiness validation
+
+For the [checklist](../../docs/QA-OPPONENT-READINESS.md), the unfiltered
+`mcr.oracle-suite.v1` certification returned `certified=true` with
+74/74 completed and passed. There were 13 synthetic checks, 50 cached
+cases and 11 independent repeats. No invalid or divergent cases.
+All work packages and all eight scenario rows had empty missing lists.
+Filters remain diagnostic only. Use [the suite commands](../../docs/QA-HARNESS.md#run-a-comparison-suite)
+to revalidate the candidate. The PR records the tested commit.
+
+Across the 19 input-only Deathmatch grids there were 14,507 samples,
+110 ordered pair requests, 6,803 shot advances, 371,864 live object
+observations, 2,304 gameplay draws and 921 cosmetic draws. The largest
+absolute difference over the per-car projection was below 8.0e-15.
+The largest post-sweep shot difference was below 8.35e-7. The ten
+prepared motion windows cover 2,619 updates and separately check
+1,304 gameplay draws from setup. These totals exclude the two Keep
+grids. They measure these observations only.
+
+| Local check | Passed | Registered | Outside the passing count |
+| --- | --- | --- | --- |
+| dev | 202 | 203 | Historical projection capture absent |
+| core | 195 | 197 | Same capture absent, MSD disabled in this preset |
+| Python discovery | 315 | 315 | None |
+| Clean source export, core synthetic | 13 | 13 | No game data, private traces or emulator needed |
+
+Documentation and preservation checks passed. Both presets ran the
+available canonical asset checks. The missing
+`native-race-projection-local-capture` and disabled `msd-local-asset`
+remain separate from readiness. The local original-block comparisons
+used Unicorn 2.1.4. A draft CI skip establishes no result.
+
+### Feedback time
+
+The shared Linux host ran each cached group three times from separate
+processes, with DAT verification and JSON output, without Wine or a
+concurrent build. The 29 Fun case reports with recorded capture time
+range from 155.3 to 403.5 s each. Incremental configure and build took
+0.649 s in dev and
+0.622 s in core with
+no compilation pending. Cold builds and capture time are excluded below.
+
+| Cached case group | Wall time in seconds | Median |
+| --- | --- | --- |
+| Unchanged seven driving controls | 5.340, 5.526, 4.067 | 5.340 s |
+| All 50 cached cases | 55.854, 45.013, 45.802 | 45.802 s |
+
+The previous same-host seven-route median was 5.380 s. The small
+difference is within run-to-run variation. Status, tick counts,
+per-field statistics, first differences and available native export
+hashes were stable across the three runs. For daily iteration select
+just the affected case before running the full gate.

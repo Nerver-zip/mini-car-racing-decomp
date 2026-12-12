@@ -13,7 +13,7 @@ FunModeScore::FunModeScore(FunMode mode, std::size_t participant_count)
 void FunModeScore::reset() {
     std::fill(scores_.begin(), scores_.end(), 0);
     carrier_.reset();
-    keep_counter_ = 0;
+    keep_counter_ = 1;
 }
 
 void FunModeScore::credited_elimination(std::size_t attacker, std::size_t victim) {

@@ -681,19 +681,19 @@ reconstruction remains explicitly partial.
 
 ## Simulation verification priority
 
-The [opponent readiness plan](QA-OPPONENT-READINESS.md) breaks this
-sequence into testable changes and defines the handoff to the first
-driving opponent.
+Use the [opponent readiness checklist](QA-OPPONENT-READINESS.md)
+and [suite](QA-HARNESS.md#run-a-comparison-suite) for the handoff.
 
-1. Use the [state oracle](QA-HARNESS.md#differential-state-oracle) to
-   certify new mappings with independent captures and negative tests.
-2. Extend the [measured physics battery](../analysis/evidence/QA-STATE-ORACLE.md)
-   to reverse, destruction and respawn windows. Preserve first failures.
-3. Replace prepared Fun windows progressively with natural multi-driver
-   comparisons of equipment, events, full pools and shared draw order.
-4. Add opponent AI against those stable boundaries, then Championship and
-   the remaining modes. Track global coverage per field and scenario,
-   including separate audio and rendering claims.
+1. Preserve the [physics, recovery and shared-state checks](../analysis/evidence/QA-STATE-ORACLE.md).
+   Run affected cases on each behavior edit. Certify new mappings with
+   independent captures and negative controls.
+2. Compare one Easy course-0 opponent's decisions offline at the
+   [verified boundary](QA-HARNESS.md#recorded-versus-decisions).
+   Keep recorded commands in control through the lap during diagnosis.
+3. Enable live decisions only after the offline comparison passes.
+   Extend equipment, terrain, tactics and multi-opponent coverage
+   before Championship and the remaining modes. Track audio and
+   rendering separately.
 
 ## M2 — Native vertical slice (weeks)
 

@@ -1091,6 +1091,8 @@ if(MCR_BUILD_TESTS)
     target_link_libraries(mcr_fun_pair_replay PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_versus_replay analysis/qa_harness/versus_replay.cpp)
     target_link_libraries(mcr_versus_replay PRIVATE mcr_vehicle_simulation mcr_vehicle_render_data)
+    add_executable(mcr_pool_oracle analysis/qa_harness/pool_oracle.cpp)
+    target_link_libraries(mcr_pool_oracle PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_damage_oracle analysis/qa_harness/damage_oracle.cpp)
     target_link_libraries(mcr_damage_oracle PRIVATE mcr_vehicle_simulation)
     add_executable(mcr_state_oracle analysis/qa_harness/state_oracle.cpp)
@@ -1233,6 +1235,12 @@ if(MCR_BUILD_TESTS)
       add_test(NAME fun-drive-compare-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_drive_compare.py")
+      # Exercise CLI dispatch and the full source-owned asset-free registry
+      # in both CI presets. No optional reference may satisfy this test.
+      add_test(NAME state-oracle-synthetic
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/analysis/scripts/mcr_qa_harness.py"
+                oracle-suite --profile synthetic --build "$<TARGET_FILE_DIR:mcr_state_oracle>")
       add_test(NAME state-oracle-local-fun
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/check_fun_damage_replays.py"
@@ -1247,10 +1255,19 @@ if(MCR_BUILD_TESTS)
       add_test(NAME state-oracle-damage-unit
         COMMAND "${CMAKE_COMMAND}" -E env "MCR_QA_DAMAGE=$<TARGET_FILE:mcr_damage_oracle>"
                 "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_damage_oracle.py")
+      add_test(NAME state-oracle-pool-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_pool_oracle.py")
+      add_test(NAME state-oracle-fun-motion-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_shot_motion.py")
+      add_test(NAME state-oracle-keep-unit
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_keep_oracle.py")
       add_test(NAME state-oracle-fun-capture-unit
         COMMAND "${Python3_EXECUTABLE}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_fun_capture.py")
-      foreach(scenario IN ITEMS r13-parked r13-moving armor-control r20 r219 r225 r226 r227 r228)
+      foreach(scenario IN ITEMS r13-parked r13-moving armor-control r20 r219 r225 r226 r227 r228 e1-layer)
         add_test(NAME state-oracle-local-fun-${scenario}
           COMMAND "${Python3_EXECUTABLE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"
@@ -1258,14 +1275,16 @@ if(MCR_BUILD_TESTS)
         set_tests_properties(state-oracle-local-fun-${scenario} PROPERTIES SKIP_RETURN_CODE 77)
       endforeach()
       foreach(scenario IN ITEMS n1 n1-control moving-ram moving-ram-control
-                                n2-p0 n2-p1 n2-both n2-recovery)
+                                n2-p0 n2-p1 n2-both n2-recovery
+                                n3-busy n3-persistent n3-retarget n4-armor n4-full
+                                e1-trio e1-pair e1-rear e1-jump e1-nitro e1-fragments)
         add_test(NAME state-oracle-local-grid-${scenario}
           COMMAND "${Python3_EXECUTABLE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"
                   grid "${scenario}" --native "$<TARGET_FILE:mcr_fun_grid>" --local)
         set_tests_properties(state-oracle-local-grid-${scenario} PROPERTIES SKIP_RETURN_CODE 77)
       endforeach()
-      foreach(scenario IN ITEMS r225 n1 n1-control n2-recovery)
+      foreach(scenario IN ITEMS r225 n1 n1-control n2-recovery n3-busy n3-persistent e1-layer)
         add_test(NAME state-oracle-local-repeat-${scenario}
           COMMAND "${Python3_EXECUTABLE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/analysis/qa_harness/fun_cases.py"
@@ -1280,7 +1299,8 @@ if(MCR_BUILD_TESTS)
                                 c24_reverse c4_bounce_recovery c3_drift_recovery c21_ice_slide
                                 route-c0_start_return repeat-route-c0_start_return
                                 route-lap_c0_finish_full route-bridge_c10_round_trip
-                                commands-versus p1-substitution computer-lap repeat-computer-lap)
+                                commands-versus p1-substitution computer-lap repeat-computer-lap
+                                n4-keep repeat-n4-keep)
         add_test(NAME state-oracle-local-${scenario}
           COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_state_oracle.py"
                   --local "$<TARGET_FILE:mcr_state_oracle>" "${scenario}")

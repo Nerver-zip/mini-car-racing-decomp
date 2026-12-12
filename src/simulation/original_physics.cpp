@@ -645,7 +645,7 @@ OriginalProjectileGround original_projectile_ground(
         }
     }
     if (chosen) {
-        return {height, world.faces()[*chosen].layer, current.z < height};
+        return {height, world.faces()[*chosen].layer, current.z < height, chosen};
     }
     height = static_cast<float>(world.sample_heightfield(current.x, current.y));
     return {height, std::nullopt, current.z < height};

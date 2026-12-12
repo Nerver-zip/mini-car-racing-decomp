@@ -13,7 +13,8 @@ namespace mcr::simulation {
 
 enum class FunCosmeticDraw {
     course_object, barrier_spark, skid_replacement, skid_lifetime, low_health,
-    burst_gate, burst_angle_x, burst_angle_y, burst_radius, burst_omega_x, burst_omega_y, burst_omega_z
+    burst_gate, burst_angle_x, burst_angle_y, burst_radius, burst_omega_x, burst_omega_y, burst_omega_z,
+    projectile_vehicle, projectile_terrain
 };
 struct FunCosmeticObserver {
     using Callback = void (*)(void*, FunCosmeticDraw, std::uint32_t, std::uint32_t, std::uint32_t) noexcept;

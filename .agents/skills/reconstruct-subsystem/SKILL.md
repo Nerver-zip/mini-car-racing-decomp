@@ -31,6 +31,10 @@ For multi-driver changes use the [suite](../../../analysis/qa_harness/oracle_sui
 and report the case count, first affected driver and phase. Distinguish
 independent grid and prepared evidence. Check both the action and its
 control, including zero-damage events and ordered RNG callers.
+For the [first opponent](../../../docs/QA-HARNESS.md#recorded-versus-decisions),
+compare new decisions offline while the recorded P1 inputs drive course 0.
+Run the substitution control and the strict repeat. Report observation,
+decision and downstream divergence separately.
 
 
 - Pick or author a scenario targeting the failing behavior (or drive interactively

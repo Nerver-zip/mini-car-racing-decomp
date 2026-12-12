@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 
 from . import fun_capture as fc, race_commands
@@ -54,9 +55,13 @@ FUN_COLLISION_TRACE=1
 
 
 def capture(name, out):
+    capture_observation(out, *plan(name, digest(SHIM_DLL)))
+
+
+def capture_observation(out, contract, config):
+    """Use the isolated runner with a synthetic single-player profile and entry gates."""
     require(out.resolve().parent == DIRECTORY.resolve(), "unexpected output location")
     require(digest(EXE) == fc.EXE_SHA and digest(DAT) == fc.DAT_SHA, "canonical media required")
-    contract, config = plan(name, digest(SHIM_DLL))
     refs = DIRECTORY / "entry-refs"
     gates = ("@visible", refs / "main_menu.bin", refs / "mp_entry.bin")
     require(all(ref.is_file() for ref in gates[1:]), "missing private entry references")
@@ -73,12 +78,16 @@ def capture(name, out):
         else:
             args += ["--click-after", *map(str, step)]
     env = {k: v for k, v in os.environ.items() if k not in UNSET_ENV}
-    env.update(MCR03_TIMEOUT_SECONDS="420", MCR03_CAPTURE_SCREEN="1", MCR03_CAPTURE_DELAY_SECONDS="193")
+    env.update(MCR03_TIMEOUT_SECONDS="420", MCR03_CAPTURE_SCREEN="1", MCR03_CAPTURE_DELAY_SECONDS=str(contract["route"][-1][0]+44))
     before = digest(PROFILE) if PROFILE.exists() else None
     backup = out / "profile-before.ini"
     if before:
         shutil.copy2(PROFILE, backup)
     manifest = dict(status="invalid", plan_sha256=digest(out / "plan.json"), profile_before_sha256=before)
+    def interrupted(*_):
+        raise SystemExit(143)
+
+    prior = signal.signal(signal.SIGTERM, interrupted)
     try:
         PROFILE.write_bytes(load_seeded_profile(SEED))
         require(digest(PROFILE) == contract["profile_sha256"], "profile write failed")
@@ -97,6 +106,7 @@ def capture(name, out):
             shutil.copy2(backup, PROFILE)
         else:
             PROFILE.unlink(missing_ok=True)
+        signal.signal(signal.SIGTERM, prior)
         restored = before == (digest(PROFILE) if PROFILE.exists() else None)
         manifest.update(profile_restored=restored, outputs={
             f.name: dict(bytes=f.stat().st_size, sha256=digest(f)) for f in io.iterdir() if f.is_file()})
@@ -106,10 +116,10 @@ def capture(name, out):
         require(restored, "profile restore failed")
 
 
-def load(name, root):
+def validate_observation(name, root, plan, channels):
     m = json.loads((root / "manifest.json").read_text())
     require(m["status"] == "observed" and m["profile_restored"] is True and m["runner_exit"] == 0,
-            "unfinished Versus observation")
+            "unfinished observation")
     if m["profile_before_sha256"] is not None:
         require(digest(root / "profile-before.ini") == m["profile_before_sha256"], "changed profile backup")
     require(digest(root / "plan.json") == m["plan_sha256"], "changed observation plan")
@@ -118,9 +128,14 @@ def load(name, root):
     require(p == expected and len(bytes.fromhex(p["shim_sha256"])) == 32, "wrong observation plan")
     fc.verify_runner(root, m)
     io = root / "qa-io"
-    fc.verify_channels(io, m["outputs"], channels=CHANNELS)
+    fc.verify_channels(io, m["outputs"], channels=channels)
     require((root / "config.txt").read_bytes() == (io / "config.txt").read_bytes() == config.encode("ascii"),
             "undeclared control or setup")
+    return m, io
+
+
+def load(name, root):
+    m, io = validate_observation(name, root, plan, CHANNELS)
     end, _, spans = CASES[name]
     state = dict(s.split("=", 1) for s in (io / "step_state.txt").read_text().splitlines() if "=" in s)
     require(state["STATE"] == "DONE" and int(state["COURSE_ID"]) == 0 and

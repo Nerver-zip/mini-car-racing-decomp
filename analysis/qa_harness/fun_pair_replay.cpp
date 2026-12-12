@@ -265,7 +265,7 @@ int main(int argc, char** argv) {
         std::cerr << "FAIL: course decode " << resource << '\n';
         return 1;
     }
-    const auto world_course = CourseCollisionWorld::from_course_payload(*course);
+    auto world_course = CourseCollisionWorld::from_course_payload(*course);
 
     std::vector<std::byte> storage0, storage1;
     const auto view0 = load_model(file, *index, model0, storage0);
@@ -482,7 +482,23 @@ int main(int argc, char** argv) {
     for (auto& spec : extras) config.participants.push_back(std::move(spec));
     const auto participant_count = static_cast<std::uint8_t>(config.participants.size());
 
+    // In the versioned protocol initial placement and replacement use
+    // the production generator. The old CLI can still replay a lone pickup.
+    FunGameplayRng gameplay;
+    FunCosmeticRng cosmetic;
+    int draw_tick = -2;
     CombatScenario scenario(world_course, config);
+    if (const char* seed = std::getenv("FUN_PAIR_ORACLE_SEED")) {
+        gameplay.seed_once(static_cast<std::uint32_t>(std::strtoul(seed, nullptr, 10)));
+        const auto draw = [](void* context, PickupDraw kind, std::uint32_t before,
+                             std::uint32_t result, std::uint32_t after) noexcept {
+            std::fprintf(stderr, "PLACEMENT,%d,%d,%u,%u,%u\n", *static_cast<int*>(context),
+                         static_cast<int>(kind), before, result, after);
+        };
+        scenario.initialize_objects(world_course, gameplay, cosmetic, {draw, &draw_tick});
+    }
+    const bool trace_terrain = std::getenv("FUN_PAIR_TERRAIN") != nullptr;
+    scenario.record_projectile_motion(trace_terrain);
     CombatCueLog world_cues;
     if (std::getenv("FUN_PAIR_PRINT_WORLD_CUES")) scenario.set_cue_sink(&world_cues);
     std::optional<std::uint32_t> projectile_rng;
@@ -573,7 +589,7 @@ int main(int argc, char** argv) {
         if (t == 490U && low_health) scenario.probe_set_health(0U, 20);
         if (t == 490U && initial_point) scenario.probe_set_deathmatch_point(0U);
         if (t == 650U && refill) {
-            scenario.probe_set_pickups({FunInitialPickup{{{x, y, z - 0.01F}}, 10U}});
+            if (!gameplay.seeded()) scenario.probe_set_pickups({FunInitialPickup{{{x, y, z - 0.01F}}, 10U}});
             scenario.probe_set_car_position(static_cast<std::uint8_t>(pickup_car), x, y, z);
         }
         if (t == reload_tick) scenario.probe_set_front_remaining(0U, reload_slot, reload_remaining);
@@ -612,7 +628,32 @@ int main(int argc, char** argv) {
         world_cues.clear();
         projectile_sounds.clear();
         const std::uint32_t cosmetic_before = projectile_rng ? *projectile_rng : 0U;
+        draw_tick = static_cast<int>(t);
         const auto& record = scenario.step();
+        if (gameplay.seeded()) {
+            for (const auto& event : record.events) {
+                if (event.kind == CombatEventKind::pickup)
+                    std::cerr << "PICKUP," << t << ',' << +event.participant << ',' << event.count
+                              << ',' << event.weapon_id << '\n';
+            }
+        }
+        if (trace_terrain) {
+            // A triangle is identified by its three ordered course vertex IDs.
+            const auto triangle = [&](std::optional<std::uint32_t> face) {
+                if (!face) {
+                    std::cerr << ",-1,-1,-1";
+                } else {
+                    for (auto vertex : world_course.faces()[*face].vertices) std::cerr << ',' << vertex;
+                }
+            };
+            std::size_t slot = 0;
+            for (const auto& step : scenario.projectile_motion()) {
+                std::cerr << "TERRAIN," << t << ',' << slot++ << ',' << step.edge;
+                triangle(step.boundary_face);
+                triangle(step.ground_face);
+                std::cerr << '\n';
+            }
+        }
         if (projectile_rng && *projectile_rng != cosmetic_before && std::getenv("FUN_PAIR_PRINT_COSMETIC"))
             // COSMETIC,tick,state before,state after: the projectile cosmetic LCG draws of this tick
             // (cue rows and low-health draws), compared with fun_cosmetic_full_calls.bin.

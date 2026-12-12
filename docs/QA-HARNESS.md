@@ -279,16 +279,20 @@ py=analysis/raw/qa-harness/oracle-v1/env/bin/python
 ```
 
 `synthetic` needs no game. `cached` uses local original traces.
-E2 and `e3-branches` use the same optional local Unicorn environment as the RNG leaf.
-Build `mcr_damage_oracle` for the latter. The [branch trials](../analysis/qa_harness/damage_oracle.py)
+E2, `e3-branches`, `e4-pool`, guided target selection and the deck edge
+diagnostic use the same local Unicorn environment as the RNG leaf.
+Build `mcr_pool_oracle` for the allocator trials.
+Build `mcr_damage_oracle` for E3. The [branch trials](../analysis/qa_harness/damage_oracle.py)
 run short SHA-checked instruction ranges with synthetic cars. Their
 inputs include a controlled collision amount and elapsed updates.
 A missing emulator or unrecognized executable invalidates that case.
 The normal builds and synthetic tests have no emulator dependency.
 `certification` adds strict repeats and all mandatory readiness checks.
-Until the outstanding adapters in the registry are implemented, full
-certification returns 2. The same code denotes invalid or missing
-evidence. Exit 1 denotes a valid comparison with a divergence. A
+The registry currently has 13 synthetic checks, 50 cached cases
+and 11 independent repeats. Only a complete 74-case run with
+`certified=true` closes the [readiness checklist](QA-OPPONENT-READINESS.md).
+Read `coverage` by work package and scenario row. A shared case contributes
+once to the total. Exit 2 denotes invalid or missing evidence. Exit 1 denotes a valid comparison with a divergence. A
 filtered pass returns 0 and always sets `certified` to false. A local
 CTest skip (77) is a separate result.
 
@@ -380,14 +384,15 @@ The [grid comparison](../analysis/qa_harness/fun_grid.py) receives an
 export freshly generated from the course, roster, loadouts, initial seed
 and controls. The producer records object slots in index order and tags
 each gameplay and cosmetic draw by consumer. Matching the final RNG
-state alone is insufficient. For the unshielded N1 and N2 pairs the
+state alone is insufficient. For unshielded scripted pairs the
 [contact adapter](../analysis/qa_harness/fun_grid_contact.py) also
 requires a hashed, consecutive close-pair trace. It checks motion and
 pair snapshots and uses damage-timer resets to detect zero-amount
 requests. Do not use this interpretation for shielded drivers or
 extrapolate beyond the last recorded pair.
 
-The `mcr.fun-grid.v2` projection compares low-health state and an ordered
+The `mcr.fun-grid.v3` projection compares each driver's sampled action
+bits, equipment identities, levels, inventory, low-health state and an ordered
 timeline of reactivations, pair requests, rear deployments and destructions.
 Each event carries tick, phase, sequence, kind, actor, subject, amount
 and block flag. On these unsaturated runs the reference derives deployment
@@ -400,8 +405,47 @@ python3 "$qa" oracle-suite --profile cached --case n2-p0 --case n2-p1 --case n2-
 python3 "$qa" oracle-suite --profile certification --case repeat-n2-recovery
 "$py" "$qa" oracle-suite --profile cached --case e3-branches
 ```
-The [readiness plan](QA-OPPONENT-READINESS.md) tracks independent
-replay through the production update separately.
+
+### Shared state and equipment
+
+For input-only grids the global manager appends all launches before
+processing slot zero. Compare shot motion in call order, then the live
+post-sweep slots. Match every observed pair and every probed projectile
+predicate in order. Preserve failed contact tests, immunity and prior
+hit masks. The [case list](../analysis/qa_harness/fun_cases.py) binds
+purchases and input plans to required witnesses. A fresh empty press
+is a sampled rising edge with zero charges. A held level alone does
+not demonstrate rejection. N3 and E1 use the following diagnostics.
+
+```bash
+"$py" "$qa" oracle-suite --profile cached --case n3-busy --case n3-persistent --case n3-retarget
+"$py" "$qa" oracle-suite --profile cached --case e1-layer --case e4-pool
+"$py" "$qa" oracle-suite --profile certification --case n4-keep --case repeat-n4-keep
+```
+
+Use `capture NAME` as for R225 with the new shim and an empty destination.
+Capture independent repeats with `--second` for `n3-busy`, `n3-persistent`
+and `e1-layer`. Run `grid` for input-only scripts and `replay` for the
+prepared deck pose. The deck diagnostic identifies triangles by their
+ordered vertex indices. It observes the original candidates and uses
+the pinned selector in isolation. The independent native path receives
+the DAT and setup. For prepared runs, compare gameplay placements from
+the initial grid even if pose comparison starts later. Keep cosmetic
+coverage of prepared cases separate from the two streams on grid runs.
+
+Keep uses its own single-process plan. With the same smoke and menu
+prerequisites as Versus, record two launches in sequence.
+
+```bash
+python3 -m analysis.qa_harness.keep_capture
+python3 -m analysis.qa_harness.keep_capture --second
+```
+
+Retain both sets of subject, pool and draw records. The second match
+starts with a fresh input schedule and the continuing process RNG.
+The original re-enters the same track from the rating screen. Test the
+native reset shortcut separately. See [measured windows](../analysis/evidence/QA-STATE-ORACLE.md#shared-state-and-equipment)
+for case IDs and limits.
 
 For a low-level repeat, use `oracle-fun --pair-dir A --repeat-run B`.
 The comparison is strict. Grid state is indexed at −2, the initial

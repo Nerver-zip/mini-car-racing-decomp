@@ -173,6 +173,7 @@ def check_pair(root: Path, end: int | None, strict: bool, producer: Path | None 
                 binding["class"] != "prepared" or binding["source"] != source.identity or
                 binding["manifest_sha256"] != fun_capture.digest(root / "manifest.json") or
                 binding["export_sha256"] != fun_capture.digest(root / "native_pair_replay.csv") or
+                binding["diagnostics_sha256"] != fun_capture.digest(root / "native_pair_replay.stderr") or
                 not producer or binding["producer_sha256"] != fun_capture.digest(producer)):
             raise ValueError("mismatched prepared export, window or --native producer")
     if not 480 <= first <= last <= m["end_tick"] <= 4000:

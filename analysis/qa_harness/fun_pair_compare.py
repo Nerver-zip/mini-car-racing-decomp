@@ -604,6 +604,8 @@ def export(argv=None):
            str(args.fire_tick), str(args.hold_until), str(args.end_tick), str(half_bits)]
     env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")
            and not (manifest.get("schema") and k.startswith("FUN_PAIR_"))}
+    if manifest.get("schema"):
+        env["FUN_PAIR_ORACLE_SEED"] = str(capture.plan["seed"])
     env["FUN_PAIR_LEVELS"] = args.levels
     p1_weapon = front_purchase(manifest.get("buy1"))
     if args.p1_weapon is not None:
@@ -718,6 +720,8 @@ def export(argv=None):
         env["FUN_PAIR_VEHICLE_COLLISIONS"] = "1"
         env["FUN_PAIR_COLLISION_FIRST_TICK"] = str(pose_tick)
         env.update(collision_env(qa, pose_tick))
+    if manifest.get("face_trace"):
+        env["FUN_PAIR_TERRAIN"] = "1"
     env["FUN_PAIR_PRINT_IMPACTS"] = "1"  # IMPACT lines on stderr (terrain and vehicle-hit effects)
     native = subprocess.run(cmd, capture_output=True, text=True, check=False, env=env, timeout=90)
     if native.returncode != 0:
@@ -755,6 +759,7 @@ def export(argv=None):
             "manifest_sha256": digest(args.run_dir / "manifest.json"),
             "producer_sha256": digest(args.native_bin),
             "export_sha256": digest(args.run_dir / "native_pair_replay.csv"),
+            "diagnostics_sha256": digest(args.run_dir / "native_pair_replay.stderr"),
             "settings": {k: v for k, v in env.items() if k.startswith("FUN_PAIR_")},
         }
     rear_path = qa / "fun_rear_objects.bin"

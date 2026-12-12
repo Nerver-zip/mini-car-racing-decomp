@@ -1,5 +1,7 @@
 #pragma once
 
+#include "mcr/simulation/fun_gameplay_rng.hpp"
+
 // Combat presentation event list (MCR-13). Emitters derive cue events from
 // outputs that the portable Fun code already produces (rear Update, projectile
 // hits, refill collection and placement, equipment before/after a tick). They
@@ -90,7 +92,8 @@ void emit_ordered_projectile_cues(CombatCueLog* log,
 
 // Draw from the cosmetic stream once for each projectile impact request, including single-key
 // rows, and retain the selected key. Shield requests never draw.
-void resolve_projectile_cue_sounds(CombatCueLog& log, std::uint32_t& rng) noexcept;
+void resolve_projectile_cue_sounds(CombatCueLog& log, std::uint32_t& rng,
+                                   FunCosmeticObserver observer = {}) noexcept;
 
 // Collected pickup positions in collection order, followed by placed pickups.
 void emit_refill_cues(CombatCueLog* log, std::span<const FunInitialPickup> collected,

@@ -177,6 +177,14 @@ class FunCaptureTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(fc.rng_rows(seed+fc.DRAW.pack(*altered)))
 
+    def test_garage_preflight(self):
+        for case in PLANS.values():
+            fc.verify_purchases(case.roster)
+        for model, buy in ((4, "weapon:5"), (0, "weapon:6"), (4, "special:3"),
+                           (0, "defense:5"), (-1, "none")):
+            with self.subTest(model=model, buy=buy), self.assertRaises(ValueError):
+                fc.verify_purchases([(0, "none"), (model, buy)])
+
     def test_plan_guards(self):
         case = PLANS["n1"]
         p = dict(schema=fc.SCHEMA, mode="deathmatch", class_name="input-only",
@@ -219,6 +227,17 @@ P1KEY=580:640:0x01
 """
         case.verify(p)
         self.assertEqual(fc.check_plan(p, m, config)[504], [129, 9, 0])
+        probe = config.replace("FUN_REAR_TRACE=1", "FUN_CONTACT_PROBE=1\nFUN_REAR_TRACE=1")
+        fc.check_plan(p, dict(m, contact_probe=True), probe)
+        with self.assertRaises(ValueError):
+            fc.check_plan(p, m, probe)
+        deck_config = config.replace("KEY=500", fc.DECK+"\nKEY=500", 1)
+        prepared = p | {"world": 10, "class": "prepared", "setup": [fc.DECK]}
+        setup = dict(m, shim_config_extra=[fc.DECK])
+        fc.check_plan(prepared, setup, deck_config)
+        for bad in (p, dict(prepared, world=41), prepared | {"class": "input-only"}):
+            with self.assertRaises(ValueError):
+                fc.check_plan(bad, setup, deck_config)
         for corrupt in (config+"FUN_PREPARE_POSE_TICK=500", config.replace("0x09", "0x01"),
                         config.replace("TRACE_END=640", "TRACE_END=600"), config+"KEY=510:520:0x01"):
             with self.assertRaises(ValueError):
@@ -290,6 +309,18 @@ P1KEY=580:640:0x01
         for bad in ({"class": "prepared"}, {"setup": ["FUN_PREPARE_RAM_BOOSTER=0"]}):
             with self.assertRaisesRegex(ValueError, "input-only"):
                 fun_grid.commands({**p, **bad})
+
+    def test_shared_keyboard_projects_space_to_each_bound_driver(self):
+        p = dict(roster=[[0, "special:3"], [4, "defense:1"]], end=506,
+                 controls=[[[500, 506, 17]], [[500, 506, 128]]])
+        self.assertEqual(list(fun_grid.bound_keys(p))[504], [17, 144])
+        p["roster"].append([4, "none"])
+        p["controls"].append([[500, 506, 68]])
+        self.assertEqual(list(fun_grid.bound_keys(p))[504], [17, 144, 84])
+        self.assertEqual(list(fun_grid.bound_keys(p))[506], [0, 0, 0])
+        p["controls"][0] = [[500, 506, 256]]
+        with self.assertRaisesRegex(ValueError, "unsupported grid key"):
+            list(fun_grid.bound_keys(p))
 
     def test_grid_coverage_and_order(self):
         b, p = fixture()
